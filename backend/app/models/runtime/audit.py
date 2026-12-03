@@ -159,6 +159,9 @@ class TurnTraceSummary(WorkspaceBound, Base):
     model = Column(String(100), nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False, index=True)
 
+    # Orders the flush: a summary added with its trace is written after it, whatever order they were added in.
+    trace = relationship("TurnTrace")
+
 
 class ThreadContext(WorkspaceBound, Base):
     __workspace_column__ = None

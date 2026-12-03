@@ -22,9 +22,9 @@ from .call_context import client_context
 from .governed_dispatch import budget_refusal, upstream_refusal, with_notice
 from .model_routes import governed_models
 from .openai_view import anthropic_view, is_responses_body
-from .refusals import InboundRefusal, openai_error_response, refusal
+from .refusals import REASON_ADDITIONAL_TOOLS, InboundRefusal, openai_error_response, refusal
 from .relay import relay_json, relay_stream
-from .responses_namespaces import NamespaceMap, flatten_request
+from .responses_namespaces import NamespaceMap, flatten_request, offers_additional_tools
 from .responses_stream import (
     KEEPALIVE_COMMENT,
     REASON_MISSING_RESPONSE_CREATED,
@@ -68,6 +68,8 @@ async def handle_responses(request: Request, db: AsyncSession) -> Response:
     limited = await run_limited_body(db, session_id, dict(body), engine="codex")
     if isinstance(limited, InboundRefusal):
         return _refused(limited)
+    if offers_additional_tools(limited):
+        return _refused(refusal(STATE_DENIED, REASON_ADDITIONAL_TOOLS, http_status=400))
     # Codex's namespace tools as plain function tools (``responses_namespaces``): the content decision reads the
     # body that is forwarded, flat names included.
     flattened, names = flatten_request(limited)

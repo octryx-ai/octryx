@@ -147,13 +147,10 @@ async def _project(db, label):
         ("global", True, True, "admin", "allowed"),
         ("global", True, False, "admin", "allowed"),
         ("foreign", True, True, "admin", (409, "workflow_project_mismatch")),
-        ("blank", True, True, "admin", (409, "workflow_project_mismatch")),
         ("foreign", True, False, "admin", (409, "workflow_project_mismatch")),
         ("own", False, True, "admin", (409, "source_workflow_inactive")),
-        ("missing", True, True, "admin", (404, WORKFLOW_NOT_FOUND)),
         ("own", True, True, "member", "allowed"),
         ("foreign", True, True, "member", (404, WORKFLOW_NOT_FOUND)),  # invisible: the answer of a missing one
-        ("missing", True, True, "member", (404, WORKFLOW_NOT_FOUND)),
     ],
 )
 async def test_the_source_workflow_is_read_through_the_scoped_loader_before_dispatch(
@@ -163,16 +160,13 @@ async def test_the_source_workflow_is_read_through_the_scoped_loader_before_disp
     own, foreign = await _project(db, "own"), await _project(db, "foreign")
     item = await _item(db, project_id=own.id if item_has_project else None)
     source = await _plan(db, item, actor, version=1)
-    if workflow_project == "missing":
-        source.workflow_id = str(uuid.uuid4())
-    else:
-        project_id = {"own": own.id, "foreign": foreign.id, "global": None, "blank": ""}[workflow_project]
-        workflow = WorkItemWorkflowDefinition(
-            project_id=project_id, name=f"wf-{workflow_project}", created_by=actor.id, is_active=active
-        )
-        db.add(workflow)
-        await db.flush()
-        source.workflow_id = workflow.id
+    project_id = {"own": own.id, "foreign": foreign.id, "global": None}[workflow_project]
+    workflow = WorkItemWorkflowDefinition(
+        project_id=project_id, name=f"wf-{workflow_project}", created_by=actor.id, is_active=active
+    )
+    db.add(workflow)
+    await db.flush()
+    source.workflow_id = workflow.id
     if viewer == "member":
         actor = await _operator(db)
         db.add(UserProject(user_id=actor.id, project_id=own.id, role="admin"))

@@ -7,7 +7,7 @@ export type MemoryItem = {
   scope: "personal" | "workspace";
   class: string;
   author_class: "human_stated" | "model_inferred" | "verified";
-  state: "observed" | "confirmed" | "superseded" | "contradicted" | "expired" | "forgotten" | "promoted" | "proposed";
+  state: "observed" | "confirmed" | "superseded" | "contradicted" | "expired" | "forgotten" | "promoted";
   product: string | null;
   text: string | null;
   recorded_by: string | null;
@@ -26,13 +26,8 @@ export type MemoryOverview = {
   may_author: boolean;
   // Automatic capture at turn end (inferred memories); off unless an admin or owner turns it on.
   automatic_capture: boolean;
-  // Lessons learned proposed by octryx sessions (off by default), and who may confirm them.
-  session_lessons?: boolean;
-  confirm_roles?: string[];
   items: MemoryItem[];
 };
-
-export const CONFIRM_ROLE_CHOICES = ["viewer", "member", "owner", "admin"] as const;
 
 function memoryBase(workspaceId: string): string {
   return `${knowledgeBase(workspaceId)}/memory`;
@@ -51,13 +46,6 @@ export const memoryApi = {
     request<MemoryOverview>(itemUrl(workspaceId, memoryId, "correct"), {
       method: "POST",
       body: JSON.stringify({ text }),
-    }),
-  reject: (workspaceId: string, memoryId: string) =>
-    request<MemoryOverview>(itemUrl(workspaceId, memoryId, "reject"), { method: "POST" }),
-  setLessons: (workspaceId: string, settings: { session_lessons?: boolean; confirm_roles?: string[] }) =>
-    request<MemoryOverview>(`${memoryBase(workspaceId)}/settings`, {
-      method: "PUT",
-      body: JSON.stringify(settings),
     }),
   forget: (workspaceId: string, memoryId: string) =>
     request<MemoryOverview>(itemUrl(workspaceId, memoryId, "forget"), { method: "POST" }),

@@ -21,6 +21,7 @@ from ...models.runtime.plugin_install import (
 from ...models.runtime.work_role_model import WorkRole, WorkRoleFunction
 from ...time_utils import utc_now
 from ..skill_catalog.scanner import scan
+from .contributions import switch_contributions
 from .package import PluginPackage
 
 AUDIT_INSTALLED, AUDIT_DISABLED, AUDIT_ENABLED = "plugins.installed", "plugins.disabled", "plugins.enabled"
@@ -127,8 +128,8 @@ def permissions(package: PluginPackage) -> dict[str, Any]:
         "functions": [f for r in package.roles for f in r.functions],
         "mcp_servers": [{"name": s.name, "url": s.url, "transport": s.transport, "tools": s.tools}
                         for s in manifest.mcp_servers],
-        # Recorded now, active later: the UI slots and a container Octryx starts.
-        "server": manifest.server, "ui": manifest.ui,
+        # Recorded now, active later: the UI slots, a container Octryx starts, sources an admin connects for flows.
+        "server": manifest.server, "ui": manifest.ui, "sources": manifest.sources,
         "settings": package.settings_schema,
     }
 
@@ -278,23 +279,6 @@ async def _install_mcp(db: AsyncSession, server, *, user: User, workspace_id: st
     return {"kind": "mcp_server", "id": registration.id, "key": server.name, "created": True}
 
 
-async def switch_contributions(db: AsyncSession, row: PluginInstall, active: bool, *,
-                               actor_id: str | None = None) -> None:
-    from ..mcp_workspace_allow import set_workspace_server
-
-    for item in row.contributions_json or []:
-        if item["kind"] == "mcp_server" and row.workspace_id and actor_id and not item.get("created"):
-            if await db.get(McpServerRegistration, item["id"]) is not None:
-                await set_workspace_server(db, workspace_id=row.workspace_id, server_id=item["id"],
-                                           allowed=active and not item.get("dropped"), actor_id=actor_id)
-        if not item.get("created"):
-            continue
-        model = {"workflow": FlowDefinition, "role": WorkRole, "mcp_server": McpServerRegistration}.get(item["kind"])
-        target = await db.get(model, item["id"]) if model is not None else None
-        if target is not None:
-            target.is_active = active and not item.get("dropped")
-
-
 async def set_status(db: AsyncSession, row: PluginInstall, *, status: str, user: User,
                      reason: str | None = None) -> PluginInstall:
     if status not in (STATUS_ACTIVE, STATUS_DISABLED):
@@ -305,8 +289,7 @@ async def set_status(db: AsyncSession, row: PluginInstall, *, status: str, user:
     await switch_contributions(db, row, active, actor_id=user.id)
     row.status, row.updated_by, row.updated_at = status, user.id, utc_now()
     db.add(AuditLog(user_id=user.id, action=AUDIT_ENABLED if active else AUDIT_DISABLED,
-                    resource_type="plugin_install", resource_id=row.id,
-                    project_id=row.workspace_id,
+                    resource_type="plugin_install", resource_id=row.id, project_id=row.workspace_id,
                     details={"plugin": row.plugin_key, "version": row.version, "scope": row.scope,
                              "workspace_id": row.workspace_id, **({"reason": reason} if reason else {})}))
     await db.flush()
@@ -317,7 +300,10 @@ async def install_views(db: AsyncSession, rows: list[PluginInstall]) -> list[dic
     ids = {value for row in rows for value in (row.installed_by, row.updated_by) if value}
     users = (await db.execute(select(User).where(User.id.in_(ids)))).scalars().all() if ids else []
     names = {user.id: user.display_name or user.username for user in users}
-    return [install_view(row, names) for row in rows]
+    from .mcp_credential import secret_flags
+
+    flags = await secret_flags(db, rows)
+    return [{**install_view(row, names), **flags[row.id]} for row in rows]
 
 
 def install_view(row: PluginInstall, names: dict[str, str] | None = None) -> dict[str, Any]:
@@ -329,10 +315,10 @@ def install_view(row: PluginInstall, names: dict[str, str] | None = None) -> dic
         "package_digest": row.package_digest, "consent_digest": row.consent_digest,
         "permissions": row.permissions_json, "contributions": row.contributions_json, "findings": row.findings_json,
         "ui": (manifest.get("contributes") or {}).get("ui"),
-        "installed_by": row.installed_by, "installed_by_name": names.get(row.installed_by or ""),
-        "installed_at": row.installed_at.isoformat() if row.installed_at else None,
-        "updated_by": row.updated_by, "updated_by_name": names.get(row.updated_by or ""),
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "triggers": (manifest.get("contributes") or {}).get("triggers") or [],
+        "installed_by": row.installed_by, "installed_at": row.installed_at.isoformat() if row.installed_at else None,
+        "updated_by": row.updated_by, "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "installed_by_name": names.get(row.installed_by or ""), "updated_by_name": names.get(row.updated_by or ""),
     }
 
 
@@ -341,5 +327,5 @@ def to_http(error: PluginError) -> HTTPException:
 
 
 __all__ = ["AUDIT_DISABLED", "AUDIT_ENABLED", "AUDIT_INSTALLED", "PluginError", "consent_digest", "content_digest",
-           "install_view", "install_views", "installed_here", "permissions", "publish_installed",
-           "scope_key", "set_status", "skill_digest", "switch_contributions", "to_http"]
+           "install_view", "install_views", "installed_here", "permissions", "publish_installed", "scope_key",
+           "set_status", "skill_digest", "to_http"]

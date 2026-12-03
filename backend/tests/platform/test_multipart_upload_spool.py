@@ -11,6 +11,7 @@ from app.http_multipart_route import BoundedFormRoute, SelfAuthenticatedFormRout
 from app.main import app
 from app.multipart_admission_policy import KNOWLEDGE_EVIDENCE_REQUEST_BYTES, MAX_FORM_FILES
 from app.services.auth.tokens import create_access_token
+from app.services.mobile.session import mint_mobile_access_token
 from tests.support.multipart_admission_support import BOUNDARY, MULTIPART_CONTENT_TYPE, WORKSPACE_PATH
 
 # Over Starlette's in-memory spool, under the Knowledge route's limit: a parse would write it to disk.
@@ -132,10 +133,22 @@ async def test_a_bounded_route_answers_a_credential_less_urlencoded_form_itself(
 
 
 @pytest.mark.asyncio
-async def test_a_valid_bearer_token_passes_before_the_route_checks_its_user(client, spooled):
-    token = create_access_token("synthetic-user-without-a-row")
-    assert await _upload(client, WORKSPACE_PATH, {"authorization": f"Bearer {token}"}) == 401
-    assert spooled, "the signature was enough to parse; the route's own login check refused the unknown user"
+async def test_a_signed_token_of_an_unknown_or_deactivated_user_is_refused_before_any_temp_file(
+    client, db, auth_user, spooled,
+):
+    auth_user.is_active = False
+    await db.flush()
+    for user_id in ("synthetic-user-without-a-row", auth_user.id):
+        assert await _upload(client, WORKSPACE_PATH, {"authorization": f"Bearer {create_access_token(user_id)}"}) == 401
+    assert spooled == []
+
+
+@pytest.mark.asyncio
+async def test_a_token_of_a_phone_that_is_not_paired_any_more_is_refused_before_any_temp_file(
+    client, auth_user, spooled,
+):
+    token = mint_mobile_access_token(user_id=auth_user.id, device_id="synthetic-revoked-phone")
+    assert await _upload(client, WORKSPACE_PATH, {"authorization": f"Bearer {token}"}) == 401 and spooled == []
 
 
 def _form_routes() -> dict[str, APIRoute]:

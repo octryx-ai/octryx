@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -28,6 +28,8 @@ from app.services.database_tool.common import (
 )
 
 from ...models import DatabaseQueryTool
+from ...models.runtime.database_connector import DatabaseQueryToolRun
+from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 
 
 async def list_database_query_tools(db: AsyncSession) -> list[dict[str, Any]]:
@@ -134,8 +136,18 @@ async def update_database_query_tool(db: AsyncSession, tool_id: str, payload: di
     return serialize_database_query_tool(refreshed)
 
 
-async def delete_database_query_tool(db: AsyncSession, tool_id: str) -> dict[str, Any]:
+async def delete_database_query_tool(db: AsyncSession, tool_id: str, *, actor_user_id: str | None) -> dict[str, Any]:
     tool = await _load_query_tool(db, tool_id)
+    runs = DatabaseQueryToolRun.query_tool_id == tool.id
+    run_count = int((await db.execute(select(func.count()).select_from(DatabaseQueryToolRun).where(runs))).scalar_one())
+    record_admin_config_audit(
+        db, actor_user_id=actor_user_id, action="admin.database_query_tool.deleted",
+        resource_type="database_query_tool", resource_id=tool.id, project_id=tool.project_id,
+        before={"tool_name": tool.tool_name}, after={},
+        details={"tool_name": tool.tool_name, "recorded_queries": run_count},
+    )
+    # Its recorded queries go with it, as when the whole database is removed (lifecycle.remove_database).
+    await db.execute(delete(DatabaseQueryToolRun).where(runs))
     await db.delete(tool)
     await db.commit()
     return {"status": "deleted"}

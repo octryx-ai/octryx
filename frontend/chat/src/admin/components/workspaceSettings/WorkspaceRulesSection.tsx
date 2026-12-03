@@ -14,6 +14,7 @@ import { ApprovalPolicyDrawer } from "../toolApprovals/ApprovalPolicyDrawer";
 import { workspaceApprovalBody, type ApprovalPolicy } from "../toolApprovals/toolApprovalsModel";
 import { workspaceSummary } from "../toolApprovals/toolApprovalsModel";
 import { WorkspaceBudgetInputs } from "./WorkspaceBudgetInputs";
+import { WorkspaceChildrenInputs } from "./WorkspaceChildrenInputs";
 import type { WorkspaceRules } from "./workspaceRulesData";
 import { loadWorkspaceRules } from "./workspaceRulesData";
 import { settingsErrorText, toolVisibilityText } from "./workspaceSettingsModel";
@@ -173,6 +174,7 @@ function RulesTable({ rules, projectId, view, setDrawer, openAdminTab, onOpenSec
         <Row rule="Budget" effective={<WorkspaceBudgetInputs projectId={projectId} />}
           declared={<>Here (overrides) · platform:{" "}
             <button type="button" className="sk-link" onClick={() => openAdminTab("runtimeLimits")}>Limits &amp; budgets</button></>} />
+        <Row rule="Child sessions" effective={<WorkspaceChildrenInputs projectId={projectId} />} declared="Here" />
         <Row rule="Who approves" effective="The platform approval rule" declared="Approval rule" action={open("Open", () => openAdminTab("approvalRule"))} />
       </tbody>
     </table>

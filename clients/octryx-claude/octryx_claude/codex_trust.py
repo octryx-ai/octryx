@@ -113,7 +113,7 @@ def _same_server(effective: Any, declared: dict[str, Any]) -> bool:
 
 
 def layers_refusal(read: dict[str, Any], *, mcp_servers: dict[str, dict[str, Any]], approval: str,
-                   sandbox: str) -> str:
+                   sandbox: str, restricted: bool = False) -> str:
     for layer in read.get("layers") or []:
         name = layer.get("name") if isinstance(layer, dict) else None
         if isinstance(name, dict) and name.get("type") == "project" and layer.get("disabledReason") is None:
@@ -128,6 +128,9 @@ def layers_refusal(read: dict[str, Any], *, mcp_servers: dict[str, dict[str, Any
         return "mcp_server_changed"
     if config.get("approval_policy") != approval or config.get("sandbox_mode") != sandbox:
         return "settings_changed"
+    features = config.get("features") if isinstance(config.get("features"), dict) else {}
+    if restricted and features.get("unified_exec_tty") is not False:  # Codex's own word: no stdin for its processes
+        return "restricted_tty_on"
     return ""
 
 

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
@@ -45,7 +47,7 @@ SEAT_LOGIN_NOTICE = (
 
 
 @dataclass
-class _Session:
+class Session:
     base_url: str
     workspace_id: str
     workspace_label: str
@@ -92,8 +94,8 @@ def _choose_profile(args: argparse.Namespace, claude_args: Sequence[str], state:
     return profile_choice.choose_profile(args.profile, seat=seat).profile, seat
 
 
-def _open_session(args: argparse.Namespace, claude_args: Sequence[str], state: LocalState,
-                  purpose: str) -> _Session | int:
+def open_session(args: argparse.Namespace, claude_args: Sequence[str], state: LocalState,
+                 purpose: str) -> Session | int:
     target = session_target(args, state)
     if isinstance(target, int):
         return target
@@ -132,12 +134,19 @@ def _open_session(args: argparse.Namespace, claude_args: Sequence[str], state: L
             delivery = skills.prepare(state, context, http=http)
     except skills.SkillDeliveryRefusedError as exc:
         return cli_session.fail(f"session not started: denied: {exc.code}")
-    return _Session(base_url, workspace_id, workspace_label, work_item, claude, context, result, profile, aliases,
+    return Session(base_url, workspace_id, workspace_label, work_item, claude, context, result, profile, aliases,
                     seat_credential, delivery)
 
 
-def _session_process(claude_args: Sequence[str], state: LocalState,
-                     session: _Session) -> tuple[list[str], dict[str, str]] | int:
+@dataclass
+class SessionFiles:
+    settings_path: Path
+    mcp_path: Path
+    plugin_dir: Path | None
+    env: dict[str, str]
+
+
+def session_files(state: LocalState, session: Session, *, headless: bool) -> SessionFiles | int:
     context, profile, delivery = session.context, session.profile, session.delivery
     model = launch.model_env(
         base_url=session.base_url, session_key=context.session_key, workspace_id=session.workspace_id,
@@ -147,39 +156,45 @@ def _session_process(claude_args: Sequence[str], state: LocalState,
                                      base_url=session.base_url, profile=profile, plugin_dir=delivery.plugin_dir)
     mcp = launch_settings.build_mcp_config(shim=SHIM, base_url=session.base_url, catalog_servers=delivery.mcp_servers)
     settings_path, mcp_path = launch_process.write_session_files(state.session_dir(context.session_key), settings, mcp)
-    try:
-        argv = launch_process.build_claude_argv(
-            session.claude, settings_path=settings_path, mcp_path=mcp_path,
-            session_key=context.session_key, user_args=claude_args, plugin_dir=delivery.plugin_dir,
-        )
-    except launch.LaunchRefusedError as exc:
-        return cli_session.fail(f"denied: {exc.code} ({exc.detail})")
     env = launch.build_child_env(
         os.environ, model=model, state_root=state.root, claude_config_dir=state.claude_config_dir_for(profile),
         base_url=session.base_url, session_key=context.session_key, workspace_id=session.workspace_id,
         work_item=session.work_item, profile=profile, shim=SHIM,
     )
     # In a -p/--print run the board hints never block a stop.
-    env[session_rules.ENV_SESSION_MODE] = (session_rules.MODE_HEADLESS if session_rules.headless_session(claude_args)
-                                           else session_rules.MODE_INTERACTIVE)
+    env[session_rules.ENV_SESSION_MODE] = session_rules.MODE_HEADLESS if headless else session_rules.MODE_INTERACTIVE
     if refused := workspace_prep.prepare_terminal(state, context, os.getcwd(), env):  # the run's branch + environment
         return cli_session.fail(f"session not started: {refused}")
-    return argv, env
+    return SessionFiles(settings_path, mcp_path, delivery.plugin_dir, env)
 
 
-def _run_session(args: argparse.Namespace, claude_args: Sequence[str], state: LocalState, session: _Session) -> int:
-    process = _session_process(claude_args, state, session)
-    if isinstance(process, int):
-        return process
-    argv, env = process
-    context, profile, session_key = session.context, session.profile, session.context.session_key
-    if profile == launch_process.PROFILE_SEAT and state.first_use("seat-login-notice"):
-        sys.stderr.write(SEAT_LOGIN_NOTICE)
-    sys.stderr.write(
-        f"octryx-claude: session {session_key} | profile {profile} | workspace {session.workspace_label} | "
-        f"{session.base_url} | policy {launch.policy_summary(session.policy.body)} | {session.delivery.summary()}\n"
-    )
-    sys.stderr.flush()
+def _session_process(claude_args: Sequence[str], state: LocalState,
+                     session: Session) -> tuple[list[str], dict[str, str]] | int:
+    try:
+        launch_process.check_user_flags(claude_args)  # before anything prepares the folder
+    except launch.LaunchRefusedError as exc:
+        return cli_session.fail(f"denied: {exc.code} ({exc.detail})")
+    files = session_files(state, session, headless=session_rules.headless_session(claude_args))
+    if isinstance(files, int):
+        return files
+    try:
+        argv = launch_process.build_claude_argv(
+            session.claude, settings_path=files.settings_path, mcp_path=files.mcp_path,
+            session_key=session.context.session_key, user_args=claude_args, plugin_dir=files.plugin_dir,
+        )
+    except launch.LaunchRefusedError as exc:
+        return cli_session.fail(f"denied: {exc.code} ({exc.detail})")
+    return argv, files.env
+
+
+class SessionNotStartedError(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def governed_runtime(args: argparse.Namespace, state: LocalState, session: Session,
+                     claude_session_id: str) -> Iterator[None]:
+    context, profile = session.context, session.profile
     # The hook key lives only in this process: never in a file, env var, argv or log.
     hook_key = signer.new_hook_key()
     with httpx.Client() as http:
@@ -188,23 +203,43 @@ def _run_session(args: argparse.Namespace, claude_args: Sequence[str], state: Lo
             body={"hook_key": signer.encode_hook_key(hook_key), "state_root": str(state.root)},
         )
     if registered.outcome != "ok" or registered.state != "registered":
-        return cli_session.fail(f"session not started: hook key {cli_session.codes(registered)}")
+        raise SessionNotStartedError(f"session not started: hook key {cli_session.codes(registered)}")
     cli_session.code_intelligence(args, state, context)
     try:
-        hook_signer = signer.start_signer(state, session_key, hook_key)
+        hook_signer = signer.start_signer(state, context.session_key, hook_key)
     except signer.SignerUnavailableError as exc:
-        return cli_session.fail(f"session not started: hook signer {exc.code}")
-    # Octryx Mobile: the heartbeat keeps this session listed on the person's phone while Claude Code runs.
+        raise SessionNotStartedError(f"session not started: hook signer {exc.code}") from exc
+    # Octryx Mobile: the heartbeat keeps this session listed on the person's phone while it runs.
     # With the Workspace's switch on, the full transcript goes to the platform alongside.
     transcripts = transcript_upload.running(
         state, context, config_dir=state.claude_config_dir_for(profile),
-        on=transcript_upload.enabled(session.policy.body),
-        claude_session_id=transcript_streams.claude_session_for(session_key, list(claude_args)))
+        on=transcript_upload.enabled(session.policy.body), claude_session_id=claude_session_id)
     with hook_signer, presence_heartbeat.running(state, context), transcripts:
-        try:
-            code = supervisor.supervise(argv, env)
-        except OSError:
-            return cli_session.fail("session not started: claude_not_startable")
+        yield
+
+
+def _run_session(args: argparse.Namespace, claude_args: Sequence[str], state: LocalState, session: Session) -> int:
+    process = _session_process(claude_args, state, session)
+    if isinstance(process, int):
+        return process
+    argv, env = process
+    profile, session_key = session.profile, session.context.session_key
+    if profile == launch_process.PROFILE_SEAT and state.first_use("seat-login-notice"):
+        sys.stderr.write(SEAT_LOGIN_NOTICE)
+    sys.stderr.write(
+        f"octryx-claude: session {session_key} | profile {profile} | workspace {session.workspace_label} | "
+        f"{session.base_url} | policy {launch.policy_summary(session.policy.body)} | {session.delivery.summary()}\n"
+    )
+    sys.stderr.flush()
+    try:
+        with governed_runtime(args, state, session,
+                              transcript_streams.claude_session_for(session_key, list(claude_args))):
+            try:
+                code = supervisor.supervise(argv, env)
+            except OSError:
+                return cli_session.fail("session not started: claude_not_startable")
+    except SessionNotStartedError as exc:
+        return cli_session.fail(str(exc))
     # A rejected subscription login or a reached limit is said here with its fix (``seat_status``).
     if profile == launch_process.PROFILE_SEAT and seat_status.finish_seat_session(state, session_key, code, sys.stderr):
         profile_choice.mark_seat_session_ok(state)  # the seat login works: auto may pick seat next time
@@ -212,7 +247,7 @@ def _run_session(args: argparse.Namespace, claude_args: Sequence[str], state: Lo
 
 
 def _launch(args: argparse.Namespace, claude_args: Sequence[str], state: LocalState, purpose: str = "") -> int:
-    session = _open_session(args, claude_args, state, purpose)
+    session = open_session(args, claude_args, state, purpose)
     if isinstance(session, int):
         return session
     return _run_session(args, claude_args, state, session)

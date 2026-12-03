@@ -7,6 +7,7 @@ import json
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import AuditLog, LLMModel, LLMProvider
@@ -165,6 +166,54 @@ async def test_the_test_call_goes_to_litellm_with_the_platform_key_and_shows_no_
     assert seen == [("Bearer sk-virtual", "claude-work")]
 
 
+
+@pytest.mark.asyncio
+async def test_a_local_openai_compatible_endpoint_without_a_key_passes_its_route_test(db, litellm, monkeypatch):
+    original = FakeLiteLLM.__call__
+
+    def answer(self, request):
+        if request.url.path != "/v1/chat/completions":
+            return original(self, request)
+        params = next(iter(self.models.values()))["litellm_params"]
+        if not params.get("api_key"):  # what LiteLLM's OpenAI client answers without one
+            return httpx.Response(500, json={"error": {"message": "OpenAIException - The api_key client option must "
+                                                                  "be set either by passing api_key to the client"}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}]})
+
+    from app.services.secret import set_secret_value
+
+    monkeypatch.setattr(FakeLiteLLM, "__call__", answer)
+    await bundled_routes.save_route(db, _route(alias="local-llm", provider_type="openai_compatible", model="qwen-coder",
+                                               credentials={"api_base": "http://models.internal:8000/v1"}))
+    provider = await _provider(db)
+    provider.api_key_secret_ref = (await set_secret_value(db, tool_name="provider", field_name="api_key",
+                                                          project_id=None, value="sk-virtual")).id
+    await db.commit()
+    assert (await bundled_routes.test_route(db, "local-llm"))["state"] == "ok"
+    params = next(iter(litellm.models.values()))["litellm_params"]
+    assert params["api_key"] == bundled_routes.NO_AUTH_KEY
+    await bundled_routes.save_route(db, _route(alias="local-llm", provider_type="openai_compatible", model="qwen-coder",
+                                               credentials={"api_key": KEY}), alias="local-llm")
+    await bundled_routes.save_route(db, _route(alias="local-llm", provider_type="openai_compatible", model="qwen-coder",
+                                               credentials={}), alias="local-llm")
+    assert next(iter(litellm.models.values()))["litellm_params"]["api_key"] == KEY  # an edit keeps a key it has
+
+@pytest.mark.parametrize(("status", "message", "reason"), [
+    (500, "litellm.APIError: OpenAIException - The api_key client option must be set either by passing api_key to "
+          "the client or by setting the OPENAI_API_KEY environment variable", "the route has no api_key"),
+    (500, "litellm.APIConnectionError: BedrockException - Unable to locate credentials", "no AWS credentials"),
+    (401, "litellm.AuthenticationError: AnthropicException - invalid x-api-key", "refused the route's api_key"),
+    (400, "litellm.BadRequestError: the provider said something private", "LiteLLM or the provider refused"),
+    (401, "Authentication Error, Invalid proxy server token passed. Received API Key = sk-...abcd",
+     "LiteLLM refused the platform's key"),
+    (500, "litellm.APIError: no credentials in this private message", "LiteLLM or the provider refused"),
+])
+def test_a_failed_test_call_names_what_the_admin_can_fix_and_never_the_providers_text(status, message, reason):
+    response = httpx.Response(status, json={"error": {"message": message}})
+    named = bundled_routes._refusal_reason(response)
+    assert reason in named and "litellm." not in named and "private" not in named and "sk-" not in named
+
+
 @pytest.mark.asyncio
 async def test_the_panel_routes_need_an_admin_and_audit_without_the_key(client, db, litellm, auth_headers):
     response = await client.post("/admin/chat/api/panel/model-routes", json=_route(), headers=auth_headers)
@@ -173,3 +222,54 @@ async def test_the_panel_routes_need_an_admin_and_audit_without_the_key(client, 
     assert [row.action for row in audit] == ["admin.model_route.created"] and KEY not in str(audit[0].__dict__)
     anonymous = await client.get("/admin/chat/api/panel/model-routes")
     assert anonymous.status_code in (401, 403)
+
+
+@pytest.mark.asyncio
+async def test_a_route_made_here_is_cleared_for_the_data_class_picked_and_a_catalog_clearance_is_kept(
+        db, litellm, monkeypatch):
+    from app.services.model_catalog.alias_mirror import alias_entries
+
+    async def catalog_sync(_db, provider):
+        # As the real sync: a catalog row for each new alias, cleared for nothing.
+        for alias in alias_entries(provider):
+            known = await _db.execute(select(LLMModel).where(LLMModel.provider_id == provider.id,
+                                                             LLMModel.model_id == alias))
+            if known.scalars().first() is None:
+                _db.add(LLMModel(provider_id=provider.id, model_id=alias, display_name=alias, is_active=True))
+        await _db.commit()
+
+    monkeypatch.setattr(bundled_routes, "_sync", catalog_sync)
+    view = await bundled_routes.save_route(db, _route(data_policy_class="confidential"))
+    provider = await _provider(db)
+    row = (await db.execute(select(LLMModel).where(LLMModel.model_id == "claude-work"))).scalar_one()
+    assert row.cleared_up_to == "confidential"
+    assert view["cleared"] == {row.id: {"before": None, "after": "confidential"}}  # into the route's audit
+    assert alias_entries(provider)["claude-work"]["data_policy_class"] == "confidential"  # the mirror keeps it
+    row.cleared_up_to = "public"  # an admin lowers it in the catalog
+    await db.commit()
+    edited = await bundled_routes.save_route(db, _route(data_policy_class="restricted"), alias="claude-work")
+    assert (await db.get(LLMModel, row.id)).cleared_up_to == "public"
+    assert alias_entries(await _provider(db))["claude-work"]["data_policy_class"] == "public"
+    assert edited["data_policy_class"] == "public"
+    row = await db.get(LLMModel, row.id)
+    row.cleared_up_to = "confidential"
+    await db.commit()
+    with pytest.raises(HTTPException) as lower:  # a lower class on the form would not hold: refused, not saved
+        await bundled_routes.save_route(db, _route(data_policy_class="public"), alias="claude-work")
+    assert lower.value.status_code == 409 and "Model catalog" in lower.value.detail
+
+
+
+@pytest.mark.asyncio
+async def test_a_clearance_an_admin_withdrew_is_not_restored_by_saving_the_route(db, litellm, monkeypatch):
+    async def catalog_sync(_db, provider):
+        await _db.commit()
+
+    monkeypatch.setattr(bundled_routes, "_sync", catalog_sync)
+    provider = await _provider(db)
+    db.add(LLMModel(provider_id=provider.id, model_id="claude-work", display_name="claude-work", is_active=True,
+                    clearance_withdrawn=True))
+    await db.commit()
+    view = await bundled_routes.save_route(db, _route(data_policy_class="internal"))
+    row = (await db.execute(select(LLMModel).where(LLMModel.model_id == "claude-work"))).scalar_one()
+    assert (row.cleared_up_to, "cleared" in view) == (None, False)

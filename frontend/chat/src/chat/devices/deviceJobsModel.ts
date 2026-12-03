@@ -118,6 +118,8 @@ const REASONS: Record<string, string> = {
   device_folder_not_accessible: "the background service on the device cannot read the folder",
   model_invalid: "the model id is not valid",
   model_not_offered: "the device's profile does not offer that model",
+  model_gateway_unavailable: "the model gateway (LiteLLM) could not serve it — send again once it answers",
+  model_gateway_needs_configuration: "the model gateway (LiteLLM) refused the platform's credential — ask your administrator",
 };
 
 export const jobModelLabel = (job: DeviceJob) => {

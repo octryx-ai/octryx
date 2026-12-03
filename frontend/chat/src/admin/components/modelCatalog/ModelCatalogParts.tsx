@@ -1,5 +1,7 @@
 import { categoryLabel } from "./contentCategories";
-import { CAPABILITY_KEYS, CAPABILITY_LABELS, levelLabel, levelTone, orderTag, priceText, statusView, usedByText } from "./modelCatalogContract";
+import {
+  CAPABILITY_KEYS, CAPABILITY_LABELS, isOn, levelLabel, levelTone, NOT_CLEARED_HINT, orderTag, priceText, statusView, usedByText,
+} from "./modelCatalogContract";
 import type { Catalog, CatalogRow, CatalogScope, StatusFilter } from "./modelCatalogContract";
 import type { ContentCategory } from "../providerTab/litellmGatewayApprovedCategories";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
@@ -71,7 +73,13 @@ export function CatalogTableRow({ row, catalog, categories, openId, setOpenId }:
       <td data-label="Cleared up to">
         {row.clearedUpTo
           ? <span className={`work-badge work-badge--${levelTone(row.clearedUpTo, catalog.levels)}`}>{levelLabel(row.clearedUpTo)}</span>
-          : <span className="model-catalog__off">—</span>}
+          : isOn(row) ? (
+            <span className="model-catalog__uncleared" data-testid="catalog-not-cleared">
+              <span className="model-catalog__off">{NOT_CLEARED_HINT}</span>{" "}
+              <button type="button" className="ds-link-button"
+                onClick={(event) => { event.stopPropagation(); setOpenId(row.id); }}>Set clearance</button>
+            </span>
+          ) : <span className="model-catalog__off">—</span>}
       </td>
       <td data-label="Approved for">
         {row.approvedFor.length ? (

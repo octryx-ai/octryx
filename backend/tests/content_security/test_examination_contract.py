@@ -384,6 +384,13 @@ async def _preview(fx):
     assert answer["unfinished"] is True and TEXT not in answer["masked_text"]
 
 
+async def _invocation_input(fx):
+    from app.services.workspace_integrations.invocations.inputs import content_refusal
+
+    refused = await content_refusal(fx.db, "ws-1", {"prompt": TEXT})
+    assert refused is not None and refused["code"] == "content_scan_unfinished"
+
+
 #: consumer module → its property case (each asserts its own boundary).
 CASES = {
     "app.services.content_security.transport": _transport,
@@ -404,6 +411,7 @@ CASES = {
     "app.services.content_security.message_trust": _message_trust,
     "app.services.security_analyzer.content_command": _command,
     "app.services.content_detection.preview": _preview,
+    "app.services.workspace_integrations.invocations.inputs": _invocation_input,
     "app.api.routes.agent_gateway.agent_gateway": launcher_route_case,
     "octryx_claude.content_hooks": launcher_disposition_case,
     "octryx_claude.post_tool_use_hook": launcher_hook_case,

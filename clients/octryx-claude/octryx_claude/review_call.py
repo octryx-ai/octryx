@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import copy
 import json
 import logging
 import shutil
@@ -71,9 +72,13 @@ def claude_result(lines: list[str]) -> dict[str, Any]:
             "usage": {"input_tokens": tokens_in, "output_tokens": int(usage.get("output_tokens") or 0)}}
 
 
-def codex_command(codex: str, *, cwd: str, model: str, images: list[str], answer_file: str) -> list[str]:
+def codex_command(codex: str, *, cwd: str, model: str, images: list[str], answer_file: str,
+                  profiled: bool = False) -> list[str]:
+    from .codex_sandbox import PERMISSION_PROFILE  # noqa: PLC0415
+
+    sandbox = ["-c", f'default_permissions="{PERMISSION_PROFILE}"'] if profiled else ["--sandbox", "read-only"]
     args = [codex, "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--dangerously-bypass-hook-trust",
-            "--sandbox", "read-only", "-C", cwd, "-o", answer_file]
+            *sandbox, "-C", cwd, "-o", answer_file]
     for image in images:
         args += ["--image", image]
     return [*args, *(["-m", model] if model else []), "-"]
@@ -188,15 +193,19 @@ class ReviewCallDriver:
             environment,
             prepare_home,  # noqa: PLC0415
         )
+        from .codex_sandbox import blocked_state_root  # noqa: PLC0415
 
         work = folder / "empty"
         work.mkdir()
         model = str(request.get("model") or prepared.model or "")
         answer_file = folder / "answer.txt"
+        # Read-only as a plan turn: the profile with the read block, not a --sandbox that would replace it.
+        reviewing = copy.copy(prepared)
+        reviewing.extra = {**prepared.extra, "permission_mode": "plan"}
+        home = prepare_home(reviewing, sandboxed=True)
         args = codex_command(prepared.cli_path, cwd=str(work), model=model,
                              images=write_images(folder, list(request.get("images") or [])),
-                             answer_file=str(answer_file))
-        home = prepare_home(prepared, sandboxed=True)
+                             answer_file=str(answer_file), profiled=bool(blocked_state_root(reviewing, "read-only")))
         code, lines = await _run(args, cwd=str(work), env=environment(prepared, home), started=self._started,
                                  stdin=codex_prompt(str(request.get("system") or ""), str(request.get("user") or "")))
         text = answer_file.read_text(encoding="utf-8") if answer_file.exists() else ""

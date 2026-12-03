@@ -26,6 +26,20 @@ def _inside(path: str, root: str) -> bool:
     return resolved == root or resolved.startswith(root.rstrip("/") + "/")
 
 
+def runs_in_launcher_state(cwd: str, state_root: str) -> bool:
+    # Resolved too: the platform sees only the folder Codex reports, not where a link in it leads. Whole folders: a
+    # state root /x/octryx must not cover a project in /x/octryx-shop.
+    if not cwd:
+        return False
+    try:
+        folders = {posixpath.normpath(cwd) + "/", os.path.realpath(cwd) + "/"}
+        roots = {state_root, os.path.realpath(state_root)} if state_root else set()
+    except (OSError, ValueError):
+        return True
+    return any(run_shell.STATE_FOLDER in folder or any(folder.startswith(root.rstrip("/") + "/") for root in roots)
+               for folder in folders)
+
+
 def _absolute(raw: str, cwd: str) -> str:
     expanded = os.path.expanduser(raw)
     return posixpath.normpath(expanded if expanded.startswith("/") else posixpath.join(cwd or "/", expanded))
@@ -66,7 +80,7 @@ def _path_decision(tool_name: str, tool_input: dict[str, Any], cwd: str, policy:
 
 def _bash_decision(command: str, cwd: str, policy: dict[str, Any]) -> tuple[str, str, str]:
     state_root = str(policy.get("state_root") or "")
-    if run_shell.names_platform_credentials(command, state_root):
+    if run_shell.names_platform_credentials(command, state_root) or runs_in_launcher_state(cwd, state_root):
         return SERVER, "", ""
     segments = run_shell.command_segments(command)
     if segments is None:

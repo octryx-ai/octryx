@@ -69,6 +69,8 @@ async def test_bash_tool_refuses_a_guarded_command_in_a_read_only_run():
 @pytest.mark.asyncio
 @pytest.mark.asyncio
 async def test_bash_tool_includes_security_analysis_for_secret_access_review(db, auth_user):
+    db.add(Session(id="security-analysis-secret", user_id=auth_user.id, agent_type="change"))
+    await db.flush()
     context = ToolContext(
         user_id=auth_user.id,
         project_ids=[],

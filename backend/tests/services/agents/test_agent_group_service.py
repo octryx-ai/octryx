@@ -3,7 +3,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.models import AgentDefinition, AgentGroup
+from app.models import AgentDefinition, AgentGroup, Project
 from app.services.agent_group import (
     create_agent_group,
     delete_agent_group,
@@ -15,6 +15,8 @@ from app.services.agent_group import (
 
 @pytest.mark.asyncio
 async def test_agent_group_crud_and_serialization_stay_stable(db, auth_user):
+    db.add(Project(id="project-123", name="agent-group-project"))
+    await db.flush()
     created = await create_agent_group(
         db,
         user_id=auth_user.id,

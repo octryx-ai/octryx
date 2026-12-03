@@ -22,7 +22,7 @@ from app.services.knowledge.retention.holds import MIN_HOLD_SECONDS, acquire_hol
 from app.services.knowledge.retention.reconcile import reconcile_workspace
 from app.time_utils import utc_now
 from tests.knowledge_evidence_runtime_support import build_runtime
-from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
+from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace, workspace_author_id
 from tests.services.knowledge.knowledge_retention_support import FakeMaintenanceClient, maintenance
 from tests.support.knowledge_evidence_s3_support import BUCKET
 
@@ -70,7 +70,7 @@ async def _ingest(db, runtime, authorized, payload: bytes, *, source_key: str = 
         display_title="Runbook",
         declared_media_type="text/plain",
         data=payload,
-        created_by=authorized.project_id,
+        created_by=await workspace_author_id(db, authorized.project_id),
     )
 
 

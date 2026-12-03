@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from ....models import ToolCall
+from ...agent_gateway.tool_check import runs_shell
 from ...workflow_checks.library import FAILED, PASSED, CheckResult
 from .declared_commands import UNKNOWN, full_suite_run, run_outcome
 
@@ -245,7 +246,7 @@ def system_tests_result(system: Any, rows: Sequence[ToolCall], since: datetime |
         return CheckResult(type=CHECK_TYPE, outcome=FAILED, blocking=True,
                            description="System tests (the app running): " + uncovered, detail="")
     runs = [row for row in sorted(rows, key=lambda item: item.created_at or datetime.min)
-            if row.tool_name == "Bash" and (since is None or (row.created_at is not None and row.created_at >= since))
+            if runs_shell(row.tool_name) and (since is None or (row.created_at is not None and row.created_at >= since))
             and full_suite_run(_command(row), command, folder)]
     outcome = run_outcome(_command(runs[-1]), command, succeeded=_green(runs[-1]), output=_text(runs[-1]),
                           app_folder=folder) if runs else ""

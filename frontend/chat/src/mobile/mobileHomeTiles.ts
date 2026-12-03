@@ -1,4 +1,4 @@
-// The Home tiles: counts of runs, Work items and Macs, each only when the person can see it.
+// The Home tiles: counts of runs, Work items, Macs (each only when the person can see it) and the session pool.
 import type { MyDevice } from "../chat/devices/devicesModel";
 import type { HomeTile } from "./HomePage";
 import { runCounts, type RunListRow } from "./mobileRuns";
@@ -11,9 +11,12 @@ type HomeTileFacts = {
   myTasks: number | null;
   devices: MyDevice[] | null;
   onlineMacs: number;
+  // Pool entries the attention list carries for the person's Workspaces.
+  poolWaiting: number;
   onOpenRuns: () => void;
   onOpenWork: (mine: boolean) => void;
   onOpenDevices: () => void;
+  onOpenPool: () => void;
 };
 
 /** Only what the person can see becomes a tile (Work items need the Work operator role; Macs need a device). */
@@ -24,9 +27,11 @@ export function homeTiles({
   myTasks,
   devices,
   onlineMacs,
+  poolWaiting,
   onOpenRuns,
   onOpenWork,
   onOpenDevices,
+  onOpenPool,
 }: HomeTileFacts): HomeTile[] {
   const tiles: HomeTile[] = [];
   if (runRows !== null) {
@@ -52,5 +57,13 @@ export function homeTiles({
       hint: devices.length ? (onlineMacs ? "ready for jobs" : "all offline") : "none connected yet",
       onOpen: onOpenDevices,
     });
+  tiles.push({
+    key: "pool",
+    label: "Session pool",
+    value: poolWaiting,
+    hint: poolWaiting ? "waiting to be taken over" : "none waiting",
+    tone: poolWaiting ? "attention" : undefined,
+    onOpen: onOpenPool,
+  });
   return tiles;
 }

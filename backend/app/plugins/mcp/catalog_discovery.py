@@ -54,7 +54,8 @@ async def _discover(
     if session is None:
         return McpCatalogListing(kind=kind, state=DISCOVERY_NOT_CONNECTED)
     try:
-        response = await call(session)
+        answered = getattr(manager, "answered", None)
+        response = await (answered(server_name, call(session)) if answered is not None else call(session))
     except Exception as error:
         if _is_unsupported(error):
             return McpCatalogListing(kind=kind, state=DISCOVERY_UNSUPPORTED)

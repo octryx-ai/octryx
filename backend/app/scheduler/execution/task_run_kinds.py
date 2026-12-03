@@ -17,6 +17,7 @@ from ...services.session.turn_final_outcome import (
     load_run_final_outcome,
     load_run_turn_error_class,
 )
+from ...services.workspace_integrations.invocations.run_input import TRIGGER_INVOCATION, invocation_prompt
 from ..tickets import (
     build_task_session_metadata as _build_task_session_metadata,
 )
@@ -122,6 +123,7 @@ async def _turn_setup(db, task, task_run, *, trigger_type: str) -> tuple[Any, st
     if inbound_alert:
         prompt = alert_prompt(prompt, inbound_alert)
         session_metadata.update(alert_session_metadata(inbound_alert))
+    prompt = invocation_prompt(prompt, task_run)
     # Record which agent-definition source produced the
     # executed instructions on the canonical session metadata.
     session_metadata.update(payload_resolution_metadata(admitted.agent_definition))
@@ -160,6 +162,7 @@ async def _run_agent_turn(db, scheduler, task, task_run, outcome: _Outcome, *, t
         outcome.action_run_id = action_run.id if action_run is not None else None
         return await scheduler._assign_task_run_session(db, task_run, ready_session.id)
 
+    invoked = trigger_type == TRIGGER_INVOCATION and bool(task_run.started_by)
     session, result_payload = await scheduler._run_agent_for_task(
         db,
         task,
@@ -170,8 +173,9 @@ async def _run_agent_turn(db, scheduler, task, task_run, outcome: _Outcome, *, t
         session_metadata=session_metadata,
         on_session_ready=_session_ready,
         max_iterations=dict(task.config or {}).get("max_iterations"),
-        run_as_user_id=task_run.started_by if inbound_alert else None,
-        skip_session_reuse=bool(inbound_alert),
+        # An invocation's turn runs as whoever invoked it (an integration as its principal), never as the owner.
+        run_as_user_id=task_run.started_by if inbound_alert or invoked else None,
+        skip_session_reuse=bool(inbound_alert) or invoked,
     )
     task_run.session_id = session.id
     if coding_run:

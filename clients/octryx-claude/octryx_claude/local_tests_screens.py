@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .local_tests_words import _PYTHON, _inside, unwrap
+from .shell_tools import shell_command
 
 # A screenshot of the app the session started, by Playwright's own CLI: the run note tells the session to look at
 # each screen at 1280 and 390 px, and Chromium cannot start inside the sandbox (the same mach-register refusal as the
@@ -98,8 +99,8 @@ _SANDBOX_CHROMIUM = re.compile(r"MachPortRendezvousServer|BrowserType\.launch\b.
 
 
 def sandbox_browser_failure(hook_input: dict[str, Any]) -> bool:
-    tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-    if hook_input.get("tool_name") != "Bash" or unwrap(str(tool_input.get("command") or "")) is not None:
+    command = shell_command(hook_input.get("tool_name"), hook_input.get("tool_input"))
+    if command is None or unwrap(command) is not None:
         return False
     # PostToolUse carries ``tool_response``; a command that exited non-zero comes as PostToolUseFailure's ``error``.
     output = [hook_input.get("tool_response"), hook_input.get("error")]
@@ -108,9 +109,9 @@ def sandbox_browser_failure(hook_input: dict[str, Any]) -> bool:
 
 
 def sandbox_tool_failure(hook_input: dict[str, Any], tools: list[tuple[list[str], bool]] | None) -> str | None:
-    tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-    command = " " + " ".join(str(tool_input.get("command") or "").split()) + " "
-    if hook_input.get("tool_name") != "Bash" or unwrap(command.strip()) is not None:
+    given = shell_command(hook_input.get("tool_name"), hook_input.get("tool_input"))
+    command = " " + " ".join((given or "").split()) + " "
+    if given is None or unwrap(command.strip()) is not None:
         return None
     output = [hook_input.get("tool_response"), hook_input.get("error")]
     text = "\n".join(part if isinstance(part, str) else json.dumps(part, default=str) for part in output if part)

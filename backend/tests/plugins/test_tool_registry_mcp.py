@@ -5,6 +5,7 @@ import pytest
 from app.plugins.mcp.models import MCPTool
 from app.tools.context import ToolContext
 from app.tools.registry import execute_tool, get_tool_definitions
+from tests.devices.device_support import user_named
 
 
 def test_mcp_bridge_tool_definitions_present():
@@ -83,7 +84,7 @@ async def test_mcp_bridge_tools_execute_via_manager(db, monkeypatch):
     await enable_capability(db, workspace, "resolve-library-id", risk="read", server_name="context7")
     project = workspace.project
     ctx = ToolContext(
-        user_id="u1",
+        user_id=(await user_named(db, "mcp-bridge-user")).id,
         project_ids=[project.id],
         roles=["admin"],
         session_id="s1",

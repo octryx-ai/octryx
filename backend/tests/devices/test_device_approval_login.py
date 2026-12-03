@@ -57,7 +57,7 @@ async def test_an_api_key_of_the_owner_cannot_approve(client, db, auth_headers, 
                                 json={"decision": "allow_once"})
 
     assert refused.status_code == 403
-    assert refused.json()["reason"] == "interactive_login_required"
+    assert refused.json()["detail"]["code"] == "scope_missing"
     await db.refresh(approval)
     assert approval.decided_at is None
 

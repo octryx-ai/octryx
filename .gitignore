@@ -108,6 +108,8 @@ findings
 .github/*
 !.github/ISSUE_TEMPLATE/
 !.github/PULL_REQUEST_TEMPLATE.md
+# The logo and screenshots README.md shows
+!.github/readme/
 uploads/*
 output/*
 # Gateway qualification evidence (model_gateway/litellm/evidence_writer.py)
@@ -127,3 +129,6 @@ output/*
 bots/teams/*.zip
 
 # VS Code extension build outputs (npm ci, tsc, vsce package)
+
+# Measurement results of tools/eval (local runs, not committed)
+tools/eval/cx1/results/

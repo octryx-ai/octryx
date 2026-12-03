@@ -70,7 +70,7 @@ test("the list says why, how proven and in what state, in words", () => {
   assert.equal(stateStatus({ state: "approved", enabled: false, severity: "warning" }).label, "Switched off");
   assert.equal(approveBlocker(PROPOSAL, "u-2", true), "");
   assert.match(approveBlocker({ ...PROPOSAL, edits: [{ by: "u-2", at: "", fields: [] }] }, "u-2", true), /second person/);
-  assert.match(approveBlocker(PROPOSAL, "u-2", false), /approver permission/);
+  assert.match(approveBlocker(PROPOSAL, "u-2", false), /Approvers above the list/);
 });
 
 function panelWith(proposal, { viewerId = "u-2", mayApprove = true } = {}) {
@@ -127,4 +127,106 @@ test("rejecting asks why and sends the reason", async () => {
   const form = panel.view.root.findAll((node) => node.type === "form")[0];
   await act(async () => { form.props.onSubmit({ preventDefault() {} }); });
   assert.deepEqual(panel.posts[0], { url: "/api/v1/workspaces/ws-1/check-proposals/chp_timeout/reject", body: { reason: "We keep TODOs with a key." } });
+});
+
+const CONVENTION = {
+  ...PROPOSAL, id: "chp_cents",
+  draft: { kind: "convention", lands_in: "code_style:repository", kind_hint: "pattern", summary: "In shop/**/*.py: prices are integer cents.",
+    rule: { scope: "repository", repository: "github:octryx/demo-shop" } },
+  message: { what: "Keep prices in cents.", why: "Corrected 2 times in 2 runs (review_fixed 2).", instead: "" },
+  old_instances: {}, proof: { state: "not_applicable" },
+  evidence: { ...PROPOSAL.evidence, occurrences: [{ ...PROPOSAL.evidence.occurrences[0], link: "/chat?run_id=run-1" }] },
+};
+
+test("a convention shows its text and where it applies, links its evidence and is approved without a proof", async () => {
+  assert.equal(proofStatus(CONVENTION.proof).label, "No proof needed");
+  const panel = panelWith(CONVENTION);
+  await tick();
+  const body = text(byTestId(panel.view, "proposed-check-body")[0]);
+  assert.match(body, /prices are integer cents/);
+  assert.match(body, /Applies to: Repository octryx\/demo-shop/);
+  assert.equal(panel.view.root.findAll((node) => node.type === "a" && node.props.href === "/chat?run_id=run-1").length, 1);
+  assert.equal(byTestId(panel.view, "proposed-check-unproven").length, 0);
+  assert.equal(byTestId(panel.view, "proposed-check-approve")[0].props.disabled, false);
+  await act(async () => { byTestId(panel.view, "proposed-check-approve")[0].props.onClick(); });
+  assert.deepEqual(panel.posts[0].body, { accept_unproven: false, note: "" });
+});
+
+test("changing a convention sends its text and scope; drafting it as a check asks the model once", async () => {
+  const panel = panelWith(CONVENTION);
+  await tick();
+  await act(async () => { byTestId(panel.view, "proposed-check-edit")[0].props.onClick(); });
+  await act(async () => { byTestId(panel.view, "proposed-check-convention-input")[0].props.onChange({ target: { value: "Prices are cents." } }); });
+  await act(async () => { byTestId(panel.view, "proposed-check-scope")[0].props.onChange({ target: { value: "workspace" } }); });
+  const form = panel.view.root.findAll((node) => node.type === "form")[0];
+  await act(async () => { form.props.onSubmit({ preventDefault() {} }); });
+  assert.deepEqual(panel.posts[0], { url: "/api/v1/workspaces/ws-1/check-proposals/chp_cents/edit",
+    body: { draft: { summary: "Prices are cents.", rule: { scope: "workspace" } } } });
+  await act(async () => { byTestId(panel.view, "proposed-check-draft-check")[0].props.onClick(); });
+  assert.equal(panel.posts[1].url, "/api/v1/workspaces/ws-1/check-proposals/chp_cents/draft-check");
+});
+
+test("a requested check offers no Approve yet, but Reject and the way back to its convention", async () => {
+  const panel = panelWith({ ...CONVENTION, draft: { kind: "pattern", requested: true,
+    convention: { draft: CONVENTION.draft, message: CONVENTION.message } }, message: {}, proof: { state: "not_run" } });
+  await tick();
+  assert.match(text(byTestId(panel.view, "proposed-check-body")[0]), /The review model drafts this check/);
+  assert.equal(byTestId(panel.view, "proposed-check-approve").length, 0);
+  assert.equal(byTestId(panel.view, "proposed-check-edit").length, 0);
+  assert.equal(byTestId(panel.view, "proposed-check-reject").length, 1);
+  await act(async () => { byTestId(panel.view, "proposed-check-back")[0].props.onClick(); });
+  assert.equal(panel.posts[0].url, "/api/v1/workspaces/ws-1/check-proposals/chp_cents/back-to-convention");
+});
+
+test("a check that failed to draft can still be rejected, and a convention says why no check came", async () => {
+  const failed = panelWith({ ...CONVENTION, draft: { kind: "pattern", problem: "no run to draft from" }, message: {},
+    proof: { state: "not_run" } });
+  await tick();
+  assert.match(text(byTestId(failed.view, "proposed-check-body")[0]), /could not draft it: no run to draft from/);
+  assert.equal(byTestId(failed.view, "proposed-check-reject").length, 1);
+  const back = panelWith({ ...CONVENTION, draft: { ...CONVENTION.draft, check_problem: "no stack in its paths" } });
+  await tick();
+  assert.match(text(byTestId(back.view, "proposed-check-check-problem")[0]), /no stack in its paths\. It stays a convention/);
+});
+
+test("who made the correction does not approve its convention alone", () => {
+  assert.match(approveBlocker({ ...CONVENTION, evidence: { ...CONVENTION.evidence, correctors: ["u-2"] } }, "u-2", true),
+    /second person/);
+  assert.equal(evidenceText({ evidence: { repeats: 1, runs: 0, sources: { pr_comment: 1 } } }), "1× · PR comment 1");
+});
+
+test("a lesson from a session applies to the whole Workspace only", async () => {
+  const panel = panelWith({ ...CONVENTION, draft: { ...CONVENTION.draft, lands_in: "code_style:workspace",
+    rule: { scope: "workspace", repository: "*" } }, evidence: { ...CONVENTION.evidence, sources: { session_lesson: 1 } } });
+  await tick();
+  assert.match(text(byTestId(panel.view, "proposed-check-body")[0]), /Applies to: The whole Workspace/);
+  await act(async () => { byTestId(panel.view, "proposed-check-edit")[0].props.onClick(); });
+  const options = byTestId(panel.view, "proposed-check-scope")[0].findAll((node) => node.type === "option");
+  assert.deepEqual(options.map((node) => node.props.value), ["workspace"]);
+});
+
+test("the approvers are shown to everyone and changed only by the current approvers", async () => {
+  const puts = [];
+  const fetch = async (url, init) => {
+    if (init?.method === "PUT") puts.push(JSON.parse(init.body));
+    const value = init?.method === "PUT" ? JSON.parse(init.body).approver_permission : "workspace_owner";
+    return { ok: true, status: 200, json: async () => ({ approver_permission: { value, source: "workspace" } }) };
+  };
+  const { ApproverSetting } = load("chat/coding/governance/ApproverSetting.tsx", { fetch });
+  let changed = 0;
+  let view;
+  await act(async () => { view = TestRenderer.create(createElement(ApproverSetting,
+    { workspaceId: "ws-1", mayChange: false, onChanged: () => { changed += 1; } })); });
+  await tick();
+  const [select] = byTestId(view, "proposed-checks-approvers");
+  assert.equal(select.props.value, "workspace_owner");
+  assert.equal(select.props.disabled, true);
+
+  await act(async () => { view.update(createElement(ApproverSetting,
+    { workspaceId: "ws-1", mayChange: true, onChanged: () => { changed += 1; } })); });
+  await act(async () => { byTestId(view, "proposed-checks-approvers")[0].props.onChange({ target: { value: "workspace_admin" } }); });
+  await tick();
+  assert.deepEqual(puts, [{ approver_permission: "workspace_admin" }]);
+  assert.equal(byTestId(view, "proposed-checks-approvers")[0].props.value, "workspace_admin");
+  assert.equal(changed, 1);
 });

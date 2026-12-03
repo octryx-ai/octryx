@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...flows.generation_setting import apply_allow_seat_generation_setting
 from ...system_config import (
     AGENT_AUTH_LOGIN_MODE_KEY,
     ARTIFACT_STORE_BACKEND_KEY,
@@ -30,6 +31,7 @@ async def apply_core_runtime_settings(db: AsyncSession, *, payload: dict[str, An
     await apply_bounded_settings(db, payload, AGENT_LIMIT_SETTINGS)
     # Closed-enum setting with its own writer and validation.
     await apply_runtime_fallback_mode_setting(db, payload=payload)
+    await apply_allow_seat_generation_setting(db, payload=payload)
     await apply_bounded_settings(db, payload, COST_LIMIT_SETTINGS)
     await _apply_artifact_store_settings(db, payload)
 

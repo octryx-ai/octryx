@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ...models import ToolCall
-from .codex_exec_keys import EXEC_CALL_KEY, _Call, _hook_key, _occurrence_call, _parameters, _slot_matches
+from .codex_exec_keys import EXEC_CALL_KEY, SHELL_CALL, _Call, _hook_key, _occurrence_call, _parameters, _slot_matches
 from .codex_exec_parser import exec_occurrences
 from .contract import (
     EXECUTION_OUTCOME_FAILED,
@@ -125,10 +125,10 @@ def _matched_row(hook: ToolCall, slot: _Slot) -> ToolCall:
     hook_input = reported.get("input") if isinstance(reported.get("input"), Mapping) else {}
     parameters.update({"block_index": _parameters(slot.row).get("block_index"), "input": dict(hook_input),
                        EXEC_MATCH_KEY: {"exec_tool_use_id": slot.row.request_id, "occurrence": slot.occurrence}})
-    if call is not None and call.tool == "Bash":
+    if call is not None and call.tool == SHELL_CALL:
         parameters["command"] = call.command
     succeeded = executed.get("outcome") == EXECUTION_OUTCOME_SUCCEEDED
-    if succeeded and call is not None and call.tool == "Bash":
+    if succeeded and call is not None and call.tool == SHELL_CALL:
         succeeded = _exec_green(slot.row)  # a shell call's own exit status lives only in the exec's output
     return ToolCall(id=hook.id, session_id=hook.session_id, message_id=hook.message_id, tool_name=hook.tool_name,
                     parameters=parameters, status=TOOL_CALL_STATUS_SUCCESS if succeeded else TOOL_CALL_STATUS_ERROR,

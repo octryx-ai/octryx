@@ -19,7 +19,6 @@ from ....services.worker import (
     list_workers,
     patch_worker,
 )
-from ._workers_delegation_routes import router as delegation_router
 from ._workers_escalation_routes import router as escalation_router
 from ._workers_monitor_routes import router as monitor_router
 from ._workers_pool_routes import router as pool_router
@@ -29,7 +28,6 @@ from ._workers_shift_routes import router as shift_router
 router = APIRouter(prefix="/api/v1/workers", tags=["workers"])
 router.include_router(pool_router)
 router.include_router(monitor_router)
-router.include_router(delegation_router)
 router.include_router(shift_router)
 router.include_router(reporting_router)
 router.include_router(escalation_router)

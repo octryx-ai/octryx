@@ -63,6 +63,27 @@ CONFIRMATION_LABELS: dict[str, dict[str, str]] = {
 }
 
 
+# A flow's brief: approving it uses it (and posts it when a Post follows); in a line of blocks anything else ends the
+# run, in a workflow whose "changed" leads on the brief goes back.
+BRIEF_LABELS = {CONFIRMED: "Approve", CHANGED: "Do not use it", STOPPED: "Stop"}
+
+
+def _confirmation_labels(waiting: dict[str, Any], *, changed_ends: bool) -> dict[str, str]:
+    payload = dict(waiting.get("payload") or {})
+    if payload.get("shows") == "composed_brief":
+        labels = BRIEF_LABELS if changed_ends else {**BRIEF_LABELS, CHANGED: "Send it back"}
+        return {**labels, CONFIRMED: "Approve and post"} if payload.get("posts") else labels
+    return CONFIRMATION_LABELS.get(str(waiting.get("subject") or ""), CONFIRMATION_LABELS["advance"])
+
+
+async def _changed_ends(db: AsyncSession, run: WorkflowRun) -> bool:
+    from .graph import NODE_OUTCOME, graph_for_run
+
+    graph = await graph_for_run(db, run)
+    target = next((edge.target for edge in graph.exits(str(run.current_node_id or "")) if edge.when == CHANGED), "")
+    return getattr(graph.nodes.get(target), "kind", None) == NODE_OUTCOME
+
+
 # Statement (a) (``documentation/acceptance``): its own actions, never confirm/change/stop.
 MAX_REPLY_CHARS_INPUT = 100_000  # a transport guard, never a cut of a real answer
 ACCEPTANCE_LABELS = {"accept": "Accept (observed on the named environment)", "not_testable_yet": "Not testable yet",
@@ -221,7 +242,8 @@ async def decision_actions(db: AsyncSession, run: WorkflowRun, *, user: User | N
     if run.waiting_kind == WAITING_CONFIRMATION and can_confirm:
         if waiting.get("subject") == SUBJECT_FUNCTIONAL_ACCEPTANCE:
             return _acceptance_actions(waiting, late=False)
-        labels = CONFIRMATION_LABELS.get(str(waiting.get("subject") or ""), CONFIRMATION_LABELS["advance"])
+        brief = dict(waiting.get("payload") or {}).get("shows") == "composed_brief"
+        labels = _confirmation_labels(waiting, changed_ends=brief and await _changed_ends(db, run))
         actions = [{"key": "confirm", "label": labels[CONFIRMED], "input": None},
                    {"key": "change", "label": labels[CHANGED],
                     "input": dict(FOLLOWUP_CHANGE_INPUT) if waiting.get("subject") == SUBJECT_FOLLOWUP else

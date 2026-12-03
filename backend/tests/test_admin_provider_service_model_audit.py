@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+import pytest_asyncio
 from fastapi import HTTPException
 
 from app.agent.runtime.runtime_errors import ProviderRuntimeError
@@ -13,6 +14,12 @@ from app.models.runtime.llm_provider import LLMModel
 from app.services.admin.provider import _admin_provider_models, admin_provider_service
 from tests.admin_provider_service_contract_support import _assert_provider_audit_has_no_secret_values, _audit_log
 from tests.model_gateway.conftest import gateway_provider
+from tests.support.actor_users import ensure_actor_users
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _actor(db):
+    await ensure_actor_users(db, "provider-audit-admin")
 
 
 @pytest.mark.asyncio

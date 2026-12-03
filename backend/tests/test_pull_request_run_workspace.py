@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from app.models import (
     Project,
@@ -195,7 +195,13 @@ async def test_the_worker_reads_only_records_bound_to_their_items_workspace(db):
     own, foreign = await _item(db), await _item(db)
     bound = await _record(db, own, pr_id="1")
     disagreeing = await _record(db, own, scope_key=foreign.project_id, pr_id="2")
-    global_scope = await _record(db, own, scope_key="global", pr_id="3")
+    # A scope that is no Workspace exists only as data from before scope_key: written without the flush's events,
+    # whose trigger event would need a Workspace.
+    global_id = str(uuid.uuid4())
+    await db.execute(insert(WorkPullRequest).values(
+        id=global_id, work_item_id=own.id, scope_key="global", created_by=(await _admin(db)).id, pr_url=PR_URL,
+        **{**IDENTITY, "title": "foreign", "status": "open", "pr_id": "3"}))
+    global_scope = await db.get(WorkPullRequest, global_id)
     due = set((await db.execute(refresh.due_pull_requests_query(batch=500))).scalars())
     assert bound.id in due and {disagreeing.id, global_scope.id}.isdisjoint(due)
     for row in (disagreeing, global_scope):

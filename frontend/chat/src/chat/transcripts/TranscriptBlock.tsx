@@ -63,7 +63,7 @@ export function TranscriptBlock({ item }: { item: DisplayItem }) {
           <Meta item={item} />
         </div>
         {item.markdown && !hasRedaction(item.body) ? (
-          <div className="transcript-block__markdown"><MarkdownRenderer content={item.body} theme={theme()} /></div>
+          <div className="transcript-block__markdown"><MarkdownRenderer content={item.body} theme={theme()} images="same-origin" /></div>
         ) : (
           <div className="transcript-block__text"><RedactedText value={item.body} /></div>
         )}

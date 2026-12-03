@@ -21,6 +21,7 @@ from .platform.dispatch import (
     CLASS_PERMISSION,
     CLASS_PR_CONFLICT,
     CLASS_SCOPE_MISMATCH,
+    CLASS_TOO_LARGE,
     CLASS_TRANSIENT,
     CLASS_WORKSPACE_DIRTY,
 )
@@ -30,6 +31,7 @@ from .states import (
     PAUSE_AUDIENCE_UNPROVEN,
     PAUSE_ENVIRONMENT_NOT_READY,
     PAUSE_NEEDS_CONFIGURATION,
+    PAUSE_PR_TOO_LARGE,
     PAUSE_PUBLISH_UNVERIFIED,
     PAUSE_WORKSPACE_DIRTY,
     STATUS_PAUSED,
@@ -43,10 +45,11 @@ S1_RECOVERABLE = frozenset({s1.CLASS_NEEDS_CONFIGURATION, s1.CLASS_PUBLISH_UNVER
                             s1.CLASS_AUDIENCE_UNPROVEN, s1.CLASS_PAGE_CHANGED, s1.CLASS_TARGET_DRIFT})
 RECOVERABLE = frozenset({CLASS_ALREADY_EXISTS, CLASS_NOT_CONFIGURED, CLASS_PERMISSION, CLASS_TRANSIENT, CLASS_EXTERNAL,
                          CLASS_BRANCH_CONFLICT, CLASS_PR_CONFLICT, CLASS_ENVIRONMENT_NOT_READY,
-                         CLASS_WORKSPACE_DIRTY}) | S1_RECOVERABLE
+                         CLASS_WORKSPACE_DIRTY, CLASS_TOO_LARGE}) | S1_RECOVERABLE
 # A failure class with its own pause reason (the run card names it); every other one pauses ``action_failed``.
 PAUSE_REASON_OF = {CLASS_ENVIRONMENT_NOT_READY: PAUSE_ENVIRONMENT_NOT_READY,
                    CLASS_WORKSPACE_DIRTY: PAUSE_WORKSPACE_DIRTY,
+                   CLASS_TOO_LARGE: PAUSE_PR_TOO_LARGE,
                    s1.CLASS_NEEDS_CONFIGURATION: PAUSE_NEEDS_CONFIGURATION,
                    s1.CLASS_PUBLISH_UNVERIFIED: PAUSE_PUBLISH_UNVERIFIED,
                    s1.CLASS_RECONCILE_INCOMPLETE: PAUSE_PUBLISH_UNVERIFIED,
@@ -57,7 +60,8 @@ PAUSED_AT_ACTION = frozenset({PAUSE_ACTION_FAILED, *PAUSE_REASON_OF.values()})
 ACTION_RETRY = "retry_action"
 ACTION_ADOPT_BRANCH = "adopt_branch"
 ACTION_NEW_BRANCH = "new_branch"
-DECISIONS = frozenset({ACTION_RETRY, ACTION_ADOPT_BRANCH, ACTION_NEW_BRANCH})
+ACTION_OPEN_ANYWAY = "open_pr_anyway"
+DECISIONS = frozenset({ACTION_RETRY, ACTION_ADOPT_BRANCH, ACTION_NEW_BRANCH, ACTION_OPEN_ANYWAY})
 EVENT_NOT_RECOVERABLE = "action_failure_not_recoverable"
 _BRANCH_NAME = re.compile(r"^(?!-)(?!/)(?!.*\.\.)(?!.*//)(?!.*\.lock$)(?!.*/$)[A-Za-z0-9._/-]{1,200}$")
 _CLASS_TEXTS = {
@@ -71,6 +75,7 @@ _CLASS_TEXTS = {
     CLASS_ENVIRONMENT_NOT_READY: "the working folder cannot run the repository's tests yet",
     CLASS_WORKSPACE_DIRTY: "the working folder has uncommitted changes that are not this run's",
     CLASS_SCOPE_MISMATCH: "the write-back definition belongs to another Workspace",
+    CLASS_TOO_LARGE: "the change is too large to review as one pull request",
     s1.CLASS_NEEDS_CONFIGURATION: "the publication is not configured",
     s1.CLASS_PUBLISH_UNVERIFIED: "the publication may have been sent but could not be proven",
     s1.CLASS_RECONCILE_INCOMPLETE: "the check for an earlier send did not complete",
@@ -138,6 +143,12 @@ def _paused_failure(run: WorkflowRun) -> dict[str, Any]:
 
 def pause_actions(run: WorkflowRun) -> list[dict[str, Any]]:
     pause = dict(dict(run.node_state or {}).get("pause") or {})
+    if pause.get("failure_class") == CLASS_TOO_LARGE:
+        # Retrying cannot shrink the change: the work is split into stories, or a Workspace admin opens it as it is.
+        return [{"key": "change_plan", "label": "Split it into smaller stories (change the plan)", "input": None},
+                {"key": ACTION_OPEN_ANYWAY, "label": "Open it as one pull request anyway (Workspace admin)",
+                 "input": {"name": "reason", "kind": "text", "label": "Why is it reviewed as one pull request?",
+                           "default": "", "required": True}}]
     label = _RETRY_LABELS.get(str(pause.get("failure_class") or ""), "Retry the step")
     actions: list[dict[str, Any]] = [{"key": ACTION_RETRY, "label": label, "input": None}]
     if pause.get("failure_class") == CLASS_BRANCH_CONFLICT:
@@ -170,6 +181,15 @@ async def decide(db: AsyncSession, run: WorkflowRun, *, user: User, action: str,
         context["publish_unverified_retries"] = {**retries, str(pause["action_node_id"]): used + 1}
     if action in (ACTION_ADOPT_BRANCH, ACTION_NEW_BRANCH) and pause.get("failure_class") != CLASS_BRANCH_CONFLICT:
         raise WorkflowRunError("not_branch_conflict", "Only a branch conflict offers this choice.", 422)
+    if (action == ACTION_OPEN_ANYWAY) != (pause.get("failure_class") == CLASS_TOO_LARGE):
+        raise WorkflowRunError("not_this_pause", "A change over the size limit is split or opened anyway; nothing "
+                                                 "else is opened anyway.", 422)
+    if action == ACTION_OPEN_ANYWAY:
+        from .pr_size import open_anyway
+
+        override = await open_anyway(db, run, user=user, reason=str(body.get("reason") or ""), pause=pause)
+        payload.update(lines=override["lines"], limit=override["limit"], reason=override["reason"])
+        context = dict(run.context or {})
     if action == ACTION_ADOPT_BRANCH:
         payload.update(branch=detail.get("branch"), head=detail.get("remote_head"),
                        foreign_commits=list(detail.get("foreign_commits") or []))
@@ -211,6 +231,7 @@ def failure_route_errors(graph: PhasedGraph) -> list[dict[str, str]]:
     return errors
 
 
-__all__ = ["ACTION_ADOPT_BRANCH", "ACTION_NEW_BRANCH", "ACTION_RETRY", "DECISIONS", "PAUSED_AT_ACTION", "RECOVERABLE",
+__all__ = ["ACTION_ADOPT_BRANCH", "ACTION_NEW_BRANCH", "ACTION_OPEN_ANYWAY", "ACTION_RETRY", "DECISIONS",
+           "PAUSED_AT_ACTION", "RECOVERABLE",
            "S1_RECOVERABLE", "decide",
            "enter_pause_node", "failure_route_errors", "pause_actions", "record_failure"]

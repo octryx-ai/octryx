@@ -18,7 +18,7 @@ from tests.knowledge_evidence_seed_support import (
 )
 from tests.knowledge_runtime_support import set_evidence_runtime
 from tests.support.knowledge_evidence_s3_support import BUCKET
-from tests.support.multipart_admission_support import OVERRIDDEN_USER_CREDENTIAL
+from tests.support.multipart_admission_support import overridden_user_credential
 
 BASE = "/api/v1/workspaces"
 TEXT = b"The Zurich datacenter hosts the primary cluster.\n\nFailover runs from Geneva.\n"
@@ -51,7 +51,7 @@ async def _upload(client, workspace_id: str, *, source_key: str = "runbook", pay
     response = await client.post(
         f"{BASE}/{workspace_id}/knowledge/sources",
         files={"file": ("ignored.txt", payload, "text/plain")},
-        headers=OVERRIDDEN_USER_CREDENTIAL,
+        headers=overridden_user_credential(),
         data={"source_key": source_key, "display_title": "Zurich runbook / v2"},
     )
     assert response.status_code == 201

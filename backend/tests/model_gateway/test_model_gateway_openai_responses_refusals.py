@@ -123,3 +123,18 @@ async def test_a_workspace_that_does_not_allow_codex_refuses_the_route(client, d
 
     _assert_refused(response, 403, "engine_not_allowed_in_workspace", "permission_error")
     assert fake.requests == []
+
+
+async def test_tools_offered_in_an_additional_tools_item_are_refused_never_dropped(client, responses_setup):  # noqa: F811
+    fake, build = responses_setup
+    body = _body()
+    exec_tool = {"type": "custom", "name": "exec", "format": {"type": "grammar", "syntax": "lark",
+                                                              "definition": "start: /.+/"}}
+    body["input"].insert(0, {"type": "additional_tools", "role": "developer",
+                             "tools": [{"type": "namespace", "name": "functions", "tools": [exec_tool]}]})
+
+    response = await client.post(ROUTE, json=body, headers=await build())
+
+    error = _assert_refused(response, 400, "responses_additional_tools_unsupported", "invalid_request_error")
+    assert "code mode" in error["message"]
+    assert fake.requests == []

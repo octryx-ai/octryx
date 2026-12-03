@@ -4,8 +4,6 @@ import { BOT_INTRO } from "./prReviewBotTexts";
 import { botLoadProblem, readBotPayload, type BotPayload, type BotRepository } from "./prReviewBotModel";
 import { PrReviewBotCard } from "./PrReviewBotCard";
 import { ReviewSeatToggle } from "./ReviewSeatToggle";
-import { RuleProposalsBlock } from "./RuleProposals";
-import { useRuleProposals } from "./useRuleProposals";
 import { call, workspacePath } from "./reviewBotApi";
 import "./prReviewBot.css";
 
@@ -14,7 +12,6 @@ export function PrReviewBotSection({ workspaceId }: { workspaceId: string }) {
   const [payload, setPayload] = useState<BotPayload | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const rules = useRuleProposals(workspaceId);
 
   useEffect(() => {
     let current = true;
@@ -52,9 +49,7 @@ export function PrReviewBotSection({ workspaceId }: { workspaceId: string }) {
       ) : null}
       {payload?.repositories.map((row) => (
         <PrReviewBotCard key={row.id} workspaceId={workspaceId} row={row} triggers={payload.triggers}
-          canEdit={payload.canEdit} webhookConfigured={payload.webhookConfigured} onSaved={replace}>
-          <RuleProposalsBlock workspaceId={workspaceId} repositoryId={row.id} repositoryName={row.name} rules={rules} />
-        </PrReviewBotCard>
+          canEdit={payload.canEdit} webhookConfigured={payload.webhookConfigured} onSaved={replace} />
       ))}
     </section>
   );

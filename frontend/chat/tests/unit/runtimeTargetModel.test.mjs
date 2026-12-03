@@ -8,6 +8,7 @@ import {
   runtimeTargetText,
   runtimeTargetsPath,
 } from "../../src/chat/workflowRun/runtimeTargetModel.ts";
+import { POOL_DEVICE_ID, runOnLabel } from "../../src/chat/devices/executionTarget.ts";
 import { runActionRequest, startRunBody } from "../../src/chat/workflowRun/workflowRunRequests.ts";
 import { runStatusLabel } from "../../src/chat/workflowRun/workflowRunStatus.ts";
 
@@ -54,6 +55,14 @@ test("the card says where the run executes and a device run's composer sends fro
   assert.equal(composerTargetOf({ kind: "server", label: "the Server" }), null);
   assert.equal(runStatusLabel({ status: "waiting", waiting_kind: "waiting_for_device", pause_reason: null,
     outcome: null }), "Waiting for the device");
+});
+
+test("a finished server-runner run's composer runs on the Server, not on the runner as if it were the person's device", () => {
+  const composer = composerTargetOf({ kind: "device", label: "the server runners", device_id: "runner_3",
+    folder: "/workspace", profile: "governed", pool: true });
+  assert.equal(composer.deviceId, POOL_DEVICE_ID);
+  assert.equal(composer.folder, "", "the pool picks the runner's folder");
+  assert.equal(runOnLabel(composer, "runner-3"), "Run on: Server");
 });
 
 test("auto is offered and kept as the default; a run chosen automatically says why", () => {

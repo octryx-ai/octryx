@@ -12,17 +12,12 @@ from app.exceptions.api import AuthenticationError, AuthorizationError
 from ...db import get_db
 from ...http_security import API_KEY_HEADER
 from ...models import Role, User, UserRole
-from ..api_key import authenticate_api_key
+from ..api_key import API_KEY_PREFIX, authenticate_api_key
+from ..api_key.key_scopes import key_route_refusal
 from .audit import record_auth_audit_event
 from .tokens import cookie_access_token, decode_token
 
 security = HTTPBearer(auto_error=False)
-
-
-def _check_api_key_scope(api_key_scopes: list[str] | None, required_scope: str) -> bool:
-    if not api_key_scopes:
-        return False
-    return required_scope in {str(s).strip().lower() for s in api_key_scopes}
 
 
 async def get_current_user(
@@ -30,14 +25,20 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    raw_api_key = str(request.headers.get(API_KEY_HEADER) or "").strip()
+    bearer_token = str(credentials.credentials or "").strip() if credentials else ""
+    # An OpenAI client sends its key as a bearer token.
+    raw_api_key = str(request.headers.get(API_KEY_HEADER) or "").strip() or (
+        bearer_token if bearer_token.startswith(API_KEY_PREFIX) else "")
     if raw_api_key:
         user, api_key = await authenticate_api_key(db, raw_api_key)
+        route = request.scope.get("route")
+        refusal = key_route_refusal(request.method, getattr(route, "path", ""), api_key.scopes)
+        if refusal is not None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refusal)
         request.state.api_key_id = api_key.id
         request.state.api_key_project_id = api_key.project_id
-        request.state.api_key_scopes = list(api_key.scopes or [])  # the key's scopes bound the request
+        request.state.api_key_scopes = list(api_key.scopes or [])
         return user
-    bearer_token = str(credentials.credentials or "").strip() if credentials else ""
     token = bearer_token or cookie_access_token(request)
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
@@ -96,19 +97,3 @@ async def require_role(*role_names: str):
         return current_user
 
     return role_checker
-
-
-def require_api_key_scope(*required_scopes: str):
-    """Dependency factory: require API key to have one of the given scopes."""
-
-    async def scope_checker(request: Request) -> None:
-        if not hasattr(request.state, "api_key_id"):
-            return  # bearer token auth — skip scope check
-        api_key_scopes = list(getattr(request.state, "api_key_scopes", []) or [])
-        if not any(_check_api_key_scope(api_key_scopes, s) for s in required_scopes):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"API key lacks required scope. Required: {', '.join(required_scopes)}",
-            )
-
-    return scope_checker

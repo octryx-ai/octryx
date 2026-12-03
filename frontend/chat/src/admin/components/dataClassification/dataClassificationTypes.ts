@@ -34,6 +34,7 @@ export type InstanceDefault = {
   classification: string | null;
   environmentInEffect: boolean;
   environmentValue: string | null;
+  presetInEffect: boolean;
   levels: ClassificationLevel[];
   unclassifiedWorkspaces: number | null;
 };

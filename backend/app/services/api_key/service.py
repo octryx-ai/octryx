@@ -31,6 +31,13 @@ def generate_api_key_value() -> tuple[str, str]:
     return raw_key, raw_key[:12]
 
 
+def future_expiry(expires_at: datetime | None) -> datetime | None:
+    if expires_at is not None and ensure_utc(expires_at) <= utc_now_aware():
+        raise HTTPException(status_code=422, detail={"code": "expiry_in_the_past",
+                                                     "message": "A key cannot expire in the past."})
+    return expires_at
+
+
 def normalize_api_key_scopes(scopes: list[str] | None) -> list[str]:
     normalized: list[str] = []
     seen: set[str] = set()
@@ -100,6 +107,12 @@ async def create_api_key_for_user(
         raise HTTPException(status_code=422, detail="Name is required")
     # An unknown Workspace and one the caller is no member of answer the same 404 (platform admins see every one).
     await require_visible_workspace(db, current_user.id, project_id)
+    expires_at = future_expiry(expires_at)
+    resolved_scopes = normalize_api_key_scopes(scopes)
+    if not resolved_scopes:
+        # Every route names the scope a key needs (route_scopes): a key without one could only say who it is.
+        raise HTTPException(status_code=422, detail={"code": "scopes_required",
+                                                     "message": "A key needs at least one scope."})
     raw_key, key_prefix = generate_api_key_value()
     entry = APIKey(
         user_id=current_user.id,
@@ -107,7 +120,7 @@ async def create_api_key_for_user(
         key_hash=_hash_api_key(raw_key),
         key_prefix=key_prefix,
         name=resolved_name,
-        scopes=normalize_api_key_scopes(scopes),
+        scopes=resolved_scopes,
         expires_at=ensure_utc(expires_at) if expires_at else None,
     )
     db.add(entry)

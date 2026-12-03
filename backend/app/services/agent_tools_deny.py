@@ -8,6 +8,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .agent_gateway.tool_check import SHELL_TOOL_NAMES
+
 REASON_AGENT_TOOLS_DENY = "agent_tools_deny"
 REFUSAL_POLICY = "agent_tools_deny"
 
@@ -19,7 +21,7 @@ NATIVE_EQUIVALENTS: dict[str, frozenset[str]] = {
     "list_workspace_directory": frozenset({"LS"}),
     "web_fetch": frozenset({"WebFetch"}),
     "web_search": frozenset({"WebSearch"}),
-    "bash": frozenset({"Bash"}),
+    "bash": SHELL_TOOL_NAMES,  # every tool that runs a shell command
     "write_workspace_file": frozenset({"Write"}),
     "edit_workspace_file": frozenset({"Edit"}),
     "multi_edit_workspace_file": frozenset({"MultiEdit"}),

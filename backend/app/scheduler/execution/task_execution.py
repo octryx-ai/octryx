@@ -14,6 +14,7 @@ from app.services.worker_pool.state import release_worker_assignment
 from ...services.agent_definition_execution_outcomes import AgentDefinitionExecutionError
 from ...services.circuit_breaker import resolve_failed_task_run
 from ...services.content_security.refusal import TURN_ERROR_CONTENT_BLOCKED, turn_error_class
+from ...services.devices.agent_runtime import ActionRunStoppedError
 from ...services.runtime_ownership.process_identity import current_process_id
 from ...services.secure_work.intake.registry import sync_task_types as intake_sync_task_types
 from ...time_utils import utc_now
@@ -217,6 +218,8 @@ async def _run_task(db, scheduler, task, task_run, outcome: _Outcome, *, trigger
     except ActionAdmissionError as exc:
         # Refused before any session or model dispatch; fixed code only.
         _refused(task_run, outcome, exc.code, "action_admission_refusal", exc.as_metadata())
+    except ActionRunStoppedError as exc:
+        _refused(task_run, outcome, str(exc), "workflow_run_stop", {"code": str(exc), "workflow_run_stopped": True})
     except Exception as exc:
         _crashed(task_run, outcome, exc)
 

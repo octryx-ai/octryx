@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.models import ClarificationQuestion
 from app.tools.clarification import AskClarificationTool
 from app.tools.definitions.clarification import get_clarification_definitions
+from tests.support.actor_users import new_session
 
 
 def test_ask_clarification_tool_registered():
@@ -56,7 +57,7 @@ async def test_ask_clarification_tool_requires_session_id():
 async def test_ask_clarification_tool_uses_existing_context_db_session(db):
     tool = AskClarificationTool()
     context = MagicMock()
-    context.session_id = "test-session"
+    context.session_id = await new_session(db, "test-user")
     context.user_id = "test-user"
     context.project_config = {}
     context.db = db
@@ -69,7 +70,7 @@ async def test_ask_clarification_tool_uses_existing_context_db_session(db):
     persisted = (
         await db.execute(
             select(ClarificationQuestion).where(
-                ClarificationQuestion.session_id == "test-session",
+                ClarificationQuestion.session_id == context.session_id,
                 ClarificationQuestion.question_id == "repo-scope",
             )
         )

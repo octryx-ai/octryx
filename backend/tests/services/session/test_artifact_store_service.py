@@ -121,6 +121,10 @@ async def test_persisted_tool_artifact_supports_s3_backend(db, monkeypatch):
     monkeypatch.setattr(artifact_store_module, "_build_s3_client", lambda: FakeS3Client())
 
     payload = {"items": [{"name": "item-1"}], "status": "ok"}
+    db.add(Session(id="session-s3", user_id="user-1", agent_type="diagnosis"))
+    await db.flush()
+    db.add(Message(id="message-s3", session_id="session-s3", role="assistant", content="artifact source"))
+    await db.flush()
     metadata = await persist_tool_artifact_payload(
         db,
         artifact_id="artifact-s3",
@@ -177,6 +181,10 @@ async def test_persisted_tool_artifact_supports_gcs_backend(db, monkeypatch):
     monkeypatch.setattr(artifact_store_module, "_build_gcs_client", lambda: FakeGcsClient())
 
     payload = {"items": [{"name": "item-2"}], "status": "ok"}
+    db.add(Session(id="session-gcs", user_id="user-1", agent_type="diagnosis"))
+    await db.flush()
+    db.add(Message(id="message-gcs", session_id="session-gcs", role="assistant", content="artifact source"))
+    await db.flush()
     metadata = await persist_tool_artifact_payload(
         db,
         artifact_id="artifact-gcs",

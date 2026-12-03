@@ -12,11 +12,11 @@ from typing import Any
 from app.services.error_facts import error_text
 
 from ...tools.results import safe_tool_error_message
-from ._payloads import normalize_content_items, normalize_prompt_messages
+from ._payloads import normalize_content_items, normalize_prompt_messages, tool_failure
 from .catalog_discovery import discover_mcp_prompts, discover_mcp_resources
 from .models import MCPPrompt, MCPResource, MCPServerConfig, MCPTool, OAuthConfig, TransportType
 from .oauth import _auth_headers, _ensure_token, _oauth_fetch_token, _oauth_register_client
-from .session_runner import McpSessionRunner
+from .session_runner import McpCallTimeoutError, McpSessionRunner, bounded, tool_call_timeout
 
 try:
     from mcp import ClientSession, StdioServerParameters
@@ -60,6 +60,7 @@ class MCPClientManager:
         self._runners: dict[str, McpSessionRunner] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._oauth_configs: dict[str, OAuthConfig] = {}
+        self.failures: dict[str, BaseException] = {}  # the last connect or call error, read by the credential check
 
     def register_server(self, config: MCPServerConfig) -> None:
         self._servers[config.name] = config
@@ -107,6 +108,7 @@ class MCPClientManager:
         if http_client is not None:
             self._schedule_async_close(http_client)
         self._oauth_configs.pop(name, None)
+        self.failures.pop(name, None)
         if name in self._servers:
             del self._servers[name]
         if name in self._locks:
@@ -236,9 +238,7 @@ class MCPClientManager:
                 log.warning(f"OAuth token unavailable for '{name}'; attempting unauthenticated connection")
             self._oauth_configs[name] = config.oauth
 
-        # Build extra headers for authenticated connections. Static headers are
-        # intended for remote MCP servers that require a provider-specific API
-        # key header instead of OAuth.
+        # Static headers serve remote MCP servers that take a provider API key or a per-Workspace token, not OAuth.
         headers = dict(config.headers or {})
         if config.oauth:
             headers.update(_auth_headers(config.oauth))
@@ -276,6 +276,7 @@ class MCPClientManager:
                 return await self._start_runner(name, lambda: sse_client(config.url), "SSE (no auth headers)")
 
         except Exception as e:
+            self.failures[name] = e
             log.error("Failed to connect via HTTP to '%s': %s", name, error_text("mcp_http_connect_failed", e))
             self._sessions.pop(name, None)
             runner = self._runners.pop(name, None)
@@ -363,8 +364,12 @@ class MCPClientManager:
                 return False
         return False
 
+    async def answered(self, name: str, request: Any, timeout: float | None = None) -> Any:
+        return await bounded(self._runners.get(name), request, timeout or tool_call_timeout(), name)
+
     async def is_connected(self, name: str) -> bool:
-        return name in self._sessions
+        runner = self._runners.get(name)
+        return name in self._sessions and (runner is None or runner.running)
 
     def get_tools(self, name: str | None = None) -> list[MCPTool]:
         if name:
@@ -376,60 +381,32 @@ class MCPClientManager:
 
     async def call_tool(self, name: str, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if not MCP_AVAILABLE:
-            return {
-                "error": "MCP package not installed",
-                "mcp_server": name,
-                "mcp_tool": tool_name,
-                "source": "mcp",
-                "error_category": "provider_failure",
-                "reason": "mcp_package_not_installed",
-            }
-
-        if name not in self._sessions:
-            connected = await self.connect(name)
-            if not connected:
-                return {
-                    "error": f"Not connected to MCP server '{name}'",
-                    "mcp_server": name,
-                    "mcp_tool": tool_name,
-                    "source": "mcp",
-                    "error_category": "inactive_server",
-                    "reason": "mcp_server_not_connected",
-                }
-
+            return tool_failure(name, tool_name, "MCP package not installed", "provider_failure",
+                                "mcp_package_not_installed")
+        if name not in self._sessions and not await self.connect(name):
+            return tool_failure(name, tool_name, f"Not connected to MCP server '{name}'", "inactive_server",
+                                "mcp_server_not_connected")
+        timeout = tool_call_timeout()
         try:
-            session = self._sessions[name]
-            result = await session.call_tool(tool_name, arguments)
-
+            result = await self.answered(name, self._sessions[name].call_tool(tool_name, arguments), timeout)
             if hasattr(result, "content"):
-                return {"success": True, "content": normalize_content_items(result.content)}
-            else:
-                return {"success": True, "result": str(result)}
-
+                # isError: the tool's own error answer is not a success, whatever its content says.
+                return {"success": not getattr(result, "isError", False), "content": normalize_content_items(result.content)}
+            return {"success": True, "result": str(result)}
+        except McpCallTimeoutError:
+            log.error("MCP tool '%s' on '%s' did not answer within %g s", tool_name, name, timeout)
+            return tool_failure(name, tool_name, f"MCP tool '{tool_name}' did not answer within {timeout:g} s",
+                                "provider_failure", "mcp_tool_timeout")
         except Exception as e:
+            self.failures[name] = e
             safe_error = safe_tool_error_message(e)
             log.error("Failed to call MCP tool '%s' on '%s': %s", tool_name, name, safe_error)
-            return {
-                "error": f"MCP tool execution failed: {safe_error}",
-                "mcp_server": name,
-                "mcp_tool": tool_name,
-                "source": "mcp",
-                "error_category": "provider_failure",
-                "reason": "mcp_tool_exception",
-            }
+            return tool_failure(name, tool_name, f"MCP tool execution failed: {safe_error}", "provider_failure",
+                                "mcp_tool_exception")
 
     async def call_tool_by_fqn(self, fqn_tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        if not fqn_tool_name.startswith("mcp_"):
-            return {
-                "error": f"Invalid MCP tool name format: {fqn_tool_name}",
-                "tool_name": fqn_tool_name,
-                "source": "mcp",
-                "error_category": "invalid_name",
-                "reason": "invalid_mcp_tool_name",
-            }
-
         parts = fqn_tool_name.split("_", 2)
-        if len(parts) < 3:
+        if not fqn_tool_name.startswith("mcp_") or len(parts) < 3:
             return {
                 "error": f"Invalid MCP tool name format: {fqn_tool_name}",
                 "tool_name": fqn_tool_name,
@@ -437,11 +414,7 @@ class MCPClientManager:
                 "error_category": "invalid_name",
                 "reason": "invalid_mcp_tool_name",
             }
-
-        server_name = parts[1]
-        tool_name = parts[2]
-
-        return await self.call_tool(server_name, tool_name, arguments)
+        return await self.call_tool(parts[1], parts[2], arguments)
 
     async def list_resources(self, name: str) -> list[MCPResource]:
         return list((await discover_mcp_resources(self, name)).items)
@@ -451,20 +424,10 @@ class MCPClientManager:
             return {"error": f"Not connected to MCP server '{name}'"}
 
         try:
-            session = self._sessions[name]
-            response = await session.read_resource(uri)
-
-            contents = []
-            for item in response.contents:
-                if hasattr(item, "text"):
-                    contents.append({"type": "text", "text": item.text})
-                elif hasattr(item, "data"):
-                    contents.append({"type": "data", "data": item.data})
-                else:
-                    contents.append({"type": "unknown", "content": str(item)})
-
-            return {"success": True, "contents": contents}
-
+            response = await self.answered(name, self._sessions[name].read_resource(uri))
+            return {"success": True, "contents": normalize_content_items(response.contents)}
+        except McpCallTimeoutError as exc:
+            return {"error": str(exc), "reason": "mcp_tool_timeout"}
         except Exception as e:
             safe_error = safe_tool_error_message(e)
             log.error("Failed to read resource '%s' from '%s': %s", uri, name, safe_error)
@@ -476,13 +439,11 @@ class MCPClientManager:
     async def get_prompt(self, name: str, prompt_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name not in self._sessions:
             return {"error": f"Not connected to MCP server '{name}'"}
-
         try:
-            session = self._sessions[name]
-            response = await session.get_prompt(prompt_name, arguments)
-
+            response = await self.answered(name, self._sessions[name].get_prompt(prompt_name, arguments))
             return {"success": True, "messages": normalize_prompt_messages(response.messages)}
-
+        except McpCallTimeoutError as exc:
+            return {"error": str(exc), "reason": "mcp_tool_timeout"}
         except Exception as e:
             safe_error = safe_tool_error_message(e)
             log.error("Failed to get prompt '%s' from '%s': %s", prompt_name, name, safe_error)

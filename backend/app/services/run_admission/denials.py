@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 WORKFLOW_ARCHIVED = "workflow_archived"
 ACTION_AGENT_AND_WORKFLOW = "action_agent_and_workflow"
+ACTION_FLOW_RESERVED = "action_flow_reserved"
 WORKSPACE_REQUIRED = "workspace_required"
 STATE_DENIED = "denied"
 STATE_NEEDS_CONFIGURATION = "needs_configuration"
@@ -13,6 +14,7 @@ STATE_NEEDS_CONFIGURATION = "needs_configuration"
 MESSAGES = {
     WORKFLOW_ARCHIVED: "This workflow is archived or switched off. Start one of the published workflows instead.",
     ACTION_AGENT_AND_WORKFLOW: "An Action runs either a workflow run or an agent with a prompt, never both.",
+    ACTION_FLOW_RESERVED: "A flow is made and changed under Work › Flows, not as an Action.",
     WORKSPACE_REQUIRED: "A workflow run needs a Workspace. Choose a Workspace (for the chat, the Work item or the "
                         "Action) and start the run again.",
 }

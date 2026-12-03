@@ -256,7 +256,8 @@ def handle_review_bot(store: Store, method: str, owner: str, repo: str, rest: st
         row.update(body=str(body.get("body") or ""), updated_at=now())
         store.save()
         return 200, _public(row)
-    if (reviews := re.fullmatch(r"/pulls/(\d+)/reviews", rest)) and method == "POST":
+    reviews = re.fullmatch(r"/pulls/(\d+)/reviews", rest)
+    if reviews and method == "POST":
         review = _record(store, "reviews", owner, repo, pull=int(reviews[1]), state="COMMENTED",
                          commit_id=str(body.get("commit_id") or ""), body=str(body.get("body") or ""))
         for comment in body.get("comments") or []:
@@ -264,6 +265,9 @@ def handle_review_bot(store: Store, method: str, owner: str, repo: str, rest: st
                     path=str(comment.get("path") or ""), line=comment.get("line"), body=str(comment.get("body") or ""),
                     commit_id=review["commit_id"], in_reply_to_id=None)
         return 200, _public(review)
+    if reviews and method == "GET":  # the review bot polls each reviewed pull request's reviews
+        return 200, _page([{**_public(row), "submitted_at": row["created_at"]} for row in mine("reviews")
+                           if row["pull"] == int(reviews[1])], query)
     if (listed := re.fullmatch(r"/pulls/(\d+)/reviews/(\d+)/comments", rest)) and method == "GET":
         return 200, _page([_public(row) for row in mine("review_comments")
                            if (row["pull"], row["review"]) == (int(listed[1]), int(listed[2]))], query)

@@ -5,7 +5,9 @@ title: Providers
 Every model call goes through LiteLLM. Models of the bundled LiteLLM are managed in the **Models (bundled LiteLLM)** table; an external LiteLLM gateway is added here as a provider. Which models are offered, approved and used is set in the Model catalog.
 
 ### What you do here
-- Add a model to the bundled LiteLLM and test it.
+- Add a model to the bundled LiteLLM and test it. Its **Data class** is its clearance: Workspaces with data up to that
+  class can use it at once. An OpenAI-compatible model on a local server without authentication needs no API key:
+  leave it empty.
 - Add an external LiteLLM gateway with **Add provider**.
 - Assign providers to Workspaces.
 

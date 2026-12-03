@@ -51,6 +51,45 @@ def _hook(args: argparse.Namespace, state: LocalState) -> int:
         return runner(state, http)
 
 
+def _subcommand(args: argparse.Namespace, state: LocalState) -> int:
+    if args.command == "login":
+        return cli_account.login_command(args, state)
+    if args.command == "seat-login":
+        return cli_account.seat_login_command(state)
+    if args.command == "status":
+        return cli_account.status_command(state)
+    if args.command == "configure":
+        return configure_cli.run_configure_command(args, state)
+    if args.command == "api-key-helper":
+        return cli_account.api_key_helper(state)
+    if args.command == "mcp-headers":
+        return cli_account.mcp_headers(state)
+    if args.command == "device":
+        return device_cli.run_device_command(args, state)
+    if args.command == "pet":
+        return pet_cli.run_pet_command(args, LocalAccount(state))
+    if args.command == "mobile":
+        return mobile_cli.run_mobile_command(args, state)
+    if args.command == "profiles":
+        return profiles_cli.run_profiles_command(args, state)
+    if args.command == "acp":
+        from . import acp_server  # noqa: PLC0415
+
+        return acp_server.run(args, state)
+    if args.command == "context-manager":
+        return cli_account.context_manager_command(args, state)
+    if args.command == "handoff":
+        return handoff_cli.run_handoff_command(args, state)
+    if args.command == "resume":
+        return handoff_cli.run_resume_command(args, state, launch=main)
+    if args.command == "analyze":
+        def launch_session(session: object, claude_args: list[str]) -> int:
+            return cli_launch._launch(session, claude_args, state, purpose=analyze_cli.PURPOSE)
+
+        return analyze_cli.run_analyze_command(args, state, launch_session=launch_session)
+    return _hook(args, state)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args_list = list(sys.argv[1:] if argv is None else argv)
     if args_list[:1] == ["test-run"]:
@@ -70,39 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args_list[:1] == ["claude"]:
         args_list = args_list[1:]
     if args_list and args_list[0] in SUBCOMMANDS:
-        args = cli_parsers.subcommand_parser().parse_args(args_list)
-        if args.command == "login":
-            return cli_account.login_command(args, state)
-        if args.command == "seat-login":
-            return cli_account.seat_login_command(state)
-        if args.command == "status":
-            return cli_account.status_command(state)
-        if args.command == "configure":
-            return configure_cli.run_configure_command(args, state)
-        if args.command == "api-key-helper":
-            return cli_account.api_key_helper(state)
-        if args.command == "mcp-headers":
-            return cli_account.mcp_headers(state)
-        if args.command == "device":
-            return device_cli.run_device_command(args, state)
-        if args.command == "pet":
-            return pet_cli.run_pet_command(args, LocalAccount(state))
-        if args.command == "mobile":
-            return mobile_cli.run_mobile_command(args, state)
-        if args.command == "profiles":
-            return profiles_cli.run_profiles_command(args, state)
-        if args.command == "context-manager":
-            return cli_account.context_manager_command(args, state)
-        if args.command == "handoff":
-            return handoff_cli.run_handoff_command(args, state)
-        if args.command == "resume":
-            return handoff_cli.run_resume_command(args, state, launch=main)
-        if args.command == "analyze":
-            def launch_session(session: object, claude_args: list[str]) -> int:
-                return cli_launch._launch(session, claude_args, state, purpose=analyze_cli.PURPOSE)
-
-            return analyze_cli.run_analyze_command(args, state, launch_session=launch_session)
-        return _hook(args, state)
+        return _subcommand(cli_parsers.subcommand_parser().parse_args(args_list), state)
     own, claude_args = args_list, []
     if "--" in args_list:
         split = args_list.index("--")

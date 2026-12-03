@@ -3,11 +3,14 @@ import { useCallback, useState, type FormEvent } from "react";
 import { createUserApiKey, listUserApiKeys, revokeUserApiKey } from "./adminUserApiKeyRequests";
 import type { AdminReadJsonFn, AdminUserApiKeyRow, AdminUserRow } from "./identityTypes";
 
+const DEFAULT_API_KEY_SCOPES = "read";
+
 export function useAdminUserApiKeys(readJson: AdminReadJsonFn) {
   const [apiKeyUser, setApiKeyUser] = useState<AdminUserRow | null>(null);
   const [apiKeys, setApiKeys] = useState<AdminUserApiKeyRow[]>([]);
   const [apiKeyName, setApiKeyName] = useState("");
-  const [apiKeyScopes, setApiKeyScopes] = useState("");
+  // A key needs a scope; "read" (every read route) is the default the form starts from.
+  const [apiKeyScopes, setApiKeyScopes] = useState(DEFAULT_API_KEY_SCOPES);
   const [apiKeyExpiresAt, setApiKeyExpiresAt] = useState("");
   const [apiKeyCreatedSecret, setApiKeyCreatedSecret] = useState<string | null>(
     null,
@@ -27,7 +30,7 @@ export function useAdminUserApiKeys(readJson: AdminReadJsonFn) {
     setApiKeyUser(null);
     setApiKeys([]);
     setApiKeyName("");
-    setApiKeyScopes("");
+    setApiKeyScopes(DEFAULT_API_KEY_SCOPES);
     setApiKeyExpiresAt("");
     setApiKeyCreatedSecret(null);
     setApiKeyError(null);
@@ -37,7 +40,7 @@ export function useAdminUserApiKeys(readJson: AdminReadJsonFn) {
     async (event: FormEvent) => {
       event.preventDefault();
       if (!apiKeyUser) return;
-      const clear = () => { setApiKeyName(""); setApiKeyScopes(""); setApiKeyExpiresAt(""); };
+      const clear = () => { setApiKeyName(""); setApiKeyScopes(DEFAULT_API_KEY_SCOPES); setApiKeyExpiresAt(""); };
       await createUserApiKey(readJson, apiKeyUser, { name: apiKeyName, scopes: apiKeyScopes, expiresAt: apiKeyExpiresAt, clear },
         { setApiKeys, setApiKeyCreatedSecret, setApiKeyLoading, setApiKeyError });
     },

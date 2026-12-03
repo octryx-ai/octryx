@@ -206,8 +206,8 @@ def test_gateway_tool_rules_match_for_commands_paths_and_fuzz(extra):
     gateway = _gateway(extra)
     principal, records = principal_entities("u1", roles=["member"], session_id="s1", profile="governed",
                                             client="octryx-claude")
-    inputs = [{"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/repo"}
-              for command in [*COMMANDS, *_fuzz_commands(400)]]
+    inputs = [{"tool_name": tool, "tool_input": {"command": command}, "cwd": "/repo"}
+              for command in [*COMMANDS, *_fuzz_commands(400)] for tool in ("Bash", "Monitor")]
     inputs += [{"tool_name": tool, "tool_input": tool_input, "cwd": "/repo"} for tool, tool_input in PATHS]
     inputs.append({"tool_name": "Bash", "tool_input": "not-a-dict"})
     for hook_input in inputs:

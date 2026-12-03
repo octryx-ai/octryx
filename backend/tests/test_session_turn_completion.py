@@ -1,6 +1,7 @@
 import uuid
 
 import pytest
+import pytest_asyncio
 
 from app.models import Message, Session, ToolCall
 from app.services.session.run_state import (
@@ -12,6 +13,12 @@ from app.services.session.run_state import (
 )
 from app.services.session.turn_completion import finalize_chat_turn_after_agent_stream
 from app.time_utils import utc_now
+from tests.support.actor_users import ensure_actor_users
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _actor(db):
+    await ensure_actor_users(db, "user-1")
 
 
 @pytest.mark.asyncio
@@ -97,9 +104,10 @@ async def test_finalize_chat_turn_after_agent_stream_marks_validation_failure(db
             session,
             Message(id=user_message_id, session_id=session_id, role="user", content="Migrate the repo."),
             assistant_message,
-            tool_call,
         ]
     )
+    await db.flush()
+    db.add(tool_call)
     await db.flush()
 
     result = await finalize_chat_turn_after_agent_stream(db, session_id=session_id)

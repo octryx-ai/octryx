@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 _OFFERED_KEY = "workflow_continuation_offered"
 
 
-async def _offered_after_commit(db: AsyncSession, job_id: str) -> None:
+async def offered_after_commit(db: AsyncSession, job_id: str) -> None:
     from app.services.devices.job_state import serialize_job
 
     from ....models import DeviceJob
@@ -27,6 +27,8 @@ async def _offered_after_commit(db: AsyncSession, job_id: str) -> None:
 def _publish_offered(session: Any) -> None:
     import asyncio
 
+    if session.in_nested_transaction():
+        return  # a savepoint released: its outer transaction is not committed yet
     from ...devices.jobs_channel import EVENT_TYPE
     from ...session.stream import session_stream_manager
 
@@ -38,4 +40,5 @@ def _publish_offered(session: Any) -> None:
 
 
 def _drop_offered(session: Any) -> None:
-    session.info.pop(_OFFERED_KEY, None)
+    if not session.in_nested_transaction():  # a savepoint's rollback keeps what the outer transaction offered
+        session.info.pop(_OFFERED_KEY, None)

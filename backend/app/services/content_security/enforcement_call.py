@@ -9,7 +9,6 @@ from typing import Any
 from ..content_detection.examination import DOMAIN_TEXT, RequestBudget, compose
 from ..content_detection.final_check import REASON_FINAL_CHECK, REASON_ROUTE, REASON_UNFINISHED, FinalCheckRefused
 from ..content_detection.request_examination import MAX_DEPTH, RequestExaminer, depth, utf8_clean
-from ..content_detection.scanner import DetectorSet
 from ..content_detection.vocabulary import DETECTOR_PROMPT_INJECTION
 from ..model_gateway.litellm.errors import LiteLLMGatewayError
 from .format_chat_messages import provider_messages, provider_tools
@@ -48,6 +47,7 @@ from .model_call_scope import (
     bound_scope,
     scope_plan,
 )
+from .ner_offload import examined, plan_detectors
 from .transport import TransportRun
 
 FINAL_POLICIES = {REASON_UNFINISHED: (POLICY_UNSCANNED_WITHHELD,)}
@@ -123,7 +123,7 @@ def _mask_input(messages: list[dict[str, Any]], tools: Any, examiner: RequestExa
 def _mask_output(result: Any, outcome: CallOutcome, model: str, plan: HandlingPlan) -> Any:
     if not isinstance(result, dict):
         return result
-    examiner = RequestExaminer(DetectorSet(builtin=plan.acting), RequestBudget())
+    examiner = RequestExaminer(plan_detectors(plan, plan.acting), RequestBudget())
     run = TransportRun(examiner, plan.kinds(*MASKING, *REROUTING))
     released = released_reply(result, run)
     if run.unreadable:
@@ -183,8 +183,8 @@ async def enforce_call(chat: Callable[..., Awaitable[Any]], bound: inspect.Bound
     if not _readable_input(supplied, tools):
         raise outcome.refuse((POLICY_UNREADABLE_REFUSED,), model, REASON_UNREADABLE, STAGE_INPUT)
     messages = list(supplied or [])
-    examiner = RequestExaminer(DetectorSet(builtin=frozenset({DETECTOR_PROMPT_INJECTION}) | plan.acting), budget)
-    probe, sanitized = _probe(messages, tools, examiner)
+    examiner = RequestExaminer(plan_detectors(plan, frozenset({DETECTOR_PROMPT_INJECTION}) | plan.acting), budget)
+    probe, sanitized = await examined(plan, _probe, messages, tools, examiner)
     outcome.input = probe
     if budget.overrun:  # the deadline passed during the examination: the fixed outcome, no finding decides
         raise outcome.refuse(FINAL_POLICIES[REASON_UNFINISHED], model, REASON_UNFINISHED, STAGE_INPUT)
@@ -207,7 +207,7 @@ async def enforce_call(chat: Callable[..., Awaitable[Any]], bound: inspect.Bound
         raise outcome.refuse(plan.policies(plan.kinds(*REROUTING), *REROUTING), model, REASON_ROUTE_UNAVAILABLE,
                              STAGE_REROUTE, target={"requested": outcome.requested, "handling": required,
                                                     "final": model, "admitted": False})
-    sent, offered = _mask_input(messages, tools, examiner, outcome, model, plan)
+    sent, offered = await examined(plan, _mask_input, messages, tools, examiner, outcome, model, plan)
     bound.arguments["messages"] = sent
     if "tools" in bound.arguments:
         bound.arguments["tools"] = offered
@@ -219,7 +219,7 @@ async def enforce_call(chat: Callable[..., Awaitable[Any]], bound: inspect.Bound
             reply = await chat(*bound.args, **bound.kwargs)
     except FinalCheckRefused as refused_:
         raise _final_refusal(outcome, plan, model, refused_) from None
-    released = _mask_output(reply, outcome, model, plan)
+    released = await examined(plan, _mask_output, reply, outcome, model, plan)
     return outcome.forwarded(released, model, cedar_notice), badge
 
 

@@ -5,12 +5,14 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.models import McpServerRegistration, Project, WorkspaceCapabilityBinding
+from app.models import McpServerRegistration, Project, User, WorkspaceCapabilityBinding
 from app.plugins.mcp.models import MCPTool
 from app.services.mcp_capability_catalog import mirror_mcp_server_capabilities
 from app.services.mcp_governance.capability_policy import mcp_capability_binding_key
 from app.tools.context import ToolContext
 from app.tools.registry import execute_tool_with_plugins
+
+CONTEXT_USER = "user-1"
 
 
 async def _workspace(db) -> Project:
@@ -21,6 +23,9 @@ async def _workspace(db) -> Project:
         is_active=True,
     )
     db.add(project)
+    if await db.get(User, CONTEXT_USER) is None:
+        db.add(User(id=CONTEXT_USER, username="mcp-acceptance-user", email="mcp-acceptance@example.invalid",
+                    password_hash="x"))
     await db.flush()
     db.add(
         McpServerRegistration(
@@ -84,7 +89,7 @@ def _context(db=None, project: Project | None = None, project_config: dict | Non
     if project is not None:
         config["project_id"] = project.id
     return ToolContext(
-        user_id="user-1",
+        user_id=CONTEXT_USER,
         project_ids=[project.id] if project is not None else ["project-1"],
         roles=["admin"],
         session_id="session-1",

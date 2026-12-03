@@ -9,6 +9,7 @@ from app.tools.context import ToolContext
 from app.tools.registry import TOOL_REGISTRY, execute_tool, execute_tool_with_plugins
 from app.tools.results import annotate_tool_result_payload, safe_tool_error_message
 from tests.mcp_capability_support import RecordingMcpManager, create_mcp_workspace, enable_capability, mirror_tools
+from tests.support.actor_users import ensure_actor_users
 
 
 def _context(project_config: dict | None = None, *, db=None) -> ToolContext:
@@ -170,6 +171,7 @@ async def test_direct_mcp_provider_failure_is_typed_and_redacted(db, monkeypatch
             }
 
     monkeypatch.setattr("app.plugins.mcp.client.mcp_client_manager", FakeManager())
+    await ensure_actor_users(db, "user-1")
     workspace = await create_mcp_workspace(db)
     await mirror_tools(db, workspace, ["resolve-library-id"], server_name="context7")
     await enable_capability(db, workspace, "resolve-library-id", risk="read", server_name="context7")

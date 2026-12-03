@@ -151,8 +151,8 @@ async def panel_update_database_tool(
 
 @router.delete("/chat/api/panel/database-tools/{tool_id}")
 async def panel_delete_database_tool(tool_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
-    return JSONResponse(await query_tool_admin.delete_database_query_tool(db, tool_id=tool_id))
+    admin = await _require_admin_api(request, db)
+    return JSONResponse(await query_tool_admin.delete_database_query_tool(db, tool_id=tool_id, actor_user_id=admin.id))
 
 
 @router.get("/chat/api/panel/modes")

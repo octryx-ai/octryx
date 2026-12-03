@@ -33,20 +33,20 @@ async def mirror_mcp_server_capabilities_for_workspace(
     ).scalar_one_or_none()
     if workspace is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
-    from ...mcp_server_registry_connections import mcp_server_is_connected
+    from ...mcp_server_registry_connections import connected_runtime
 
-    connected = await mcp_server_is_connected(
+    runtime = await connected_runtime(
         db,
         name=normalized_server,
         workspace_id=normalized_workspace_id,
         mcp_client_manager=mcp_client_manager,
     )
-    if not connected and auto_connect:
+    if runtime is None and auto_connect:
         from app.web._helpers.context_runtime import _MCP_CATALOG
 
         from ...mcp_server_registry_connections import connect_mcp_server
 
-        await connect_mcp_server(
+        connected = await connect_mcp_server(
             db,
             name=normalized_server,
             workspace_id=normalized_workspace_id,
@@ -54,15 +54,15 @@ async def mirror_mcp_server_capabilities_for_workspace(
             actor_user_id=actor_user_id,
             mcp_client_manager=mcp_client_manager,
         )
-        connected = True
-    if not connected:
+        runtime = connected["runtime_name"]
+    if runtime is None:
         raise HTTPException(status_code=409, detail=f"MCP server '{normalized_server}' is not connected")
 
     result = await mirror_mcp_server_capabilities(
         db,
         workspace_id=normalized_workspace_id,
         server_name=normalized_server,
-        tools=mcp_client_manager.get_tools(normalized_server),
+        tools=mcp_client_manager.get_tools(runtime),
     )
     await db.commit()
     return {"workspace_id": normalized_workspace_id, **result}

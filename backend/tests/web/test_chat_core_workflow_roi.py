@@ -51,6 +51,7 @@ async def test_thread_usage_stats_include_workflow_roi_against_matching_baseline
     baseline_two = _thread(auth_user.id, "archived", workflow_metadata)
     unrelated = _thread(auth_user.id, "archived", {"workflow_contract": {"workflow_id": "different_workflow"}})
     db.add_all([current_session, baseline_one, baseline_two, unrelated])
+    await db.flush()
     db.add_all(
         [
             _sonnet_usage(current_session.id, auth_user.id, 100, 10, "0.010000"),

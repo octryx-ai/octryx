@@ -46,6 +46,12 @@ PHONE_SURFACES: tuple[tuple[str, re.Pattern[str]], ...] = tuple((method, re.comp
     ("*", r"^/api/v1/device-jobs(/.*)?$"),
     ("GET", r"^/api/v1/attention$"),
     ("POST", r"^/api/v1/attention/dismiss$"),
+    # The session pool: list it, take over an entry or a hand-over addressed to the person, put a session into the
+    # pool. The routes check membership and the holder; a phone's hand-over of a run or to a named person is refused
+    # by the route itself, and declines and the hand-over list stay in the web.
+    ("GET", r"^/api/v1/session-handovers/pool$"),
+    ("POST", r"^/api/v1/session-handovers/[^/]+/accept$"),
+    ("POST", r"^/api/v1/session-handovers$"),
     ("GET", r"^/api/v1/workspaces/[^/]+/agent-gateway/device-runs(/models)?$"),
     # Seat switches, read-only: the route checks membership; changing a switch stays in the web.
     ("GET", r"^/api/v1/workspaces/[^/]+/agent-gateway/seat-mode$"),

@@ -100,6 +100,7 @@ async def test_uses_write_through_the_linked_intake_with_validated_states_and_sc
                                            "jira_email": "bot@example.test"},
                                    available_in="selected")
     db.add(row)
+    await db.flush()
     db.add(_link(row.id, workspace_id))
     # Named connections apply while the Workspace's own entry of the connector is active (the access switch).
     db.add(BuiltInToolConfig(tool_name="jira", project_id=workspace_id, is_active=True, config={}))

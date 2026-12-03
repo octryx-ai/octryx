@@ -33,6 +33,8 @@ NO_POSITIVE_CONTROL: dict[str, str] = {
     "/api/v1/devices/jobs/{job_id}/session-state job_id":
         "authenticates with the device credential of the job's active turn, not a session",
     "/api/v1/flows/{flow_id}/versions/{version_id}/composition flow_id": _SAME_REQUEST,
+    "/api/v1/invocations/{invocation_id}/events/stream invocation_id":
+        "its owner's stream stays open while the seeded invocation can change; the status route reads it alike",
     "/api/v1/phased-workflows/{flow_id} flow_id": "needs a phased workflow definition",
     "/api/v1/phased-workflows/{flow_id}/phases/{node_id}/graph flow_id": "needs a phased workflow definition",
     "/api/v1/phased-workflows/{flow_id}/phases/{node_id}/graph node_id": "needs a phased workflow definition",

@@ -157,6 +157,8 @@ async def test_task_output_can_be_delivered_to_configured_channel(db, monkeypatc
         enabled=True,
         config='{"default_target":"C0123456789"}',
     )
+    db.add(Session(id="session-123", user_id=admin_user.id, status="active"))
+    await db.flush()
     db.add(task)
     db.add(run)
     db.add(channel)

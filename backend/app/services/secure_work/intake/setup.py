@@ -16,7 +16,7 @@ from .registry import require_source, source_types
 from .runs import TRIGGER_MANUAL
 from .schedule import schedule_of
 
-FIELD_KEYS = ("sprint_field", "team_field", "board_field", "story_points_field")
+FIELD_KEYS = ("sprint_field", "team_field", "board_field", "story_points_field", "organization_field")
 AUTOMATION_MODES = ("needs_review", "direct", "human_only")
 CODE_PREVIEW_REQUIRED = "intake_preview_required"
 

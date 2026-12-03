@@ -9,6 +9,8 @@ from app.models import PolicyDecisionLog
 from app.services.content_security.record_types import GatewayObligation, GatewayRecordContent
 from app.services.model_gateway.inbound import governed_dispatch
 from app.services.model_gateway.inbound.refusals import refusal
+from app.services.model_gateway.inbound.upstream import REASON_MODEL_GATEWAY_DOWN
+from app.services.model_gateway.upstream_retry import INBOUND_RETRIES
 from app.services.policy_engine.decision_log import flush_decision_log
 from tests.content_security.gateway_route_support import ANTHROPIC_ROUTE, configure, open_anthropic
 from tests.model_gateway.inbound_gateway_support import gateway_setup  # noqa: F401 - fixture
@@ -37,8 +39,9 @@ async def test_an_undelivered_request_with_a_report_is_recorded_not_sent(client,
     response = await client.post(route.path, json=route.body(newest=f"deploy {SECRET}"), headers=route.headers)
     assert response.status_code >= 500
     [record] = await _records(db)
+    # Three connections in a row that never opened (the gateway's own retries): LiteLLM is down.
     assert (record.obligation["outcome"], record.obligation["stage"], record.obligation["reason"]) == (
-        "not_sent", "upstream", "upstream_unreachable")
+        "not_sent", "upstream", REASON_MODEL_GATEWAY_DOWN)
     assert record.obligation["requested"] == {"secrets": "report"}
     assert record.obligation["applied"] == {"secrets": "none"}, "nothing was refused or sent"
     assert record.id in response.text
@@ -50,7 +53,8 @@ async def test_an_upstream_non_success_answer_was_sent_not_refused(client, db, g
     await configure(db, route.workspace_id, "secrets", "report")
     fake.handle = lambda request: (fake.requests.append(request), httpx.Response(503, json={"error": {}}))[1]
     response = await client.post(route.path, json=route.body(newest=f"deploy {SECRET}"), headers=route.headers)
-    assert response.status_code == 503 and len(route.upstream) == 1
+    # Nothing was served: the gateway tried it twice more before relaying the 503.
+    assert response.status_code == 503 and len(route.upstream) == 1 + INBOUND_RETRIES
     [record] = await _records(db)
     assert record.outcome == "reported" and record.obligation["outcome"] == "forwarded"
     assert record.obligation["applied"] == {"secrets": "report"}

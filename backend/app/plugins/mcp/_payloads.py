@@ -32,3 +32,8 @@ def normalize_prompt_messages(messages: Iterable[Any]) -> list[dict[str, Any]]:
             }
         )
     return normalized
+
+
+def tool_failure(server: str, tool: str, error: str, category: str, reason: str) -> dict[str, Any]:
+    return {"error": error, "mcp_server": server, "mcp_tool": tool, "source": "mcp", "error_category": category,
+            "reason": reason}

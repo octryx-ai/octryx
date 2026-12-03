@@ -127,7 +127,11 @@ async def test_the_gateway_answers_an_unpriced_model_with_needs_configuration(mo
     async def unpriced(*_args, **_kwargs):
         raise UnpricedModelUnderCostCapError(provider_name="bedrock", model_id=MODEL)
 
+    async def no_child_budget(*_args, **_kwargs):
+        return None
+
     monkeypatch.setattr(inbound, "check_daily_budget", daily_ok)
+    monkeypatch.setattr(inbound, "child_budget_exhausted", no_child_budget)
     monkeypatch.setattr(inbound, "enforce_budget_limits", unpriced)
     admitted = SimpleNamespace(provider_name="bedrock", entry=SimpleNamespace(alias="team-alias"))
     identity = SimpleNamespace(user=SimpleNamespace(id="u1"), workspace_id=None)

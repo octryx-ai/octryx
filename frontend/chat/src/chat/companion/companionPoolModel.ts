@@ -5,6 +5,7 @@ import { record, str } from "./companionValues";
 export type PoolEntry = {
   id: string;
   sessionId: string;
+  workspaceId: string;
   runId: string | null;
   title: string;
   engine: string;
@@ -27,7 +28,8 @@ export function readPool(payload: unknown): PoolEntry[] {
     if (!entry || !str(entry.id) || !str(entry.session_id)) return null;
     const needs = record(entry.needs) ?? {};
     return {
-      id: str(entry.id), sessionId: str(entry.session_id), runId: str(entry.run_id) || null,
+      id: str(entry.id), sessionId: str(entry.session_id), workspaceId: str(entry.workspace_id),
+      runId: str(entry.run_id) || null,
       title: str(entry.title) || "Session", engine: str(needs.engine), seat: str(needs.profile) === "seat",
       state: str(entry.state), summary: str(entry.summary), canRunNow: entry.can_run_now === true,
       createdAt: str(entry.created_at) || null,
@@ -45,3 +47,8 @@ export const needsText = (entry: PoolEntry) =>
 export const runNowText = (entry: PoolEntry) =>
   entry.canRunNow ? "You can run it now"
     : entry.seat ? `Needs a device of yours with a ${engineName(entry.engine)} seat online` : "Needs a device of yours online";
+
+/** A refusal in the server's own words: the mobile client keeps them as a string detail, the web client as message
+ * (its detail is the raw {code, message} object). */
+export const refusalWords = (error: { detail?: unknown; message?: string } | null | undefined, fallback: string) =>
+  (typeof error?.detail === "string" && error.detail) || error?.message || fallback;

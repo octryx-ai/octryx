@@ -196,17 +196,17 @@ async def record_revert(db: AsyncSession, event: WatchEvent, *, project_id: str 
     from datetime import timedelta
 
     from ..secure_work.pull_requests.record_identity import same_pull_request, stored_identity
+    from .corrections.sources import revert as revert_correction
 
     query = select(WorkflowRun).where(WorkflowRun.created_at >= utc_now() - timedelta(days=REVERT_LOOKBACK_DAYS))
-    if project_id:
-        query = query.where(WorkflowRun.project_id == project_id)
-    reverted = []
-    reverted_pr = event_pull_request(event, event.reverts)
+    query = query.where(WorkflowRun.project_id == project_id) if project_id else query
+    reverted, reverted_pr = [], event_pull_request(event, event.reverts)
     for run in (await db.execute(query)).scalars():
         if same_pull_request(reverted_pr, stored_identity(run.pull_request)):
             record_event(db, run, EVENT_PR_REVERTED, node_id=None,
                          detail={"provider": event.provider, "repository": event.repository,
                                  "reverted_pr": event.reverts, "revert_pr": event.pr_id})
+            await revert_correction(db, run, reverted_pr=event.reverts, revert_pr=event.pr_id)
             reverted.append(run.id)
     return reverted
 

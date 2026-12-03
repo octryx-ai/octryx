@@ -13,6 +13,8 @@ from octryx_claude.state import LocalState
 from octryx_claude.tokens import GATEWAY_AUDIENCE
 
 BASE_URL = "https://octryx.example.test"
+# Repositories the code map reads as data; their test files are not tests of the launcher.
+collect_ignore = ["fixtures"]
 
 
 def _logged_in(root: Path, monkeypatch) -> LocalState:

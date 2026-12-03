@@ -45,9 +45,19 @@ def repository_profile(record: CodeRepository | None) -> dict[str, Any]:
     return _valid(setup.get(CONFIG_KEY), "repository") if isinstance(setup.get(CONFIG_KEY), dict) else {}
 
 
+def _with_lines(profile: dict[str, Any], lines: list[str]) -> dict[str, Any]:
+    if not lines:
+        return profile
+    return {**profile, "rules": "\n".join(part for part in (str(profile.get("rules") or "").strip(), *lines) if part)}
+
+
 async def levels(db: AsyncSession, *, project: Project | None, record: CodeRepository | None) -> dict[str, Any]:
-    return {"installation": await installation_profile(db), "workspace": workspace_profile(project),
-            "repository": repository_profile(record)}
+    from ..check_proposals.conventions import approved_lines
+
+    workspace_lines, repository_lines = await approved_lines(db, project, record)
+    return {"installation": await installation_profile(db),
+            "workspace": _with_lines(workspace_profile(project), workspace_lines),
+            "repository": _with_lines(repository_profile(record), repository_lines)}
 
 
 def _audit(db: AsyncSession, actor_id: str, level: str, resource_id: str, profile: dict[str, Any], *,

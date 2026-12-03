@@ -95,6 +95,7 @@ function renderHeader(props, executionTarget = { kind: "server" }) {
     useThreadTranscript: { useThreadTranscript: () => ({ available: false, open() {}, viewer: null }) },
     ThreadEngineBadge: { ThreadEngineBadge: () => null },
     useSessionPool: { useSessionPool: () => null },
+    useSessionLessons: { useSessionLessons: () => null },
   });
   let view;
   act(() => {

@@ -74,6 +74,7 @@ async def ensure_default_control_plane_provider(
         if provider is None:
             logger.error("startup.llm_provider_without_bundled_litellm: LLM_PROVIDER needs the bundled LiteLLM")
             return None
+        # Run lazily, by the first call that finds no runtime target: still the one-time first start, as before.
         await ensure_route(db, access)
     except Exception as error:
         # Retried on every call that finds no runtime target, so the cause is logged in full once per process.

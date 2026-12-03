@@ -27,6 +27,21 @@ def runtime_registration_id(mcp_client_manager: Any, server_name: str) -> str | 
     return value or None
 
 
+async def end_runtime(mcp_client_manager: Any, name: str) -> None:
+    if mcp_client_manager.get_server(name) is None:
+        return
+    if await mcp_client_manager.is_connected(name):
+        await mcp_client_manager.disconnect(name)
+    mcp_client_manager.unregister_server(name)
+
+
+async def end_registration_runtimes(mcp_client_manager: Any, registration_id: str) -> None:
+    # The shared runtime and every Workspace's own session of the row: a changed or switched-off row reaches none.
+    for config in list(mcp_client_manager.list_servers()):
+        if (config.metadata or {}).get("registry_id") == registration_id:
+            await end_runtime(mcp_client_manager, config.name)
+
+
 async def registration_is_connected(
     registration: McpServerRegistration,
     *,
@@ -184,6 +199,8 @@ __all__ = [
     "normalize_catalog_values",
     "resolved_runtime_config",
     "registration_is_connected",
+    "end_registration_runtimes",
+    "end_runtime",
     "runtime_registration_id",
     "secret_tool_name",
     "validate_remote_url",

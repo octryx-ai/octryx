@@ -67,6 +67,51 @@ octryx.resize();                              // tell the frame the page's heigh
 Only the `methods` the manifest declares can be called, always with the rights of the person looking at the page.
 A write that needs a confirmation answers `confirmation_required`, and Octryx asks that person.
 
+## Sources for flows
+
+A plugin can bring sources a team's flow reads from (Work › Flows), each answered by one of its MCP servers:
+
+```yaml
+contributes:
+  mcp_servers: [{name: acme-desk, url: "https://desk.acme.example/mcp", tools: [source_list_items]}]
+  sources: [{key: tickets, title: Customer tickets, server: acme-desk}]
+```
+
+- The server offers the tool `source_list_items`. Octryx calls it (never a model) with `{"source": "<key>", "query":
+  {...}}` and expects the source contract's JSON in the tool's text: `{"items": [{id, title, kind, status, assignee,
+  customer, created_at, updated_at, link, raw}], "next_cursor": null}`. Anything else stops the flow's step.
+- When the server lists its `tools`, `source_list_items` must be one of them.
+- A source only reads: switching the plugin on in a Workspace makes `source_list_items` a `read` capability there.
+  A Workspace admin still connects each source before a flow can use it.
+- What a plugin source reads counts as external content (customers may have written it).
+
+## Events that start flows
+
+A plugin can push events that start a team's flows when something happens that no source lists (a mail arrives, a
+call ends). It declares them:
+
+```yaml
+contributes:
+  triggers:
+    - {type: mail.received, title: A mail arrives, subject_kind: mail, fields: [mailbox, sender_domain]}
+```
+
+- `type`: a-z, 0-9, `_` and `.`; in a flow's When it is `plugin:<plugin id>:<type>`. `subject_kind`: what the event is
+  about. `fields`: up to 20 names the event's `data` may carry besides the item fields (`id, title, kind, status,
+  assignee, customer, created_at, updated_at, link`); anything else in `data` is dropped.
+- A Workspace admin issues the install's event secret in the plugin's panel in Workspace settings (Events for flows), or
+  with `POST /api/v1/plugin-events/{install}/secret`. It is shown once, and a new one replaces it. Switching the plugin
+  off in the Workspace deletes it; on again needs a new one.
+- The plugin sends `POST /api/v1/plugin-events/{install}` with a JSON body `{"id", "type", "occurred_at", "subject":
+  {"id"}, "data"}` (at most 64 KB, `data` at most 16 KB) and the headers `X-Octryx-Timestamp` (Unix seconds) and
+  `X-Octryx-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" with the secret>`, the scheme Octryx signs its
+  own callbacks with. The timestamp is accepted within 5 minutes.
+- Answers: `202 {"event_id", "duplicate"}` (the same `id` again is a duplicate, never a second start); `401`
+  `signature_invalid` (also for an address that takes no events: unknown, switched off or without a secret) or, for a
+  correctly signed event only, `timestamp_outside_window`; `422` `trigger_type_unknown` or `event_invalid`; `413`
+  `event_too_large`.
+- The Workspace is always the install's own; an event is external content, so a flow it starts asks before it posts.
+
 ## Check it
 
 ```sh
@@ -121,3 +166,9 @@ draft of one of the plugin's skills: publish or discard it, and the next start u
 
 Octryx does not start a container for a plugin: `contributes.server` is validated and recorded on the install. Run
 your MCP server next to Octryx (Compose, Helm) and connect it by URL with `contributes.mcp_servers`.
+
+Each Workspace that switches the plugin on gets its own token. Octryx sends it as `Authorization: Bearer <token>` on
+every MCP request it makes for that Workspace (initialize, tools/list, tools/call), and never on another Workspace's
+requests. Your server keeps the configured tokens, compares each request's token in constant time, and answers an
+unknown or missing one with `401`. Octryx shows a `401` to the Workspace as the refusal `mcp_credential_refused`. Keep
+a list of tokens so that a replaced token and its successor both work while you switch over.

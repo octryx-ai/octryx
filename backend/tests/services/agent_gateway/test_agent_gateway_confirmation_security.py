@@ -151,6 +151,40 @@ def test_self_protection_denies_the_curl_and_launcher_patterns(tool, tool_input)
     assert decision is not None and decision.reason == "platform_credentials_protected"
 
 
+@pytest.mark.parametrize("cwd", [
+    STATE_ROOT,
+    f"{STATE_ROOT}/sessions/k1/codex-home",
+    "/Users/dev/.octryx/sessions/../claude",
+    "/Users/dev/.octryx//claude/",
+    "/home/other/.octryx/claude",
+])
+def test_self_protection_denies_a_shell_call_that_runs_in_the_launchers_state(cwd):
+    # Codex folds an exec_command's workdir into the hook's cwd; the command names no protected path.
+    for tool in ("Bash", "Monitor"):
+        hook_input = {"tool_name": tool, "tool_input": {"command": "cat credentials.json"}, "cwd": cwd}
+        decision = self_protection_decision(hook_input, state_root=STATE_ROOT)
+        assert decision is not None and decision.reason == "platform_credentials_protected", (tool, cwd)
+
+
+def test_self_protection_lets_a_shell_call_run_in_the_work_folder():
+    for cwd in ("/Users/dev/src/demo-shop", "/Users/dev/.octryx-notes", "/Users/dev/src/claude"):
+        hook_input = {"tool_name": "Bash", "tool_input": {"command": "cat README.md && git status"}, "cwd": cwd}
+        assert self_protection_decision(hook_input, state_root=STATE_ROOT) is None, cwd
+    read = {"tool_name": "Read", "tool_input": {"file_path": "/Users/dev/src/demo-shop/a.py"}, "cwd": STATE_ROOT}
+    assert self_protection_decision(read, state_root=STATE_ROOT) is None
+
+
+def test_self_protection_compares_whole_folders_with_a_custom_state_root():
+    def decided(cwd):
+        hook_input = {"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": cwd}
+        return self_protection_decision(hook_input, state_root="/Volumes/SSD/octryx")
+
+    assert decided("/Volumes/SSD/octryx-shop") is None and decided("/Volumes/SSD/octryx-shop/src") is None
+    assert decided("/Users/dev/src/.octryx/claude-notes") is None
+    assert decided("/Volumes/SSD/octryx").reason == decided("/Volumes/SSD/octryx/sessions").reason == (
+        "platform_credentials_protected")
+
+
 def test_self_protection_leaves_ordinary_commands_alone():
     for command in ("curl -s https://pypi.org/simple/", "git status", "mvn -q test"):
         assert self_protection_decision({"tool_name": "Bash", "tool_input": {"command": command}}) is None

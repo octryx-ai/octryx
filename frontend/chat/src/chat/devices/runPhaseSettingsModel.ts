@@ -11,6 +11,8 @@ export const MAX_BROWSER_PHASE_CHARS = 120;
 export const MIN_SOURCES_LOW = 1;
 export const MIN_SOURCES_HIGH = 20;
 export const DEFAULT_MIN_SOURCES = 3;
+// pr_size_limit_lines: workflow_runs/pr_size.MAX_LIMIT; null = the workflow's limit, 0 = no limit.
+export const MAX_PR_SIZE_LIMIT = 100_000;
 const BROWSER_PHASE = /^[A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9_][A-Za-z0-9_.:-]*$/;
 
 export type RunPhaseSettings = {
@@ -18,6 +20,7 @@ export type RunPhaseSettings = {
   researchPhases: string[];
   researchMinSources: number;
   checkAttempts: number;
+  prSizeLimit: number | null;
   canEdit: boolean;
   policyValid: boolean;
 };
@@ -37,6 +40,8 @@ export function readRunPhaseSettings(raw: unknown): RunPhaseSettings | null {
     researchPhases: texts(item.research_phases),
     researchMinSources: minSources(item.research_min_sources),
     checkAttempts: minSources(item.check_attempts),
+    prSizeLimit: typeof item.pr_size_limit_lines === "number" && Number.isInteger(item.pr_size_limit_lines)
+      ? item.pr_size_limit_lines : null,
     canEdit: item.can_edit === true,
     policyValid: item.policy_valid !== false,
   };
@@ -62,6 +67,18 @@ export const researchPhasesPatch = (phases: readonly string[]) => ({ research_ph
 export const researchMinSourcesPatch = (count: number) => ({ research_min_sources: count });
 // check_attempts: _BOUNDS (1, 20), DEFAULTS 3, the same bounds as the minimum of sources.
 export const checkAttemptsPatch = (count: number) => ({ check_attempts: count });
+export const prSizeLimitPatch = (lines: number | null) => ({ pr_size_limit_lines: lines });
+
+/** The typed limit: empty = the workflow's (null), 0 = none, else changed lines; or the reason in words. */
+export function prSizeLimitValue(draft: string): { value: number | null } | { problem: string } {
+  const text = draft.trim();
+  if (!text) return { value: null };
+  const value = /^\d+$/.test(text) ? Number(text) : NaN;
+  if (!Number.isInteger(value) || value > MAX_PR_SIZE_LIMIT) {
+    return { problem: `Enter a whole number from 0 to ${MAX_PR_SIZE_LIMIT}, or leave it empty for the workflow's limit.` };
+  }
+  return { value };
+}
 
 /** The typed minimum as the server's integer, or the reason in words. */
 export function minSourcesValue(draft: string): { value: number } | { problem: string } {

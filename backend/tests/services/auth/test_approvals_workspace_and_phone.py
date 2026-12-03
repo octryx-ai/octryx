@@ -51,7 +51,9 @@ async def test_the_decidable_list_carries_preview_and_offered_decisions(client, 
     [item] = [entry for entry in listed["items"] if entry["id"] == blocked["approval_id"]]
     assert item["offered_decisions"] == ["once", "deny"] and item["payload"]["toolName"] == "add_jira_comment"
     assert item["workspace_id"] == project.id
-    stranger = await _user(db, "member", Project(id=str(uuid.uuid4()), name="x", config={}, is_active=True))
+    elsewhere = Project(id=str(uuid.uuid4()), name="x", config={}, is_active=True)
+    db.add(elsewhere)
+    stranger = await _user(db, "member", elsewhere)
     others = (await client.get("/api/v1/approvals/decidable",
                                headers={"Authorization": f"Bearer {create_access_token(stranger.id)}"})).json()
     assert all(entry["id"] != blocked["approval_id"] for entry in others["items"])

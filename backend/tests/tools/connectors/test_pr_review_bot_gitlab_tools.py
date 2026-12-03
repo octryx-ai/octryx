@@ -201,3 +201,12 @@ async def test_ci_is_the_latest_status_per_name_and_allowed_failures_never_block
     result = ci_findings("gitlab", answer)
     assert [item["id"] for item in result.findings] == ["CI1"] and result.pending == ["build"]  # never its own
     assert "'test' failed on this commit. https://gitlab.test/jobs/1" in result.findings[0]["fix"]
+
+
+async def test_an_agent_check_status_never_takes_the_reviews_name(api):
+    check = {"state": "success", "description": "Not applicable to this change", "context": "octryx/check/prices"}
+    for status in (STATUS, check, {"state": "success"}):
+        await gitlab.PostGitLabMergeRequestReviewTool().execute(
+            {"project": "acme/pay", "mr_iid": "42", "commit": SHA, "commit_status": status}, CONTEXT)
+    names = [body["name"] for method, path, body, _ in api.writes() if path == f"{BASE}/statuses/{SHA}"]
+    assert names == ["octryx-review", "octryx/check/prices", "octryx-review"]

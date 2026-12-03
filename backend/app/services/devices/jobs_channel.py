@@ -57,15 +57,16 @@ async def _with_remedy(db: AsyncSession, body: dict[str, Any]) -> dict[str, Any]
 
 async def _thread_run(db, job) -> dict[str, Any]:
     from ...models import Session
+    from ..session.children.path_scope import restricts_shell
     from ..workflow_runs.octryx.browser import phase_allows_browser
     from ..workflow_runs.octryx.context_pack import context_pack_request
     from ..workflow_runs.octryx.local_decisions import local_decisions_offer
     from ..workflow_runs.octryx.research import research_min_sources
     from ..workflow_runs.octryx.subagents import node_allows_subagents, turn_phase
     from ..workflow_runs.records import active_run_for_session
-    from ..workflow_runs.review.seat import is_review_thread
+    from .seat_call import is_seat_call_thread
 
-    if is_review_thread(await db.get(Session, job.session_id)):
+    if is_seat_call_thread(await db.get(Session, job.session_id)):
         # The independent reviewer's seat call: bound to no run, no sub-agents, browser or tools of a phase.
         return {"workflow_run_id": None, "review_call": True}
     run = await active_run_for_session(db, job.session_id)
@@ -83,7 +84,9 @@ async def _thread_run(db, job) -> dict[str, Any]:
             "system_prompt": await device_system_prompt(db, run),
             **await device_session_prompts(db, run),
             "subagents": node_allows_subagents(phase), "browser": await phase_allows_browser(db, run, phase),
-            "local_decisions": await local_decisions_offer(db, run, phase, job.owner_user_id),
+            # A restricted job's every call reaches the platform: its scope is decided there, never on the device.
+            "local_decisions": None if await restricts_shell(db, job) else await local_decisions_offer(
+                db, run, phase, job.owner_user_id),
             "web": defaults["web_tools"] == "all" or (defaults["web_tools"] == "research_only" and research),
             "browser_external": defaults["browser"] == "read_external",
             "context_pack": await context_pack_request(db, run, phase, job.session_id)}
@@ -234,6 +237,7 @@ class DeviceJobHandlers(ChannelHandlers):
         )).scalars().all())
         for job in jobs:
             if job.turn_state == "pending" and job.status in ACTIVE_STATUSES:
+                from ..session.children.path_scope import restricts_shell
                 from ..workflow_runs.teamwork.slots import slot_free
                 from .engine_state import offer_session_state
                 from .job_engine import job_engine
@@ -243,7 +247,8 @@ class DeviceJobHandlers(ChannelHandlers):
                                                               slot_exempt=await slot_free(db, job.session_id),
                                                               engine=await job_engine(db, job),
                                                               context_window=await _context_window(db, job),
-                                                              session_state=await offer_session_state(db, job)))
+                                                              session_state=await offer_session_state(db, job),
+                                                              restricted=await restricts_shell(db, job)))
                 job.turn_state = "sent"
             if job.stop_state == "pending":
                 await connection.send("cancel", {"job_id": job.id, "turn_id": job.turn_id})

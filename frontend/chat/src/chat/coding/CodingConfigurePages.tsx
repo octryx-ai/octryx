@@ -1,6 +1,7 @@
 // The Coding page's configure pages: repositories, delivery pipeline and coding rules.
 
 import { lazy, Suspense } from "react";
+import { AgentChecks } from "./governance/AgentChecks";
 import { ProposedChecks } from "./governance/ProposedChecks";
 import { CodingDeliveryPipeline } from "./governance/CodingDeliveryPipeline";
 import { CodingEffectiveRules } from "./governance/CodingEffectiveRules";
@@ -38,6 +39,7 @@ export function CodingConfigurePages({ activeQueue, workspaceId, workspaceName, 
       ) : null}
       {workspaceId && activeNav === "pipelines" ? <CodingDeliveryPipeline workspaceId={workspaceId} /> : null}
       {workspaceId && activeNav === "rules" ? <ProposedChecks key={`proposed-${workspaceId}`} workspaceId={workspaceId} /> : null}
+      {workspaceId && activeNav === "rules" ? <AgentChecks key={`checks-${workspaceId}`} workspaceId={workspaceId} /> : null}
       {workspaceId && activeNav === "rules" ? (
         <CodingEffectiveRules key={workspaceId} workspaceId={workspaceId} workspaceName={workspaceName}
           onOpenAdminTab={(tab) => onOpenAdminTab?.(tab)} onOpenPipeline={() => setActiveNav("pipelines")}

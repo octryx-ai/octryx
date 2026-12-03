@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .shell_tools import shell_command
 from .state import LocalState
 
 COPY_ROOT = "octryx-tool-results"
@@ -79,9 +80,9 @@ def redirect(state: LocalState, session_key: str, hook_input: dict[str, Any]) ->
         field = PATH_TOOLS[tool]
         source = own_spill(state, str(tool_input.get(field) or ""), session_id)
         return {**tool_input, field: _copied(state, session_key, source)} if source is not None else None
-    if tool != "Bash":
+    command = shell_command(tool, tool_input)
+    if command is None:
         return None
-    command = str(tool_input.get("command") or "")
     replaced = False
 
     def swap(match: re.Match[str]) -> str:

@@ -21,6 +21,7 @@ from ....services.data_access import bind_request_viewer
 from ....services.plugins import image
 from ....services.plugins import install as service
 from ....services.plugins import ui as plugin_ui
+from ....services.plugins.mcp_credential import first_token
 from ....services.plugins.package import PackageError
 from ....services.skill_catalog.errors import SkillCatalogError
 from ....services.work_role_model.errors import WorkRoleError
@@ -105,9 +106,11 @@ async def list_available(workspace_id: str | None = None, user: User = Depends(g
 
 async def _switch(db: AsyncSession, user: User, plugin_key: str, workspace_id: str, on: bool) -> dict[str, Any]:
     await _may_install(db, user, "workspace", workspace_id)
+    token = None
     try:
         if on:
             row = await image.activate(db, plugin_key, workspace_id, user)
+            token = await first_token(db, row, user.id)  # shown in this answer only
         else:
             row = await service.installed_here(db, plugin_key, "workspace", workspace_id)
             if row is None:
@@ -120,7 +123,8 @@ async def _switch(db: AsyncSession, user: User, plugin_key: str, workspace_id: s
         await db.rollback()
         raise
     await db.commit()
-    return (await service.install_views(db, [row]))[0]
+    view = (await service.install_views(db, [row]))[0]
+    return {**view, "mcp_token": token} if token else view
 
 
 @router.post("/available/{plugin_key}/activate")

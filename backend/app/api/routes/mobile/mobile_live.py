@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.devices.live_values import LiveError
 
 from ....db import get_db
-from ....http_security import API_KEY_HEADER, validate_same_origin_request
+from ....http_security import validate_same_origin_request
 from ....models import User
 from ....services.auth import get_current_user
 from ....services.devices.live import conversation, overview, queue_message, serialize_message
@@ -25,8 +25,7 @@ def _refusal(reason: str, status: int) -> JSONResponse:
 
 
 def _interactive_refusal(request: Request) -> JSONResponse | None:
-    if (getattr(request.state, "api_key_id", None) or request.headers.get(API_KEY_HEADER)
-            or request.headers.get("authorization")):
+    if request.headers.get("authorization"):
         return _refusal("interactive_login_required", 403)
     return None
 

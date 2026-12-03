@@ -32,6 +32,9 @@ DEFAULTS: dict[str, Any] = {
     "check_attempts": 3,
     # Path classes whose change needs an approved plan (workflow_runs/plan_scope); None = the platform's, {} = none.
     "expensive_paths": None,
+    # Overrides the workflow's pull request size limit in changed lines (workflow_runs/pr_size); None = the
+    # workflow's, 0 = no limit.
+    "pr_size_limit_lines": None,
     "tool_defaults": {},
 }
 # The first value of each choice is the default (allow by default, block as an admin option).
@@ -104,12 +107,22 @@ def normalize_device_runs(value: Any, path: str) -> dict[str, Any]:
     if "expensive_paths" in value:  # None goes back to the platform's classes
         normalized["expensive_paths"] = (None if value["expensive_paths"] is None else
                                          _expensive_paths(value["expensive_paths"], f"{path}.expensive_paths"))
+    if "pr_size_limit_lines" in value:
+        normalized["pr_size_limit_lines"] = _pr_size_limit(value["pr_size_limit_lines"], f"{path}.pr_size_limit_lines")
     for key, (low, high) in _BOUNDS.items():
         if key in value:
             if type(value[key]) is not int or not low <= value[key] <= high:
                 raise DeviceRunsPolicyError("invalid_number", f"{path}.{key}")
             normalized[key] = value[key]
     return normalized
+
+
+def _pr_size_limit(value: Any, path: str) -> int | None:
+    from ..workflow_runs.pr_size import valid_limit
+
+    if value is not None and not valid_limit(value):
+        raise DeviceRunsPolicyError("invalid_number", path)
+    return value
 
 
 def _expensive_paths(value: Any, path: str) -> dict[str, list[str]]:

@@ -13,6 +13,7 @@ from ...models import AuditLog
 # through ``AuditLog.__workspace_scope__``.
 WORKSPACE_RESOURCE_TYPES = frozenset({
     "agent_board_message",
+    "agent_check",
     "agent_presence",
     "check_proposal",
     "code_repository",
@@ -24,7 +25,6 @@ WORKSPACE_RESOURCE_TYPES = frozenset({
     "knowledge_source",
     "knowledge_source_connector",
     "secure_work_pull_request",
-    "session_lessons",
     "work_item_claim",
     "work_item_handoff_attachment",
     "work_item_takeover",

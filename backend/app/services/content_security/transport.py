@@ -61,7 +61,7 @@ class TransportRun:
 def mask_run(detectors: DetectorSet, mask: frozenset[str], style: str | None, *, masker: Masker | None = None,
              budget: RequestBudget | None = None) -> TransportRun:
     examined = DetectorSet(detectors.builtin & mask, tuple(item for item in detectors.custom if item.id in mask),
-                           detectors.digest)
+                           detectors.digest, detectors.ner_languages)
     return TransportRun(RequestExaminer(examined, budget), mask, masker, style=style, naming=detectors)
 
 

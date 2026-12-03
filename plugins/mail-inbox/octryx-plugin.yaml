@@ -1,0 +1,20 @@
+apiVersion: octryx.ai/plugin/v1
+id: octryx.mail-inbox
+name: Shared mailbox
+version: 0.1.0
+publisher: Octryx
+description: >-
+  A shared mailbox as a source flows read from and an event that starts them: each new mail is an item (subject,
+  the sender's organization, when it arrived). Read through the mail bridge, the companion service in bridge/ that
+  runs next to Octryx and reaches the mailbox over IMAP or Microsoft Graph. The bridge serves one mailbox to the
+  Workspaces whose MCP access token its admin configured; any other Workspace that switches it on is refused.
+license: Apache-2.0
+compatible: ">=0.0.3"
+contributes:
+  mcp_servers:
+    - {name: mail-bridge, url: "https://mail-bridge.internal:8443/mcp", tools: [source_list_items]}
+  sources: [{key: inbox, title: Shared mailbox, server: mail-bridge}]
+  triggers:
+    - {type: mail.received, title: A mail arrives, subject_kind: mail, fields: [mailbox, sender_domain]}
+permissions:
+  egress: [mail-bridge.internal]

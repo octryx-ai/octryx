@@ -13,6 +13,7 @@ export const WORK_AREA_ENTRIES: WorkAreaEntry[] = [
   { host: "work", key: "changePlans", label: "Plans", group: "Plan" },
   { host: "work", key: "runs", label: "Runs", group: "Deliver" },
   { host: "work", key: "epics", label: "Epics", group: "Deliver" },
+  { host: "work", key: "flows", label: "Flows", group: "Deliver" },
   { host: "coding", key: "sessions", label: "Coding sessions", group: "Deliver" },
   { host: "coding", key: "repositories", label: "Repositories", group: "Deliver" },
   { host: "coding", key: "rules", label: "Coding rules", group: "Configure" },

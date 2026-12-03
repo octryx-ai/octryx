@@ -89,6 +89,19 @@ def blank_to_none(value: Any) -> str | None:
     return normalized or None
 
 
+def organization_value(value: Any) -> dict[str, str] | None:
+    # A customer organisation as {id, name}: the first of a list (a desk request may name several), a reference's
+    # value and display value, or a bare name.
+    if isinstance(value, list):
+        return next((found for found in map(organization_value, value) if found), None)
+    if isinstance(value, dict):
+        found = {"id": value.get("id") or value.get("value"), "name": value.get("name") or value.get("display_value")}
+    else:
+        found = {"id": None, "name": value}
+    kept = {key: text[:200] for key, raw in found.items() if (text := blank_to_none(raw))}
+    return kept or None
+
+
 def optional_int(value: Any) -> int | None:
     if value in {None, ""} or isinstance(value, bool):
         return None

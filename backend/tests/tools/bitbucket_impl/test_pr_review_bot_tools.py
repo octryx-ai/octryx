@@ -143,3 +143,15 @@ async def test_a_status_without_an_https_link_is_not_sent_to_bitbucket(cloud_api
         {"project_key": "acme", "repo_slug": "payments", "pr_id": 7, "commit": SHA,
          "commit_status": {**STATUS, "target_url": ""}}, CONTEXT)
     assert "commit_status" not in result and cloud_api.calls == []
+
+
+async def test_an_agent_check_status_never_takes_the_reviews_key(cloud_api):
+    long_context = "octryx/check/team/0f3a9c21/prices-are-integer-cents-everywhere"
+    for status in (STATUS, {**STATUS, "state": "success", "context": long_context}):
+        await bitbucket.PostBitbucketPullRequestReview().execute(
+            {"project_key": "acme", "repo_slug": "payments", "pr_id": 7, "commit": SHA, "commit_status": status},
+            CONTEXT)
+    posted = [body for method, path, body, _ in cloud_api.calls if path.endswith("/statuses/build")]
+    assert [item["key"] for item in posted][0] == "octryx-review"
+    key = posted[1]["key"]
+    assert key.startswith("octryx-ck-") and len(key) <= 40 and posted[1]["name"] == long_context

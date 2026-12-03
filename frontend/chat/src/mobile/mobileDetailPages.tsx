@@ -18,6 +18,7 @@ import { NewChatSheet } from "./NewChatSheet";
 import { OperationsPage } from "./OperationsPage";
 import type { PhoneApproval } from "./phoneApprovals";
 import { PluginPage } from "./PluginPage";
+import { PoolPage } from "./PoolPage";
 import { RolePage } from "./RolePage";
 import { RunPage, type RunLinks } from "./RunPage";
 import { SeatPage } from "./SeatPage";
@@ -41,6 +42,7 @@ export type Detail =
   | { kind: "approval"; approval: PhoneApproval }
   | { kind: "devices" }
   | { kind: "operations" }
+  | { kind: "pool" }
   | { kind: "role" }
   | { kind: "seat" }
   | { kind: "plugin"; key: string }
@@ -200,6 +202,16 @@ function accountPages(props: DetailPageProps): ReactElement | null {
         workspace={workspace}
         onBack={back}
         onOpenRun={(runId, title) => openPage({ kind: "run", runId, title })}
+      />
+    );
+
+  if (detail?.kind === "pool")
+    return (
+      <PoolPage
+        onBack={back}
+        // Taken over: the chat is the person's own now, opened in the pool page's place.
+        onOpenChat={(entry) => props.replacePage({ kind: "chat", id: entry.sessionId, title: entry.title,
+          projectId: entry.workspaceId, onServer: true })}
       />
     );
 

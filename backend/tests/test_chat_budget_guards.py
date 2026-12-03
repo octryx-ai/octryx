@@ -27,12 +27,13 @@ async def test_budget_guard_emits_warning_alert_before_threshold_block(db):
         block_at_percent=100,
         is_active=True,
     )
-    db.add(policy)
+    session = Session(id=str(uuid.uuid4()), user_id=admin_user.id, status="active")
+    db.add_all([policy, session])
     await db.commit()
 
     await enforce_budget_limits(
         db,
-        session_id=str(uuid.uuid4()),
+        session_id=session.id,
         user_id=admin_user.id,
         project_id=None,
         runtimes=[],

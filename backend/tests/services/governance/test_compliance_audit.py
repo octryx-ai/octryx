@@ -22,6 +22,7 @@ from app.services.compliance_audit.service import (
     list_evidence_packages,
     seal_evidence_package,
 )
+from tests.devices.device_support import user_named
 
 
 def _uid() -> str:
@@ -101,7 +102,7 @@ async def test_list_audit_records_filtered_by_actor(db: AsyncSession, auth_user)
     await create_audit_record(db, event_type=AUDIT_RUNTIME_ACTION, resource_type="s",
                               actor_user_id=str(auth_user.id))
     await create_audit_record(db, event_type=AUDIT_RUNTIME_ACTION, resource_type="s",
-                              actor_user_id="other-user")
+                              actor_user_id=(await user_named(db, "compliance-other-actor")).id)
     results = await list_audit_records(db, actor_user_id=str(auth_user.id))
     assert all(r.actor_user_id == str(auth_user.id) for r in results)
 

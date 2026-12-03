@@ -35,15 +35,8 @@ from ..policy_engine.schema import ROUTE_GOVERNED
 from ..policy_engine.shadow import LegacyDecision
 from .enforcement import GATEWAY
 from .format_request_body import GatewayScan, examine_request_body, forwarded_bytes, mask_gateway_body
-from .handling import (
-    ACTION_REFUSE,
-    MASKING,
-    REASON_ROUTE_UNAVAILABLE,
-    REROUTING,
-    SURFACE_GATEWAY,
-    HandlingPlan,
-    content_handling,
-)
+from .handling import ACTION_REFUSE, MASKING, REASON_ROUTE_UNAVAILABLE, REROUTING, SURFACE_GATEWAY, HandlingPlan
+from .handling_store import content_handling
 
 HEADER_OBLIGATION = "x-octryx-obligation"
 

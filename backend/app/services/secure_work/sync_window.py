@@ -33,9 +33,13 @@ async def acquire_sync_lease(db: AsyncSession, config_id: str, *, now: datetime 
     return result.rowcount == 1
 
 
-async def release_sync_lease(db: AsyncSession, config_id: str) -> None:
-    await db.execute(update(WorkItemSyncConfig).where(WorkItemSyncConfig.id == config_id)
-                     .values(run_lease_until=None).execution_options(synchronize_session=False))
+async def release_sync_lease(db: AsyncSession, config_id: str, *, skip_locked: bool = False) -> bool:
+    # skip_locked: a row another transaction holds stays leased (the lease expires) instead of waiting for it.
+    row = select(WorkItemSyncConfig.id).where(WorkItemSyncConfig.id == config_id)
+    await db.execute(update(WorkItemSyncConfig).where(WorkItemSyncConfig.id.in_(
+        row.with_for_update(skip_locked=True) if skip_locked else row,
+    )).values(run_lease_until=None).execution_options(synchronize_session=False))
+    return True
 
 
 async def _last_ok(db: AsyncSession, config_id: str, *, full: bool) -> WorkItemSyncRun | None:

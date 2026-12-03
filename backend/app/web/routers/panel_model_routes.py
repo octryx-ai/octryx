@@ -1,4 +1,5 @@
-"""Admin › Models: the bundled LiteLLM's model routes (``services/model_gateway/bundled_routes``)."""
+"""Admin › Models: the bundled LiteLLM's model routes (``services/model_gateway/bundled_routes``) and its health; the
+chat learns only whether it answers."""
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -6,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
 from app.services.admin.governance.admin_config_audit_service import record_admin_config_audit
+from app.services.model_catalog.default_clearance import clear_platform_default
 from app.services.model_gateway import bundled_routes
-from app.web._helpers.api_guards import _require_admin_api
+from app.services.model_gateway.health import STATE_UNKNOWN, bundled_snapshot
+from app.web._helpers.api_guards import _require_admin_api, _require_api_user
 
 router = APIRouter()
 
@@ -25,11 +28,27 @@ async def panel_list_model_routes(request: Request, db: AsyncSession = Depends(g
     return JSONResponse(await bundled_routes.list_routes(db))
 
 
+@router.get("/chat/api/panel/model-gateway/health")
+async def panel_model_gateway_health(request: Request, db: AsyncSession = Depends(get_db)):
+    # Its own route: the health shows when LiteLLM is down and the route list cannot load.
+    await _require_admin_api(request, db)
+    return JSONResponse({"health": bundled_snapshot()})
+
+
+@router.get("/chat/api/model-gateway/state")
+async def chat_model_gateway_state(request: Request, db: AsyncSession = Depends(get_db)):
+    # For the composer's notice: the last error and its details stay in Admin › Models.
+    await _require_api_user(request, db)
+    seen = bundled_snapshot()
+    return JSONResponse({"state": seen["state"] if seen else STATE_UNKNOWN})
+
+
 @router.post("/chat/api/panel/model-routes")
 async def panel_create_model_route(request: Request, db: AsyncSession = Depends(get_db)):
     user = await _require_admin_api(request, db)
     route = await bundled_routes.save_route(db, dict(await request.json()))
     _audit(db, user, "admin.model_route.created", route["alias"], route)
+    await clear_platform_default(db, actor_id=user.id)
     await db.commit()
     return JSONResponse(route)
 

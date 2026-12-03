@@ -91,7 +91,7 @@ def _add(structure: Structure, match: dict[str, object], tracked: set[str]) -> N
         structure.imports.append((name, " ".join(str(match.get("text") or "").split())[:200]))
 
 
-def read_structure(root: str, files: list[str]) -> Structure:
+def read_structure(root: str, files: list[str], timeout: float = SCAN_TIMEOUT) -> Structure:
     base = Path(root)
     readable = _readable(base, files)
     structure = Structure(files=list(files), cut=len(readable) > MAX_FILES)
@@ -102,7 +102,7 @@ def read_structure(root: str, files: list[str]) -> Structure:
         return structure
     try:
         out = subprocess.run([executable, "scan", "--inline-rules", rules(languages), "--json=stream", *readable],
-                             cwd=base, capture_output=True, timeout=SCAN_TIMEOUT, check=False)
+                             cwd=base, capture_output=True, timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError):
         structure.cut = True
         return structure

@@ -19,7 +19,7 @@ from .runtime_toggles import (
     api_worker_count,
     background_workers_enabled,
 )
-from .services.knowledge.embedding.warmup import start_embedder_warmup
+from .services.model_warmups import start_model_warmups
 from .services.observability.logging import configure_json_logging
 from .services.observability.metrics_listener import METRICS_PORT_ENV, metrics_port, start_metrics_listener
 from .trusted_proxy_policy import uvicorn_forwarded_header_options
@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI):
                 knowledge_mcp_protocol_app.router.lifespan_context(knowledge_mcp_protocol_app)
             )
         await platform_runtime.startup()
-        start_embedder_warmup()
+        start_model_warmups()
         await _start_internal_metrics(stack)
         yield
         await platform_runtime.shutdown()
@@ -57,11 +57,9 @@ async def _start_internal_metrics(stack: AsyncExitStack) -> None:
         stack.push_async_callback(listener.stop)
 
 
-app = FastAPI(
-    title=settings.app_name,
-    version=settings.app_version,
-    lifespan=lifespan,
-)
+# The API reference is served to signed-in callers only (api/routes/integrations/api_reference.py).
+app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan, docs_url=None,
+              redoc_url=None, openapi_url=None)
 app.state.async_session_factory = async_session_factory
 app.state.task_scheduler = task_scheduler
 set_runtime_session_factory(app.state.async_session_factory)

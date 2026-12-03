@@ -11,12 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import CheckProposal
 from ...time_utils import utc_now
 from ..observability.check_proposal_metrics import count
+from . import conventions
 from .rules import (
     STATE_APPROVED,
     STATE_PROPOSED,
     STATE_REJECTED,
     CheckProposalRefusedError,
     approve_refusal,
+    approver_missing,
     editable_refusal,
     instead_refusal,
     reason_refusal,
@@ -25,6 +27,8 @@ from .settings import settings, value
 
 STATES = (STATE_PROPOSED, STATE_APPROVED, STATE_REJECTED)
 MAX_OCCURRENCES = 20
+# A person's own decision on a finding is a lesson at once; every other source waits for the threshold.
+IMMEDIATE_SOURCES = frozenset({"review_ignored", "session_lesson"})
 
 
 def evidence(signature: dict[str, Any], sources: list[str]) -> dict[str, Any]:
@@ -34,8 +38,9 @@ def evidence(signature: dict[str, Any], sources: list[str]) -> dict[str, Any]:
     for item in found:
         by_source[item["source"]] = by_source.get(item["source"], 0) + 1
     newest = sorted(found, key=lambda item: str(item.get("at") or ""), reverse=True)[:MAX_OCCURRENCES]
+    correctors = sorted({str(person) for item in found for person in item.get("by") or [] if person})
     return {"repeats": len(found), "runs": len({item.get("run_id") for item in found if item.get("run_id")}),
-            "sources": by_source, "occurrences": newest}
+            "sources": by_source, "occurrences": newest, "correctors": correctors}
 
 
 async def signature_seen(db: AsyncSession, workspace_id: str, config: dict[str, Any] | None,
@@ -48,16 +53,16 @@ async def signature_seen(db: AsyncSession, workspace_id: str, config: dict[str, 
         existing.evidence = found
         existing.updated_at = utc_now()
         return existing
-    if found["repeats"] < int(value(config, "threshold")):
+    if found["repeats"] < int(value(config, "threshold")) and not IMMEDIATE_SOURCES & set(found["sources"]):
         return None
-    kind = str(signature.get("check_kind") or signature.get("kind_hint") or "")
+    lesson = conventions.drafted(signature, found)
     proposal = CheckProposal(workspace_id=workspace_id, signature_id=str(signature["id"]), state=STATE_PROPOSED,
-                             evidence=found, draft={"kind": kind}, message={}, old_instances={},
-                             proof={"state": "not_run"}, severity="warning", enabled=True,
+                             evidence=found, draft=lesson["draft"], message=lesson["message"], old_instances={},
+                             proof=dict(conventions.PROOF_NOT_APPLICABLE), severity="warning", enabled=True,
                              author={"kind": "platform", "user_id": None}, edits=[])
     db.add(proposal)
     await db.flush()
-    count(workspace_id, kind, STATE_PROPOSED)
+    count(workspace_id, conventions.KIND, STATE_PROPOSED)
     return proposal
 
 
@@ -113,17 +118,23 @@ async def edit(db: AsyncSession, workspace_id: str, proposal_id: str, *, user_id
     if refusal := editable_refusal(view(proposal)):
         raise refusal
     changed: list[str] = []
+    convention = conventions.is_convention(proposal.draft)
     if isinstance(body.get("message"), dict):
         message = {**dict(proposal.message or {}), **{key: str(text) for key, text in body["message"].items()
                                                      if key in ("what", "why", "instead")}}
-        if refusal := instead_refusal(message):
+        if not convention and (refusal := instead_refusal(message)):
             raise refusal
         proposal.message, changed = message, [*changed, *[f"message.{key}" for key in body["message"]]]
     if isinstance(body.get("draft"), dict):
-        proposal.draft = {**dict(proposal.draft or {}), **{key: item for key, item in body["draft"].items()
-                                                          if key in ("summary", "rule")}}
-        changed += [f"draft.{key}" for key in body["draft"]]
-        if "rule" in body["draft"]:
+        draft = {key: item for key, item in body["draft"].items() if key in ("summary", "rule")}
+        if convention and "rule" in draft:
+            draft["rule"] = conventions.edited_rule(dict(proposal.draft or {}), draft["rule"])
+            draft["lands_in"] = conventions.LANDS_IN.format(scope=draft["rule"]["scope"])
+        if convention and "summary" in draft:
+            draft["summary"] = " ".join(str(draft["summary"]).split())[:conventions.MAX_TEXT]
+        proposal.draft = {**dict(proposal.draft or {}), **draft}
+        changed += [f"draft.{key}" for key in body["draft"] if key in ("summary", "rule")]
+        if "rule" in draft and not convention:
             proposal.proof = {"state": "not_run"}  # a changed rule is proven anew (``proof.prove_due``)
     if body.get("severity") in ("warning", "error"):
         proposal.severity, changed = body["severity"], [*changed, "severity"]
@@ -140,7 +151,11 @@ async def approve(db: AsyncSession, workspace_id: str, proposal_id: str, *, user
     if refusal := approve_refusal(view(proposal), user_id=user_id, may_approve=may_approve,
                                   accept_unproven=accept_unproven):
         raise refusal
-    if not dict(proposal.draft or {}).get("rule") or instead_refusal(dict(proposal.message or {})):
+    draft = dict(proposal.draft or {})
+    if conventions.is_convention(draft):
+        if refusal := conventions.incomplete(draft):
+            raise refusal
+    elif not draft.get("rule") or instead_refusal(dict(proposal.message or {})):
         raise CheckProposalRefusedError("draft_incomplete", "The check is not drafted yet; instead wait for the draft "
                                         "or write its rule and what to do instead.")
     proposal.state = STATE_APPROVED
@@ -150,14 +165,48 @@ async def approve(db: AsyncSession, workspace_id: str, proposal_id: str, *, user
     return await _saved(db, proposal)
 
 
+async def request_check(db: AsyncSession, workspace_id: str, proposal_id: str, *, may_approve: bool) -> dict[str, Any]:
+    proposal = await _row(db, workspace_id, proposal_id)
+    if refusal := editable_refusal(view(proposal)):
+        raise refusal
+    if not may_approve:
+        raise approver_missing("draft a check")
+    draft = dict(proposal.draft or {})
+    if not conventions.is_convention(draft) and not draft.get("problem"):
+        raise CheckProposalRefusedError("not_a_convention", "This proposal is a check already; instead edit its rule.")
+    if not any(isinstance(item, dict) and item.get("run_id")
+               for item in dict(proposal.evidence or {}).get("occurrences") or []):
+        raise CheckProposalRefusedError("no_run_to_draft_from", "A check is drafted from the code of a run, and this "
+                                        "lesson comes from none; instead keep it as a convention.")
+    lesson = conventions.kept(draft, dict(proposal.message or {}))
+    kind = str(draft.get("kind_hint") or draft.get("kind") or "")
+    proposal.draft = {"kind": kind, "requested": True, **({"convention": lesson} if lesson else {})}
+    proposal.message, proposal.proof = {}, {"state": "not_run"}
+    return await _saved(db, proposal)
+
+
+async def back_to_convention(db: AsyncSession, workspace_id: str, proposal_id: str, *,
+                             may_approve: bool) -> dict[str, Any]:
+    proposal = await _row(db, workspace_id, proposal_id)
+    if refusal := editable_refusal(view(proposal)):
+        raise refusal
+    if not may_approve:
+        raise approver_missing("decide on lessons")
+    back = conventions.restored(dict(proposal.draft or {}))
+    if back is None:
+        raise CheckProposalRefusedError("no_convention", "This check was never a convention; instead reject it.")
+    proposal.draft, proposal.message = back
+    proposal.proof = dict(conventions.PROOF_NOT_APPLICABLE)
+    return await _saved(db, proposal)
+
+
 async def reject(db: AsyncSession, workspace_id: str, proposal_id: str, *, user_id: str, may_approve: bool,
                  reason: str) -> dict[str, Any]:
     proposal = await _row(db, workspace_id, proposal_id)
     if refusal := editable_refusal(view(proposal)):
         raise refusal
     if not may_approve:
-        raise CheckProposalRefusedError("approver_permission_missing", "You may not decide on checks in this "
-                                        "Workspace; instead ask the Workspace owner.", 403)
+        raise approver_missing("decide on checks")
     if refusal := reason_refusal(reason):
         raise refusal
     proposal.state = STATE_REJECTED
@@ -172,8 +221,7 @@ async def set_enabled(db: AsyncSession, workspace_id: str, proposal_id: str, *, 
     if proposal.state != STATE_APPROVED:
         raise CheckProposalRefusedError("not_approved", "Only an approved check is switched on or off.")
     if not may_approve:
-        raise CheckProposalRefusedError("approver_permission_missing", "Ask the Workspace owner to switch this check.",
-                                        403)
+        raise approver_missing("switch checks on or off")
     if refusal := reason_refusal(reason):
         raise refusal
     proposal.enabled = bool(value)
@@ -189,5 +237,28 @@ async def workspace_settings(db: AsyncSession, workspace_id: str) -> dict[str, A
     return settings(project.config if project is not None else None)
 
 
-__all__ = ["approve", "edit", "evidence", "get", "list_proposals", "reject", "set_enabled", "signature_seen",
-           "view", "workspace_settings"]
+async def change_settings(db: AsyncSession, workspace_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+    from ...models import Project
+    from .settings import DEFAULTS, valid
+
+    if not changes:
+        raise CheckProposalRefusedError("no_change", "Name at least one setting to change.", 422)
+    for key, given in changes.items():
+        if key not in DEFAULTS or not valid(key, given):
+            raise CheckProposalRefusedError("setting_invalid", f"{key} cannot be {given!r}; instead see the "
+                                            "settings' allowed values.", 422)
+    project = await db.get(Project, workspace_id)
+    before = settings(project.config)
+    # A value equal to the effective one is not stored: storing it would pin it against later default changes.
+    changed = {key: given for key, given in changes.items() if before[key]["value"] != given}
+    config = dict(project.config or {})
+    config["check_proposals"] = {**dict(config.get("check_proposals") or {}), **changed}
+    project.config = config
+    after = settings(config)
+    return {"settings": after, "changed": {key: {"from": before[key]["value"], "to": after[key]["value"]}
+                                           for key in changes if before[key]["value"] != after[key]["value"]}}
+
+
+__all__ = ["IMMEDIATE_SOURCES", "approve", "back_to_convention", "change_settings", "edit", "evidence", "get",
+           "list_proposals", "reject", "request_check", "set_enabled", "signature_seen", "view",
+           "workspace_settings"]

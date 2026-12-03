@@ -127,7 +127,7 @@ def _session_end(state, monkeypatch, *, reason: str, transcript_root: Path) -> l
     bodies: list[dict] = []
 
     def handler(request):
-        if request.url.path.endswith("/sessions/finalize"):  # the lessons call (session_lessons) is its own test
+        if request.url.path.endswith("/sessions/finalize"):
             bodies.append(json.loads(request.content))
         return httpx.Response(200, json={"state": "finalized"})
 

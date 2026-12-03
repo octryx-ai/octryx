@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from app.models import WorkflowRun, WorkflowRunEvent
+from app.models import CorrectionSignature, WorkflowRun, WorkflowRunEvent
 from app.services.observability import agent_metrics, maintenance_metrics
 from app.services.secure_work.pull_requests.record_identity import pull_request_identity
 from app.services.workflow_runs.watch import EVENT_PR_REVERTED, deliver_event
@@ -58,7 +58,7 @@ async def test_a_revert_merge_marks_the_reverted_runs_pull_request_and_counts_it
     admin = await admin_user(db)
     project = await workspace(db, "Shop")
     reverted = WorkflowRun(project_id=project.id, workflow_kind="phased", workflow_key="story-delivery", title="Pay",
-                           requested_by=admin.id, status="completed",
+                           requested_by=admin.id, status="completed", repository="github:acme/shop",
                            pull_request=_opened("acme/shop", "12"))
     other = WorkflowRun(project_id=project.id, workflow_kind="phased", workflow_key="story-delivery", title="Ship",
                         requested_by=admin.id, status="completed",
@@ -76,6 +76,9 @@ async def test_a_revert_merge_marks_the_reverted_runs_pull_request_and_counts_it
     events = (await db.execute(select(WorkflowRunEvent).where(WorkflowRunEvent.kind == EVENT_PR_REVERTED))).scalars()
     assert [(row.run_id, row.detail["revert_pr"]) for row in events] == [(reverted.id, "31")]
     assert maintenance_metrics.PRS_REVERTED.series == {("story-delivery",): 1}
+    kept = (await db.execute(select(CorrectionSignature).where(CorrectionSignature.project_id == project.id))).scalar_one()
+    assert kept.check_kind == "revert" and kept.occurrences[0]["run_id"] == reverted.id
+    assert kept.occurrences[0]["excerpt"] == "Observed: pull request 12 of this run was reverted by 31"
 
 
 def test_a_merged_pull_request_counts_once_whether_or_not_the_run_is_in_memory():

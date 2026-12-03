@@ -17,6 +17,9 @@ from . import signature
 CONFIG_KEY = "check_proposals"
 SETTING_KEYS = ("threshold", "approver_permission", "sources")
 RUN_LINK = "/chat?area=work&work_view=runs&run_id={run_id}"
+SESSION_LINK = "/chat?session_id={session_id}"
+# The repository of a correction made outside any repository (a person's session): it concerns the Workspace.
+WORKSPACE_WIDE = "*"
 
 _LOG = logging.getLogger(__name__)
 
@@ -37,6 +40,11 @@ class Correction:
     #: (commits) or ``before_tree`` / ``after_tree`` (git tree ids of the run's working copy), and ``paths``.
     code: dict[str, Any] = field(default_factory=dict)
     ref: str = ""  # the source's own id (a comment's), so one occurrence seen twice (webhook and poll) counts once
+    #: Platform user ids of the people who made the correction: four eyes never lets them approve its proposal alone.
+    by: tuple[str, ...] = field(default=())
+    #: Keyed on its own (redacted) words rather than their normalised shape: a written lesson is never merged into
+    #: another that only differs inside quotes or code.
+    exact: bool = False
 
 
 def settings(project: Project | None) -> dict[str, dict[str, Any]]:
@@ -88,7 +96,8 @@ async def _capture(db: Any, project_id: str, repository: str, app: str,
     if not re.sub(r"<\w+>", "", message).strip(" .,:;-()[]"):
         return None  # nothing but placeholders: says nothing about what was wrong
     pattern = signature.file_pattern(correction.file)
-    key = signature.key(correction.check_kind, pattern, message)
+    words = " ".join(signature.redact(correction.message, names).split()) if correction.exact else message
+    key = signature.key(correction.check_kind, pattern, words)
     now = utc_now()
     row = await _row(db, project_id, repository, app, key)
     if row is not None and correction.ref and any(item.get("ref") == correction.ref for item in row.occurrences or []):
@@ -112,7 +121,8 @@ async def _capture(db: Any, project_id: str, repository: str, app: str,
                   "excerpt": signature.excerpt(correction.message, names),
                   "link": correction.link or (RUN_LINK.format(run_id=correction.run_id) if correction.run_id else None),
                   **{name: value for name, value in correction.code.items() if value},
-                  **({"ref": correction.ref} if correction.ref else {})}
+                  **({"ref": correction.ref} if correction.ref else {}),
+                  **({"by": sorted({str(item) for item in correction.by if item})} if correction.by else {})}
     limit = int(signature.data()["max_occurrences"])
     row.occurrences = [occurrence, *list(row.occurrences or [])][:limit]
     row.repeats = int(row.repeats or 0) + 1
@@ -170,4 +180,5 @@ def view(row: CorrectionSignature) -> dict[str, Any]:
             "occurrences": list(row.occurrences or [])}
 
 
-__all__ = ["CONFIG_KEY", "Correction", "RUN_LINK", "capture", "get_signature", "settings", "view"]
+__all__ = ["CONFIG_KEY", "SESSION_LINK", "WORKSPACE_WIDE", "Correction", "RUN_LINK", "capture", "get_signature",
+           "settings", "view"]

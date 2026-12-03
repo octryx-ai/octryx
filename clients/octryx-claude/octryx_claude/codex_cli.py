@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from types import SimpleNamespace
 
 import httpx
@@ -29,7 +30,7 @@ from .platform import SessionContext, call_control_plane
 from .state import LocalState
 
 REFUSED_ARGS = ("--dangerously-bypass-approvals-and-sandbox", "--yolo", "-c", "--config", "--profile", "-p",
-                "--oss", "--local-provider", "--ignore-rules")
+                "--oss", "--local-provider", "--ignore-rules", "--sandbox", "-s", "--full-auto")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -48,6 +49,10 @@ def refused_arg(codex_args: Sequence[str]) -> str:
         name = arg.split("=", 1)[0]
         if name in REFUSED_ARGS:
             return name
+        # A short flag takes its value attached too: -csandbox_mode=..., -sdanger-full-access.
+        attached = next((flag for flag in REFUSED_ARGS if len(flag) == 2 and arg.startswith(flag)), "")
+        if attached:
+            return attached
     return ""
 
 
@@ -78,15 +83,15 @@ def run(argv: Sequence[str], state: LocalState) -> int:
     if bad := refused_arg(codex_args):
         return cli_session.fail(
             f"denied: flag_not_allowed ({bad}: the platform sets Codex's provider, config and sandbox)")
-    opened = _open_session(args, state)
+    opened = open_session(args, state)
     if isinstance(opened, int):
         return opened
     codex, context, prepared, label = opened
     return _run_session(state, codex, context, prepared, label, codex_args)
 
 
-def _open_session(args: argparse.Namespace,
-                  state: LocalState) -> tuple[str, SessionContext, SimpleNamespace, str] | int:
+def open_session(args: argparse.Namespace,
+                 state: LocalState) -> tuple[str, SessionContext, SimpleNamespace, str] | int:
     target = session_target(args, state)
     if isinstance(target, int):
         return target
@@ -139,30 +144,43 @@ def _prepared(args: argparse.Namespace, state: LocalState, context: SessionConte
                            "workspace_id": context.workspace_id, "workflow_run": ""}, "hook_shim": str(SHIM)})
 
 
-def _run_session(state: LocalState, codex: str, context: SessionContext, prepared: SimpleNamespace, label: str,
-                 codex_args: Sequence[str]) -> int:
-    session_key, profile, model, base_url = context.session_key, prepared.profile, prepared.model, context.base_url
+class SessionNotStartedError(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def governed_runtime(state: LocalState, context: SessionContext) -> Iterator[None]:
     hook_key = signer.new_hook_key()  # in this process only: never in a file, env var, argv or log
     with httpx.Client() as http:
         keyed = call_control_plane(state, context, "POST", "/sessions/hook-key", http=http, timeout=15.0,
                                    body={"hook_key": signer.encode_hook_key(hook_key), "state_root": str(state.root)})
     if keyed.outcome != "ok" or keyed.state != "registered":
-        return cli_session.fail(f"session not started: hook key {cli_session.codes(keyed)}")
+        raise SessionNotStartedError(f"session not started: hook key {cli_session.codes(keyed)}")
     try:
-        hook_signer = signer.start_signer(state, session_key, hook_key)
+        hook_signer = signer.start_signer(state, context.session_key, hook_key)
     except signer.SignerUnavailableError as exc:
-        return cli_session.fail(f"session not started: hook signer {exc.code}")
-    shown = f"{profile}{' (your ChatGPT login)' if profile == 'seat' else ''}"
-    sys.stderr.write(f"octryx: session {session_key} | engine Codex | profile {shown}"
-                     f" | model {model or 'Codex default'} | workspace {label} | {base_url}\n")
-    sys.stderr.flush()
+        raise SessionNotStartedError(f"session not started: hook signer {exc.code}") from exc
     with hook_signer, presence_heartbeat.running(state, context):
-        home = codex_driver.prepare_home(prepared, sandboxed=True, interactive=True)
-        try:
-            return supervisor.supervise([codex, "--dangerously-bypass-hook-trust", *codex_args],
-                                        codex_driver.environment(prepared, home))
-        except OSError:
-            return cli_session.fail("session not started: codex_not_startable")
+        yield
 
 
-__all__ = ["parser", "refused_arg", "run"]
+def _run_session(state: LocalState, codex: str, context: SessionContext, prepared: SimpleNamespace, label: str,
+                 codex_args: Sequence[str]) -> int:
+    session_key, profile, model, base_url = context.session_key, prepared.profile, prepared.model, context.base_url
+    try:
+        with governed_runtime(state, context):
+            shown = f"{profile}{' (your ChatGPT login)' if profile == 'seat' else ''}"
+            sys.stderr.write(f"octryx: session {session_key} | engine Codex | profile {shown}"
+                             f" | model {model or 'Codex default'} | workspace {label} | {base_url}\n")
+            sys.stderr.flush()
+            home = codex_driver.prepare_home(prepared, sandboxed=True, interactive=True)
+            try:
+                return supervisor.supervise([codex, "--dangerously-bypass-hook-trust", *codex_args],
+                                            codex_driver.environment(prepared, home))
+            except OSError:
+                return cli_session.fail("session not started: codex_not_startable")
+    except SessionNotStartedError as exc:
+        return cli_session.fail(str(exc))
+
+
+__all__ = ["SessionNotStartedError", "governed_runtime", "open_session", "parser", "refused_arg", "run"]

@@ -5,6 +5,7 @@ import { EmptyState } from "./EmptyState";
 import { chatNotFoundNotice } from "./chatNotFound";
 import { TEXT_ONLY_AGENT_HINT } from "./chatOnboarding";
 import { WorkflowRunBanner } from "./workflowRun/WorkflowRunBanner";
+import { ChildSessionsPanel } from "./children/ChildSessionsPanel";
 import { runRefreshKey } from "./workflowRun/workflowRunModel";
 import { renderWorkspaceComposer } from "./workspaceComposer";
 import { renderWorkspaceTimelineItem } from "./workspaceTimelineItem";
@@ -172,6 +173,8 @@ export function WorkspacePrimaryContent(props: WorkspacePrimaryContentProps) {
       <FeedBanners error={error} showResumeNotice={showResumeNotice} selectedSession={selectedSession} chatState={chatState} />
       <WorkflowRunBanner sessionId={selectedSession?.id} chatTitle={selectedSession?.title}
         chatTitleSource={selectedSession?.titleSource}
+        refreshKey={runRefreshKey(chatState, Boolean(selectedSessionIsRunning))} />
+      <ChildSessionsPanel sessionId={selectedSession?.id}
         refreshKey={runRefreshKey(chatState, Boolean(selectedSessionIsRunning))} />
       {chatState?.selectedMessagesHasMore ? (
         <LoadOlderMessages loading={loadingOlderMessages} onLoad={handleLoadOlderMessages} />

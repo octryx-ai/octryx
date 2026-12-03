@@ -5,14 +5,17 @@ from __future__ import annotations
 from typing import Any
 
 from ....models import WorkflowRun
-from .store import Correction, capture
+from .store import SESSION_LINK, WORKSPACE_WIDE, Correction, capture
+
+MAX_SESSION_REFUSALS = 50
 
 
-async def _for_run(db: Any, run: WorkflowRun, correction: Correction) -> None:
+async def _for_run(db: Any, run: WorkflowRun, correction: Correction) -> Any:
     from ..run_memory.store import app_of
 
-    await capture(db, getattr(run, "project_id", None), getattr(run, "repository", None), app_of(run), Correction(
-        **{**correction.__dict__, "run_id": run.id, "work_item_key": str(getattr(run, "ticket_key", "") or "")}))
+    kept = Correction(**{**correction.__dict__, "run_id": run.id,
+                         "work_item_key": str(getattr(run, "ticket_key", "") or "")})
+    return await capture(db, getattr(run, "project_id", None), getattr(run, "repository", None), app_of(run), kept)
 
 
 async def review_fixed(db: Any, run: WorkflowRun, record: dict[str, Any], **code: str) -> None:
@@ -27,7 +30,7 @@ async def review_fixed(db: Any, run: WorkflowRun, record: dict[str, Any], **code
 
 async def change_request(db: Any, run: WorkflowRun, reason: str, user: Any, subject: str) -> None:
     await _for_run(db, run, Correction("review_change_request", "change_request", reason,
-                                       people=(user,) if user is not None else ()))
+                                       people=(user,) if user is not None else (), by=_ids(user)))
 
 
 async def pipeline_red(db: Any, run: WorkflowRun, *, style_errors: list[str], failed: list[str],
@@ -44,6 +47,25 @@ async def pipeline_red(db: Any, run: WorkflowRun, *, style_errors: list[str], fa
 async def refused_call(db: Any, run: WorkflowRun, reason: str, refused: str, worked: str) -> None:
     await _for_run(db, run, Correction("refused_call", "refused_call", f"{reason}: {refused}",
                                        file=_first_path(refused)))
+
+
+async def revert(db: Any, run: WorkflowRun, *, reverted_pr: str, revert_pr: str) -> None:
+    await _for_run(db, run, Correction("revert", "revert",
+                                       f"Observed: pull request {reverted_pr} of this run was reverted by {revert_pr}",
+                                       ref=f"revert/{reverted_pr}/{revert_pr}"))
+
+
+async def review_ignored(db: Any, run: WorkflowRun, finding: dict[str, Any], reason: str, user: Any,
+                         user_id: str = "") -> Any:
+    """``@octryx ignore``: a person said this finding is no mistake here, a lesson for agents and reviewers alike.
+    Returns the signature, or ``None`` when nothing was kept."""
+    because, fix = " ".join(str(reason or "").split()), " ".join(str(finding.get("fix") or "").split())
+    text = (f"Observed: reviewers do not report \"{fix}\" in {finding.get('file') or 'this repository'}"
+            + (f" (reason: {because})" if because else ""))
+    return await _for_run(db, run, Correction(
+        "review_ignored", "review_ignored", text, file=str(finding.get("file") or ""),
+        people=(user,) if user is not None else (), by=(user_id,) if user_id else (),
+        ref=f"ignored/{finding.get('id') or ''}/{run.id}"))
 
 
 async def pr_comment(db: Any, project_id: str, event: Any) -> None:
@@ -66,8 +88,33 @@ async def pr_comment(db: Any, project_id: str, event: Any) -> None:
     if not people:
         return
     await capture(db, project_id, event.repository, ".", Correction(
-        "pr_comment", "pr_comment", body, people=(event.author, *people),
+        "pr_comment", "pr_comment", body, people=(event.author, *people), by=tuple(str(user.id) for user in people),
         ref=f"{event.repository}#{event.pr_id}/{event.comment_id}"))
+
+
+def _ids(user: Any) -> tuple[str, ...]:
+    ident = getattr(user, "id", None)
+    return (str(ident),) if ident else ()
+
+
+async def session_refusals(db: Any, project_id: str, session_id: str) -> None:
+    """At a session's end, the kinds of tool call the Workspace policy refused in it (tool and reason, never the
+    person's command). Workspace-wide, since a session has no repository; each kind counts once per session."""
+    from sqlalchemy import select
+
+    from ....models import ToolCall
+    from ...agent_gateway.contract import TOOL_CALL_STATUS_DENIED
+
+    rows = (await db.execute(select(ToolCall).where(
+        ToolCall.session_id == session_id, ToolCall.status == TOOL_CALL_STATUS_DENIED,
+    ).order_by(ToolCall.created_at).limit(MAX_SESSION_REFUSALS))).scalars().all()
+    for row in rows:
+        said = row.parameters if isinstance(row.parameters, dict) else {}
+        reason = str(said.get("reason") or "refused")
+        await capture(db, project_id, WORKSPACE_WIDE, ".", Correction(
+            "session_refused_call", "refused_call",
+            f"Observed: the Workspace policy refuses {row.tool_name} calls ({reason})",
+            link=SESSION_LINK.format(session_id=session_id), ref=f"denied/{session_id}/{row.tool_name}/{reason}"))
 
 
 def _bare(file: str) -> str:
@@ -81,4 +128,5 @@ def _first_path(text: str) -> str:
     return found.group(0) if found else ""
 
 
-__all__ = ["change_request", "pipeline_red", "pr_comment", "refused_call", "review_fixed"]
+__all__ = ["change_request", "pipeline_red", "pr_comment", "refused_call", "revert", "review_fixed", "review_ignored",
+           "session_refusals"]

@@ -15,12 +15,11 @@ from ...agent_gateway.capability import (
     FILE_MUTATION_TOOLS,
     PLATFORM_MCP_TOOL_PREFIX,
     READ_TOOLS,
-    SHELL_TOOLS,
     bound_root,
     capability_decision,
     unknown_tool_decision,
 )
-from ...agent_gateway.tool_check import DECISION_DENY, ToolDecision, allowed_by_default
+from ...agent_gateway.tool_check import DECISION_DENY, ToolDecision, allowed_by_default, runs_shell, shell_command
 from ...work_role_model.commands import role_command_denial
 from ..run_texts import run_text
 from ..states import STATUS_PAUSED, STATUS_RUNNING
@@ -66,7 +65,7 @@ def _allowed_with_folders(phase: dict[str, Any], tool_name: str, command: str, h
                           session: Session, allowed: ToolDecision, defaults: dict[str, Any] | None) -> ToolDecision:
     # The default's free shell never removes a folder outright (only tracked files, which
     # git can restore): a recursive removal still goes through the folder rule.
-    folders = recursive_removal_paths(command) if tool_name in SHELL_TOOLS else None
+    folders = recursive_removal_paths(command) if runs_shell(tool_name) else None
     if not folders:
         return allowed
     decided = _folder_decision(phase, folders, str(hook_input.get("cwd") or ""), bound_root(session),
@@ -77,12 +76,12 @@ def _allowed_with_folders(phase: dict[str, Any], tool_name: str, command: str, h
 def _phase_refusal(phase: dict[str, Any], tool_name: str, tool_input: dict[str, Any], command: str,
                    hook_input: dict[str, Any], root: str | None, refused: ToolDecision | None,
                    defaults: dict[str, Any] | None) -> tuple[bool, ToolDecision | None]:
-    removed = removal_paths(command) if refused is not None and tool_name in SHELL_TOOLS else None
+    removed = removal_paths(command) if refused is not None and runs_shell(tool_name) else None
     if removed:
         refused = _removal_decision(phase, removed, str(hook_input.get("cwd") or ""), root)
         if refused is None:
             return True, None
-    folders = recursive_removal_paths(command) if refused is not None and tool_name in SHELL_TOOLS else None
+    folders = recursive_removal_paths(command) if refused is not None and runs_shell(tool_name) else None
     if folders:
         refused = _folder_decision(phase, folders, str(hook_input.get("cwd") or ""), root,
                                    tracked_only=tracked_only_removal(command), defaults=defaults)
@@ -114,7 +113,7 @@ def _in_run(decided: ToolDecision | None, phase: dict[str, Any] | None) -> ToolD
 
 
 def _classified_while_idle(tool_name: str) -> bool:
-    return tool_name in READ_TOOLS or tool_name in SHELL_TOOLS or tool_name.startswith(PLATFORM_MCP_TOOL_PREFIX)
+    return tool_name in READ_TOOLS or runs_shell(tool_name) or tool_name.startswith(PLATFORM_MCP_TOOL_PREFIX)
 
 
 def _outward_while_idle(tool_name: str, tool_input: dict[str, Any], phase: dict[str, Any] | None,
@@ -143,7 +142,7 @@ def run_tool_decision(
 
     tool_name = str(hook_input.get("tool_name") or "")
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-    command = str(tool_input.get("command") or "") if tool_name in SHELL_TOOLS else ""
+    command = shell_command(tool_name, tool_input) or ""
     phase = contract.get("phase")
     if command:
         refused = _command_refusal(command, hook_input, session, exec_config=exec_config, hosts=hosts)

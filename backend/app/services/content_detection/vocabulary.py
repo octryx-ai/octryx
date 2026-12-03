@@ -18,6 +18,8 @@ DETECTOR_SECRETS = "secrets"
 DETECTOR_CREDENTIAL_ASSIGNMENT = "credential_assignment"
 DETECTOR_INTERNAL_IP = "internal_ip"
 DETECTOR_PROMPT_INJECTION = "prompt_injection"
+DETECTOR_PERSON_NAME = "person_name"
+DETECTOR_LOCATION = "location"
 CUSTOM_PREFIX = "custom."
 
 CONFIDENCE_HIGH = "high"
@@ -85,7 +87,8 @@ BUILTIN_DETECTORS: tuple[DetectorInfo, ...] = (
     DetectorInfo(DETECTOR_EMAIL, CATEGORY_PII, "Email address", "EMAIL", "local@domain.tld", "medium",
                  (MASK_TYPE_TOKEN,)),
     DetectorInfo(DETECTOR_PHONE, CATEGORY_PII, "Phone number", "PHONE",
-                 "E.164, or a national number next to tel/phone/mobile/fax", "medium", (MASK_TYPE_TOKEN, MASK_LAST4)),
+                 "E.164; a national number by its grouping (trunk 0, 9 to 12 digits); North American 3-3-4; or a "
+                 "number next to tel/phone/mobile/fax", "medium", (MASK_TYPE_TOKEN, MASK_LAST4)),
     DetectorInfo(DETECTOR_SECRETS, CATEGORY_SECRETS, "Credentials", "SECRET",
                  "The gateway secret scanner: private keys, cloud keys, vendor tokens, JWTs, bearer credentials, "
                  "URLs with a password; the kind is logged, never the value", "high", (MASK_TYPE_TOKEN,)),
@@ -99,13 +102,29 @@ BUILTIN_DETECTORS: tuple[DetectorInfo, ...] = (
                  "you are now, act as, pretend to be", "medium", (MASK_FULL,)),
 )
 
+# Named-entity detectors run only where a Workspace acts on them (content_detection/ner.py), never by default.
+NER_DETECTORS: tuple[DetectorInfo, ...] = (
+    DetectorInfo(DETECTOR_PERSON_NAME, CATEGORY_PII, "Person name", "PERSON",
+                 "Named-entity recognition (Presidio, a spaCy model per chosen language), score 0.5 or more",
+                 "medium", (MASK_TYPE_TOKEN,)),
+    DetectorInfo(DETECTOR_LOCATION, CATEGORY_PII, "Place or address", "LOCATION",
+                 "Named-entity recognition (Presidio, a spaCy model per chosen language), score 0.5 or more",
+                 "medium", (MASK_TYPE_TOKEN,)),
+)
+
 BUILTIN_DETECTOR_IDS: frozenset[str] = frozenset(item.id for item in BUILTIN_DETECTORS)
+NER_DETECTOR_IDS: frozenset[str] = frozenset(item.id for item in NER_DETECTORS)
 BUILTIN_CATEGORY_IDS: frozenset[str] = frozenset(item.id for item in BUILTIN_CATEGORIES)
 CUSTOM_MASK_STYLES: tuple[str, ...] = (MASK_TYPE_TOKEN, MASK_LAST4, MASK_FULL)
 
 
 def builtin_detector(detector_id: str) -> DetectorInfo | None:
     return next((item for item in BUILTIN_DETECTORS if item.id == detector_id), None)
+
+
+# The policy engine accepts the built-in detectors only: a policy naming a named-entity kind would never fire there.
+def known_detector(detector_id: str) -> DetectorInfo | None:
+    return next((item for item in (*BUILTIN_DETECTORS, *NER_DETECTORS) if item.id == detector_id), None)
 
 
 __all__ = [
@@ -127,6 +146,8 @@ __all__ = [
     "DETECTOR_EMAIL",
     "DETECTOR_IBAN",
     "DETECTOR_INTERNAL_IP",
+    "DETECTOR_LOCATION",
+    "DETECTOR_PERSON_NAME",
     "DETECTOR_PHONE",
     "DETECTOR_PROMPT_INJECTION",
     "DETECTOR_SECRETS",
@@ -135,6 +156,8 @@ __all__ = [
     "MASK_LAST4",
     "MASK_STYLES",
     "MASK_TYPE_TOKEN",
+    "NER_DETECTORS",
+    "NER_DETECTOR_IDS",
     "SOURCES",
     "SOURCE_DOCUMENT",
     "SOURCE_HISTORY",
@@ -144,4 +167,5 @@ __all__ = [
     "Category",
     "DetectorInfo",
     "builtin_detector",
+    "known_detector",
 ]

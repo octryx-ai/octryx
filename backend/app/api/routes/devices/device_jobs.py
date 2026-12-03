@@ -88,10 +88,9 @@ async def decide_device_approval(
     target = await db.get(DeviceJob, job_id)
     local_bearer = target is not None and str(target.profile or "").startswith("local:") and bool(
         request.headers.get("authorization"))
-    if getattr(request.state, "api_key_id", None) or local_bearer:
-        # An approval lets a tool run on the person's machine: only their own web or phone login decides it, never an
-        # API key (a leaked CI or MCP key must not approve a shell command on the Mac), and for a take-over of a
-        # session outside octryx no bearer token either.
+    if local_bearer:
+        # An approval lets a tool run on the person's machine: only their own web or phone login decides it (API keys
+        # never reach this route), and for a take-over of a session outside octryx no bearer token either.
         return JSONResponse({"state": "denied", "reason": "interactive_login_required"}, status_code=403)
     try:
         approval = await decide_approval(db, job_id=job_id, approval_id=approval_id, user_id=current_user.id,
@@ -125,7 +124,7 @@ _TEXT = frozenset({"txt", "md", "markdown", "csv", "tsv", "json", "yaml", "yml",
 
 
 def _interactive_refusal(request: Request) -> JSONResponse | None:
-    if getattr(request.state, "api_key_id", None) or request.headers.get("authorization"):
+    if request.headers.get("authorization"):
         return JSONResponse({"state": "denied", "reason": "interactive_login_required"}, status_code=403)
     return None
 

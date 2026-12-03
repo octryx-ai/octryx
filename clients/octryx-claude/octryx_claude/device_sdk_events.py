@@ -6,13 +6,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .shell_tools import shell_command
+
 MAX_PREVIEW_CHARS = 2000
 MAX_RESULT_CHARS = 4000
 
 
 def input_preview(tool: str, tool_input: dict[str, Any]) -> str:
-    if tool == "Bash" and isinstance(tool_input.get("command"), str):
-        text = tool_input["command"]
+    if command := shell_command(tool, tool_input):
+        text = command
     elif isinstance(tool_input.get("file_path"), str):
         text = tool_input["file_path"]
     else:

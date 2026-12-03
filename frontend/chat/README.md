@@ -18,8 +18,20 @@ npm run test:e2e     # build, then every Playwright spec against a local backend
 Before a pull request, run tsc, eslint and the unit tests (see CONTRIBUTING.md); run the Playwright specs when you
 change a page they cover.
 
-The help panel's pages (`help/<area>/<page>.md`) and the guides (`guides/`) are product content: the app shows
-them. Write them for the person using the page.
+### No-code acceptance (`tests/e2e/nocode-daily-brief.spec.mjs`)
+
+A Workspace member makes the daily brief in Work › Flows (from words, from the preset and block by block), runs it,
+approves the brief, posts it to a Teams channel they bound and reads it on its brief page; the refusals hold (a line
+that never validates, the own seat without a device, viewer, writing step, unbound place, customer content posted
+unseen, four-eyes for a teammate's channel); no definition text is ever on the screen. It brings its own stubs
+(`tests/e2e/support/`): a Jira mock on `OCTRYX_E2E_JIRA_PORT`, a Bot Framework mock for the Workspace's Teams bot in
+development mode, and a scripted OpenAI-compatible model (briefs and flow lines, with queued invalid answers) it
+registers as a gateway route. `playwright.config.mjs` gives the e2e server the matching development-only exceptions
+(the Jira mock's loopback address, `DEBUG`, unsigned channel webhooks). It is the Playwright project `acceptance`,
+run after every other spec (its writes would lock the e2e SQLite beside them). Against a compose stack, pass
+`OCTRYX_E2E_JIRA_URL`, `OCTRYX_E2E_TEAMS_URL` and `OCTRYX_E2E_MODEL_STUB_URL` (the mocks as the platform and the spec
+reach them) and `OCTRYX_E2E_MODEL_READY=1` (the stack's own model route); `OCTRYX_E2E_SHOTS=<dir>` keeps the
+screenshots.
 
 ## Principles
 

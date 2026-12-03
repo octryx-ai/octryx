@@ -131,6 +131,32 @@ def _memory_lines(run: Any) -> list[str]:
     return [run_text("brief.memory_head"), *lines] if lines else []
 
 
+MAX_GLOSSARY_TERMS = 20
+MAX_GLOSSARY_CHARS = 2000
+
+
+def _glossary_lines(run: Any, contract: dict[str, Any]) -> list[str]:
+    from ...workspace_settings.glossary import lookup, run_glossary
+    from ..run_texts import run_text
+
+    item = dict(contract.get("work_item") or {})
+    phase = dict(contract.get("phase") or {})
+    text = " ".join(str(value or "") for value in (item.get("title"), item.get("description"), phase.get("title")))
+    lines, size = [], 0
+    for entry in lookup(run_glossary(run), text)[:MAX_GLOSSARY_TERMS]:
+        parts = [entry.get("definition") or ""]
+        if entry.get("synonyms"):
+            parts.append("also: " + ", ".join(entry["synonyms"]))
+        if entry.get("avoid"):
+            parts.append("avoid: " + ", ".join(entry["avoid"]))
+        line = run_text("brief.glossary_term", term=entry["term"], meaning="; ".join(part for part in parts if part))
+        if size + len(line) > MAX_GLOSSARY_CHARS:
+            break
+        lines.append(line)
+        size += len(line)
+    return [run_text("brief.glossary_head"), *lines] if lines else []
+
+
 def phase_brief(run: Any, contract: dict[str, Any]) -> str:
     from ..run_texts import run_text
 
@@ -142,8 +168,12 @@ def phase_brief(run: Any, contract: dict[str, Any]) -> str:
     lines += _shell_lines(phase)
     lines += _file_lines(contract, phase)
     lines += _platform_lines(run, phase)
+    from ..pr_size import brief_line
+
+    lines.append(brief_line(run, phase))
     lines += _output_lines(run, contract, phase)
     lines += _memory_lines(run)
+    lines += _glossary_lines(run, contract) if run is not None else []
     checks = [str(item) for item in phase.get("checks") or [] if str(item).strip()]
     if checks:
         lines.append(run_text("brief.checks", checks="; ".join(checks)))

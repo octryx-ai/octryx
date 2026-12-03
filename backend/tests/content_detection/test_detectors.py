@@ -87,6 +87,18 @@ def test_email_and_phone():
     assert find_phone("tel: 12 34 56") == []
 
 
+def test_national_and_north_american_numbers_are_found_by_their_shape():
+    text = "Reach me under 044 555 12 34, 0176 5550 1234 or 07700 900456; the US desk: (202) 555-0183, 202-555-0122."
+    assert [text[item.start:item.end] for item in find_phone(text)] == [
+        "044 555 12 34", "0176 5550 1234", "07700 900456", "(202) 555-0183", "202-555-0122"]
+
+
+def test_dates_versions_order_numbers_and_iban_groups_are_not_phones():
+    for text in ("released 03.07.1979 and 2025-01-01", "version 0.10.12", "order 100-2045-77, item 4471-2290",
+                 "tracking 9912 3456 7788", "IBAN DE89 3704 0044 0532 0130 00", "amount 0.40 CHF"):
+        assert find_phone(text) == [], text
+
+
 def test_secrets_reuse_the_gateway_scanner_kinds():
     text = "key AKIA" + "ABCDEFGHIJKLMNOP" + " here"
     findings = find_secrets(text)

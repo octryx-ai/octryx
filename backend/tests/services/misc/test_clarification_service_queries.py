@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 
+from app.models import Project
 from app.services.clarification_service import (
     answer_clarification_question,
     create_clarification_question,
@@ -14,13 +15,14 @@ from app.services.clarification_service import (
     skip_clarification_question,
 )
 from app.time_utils import utc_now
+from tests.support.actor_users import new_session
 
 
 @pytest.mark.asyncio
 async def test_get_clarification_by_id(db, auth_headers):
     question = await create_clarification_question(
         db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db),
         project_id=None,
         run_id=None,
         question_id="scope-missing",
@@ -43,7 +45,7 @@ async def test_get_clarification_not_found(db, auth_headers):
 
 @pytest.mark.asyncio
 async def test_get_open_clarification_for_session_returns_answered(db, auth_headers):
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db)
     question = await create_clarification_question(
         db,
         session_id=session_id,
@@ -55,7 +57,7 @@ async def test_get_open_clarification_for_session_returns_answered(db, auth_head
         requested_by="test-user",
     )
     await db.flush()
-    await answer_clarification_question(db, question_id=question.id, answer_text="Answer", answered_by="user1")
+    await answer_clarification_question(db, question_id=question.id, answer_text="Answer", answered_by="u1")
 
     open_q = await get_open_clarification_for_session(db, session_id=session_id)
     assert open_q is not None
@@ -64,7 +66,7 @@ async def test_get_open_clarification_for_session_returns_answered(db, auth_head
 
 @pytest.mark.asyncio
 async def test_get_open_clarification_for_session_returns_question_when_open(db, auth_headers):
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db)
     await create_clarification_question(
         db,
         session_id=session_id,
@@ -83,7 +85,7 @@ async def test_get_open_clarification_for_session_returns_question_when_open(db,
 
 @pytest.mark.asyncio
 async def test_list_clarification_questions_filters_by_status_and_session(db, auth_headers):
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db)
     for i in range(3):
         q = await create_clarification_question(
             db,
@@ -111,10 +113,13 @@ async def test_list_clarification_questions_filters_by_status_and_session(db, au
 
 @pytest.mark.asyncio
 async def test_serialize_clarification(db, auth_headers):
+    project = Project(name=f"clarification-{uuid.uuid4().hex[:8]}")
+    db.add(project)
+    await db.flush()
     question = await create_clarification_question(
         db,
-        session_id=str(uuid.uuid4()),
-        project_id=str(uuid.uuid4()),
+        session_id=await new_session(db),
+        project_id=project.id,
         run_id=str(uuid.uuid4()),
         question_id="scope-missing",
         question_text="Should we prioritize correctness or speed?",
@@ -139,7 +144,7 @@ async def test_expire_overdue_clarification_questions(db, auth_headers):
 
     from app.services.clarification_service import expire_overdue_clarification_questions
 
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db)
 
     expired_q = await create_clarification_question(
         db,

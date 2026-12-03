@@ -150,6 +150,9 @@ async def save_order(db: AsyncSession, *, model_keys: Any, fallback: Any, actor_
         description="What happens when a model fails: next allowed model (all_runtimes) or stop (first_runtime_only).",
     )
     await db.flush()
+    from ..model_catalog.default_clearance import clear_platform_default
+
+    await clear_platform_default(db, actor_id=actor_id)
     return {"before": {"order": before, "fallback": before_fallback}, "after": {"order": keys, "fallback": fallback}}
 
 

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import review_map_delta
 from .contract_change import change
 from .platform import SessionContext, call_control_plane
 from .run_contract import remember
@@ -231,6 +232,8 @@ def run_for_session(state: LocalState, context: SessionContext, contract: dict[s
     run_id = str(dict((contract or {}).get("run") or {}).get("id") or "")
     report = run(view, Path(folder), base=base, trailer=trailer, run_id=run_id,
                  environment=environment_dirs(contract))
+    # A merge's change is what the run's review reads: it carries the code-map facts like a writing phase's Stop.
+    report = review_map_delta.attach(state.root, contract, Path(folder), report) or report
     answer = call_control_plane(state, context, "POST", "/sessions/work-git", http=http, timeout=REPORT_TIMEOUT,
                                 body=report)
     return (remember(state, context.session_key, answer.body) or contract) if answer.outcome == "ok" else contract

@@ -94,17 +94,24 @@ class PoolTaskError(RuntimeError):
     pass  # a scheduled task's runner turn was refused or did not finish: the task run fails with its reason
 
 
+class ActionRunStoppedError(PoolTaskError):
+    pass  # the workflow run itself stopped (a failed step, a budget): its own outcome, typed, never retried
+
+
 async def run_task_on_pool(db: AsyncSession, *, task: Any, session: Any, prompt: str, user_id: str) -> dict[str, Any]:
     # A workflow Action's run runs where its target resolved (the pool, ``runtime_target.target``): its phases are
     # runner turns of their own, so the scheduler runs no turn for it. Any other task is one runner turn.
     from ..workflow_runs.automation import action_run_config
-    from ..workflow_runs.records import active_run_for_session
+    from ..workflow_runs.records import active_run_for_session, latest_run_for_session
 
     if action_run_config(task) is not None:
-        run = await active_run_for_session(db, session.id)
+        run = await active_run_for_session(db, session.id) or await latest_run_for_session(db, session.id)
         if run is None:
             raise PoolTaskError("action_workflow_run_missing")
-        return {"session_id": session.id, "workflow_run_id": run.id, "runtime": POOL_RUNTIME_LABEL}
+        if run.status == "completed" and run.outcome == "blocked":
+            raise ActionRunStoppedError("action_workflow_run_stopped")  # the run's own stop, never a missing run
+        return {"session_id": session.id, "workflow_run_id": run.id, "status": run.status, "outcome": run.outcome,
+                "runtime": POOL_RUNTIME_LABEL}
     turn = await runner_turn(db, user_id=user_id, prompt=prompt, session_id=session.id)
     return {"session_id": session.id, "response": turn.answer, "job_id": turn.job_id, "runtime": POOL_RUNTIME_LABEL}
 
@@ -130,13 +137,15 @@ REJECTED_PROMPT = ("The person rejected approval {approval_id} ({action}) in Oct
 async def resume_device_thread(db: AsyncSession, *, session: Any, approval: Any, decision: str) -> bool:
     # A decided approval of a device or runner thread continues it there, as a paused platform turn would resume:
     # the next turn repeats the approved call (or reports the rejection).
+    from ..session.children.slots import child_resume_mode
     from .chat_turn import device_thread_target
 
     target = device_thread_target(session)
-    if target is None or decision not in ("approved", "rejected"):
+    mode = child_resume_mode(session)
+    if target is None or decision not in ("approved", "rejected") or mode is None:
         return False
     if target.get("pool"):
-        target = {**POOL_TARGET, "model": target.get("model") or ""}
+        target = {**POOL_TARGET, "model": target.get("model") or "", **({"permission_mode": mode} if mode else {})}
     template = APPROVED_PROMPT if decision == "approved" else REJECTED_PROMPT
     prompt = template.format(approval_id=approval.id, action=str(approval.action or "").strip(),
                              reason=str(approval.reason or "no reason given").strip())

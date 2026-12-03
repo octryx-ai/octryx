@@ -70,7 +70,8 @@ class CaptureModel:
         raise CaptureModelUnavailableError("unavailable", "no_usable_answer")
 
 
-async def governed_capture_model(db: AsyncSession, *, project_id: str) -> CaptureModel:
+async def governed_capture_model(db: AsyncSession, *, project_id: str, user_id: str | None = None,
+                                 session_id: str | None = None) -> CaptureModel:
     from ...control_plane_service import resolve_control_plane_runtimes
 
     runtimes = await resolve_control_plane_runtimes(db)
@@ -83,7 +84,7 @@ async def governed_capture_model(db: AsyncSession, *, project_id: str) -> Captur
     tagged = [
         runtime for runtime in admitted if ROLE in {str(tag).lower() for tag in runtime.get("use_case_tags") or ()}
     ]
-    return CaptureModel(tagged or admitted, scope=workspace_call(project_id))
+    return CaptureModel(tagged or admitted, scope=workspace_call(project_id, session_id=session_id, user_id=user_id))
 
 
 __all__ = ["CaptureModel", "CaptureModelUnavailableError", "governed_capture_model"]

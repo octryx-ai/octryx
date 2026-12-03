@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { StatusLabel } from "../../../../layout/StatusLabel";
 import { ChipListEditor, OptionCards } from "../../settingsKit/SettingsKit";
@@ -32,11 +32,10 @@ type CardProps = {
   canEdit: boolean;
   webhookConfigured: boolean;
   onSaved: (row: BotRepository, webhookConfigured: boolean | null) => void;
-  children?: ReactNode;
 };
 
 // One repository's review bot settings: trigger, status policy, drafts, protected branches and limits, with Save and Sync.
-export function PrReviewBotCard({ workspaceId, row, triggers, canEdit, webhookConfigured, onSaved, children }: CardProps) {
+export function PrReviewBotCard({ workspaceId, row, triggers, canEdit, webhookConfigured, onSaved }: CardProps) {
   const stored = row.settings;
   const [draft, setDraft] = useState(stored);
   const [errors, setErrors] = useState<BotErrors>({});
@@ -88,7 +87,6 @@ export function PrReviewBotCard({ workspaceId, row, triggers, canEdit, webhookCo
       {shown.general ? <p className="sk-err" role="alert">{shown.general}</p> : null}
       {note ? <p className={note.tone === "ok" ? "admin-panel__success" : "sk-err"} role={note.tone === "ok" ? "status" : "alert"}
         data-testid={`${testId}-note`}>{note.text}</p> : null}
-      {children}
     </section>
   );
 }

@@ -139,15 +139,17 @@ async def release_unreferenced_secrets(
         else:
             outcome.deleted.append({**described, "state": SECRET_RELEASED})
             releasable.append(secret_id)
-    if releasable:
-        # Children first: PostgreSQL enforces both foreign keys.
-        await db.execute(delete(SecretRotationLog).where(SecretRotationLog.secret_id.in_(releasable)))
-        await db.execute(
-            update(SecretAccessAuditLog)
-            .where(SecretAccessAuditLog.secret_id.in_(releasable))
-            .values(secret_id=None)
-        )
-        for secret_id in releasable:
-            await db.delete(entries[secret_id])
-        await db.flush()
+    await drop_secret_entries(db, [entries[secret_id] for secret_id in releasable])
     return outcome
+
+
+async def drop_secret_entries(db: AsyncSession, entries: list[StoredSecret]) -> None:
+    ids = [entry.id for entry in entries]
+    if not ids:
+        return
+    # Children first: PostgreSQL (and SQLite with foreign keys on) enforces both foreign keys.
+    await db.execute(delete(SecretRotationLog).where(SecretRotationLog.secret_id.in_(ids)))
+    await db.execute(update(SecretAccessAuditLog).where(SecretAccessAuditLog.secret_id.in_(ids)).values(secret_id=None))
+    for entry in entries:
+        await db.delete(entry)
+    await db.flush()

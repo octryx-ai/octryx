@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
+from app.models import Session, User
 from app.models import Session as AgentSession
-from app.models import User
 from app.services.approval.resolution_service import resolve_approval_request
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.services.tool_approval.policy import platform_default, set_platform_default
@@ -64,6 +64,8 @@ async def test_unattended_write_waits_for_a_person_then_runs_once(db, restore_pl
 @pytest.mark.asyncio
 async def test_only_the_platform_default_can_allow_a_tool_for_unattended_runs(db, restore_platform_default) -> None:
     workspace_allows = {"approval_policy": {"unattended_allowed_tools": [WRITE_TOOL]}}
+    db.add(Session(id="s-1", user_id="user-1", agent_type="change"))
+    await db.flush()
     set_platform_default({})
     blocked = await enforce_tool_approval(WRITE_TOOL, {"body": "x"},
                                           _context(SCHEDULED, db=db, project_config=workspace_allows))

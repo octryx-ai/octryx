@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 import pytest
 from sqlalchemy import select
 
-from app.models import AgentDefinition, AgentStep, Project, Task, TaskRun, WorkItem
+from app.models import AgentDefinition, AgentStep, Project, Session, Task, TaskRun, WorkItem
 from app.scheduler import TaskScheduler
 
 
@@ -61,6 +61,7 @@ async def test_coding_delivery_agent_task_creates_work_item_and_blocks_until_cla
         },
     )
     db.add(task)
+    db.add(Session(id="coding-session-123", user_id=auth_user.id, agent_type="change"))
     await db.commit()
 
     observed_metadata: dict = {}

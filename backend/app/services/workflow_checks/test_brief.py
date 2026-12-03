@@ -55,8 +55,10 @@ def brief(command: str, output: str, stacks: dict[str, Any] | None = None) -> st
 async def hook_brief(db: Any, workspace_id: str, hook_input: dict[str, Any]) -> str:
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
     response = hook_input.get("tool_response") if isinstance(hook_input.get("tool_response"), dict) else {}
-    command = str(tool_input.get("command") or "")
-    if hook_input.get("tool_name") != "Bash" or settings(command) is None:
+    from ..agent_gateway.tool_check import shell_command
+
+    command = shell_command(hook_input.get("tool_name"), tool_input)
+    if command is None or settings(command) is None:
         return ""
     from ...models import Project
     from ..engineering_knowledge.stacks import for_project

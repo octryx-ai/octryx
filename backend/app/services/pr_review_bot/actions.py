@@ -37,14 +37,15 @@ async def _run_url(db: AsyncSession, run: WorkflowRun) -> str:
     return link if link.startswith("https://") else str(_facts(run).get("url") or "")
 
 
-async def _post(db: AsyncSession, run: WorkflowRun, commit: str, **post: Any) -> ToolOutcome:
+async def _post(db: AsyncSession, run: WorkflowRun, commit: str, *, context: str = STATUS_CONTEXT,
+                **post: Any) -> ToolOutcome:
     target = _target(run)
     if target is None:
         return ToolOutcome(FAILED, reason="the run names no pull request of a GitHub, GitLab or Bitbucket repository")
     provider, args = target
     status = post.pop("status", None)
     if status is not None:
-        post["commit_status"] = {**status, "context": STATUS_CONTEXT, "target_url": await _run_url(db, run)}
+        post["commit_status"] = {**status, "context": context, "target_url": await _run_url(db, run)}
     return await dispatch_tool(db, run, POST_TOOLS[provider], {**args, "commit": commit, **post},
                                capability_class="deliver")
 
@@ -117,16 +118,20 @@ async def _check_callers(run: WorkflowRun, root: str, base: str) -> None:
             {"title": "signatures changed by this pull request and their calls", "text": checked.context()}]}
 
 
-async def _diff(run: WorkflowRun) -> str:
+async def _readable_diff(run: WorkflowRun) -> str | None:
     context = dict(run.context or {})
     # The whole pull request (its merge base), also on an incremental pass: inline comments sit on its diff.
     root = str(context.get("local_path") or "")
     base = str(_facts(run).get("merge_base") or context.get("base_sha") or "")
     head = str(_facts(run).get("reviewed_sha") or "")
     if not root or not base or not head:
-        return ""
+        return None
     code, text, _err = await safe_git.git(root, *safe_git.DIFF, "--no-renames", base, head)
-    return text if code == 0 else ""
+    return text if code == 0 else None
+
+
+async def _diff(run: WorkflowRun) -> str:
+    return await _readable_diff(run) or ""
 
 
 async def publish(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> ToolOutcome:
@@ -172,7 +177,22 @@ async def publish(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) ->
     if outcome.ok:
         await record_posted(db, run, provider=provider, review=review, post=post, outcome=outcome, passed=passed,
                             commit=commit, facts=facts, reviewer=reviewer, answered=answered)
+        await _agent_checks(db, run, commit)
     return outcome
+
+
+async def _agent_checks(db: AsyncSession, run: WorkflowRun, commit: str) -> None:
+    from ..check_proposals.agent_checks.report import report_checks
+
+    async def post(status: dict[str, Any]) -> ToolOutcome:
+        context = str(status.pop("context"))
+        return await _post(db, run, commit, context=context, status=status)
+
+    try:
+        _set_facts(run, agent_checks=await report_checks(db, run, diff=await _readable_diff(run), post=post))
+    except Exception:  # noqa: BLE001 - the review is posted; a check without a status stays pending, never passed
+        logger.warning("pr_review_bot.agent_checks_failed run=%s", run.id, exc_info=True)
+        _set_facts(run, agent_checks_failed=True)
 
 
 async def _build(db: AsyncSession, run: WorkflowRun, review: dict[str, Any], facts: dict[str, Any], *, passed: Any,

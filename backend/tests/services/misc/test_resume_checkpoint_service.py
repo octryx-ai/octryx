@@ -27,6 +27,7 @@ async def test_create_resume_checkpoint(db):
     session_id = str(uuid.uuid4())
     session = Session(id=session_id, user_id="u1", agent_type="change", status="active", metadata_={})
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -49,6 +50,7 @@ async def test_create_resume_checkpoint_idempotent(db):
     session_id = str(uuid.uuid4())
     session = Session(id=session_id, user_id="u1", agent_type="change", status="active", metadata_={})
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -107,6 +109,7 @@ async def test_attempt_resume_increments_count(db):
     session_id = str(uuid.uuid4())
     session = Session(id=session_id, user_id="u1", agent_type="change", status="active", metadata_={})
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -129,6 +132,7 @@ async def test_mark_resume_success(db):
     session_id = str(uuid.uuid4())
     session = Session(id=session_id, user_id="u1", agent_type="change", status="active", metadata_={})
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -150,6 +154,7 @@ async def test_mark_resume_failed(db):
     session_id = str(uuid.uuid4())
     session = Session(id=session_id, user_id="u1", agent_type="change", status="active", metadata_={})
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -172,6 +177,7 @@ async def test_get_active_checkpoint_for_session(db):
     session_id = str(uuid.uuid4())
     session = Session(id=session_id, user_id="u1", agent_type="change", status="active", metadata_={})
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -208,6 +214,7 @@ async def test_find_all_recoverable_sessions_auto_retry(db):
         recovery_policy=RECOVERY_POLICY_AUTO_RETRY,
     )
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,
@@ -234,6 +241,7 @@ async def test_find_all_recoverable_sessions_excludes_completed(db):
         recovery_policy=RECOVERY_POLICY_AUTO_RETRY,
     )
     db.add(session)
+    await db.flush()
     checkpoint = ContextCheckpoint(
         id=str(uuid.uuid4()),
         session_id=session_id,

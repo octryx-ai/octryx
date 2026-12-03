@@ -21,6 +21,7 @@ import { WritePlanApprovalCard } from "./WritePlanApprovalCard";
 import { WorkflowProposalCard } from "./WorkflowProposalCard";
 import { copy, theme } from "./mobileChatBrowser";
 import { ChatPageHeader } from "./ChatPageHeader";
+import { HandIntoPool } from "./HandIntoPool";
 import { JobApprovals } from "./JobApprovals";
 import { JobCodeChanges } from "./JobCodeChanges";
 import { useChatPageState } from "./useChatPageState";
@@ -53,7 +54,7 @@ function renderMessages(messages: ChatPageState["messages"]) {
     ) : (
       <div key={message.id}>
         <div className="m-ai m-ai-md">
-          <MarkdownRenderer content={message.content} theme={theme()} />
+          <MarkdownRenderer content={message.content} theme={theme()} images="same-origin" />
         </div>
         <button
           type="button"
@@ -268,6 +269,7 @@ export function ChatPage({
         {onServer && serverAnswerPending(messages) && (
           <p className="m-state m-state-running">Working on the Server…</p>
         )}
+        {onServer && !serverAnswerPending(messages) && <HandIntoPool sessionId={sessionId} />}
         <div ref={bottom} />
       </main>
       <ChatDock page={page} job={job} live={live} onServer={onServer} projectId={projectId} submit={submit} />

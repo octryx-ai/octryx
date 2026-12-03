@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .denials import ACTION_AGENT_AND_WORKFLOW, denial, denial_http
+from .denials import ACTION_AGENT_AND_WORKFLOW, ACTION_FLOW_RESERVED, denial, denial_http
 
 WORKFLOW_RUN_KEY = "workflow_run"
 
@@ -20,6 +20,8 @@ async def action_config_refusal(db: AsyncSession, config: Any) -> dict[str, obje
     data = config if isinstance(config, dict) else {}
     if names_agent_and_workflow(data):
         return denial(ACTION_AGENT_AND_WORKFLOW)
+    if "flow" in data:  # the server writes it only on the flow path; a generic Action never claims to be a flow
+        return denial(ACTION_FLOW_RESERVED)
     return None
 
 

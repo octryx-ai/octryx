@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import NotificationDeliveryLog, NotificationSubscription, Project
 from ...access_control import require_existing_workspace
 from ...notification_delivery.serialization import serialize_notification_log, serialize_notification_subscription
+from ...notification_delivery.subscriptions import detach_delivery_log
 from ...notification_delivery.templates import validate_channel_config
 from ._admin_channel_common import audit_channel
 
@@ -134,6 +135,7 @@ async def delete_channel_delivery_target(
         channel_id=str(row.channel_config_id or "teams"),
         details={"event_type": row.event_type, "project_id": row.project_id},
     )
+    await detach_delivery_log(db, row.id)
     await db.delete(row)
     await db.commit()
     return {"deleted": True, "id": target_id}

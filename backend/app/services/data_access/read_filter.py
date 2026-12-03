@@ -72,8 +72,8 @@ def _select_parts(select_: Select) -> list:
             *select_._order_by_clauses, *select_._group_by_clauses]
 
 
-def hidden_workspace_ids(session: Session, user_id: str | None) -> tuple[str, ...]:
-    return _visibility(session, user_id)[0]
+def hidden_workspace_ids(session: Session, user_id: str | None, bound: str | None = None) -> tuple[str, ...]:
+    return _visibility(session, user_id, bound)[0]
 
 
 async def hidden_from_viewer(db) -> tuple[str, ...]:
@@ -82,7 +82,7 @@ async def hidden_from_viewer(db) -> tuple[str, ...]:
         raise ViewerNotSetError(["projects"])
     if isinstance(viewer, PlatformMaintenance):
         return ()
-    return await db.run_sync(lambda session: hidden_workspace_ids(session, viewer.user_id))
+    return await db.run_sync(lambda session: hidden_workspace_ids(session, viewer.user_id, viewer.workspace_id))
 
 
 class HiddenWorkspaceError(RuntimeError):
@@ -98,19 +98,42 @@ async def require_visible_workspace(db, workspace_id: str) -> None:
         raise HiddenWorkspaceError(workspace_id)
 
 
-def _visibility(session: Session, user_id: str | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _visibility(session: Session, user_id: str | None,
+                bound: str | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
     cache = session.info.setdefault(_HIDDEN_CACHE, {})
-    key = user_id or ""
+    owner = user_id or ""
+    bound = bound or (_integration_workspace(session, cache, owner) if owner else None)
+    key = (owner, bound or "")
     if key not in cache:
         from ...models import Project  # noqa: PLC0415
 
         projects = Project.__table__
         connection = session.connection()
+        if bound:
+            # A bound key sees its one Workspace (unless it is someone else's private one) and no shared sessions.
+            rows = connection.execute(select(projects.c.id, projects.c.access_mode, projects.c.owner_user_id))
+            cache[key] = (tuple(sorted(str(row[0]) for row in rows if str(row[0]) != bound or (
+                row[1] == PRIVATE_ACCESS_MODE and str(row[2] or "") != owner))), ())
+            return cache[key]
         # An empty key matches no owner, so an anonymous viewer has every private Workspace hidden.
         hidden = tuple(sorted(str(row[0]) for row in connection.execute(select(projects.c.id).where(
             projects.c.access_mode == PRIVATE_ACCESS_MODE,
-            or_(projects.c.owner_user_id.is_(None), projects.c.owner_user_id != key)))))
+            or_(projects.c.owner_user_id.is_(None), projects.c.owner_user_id != owner)))))
         cache[key] = (hidden, _granted_sessions(connection, user_id) if hidden and user_id else ())
+    return cache[key]
+
+
+def _integration_workspace(session: Session, cache: dict, user_id: str) -> str | None:
+    # An integration's principal is bound to its Workspace wherever it reads: in the request its key authenticated,
+    # and in every run, job or turn it started that later reads as it.
+    key = ("integration", user_id)
+    if key not in cache:
+        from ...models import WorkspaceIntegration  # noqa: PLC0415
+
+        integrations = WorkspaceIntegration.__table__
+        row = session.connection().execute(select(integrations.c.project_id).where(
+            integrations.c.principal_user_id == user_id)).first()
+        cache[key] = str(row[0]) if row is not None else None
     return cache[key]
 
 
@@ -170,7 +193,7 @@ def _filter_reads(state: ORMExecuteState) -> None:
 
 
 def _add_criteria(state: ORMExecuteState, viewer: Viewer) -> None:
-    hidden, granted = _visibility(state.session, viewer.user_id)
+    hidden, granted = _visibility(state.session, viewer.user_id, viewer.workspace_id)
     if not hidden:
         return
     if "workspace_owner" not in WorkspaceBound.__dict__:

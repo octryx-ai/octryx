@@ -173,7 +173,7 @@ export function BubbleBody({ props, hasInlineToolEvents }: { props: Props; hasIn
             </div>
           }
         >
-          <MarkdownRenderer content={displayContent} theme={theme} />
+          <MarkdownRenderer content={displayContent} theme={theme} images="same-origin" />
         </Suspense>
       ) : !hasInlineToolEvents ? (
         <div className="message-bubble__empty">Tool execution</div>

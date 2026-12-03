@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 
+import pytest
+
 from octryx_claude import device_state, live_progress
 from octryx_claude.live_progress import ProgressTail, events_from, transcript_path
 from octryx_claude.state import LocalState
@@ -176,11 +178,12 @@ SECRET_PRINTERS = [
 ]
 
 
-def test_commands_that_print_a_secret_never_send_their_output():
+@pytest.mark.parametrize("tool", ["Bash", "Monitor"])
+def test_commands_that_print_a_secret_never_send_their_output(tool):
     for number, command in enumerate(SECRET_PRINTERS):
         tool_id = f"s{number}"
         events = events_from([
-            _assistant({"type": "tool_use", "id": tool_id, "name": "Bash", "input": {"command": command}}),
+            _assistant({"type": "tool_use", "id": tool_id, "name": tool, "input": {"command": command}}),
             _user([{"type": "tool_result", "tool_use_id": tool_id, "content": "RAW-SECRET-VALUE-123"}]),
         ], {})
         assert "line" not in events[-1], command

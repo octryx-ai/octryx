@@ -46,6 +46,35 @@ async def test_a_phone_token_reaches_only_the_phone_surfaces(client, db, auth_he
 
 
 @pytest.mark.asyncio
+async def test_a_phone_reaches_the_session_pool_list_take_and_hand_in_but_no_other_handover_route(client, db):
+    _user, _mac, claimed = await _paired_phone(client, db, "pool-phone")
+    cookie = {"cookie": _cookie_header(claimed)}
+    listed = await client.get("/api/v1/session-handovers/pool", headers=cookie)
+    assert listed.status_code == 200 and listed.json()["entries"] == []
+    # Reached, then refused by the route's own checks (an unknown entry, a session that is not the person's).
+    taken = await client.post("/api/v1/session-handovers/unknown-entry/accept", headers=cookie, json={})
+    handed = await client.post("/api/v1/session-handovers", headers=cookie, json={"session_id": "unknown-session"})
+    assert taken.status_code not in (401, 403) and handed.status_code not in (401, 403), (taken.text, handed.text)
+    for method, path in (("GET", "/api/v1/session-handovers"), ("POST", "/api/v1/session-handovers/x/decline")):
+        assert (await client.request(method, path, headers=cookie, json={})).status_code == 401, path
+
+
+@pytest.mark.asyncio
+async def test_from_the_phone_a_session_goes_only_into_the_pool_never_to_a_named_person_or_as_a_run(client, db):
+    from app.models import Session
+
+    user, _mac, claimed = await _paired_phone(client, db, "pool-hander")
+    colleague = await user_named(db, "pool-colleague")
+    thread = Session(user_id=user.id, agent_type="diagnosis", metadata_={})
+    db.add(thread)
+    await db.flush()
+    cookie = {"cookie": _cookie_header(claimed)}
+    for body in ({"session_id": thread.id, "to_user_id": colleague.id}, {"run_id": "some-run"}):
+        refused = await client.post("/api/v1/session-handovers", headers=cookie, json=body)
+        assert (refused.status_code, refused.json()["detail"]["code"]) == (403, "phone_pool_only"), body
+
+
+@pytest.mark.asyncio
 async def test_a_session_stream_token_is_never_a_web_access_token(client, db):
     from fastapi import HTTPException
 

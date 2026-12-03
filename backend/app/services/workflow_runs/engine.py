@@ -102,6 +102,9 @@ async def start_phased_run(
     db.add(run)
     await db.flush()
     await initial_limits(db, run, graph, item=item)
+    from ..workspace_settings.glossary import snapshot_glossary
+
+    await snapshot_glossary(db, run)
     record_event(db, run, EVENT_STARTED, node_id=run.current_node_id, actor_id=user.id,
                  detail={"workflow_key": run.workflow_key, "version": run.workflow_version,
                          "runtime_target": dict(run.context or {}).get("runtime_target"),
@@ -198,28 +201,30 @@ async def _take(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, edge: Ph
 
 async def _run_from(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, node: PhasedNode | None,
                     actor_id: str | None, *, value: Any = None, activate: bool = True) -> None:
+    from ..flows.trigger_outbox import running
     from .handoff.lifecycle import guard_receiver
 
-    await guard_receiver(db, run)
-    if node is None:
-        await fail_run(db, run, "The phased workflow has no start node.")
-        return
-    if activate:
-        await _enter(db, run, node, iteration=1, actor_id=actor_id, graph=graph)
-        value = await _activate(db, run, graph, node, actor_id)
-    for _ in range(MAX_TRANSITIONS_PER_STEP):
-        if value is _WAIT or run.status not in (STATUS_RUNNING,):
+    with running(run.id, db):
+        await guard_receiver(db, run)
+        if node is None:
+            await fail_run(db, run, "The phased workflow has no start node.")
             return
-        edge = _exit_for(graph, node, value, run)
-        if edge is None:
-            await fail_run(db, run, f"Node '{node.id}' has no exit for '{value}'.")
-            return
-        target = await _take(db, run, graph, edge, actor_id)
-        if target is None:
-            return
-        node = target
-        value = await _activate(db, run, graph, node, actor_id)
-    await fail_run(db, run, "The run exceeded the engine's transition guard.")
+        if activate:
+            await _enter(db, run, node, iteration=1, actor_id=actor_id, graph=graph)
+            value = await _activate(db, run, graph, node, actor_id)
+        for _ in range(MAX_TRANSITIONS_PER_STEP):
+            if value is _WAIT or run.status not in (STATUS_RUNNING,):
+                return
+            edge = _exit_for(graph, node, value, run)
+            if edge is None:
+                await fail_run(db, run, f"Node '{node.id}' has no exit for '{value}'.")
+                return
+            target = await _take(db, run, graph, edge, actor_id)
+            if target is None:
+                return
+            node = target
+            value = await _activate(db, run, graph, node, actor_id)
+        await fail_run(db, run, "The run exceeded the engine's transition guard.")
 
 
 async def resolve_current_node(db: AsyncSession, run: WorkflowRun, value: Any, *, actor_id: str | None) -> None:

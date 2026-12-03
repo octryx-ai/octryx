@@ -25,8 +25,7 @@ def analysis_tool_decision(session: Session, hook_input: dict[str, Any]) -> Tool
 
 
 REASON_REVIEW_TOOL_NOT_ALLOWED = "review_tool_not_allowed"
-REVIEW_DENY_MESSAGE = ("This is the independent reviewer's session of a workflow run: it has no tools. Answer from the "
-                       "request alone.")
+REVIEW_DENY_MESSAGE = "This is a tool-less seat call: it has no tools. Answer from the request alone."
 
 
 def review_tool_decision(session: Session, hook_input: dict[str, Any]) -> ToolDecision | None:

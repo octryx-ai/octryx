@@ -12,9 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...content_security.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
 from ...content_security.model_call_scope import ModelCallScope, call_scope, model_call_scope
+from ...content_security.refusal import ContentPolicyRefusedError
 from ...knowledge.research.model import first_json_object
 from ...model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 
+CONTENT_REFUSED = "content_refused"
 logger = logging.getLogger(__name__)
 
 DISPATCH_OWNER = "workflow_run_review"
@@ -29,6 +31,14 @@ class ReviewModelUnavailableError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(f"workflow run review model unavailable: {reason}")
         self.reason = reason
+
+
+class ReviewContentRefusedError(ReviewModelUnavailableError):
+    # The Workspace's content handling refused the request itself: every other runtime would refuse it too.
+
+    def __init__(self, policies: tuple[str, ...]) -> None:
+        super().__init__(CONTENT_REFUSED)
+        self.policies = policies
 
 
 # Models whose price steps up for a whole call above a prompt size: ``{name part: (prompt tokens, factor)}``, the
@@ -111,6 +121,8 @@ class ReviewModel:
                 with model_call_scope(self._scope):
                     result = await client.chat(messages=messages, model=model, temperature=0.0,
                                                max_tokens=answer_tokens(runtime))
+            except ContentPolicyRefusedError as refused:
+                raise ReviewContentRefusedError(refused.policies) from None
             except Exception:  # noqa: BLE001 - the next governed runtime is tried; no provider text is kept
                 logger.warning("workflow_run_review runtime_failed")
                 continue
@@ -161,13 +173,20 @@ def answer_object(text: str) -> dict[str, Any] | None:
                 value, _ = _ANSWER_DECODER.raw_decode(candidate, position)
             except json.JSONDecodeError:
                 value = None
-            if isinstance(value, dict) and ("verdict" in value or "audit" in value):
+            if _is_answer(value):
                 return value
             position = candidate.find("{", position + 1)
     return first_json_object(text)
 
 
 _ANSWER_DECODER = json.JSONDecoder()
+
+
+def _is_answer(value: Any) -> bool:
+    # Agent checks answer with a list of items that each carry a verdict: the answer is the outer object.
+    if not isinstance(value, dict):
+        return False
+    return "verdict" in value or "audit" in value or isinstance(value.get("results"), list)
 
 
 async def _chosen_model_runtimes(db: AsyncSession, runtimes: list[dict[str, Any]], model: str
@@ -269,6 +288,7 @@ async def company_review_model(db: AsyncSession, *, project_id: str | None, revi
     return ReviewModel(admitted, scope=_review_scope(project_id), runtime_shared=shared, route="company")
 
 
-__all__ = ["DISPATCH_OWNER", "PRICE_TIERS", "REASON_MODEL_NOT_ADMITTED", "ReviewAnswer", "ReviewModel",
-           "ReviewModelUnavailableError", "ReviewUsage", "call_usage", "company_review_model", "governed_review_model",
-           "price_tier", "summed_usage"]
+__all__ = ["CONTENT_REFUSED", "DISPATCH_OWNER", "PRICE_TIERS", "REASON_MODEL_NOT_ADMITTED", "ReviewAnswer",
+           "ReviewContentRefusedError", "ReviewModel", "ReviewModelUnavailableError", "ReviewUsage",
+           "call_usage", "company_review_model", "governed_review_model", "price_tier",
+           "summed_usage"]

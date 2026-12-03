@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.ingestion.text_ingest import ingest_text_source
-from tests.knowledge_evidence_seed_support import fetch_user, seed_member
+from tests.knowledge_evidence_seed_support import fetch_user, seed_member, workspace_author_id
 
 FIRST = b"The Zurich datacenter hosts the primary cluster.\n\nFailover runs from Geneva.\n"
 
@@ -27,5 +27,5 @@ async def _ingest(db, runtime, authorized, payload: bytes, *, source_key: str = 
         display_title=title,
         declared_media_type="text/plain; charset=utf-8",
         data=payload,
-        created_by=authorized.project_id,
+        created_by=await workspace_author_id(db, authorized.project_id),
     )

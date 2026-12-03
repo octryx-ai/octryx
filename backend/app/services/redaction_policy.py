@@ -78,7 +78,7 @@ _SECRET_ASSIGNMENT_RE = re.compile(
     r"(\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|\S+)"
 )
 _PRIVATE_KEY_BLOCK_RE = re.compile(
-    r"(?is)-----begin [^-]*private key-----.*?-----end [^-]*private key-----"
+    r"(?is)-----begin [^-]*private key-----.*?(?:-----end [^-]*private key-----|\Z)"
 )
 
 

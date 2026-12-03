@@ -23,7 +23,7 @@ type Props = {
   onRevokeApiKey: (key: AdminUserApiKeyRow) => void;
 };
 
-// The create form: name, optional scopes and expiry.
+// The create form: name, scopes (at least one) and an optional expiry.
 function ApiKeyForm({ apiKeyName, apiKeyScopes, apiKeyExpiresAt, apiKeyLoading, setApiKeyName, setApiKeyScopes, setApiKeyExpiresAt, onCreateApiKey }: Omit<Props, "apiKeys" | "apiKeyCreatedSecret" | "apiKeyError" | "onRevokeApiKey">) {
   return (
     <form
@@ -45,13 +45,13 @@ function ApiKeyForm({ apiKeyName, apiKeyScopes, apiKeyExpiresAt, apiKeyLoading, 
         <span>
           Scopes{" "}
           <span className="user-edit-panel__hint-inline">
-            (optional, comma-separated)
+            (at least one, comma-separated; a key reaches only the routes its scopes name)
           </span>
         </span>
         <input
           value={apiKeyScopes}
           onChange={(e) => setApiKeyScopes(e.target.value)}
-          placeholder="e.g. read, write"
+          placeholder="e.g. sessions:read, workflow:execute"
         />
       </label>
       <label className="user-edit-panel__apikey-field user-edit-panel__apikey-field--full">

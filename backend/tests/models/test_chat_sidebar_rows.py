@@ -50,6 +50,7 @@ async def test_the_device_badge_names_only_the_owners_own_device(client, auth_he
     other = User(id=str(uuid.uuid4()), username=f"other-{uuid.uuid4().hex[:6]}", email=f"{uuid.uuid4().hex[:6]}@x.io",
                  password_hash="x")
     db.add(other)
+    await db.flush()
     own_device = _device(auth_user.id, "Studio laptop")
     foreign_device = _device(other.id, "Someone else's box")
     db.add_all([own_device, foreign_device])

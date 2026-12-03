@@ -8,9 +8,9 @@ import stat
 import httpx
 import pytest
 
-from octryx_claude import codex_config, device_state, runner, token_broker, tokens
+from octryx_claude import codex_config, codex_sandbox, device_state, runner, token_broker, tokens
 from octryx_claude.state import CREDENTIAL_SET_DEVICE, LocalState
-from tests.codex_driver_support import _prepared
+from tests.codex_driver_support import codex_prepared
 
 
 def _platform(seen: list):
@@ -126,7 +126,7 @@ def test_under_an_agent_account_codex_runs_as_it_and_cannot_change_its_config(tm
     monkeypatch.setenv(runner.AGENT_UID_ENV, "10002")
     assert runner.agent_command()[:3] == ["setpriv", "--reuid=10002", "--regid=10002"]
     assert "--bounding-set=-all" in runner.agent_command() and runner.agent_command()[-1] == "--"
-    prepared = _prepared(tmp_path, OCTRYX_CLAUDE_HOME=str(tmp_path / "state"))
+    prepared = codex_prepared(tmp_path, OCTRYX_CLAUDE_HOME=str(tmp_path / "state"))
     home = codex_config.prepare_home(prepared, sandboxed=False, device_turn=True)
     assert home.parent == tmp_path / "state" / codex_config.CODEX_HOMES_DIR  # outside the session folder
     assert stat.S_IMODE(home.parent.stat().st_mode) == 0o2750
@@ -143,7 +143,7 @@ def test_under_an_agent_account_codex_runs_as_it_and_cannot_change_its_config(tm
 def test_outside_a_runner_nothing_changes(tmp_path, monkeypatch):
     monkeypatch.delenv(runner.AGENT_UID_ENV, raising=False)
     assert runner.agent_command() == []
-    home = codex_config.prepare_home(_prepared(tmp_path), sandboxed=False, device_turn=True)
+    home = codex_config.prepare_home(codex_prepared(tmp_path), sandboxed=False, device_turn=True)
     assert home == tmp_path / "sessions" / "k1" / codex_config.HOME_DIR
 
 
@@ -157,17 +157,17 @@ def test_a_runner_makes_the_folder_the_platform_names_for_a_thread(tmp_path, mon
 
 
 def test_behind_a_container_ask_before_changes_is_codex_asking_before_every_change(tmp_path, monkeypatch):
-    monkeypatch.setenv(codex_config.CONTAINER_BOUNDARY_ENV, "1")
-    asking = _prepared(tmp_path)
-    asking.extra["permission_mode"] = codex_config.ASK_BEFORE_CHANGES
-    assert codex_config.thread_approval(asking) == "untrusted"
+    monkeypatch.setenv(codex_sandbox.CONTAINER_BOUNDARY_ENV, "1")
+    asking = codex_prepared(tmp_path)
+    asking.extra["permission_mode"] = codex_sandbox.ASK_BEFORE_CHANGES
+    assert codex_sandbox.thread_approval(asking) == "untrusted"
     home = codex_config.prepare_home(asking, sandboxed=True, device_turn=True)
     assert 'approval_policy = "on-request"' in (home / "config.toml").read_text()  # Codex refuses it in the file
-    editing = _prepared(tmp_path / "edits")
+    editing = codex_prepared(tmp_path / "edits")
     editing.extra["permission_mode"] = "acceptEdits"
-    assert codex_config.thread_approval(editing) == "on-request"
-    monkeypatch.delenv(codex_config.CONTAINER_BOUNDARY_ENV)
-    assert codex_config.thread_approval(asking) == "on-request"  # a sandbox asks on its own
+    assert codex_sandbox.thread_approval(editing) == "on-request"
+    monkeypatch.delenv(codex_sandbox.CONTAINER_BOUNDARY_ENV)
+    assert codex_sandbox.thread_approval(asking) == "on-request"  # a sandbox asks on its own
 
 
 def test_a_runner_empties_itself_before_the_next_person_or_workspace(tmp_path, monkeypatch):

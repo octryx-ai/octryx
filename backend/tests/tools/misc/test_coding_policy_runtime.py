@@ -6,6 +6,7 @@ from app.services.coding_policy_runtime import enforce_workspace_path_policy
 from app.tools.code_impl._code_edit import EditFileTool
 from app.tools.code_impl._code_patch import ApplyPatchTool
 from app.tools.context import ToolContext
+from tests.support.actor_users import new_session
 
 
 async def _deny_path(db, *, project: Project, glob: str) -> None:
@@ -54,7 +55,7 @@ async def test_edit_workspace_file_blocks_protected_path_policy(db, tmp_path):
         user_id=user.id,
         project_ids=[project.id],
         roles=["admin"],
-        session_id="policy-session",
+        session_id=await new_session(db, user.id),
         project_config={"project_id": project.id},
         workspace_root=str(tmp_path),
         db=db,
@@ -87,7 +88,7 @@ async def test_apply_patch_workspace_blocks_protected_path_policy(db, tmp_path):
         user_id=user.id,
         project_ids=[project.id],
         roles=["admin"],
-        session_id="policy-session",
+        session_id=await new_session(db, user.id),
         project_config={"project_id": project.id},
         workspace_root=str(tmp_path),
         db=db,

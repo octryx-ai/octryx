@@ -120,6 +120,9 @@ class ChannelConfigService:
         if config is None:
             return False
         await deactivate_channel_service_user(db, config.id)
+        from ..flows.post_targets import release_channel
+
+        await release_channel(db, config.id)
         owned = secret_refs(stored_config(config.config)).values()
         await db.delete(config)
         await db.flush()

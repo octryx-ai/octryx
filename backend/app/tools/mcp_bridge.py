@@ -20,20 +20,21 @@ def _server_access(params: dict, context: ToolContext) -> McpServerAccessDecisio
     return mcp_access_for_context(str(params.get("server_name") or ""), context)
 
 
-async def _connect_registry_server(server_name: str, context: ToolContext) -> bool:
+async def _connect_registry_server(server_name: str, context: ToolContext) -> tuple[str | None, dict | None]:
     if context.db is None:
-        return False
+        return None, None
     from app.web._helpers.context_runtime import _MCP_CATALOG
 
     from ..plugins.mcp.client import mcp_client_manager
+    from ..services.mcp_activation_runtime import credential_refusal
     from ..services.mcp_server_registry_connections import connect_mcp_server
     from ..services.mcp_workspace_context import resolve_workspace_context
 
     workspace = resolve_workspace_context(context)
     if not workspace.resolved:
-        return False
+        return None, None
     try:
-        await connect_mcp_server(
+        connected = await connect_mcp_server(
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
@@ -41,30 +42,38 @@ async def _connect_registry_server(server_name: str, context: ToolContext) -> bo
             actor_user_id=context.user_id,
             mcp_client_manager=mcp_client_manager,
         )
-    except HTTPException:
-        return False
-    return True
+    except HTTPException as exc:
+        return None, credential_refusal(exc)
+    return connected["runtime_name"], None
 
 
-async def _registry_server_connected(server_name: str, context: ToolContext) -> bool:
+async def _registry_server_connected(server_name: str, context: ToolContext) -> str | None:
     if context.db is None:
-        return False
+        return None
     from ..plugins.mcp.client import mcp_client_manager
-    from ..services.mcp_server_registry_connections import mcp_server_is_connected
+    from ..services.mcp_server_registry_connections import connected_runtime
     from ..services.mcp_workspace_context import resolve_workspace_context
 
     workspace = resolve_workspace_context(context)
     if not workspace.resolved:
-        return False
+        return None
     try:
-        return await mcp_server_is_connected(
+        return await connected_runtime(
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
             mcp_client_manager=mcp_client_manager,
         )
     except HTTPException:
-        return False
+        return None
+
+
+async def _registry_runtime(server_name: str, context: ToolContext, auto_connect: bool) -> tuple[str | None, dict]:
+    runtime = await _registry_server_connected(server_name, context)
+    refusal = None
+    if runtime is None and auto_connect:
+        runtime, refusal = await _connect_registry_server(server_name, context)
+    return runtime, refusal or {"error": f"MCP server '{server_name}' is not connected"}
 
 
 def _compact_schema_arguments(schema: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -156,13 +165,11 @@ class ListMcpServerToolsTool:
         if preflight.blocked_result is not None:
             return {"server_name": server_name, **preflight.blocked_result}
 
-        connected = await _registry_server_connected(server_name, context)
-        if not connected and auto_connect:
-            connected = await _connect_registry_server(server_name, context)
-        if not connected:
-            return {"error": f"MCP server '{server_name}' is not connected"}
+        runtime, refusal = await _registry_runtime(server_name, context, auto_connect)
+        if runtime is None:
+            return refusal
 
-        tools = mcp_client_manager.get_tools(server_name)
+        tools = mcp_client_manager.get_tools(runtime)
         if search:
             tools = [
                 tool for tool in tools if search in tool.name.lower() or search in (tool.description or "").lower()
@@ -238,13 +245,14 @@ class CallMcpServerToolTool:
         if capability_block is not None:
             return capability_block
 
-        connected = await _registry_server_connected(server_name, context)
-        if not connected and auto_connect:
-            connected = await _connect_registry_server(server_name, context)
-        if not connected:
-            return {"error": f"MCP server '{server_name}' is not connected"}
+        runtime, refusal = await _registry_runtime(server_name, context, auto_connect)
+        if runtime is None:
+            return refusal
 
-        result = await mcp_client_manager.call_tool(server_name, tool_name, arguments)
+        from ..services.mcp_activation_runtime import named_refusal
+
+        result = named_refusal(mcp_client_manager, server_name, runtime,
+                               await mcp_client_manager.call_tool(runtime, tool_name, arguments))
         if isinstance(result, dict):
             return {
                 "server_name": server_name,

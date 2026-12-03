@@ -167,7 +167,7 @@ def _jira_search_fields(config: WorkItemSyncConfig) -> str:
     fields = {field.strip() for field in JIRA_SEARCH_FIELDS.split(",") if field.strip()}
     mapping = object_value(config.field_mapping_json)
     options = object_value(config.sync_options_json)
-    for key in ("sprint_field", "board_field", "team_field"):
+    for key in ("sprint_field", "board_field", "team_field", "organization_field"):
         value = str(mapping.get(key) or options.get(key) or "").strip()
         if value:
             fields.add(value)

@@ -17,8 +17,8 @@ from ..content_security.handling import (
     SURFACE_PLATFORM,
     ContentHandlingUnavailableError,
     PlatformScope,
-    content_handling_isolated,
 )
+from ..content_security.handling_store import content_handling_isolated
 from ..content_security.transport import mask_run
 from ..policy_engine.runtime import MODE_ENFORCE, current_runtime
 from .conversation_state import load_state, remember

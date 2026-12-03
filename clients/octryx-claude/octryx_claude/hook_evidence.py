@@ -10,6 +10,7 @@ from . import run_contract, test_report
 from .content_hooks import route_notice_once
 from .launch_process import PROFILE_SEAT
 from .platform import ENV_PROFILE, PlatformResult, SessionContext
+from .shell_tools import shell_command
 from .state import LocalState
 
 
@@ -34,11 +35,15 @@ def _route_notice(state: LocalState, context: SessionContext, result: PlatformRe
 def _with_facts(state: LocalState, context: SessionContext, hook_input: dict[str, Any], *,
                 with_diff: bool) -> dict[str, Any]:
     try:
-        reported = run_contract.facts(run_contract.current(state, context.session_key),
-                                      root=run_contract.project_root(str(hook_input.get("cwd") or "")),
-                                      with_diff=with_diff, hook_input=hook_input)
+        contract = run_contract.current(state, context.session_key)
+        root = run_contract.project_root(str(hook_input.get("cwd") or ""))
+        reported = run_contract.facts(contract, root=root, with_diff=with_diff, hook_input=hook_input)
     except Exception:  # noqa: BLE001 - facts never block a hook; the server then lacks them and stays strict
         reported = None
+    if reported and with_diff:
+        from .review_map_delta import attach  # noqa: PLC0415 - only a Stop with a change needs the code map
+
+        reported = attach(state.root, contract, root, reported)
     return {**hook_input, run_contract.FACTS_KEY: reported} if reported else hook_input
 
 
@@ -68,7 +73,8 @@ MAX_TEST_BRIEF = 6000  # the platform's brief (``workflow_checks/test_brief``), 
 def with_full_output_tail(hook_input: dict[str, Any]) -> dict[str, Any]:
     # Claude Code's preview holds only the first 2 KB, where a long test run's result is not.
     response = hook_input.get("tool_response")
-    if hook_input.get("tool_name") != "Bash" or not isinstance(response, dict):
+    shell = shell_command(hook_input.get("tool_name"), hook_input.get("tool_input"))
+    if shell is None or not isinstance(response, dict):
         return hook_input
     stdout = str(response.get("stdout") or "")
     match = _PERSISTED.search(stdout)

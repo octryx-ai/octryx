@@ -64,12 +64,29 @@ def _refusal(version: FlowDefinitionVersion) -> HTTPException:
     })
 
 
+async def author_may_self_publish(db: AsyncSession, version: FlowDefinitionVersion) -> bool:
+    # The one decision the four-eyes check and the flow editor share; a Post counts only to places the author bound.
+    from .flows.post_targets import own_post_targets, post_nodes
+    from .flows.self_publish import self_publishable
+
+    definition = _definition(version)
+    own: frozenset[str] = frozenset()
+    if post_nodes(definition):
+        project_id = await db.scalar(select(FlowDefinition.project_id).where(FlowDefinition.id == version.flow_id))
+        own = await own_post_targets(db, version.created_by, project_id)
+    return self_publishable(definition, own_targets=own)
+
+
 async def require_publish_four_eyes(
-    db: AsyncSession, version: FlowDefinitionVersion, current_user: User, *, shipped: bool = False
+    db: AsyncSession, version: FlowDefinitionVersion, current_user: User, *, shipped: bool = False,
+    self_publish: bool = False,
 ) -> dict[str, Any]:
     # The approval keys are written after caller metadata, so a request body never sets its own approval.
     if shipped or not needs_four_eyes(version):
         return {}
+    # Only the flows paths ask for this, and only a definition of the closed shape gets it.
+    if self_publish and await author_may_self_publish(db, version):
+        return {"approval_mode": "author_self_publish", "four_eyes_status": "not_required_self_publishable_flow"}
     from .governance.four_eyes import decide_four_eyes, record_self_approval_audit
 
     decision = await decide_four_eyes(db, version.created_by, current_user.id, authors=[version.created_by])
@@ -94,6 +111,35 @@ async def publish_permission(db: AsyncSession, version: FlowDefinitionVersion, u
         return {"can_publish": True, "publish_reason": ""}
     return {"can_publish": False,
             "publish_reason": "A second admin publishes this: four-eyes is on for this platform. Request publishing."}
+
+
+def _only_a_line_of_blocks(version: FlowDefinitionVersion) -> bool:
+    # Nothing beside the blocks: a trigger, budget or setting added elsewhere stays the installation admins' to review.
+    from .flows.blocks import blocks_of, compile_blocks
+
+    line = blocks_of(version.definition_json)
+    return (line is not None and _definition(version) == compile_blocks(line, checked=False)
+            and not version.runtime_settings
+            and not version.policy_bindings)
+
+
+async def require_version_publisher(db: AsyncSession, user: User, version_id: str, *, publishing: bool) -> bool:
+    # An installation admin (True); for a Workspace's flow of blocks also an admin of that Workspace (its four-eyes
+    # second person, so never the version's own author when publishing). Any other workflow stays the installation
+    # admins'; self-approval where the platform allows it stays theirs too.
+    from .access_control import get_project_role_for_user
+    from .admin.governance.admin_access_service import is_global_admin
+    from .flows.authoring import ADMIN_ROLES
+
+    if await is_global_admin(db, user.id):
+        return True
+    version = await db.get(FlowDefinitionVersion, str(version_id or ""))
+    project_id = await db.scalar(select(FlowDefinition.project_id).where(FlowDefinition.id == version.flow_id)) \
+        if version is not None else None
+    if (not project_id or not _only_a_line_of_blocks(version) or (publishing and version.created_by == user.id)
+            or await get_project_role_for_user(db, user.id, project_id) not in ADMIN_ROLES):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return False
 
 
 async def request_review(db: AsyncSession, *, version_id: str, current_user: User) -> dict[str, Any]:
@@ -139,9 +185,11 @@ __all__ = [
     "REVIEW_AWAITING",
     "REVIEW_KEY",
     "WORKFLOW_FOUR_EYES_REASON",
+    "author_may_self_publish",
     "is_shipped_seed",
     "publish_permission",
     "needs_four_eyes",
     "request_review",
     "require_publish_four_eyes",
+    "require_version_publisher",
 ]

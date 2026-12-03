@@ -23,6 +23,7 @@ import {
   type EpicProgressSummary,
 } from "./epicViewModel";
 import { loadWorkItem } from "./workPlanListApi";
+import { OutcomeFacts } from "./WorkOutcome";
 import type { WorkItem } from "./workItemTypes";
 
 type WorkEpicsPageProps = {
@@ -111,6 +112,12 @@ export function WorkEpicsPage({ items, reloadKey, onOpenItem }: WorkEpicsPagePro
           ) : null}
         </div>
         {progress ? <EpicBar summary={progress.summary} /> : null}
+        {progress?.outcome ? (
+          <>
+            <span className="work-epics__eyebrow">Outcome</span>
+            <OutcomeFacts outcome={progress.outcome} label="Epic outcome" />
+          </>
+        ) : null}
       </section>
 
       {error ? (

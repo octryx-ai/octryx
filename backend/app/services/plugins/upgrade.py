@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AuditLog, Skill, User
 from ...models.runtime.plugin_install import STATUS_ACTIVE, PluginInstall, PluginUiFile
 from ...time_utils import utc_now
+from .contributions import switch_contributions
 from .install import (
     _conflicts,
     _install_mcp,
@@ -18,7 +19,6 @@ from .install import (
     skill_digest,
     skill_findings,
     store_ui_bundle,
-    switch_contributions,
 )
 from .package import PluginPackage
 from .upgrade_objects import _drop, _mcp, _role, _skill, _workflow

@@ -21,7 +21,7 @@ from tests.knowledge_evidence_seed_support import (
     seed_workspace,
 )
 from tests.knowledge_runtime_support import set_evidence_runtime
-from tests.support.multipart_admission_support import OVERRIDDEN_USER_CREDENTIAL
+from tests.support.multipart_admission_support import overridden_user_credential
 
 BASE = "/api/v1/workspaces"
 TEXT = b"The Zurich datacenter hosts the primary cluster.\n\nFailover runs from Geneva.\n"
@@ -56,7 +56,7 @@ async def _uploaded_workspace(client, db, as_user, evidence_index):
     created = await client.post(
         f"{BASE}/{workspace_id}/knowledge/sources",
         files={"file": ("ignored.txt", TEXT, "text/plain")},
-        headers=OVERRIDDEN_USER_CREDENTIAL,
+        headers=overridden_user_credential(),
         data={"source_key": "runbook", "display_title": "Zurich runbook"},
     )
     assert created.status_code == 201

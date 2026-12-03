@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from app.models import FlowDefinition, Task, TaskStep, User
+from app.models import AgentWorker, FlowDefinition, Task, TaskStep, User
 from app.scheduler import TaskScheduler
 from app.scheduler.dispatch.loop import _can_execute_locally_without_worker
 from app.services.admin.task import _admin_task_management as admin_tasks
@@ -117,13 +117,13 @@ async def test_ordinary_queue_claims_workflow_and_keeps_implicit_waiting(db, mon
 
 
 async def test_selected_worker_still_wins_and_other_wait_reason_never_bypassed(db, monkeypatch):
-    from types import SimpleNamespace
-
     import app.scheduler.dispatch.loop as loop
     task, _ = await _bound(db)
     scheduler, started = _scheduler(db, monkeypatch)
     run = await scheduler.run_task_now(task.id, started_by=task.owner_id)
-    worker = SimpleNamespace(id="selected-worker")
+    worker = AgentWorker(project_id=task.project_id, name="Selected worker", role="SRE", is_active=True)
+    db.add(worker)
+    await db.flush()
     claimed = []
     async def select_worker(*args, **kwargs):
         return worker, "selected"

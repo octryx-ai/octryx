@@ -20,6 +20,7 @@ from ...agent_gateway.identity import GatewayIdentity
 from ...budget.unpriced_guard import REASON_UNPRICED_MODEL, UnpricedModelUnderCostCapError
 from ...content_routing.gateway_outcome import STAGE_BUDGET, STAGE_UPSTREAM, GatewayOutcome
 from ...content_security.enforcement_inbound import HEADER_OBLIGATION
+from ...session.children.budget import REASON_CHILD_BUDGET_EXHAUSTED, child_budget_exhausted
 from ..litellm.errors import GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION
 from .admission import InboundAdmission
 from .anthropic_stream import Observation, SseRelay
@@ -59,6 +60,8 @@ async def budget_refusal(
     daily = await check_daily_budget(db, user_id=identity.user.id, workspace_id=identity.workspace_id)
     if not daily.allowed:
         return refusal(daily.state, daily.reason, http_status=403, hint=daily.hint())
+    if (spent := await child_budget_exhausted(db, session_id)) is not None:
+        return refusal(STATE_DENIED, REASON_CHILD_BUDGET_EXHAUSTED, http_status=403, hint=spent)
     try:
         await enforce_budget_limits(
             db,

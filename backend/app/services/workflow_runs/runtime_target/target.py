@@ -171,7 +171,7 @@ def target_view(run: WorkflowRun) -> dict[str, Any] | None:
     if target is None:
         return None
     view = {key: target.get(key) for key in ("kind", "device_id", "device_name", "folder", "profile", "model",
-                                             "resolved_from", "reason")
+                                             "resolved_from", "reason", "pool")
             if target.get(key) is not None}
     if target["kind"] == KIND_DEVICE:
         view["online"] = device_hub.connected(str(target.get("device_id") or ""))

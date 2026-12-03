@@ -40,13 +40,9 @@ def is_expired(row: KnowledgeMemoryItem, now: datetime) -> bool:
     return row.expires_at is not None and row.expires_at <= now
 
 
-def may_change(row: KnowledgeMemoryItem, authorized: AuthorizedWorkspace, user_id: str,
-               confirm_roles: tuple[str, ...] = ("owner", "admin")) -> bool:
+def may_change(row: KnowledgeMemoryItem, authorized: AuthorizedWorkspace, user_id: str) -> bool:
     if row.scope == MemoryScope.USER.value:
         return row.owner_user_id == user_id
-    if row.state == MemoryState.PROPOSED.value:
-        # A session's proposed lesson: whoever the Workspace gave the confirmation right.
-        return authorized.on_behalf_of is None and authorized.role in confirm_roles
     return authorized.may_author
 
 
@@ -64,9 +60,7 @@ async def load_for_change(
     ).scalar_one_or_none()
     if row is None or row.state == MemoryState.FORGOTTEN.value:
         raise MemoryRefusedError("not_found")
-    from .settings import confirm_roles  # noqa: PLC0415
-
-    if not may_change(row, authorized, user_id, await confirm_roles(db, authorized.project_id)):
+    if not may_change(row, authorized, user_id):
         raise MemoryRefusedError("author_required")
     return row
 

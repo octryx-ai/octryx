@@ -9,6 +9,7 @@ from sqlalchemy import select
 import app.agent.runtime.execution_support as execution_support_module
 from app.models import UsageEvent, User
 from app.services.budget import UsageCostAttribution
+from tests.support.actor_users import new_session
 
 
 def _attribution(cost: str) -> UsageCostAttribution:
@@ -60,7 +61,7 @@ async def test_record_usage_event_uses_active_db_session_without_opening_nested_
 
     await execution_support_module.record_usage_event(
         db=db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db, admin_user.id),
         user_id=admin_user.id,
         provider="openai",
         model="gpt-test-inline-session",
@@ -84,7 +85,7 @@ async def test_record_usage_event_records_bedrock_cache_tokens_in_their_own_colu
 
     await execution_support_module.record_usage_event(
         db=db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db, admin_user.id),
         user_id=admin_user.id,
         provider="bedrock",
         model="anthropic.claude-sonnet-4-6",

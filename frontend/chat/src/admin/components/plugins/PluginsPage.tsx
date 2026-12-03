@@ -42,6 +42,7 @@ function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
   const [states, setStates] = useState<Record<string, RowState>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<AvailablePlugin | null>(null);
+  const [issued, setIssued] = useState<{ installId: string; token: string } | null>(null);
   const report = useImageReport(isPlatformAdmin);
 
   const load = useCallback(async () => {
@@ -71,14 +72,16 @@ function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
       const next = afterSwitch(item, install);
       replace(next);
       setState(item.plugin, {});
-      if (on && next.active && next.needs_settings) setSettingsFor(next);
+      // The activate answer is the only time the token shows: the panel opens with it.
+      if (install.mcp_token) setIssued({ installId: install.id, token: install.mcp_token });
+      else if (on && next.active && next.needs_settings) setSettingsFor(next);
     } catch (failure) {
       replace(item);
       setState(item.plugin, { error: pluginErrorView(failure).text });
     }
   };
 
-  return { plugins, viewer, error, states, open, setOpen, settingsFor, setSettingsFor, report, load, toggle };
+  return { plugins, viewer, error, states, open, setOpen, settingsFor, setSettingsFor, report, load, toggle, issued, setIssued };
 }
 
 // Plugins come only from the image's plugin folder (plugins contract §6): one list of them; in a
@@ -87,7 +90,7 @@ function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
 export function PluginsPage(props: PluginsPageProps) {
   const workspaceId = props.mode === "workspace" ? props.workspace.id : null;
   const {
-    plugins, viewer, error, states, open, setOpen, settingsFor, setSettingsFor, report, load, toggle,
+    plugins, viewer, error, states, open, setOpen, settingsFor, setSettingsFor, report, load, toggle, issued, setIssued,
   } = usePluginsPage(workspaceId, props.isPlatformAdmin);
   const closeSettings = () => { setSettingsFor(null); void load(); };
   const folder = report?.folder ?? null;
@@ -106,6 +109,10 @@ export function PluginsPage(props: PluginsPageProps) {
       {props.mode === "platform" && props.isPlatformAdmin ? <PluginImageReport report={report} /> : null}
       {open ? (
         <PluginDetailPanel installId={open} canEdit={Boolean(viewer?.can_activate)} onClose={() => { setOpen(null); void load(); }} />
+      ) : null}
+      {issued ? (
+        <PluginDetailPanel installId={issued.installId} canEdit={Boolean(viewer?.can_activate)} issuedMcpToken={issued.token}
+          onClose={() => { setIssued(null); void load(); }} />
       ) : null}
       {settingsFor?.install_id ? (
         <PluginSettingsPanel name={settingsFor.name} installId={settingsFor.install_id} canEdit={Boolean(viewer?.can_activate)}

@@ -163,6 +163,7 @@ async def owned_job(db: AsyncSession, *, job_id: str, user_id: str) -> DeviceJob
 async def request_stop(db: AsyncSession, job: DeviceJob, *, actor_id: str) -> None:
     if job.status not in BUSY_STATUSES:
         raise DeviceJobError(REASON_JOB_NOT_RUNNING, 409)
+    ended = job.status == STATUS_WAITING or job.turn_state == "pending"
     if job.status == STATUS_WAITING:
         _cancel_wait(job, REASON_CANCELLED)
     elif job.turn_state == "pending":
@@ -172,6 +173,9 @@ async def request_stop(db: AsyncSession, job: DeviceJob, *, actor_id: str) -> No
         job.stop_state = "pending"
     _audit(db, actor_id=actor_id, action="device.job.stop_requested", job=job, details={"turn_id": job.turn_id})
     await db.flush()
+    await _child_stopped(db, job, "stopped_by_owner")
+    if ended:
+        await _turn_never_ran(db, job)
 
 
 async def stop_active_jobs(db: AsyncSession, *, actor_id: str, reason: str,
@@ -180,16 +184,38 @@ async def stop_active_jobs(db: AsyncSession, *, actor_id: str, reason: str,
     if workspace_id is not None:
         query = query.where(DeviceJob.workspace_id == workspace_id)
     jobs = list((await db.execute(query)).scalars().all())
+    never_ran = []
     for job in jobs:
         if job.status == STATUS_WAITING:
             _cancel_wait(job, reason)
+            never_ran.append(job)
         elif job.turn_state == "pending":
             job.turn_state, job.status, job.status_reason = "cancelled", STATUS_IDLE, reason
+            never_ran.append(job)
         else:
             job.stop_state = "pending"
         _audit(db, actor_id=actor_id, action="device.job.stop_requested", job=job, details={"reason": reason})
     await db.flush()
+    for job in jobs:
+        await _child_stopped(db, job, reason)
+    for job in never_ran:
+        # A mass stop (emergency, a switched-off pool) starts no queued sibling: its hold is not visible here yet.
+        await _turn_never_ran(db, job, start_next=False)
     return jobs
+
+
+async def _child_stopped(db: AsyncSession, job: DeviceJob, reason: str) -> None:
+    # A stopped child's batch is not reported back on its own: the stop must not restart the parent.
+    from ..session.children.ended import child_stopped
+
+    await child_stopped(db, job.session_id, reason)
+
+
+async def _turn_never_ran(db: AsyncSession, job: DeviceJob, *, start_next: bool = True) -> None:
+    # A stopped turn that never reached a device reports no end of its own.
+    from ..session.children.ended import child_turn_ended
+
+    await child_turn_ended(db, job.session_id, failed=True, start_next=start_next)
 
 
 __all__ = [

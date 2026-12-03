@@ -156,12 +156,22 @@ spec:
             - {name: DISABLE_ADMIN_UI, value: "True"}
             - {name: LITELLM_TELEMETRY, value: "False"}
             - {name: HOME, value: /tmp}
-          readinessProbe:
-            # An exec probe: the kubelet's own HTTP probe cannot reach the pod's loopback.
+          # No readiness probe: a LiteLLM that is down must not take the API out of the Service; the API reports it
+          # (model_gateway_down) and its turns wait. Exec probes: the kubelet cannot reach the pod's loopback.
+          startupProbe:
+            # LiteLLM migrates its database at a cold start: up to 5 minutes before the liveness probe counts.
             exec:
               command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4)"]
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            # A LiteLLM that stopped answering is restarted, as compose's restart policy does.
+            exec:
+              command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4)"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
           resources: {{- toYaml .Values.resources.litellm | nindent 12 }}
           volumeMounts:
             - {name: litellm-config, mountPath: /etc/litellm, readOnly: true}

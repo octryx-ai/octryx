@@ -24,6 +24,7 @@ from .contract import (
     TOOL_CALL_STATUS_SUCCESS,
 )
 from .policy import GatewayPolicy, VerificationConfig
+from .tool_check import shell_command
 
 STATE_PASSED = "passed"
 STATE_BLOCKED = "blocked"
@@ -51,7 +52,6 @@ COMMON_TEST_RUNNERS: tuple[tuple[str, ...], ...] = (
     ("dotnet", "test"), ("bundle", "exec", "rspec"), ("rspec",),
 )
 
-BASH_TOOL = "Bash"
 MAX_TOOL_CALLS = 5000
 MAX_REPORTED_COMMAND_CHARS = 300
 
@@ -118,9 +118,10 @@ def _test_reason(row: ToolCall) -> str:
 
 
 def _is_test(row: ToolCall, config: VerificationConfig) -> bool:
-    if row.tool_name != BASH_TOOL:
+    command = shell_command(row.tool_name, _parameters(row))
+    if command is None:
         return False
-    segments = command_segments(str(_parameters(row).get("command") or ""))
+    segments = command_segments(command)
     prefixes = (*config.test_command_prefixes, *COMMON_TEST_RUNNERS)
     return bool(segments) and any(segment_matches(segment, prefix) for segment in segments for prefix in prefixes)
 

@@ -90,6 +90,13 @@ async def upsert_notification_subscription(
     return serialize_notification_subscription(row)
 
 
+async def detach_delivery_log(db: AsyncSession, subscription_id: str) -> None:
+    # Its delivery log stays (who was told what) but no longer points at it: notification_log.subscription_id has a
+    # foreign key without ON DELETE, so the reference is cleared before the subscription is deleted.
+    await db.execute(update(NotificationDeliveryLog).where(NotificationDeliveryLog.subscription_id == subscription_id)
+                     .values(subscription_id=None))
+
+
 async def delete_notification_subscription(
     db: AsyncSession,
     *,
@@ -104,10 +111,7 @@ async def delete_notification_subscription(
         await require_admin_user(db, current_user)
     elif row.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Cannot delete another user's subscription")
-    # Its delivery log stays (who was told what) but no longer points at it: notification_log.subscription_id has a
-    # foreign key without ON DELETE, so the reference is cleared before the subscription is deleted.
-    await db.execute(update(NotificationDeliveryLog).where(NotificationDeliveryLog.subscription_id == row.id)
-                     .values(subscription_id=None))
+    await detach_delivery_log(db, row.id)
     await db.delete(row)
     await db.commit()
     return {"status": "deleted", "id": subscription_id}

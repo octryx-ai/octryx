@@ -161,7 +161,7 @@ async def _run_search(
                 cloud=is_jira_cloud(jira_url, context.project_config),
                 jql=jql,
                 # r9 C-1c: ``project`` lets the allowlist filter cross-check every returned key.
-                fields="summary,status,assignee,reporter,creator,priority,issuetype,created,updated,project",
+                fields="summary,status,assignee,reporter,creator,priority,issuetype,created,updated,project,parent",
                 max_results=limit,
                 start_at=start_at,
                 api_get=_jira_helpers_api._jira_api_get,

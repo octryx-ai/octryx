@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 CoordinatorMode = Literal[
     "direct",
-    "worker_delegation",
+    "child_sessions",
     "deterministic_workflow",
     "unknown",
 ]
@@ -21,8 +21,6 @@ class CoordinatorStateContract(BaseModel):
     run_status: str
     run_completion_reason: str | None = None
     child_session_ids: list[str] = Field(default_factory=list)
-    delegated_session_ids: list[str] = Field(default_factory=list)
-    delegation_ids: list[str] = Field(default_factory=list)
     progress_counts: dict[str, int] = Field(default_factory=dict)
     progress_ratio: float | None = None
     synthesis_ready: bool = False

@@ -48,7 +48,7 @@ SESSION_SITES: dict[str, str] = {
     "app/services/connector_health/service.py::run_once": WORKER,
     "app/services/content_routing/conversation_state.py::load_state": CALLER,
     "app/services/content_routing/conversation_state.py::remember": CALLER,
-    "app/services/content_security/handling.py::content_handling_isolated": CALLER,
+    "app/services/content_security/handling_store.py::content_handling_isolated": CALLER,
     "app/services/data_access/viewer.py::_audit": NONE,
     "app/services/decisions/flusher.py::flush_allow_counts": WORKER,
     "app/services/devices/channel.py::_credential": DEVICE,
@@ -58,6 +58,8 @@ SESSION_SITES: dict[str, str] = {
     "app/services/devices/channel.py::run": DEVICE,
     "app/services/durable_process_runtime.py::_persist_process_completion": TURN,
     "app/services/inbound_alerts/change_poller.py::run_once": WORKER,
+    "app/services/flows/trigger_dispatch.py::dispatch_pending": WORKER,
+    "app/services/flows/trigger_watch.py::watch_due_sources": WORKER,
     "app/services/knowledge/episodes/turn_capture.py::run_turn_episode_capture": TURN,
     "app/services/knowledge/eval/change_typing.py::main": CLI,
     "app/services/knowledge/eval/run.py::main": CLI,
@@ -139,6 +141,7 @@ SESSION_SITES: dict[str, str] = {
     "app/services/workflow_runs/review/runner.py::_run_loop": WORKER,
     "app/services/workflow_runs/sweep.py::_run_loop": WORKER,
     "app/services/workflow_runs/watch.py::_run_loop": WORKER,
+    "app/services/workspace_integrations/invocations/polling.py::look": CALLER,
     "app/tools/clarification.py::execute": TURN,
 }
 

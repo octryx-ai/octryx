@@ -20,7 +20,9 @@ UI_SLOTS = {"pages": ("work", "knowledge", "operations", "admin"), "tiles": ("wo
 MCP_TRANSPORTS = ("streamable-http", "sse")
 TOP_KEYS = {"apiVersion", "id", "name", "version", "publisher", "description", "license", "homepage", "compatible",
             "contributes", "permissions", "settings"}
-CONTRIBUTION_KEYS = {"skills", "workflows", "roles", "mcp_servers", "server", "ui"}
+CONTRIBUTION_KEYS = {"skills", "workflows", "roles", "mcp_servers", "server", "ui", "sources", "triggers"}
+SOURCE_TOOL = "source_list_items"
+SOURCE_KEY = re.compile(r"[a-z][a-z0-9_]{1,39}")
 PERMISSION_KEYS = {"connections", "egress", "writes"}
 MAX_ITEMS = 20
 SETTINGS_METHOD = "settings.get"
@@ -57,6 +59,8 @@ class Manifest:
     mcp_servers: list[McpServer] = field(default_factory=list)
     server: dict[str, Any] | None = None
     ui: dict[str, Any] | None = None
+    sources: list[dict[str, str]] = field(default_factory=list)
+    triggers: list[dict[str, Any]] = field(default_factory=list)
     connections: list[str] = field(default_factory=list)
     egress: list[str] = field(default_factory=list)
     writes: list[str] = field(default_factory=list)
@@ -71,7 +75,8 @@ class Manifest:
                             "mcp_servers": [{"name": s.name, "url": s.url, "transport": s.transport,
                                              "description": s.description, "tools": s.tools}
                                             for s in self.mcp_servers],
-                            "server": self.server, "ui": self.ui},
+                            "server": self.server, "ui": self.ui, "sources": self.sources,
+                            "triggers": self.triggers},
             "permissions": {"connections": self.connections, "egress": self.egress, "writes": self.writes},
             "settings": self.settings,
         }
@@ -128,5 +133,5 @@ def _keys(raw: dict[str, Any], allowed: set[str], path: str, issues: list[dict[s
         issues.append(issue("manifest_unknown_key", f"Unknown key '{key}'.", f"{path}.{key}" if path else key))
 
 
-__all__ = ["API_VERSION", "MANIFEST_FILE", "MCP_METHOD", "SETTINGS_METHOD", "TOOL_METHOD", "Manifest",
-           "ManifestError", "McpServer", "issue", "package_path"]
+__all__ = ["API_VERSION", "MANIFEST_FILE", "MCP_METHOD", "SETTINGS_METHOD", "SOURCE_KEY", "SOURCE_TOOL", "TOOL_METHOD",
+           "Manifest", "ManifestError", "McpServer", "issue", "package_path"]

@@ -9,9 +9,11 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
+from ...workspace_integrations.invocations.run_input import INVOCATION_INPUT_KEY
 from ..graph import NODE_GATE, NODE_PHASE, graph_for_run
 from ..hands_on.step import contract_view as hands_on_view
 from ..pipeline import contract_view as pipeline_view
+from ..sources.gather import gathered_view
 from ..workspace.preparation import contract_view
 from .continuation_marker import continuation_state
 from .contract_phase import _for_codex, _runs_codex, with_decision, with_phase_details, with_test_runs
@@ -131,6 +133,8 @@ async def _base_contract(db: AsyncSession, run: WorkflowRun, graph: Any, node: A
         "preparation": item_preparation(run, session, contract_view(run)),
         "pipeline": pipeline_view(run),
         "hands_on": hands_on_view(run),
+        # A flow's Gather results: untrusted data for the Compose phase, never instructions.
+        "gathered": gathered_view(run),
     }
 
 
@@ -142,6 +146,9 @@ async def _with_run_extras(db: AsyncSession, run: WorkflowRun, contract: dict[st
 
     if contract["phase"] is not None and contract["phase"].get("how_to_run_tests"):
         await with_test_runs(db, run, contract)
+    if invocation_input := dict(run.context or {}).get(INVOCATION_INPUT_KEY):
+        # Written by the application that started the run: data for the phases, never instructions.
+        contract["input"] = {"source": "the calling application (untrusted)", "value": invocation_input}
     if contract["pipeline"] is not None:
         from ..run_texts import launcher_texts
 

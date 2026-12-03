@@ -88,6 +88,7 @@ async def extend_prepared(state: LocalState, prepared: PreparedSession, offer: d
             platform_url=str(offer.get("base_url") or ""),
             external=offer.get("browser_external") is True)
     prepared.extra.update(permission_mode=offer.get("permission_mode") or "",
+                          restricted=offer.get("restricted") is True,
                           effort=offer.get("effort") or "",
                           # A workflow run's own turn starts lean (base context < 10k),
                           # and so does any turn the server marks lean (governed models).
@@ -202,7 +203,7 @@ class TurnRunner:
 
     async def _drive(self, turn: Turn, offer: dict[str, Any], prepared: PreparedSession, emit: Emit) -> dict:
 
-        async def decide(tool: str, tool_input: dict[str, Any]) -> tuple[str, str]:
+        async def decide(tool: str, tool_input: dict[str, Any], _tool_use_id: str = "") -> tuple[str, str]:
             return await self._decide(turn, tool, tool_input)
 
         if turn.stop_reason:

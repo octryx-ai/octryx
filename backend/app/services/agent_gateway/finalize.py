@@ -12,6 +12,7 @@ from ...models import Session, UsageEvent
 from ...time_utils import utc_now
 from ..mcp_external_session import persist_session_knowledge
 from ..redaction_policy import redact_secret_text
+from ..workflow_runs.corrections import session_refusals
 from .contract import SESSION_KEY_METADATA
 from .identity import GatewayIdentity
 
@@ -113,6 +114,7 @@ async def finalize_gateway_session(
         models=await _session_models(db, session.id),
         work_item_key=work_item_key,
     )
+    await session_refusals(db, identity.workspace_id, session.id)
     await db.commit()
     return {
         "state": STATE_FINALIZED,

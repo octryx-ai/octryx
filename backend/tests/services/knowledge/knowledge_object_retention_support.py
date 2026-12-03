@@ -8,7 +8,7 @@ from app.services.knowledge.ingestion.text_ingest import ingest_text_source
 from app.services.knowledge.retention.policy import set_retention_policy
 from app.services.knowledge.runtime import EvidenceRuntime
 from tests.knowledge_evidence_runtime_support import build_runtime
-from tests.knowledge_evidence_seed_support import fetch_user, seed_member
+from tests.knowledge_evidence_seed_support import fetch_user, seed_member, workspace_author_id
 from tests.services.knowledge.knowledge_retention_support import FakeMaintenanceClient, maintenance
 
 ABANDONED = b"Bytes whose ledger transaction never committed.\n\nSecond paragraph.\n"
@@ -47,7 +47,7 @@ async def _ingest(db, runtime, authorized, payload: bytes = INGESTED, *, source_
         display_title="Runbook",
         declared_media_type="text/plain",
         data=payload,
-        created_by=authorized.project_id,
+        created_by=await workspace_author_id(db, authorized.project_id),
     )
 
 

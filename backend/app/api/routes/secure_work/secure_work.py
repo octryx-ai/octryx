@@ -1,11 +1,15 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....models import User
+from ....models import AuditLog, User
 from ....services.auth import get_current_user
+from ....services.observability.outcome_view import DEFAULT_DAYS, MAX_DAYS, workspace_outcomes
+from ....services.observability.team_facts_erasure import erase_person_facts
+from ....services.observability.trend_view import DEFAULT_WEEKS, MAX_WEEKS, workspace_trends
 from ....services.secure_work import (
     get_work_item_coding_observability,
     get_work_item_lifecycle,
@@ -17,6 +21,7 @@ from ....services.secure_work import (
 from ....services.secure_work.access import get_scoped_work_item, work_scope_project_ids
 from ....services.secure_work.epic_progress import epic_progress
 from ....services.secure_work.work_item_listing import LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT
+from ..workspaces.workspace_models import require_workspace_admin
 from ._secure_work_scope import require_secure_work_scope
 from .secure_work_coding_evidence import router as coding_evidence_router
 from .secure_work_coding_pipelines import router as coding_pipelines_router
@@ -115,6 +120,56 @@ async def get_work_item_progress_route(
     """An Epic's stories and sub-tasks, each in the lane its own events put it in."""
     await require_work_reader(db, current_user)
     return await epic_progress(db, await get_scoped_work_item(db, current_user, work_item_id))
+
+
+@router.get("/outcomes")
+async def get_workspace_outcomes_route(
+    project_id: str,
+    days: int = Query(default=DEFAULT_DAYS, ge=1, le=MAX_DAYS),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_work_reader(db, current_user)
+    scope = await work_scope_project_ids(db, current_user)
+    if scope is not None and project_id not in scope:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    return await workspace_outcomes(db, project_id, days=days)
+
+
+@router.get("/trends")
+async def get_workspace_trends_route(
+    project_id: str,
+    weeks: int = Query(default=DEFAULT_WEEKS, ge=1, le=MAX_WEEKS),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_work_reader(db, current_user)
+    scope = await work_scope_project_ids(db, current_user)
+    if scope is not None and project_id not in scope:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    return await workspace_trends(db, project_id, weeks=weeks)
+
+
+class ForgetPersonRequest(BaseModel):
+    project_id: str
+    identifier: str = Field(min_length=1, max_length=320, description=(
+        "The person as their source keeps them: for Jira Cloud the accountId, for ServiceNow the e-mail or user "
+        "name, for a requester what the source shows as the reporter."))
+
+
+@router.post("/outcomes/forget-person")
+async def forget_person_route(
+    body: ForgetPersonRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_workspace_admin(db, current_user, body.project_id)
+    erased = await erase_person_facts(db, body.project_id, [body.identifier])
+    # The identifier is the person's name or account: the audit keeps only that it happened.
+    db.add(AuditLog(user_id=current_user.id, action="team_facts.person_erased", resource_type="project",
+                    resource_id=body.project_id, details={"rows": erased}))
+    await db.commit()
+    return {"erased_rows": erased}
 
 
 @router.get("/work-items/{work_item_id}/coding-observability")

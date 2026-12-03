@@ -13,6 +13,7 @@ MAX_TOOL_NAME = 64
 _CALL_TYPES = frozenset({"function_call", "custom_tool_call"})
 _OUTPUT_TYPES = frozenset({"function_call_output", "custom_tool_call_output"})
 _FLATTENED_TYPES = frozenset({"function", "custom"})
+ADDITIONAL_TOOLS = "additional_tools"
 
 
 def _type(item: Mapping[str, Any]) -> str | None:
@@ -107,6 +108,14 @@ def _flatten_input(items: Any, names: NamespaceMap) -> Any:
     return out
 
 
+# Codex code mode offers its tools in an ``additional_tools`` input item: LiteLLM drops it without a word and the
+# content decision reads only ``tools``, so the gateway refuses it rather than forward a request with tools unseen.
+def offers_additional_tools(body: Mapping[str, Any]) -> bool:
+    items = body.get("input")
+    return isinstance(items, list) and any(isinstance(item, Mapping) and _type(item) == ADDITIONAL_TOOLS
+                                           for item in items)
+
+
 # Models behind LiteLLM or llama.cpp do not know Codex's namespace tool type.
 def flatten_request(body: Mapping[str, Any]) -> tuple[dict[str, Any], NamespaceMap]:
     names = NamespaceMap()
@@ -122,4 +131,4 @@ def flatten_request(body: Mapping[str, Any]) -> tuple[dict[str, Any], NamespaceM
     return upstream, names
 
 
-__all__ = ["MAX_TOOL_NAME", "NamespaceMap", "flat_name", "flatten_request"]
+__all__ = ["MAX_TOOL_NAME", "NamespaceMap", "flat_name", "flatten_request", "offers_additional_tools"]

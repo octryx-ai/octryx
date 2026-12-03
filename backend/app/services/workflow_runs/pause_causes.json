@@ -30,6 +30,7 @@
     "phase_scope_exceeded": "agent",
     "device_unreachable": "environment",
     "seat_required": "person",
+    "pr_too_large": "person",
     "protected_path": "agent",
     "loop_detected": "platform",
     "emergency_stop": "person",
@@ -70,7 +71,8 @@
     "device_turn_device_job_busy": "platform",
     "device_turn_error": "platform",
     "device_turn_turn_stalled": "environment",
-    "hands_on_scenarios_failed": "platform"
+    "hands_on_scenarios_failed": "platform",
+    "model_gateway_unavailable": "platform"
   },
   "runtime_failed_prefixes": {
     "device_turn_codex_": "environment",
@@ -90,7 +92,8 @@
       "seat_limited_no_same_class_fallback": "seat_limit",
       "device_turn_usage_limit": "seat_limit",
       "hands_on_scenarios_failed": "scenarios_failed",
-      "server_turn_failed": "turn_failed"
+      "server_turn_failed": "turn_failed",
+      "model_gateway_unavailable": "turn_failed"
     },
     "prefixes": {
       "device_turn_": "turn_failed",

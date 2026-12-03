@@ -11,6 +11,8 @@ export type PayloadView = {
   missing: string | null;
   text: string | null;
   testAlert: string | null;
+  // A flow's brief: Markdown the card renders, never shown as one raw line.
+  markdown?: string | null;
 };
 
 export const TEST_ALERT_TEXT =
@@ -67,11 +69,27 @@ function shownLines(output: unknown): string[] {
   return lines;
 }
 
+function briefView(payload: Record<string, unknown>): PayloadView {
+  const output = (payload.output ?? {}) as Record<string, unknown>;
+  return {
+    heading: "The brief",
+    lines: output.truncated === true ? ["Written from part of what was gathered: there was more than fits."] : [],
+    blockers: strings(payload.blockers),
+    missing: typeof payload.missing === "string" ? payload.missing : null,
+    text: null,
+    markdown: typeof output.brief === "string" && output.brief
+      ? [output.brief, typeof output.posted_section === "string" ? output.posted_section : ""].filter(Boolean).join("\n\n")
+      : null,
+    testAlert: payload.test_alert === true ? TEST_ALERT_TEXT : null,
+  };
+}
+
 export function payloadView(waiting: RunWaiting): PayloadView | null {
   if (!waiting || !["awaiting_confirmation", "functional_acceptance"].includes(waiting.kind)) return null;
   const payload = (waiting.payload ?? {}) as Record<string, unknown>;
   const specification = specificationPayloadView(payload);
   if (specification) return { ...specification, testAlert: payload.test_alert === true ? TEST_ALERT_TEXT : null };
+  if (payload.shows === "composed_brief") return briefView(payload);
   const subject = String(waiting.subject ?? payload.subject ?? "");
   const s1 = publishProvePayload(subject, payload);
   if (s1) return { ...s1, text: subject === "publication" && typeof payload.body === "string"

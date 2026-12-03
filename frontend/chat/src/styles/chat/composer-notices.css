@@ -76,7 +76,9 @@
 /* Roles (contract §4/§5): no role with role-based tools on is calm attention, not an error; the trusted line is
    one quiet row with its badge. */
 .composer-notice--role-empty,
-[data-theme="light"] .composer-notice--role-empty {
+[data-theme="light"] .composer-notice--role-empty,
+.composer-notice--gateway,
+[data-theme="light"] .composer-notice--gateway {
   border-color: color-mix(in srgb, var(--status-attention) 30%, transparent);
   background: var(--status-attention-soft);
 }

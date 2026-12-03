@@ -279,51 +279,6 @@ class WorkerLearningResponse(BaseModel):
     created_at: str | None
 
 
-class WorkerDelegationCreateRequest(BaseModel):
-    to_worker_id: str | None = Field(default=None, max_length=36)
-    source_session_id: str | None = Field(default=None, max_length=36)
-    task_run_id: str | None = Field(default=None, max_length=36)
-    required_domain: str | None = Field(default=None, max_length=50)
-    priority: int = Field(default=5, ge=0, le=10)
-    requested_action: str = Field(default="diagnose", min_length=1, max_length=50)
-    context_summary: str | None = Field(default=None, max_length=4000)
-    context_payload: dict[str, Any] | list[Any] = Field(default_factory=dict)
-
-
-class WorkerDelegationRespondRequest(BaseModel):
-    action: str = Field(min_length=1, max_length=20)
-    response_note: str | None = Field(default=None, max_length=4000)
-
-
-class WorkerDelegationCompleteRequest(BaseModel):
-    status: str = Field(default="completed", min_length=1, max_length=20)
-    completion_summary: str | None = Field(default=None, max_length=4000)
-
-
-class WorkerDelegationResponse(BaseModel):
-    id: str
-    project_id: str
-    from_worker_id: str
-    from_worker_name: str | None
-    to_worker_id: str
-    to_worker_name: str | None
-    source_session_id: str | None
-    delegated_session_id: str | None
-    task_run_id: str | None
-    required_domain: str | None
-    priority: int
-    requested_action: str
-    context_summary: str | None
-    context_payload: dict[str, Any] | list[Any]
-    auto_selected: bool
-    status: str
-    response_note: str | None
-    completion_summary: str | None
-    created_at: str | None
-    responded_at: str | None
-    completed_at: str | None
-
-
 class WorkerPoolConfigUpdateRequest(BaseModel):
     min_workers: int | None = Field(default=None, ge=1, le=100)
     max_workers: int | None = Field(default=None, ge=1, le=200)

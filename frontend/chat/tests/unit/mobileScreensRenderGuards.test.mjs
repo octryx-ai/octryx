@@ -161,6 +161,7 @@ test("the phone tab screen shows the chosen tab, the More links and the tab bar"
   const json = (value) => JSON.stringify(value);
   assert.equal(json(seen.more.links.map((link) => [link.label, link.detail])), json([
     ["Your Macs", "1 of 2 online"], ["Seat", "Your own subscription and what the Workspace allows"],
+    ["Session pool", "Sessions waiting for someone to take them over"],
     ["Operations", "What runs where, and what is stuck"], ["My role", "Roles and tools in Petclinic"],
     ["Forecast", "Weather · plugin"],
   ]));

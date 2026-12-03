@@ -1,4 +1,4 @@
-"""``@octryx ignore [reason]`` (stage D1b): a finding closed on its pull request, and a team rule proposed."""
+"""``@octryx ignore [reason]``: a finding closed on its pull request, and a convention proposed to the Workspace."""
 
 from __future__ import annotations
 
@@ -8,8 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ...models import Project, WorkflowRun
-from ...models.runtime.code_intelligence import CodeRepository
+from ...models import WorkflowRun
 from .comment_events import CommentEvent
 from .starter import CONTEXT_KEY, WORKFLOW_KEY
 
@@ -39,9 +38,17 @@ def without_ignored(findings: list[dict[str, Any]], ignored: list[dict[str, Any]
     return [item for item in findings if not closed(item)]
 
 
-async def ignore_finding(db: AsyncSession, project_id: str, record: CodeRepository, event: CommentEvent,
-                         reason: str, user_id: str, who: str, send: Any) -> str:
-    from .rule_proposals import propose
+async def _proposed(db: AsyncSession, project_id: str, signature_id: str) -> bool:
+    from ...models import CheckProposal
+
+    return (await db.execute(select(CheckProposal.id).where(
+        CheckProposal.workspace_id == project_id, CheckProposal.signature_id == signature_id,
+        CheckProposal.state == "proposed").limit(1))).scalar_one_or_none() is not None
+
+
+async def ignore_finding(db: AsyncSession, project_id: str, event: CommentEvent, reason: str, user_id: str, who: str,
+                         send: Any) -> str:
+    from ..workflow_runs.corrections.sources import review_ignored
 
     run = await last_posted(db, project_id, event.repository, event.pr_id)
     facts = dict(dict(run.context or {}).get(CONTEXT_KEY) or {}) if run is not None else {}
@@ -58,20 +65,20 @@ async def ignore_finding(db: AsyncSession, project_id: str, record: CodeReposito
     open_findings = [item for item in facts.get("open_findings") or [] if item.get("id") != finding.get("id")]
     posted = dict(facts.get("posted") or {})
     blocking = [ident for ident in posted.get("blocking") or [] if ident not in {item["id"] for item in ignored}]
-    project = await db.get(Project, project_id)
-    proposal = propose(project, repository_id=record.id, finding=finding, reason=reason, proposed_by=user_id,
-                       pr_url=str(facts.get("url") or "")) if project is not None else {}
     run.context = {**dict(run.context or {}), CONTEXT_KEY: {
         **facts, "open_findings": open_findings, "ignored": ignored, "posted": {**posted, "blocking": blocking}}}
     flag_modified(run, "context")
+    signature = await review_ignored(db, run, finding, reason, who, user_id)
+    proposed = signature is not None and await _proposed(db, project_id, signature.id)
     await db.commit()
     from .outcomes import count_ignored
 
     count_ignored(event.provider, event.repository, finding)  # F3
     because = f": {reason}" if reason else ""
-    await send({"thread_answers": [{"comment_id": event.thread_root, "resolve": True, "reply": (
-        f"🙈 Ignored by {who}{because}. Proposed to the Workspace admins as a team rule"
-        + (f" (proposal `{proposal['id']}`)." if proposal else "."))}]})
+    proposal = (" Proposed to the Workspace as a convention for agents and reviewers; another person approves it."
+                if proposed else "")
+    await send({"thread_answers": [{"comment_id": event.thread_root, "resolve": True,
+                                    "reply": f"🙈 Ignored by {who}{because}.{proposal}"}]})
     if "blocking" in posted and posted.get("state") == "failure" and not blocking:
         await send({"commit_status": {"state": "success", "target_url": str(facts.get("url") or ""),
                                       "description": f"No blocking findings ({len(ignored)} ignored)"}},

@@ -134,6 +134,7 @@ def _apply(provider: LLMProvider, model: LLMModel, payload: dict[str, Any]) -> N
             values["cleared_up_to"] = normalized_clearance(payload["cleared_up_to"])
         except ValueError as error:
             raise ModelCatalogError(str(error)) from None
+        values["clearance_withdrawn"] = values["cleared_up_to"] is None
     if "approved_data_categories" in payload:
         values["approved_data_categories"] = _categories(payload["approved_data_categories"])
     if "temperature" in payload:

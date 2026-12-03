@@ -63,6 +63,10 @@ async def ingest_connector_webhook_event(
         _increment_health(watcher, "rate_limited_count")
     else:
         await _process_event(db, watcher=watcher, event=event)
+        from ..flows.trigger_watchers import emit_watcher_event
+
+        # The call proved the watcher's secret: its event is a trigger event, committed with the recorded one.
+        await emit_watcher_event(db, watcher, event)
     _record_order_health(watcher, event)
     watcher.health_json = _health(watcher, last_event=event)
     await db.flush()

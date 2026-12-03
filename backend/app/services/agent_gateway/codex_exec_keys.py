@@ -10,6 +10,9 @@ from typing import Any
 
 from ...models import ToolCall
 from .codex_exec_parser import ExecOccurrence
+from .tool_check import shell_command
+
+SHELL_CALL = "shell-command"  # the kind of a matched call that ran a shell command, whatever its tool
 
 EXEC_CALL_KEY = "exec_call"
 _PATCH_MARKERS = ("*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: ")
@@ -59,8 +62,8 @@ def _occurrence_call(occurrence: ExecOccurrence) -> _Call | None:
     else:
         return None
     name, mapped = evidence_names(occurrence.name, tool_input)
-    if name == "Bash":
-        return _Call("Bash", command=_command_key(mapped.get("command")), tool_input=mapped)
+    if (command := shell_command(name, mapped)) is not None:
+        return _Call(SHELL_CALL, command=_command_key(command), tool_input=mapped)
     if name == "Edit" and occurrence.name in (CODEX_PATCH_TOOL, "exec_command", "shell", "shell_command"):
         patch = str(mapped.get("input") or mapped.get("patch") or mapped.get("command") or "")
         paths = _patch_paths(patch)
@@ -74,8 +77,8 @@ def _hook_key(hook: ToolCall) -> tuple[str, str, str] | None:
         return None
     tool = str(recorded.get("tool") or "")
     tool_input = recorded.get("input") if isinstance(recorded.get("input"), Mapping) else {}
-    if tool == "Bash":
-        return "Bash", _command_key(tool_input.get("command")), ""
+    if (command := shell_command(tool, tool_input)) is not None:
+        return SHELL_CALL, _command_key(command), ""
     if tool in _PATCH_TOOLS and tool_input.get("file_path"):
         return "patch", posixpath.normpath(str(tool_input["file_path"])), str(recorded.get("cwd") or "/")
     return tool, _canonical(tool_input), ""
@@ -83,8 +86,8 @@ def _hook_key(hook: ToolCall) -> tuple[str, str, str] | None:
 
 def _slot_matches(call: _Call, key: tuple[str, str, str]) -> bool:
     kind, value, cwd = key
-    if call.tool == "Bash":
-        return kind == "Bash" and bool(call.command) and value == call.command
+    if call.tool == SHELL_CALL:
+        return kind == SHELL_CALL and bool(call.command) and value == call.command
     if call.tool == "patch":
         return kind == "patch" and any(posixpath.normpath(posixpath.join(cwd, path)) == value for path in call.paths)
     return kind == call.tool and value == call.arguments

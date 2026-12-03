@@ -29,7 +29,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const reason = body?.reason ?? (body?.detail && typeof body.detail === "object" ? body.detail.code : undefined);
     const code =
       typeof reason === "string" && CODE.test(reason) ? reason : null;
-    const detail = typeof body?.detail === "string" ? body.detail.slice(0, 500) : null;
+    // The platform's own words: a string detail, or the message of a {code, message} refusal.
+    const message = body?.detail && typeof body.detail === "object" ? (body.detail as { message?: unknown }).message : undefined;
+    const detail = typeof body?.detail === "string" ? body.detail.slice(0, 500)
+      : typeof message === "string" ? message.slice(0, 500) : null;
     throw Object.assign(
       new Error(code ?? `request_failed_${response.status}`),
       { status: response.status, code, detail },

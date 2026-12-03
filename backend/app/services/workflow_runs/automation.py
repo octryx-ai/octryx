@@ -15,12 +15,14 @@ from .records import WorkflowRunError, bind_session, lock_run, lock_run_id, main
 from .states import (
     ACTION_TURN_PAUSE_REASONS,
     ACTIVE_STATUSES,
+    CONTEXT_TRIGGER,
     EVENT_RESUMED,
     KIND_PHASED,
     PAUSE_CONTENT_BLOCKED,
     PAUSE_RUNTIME_FAILED,
     STATUS_PAUSED,
     STATUS_RUNNING,
+    TRIGGER_EVENTS,
 )
 
 logger = logging.getLogger(__name__)
@@ -97,8 +99,7 @@ async def _reuse_run(db: AsyncSession, run: WorkflowRun, *, task: Any, task_run:
         await db.flush()
         raise WorkflowPhasePreparationError(REFUSAL_RUN_ENDED, reason=str(run.status))
     if run.status == STATUS_PAUSED and run.pause_reason in ACTION_TURN_PAUSE_REASONS:
-        # Only the pause this module set for a failed turn is lifted by the next attempt; any other pause waits for
-        # its person (the attempt's phase preparation then refuses, typed).
+        # Only this module's pause for a failed turn lifts with the next attempt; any other waits for its person.
         was = run.pause_reason
         state = {key: value for key, value in dict(run.node_state or {}).items() if key != "pause"}
         run.status, run.pause_reason, run.node_state = STATUS_RUNNING, None, state
@@ -110,6 +111,12 @@ async def _reuse_run(db: AsyncSession, run: WorkflowRun, *, task: Any, task_run:
                  detail=_attempt_detail(task, task_run, alert))
     await db.flush()
     return run
+
+
+def _trigger_of(task_run: Any) -> dict[str, Any]:
+    payload = getattr(task_run, "input_", None)
+    events = (trigger := dict(payload.get("trigger") or {}) if isinstance(payload, dict) else {}).get("events")
+    return {CONTEXT_TRIGGER: "event", TRIGGER_EVENTS: events, "trigger_chain": trigger.get("chain")} if events else {}
 
 
 async def start_action_run(db: AsyncSession, *, task: Any, task_run: Any, session: Session,
@@ -140,7 +147,8 @@ async def start_action_run(db: AsyncSession, *, task: Any, task_run: Any, sessio
     if owner is None:
         raise WorkflowRunError("action_owner_missing", "The Action has no owner to decide its run.", 409)
     context = {**(alert_run_context(alert, now=utc_now()) if alert else {}),
-               "jira_project_key": str(config.get("jira_project_key") or "").strip()[:40] or None}
+               "jira_project_key": str(config.get("jira_project_key") or "").strip()[:40] or None,
+               **_trigger_of(task_run)}
     run = await start_run(db, user=owner, workflow_key=key, project_id=task.project_id,
                           repository=str(config.get("repository") or "").strip()[:500] or None, session=session,
                           context={name: value for name, value in context.items() if value},

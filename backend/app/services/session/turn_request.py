@@ -50,6 +50,8 @@ class PreparedTurn:
     runtime_target_id: str | None
     thinking_level: str
     agent_definition: dict[str, Any] | None
+    # The runner turn this start handed off; None when the execution gate held the turn.
+    device_job_id: str | None = None
 
 
 __all__ = [

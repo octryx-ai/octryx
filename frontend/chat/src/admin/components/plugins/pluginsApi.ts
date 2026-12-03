@@ -60,6 +60,8 @@ export type PluginContribution = {
   dropped?: boolean;
 };
 
+export type PluginTrigger = { type: string; title: string; subject_kind: string; fields: string[] };
+
 export type PluginInstall = {
   id: string;
   plugin: string;
@@ -77,6 +79,11 @@ export type PluginInstall = {
   contributions: PluginContribution[];
   findings: PluginFinding[];
   ui: PluginUi | null;
+  triggers?: PluginTrigger[];
+  event_secret_set?: boolean;
+  // Only for a plugin with MCP servers in a Workspace; the token itself comes once, in the activate answer.
+  mcp_token_set?: boolean;
+  mcp_token?: string;
   installed_by: string;
   // The names of who installed and last changed it (every viewer gets them; null when the user is gone).
   installed_by_name?: string | null;
@@ -149,4 +156,13 @@ export const switchPlugin = (plugin: string, workspaceId: string, on: boolean) =
 export const loadPlugin = (installId: string) => readJson<PluginInstall>(`${BASE}/${id(installId)}`);
 
 export const loadImageReport = () => readJson<ImageReport>(`${BASE}/image`);
+
+export const pluginEventsPath = (installId: string) => `/api/v1/plugin-events/${id(installId)}`;
+
+export const rotateMcpToken = (plugin: string, workspaceId: string) =>
+  post<{ install_id: string; plugin: string; mcp_token: string }>(`/available/${id(plugin)}/mcp-token`, { workspace_id: workspaceId });
+
+/** Issue (or replace) a Workspace install's event secret; the answer is the only time it is shown. */
+export const issueEventSecret = (installId: string) =>
+  readJson<{ install_id: string; event_secret: string }>(`${pluginEventsPath(installId)}/secret`, { method: "POST" });
 

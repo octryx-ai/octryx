@@ -9,6 +9,8 @@ from datetime import UTC
 from pathlib import Path
 from typing import Any
 
+from .shell_tools import shell_command
+
 FOLDER = ("test-reports", "screenshots")
 SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 MAX_SCREENS = 200  # a guard against a runaway folder, not a cut
@@ -30,7 +32,7 @@ def _declared(contract: dict[str, Any] | None) -> str:
 def note_run(session_dir: Path, contract: dict[str, Any] | None, hook_input: dict[str, Any]) -> bool:
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
     command = _declared(contract)
-    if hook_input.get("tool_name") != "Bash" or not command or str(tool_input.get("command") or "").strip() != command:
+    if not command or (shell_command(hook_input.get("tool_name"), tool_input) or "").strip() != command:
         return False
     import json
 

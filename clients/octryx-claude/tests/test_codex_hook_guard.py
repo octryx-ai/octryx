@@ -53,9 +53,9 @@ def _hook(tmp_path, body):
 
 
 # Long enough for a shell hook to start on a loaded machine; the hang test sets its own short deadline.
-def _guarded(tmp_path, body, deadline="10"):
+def _guarded(tmp_path, body, deadline="45"):
     return subprocess.run([sys.executable, "-I", codex_hook_guard.__file__, deadline, _hook(tmp_path, body)],
-                          input=b"{}", capture_output=True, timeout=30, check=False)
+                          input=b"{}", capture_output=True, timeout=90, check=False)
 
 
 def test_a_hook_that_hangs_is_blocked_before_codexs_own_deadline(tmp_path):

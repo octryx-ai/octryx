@@ -69,7 +69,7 @@ class TaskScheduler(SchedulerQueueMixin):
         reusable_session = None
         if not skip_session_reuse:
             reusable_session = await _find_reusable_task_session(db, task)
-        # An alert-started run executes as the webhook's automation identity, not the owner.
+        # An alert-started run executes as the webhook's automation identity, an invoked one as its invoker.
         run_user_id = run_as_user_id or task.owner_id
         if reusable_session is None:
             session = Session(

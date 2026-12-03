@@ -10,8 +10,9 @@ from typing import Any
 
 from .device_sdk_events import input_preview
 from .live_sessions import RELAY_NAME, _profile_dirs
-from .session_lessons import redact
+from .shell_tools import shell_command
 from .state import LocalState
+from .transcript_redact import redact_shapes as redact
 
 MAX_TEXT = 600
 MAX_PROMPT = 300
@@ -49,8 +50,8 @@ SECRET_COMMANDS = re.compile(
 def _quiet(name: str, tool_input: dict[str, Any]) -> bool:
     if name in SILENT_RESULTS:
         return True
-    command = str(tool_input.get("command") or "")
-    return name == "Bash" and bool(PRINTS_FILE.search(command) or SECRET_COMMANDS.search(command))
+    command = shell_command(name, tool_input)
+    return command is not None and bool(PRINTS_FILE.search(command) or SECRET_COMMANDS.search(command))
 
 
 def enabled(state: LocalState) -> bool:
@@ -76,8 +77,8 @@ def transcript_path(state: LocalState, session: dict[str, Any], *, home: Path | 
 
 
 def _clip(text: str, limit: int) -> str:
-    text = " ".join(str(text).split()) if limit <= MAX_LINE else str(text).strip()
-    return redact(text[:limit] + ("…" if len(text) > limit else ""))
+    text = redact(" ".join(str(text).split()) if limit <= MAX_LINE else str(text).strip())
+    return text[:limit] + ("…" if len(text) > limit else "")  # cut after redacting: a cut never splits a secret
 
 
 def _first_line(content: Any) -> str:

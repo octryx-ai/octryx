@@ -14,6 +14,7 @@ from sqlalchemy import select
 from app.main import app
 from app.services.project.private_workspace import ensure_private_workspace
 from tests.data_access.foreign_private_rows import ForeignPrivateRows, Seeded, seed_foreign_private_rows
+from tests.data_access.walker_deadline import StalledError, until_answered
 from tests.devices.device_support import user_named
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.policy_engine_support import bearer
@@ -27,8 +28,9 @@ ID_PARAMS: dict[str, tuple[str, ...]] = {
     "run_id": ("workflow_runs", "agent_chain_runs", "product_runs"),
     "worker_id": ("agent_workers",),
     "job_id": ("device_jobs", "data_import_jobs", "data_export_jobs"),
-    "flow_id": ("flow_definitions",),
+    "flow_id": ("flow_definitions", "tasks"),  # an admin flow definition; a team flow is a scheduler Task
     "task_id": ("tasks",),
+    "invocation_id": ("invocations",),
     "source_id": ("knowledge_evidence_sources", "knowledge_source_connectors"),
     "install_id": ("plugin_installs",),
     "connection_id": ("connector_named_connections", "rest_api_connections", "database_connectors"),
@@ -52,6 +54,7 @@ ID_PARAMS: dict[str, tuple[str, ...]] = {
     "role_id": ("work_roles",),
     "question_id": ("clarification_questions",),
     "proposal_id": ("check_proposals", "knowledge_merge_proposals"),
+    "check_id": ("agent_checks",),
     "approval_id": ("approvals",),
     "config_id": ("call_agent_configs", "work_coding_pipeline_configs"),
     "trace_id": ("turn_traces", "sessions"),
@@ -88,7 +91,6 @@ ID_PARAMS: dict[str, tuple[str, ...]] = {
     "record_id": ("compliance_audit_records",),
     "evidence_package_id": ("evidence_packages",),
     "tool_id": ("database_query_tools",),
-    "delegation_id": ("worker_delegations",),
     "flag_id": (),
 }
 # Path parameters that never name a row of a Workspace-bound model.
@@ -98,9 +100,10 @@ NOT_WORKSPACE_ROWS = frozenset({
     "instruction_id", "entity_type", "entity_id", "node_run_id", "change_plan_id", "revision", "model_id",
     "pack_id", "entity_ref", "commit", "project_key", "slug", "evidence_key", "screen", "kind", "filename",
     "change_unit_id", "device_id", "client_id", "family", "format", "scope", "section", "slot", "state",
+    "team_id", "team_check_id",
 })
-TIMEOUT_SECONDS = 10
-# Server-sent event streams: they answer with a stream that stays open.
+# Server-sent event streams: they answer with a stream that stays open, read for this long.
+STREAM_SECONDS = 10
 STREAM_SUFFIXES = ("/stream", "/events/stream")
 _EXPIRES = re.compile(r"expires=[^;]+")
 # GET routes that store something on every call, whoever asks: the health checks they run, a Workspace's default
@@ -238,14 +241,17 @@ class UnexpectedAnswerError(AssertionError):
 
 
 async def answer(client, path: str, caller: str | None, *masked: str) -> tuple | None:
-    # None: a stream that never ends (STREAMS only). A raised error or another timeout fails the walk.
+    # None: a stream that never ends (STREAMS only). A raised error or a request that hangs fails the walk.
+    request = client.get(path, headers=bearer(caller) if caller else {})
+    stream = path.split("?")[0].endswith(STREAM_SUFFIXES)
     try:
-        response = await asyncio.wait_for(client.get(path, headers=bearer(caller) if caller else {}),
-                                          TIMEOUT_SECONDS)
+        response = await (asyncio.wait_for(request, STREAM_SECONDS) if stream else until_answered(request, path, caller))
+    except StalledError as stalled:
+        raise UnexpectedAnswerError(f"{path} as {caller}: {stalled}") from None
     except TimeoutError:
-        if path.split("?")[0].endswith(STREAM_SUFFIXES):
+        if stream:
             return None
-        raise UnexpectedAnswerError(f"{path} as {caller}: no answer in {TIMEOUT_SECONDS}s") from None
+        raise UnexpectedAnswerError(f"{path} as {caller}: TimeoutError") from None
     except Exception as error:
         raise UnexpectedAnswerError(f"{path} as {caller}: {type(error).__name__}: {error}") from error
     if response.status_code >= 500 and response.status_code != 503:

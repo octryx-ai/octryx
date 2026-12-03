@@ -60,6 +60,14 @@
   font: inherit;
 }
 
+/* A flow's brief reads as written (headings, lists) and wraps at phone width. */
+.workflow-run-banner__markdown {
+  min-width: 0;
+  max-height: 420px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
 /* Phases as steps, Details for provenance, a destructive action looks destructive.
    Design review: the phases read as a connected stepper. */
 .workflow-run-steps {

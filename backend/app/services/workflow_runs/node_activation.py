@@ -109,7 +109,7 @@ async def _activate_phase(db: AsyncSession, run: WorkflowRun, node: PhasedNode) 
     # deploys on the previous one's.
     earlier = dict(dict(run.context or {}).get("device_change") or {})
     run.context = {key: value for key, value in dict(run.context or {}).items()
-                   if key not in ("device_change", "four_eyes")}
+                   if key not in ("device_change", "code_map_delta", "four_eyes")}
     if str(earlier.get("patch") or "").strip():
         # Only for the next pass's contract (``previous_change``): it starts from this change instead of
         # re-reading the repository. Never reviewed, pushed or deployed (that is ``device_change`` alone).

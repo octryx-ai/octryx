@@ -10,9 +10,17 @@ from typing import Protocol
 
 from .builtin import CandidateLimitError, find_builtin
 from .findings import Finding
+from .ner import NerUnfinishedError, find_ner
 from .platform_detectors import find_platform
 from .stored_types import ScanSummary
-from .vocabulary import BUILTIN_DETECTOR_IDS, CONFIDENCE_HIGH, CONFIDENCE_MEDIUM, DetectorInfo, builtin_detector
+from .vocabulary import (
+    BUILTIN_DETECTOR_IDS,
+    CONFIDENCE_HIGH,
+    CONFIDENCE_MEDIUM,
+    NER_DETECTOR_IDS,
+    DetectorInfo,
+    known_detector,
+)
 
 DEFAULT_MAX_CHARS = 2_000_000
 DEFAULT_DEADLINE_MS = 50.0
@@ -50,12 +58,14 @@ class DetectorSet:
     custom: tuple[CustomMatcher, ...] = ()
     # Digest of the published detector definitions (the launcher verifies it); empty for the built-ins only.
     digest: str = ""
+    # The languages a Workspace chose for the named-entity detectors; they run only when ``builtin`` names them.
+    ner_languages: tuple[str, ...] = ()
 
     def ids(self) -> frozenset[str]:
         return self.builtin | {item.id for item in self.custom}
 
     def info(self, detector_id: str) -> DetectorInfo | None:
-        builtin = builtin_detector(detector_id)
+        builtin = known_detector(detector_id)
         if builtin is not None:
             return builtin
         return next((item.info for item in self.custom if item.id == detector_id), None)
@@ -142,6 +152,8 @@ EMPTY_SCAN = ScanReport(scanned=False, complete=True)
 
 def _find(text: str, detectors: DetectorSet) -> list[Finding]:
     found = find_builtin(text, detectors.builtin) + find_platform(text, detectors.builtin)
+    if detectors.builtin & NER_DETECTOR_IDS:
+        found.extend(find_ner(text, detectors.ner_languages, detectors.builtin))
     for matcher in detectors.custom:
         found.extend(matcher.find(text))
     return [item for item in found if item.confidence in (CONFIDENCE_HIGH, CONFIDENCE_MEDIUM)]
@@ -168,7 +180,7 @@ def scan(segments: Sequence[Segment], detectors: DetectorSet | None = None,
             continue
         try:
             found = _find(text, detectors)
-        except CandidateLimitError:
+        except (CandidateLimitError, NerUnfinishedError):
             unfinished, found = True, []
         scanned_chars += len(text)
         results.append(tuple(found))

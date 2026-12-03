@@ -31,6 +31,8 @@ CHECK_REQUIRES = {"definition_of_ready": "definition_of_ready", "review_passed":
 _TEXT_PARAMS = ("text_from", "summary_from", "description_from")
 # What a run may receive only through an accepted typed handoff (``handoff.specification``).
 HANDOFF_INPUT_KINDS = frozenset({"spec"})
+# Inputs whose internal name means nothing to an admin reading the graph check.
+READABLE = {"items_or_team_trends": "a source read or the team trends"}
 
 
 def _text(value: Any) -> str:
@@ -73,8 +75,9 @@ def produces(node: PhasedNode) -> set[str]:
     if node.kind == NODE_CONFIRMATION and _text(node.config.get("subject")) in ("test_contract", "reproduction"):
         return {CONFIRMED_TESTS}
     from .documentation.flow import documentation_produces
+    from .sources.data_flow import flow_produces
 
-    return documentation_produces(node.kind, node.config)
+    return documentation_produces(node.kind, node.config) | flow_produces(node.kind, node.config)
 
 
 def consumes(node: PhasedNode) -> set[str]:
@@ -105,8 +108,9 @@ def consumes(node: PhasedNode) -> set[str]:
                    for check in config.get("checks") or [] if isinstance(check, dict)
                    and check.get("type") == "specification_ready"} - {""}
     from .documentation.flow import documentation_consumes
+    from .sources.data_flow import flow_consumes
 
-    return needed | documentation_consumes(node.kind, config)
+    return needed | documentation_consumes(node.kind, config) | flow_consumes(node.kind, config)
 
 
 def missing_producers(graph: PhasedGraph, node: PhasedNode) -> list[str]:
@@ -164,7 +168,7 @@ def data_flow_errors(graph: PhasedGraph) -> list[dict[str, str]]:
                 errors.append({"code": "confirmation_without_producer", "message": f"Confirmation '{node.id}' shows "
                                "a drafted ticket: a phase before it drafts it (payload_from names it, else the last "
                                "phase)."})
-        missing = missing_producers(graph, node)
+        missing = [READABLE.get(name, name) for name in missing_producers(graph, node)]
         if missing:
             errors.append({"code": "consumer_without_producer", "message": (
                 f"Node '{node.id}' needs {', '.join(missing)}, but no step before it produces "

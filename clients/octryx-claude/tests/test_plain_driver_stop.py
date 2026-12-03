@@ -163,7 +163,7 @@ def test_a_turn_that_only_waits_for_a_wakeup_ends_when_its_background_work_has(t
                     f"stop.parent.mkdir(parents=True, exist_ok=True)\n"
                     f"stop.write_text(json.dumps({{'hook_event_name': 'Stop', "
                     f"'transcript_path': {str(transcript)!r}}}))\n"
-                    f"time.sleep(float(os.environ.get('WAIT', '60')))\n")
+                    f"time.sleep(float(os.environ.get('WAIT', '1200')))\n")
     fake.chmod(0o755)
     prepared.cli_path = str(fake)
     prepared.env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
@@ -174,11 +174,12 @@ def test_a_turn_that_only_waits_for_a_wakeup_ends_when_its_background_work_has(t
 
     async def turn(**env):
         prepared.env.update(env)
-        return await PlainCliDriver().run_turn(prepared, cwd=str(tmp_path), prompt="CHEF-20", resume="cs-7", emit=emit)
+        # A ceiling against a hang only: the fake's 20 minutes are what a driver that missed the Stop would wait.
+        return await asyncio.wait_for(PlainCliDriver().run_turn(prepared, cwd=str(tmp_path), prompt="CHEF-20",
+                                                                resume="cs-7", emit=emit), 120)
 
-    began = time.monotonic()
+    # Ended by the driver on the Stop: a fake that exits on its own prints nothing, which is an error (below).
     result = asyncio.run(turn(NOTIFIED="1"))
-    assert time.monotonic() - began < 15  # not the 60 s the session would have slept
     assert (result["status"], result["claude_session_id"]) == ("success", "cs-7")
     assert result["result_text"] == "CHEF-20 is implemented; both commands green."
     assert events[-1] == {"kind": "text", "text": "CHEF-20 is implemented; both commands green."}

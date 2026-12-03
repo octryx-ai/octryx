@@ -12,6 +12,7 @@ from ..background_worker_state import (
     record_background_worker_failure,
     record_background_worker_success,
 )
+from ..workspace_integrations.invocations.callbacks import process_invocation_callbacks
 from .delivery import process_outbound_webhook_delivery_batch
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,8 @@ class OutboundWebhookWorker:
         try:
             async with self._session_factory() as db:
                 processed = await process_outbound_webhook_delivery_batch(db)
+            async with self._session_factory() as db:
+                processed += await process_invocation_callbacks(db)
             await record_background_worker_success(
                 self._session_factory,
                 worker_name="outbound_webhook_worker",

@@ -65,8 +65,10 @@ async def require_bound_task_runnable(db: Any, task: Any) -> None:
     if binding == TASK_DEFINITION_BINDING:
         return
     if binding == WORKFLOW_RUN_BINDING:
+        from ...services.flows.dispatch_guard import refuse_unauthored_flow
         from .workflow_run_binding import require_workflow_bound_state
 
+        await refuse_unauthored_flow(db, task)  # a flow pauses with its reason when its author may no longer run it
         await require_workflow_bound_state(db, task, has_steps=await has_enabled_steps(db, task.id))
         return
     defect = binding_defect(

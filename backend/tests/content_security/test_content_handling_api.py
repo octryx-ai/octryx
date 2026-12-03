@@ -54,10 +54,11 @@ async def test_a_member_reads_the_shipped_defaults_and_cannot_change_them(client
     assert body["governance_alias"] is None
     assert body["governance_aliases"] == [{"alias": ALIAS, "label": ALIAS}]
     kinds = {item["kind"]: item for item in body["kinds"]}
-    assert set(kinds) == {"secrets", "credential_assignment", "email", "internal_ip", "iban", "phone"}
+    assert set(kinds) == {"secrets", "credential_assignment", "email", "internal_ip", "iban", "phone", "person_name",
+                          "location"}
     assert {kind: item["action"] for kind, item in kinds.items()} == {
         "secrets": "mask", "credential_assignment": "mask", "email": "mask", "internal_ip": "report",
-        "iban": "none", "phone": "none"}
+        "iban": "none", "phone": "none", "person_name": "none", "location": "none"}
     assert all(item["is_default"] and item["action"] == item["default_action"] for item in kinds.values())
     defaults = {kind: {path["surface"]: path["action"] for path in item["default_actions"]} for kind, item in kinds.items()}
     assert defaults["email"] == {"platform": "mask", "gateway": "report"}, "a coding agent gets email recorded"

@@ -15,6 +15,7 @@ from app.models import (
     ConnectorNamedConnection,
     FlowDefinitionVersion,
     Message,
+    Project,
     Session,
     UserRole,
     WorkflowRun,
@@ -30,6 +31,7 @@ from app.services.workflow_runs.handoff.contract import canonical_hash
 from app.services.workflow_runs.handoff.permissions import rights_evaluator
 from app.services.workflow_runs.phase_outputs import HANDOFF_KEY
 from app.services.workflow_runs.records import RUN_METADATA_KEY
+from app.services.workspace_settings.glossary import GLOSSARY_KEY, run_glossary
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.team_handoff_support import action, counts, setup_case
@@ -115,6 +117,20 @@ async def test_ordinary_viewer_can_accept_without_grants_parent_session_or_conte
     assert parent_session.user_id == case.sender.id and parent_session.metadata_["sender_only"] == "SESSION_CANARY"
     assert not (await db.execute(select(Message).where(Message.session_id == session.id))).scalars().all()
     assert "CANARY" not in str(session.metadata_)
+
+
+async def test_an_accepted_child_keeps_the_workspace_glossary_it_started_with(db):
+    case = await prepared(db)
+    project = await db.get(Project, case.row.workspace_id)
+    project.config = {**dict(project.config or {}), GLOSSARY_KEY: {"entries": [
+        {"term": "Customer request", "definition": "A customer ask.", "synonyms": ["Client ask"], "avoid": ["ticket"],
+         "maps_to": None}]}}
+    await db.flush()
+    binding = await service.accept_handoff(db, case.row.id, case.p, action(case.row),
+                                           rights_evaluator=rights_evaluator, allocator=allocate_child)
+    child = await db.get(WorkflowRun, binding["child_run_id"])
+    assert run_glossary(child) == [{"term": "Customer request", "synonyms": ["Client ask"], "avoid": ["ticket"],
+                                    "definition": "A customer ask."}]
 
 
 @pytest.mark.parametrize("cause", ["invalid_graph", "inactive_agent"])

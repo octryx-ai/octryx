@@ -20,8 +20,10 @@ REASON_PLATFORM_RETRY = "platform_retry"
 # The device refusals a run waits out (anything else is a configuration problem the continuation records).
 # folder_busy: another run took the folder while this one only watched its pull request (``folder_lock``).
 REASON_FOLDER_BUSY = "folder_busy"
+# A phase turn the model gateway (LiteLLM) could not serve waits until it answers again (``octryx.gateway_wait``).
+REASON_MODEL_GATEWAY = "model_gateway_down"
 WAITABLE_REASONS = frozenset({"device_offline", "device_paused", "device_busy", REASON_MODEL_RETRY,
-                              REASON_PLATFORM_RETRY, REASON_FOLDER_BUSY})
+                              REASON_PLATFORM_RETRY, REASON_FOLDER_BUSY, REASON_MODEL_GATEWAY})
 _WHY = {
     "device_offline": "is offline",
     "device_paused": "is paused",
@@ -29,6 +31,7 @@ _WHY = {
     REASON_MODEL_RETRY: "got a temporary error from the model service",
     REASON_PLATFORM_RETRY: "could not reach the platform to start the turn",
     REASON_FOLDER_BUSY: "has the run's folder in use by another run",
+    REASON_MODEL_GATEWAY: "could not reach the model gateway (LiteLLM)",
 }
 _WHAT_TO_DO = {
     "device_offline": "Start it (octryx-claude device start) — the run continues by itself once it connects",
@@ -37,6 +40,8 @@ _WHAT_TO_DO = {
     REASON_MODEL_RETRY: "The phase runs once more by itself in about a minute",
     REASON_PLATFORM_RETRY: "The turn is offered once more by itself in about a minute",
     REASON_FOLDER_BUSY: "The run continues by itself once that run ends or only watches its pull request",
+    REASON_MODEL_GATEWAY: "The phase runs once more by itself once the model gateway answers (Admin › Models shows "
+                          "its state); after 30 minutes the run pauses",
 }
 
 
@@ -108,6 +113,21 @@ def _not_yet(retry_after: Any) -> bool:
         return False
 
 
+async def _bounded_gateway_wait(db: AsyncSession, run: WorkflowRun) -> None:
+    from ..octryx.gateway_wait import paused_after_waiting
+    from ..records import lock_run
+
+    run = await lock_run(db, run)
+    if run.status == STATUS_WAITING and run.waiting_kind == WAITING_DEVICE:
+        await paused_after_waiting(db, run)
+
+
+def _gateway_down() -> bool:
+    from ...model_gateway.health import bundled_down
+
+    return bundled_down()
+
+
 async def resume_for_device(db: AsyncSession, device_id: str) -> list[str]:
     from ....models.security.device import DEFAULT_MAX_PARALLEL_JOBS, UserDevice
     from ...devices.hub import device_hub
@@ -127,6 +147,9 @@ async def resume_for_device(db: AsyncSession, device_id: str) -> list[str]:
         waiting = dict(dict(run.node_state or {}).get("waiting") or {})
         if waiting.get("device_id") != device_id or waiting.get("refused"):
             continue  # a refused turn is not fixed by the device coming online: the person changes the runtime
+        if waiting.get("reason") == REASON_MODEL_GATEWAY and _gateway_down():
+            await _bounded_gateway_wait(db, run)
+            continue
         if _not_yet(waiting.get("retry_after")):
             continue
         run = await lock_run(db, run)
@@ -138,5 +161,6 @@ async def resume_for_device(db: AsyncSession, device_id: str) -> list[str]:
     return resumed
 
 
-__all__ = ["REASON_FOLDER_BUSY", "REASON_MODEL_RETRY", "REASON_PLATFORM_RETRY", "WAITABLE_REASONS", "leave_waiting",
-           "resume_for_device", "wait_for_device", "wait_refused", "waiting_question"]
+__all__ = ["REASON_FOLDER_BUSY", "REASON_MODEL_GATEWAY", "REASON_MODEL_RETRY", "REASON_PLATFORM_RETRY",
+           "WAITABLE_REASONS", "leave_waiting", "resume_for_device", "wait_for_device", "wait_refused",
+           "waiting_question"]

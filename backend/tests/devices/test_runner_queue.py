@@ -191,3 +191,39 @@ async def test_a_runner_that_switches_person_closes_the_previous_persons_idle_jo
             await _tick(db, runner)
     offers = [body for kind, body in device_hub._connections[runner.id].sent if kind == "job_offer"]
     assert [body["workspace_id"] for body in offers] == [private.id]
+
+
+@pytest.mark.asyncio
+async def test_a_waiting_turn_stays_queued_while_litellm_is_down(client, db, auth_headers, auth_user, monkeypatch):
+    from app.services.model_gateway import bundled_litellm
+    from app.services.model_gateway.health import state as health_state
+
+    runner, project, holder = await _busy_runner(client, db)
+    assert (await _pool_send(client, auth_headers, project.id)).status_code == 200
+    job = (await db.execute(select(DeviceJob).where(DeviceJob.owner_user_id == auth_user.id))).scalar_one()
+    holder.status = "idle"
+    await db.flush()
+    monkeypatch.setenv(bundled_litellm.URL_ENV, "http://litellm:4000")
+    origin = health_state.origin_of("http://litellm:4000")
+    health_state.record_probe(origin, ok=False, state="gateway_unreachable")
+
+    assert await claim_waiting(db, runner) == []
+    assert (await db.get(DeviceJob, job.id)).status == "waiting_runner"
+    health_state.record_probe(origin, ok=True)
+    assert [taken.id for taken in await claim_waiting(db, runner)] == [job.id]
+
+
+@pytest.mark.asyncio
+async def test_a_waiting_seat_turn_does_not_wait_for_litellm(client, db, auth_headers, auth_user, monkeypatch):
+    from app.services.model_gateway import bundled_litellm
+    from app.services.model_gateway.health import state as health_state
+
+    runner, project, holder = await _busy_runner(client, db)
+    assert (await _pool_send(client, auth_headers, project.id)).status_code == 200
+    job = (await db.execute(select(DeviceJob).where(DeviceJob.owner_user_id == auth_user.id))).scalar_one()
+    job.profile = "seat"  # its calls go to the provider through the seat relay, never LiteLLM
+    holder.status = "idle"
+    await db.flush()
+    monkeypatch.setenv(bundled_litellm.URL_ENV, "http://litellm:4000")
+    health_state.record_probe(health_state.origin_of("http://litellm:4000"), ok=False, state="gateway_unreachable")
+    assert [taken.id for taken in await claim_waiting(db, runner)] == [job.id]

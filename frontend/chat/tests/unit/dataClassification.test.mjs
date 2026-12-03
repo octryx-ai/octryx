@@ -182,7 +182,11 @@ test("refusals in words; the Instance default model with the environment bootstr
     levels: ["open", "team", "vault"], unclassified_count: 4 });
   assert.deepEqual(env.levels.map((level) => level.value), ["open", "team", "vault"], "plain level values, in the server's order");
   assert.equal(env.environmentInEffect, true);
-  assert.equal(defaultSourceText(env), "The instance's preset value is in effect (team). Saving here replaces it.");
+  assert.equal(defaultSourceText(env), "The instance's environment setting is in effect (team). Saving here replaces it.");
+  const preset = readInstanceDefault({ classification: "team", source: "preset", env_value: null, env_in_effect: false,
+    preset_in_effect: true, levels: ["open", "team", "vault"] });
+  assert.equal(defaultSourceText(preset), "The built-in default is in effect (team). Saving here replaces it.",
+    "the preset is never reported as an environment setting");
   assert.equal(defaultSourceText({ ...env, environmentInEffect: false }), "Set here.");
   assert.equal(defaultSourceText({ ...env, environmentInEffect: false, classification: null }), "No Instance default is set: new Workspaces start unclassified.");
   assert.equal(readInstanceDefault({ source: "admin", levels: LEVELS }).unclassifiedWorkspaces, null);

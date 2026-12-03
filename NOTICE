@@ -16,6 +16,9 @@ Third-party code
 Dependencies installed from PyPI or npm keep their own licences, as declared in their package metadata; they are
 not part of this repository.
 
+The fonts in frontend/chat/public/fonts (Inter, by The Inter Project Authors, and IBM Plex Mono, by IBM Corp.) are
+licensed under the SIL Open Font License, Version 1.1; the licence texts are beside them.
+
 Trademarks
 ----------
 

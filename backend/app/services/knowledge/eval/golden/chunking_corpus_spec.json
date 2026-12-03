@@ -1,0 +1,1730 @@
+{
+ "company": "Example Systems",
+ "filler": {
+  "en": [
+   "The owning team reviews this section once a year and after every major change.",
+   "Questions about this topic go to the responsible team through the internal service portal.",
+   "Exceptions need a written approval from the line manager and are recorded in the register.",
+   "Teams outside the head office follow the same rules unless a local regulation says otherwise.",
+   "The previous version of this text stays available in the document archive for reference.",
+   "Where this document and a contract differ, the contract takes precedence.",
+   "Managers make sure that new colleagues read this section during their first weeks.",
+   "The rules apply to permanent staff, temporary staff and external contractors alike.",
+   "Changes are announced in the monthly internal newsletter before they take effect.",
+   "A short summary of this section is part of the yearly compliance training.",
+   "Records that show the rule was followed are kept by the responsible department.",
+   "If a step cannot be completed, the reason is documented and the manager is informed.",
+   "The process was simplified last year after feedback from several departments.",
+   "Tools mentioned here are provided by the central IT department and need no separate licence.",
+   "Each department names a contact person who answers first questions about this topic.",
+   "Audits check a random sample of cases against the rules described here.",
+   "The wording follows the group-wide template for policies and guidelines.",
+   "Translations of this document are provided for information only.",
+   "Feedback on this section is welcome and is collected by the document owner.",
+   "In urgent cases the on-call manager may decide and documents the decision afterwards.",
+   "The figures in this section are reviewed against market data every spring.",
+   "Customers are informed about relevant changes through the usual account channels.",
+   "This section does not replace the detailed work instructions of the departments.",
+   "All amounts are stated in Swiss francs unless another currency is named.",
+   "The intranet page of the responsible team lists the current contact details.",
+   "The service portal shows the status of every request and sends a message when it changes.",
+   "Most requests are handled within two working days; complex cases may take longer.",
+   "Department heads receive a monthly report with the open cases of their teams.",
+   "The process owner meets the department contacts every quarter to discuss improvements.",
+   "Personal data in the records is limited to what the process actually needs.",
+   "Access to the records is granted on a need-to-know basis and reviewed twice a year.",
+   "Paper copies are scanned and then destroyed in the secure bins on every floor.",
+   "Colleagues working remotely use the same tools through the company network connection.",
+   "The central IT department keeps the tools up to date and announces planned maintenance.",
+   "Costs that arise from this process are charged to the cost centre of the requesting team.",
+   "Suppliers involved in the process have signed the group's code of conduct.",
+   "A checklist on the intranet helps teams to complete the steps in the right order.",
+   "Where a step requires a second signature, the deputy may sign when the approver is absent.",
+   "The legal department reviews the wording whenever the underlying law changes.",
+   "Training material for this topic is available in the learning portal in several languages.",
+   "Teams may add stricter local rules, but they may not relax the rules of this document.",
+   "Questions from customers about this topic are answered by the account team.",
+   "The archive keeps signed documents in a format that can still be read in ten years.",
+   "Incidents related to this topic are recorded and analysed in the monthly risk meeting.",
+   "The board receives a yearly summary of the most important figures from this area.",
+   "A pilot with two departments tested the current process before it was rolled out.",
+   "The rules were aligned with those of the sister companies in Germany and Austria.",
+   "When a team changes its tools, it informs the process owner before the change.",
+   "Templates for the most common cases are stored in the shared document library.",
+   "Late or missing steps are followed up by the responsible manager within a week."
+  ],
+  "de": [
+   "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung.",
+   "Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team.",
+   "Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst.",
+   "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+   "Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar.",
+   "Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag.",
+   "Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen.",
+   "Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen.",
+   "Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten.",
+   "Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung.",
+   "Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf.",
+   "Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert.",
+   "Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht.",
+   "Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig.",
+   "Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet.",
+   "Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln.",
+   "Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen.",
+   "Übersetzungen dieses Dokuments dienen nur der Information.",
+   "Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt.",
+   "In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach.",
+   "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen.",
+   "Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos.",
+   "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen.",
+   "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist.",
+   "Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben.",
+   "Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert.",
+   "Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger.",
+   "Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams.",
+   "Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal.",
+   "Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht.",
+   "Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft.",
+   "Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet.",
+   "Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma.",
+   "Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an.",
+   "Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet.",
+   "Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet.",
+   "Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen.",
+   "Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben.",
+   "Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert.",
+   "Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit.",
+   "Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern.",
+   "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team.",
+   "Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist.",
+   "Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert.",
+   "Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich.",
+   "Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet.",
+   "Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt.",
+   "Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person.",
+   "Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek.",
+   "Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach."
+  ]
+ },
+ "documents": [
+  {
+   "topic": "security-policy",
+   "format": "pdf",
+   "title": {
+    "en": "IT Security Policy",
+    "de": "Informatik-Sicherheitsrichtlinie"
+   },
+   "values": {
+    "pw_len": [
+     "12",
+     "14",
+     "16"
+    ],
+    "report_hours": [
+     "2",
+     "4",
+     "8"
+    ],
+    "backup_days": [
+     "30",
+     "35",
+     "90"
+    ],
+    "mfa_days": [
+     "3",
+     "5",
+     "7"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Scope",
+      "de": "Geltungsbereich"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Passwords",
+      "de": "Passwörter"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "Every account is protected by a password with a minimum length of {pw_len} characters, and a password is changed only when it may have been disclosed.",
+        "de": "Jedes Konto ist mit einem Passwort von mindestens {pw_len} Zeichen Länge geschützt, und ein Passwort wird nur geändert, wenn es bekannt geworden sein könnte."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Multi-factor authentication",
+      "de": "Mehrfaktor-Authentisierung"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "p",
+       {
+        "en": "New accounts must register a second factor within {mfa_days} days, otherwise the account is locked.",
+        "de": "Neue Konten müssen innert {mfa_days} Tagen einen zweiten Faktor registrieren, sonst wird das Konto gesperrt."
+       }
+      ],
+      [
+       "filler",
+       4
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Reporting security incidents",
+      "de": "Meldung von Sicherheitsvorfällen"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "list",
+       {
+        "en": [
+         "Disconnect the affected device from the network.",
+         "Do not delete any files or messages.",
+         "Report the incident to the security desk within {report_hours} hours.",
+         "Write down what you observed and when."
+        ],
+        "de": [
+         "Trennen Sie das betroffene Gerät vom Netzwerk.",
+         "Löschen Sie keine Dateien oder Nachrichten.",
+         "Melden Sie den Vorfall innert {report_hours} Stunden dem Security Desk.",
+         "Notieren Sie, was Sie beobachtet haben und wann."
+        ]
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Backups",
+      "de": "Datensicherung"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "p",
+       {
+        "en": "Backups of central systems are kept for {backup_days} days and are tested by a restore every quarter.",
+        "de": "Sicherungen der zentralen Systeme werden {backup_days} Tage aufbewahrt und jedes Quartal mit einer Wiederherstellung getestet."
+       }
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "How long must a password be according to the IT security policy?",
+      "minimum length of {pw_len} characters"
+     ],
+     "de": [
+      "Wie lang muss ein Passwort gemäss der Informatik-Sicherheitsrichtlinie sein?",
+      "mindestens {pw_len} Zeichen"
+     ]
+    },
+    {
+     "en": [
+      "Within how many hours must a security incident be reported?",
+      "within {report_hours} hours"
+     ],
+     "de": [
+      "Innert wie vielen Stunden muss ein Sicherheitsvorfall gemeldet werden?",
+      "innert {report_hours} Stunden dem Security Desk"
+     ]
+    },
+    {
+     "en": [
+      "How long are backups of central systems kept?",
+      "kept for {backup_days} days"
+     ],
+     "de": [
+      "Wie lange werden Sicherungen der zentralen Systeme aufbewahrt?",
+      "{backup_days} Tage aufbewahrt"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "travel-expenses",
+   "format": "docx",
+   "title": {
+    "en": "Travel Expense Guideline",
+    "de": "Spesenreglement Geschäftsreisen"
+   },
+   "values": {
+    "perdiem_geneva": [
+     "78.50",
+     "82.00",
+     "87.50"
+    ],
+    "perdiem_munich": [
+     "64.00",
+     "66.50",
+     "71.00"
+    ],
+    "perdiem_london": [
+     "91.00",
+     "94.50",
+     "99.00"
+    ],
+    "mileage": [
+     "0.65",
+     "0.70",
+     "0.75"
+    ],
+    "hotel_cap": [
+     "180",
+     "210",
+     "240"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Purpose",
+      "de": "Zweck"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Daily allowances",
+      "de": "Tagespauschalen"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "table",
+       {
+        "en": [
+         "City",
+         "Daily allowance",
+         "Breakfast included"
+        ],
+        "de": [
+         "Stadt",
+         "Tagespauschale",
+         "Frühstück inbegriffen"
+        ]
+       },
+       [
+        [
+         "Geneva|Genf",
+         "CHF {perdiem_geneva}",
+         "yes|ja"
+        ],
+        [
+         "Munich|München",
+         "CHF {perdiem_munich}",
+         "no|nein"
+        ],
+        [
+         "London",
+         "CHF {perdiem_london}",
+         "no|nein"
+        ]
+       ]
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Hotels",
+      "de": "Hotels"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "A hotel night is reimbursed up to CHF {hotel_cap}, including taxes; higher rates need an approval before booking.",
+        "de": "Eine Hotelnacht wird bis CHF {hotel_cap} inklusive Taxen vergütet; höhere Preise brauchen vor der Buchung eine Genehmigung."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Private car",
+      "de": "Privatfahrzeug"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "p",
+       {
+        "en": "Business trips with a private car are reimbursed at CHF {mileage} per kilometre.",
+        "de": "Geschäftsfahrten mit dem Privatfahrzeug werden mit CHF {mileage} pro Kilometer vergütet."
+       }
+      ],
+      [
+       "filler",
+       4
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "What is the daily allowance for a business trip to Geneva?",
+      "CHF {perdiem_geneva}"
+     ],
+     "de": [
+      "Wie hoch ist die Tagespauschale für eine Reise nach Genf?",
+      "CHF {perdiem_geneva}"
+     ]
+    },
+    {
+     "en": [
+      "How much is reimbursed per kilometre for a private car?",
+      "CHF {mileage} per kilometre"
+     ],
+     "de": [
+      "Wie viel wird pro Kilometer mit dem Privatfahrzeug vergütet?",
+      "CHF {mileage} pro Kilometer"
+     ]
+    },
+    {
+     "en": [
+      "Up to what amount is a hotel night reimbursed?",
+      "up to CHF {hotel_cap}"
+     ],
+     "de": [
+      "Bis zu welchem Betrag wird eine Hotelnacht vergütet?",
+      "bis CHF {hotel_cap}"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "gateway-datasheet",
+   "format": "pdf2col",
+   "title": {
+    "en": "NG-400 Gateway Datasheet",
+    "de": "Datenblatt Gateway NG-400"
+   },
+   "values": {
+    "throughput": [
+     "8",
+     "10",
+     "12"
+    ],
+    "power": [
+     "45",
+     "55",
+     "65"
+    ],
+    "temp_max": [
+     "45",
+     "50",
+     "55"
+    ],
+    "window": [
+     "Sunday 02:00",
+     "Saturday 23:00",
+     "Tuesday 03:00"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Overview",
+      "de": "Übersicht"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Technical data",
+      "de": "Technische Daten"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "table",
+       {
+        "en": [
+         "Property",
+         "Value"
+        ],
+        "de": [
+         "Eigenschaft",
+         "Wert"
+        ]
+       },
+       [
+        [
+         "Firewall throughput|Firewall-Durchsatz",
+         "{throughput} Gbit/s"
+        ],
+        [
+         "Power consumption|Leistungsaufnahme",
+         "{power} W typical|{power} W typisch"
+        ],
+        [
+         "Operating temperature|Betriebstemperatur",
+         "0 to {temp_max} °C|0 bis {temp_max} °C"
+        ],
+        [
+         "Network ports|Netzwerkanschlüsse",
+         "8 × 1 GbE, 2 × 10 GbE SFP+"
+        ]
+       ]
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Firmware updates",
+      "de": "Firmware-Updates"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "Firmware updates are installed in the maintenance window on {window} local time and take about ten minutes.",
+        "de": "Firmware-Updates werden im Wartungsfenster am {window} Ortszeit installiert und dauern rund zehn Minuten."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Ordering",
+      "de": "Bestellung"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "What firewall throughput does the NG-400 gateway reach?",
+      "{throughput} Gbit/s"
+     ],
+     "de": [
+      "Welchen Firewall-Durchsatz erreicht das Gateway NG-400?",
+      "{throughput} Gbit/s"
+     ]
+    },
+    {
+     "en": [
+      "How much power does the NG-400 gateway use?",
+      "{power} W typical"
+     ],
+     "de": [
+      "Wie viel Leistung nimmt das Gateway NG-400 auf?",
+      "{power} W typisch"
+     ]
+    },
+    {
+     "en": [
+      "When are firmware updates installed on the NG-400?",
+      "maintenance window on {window}"
+     ],
+     "de": [
+      "Wann werden Firmware-Updates auf dem NG-400 installiert?",
+      "Wartungsfenster am {window}"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "onboarding",
+   "format": "docx",
+   "title": {
+    "en": "Onboarding Handbook",
+    "de": "Handbuch für neue Mitarbeitende"
+   },
+   "values": {
+    "room": [
+     "B2.14",
+     "C1.07",
+     "A3.22"
+    ],
+    "probation": [
+     "3",
+     "4",
+     "6"
+    ],
+    "badge_hours": [
+     "08:00 to 10:00",
+     "09:00 to 11:00",
+     "13:00 to 15:00"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Welcome",
+      "de": "Willkommen"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Your first day",
+      "de": "Ihr erster Tag"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "list",
+       {
+        "en": [
+         "Collect your badge at the reception.",
+         "Pick up your laptop in room {room}.",
+         "Meet your mentor for lunch.",
+         "Complete the security training in the learning portal."
+        ],
+        "de": [
+         "Holen Sie Ihren Badge am Empfang ab.",
+         "Holen Sie Ihren Laptop im Raum {room} ab.",
+         "Treffen Sie Ihre Mentorin oder Ihren Mentor zum Mittagessen.",
+         "Absolvieren Sie die Sicherheitsschulung im Lernportal."
+        ]
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Badges",
+      "de": "Badges"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "The badge office is open on working days from {badge_hours}.",
+        "de": "Das Badge-Büro ist an Arbeitstagen von {badge_hours} geöffnet."
+       }
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Probation period",
+      "de": "Probezeit"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "The probation period lasts {probation} months and ends with a feedback meeting.",
+        "de": "Die Probezeit dauert {probation} Monate und endet mit einem Feedbackgespräch."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "Where do new employees pick up their laptop on the first day?",
+      "laptop in room {room}"
+     ],
+     "de": [
+      "Wo holen neue Mitarbeitende am ersten Tag ihren Laptop ab?",
+      "Laptop im Raum {room}"
+     ]
+    },
+    {
+     "en": [
+      "How long is the probation period?",
+      "lasts {probation} months"
+     ],
+     "de": [
+      "Wie lange dauert die Probezeit?",
+      "dauert {probation} Monate"
+     ]
+    },
+    {
+     "en": [
+      "When is the badge office open?",
+      "from {badge_hours}"
+     ],
+     "de": [
+      "Wann ist das Badge-Büro geöffnet?",
+      "von {badge_hours} geöffnet"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "business-review",
+   "format": "pptx",
+   "title": {
+    "en": "Quarterly Business Review Q3",
+    "de": "Quartalsbericht Q3"
+   },
+   "values": {
+    "growth": [
+     "6.2",
+     "7.8",
+     "9.1"
+    ],
+    "churn": [
+     "2.1",
+     "2.4",
+     "3.0"
+    ],
+    "nps": [
+     "41",
+     "47",
+     "52"
+    ],
+    "headcount": [
+     "312",
+     "336",
+     "358"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Agenda",
+      "de": "Agenda"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Results of the quarter",
+         "Customers",
+         "People",
+         "Outlook"
+        ],
+        "de": [
+         "Ergebnis des Quartals",
+         "Kundschaft",
+         "Mitarbeitende",
+         "Ausblick"
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Results of the quarter",
+      "de": "Ergebnis des Quartals"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Revenue grew by {growth} % compared with the same quarter last year.",
+         "Operating costs stayed within budget.",
+         "Two large projects were delivered early."
+        ],
+        "de": [
+         "Der Umsatz wuchs um {growth} % gegenüber dem Vorjahresquartal.",
+         "Die Betriebskosten blieben im Budget.",
+         "Zwei grosse Projekte wurden früher abgeschlossen."
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Customers",
+      "de": "Kundschaft"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Customer churn was {churn} % in the quarter.",
+         "The net promoter score rose to {nps}.",
+         "Support tickets dropped after the new self-service portal."
+        ],
+        "de": [
+         "Die Kundenabwanderung betrug {churn} % im Quartal.",
+         "Der Net Promoter Score stieg auf {nps}.",
+         "Supportanfragen gingen nach dem neuen Self-Service-Portal zurück."
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "People",
+      "de": "Mitarbeitende"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Headcount at the end of the quarter: {headcount} employees.",
+         "Eleven open positions, mostly in engineering.",
+         "Employee survey planned for November."
+        ],
+        "de": [
+         "Personalbestand am Quartalsende: {headcount} Mitarbeitende.",
+         "Elf offene Stellen, vor allem in der Entwicklung.",
+         "Mitarbeiterumfrage im November geplant."
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Outlook",
+      "de": "Ausblick"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Launch of the new console release.",
+         "Entry into two new markets.",
+         "Focus on customer retention."
+        ],
+        "de": [
+         "Einführung des neuen Konsolen-Release.",
+         "Eintritt in zwei neue Märkte.",
+         "Fokus auf Kundenbindung."
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "By how much did revenue grow in Q3?",
+      "Revenue grew by {growth} %"
+     ],
+     "de": [
+      "Um wie viel wuchs der Umsatz im dritten Quartal?",
+      "Umsatz wuchs um {growth} %"
+     ]
+    },
+    {
+     "en": [
+      "What was customer churn in the third quarter?",
+      "churn was {churn} %"
+     ],
+     "de": [
+      "Wie hoch war die Kundenabwanderung im dritten Quartal?",
+      "Kundenabwanderung betrug {churn} %"
+     ]
+    },
+    {
+     "en": [
+      "What was the headcount at the end of Q3?",
+      "{headcount} employees"
+     ],
+     "de": [
+      "Wie hoch war der Personalbestand am Ende von Q3?",
+      "{headcount} Mitarbeitende"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "postmortem",
+   "format": "pdf",
+   "title": {
+    "en": "Postmortem: Payment Service Outage",
+    "de": "Nachbetrachtung: Ausfall des Zahlungsdienstes"
+   },
+   "values": {
+    "minutes": [
+     "47",
+     "63",
+     "88"
+    ],
+    "cause": [
+     "an expired TLS certificate on the database proxy",
+     "a full disk on the message broker",
+     "a configuration change that removed a firewall rule"
+    ],
+    "cause_de": [
+     "ein abgelaufenes TLS-Zertifikat auf dem Datenbank-Proxy",
+     "eine volle Festplatte auf dem Message Broker",
+     "eine Konfigurationsänderung, die eine Firewall-Regel entfernte"
+    ],
+    "action_owner": [
+     "Platform team",
+     "Operations team",
+     "Network team"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Summary",
+      "de": "Zusammenfassung"
+     },
+     "blocks": [
+      [
+       "p",
+       {
+        "en": "Card payments failed for {minutes} minutes during the evening peak.",
+        "de": "Kartenzahlungen schlugen während der Abendspitze während {minutes} Minuten fehl."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Timeline",
+      "de": "Ablauf"
+     },
+     "blocks": [
+      [
+       "table",
+       {
+        "en": [
+         "Time",
+         "Event"
+        ],
+        "de": [
+         "Zeit",
+         "Ereignis"
+        ]
+       },
+       [
+        [
+         "19:02",
+         "First alert from monitoring|Erster Alarm aus dem Monitoring"
+        ],
+        [
+         "19:10",
+         "On-call engineer starts the investigation|Pikett beginnt mit der Analyse"
+        ],
+        [
+         "19:35",
+         "Cause identified|Ursache gefunden"
+        ],
+        [
+         "19:49",
+         "Service restored|Dienst wiederhergestellt"
+        ]
+       ]
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Root cause",
+      "de": "Ursache"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "p",
+       {
+        "en": "The outage was caused by {cause}.",
+        "de": "Der Ausfall wurde durch {cause_de} verursacht."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Actions",
+      "de": "Massnahmen"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Add an alert thirty days before a certificate expires.",
+         "Add a capacity check to the weekly review.",
+         "{action_owner} owns the follow-up and reports in the next review."
+        ],
+        "de": [
+         "Alarm dreissig Tage vor Ablauf eines Zertifikats einrichten.",
+         "Kapazitätsprüfung in die wöchentliche Besprechung aufnehmen.",
+         "{action_owner} verantwortet die Nacharbeit und berichtet in der nächsten Besprechung."
+        ]
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "How long did card payments fail during the payment service outage?",
+      "for {minutes} minutes"
+     ],
+     "de": [
+      "Wie lange schlugen Kartenzahlungen beim Ausfall des Zahlungsdienstes fehl?",
+      "während {minutes} Minuten fehl"
+     ]
+    },
+    {
+     "en": [
+      "What caused the payment service outage?",
+      "caused by {cause}"
+     ],
+     "de": [
+      "Was verursachte den Ausfall des Zahlungsdienstes?",
+      "durch {cause_de} verursacht"
+     ]
+    },
+    {
+     "en": [
+      "Who owns the follow-up actions of the payment outage?",
+      "{action_owner} owns the follow-up"
+     ],
+     "de": [
+      "Wer verantwortet die Nacharbeit zum Ausfall des Zahlungsdienstes?",
+      "{action_owner} verantwortet die Nacharbeit"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "retention",
+   "format": "docx",
+   "title": {
+    "en": "Data Retention Policy",
+    "de": "Richtlinie zur Aufbewahrung von Daten"
+   },
+   "values": {
+    "invoice_years": [
+     "7",
+     "10",
+     "11"
+    ],
+    "cv_months": [
+     "3",
+     "6",
+     "12"
+    ],
+    "log_days": [
+     "90",
+     "180",
+     "365"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Principles",
+      "de": "Grundsätze"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Retention periods",
+      "de": "Aufbewahrungsfristen"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "table",
+       {
+        "en": [
+         "Record type",
+         "Retention",
+         "Owner"
+        ],
+        "de": [
+         "Art der Unterlagen",
+         "Aufbewahrung",
+         "Verantwortlich"
+        ]
+       },
+       [
+        [
+         "Invoices|Rechnungen",
+         "{invoice_years} years|{invoice_years} Jahre",
+         "Finance|Finanzen"
+        ],
+        [
+         "Applications of rejected candidates|Bewerbungen abgelehnter Personen",
+         "{cv_months} months|{cv_months} Monate",
+         "HR|Personal"
+        ],
+        [
+         "Server access logs|Zugriffsprotokolle der Server",
+         "{log_days} days|{log_days} Tage",
+         "IT|Informatik"
+        ]
+       ]
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Deletion",
+      "de": "Löschung"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "How long are invoices kept under the data retention policy?",
+      "{invoice_years} years"
+     ],
+     "de": [
+      "Wie lange werden Rechnungen gemäss Aufbewahrungsrichtlinie aufbewahrt?",
+      "{invoice_years} Jahre"
+     ]
+    },
+    {
+     "en": [
+      "How long are applications of rejected candidates kept?",
+      "{cv_months} months"
+     ],
+     "de": [
+      "Wie lange werden Bewerbungen abgelehnter Personen aufbewahrt?",
+      "{cv_months} Monate"
+     ]
+    },
+    {
+     "en": [
+      "How long are server access logs retained?",
+      "{log_days} days"
+     ],
+     "de": [
+      "Wie lange werden Zugriffsprotokolle der Server aufbewahrt?",
+      "{log_days} Tage"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "release-notes",
+   "format": "pdf2col",
+   "title": {
+    "en": "Example Console 5.2 Release Notes",
+    "de": "Versionshinweise Example Console 5.2"
+   },
+   "values": {
+    "api_version": [
+     "v1",
+     "v2"
+    ],
+    "session_minutes": [
+     "15",
+     "20",
+     "30"
+    ],
+    "browser": [
+     "Firefox 128",
+     "Safari 17",
+     "Edge 120"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "New features",
+      "de": "Neue Funktionen"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Dark mode for all pages.",
+         "Export of reports as CSV.",
+         "Faster search in the device list."
+        ],
+        "de": [
+         "Dunkler Modus für alle Seiten.",
+         "Export von Berichten als CSV.",
+         "Schnellere Suche in der Geräteliste."
+        ]
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Breaking changes",
+      "de": "Inkompatible Änderungen"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "p",
+       {
+        "en": "The REST API {api_version} has been removed; clients must move to the current API before upgrading.",
+        "de": "Die REST-API {api_version} wurde entfernt; Clients müssen vor dem Update auf die aktuelle API wechseln."
+       }
+      ],
+      [
+       "p",
+       {
+        "en": "Idle sessions now end after {session_minutes} minutes.",
+        "de": "Inaktive Sitzungen enden neu nach {session_minutes} Minuten."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Known issues",
+      "de": "Bekannte Probleme"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "p",
+       {
+        "en": "In {browser} the date picker may open behind the dialog; a fix is planned for 5.2.1.",
+        "de": "In {browser} kann sich die Datumsauswahl hinter dem Dialog öffnen; eine Korrektur ist für 5.2.1 geplant."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "Which REST API was removed in Console 5.2?",
+      "REST API {api_version} has been removed"
+     ],
+     "de": [
+      "Welche REST-API wurde in Console 5.2 entfernt?",
+      "REST-API {api_version} wurde entfernt"
+     ]
+    },
+    {
+     "en": [
+      "After how many minutes do idle sessions end in Console 5.2?",
+      "after {session_minutes} minutes"
+     ],
+     "de": [
+      "Nach wie vielen Minuten enden inaktive Sitzungen in Console 5.2?",
+      "nach {session_minutes} Minuten"
+     ]
+    },
+    {
+     "en": [
+      "In which browser does the date picker open behind the dialog?",
+      "In {browser} the date picker"
+     ],
+     "de": [
+      "In welchem Browser öffnet sich die Datumsauswahl hinter dem Dialog?",
+      "In {browser} kann sich die Datumsauswahl"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "support-playbook",
+   "format": "pptx",
+   "title": {
+    "en": "Customer Support Playbook",
+    "de": "Leitfaden Kundensupport"
+   },
+   "values": {
+    "p1_minutes": [
+     "15",
+     "30",
+     "45"
+    ],
+    "p2_hours": [
+     "2",
+     "4",
+     "8"
+    ],
+    "escalation": [
+     "the duty manager",
+     "the head of support",
+     "the service owner"
+    ],
+    "escalation_de": [
+     "die diensthabende Führungsperson",
+     "die Leitung Support",
+     "die verantwortliche Person des Dienstes"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Priorities",
+      "de": "Prioritäten"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "P1: a production system is down for many users.",
+         "P2: a function is impaired, a workaround exists.",
+         "P3: a question or a minor defect."
+        ],
+        "de": [
+         "P1: ein Produktivsystem ist für viele Nutzende ausgefallen.",
+         "P2: eine Funktion ist beeinträchtigt, es gibt eine Umgehung.",
+         "P3: eine Frage oder ein kleiner Fehler."
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Response times",
+      "de": "Reaktionszeiten"
+     },
+     "blocks": [
+      [
+       "table",
+       {
+        "en": [
+         "Priority",
+         "First response"
+        ],
+        "de": [
+         "Priorität",
+         "Erste Antwort"
+        ]
+       },
+       [
+        [
+         "P1",
+         "{p1_minutes} minutes|{p1_minutes} Minuten"
+        ],
+        [
+         "P2",
+         "{p2_hours} hours|{p2_hours} Stunden"
+        ],
+        [
+         "P3",
+         "2 working days|2 Arbeitstage"
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Escalation",
+      "de": "Eskalation"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "A P1 without progress after one hour is escalated to {escalation}.",
+         "Every escalation is noted in the ticket.",
+         "The customer is informed about the escalation."
+        ],
+        "de": [
+         "Ein P1 ohne Fortschritt nach einer Stunde wird an {escalation_de} eskaliert.",
+         "Jede Eskalation wird im Ticket vermerkt.",
+         "Die Kundschaft wird über die Eskalation informiert."
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Closing a ticket",
+      "de": "Ticket abschliessen"
+     },
+     "blocks": [
+      [
+       "list",
+       {
+        "en": [
+         "Confirm the solution with the customer.",
+         "Add the root cause to the ticket.",
+         "Link related knowledge articles."
+        ],
+        "de": [
+         "Lösung mit der Kundschaft bestätigen.",
+         "Ursache im Ticket ergänzen.",
+         "Verwandte Wissensartikel verlinken."
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "What is the first response time for a P1 ticket?",
+      "{p1_minutes} minutes"
+     ],
+     "de": [
+      "Wie schnell muss ein P1-Ticket eine erste Antwort erhalten?",
+      "{p1_minutes} Minuten"
+     ]
+    },
+    {
+     "en": [
+      "What is the first response time for a P2 ticket?",
+      "{p2_hours} hours"
+     ],
+     "de": [
+      "Wie schnell muss ein P2-Ticket eine erste Antwort erhalten?",
+      "{p2_hours} Stunden"
+     ]
+    },
+    {
+     "en": [
+      "To whom is a P1 without progress escalated?",
+      "escalated to {escalation}"
+     ],
+     "de": [
+      "An wen wird ein P1 ohne Fortschritt eskaliert?",
+      "an {escalation_de} eskaliert"
+     ]
+    }
+   ]
+  },
+  {
+   "topic": "facilities",
+   "format": "pdf",
+   "title": {
+    "en": "Office Facilities Guide",
+    "de": "Leitfaden Büroinfrastruktur"
+   },
+   "values": {
+    "open_hours": [
+     "06:30 to 20:00",
+     "07:00 to 21:00",
+     "06:00 to 19:30"
+    ],
+    "booking_hours": [
+     "2",
+     "3",
+     "4"
+    ],
+    "parking_fee": [
+     "8",
+     "10",
+     "12"
+    ]
+   },
+   "sections": [
+    {
+     "heading": {
+      "en": "Building access",
+      "de": "Zutritt zum Gebäude"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "The building is open on working days from {open_hours}; outside these hours the badge also opens the side entrance.",
+        "de": "Das Gebäude ist an Arbeitstagen von {open_hours} geöffnet; ausserhalb dieser Zeiten öffnet der Badge auch den Seiteneingang."
+       }
+      ],
+      [
+       "filler",
+       3
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Meeting rooms",
+      "de": "Sitzungszimmer"
+     },
+     "blocks": [
+      [
+       "filler",
+       2
+      ],
+      [
+       "p",
+       {
+        "en": "A meeting room can be booked for at most {booking_hours} hours in a row through the calendar.",
+        "de": "Ein Sitzungszimmer kann über den Kalender für höchstens {booking_hours} Stunden am Stück gebucht werden."
+       }
+      ],
+      [
+       "filler",
+       4
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Parking",
+      "de": "Parkieren"
+     },
+     "blocks": [
+      [
+       "filler",
+       3
+      ],
+      [
+       "p",
+       {
+        "en": "A parking space in the garage costs CHF {parking_fee} per day and is charged to the cost centre.",
+        "de": "Ein Parkplatz in der Garage kostet CHF {parking_fee} pro Tag und wird der Kostenstelle belastet."
+       }
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    },
+    {
+     "heading": {
+      "en": "Cleaning and waste",
+      "de": "Reinigung und Abfall"
+     },
+     "blocks": [
+      [
+       "filler",
+       4
+      ],
+      [
+       "filler",
+       2
+      ]
+     ]
+    }
+   ],
+   "questions": [
+    {
+     "en": [
+      "When is the office building open on working days?",
+      "from {open_hours}"
+     ],
+     "de": [
+      "Wann ist das Bürogebäude an Arbeitstagen geöffnet?",
+      "von {open_hours} geöffnet"
+     ]
+    },
+    {
+     "en": [
+      "For how long can a meeting room be booked in a row?",
+      "at most {booking_hours} hours"
+     ],
+     "de": [
+      "Wie lange kann ein Sitzungszimmer am Stück gebucht werden?",
+      "höchstens {booking_hours} Stunden"
+     ]
+    },
+    {
+     "en": [
+      "How much does a parking space in the garage cost?",
+      "CHF {parking_fee} per day"
+     ],
+     "de": [
+      "Was kostet ein Parkplatz in der Garage?",
+      "CHF {parking_fee} pro Tag"
+     ]
+    }
+   ]
+  }
+ ]
+}

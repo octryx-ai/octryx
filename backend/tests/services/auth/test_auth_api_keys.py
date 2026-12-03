@@ -41,8 +41,10 @@ async def test_api_key_crud_and_auth_alternative(client, auth_headers, db):
     assert refreshed is not None
     assert refreshed.last_used_at is not None
 
+    assert (await client.get("/api/v1/sessions", headers=api_key_headers)).status_code == 200
     projects_resp = await client.get("/api/v1/projects", headers=api_key_headers)
-    assert projects_resp.status_code == 200
+    assert projects_resp.status_code == 403
+    assert projects_resp.json()["detail"]["required_scope"] == "project:read"
 
     delete_resp = await client.delete(f"/api/v1/api-keys/{created['id']}", headers=auth_headers)
     assert delete_resp.status_code == 200
@@ -157,7 +159,7 @@ async def test_viewer_can_create_self_api_key(client, auth_headers):
 
     create_key = await client.post(
         "/api/v1/api-keys",
-        json={"name": "Self-service key"},
+        json={"name": "Self-service key", "scopes": ["sessions:read"]},
         headers=user_headers,
     )
 
@@ -209,3 +211,10 @@ async def test_invalid_api_key_returns_unauthorized(client):
     payload = resp.json()
     assert payload["error"] == "Invalid API key"
     assert payload["status_code"] == 401
+
+
+@pytest.mark.asyncio
+async def test_a_new_key_names_at_least_one_scope(client, auth_headers):
+    response = await client.post("/api/v1/api-keys", json={"name": "No scope"}, headers=auth_headers)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "scopes_required"

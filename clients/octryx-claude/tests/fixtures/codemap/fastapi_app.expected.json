@@ -1,0 +1,1945 @@
+{
+ "calls": [
+  {
+   "callee": "app/services/items.py#reset",
+   "caller": "app/routers/admin.py#clear_cache",
+   "line": 13,
+   "resolution": "resolved",
+   "text": "app.services.items.reset"
+  },
+  {
+   "callee": "app/services/items.py#create_item",
+   "caller": "app/routers/items.py#add_item",
+   "line": 17,
+   "resolution": "resolved",
+   "text": "create_item"
+  },
+  {
+   "callee": "app/services/items.py#get_item",
+   "caller": "app/routers/items.py#read_item",
+   "line": 12,
+   "resolution": "resolved",
+   "text": "item_service.get_item"
+  },
+  {
+   "callee": "app/security.py#require_user",
+   "caller": "app/security.py#require_admin",
+   "line": 11,
+   "resolution": "resolved",
+   "text": "require_user"
+  },
+  {
+   "callee": "app/services/items.py#ItemStore._validate",
+   "caller": "app/services/items.py#AuditedStore.save",
+   "line": 46,
+   "resolution": "resolved",
+   "text": "self._validate"
+  },
+  {
+   "callee": "app/services/items.py#create_item",
+   "caller": "app/services/items.py#AuditedStore.save",
+   "line": 47,
+   "resolution": "resolved",
+   "text": "create_item"
+  },
+  {
+   "callee": "app/services/items.py#ItemStore._validate",
+   "caller": "app/services/items.py#ItemStore.save",
+   "line": 35,
+   "resolution": "resolved",
+   "text": "self._validate"
+  },
+  {
+   "callee": "app/text.py#normalize_name",
+   "caller": "app/services/items.py#create_item",
+   "line": 11,
+   "resolution": "name_only",
+   "text": "normalize_name"
+  },
+  {
+   "callee": null,
+   "caller": "app/services/items.py#create_item",
+   "candidates": [
+    "app/legacy_text.py#slugify",
+    "app/text.py#slugify"
+   ],
+   "line": 11,
+   "resolution": "ambiguous",
+   "text": "slugify"
+  },
+  {
+   "callee": "app/text.py#normalize_name",
+   "caller": "app/text.py#slugify",
+   "line": 6,
+   "resolution": "resolved",
+   "text": "normalize_name"
+  },
+  {
+   "callee": "app/services/items.py#ItemStore",
+   "caller": "tests/conftest.py#store",
+   "line": 7,
+   "resolution": "resolved",
+   "text": "ItemStore"
+  },
+  {
+   "callee": "app/routers/admin.py#clear_cache",
+   "caller": "tests/test_admin.py#AdminTest.test_clear_cache",
+   "line": 8,
+   "resolution": "resolved",
+   "text": "clear_cache"
+  },
+  {
+   "callee": "app/services/items.py#reset",
+   "caller": "tests/test_items.py#TestReset.test_reset",
+   "line": 20,
+   "resolution": "resolved",
+   "text": "items.reset"
+  },
+  {
+   "callee": "app/services/items.py#get_item",
+   "caller": "tests/test_items.py#TestReset.test_reset",
+   "line": 21,
+   "resolution": "resolved",
+   "text": "items.get_item"
+  },
+  {
+   "callee": "app/services/items.py#create_item",
+   "caller": "tests/test_items.py#_make",
+   "line": 6,
+   "resolution": "resolved",
+   "text": "create_item"
+  },
+  {
+   "callee": "tests/test_items.py#_make",
+   "caller": "tests/test_items.py#test_create_and_read",
+   "line": 10,
+   "resolution": "resolved",
+   "text": "_make"
+  },
+  {
+   "callee": "app/services/items.py#get_item",
+   "caller": "tests/test_items.py#test_create_and_read",
+   "line": 11,
+   "resolution": "resolved",
+   "text": "get_item"
+  }
+ ],
+ "cut": false,
+ "facts": {
+  "python@2": {
+   "app/main.py": {
+    "fastapi": {
+     "includes": [
+      {
+       "guards": [
+        {
+         "chain": "require_user",
+         "kind": "depends",
+         "text": "Depends(require_user)",
+         "via": "include"
+        }
+       ],
+       "line": 7,
+       "prefix": "/api",
+       "prefix_text": null,
+       "receiver": "app",
+       "receiver_text": "app",
+       "router": "api_router",
+       "router_text": "api_router",
+       "scope": ""
+      }
+     ],
+     "instances": [
+      {
+       "guards": [
+        {
+         "chain": "audit_request",
+         "kind": "depends",
+         "text": "Depends(audit_request)",
+         "via": "app"
+        }
+       ],
+       "kind": "app",
+       "line": 6,
+       "prefix": "",
+       "prefix_text": null,
+       "var": "app"
+      }
+     ],
+     "routes": [
+      {
+       "guards": [],
+       "handler": "app/main.py#health",
+       "line": 11,
+       "methods": [
+        "GET"
+       ],
+       "path": "/health",
+       "path_text": null,
+       "receiver": "app"
+      }
+     ]
+    },
+    "names": [
+     "app"
+    ]
+   },
+   "app/routers/__init__.py": {
+    "names": [
+     "__all__"
+    ]
+   },
+   "app/routers/admin.py": {
+    "calls": [
+     {
+      "caller": "clear_cache",
+      "line": 13,
+      "text": "app.services.items.reset"
+     }
+    ],
+    "fastapi": {
+     "instances": [
+      {
+       "guards": [],
+       "kind": "router",
+       "line": 8,
+       "prefix": "/admin",
+       "prefix_text": null,
+       "var": "router"
+      }
+     ],
+     "routes": [
+      {
+       "guards": [
+        {
+         "chain": "vendor_guard",
+         "kind": "depends",
+         "text": "Depends(vendor_guard)",
+         "via": "parameter"
+        }
+       ],
+       "handler": "app/routers/admin.py#audit",
+       "line": 17,
+       "methods": [
+        "GET"
+       ],
+       "path": "/audit",
+       "path_text": null,
+       "receiver": "router"
+      },
+      {
+       "guards": [
+        {
+         "chain": null,
+         "kind": "depends",
+         "text": "Depends(make_guard('ops'))",
+         "via": "decorator"
+        }
+       ],
+       "handler": "app/routers/admin.py#clear_cache",
+       "line": 12,
+       "methods": [
+        "DELETE"
+       ],
+       "path": "/cache",
+       "path_text": null,
+       "receiver": "router"
+      }
+     ]
+    },
+    "names": [
+     "router"
+    ]
+   },
+   "app/routers/api.py": {
+    "fastapi": {
+     "includes": [
+      {
+       "guards": [],
+       "line": 7,
+       "prefix": "",
+       "prefix_text": null,
+       "receiver": "api_router",
+       "receiver_text": "api_router",
+       "router": "items.router",
+       "router_text": "items.router",
+       "scope": ""
+      },
+      {
+       "guards": [],
+       "line": 8,
+       "prefix": "/ops",
+       "prefix_text": null,
+       "receiver": "api_router",
+       "receiver_text": "api_router",
+       "router": "admin_router",
+       "router_text": "admin_router",
+       "scope": ""
+      }
+     ],
+     "instances": [
+      {
+       "guards": [],
+       "kind": "router",
+       "line": 6,
+       "prefix": "/v1",
+       "prefix_text": null,
+       "var": "api_router"
+      }
+     ]
+    },
+    "names": [
+     "api_router"
+    ]
+   },
+   "app/routers/items.py": {
+    "calls": [
+     {
+      "caller": "add_item",
+      "line": 17,
+      "text": "create_item"
+     },
+     {
+      "caller": "read_item",
+      "line": 12,
+      "text": "item_service.get_item"
+     }
+    ],
+    "fastapi": {
+     "instances": [
+      {
+       "guards": [
+        {
+         "chain": "require_user",
+         "kind": "depends",
+         "text": "Depends(require_user)",
+         "via": "router"
+        }
+       ],
+       "kind": "router",
+       "line": 7,
+       "prefix": "/items",
+       "prefix_text": null,
+       "var": "router"
+      }
+     ],
+     "routes": [
+      {
+       "guards": [
+        {
+         "chain": "require_admin",
+         "kind": "depends",
+         "text": "Depends(require_admin)",
+         "via": "decorator"
+        }
+       ],
+       "handler": "app/routers/items.py#add_item",
+       "line": 16,
+       "methods": [
+        "POST"
+       ],
+       "path": "/",
+       "path_text": null,
+       "receiver": "router"
+      },
+      {
+       "guards": [
+        {
+         "chain": "scoped_token",
+         "kind": "security",
+         "text": "Security(scoped_token, scopes=['items:read'])",
+         "via": "parameter"
+        }
+       ],
+       "handler": "app/routers/items.py#read_item",
+       "line": 11,
+       "methods": [
+        "GET"
+       ],
+       "path": "/{item_id}",
+       "path_text": null,
+       "receiver": "router"
+      }
+     ]
+    },
+    "names": [
+     "router"
+    ]
+   },
+   "app/routers/orphan.py": {
+    "fastapi": {
+     "instances": [
+      {
+       "guards": [],
+       "kind": "router",
+       "line": 3,
+       "prefix": "/orphan",
+       "prefix_text": null,
+       "var": "router"
+      }
+     ],
+     "routes": [
+      {
+       "guards": [],
+       "handler": "app/routers/orphan.py#ping",
+       "line": 7,
+       "methods": [
+        "GET"
+       ],
+       "path": "/ping",
+       "path_text": null,
+       "receiver": "router"
+      }
+     ]
+    },
+    "names": [
+     "router"
+    ]
+   },
+   "app/security.py": {
+    "calls": [
+     {
+      "caller": "require_admin",
+      "line": 11,
+      "text": "require_user"
+     },
+     {
+      "caller": "require_user",
+      "line": 6,
+      "text": "HTTPException"
+     }
+    ]
+   },
+   "app/services/items.py": {
+    "calls": [
+     {
+      "caller": "AuditedStore.save",
+      "line": 46,
+      "text": "self._validate"
+     },
+     {
+      "caller": "AuditedStore.save",
+      "line": 47,
+      "text": "create_item"
+     },
+     {
+      "caller": "ItemStore.save",
+      "line": 35,
+      "text": "self._validate"
+     },
+     {
+      "caller": "create_item",
+      "line": 11,
+      "text": "normalize_name"
+     },
+     {
+      "caller": "create_item",
+      "line": 11,
+      "text": "slugify"
+     },
+     {
+      "caller": "remote_name",
+      "line": 27,
+      "text": "fallback_name"
+     },
+     {
+      "caller": "remote_name",
+      "line": 27,
+      "text": "requests.get"
+     }
+    ],
+    "names": [
+     "ITEMS"
+    ]
+   },
+   "app/text.py": {
+    "calls": [
+     {
+      "caller": "slugify",
+      "line": 6,
+      "text": "normalize_name"
+     }
+    ]
+   },
+   "tests/conftest.py": {
+    "calls": [
+     {
+      "caller": "store",
+      "line": 7,
+      "text": "ItemStore"
+     }
+    ]
+   },
+   "tests/test_admin.py": {
+    "calls": [
+     {
+      "caller": "AdminTest.test_clear_cache",
+      "line": 8,
+      "text": "clear_cache"
+     },
+     {
+      "caller": "AdminTest.test_clear_cache",
+      "line": 8,
+      "text": "self.assertEqual"
+     }
+    ],
+    "tests": [
+     {
+      "framework": "unittest",
+      "name": "AdminTest::test_clear_cache",
+      "params": [],
+      "symbol": "AdminTest.test_clear_cache"
+     }
+    ]
+   },
+   "tests/test_items.py": {
+    "calls": [
+     {
+      "caller": "TestReset.test_reset",
+      "line": 20,
+      "text": "items.reset"
+     },
+     {
+      "caller": "TestReset.test_reset",
+      "line": 21,
+      "text": "items.get_item"
+     },
+     {
+      "caller": "_make",
+      "line": 6,
+      "text": "create_item"
+     },
+     {
+      "caller": "test_create_and_read",
+      "line": 10,
+      "text": "_make"
+     },
+     {
+      "caller": "test_create_and_read",
+      "line": 11,
+      "text": "get_item"
+     }
+    ],
+    "tests": [
+     {
+      "framework": "pytest",
+      "name": "TestReset::test_reset",
+      "params": [],
+      "symbol": "TestReset.test_reset"
+     },
+     {
+      "framework": "pytest",
+      "name": "test_create_and_read",
+      "params": [],
+      "symbol": "test_create_and_read"
+     },
+     {
+      "framework": "pytest",
+      "name": "test_store_saves",
+      "params": [
+       "store"
+      ],
+      "symbol": "test_store_saves"
+     }
+    ]
+   }
+  }
+ },
+ "files": [
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/__init__.py",
+   "role": "src",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/legacy_text.py",
+   "role": "src",
+   "sha256": "c534950a136e40371203c3fd800474bd4bd49d7f79d529f1fe5e995d5fc9117a",
+   "size": 55
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/main.py",
+   "role": "src",
+   "sha256": "b243243e4f5d96f94eeb128c77a35ff9e1974d2259ceaaccbb10f279e82f27ac",
+   "size": 336
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/routers/__init__.py",
+   "role": "src",
+   "sha256": "0e9584414f38c88693c2b5ee3ae53d0b4ca04c33e324c970b4659e5776c074ff",
+   "size": 54
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/routers/admin.py",
+   "role": "src",
+   "sha256": "0e0af114e909bbcfe8dd2a63bef52f6a862e5ee1cba94f0e3cfe1d513dbc8915",
+   "size": 402
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/routers/api.py",
+   "role": "src",
+   "sha256": "6f73098c777e99ff88c96c0ef4bc975d41be82b8748ea711445cfa2f347454f0",
+   "size": 226
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/routers/items.py",
+   "role": "src",
+   "sha256": "230594989d5ed77d847062dcb0c4cfdad55ba6c09b7882eefb50b7a1f0284a02",
+   "size": 571
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/routers/orphan.py",
+   "role": "src",
+   "sha256": "4c0b6f5422751e941670741c67a757b6aa1965fc7734acfb315043ffad29ec71",
+   "size": 128
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/security.py",
+   "role": "src",
+   "sha256": "08d5a07174c4eefbe9e75c5733a0ccc30cf7261a4f5fac80163ee9c7e6c8365b",
+   "size": 433
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/services/__init__.py",
+   "role": "src",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/services/items.py",
+   "role": "src",
+   "sha256": "d065413f591d711537274e91f666a80d9118ad2fb3bf7ca6271d53fb32bad229",
+   "size": 1077
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "app/text.py",
+   "role": "src",
+   "sha256": "708514fb96365b6c756140dd7d24c567b466da1e46a59774f60516dbf3f2f013",
+   "size": 163
+  },
+  {
+   "language": "toml",
+   "path": "pyproject.toml",
+   "role": "config",
+   "sha256": "4543b61de0c1431c5a2952b841ac795daaa1e88ab1f58a6a88fcd4fb2d7271ae",
+   "size": 49
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "tests/conftest.py",
+   "role": "test",
+   "sha256": "eaa2e275109df4b54702e1b4148f3f2d60106259c084902d716499a6c4146ba6",
+   "size": 122
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "tests/test_admin.py",
+   "role": "test",
+   "sha256": "768c479ea2fd31b961eec5910df0678003c3b678cc1010af89c323e60b8f3728",
+   "size": 180
+  },
+  {
+   "adapter": "python",
+   "language": "python",
+   "parse": "ok",
+   "path": "tests/test_items.py",
+   "role": "test",
+   "sha256": "6bbb17b469ee78e36c722c50eead845241023cfd9d1f2b50532b0813e3403af7",
+   "size": 455
+  }
+ ],
+ "fingerprint": "8a2e2ce45848807bae2038e4b1051d7e",
+ "imports": [
+  {
+   "alias": null,
+   "file": "app/main.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "Depends",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import Depends"
+  },
+  {
+   "alias": null,
+   "file": "app/main.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "FastAPI",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import FastAPI"
+  },
+  {
+   "alias": null,
+   "file": "app/main.py",
+   "level": 0,
+   "line": 3,
+   "module": "app.routers",
+   "name": "api_router",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/routers/api.py",
+   "text": "from app.routers import api_router"
+  },
+  {
+   "alias": null,
+   "file": "app/main.py",
+   "level": 0,
+   "line": 4,
+   "module": "app.security",
+   "name": "audit_request",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/security.py#audit_request",
+   "target": "app/security.py",
+   "text": "from app.security import audit_request"
+  },
+  {
+   "alias": null,
+   "file": "app/main.py",
+   "level": 0,
+   "line": 4,
+   "module": "app.security",
+   "name": "require_user",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/security.py#require_user",
+   "target": "app/security.py",
+   "text": "from app.security import require_user"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/__init__.py",
+   "level": 1,
+   "line": 1,
+   "module": "api",
+   "name": "api_router",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/routers/api.py",
+   "text": "from .api import api_router"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/admin.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "APIRouter",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import APIRouter"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/admin.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "Depends",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import Depends"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/admin.py",
+   "level": 0,
+   "line": 2,
+   "module": "vendor_auth",
+   "name": "vendor_guard",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from vendor_auth import vendor_guard"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/admin.py",
+   "level": 0,
+   "line": 4,
+   "module": "app.services.items",
+   "name": null,
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/services/items.py",
+   "text": "import app.services.items"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/admin.py",
+   "level": 2,
+   "line": 6,
+   "module": "security",
+   "name": "make_guard",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/security.py#make_guard",
+   "target": "app/security.py",
+   "text": "from ..security import make_guard"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/api.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "APIRouter",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import APIRouter"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/api.py",
+   "level": 1,
+   "line": 3,
+   "module": "",
+   "name": "items",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/routers/items.py",
+   "text": "from . import items"
+  },
+  {
+   "alias": "admin_router",
+   "file": "app/routers/api.py",
+   "level": 1,
+   "line": 4,
+   "module": "admin",
+   "name": "router",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/routers/admin.py",
+   "text": "from .admin import router as admin_router"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "APIRouter",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import APIRouter"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "Depends",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import Depends"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "Security",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import Security"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 2,
+   "line": 3,
+   "module": "security",
+   "name": "require_admin",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/security.py#require_admin",
+   "target": "app/security.py",
+   "text": "from ..security import require_admin"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 2,
+   "line": 3,
+   "module": "security",
+   "name": "require_user",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/security.py#require_user",
+   "target": "app/security.py",
+   "text": "from ..security import require_user"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 2,
+   "line": 3,
+   "module": "security",
+   "name": "scoped_token",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/security.py#scoped_token",
+   "target": "app/security.py",
+   "text": "from ..security import scoped_token"
+  },
+  {
+   "alias": "item_service",
+   "file": "app/routers/items.py",
+   "level": 2,
+   "line": 4,
+   "module": "services",
+   "name": "items",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/services/items.py",
+   "text": "from ..services import items as item_service"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/items.py",
+   "level": 2,
+   "line": 5,
+   "module": "services.items",
+   "name": "create_item",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/services/items.py#create_item",
+   "target": "app/services/items.py",
+   "text": "from ..services.items import create_item"
+  },
+  {
+   "alias": null,
+   "file": "app/routers/orphan.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "APIRouter",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import APIRouter"
+  },
+  {
+   "alias": null,
+   "file": "app/security.py",
+   "level": 0,
+   "line": 1,
+   "module": "fastapi",
+   "name": "HTTPException",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from fastapi import HTTPException"
+  },
+  {
+   "alias": null,
+   "file": "app/services/items.py",
+   "level": 0,
+   "line": 1,
+   "module": "requests",
+   "name": null,
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "import requests"
+  },
+  {
+   "alias": null,
+   "file": "app/services/items.py",
+   "level": 0,
+   "line": 3,
+   "module": "app.legacy_text",
+   "name": "*",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/legacy_text.py",
+   "text": "from app.legacy_text import *"
+  },
+  {
+   "alias": null,
+   "file": "app/services/items.py",
+   "level": 0,
+   "line": 4,
+   "module": "app.missing",
+   "name": "fallback_name",
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "from app.missing import fallback_name"
+  },
+  {
+   "alias": null,
+   "file": "app/services/items.py",
+   "level": 0,
+   "line": 5,
+   "module": "app.text",
+   "name": "*",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/text.py",
+   "text": "from app.text import *"
+  },
+  {
+   "alias": null,
+   "file": "tests/conftest.py",
+   "level": 0,
+   "line": 1,
+   "module": "pytest",
+   "name": null,
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "import pytest"
+  },
+  {
+   "alias": null,
+   "file": "tests/conftest.py",
+   "level": 0,
+   "line": 2,
+   "module": "app.services.items",
+   "name": "ItemStore",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/services/items.py#ItemStore",
+   "target": "app/services/items.py",
+   "text": "from app.services.items import ItemStore"
+  },
+  {
+   "alias": null,
+   "file": "tests/test_admin.py",
+   "level": 0,
+   "line": 1,
+   "module": "unittest",
+   "name": null,
+   "reason": "not_in_repo",
+   "resolution": "unresolved",
+   "scope": "",
+   "symbol": null,
+   "target": null,
+   "text": "import unittest"
+  },
+  {
+   "alias": null,
+   "file": "tests/test_admin.py",
+   "level": 0,
+   "line": 3,
+   "module": "app.routers.admin",
+   "name": "clear_cache",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/routers/admin.py#clear_cache",
+   "target": "app/routers/admin.py",
+   "text": "from app.routers.admin import clear_cache"
+  },
+  {
+   "alias": null,
+   "file": "tests/test_items.py",
+   "level": 0,
+   "line": 1,
+   "module": "app.services",
+   "name": "items",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": null,
+   "target": "app/services/items.py",
+   "text": "from app.services import items"
+  },
+  {
+   "alias": null,
+   "file": "tests/test_items.py",
+   "level": 0,
+   "line": 2,
+   "module": "app.services.items",
+   "name": "create_item",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/services/items.py#create_item",
+   "target": "app/services/items.py",
+   "text": "from app.services.items import create_item"
+  },
+  {
+   "alias": null,
+   "file": "tests/test_items.py",
+   "level": 0,
+   "line": 2,
+   "module": "app.services.items",
+   "name": "get_item",
+   "resolution": "resolved",
+   "scope": "",
+   "symbol": "app/services/items.py#get_item",
+   "target": "app/services/items.py",
+   "text": "from app.services.items import get_item"
+  }
+ ],
+ "listing": "folder",
+ "router_includes": [
+  {
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "include"
+    }
+   ],
+   "file": "app/main.py",
+   "line": 7,
+   "parent": "app/main.py#app",
+   "parent_text": "app",
+   "prefix": "/api",
+   "prefix_text": null,
+   "router": "app/routers/api.py#api_router",
+   "router_text": "api_router"
+  },
+  {
+   "auth": [],
+   "file": "app/routers/api.py",
+   "line": 7,
+   "parent": "app/routers/api.py#api_router",
+   "parent_text": "api_router",
+   "prefix": "",
+   "prefix_text": null,
+   "router": "app/routers/items.py#router",
+   "router_text": "items.router"
+  },
+  {
+   "auth": [],
+   "file": "app/routers/api.py",
+   "line": 8,
+   "parent": "app/routers/api.py#api_router",
+   "parent_text": "api_router",
+   "prefix": "/ops",
+   "prefix_text": null,
+   "router": "app/routers/admin.py#router",
+   "router_text": "admin_router"
+  }
+ ],
+ "routers": [
+  {
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#audit_request",
+     "via": "app"
+    }
+   ],
+   "file": "app/main.py",
+   "id": "app/main.py#app",
+   "kind": "app",
+   "line": 6,
+   "prefix": "",
+   "prefix_text": null,
+   "var": "app"
+  },
+  {
+   "auth": [],
+   "file": "app/routers/admin.py",
+   "id": "app/routers/admin.py#router",
+   "kind": "router",
+   "line": 8,
+   "prefix": "/admin",
+   "prefix_text": null,
+   "var": "router"
+  },
+  {
+   "auth": [],
+   "file": "app/routers/api.py",
+   "id": "app/routers/api.py#api_router",
+   "kind": "router",
+   "line": 6,
+   "prefix": "/v1",
+   "prefix_text": null,
+   "var": "api_router"
+  },
+  {
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "router"
+    }
+   ],
+   "file": "app/routers/items.py",
+   "id": "app/routers/items.py#router",
+   "kind": "router",
+   "line": 7,
+   "prefix": "/items",
+   "prefix_text": null,
+   "var": "router"
+  },
+  {
+   "auth": [],
+   "file": "app/routers/orphan.py",
+   "id": "app/routers/orphan.py#router",
+   "kind": "router",
+   "line": 3,
+   "prefix": "/orphan",
+   "prefix_text": null,
+   "var": "router"
+  }
+ ],
+ "routes": [
+  {
+   "app": "app/main.py#app",
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#audit_request",
+     "via": "app"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_admin",
+     "via": "decorator"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "include"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "router"
+    }
+   ],
+   "file": "app/routers/items.py",
+   "handler": "app/routers/items.py#add_item",
+   "line": 16,
+   "method": "POST",
+   "mount": "app/main.py#app > app/routers/api.py#api_router > app/routers/items.py#router",
+   "mounted": true,
+   "path": "/api/v1/items/",
+   "path_known": true,
+   "router": "app/routers/items.py#router",
+   "router_text": "router"
+  },
+  {
+   "app": "app/main.py#app",
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#audit_request",
+     "via": "app"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "include"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "router"
+    },
+    {
+     "kind": "security",
+     "symbol": "app/security.py#scoped_token",
+     "via": "parameter"
+    }
+   ],
+   "file": "app/routers/items.py",
+   "handler": "app/routers/items.py#read_item",
+   "line": 11,
+   "method": "GET",
+   "mount": "app/main.py#app > app/routers/api.py#api_router > app/routers/items.py#router",
+   "mounted": true,
+   "path": "/api/v1/items/{item_id}",
+   "path_known": true,
+   "router": "app/routers/items.py#router",
+   "router_text": "router"
+  },
+  {
+   "app": "app/main.py#app",
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#audit_request",
+     "via": "app"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "include"
+    },
+    {
+     "kind": "depends",
+     "unknown": "Depends(vendor_guard)",
+     "via": "parameter"
+    }
+   ],
+   "file": "app/routers/admin.py",
+   "handler": "app/routers/admin.py#audit",
+   "line": 17,
+   "method": "GET",
+   "mount": "app/main.py#app > app/routers/api.py#api_router > app/routers/admin.py#router",
+   "mounted": true,
+   "path": "/api/v1/ops/admin/audit",
+   "path_known": true,
+   "router": "app/routers/admin.py#router",
+   "router_text": "router"
+  },
+  {
+   "app": "app/main.py#app",
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#audit_request",
+     "via": "app"
+    },
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#require_user",
+     "via": "include"
+    },
+    {
+     "kind": "depends",
+     "unknown": "Depends(make_guard('ops'))",
+     "via": "decorator"
+    }
+   ],
+   "file": "app/routers/admin.py",
+   "handler": "app/routers/admin.py#clear_cache",
+   "line": 12,
+   "method": "DELETE",
+   "mount": "app/main.py#app > app/routers/api.py#api_router > app/routers/admin.py#router",
+   "mounted": true,
+   "path": "/api/v1/ops/admin/cache",
+   "path_known": true,
+   "router": "app/routers/admin.py#router",
+   "router_text": "router"
+  },
+  {
+   "app": "app/main.py#app",
+   "auth": [
+    {
+     "kind": "depends",
+     "symbol": "app/security.py#audit_request",
+     "via": "app"
+    }
+   ],
+   "file": "app/main.py",
+   "handler": "app/main.py#health",
+   "line": 11,
+   "method": "GET",
+   "mount": "app/main.py#app",
+   "mounted": true,
+   "path": "/health",
+   "path_known": true,
+   "router": "app/main.py#app",
+   "router_text": "app"
+  },
+  {
+   "app": null,
+   "auth": [
+    {
+     "kind": "unknown",
+     "unknown": "not reached from an app in the map",
+     "via": "mount"
+    }
+   ],
+   "file": "app/routers/orphan.py",
+   "handler": "app/routers/orphan.py#ping",
+   "line": 7,
+   "method": "GET",
+   "mount": "app/routers/orphan.py#router",
+   "mounted": false,
+   "path": "/orphan/ping",
+   "path_known": false,
+   "router": "app/routers/orphan.py#router",
+   "router_text": "router"
+  }
+ ],
+ "schema_version": 1,
+ "symbols": [
+  {
+   "content_hash": "5573f8b882163c1f",
+   "decorators": [],
+   "end_line": 2,
+   "exported": true,
+   "id": "app/legacy_text.py#slugify",
+   "kind": "function",
+   "line": 1,
+   "name": "slugify",
+   "path": "app/legacy_text.py",
+   "qualname": "slugify",
+   "signature_hash": "2cd7fc46df749e70"
+  },
+  {
+   "content_hash": "be1fe4d5d0811e43",
+   "decorators": [
+    "app.get"
+   ],
+   "end_line": 12,
+   "exported": true,
+   "id": "app/main.py#health",
+   "kind": "route_handler",
+   "line": 11,
+   "name": "health",
+   "path": "app/main.py",
+   "qualname": "health",
+   "signature_hash": "a603b2f4f057a717"
+  },
+  {
+   "content_hash": "4f5ee8299f9e088c",
+   "decorators": [
+    "router.get"
+   ],
+   "end_line": 18,
+   "exported": true,
+   "id": "app/routers/admin.py#audit",
+   "kind": "route_handler",
+   "line": 17,
+   "name": "audit",
+   "path": "app/routers/admin.py",
+   "qualname": "audit",
+   "signature_hash": "b2bdbea3f19587ce"
+  },
+  {
+   "content_hash": "887a75c189ee04b6",
+   "decorators": [
+    "router.delete"
+   ],
+   "end_line": 13,
+   "exported": true,
+   "id": "app/routers/admin.py#clear_cache",
+   "kind": "route_handler",
+   "line": 12,
+   "name": "clear_cache",
+   "path": "app/routers/admin.py",
+   "qualname": "clear_cache",
+   "signature_hash": "744ddce5900d018e"
+  },
+  {
+   "content_hash": "c81b42fe618cdfee",
+   "decorators": [
+    "router.post"
+   ],
+   "end_line": 17,
+   "exported": true,
+   "id": "app/routers/items.py#add_item",
+   "kind": "route_handler",
+   "line": 16,
+   "name": "add_item",
+   "path": "app/routers/items.py",
+   "qualname": "add_item",
+   "signature_hash": "e2a4c9f951b8fa12"
+  },
+  {
+   "content_hash": "e229a13af92ce6e8",
+   "decorators": [
+    "router.get"
+   ],
+   "end_line": 12,
+   "exported": true,
+   "id": "app/routers/items.py#read_item",
+   "kind": "route_handler",
+   "line": 11,
+   "name": "read_item",
+   "path": "app/routers/items.py",
+   "qualname": "read_item",
+   "signature_hash": "7962f87b8f9fd68c"
+  },
+  {
+   "content_hash": "a2a8c193a22045e0",
+   "decorators": [
+    "router.get"
+   ],
+   "end_line": 8,
+   "exported": true,
+   "id": "app/routers/orphan.py#ping",
+   "kind": "route_handler",
+   "line": 7,
+   "name": "ping",
+   "path": "app/routers/orphan.py",
+   "qualname": "ping",
+   "signature_hash": "5f8ba284514e6481"
+  },
+  {
+   "content_hash": "6816a88a0a6a0c4c",
+   "decorators": [],
+   "end_line": 15,
+   "exported": true,
+   "id": "app/security.py#audit_request",
+   "kind": "function",
+   "line": 14,
+   "name": "audit_request",
+   "path": "app/security.py",
+   "qualname": "audit_request",
+   "signature_hash": "5d1599bb1770f670"
+  },
+  {
+   "content_hash": "85f1d49a384164db",
+   "decorators": [],
+   "end_line": 26,
+   "exported": true,
+   "id": "app/security.py#make_guard",
+   "kind": "function",
+   "line": 22,
+   "name": "make_guard",
+   "path": "app/security.py",
+   "qualname": "make_guard",
+   "signature_hash": "48db8def667fcafa"
+  },
+  {
+   "content_hash": "de27e0bf3e2a1b75",
+   "decorators": [],
+   "end_line": 11,
+   "exported": true,
+   "id": "app/security.py#require_admin",
+   "kind": "function",
+   "line": 10,
+   "name": "require_admin",
+   "path": "app/security.py",
+   "qualname": "require_admin",
+   "signature_hash": "dc990572a57d002a"
+  },
+  {
+   "content_hash": "16c804c4ef0d029f",
+   "decorators": [],
+   "end_line": 7,
+   "exported": true,
+   "id": "app/security.py#require_user",
+   "kind": "function",
+   "line": 4,
+   "name": "require_user",
+   "path": "app/security.py",
+   "qualname": "require_user",
+   "signature_hash": "2971a474925c895f"
+  },
+  {
+   "content_hash": "2e5ed21ae3cde1a5",
+   "decorators": [],
+   "end_line": 19,
+   "exported": true,
+   "id": "app/security.py#scoped_token",
+   "kind": "function",
+   "line": 18,
+   "name": "scoped_token",
+   "path": "app/security.py",
+   "qualname": "scoped_token",
+   "signature_hash": "cbe8e5471333c812"
+  },
+  {
+   "bases": "ItemStore",
+   "content_hash": "c136830f4bbf4615",
+   "decorators": [],
+   "end_line": 47,
+   "exported": true,
+   "id": "app/services/items.py#AuditedStore",
+   "kind": "class",
+   "line": 44,
+   "name": "AuditedStore",
+   "path": "app/services/items.py",
+   "qualname": "AuditedStore",
+   "signature_hash": "58651f7c6adb21b0"
+  },
+  {
+   "content_hash": "1d1d492077e7ee04",
+   "decorators": [],
+   "end_line": 47,
+   "exported": true,
+   "id": "app/services/items.py#AuditedStore.save",
+   "kind": "method",
+   "line": 45,
+   "name": "save",
+   "path": "app/services/items.py",
+   "qualname": "AuditedStore.save",
+   "signature_hash": "e257ce09b42a3693"
+  },
+  {
+   "bases": "",
+   "content_hash": "c7a4bbef4e8d7f8b",
+   "decorators": [],
+   "end_line": 41,
+   "exported": true,
+   "id": "app/services/items.py#ItemStore",
+   "kind": "class",
+   "line": 30,
+   "name": "ItemStore",
+   "path": "app/services/items.py",
+   "qualname": "ItemStore",
+   "signature_hash": "aa2a26b2e285aa25"
+  },
+  {
+   "content_hash": "d193ceb48cb65fd0",
+   "decorators": [],
+   "end_line": 32,
+   "exported": true,
+   "id": "app/services/items.py#ItemStore.__init__",
+   "kind": "method",
+   "line": 31,
+   "name": "__init__",
+   "path": "app/services/items.py",
+   "qualname": "ItemStore.__init__",
+   "signature_hash": "808327330a42b518"
+  },
+  {
+   "content_hash": "8a92dde2efe738f7",
+   "decorators": [],
+   "end_line": 41,
+   "exported": false,
+   "id": "app/services/items.py#ItemStore._validate",
+   "kind": "method",
+   "line": 39,
+   "name": "_validate",
+   "path": "app/services/items.py",
+   "qualname": "ItemStore._validate",
+   "signature_hash": "6e89766b2396a29d"
+  },
+  {
+   "content_hash": "fd13a14e1e7e8d45",
+   "decorators": [],
+   "end_line": 37,
+   "exported": true,
+   "id": "app/services/items.py#ItemStore.save",
+   "kind": "method",
+   "line": 34,
+   "name": "save",
+   "path": "app/services/items.py",
+   "qualname": "ItemStore.save",
+   "signature_hash": "e257ce09b42a3693"
+  },
+  {
+   "content_hash": "e5ae805f1ad12112",
+   "decorators": [],
+   "end_line": 13,
+   "exported": true,
+   "id": "app/services/items.py#create_item",
+   "kind": "function",
+   "line": 10,
+   "name": "create_item",
+   "path": "app/services/items.py",
+   "qualname": "create_item",
+   "signature_hash": "cd133a6952718d0c"
+  },
+  {
+   "content_hash": "37afa878b58627e2",
+   "decorators": [],
+   "end_line": 17,
+   "exported": true,
+   "id": "app/services/items.py#get_item",
+   "kind": "function",
+   "line": 16,
+   "name": "get_item",
+   "path": "app/services/items.py",
+   "qualname": "get_item",
+   "signature_hash": "f05b39cb981b9d3c"
+  },
+  {
+   "content_hash": "0906ed39db46d8df",
+   "decorators": [],
+   "end_line": 27,
+   "exported": true,
+   "id": "app/services/items.py#remote_name",
+   "kind": "function",
+   "line": 26,
+   "name": "remote_name",
+   "path": "app/services/items.py",
+   "qualname": "remote_name",
+   "signature_hash": "256a9de23190028a"
+  },
+  {
+   "content_hash": "beba41bd26a3c49c",
+   "decorators": [],
+   "end_line": 23,
+   "exported": true,
+   "id": "app/services/items.py#reset",
+   "kind": "function",
+   "line": 20,
+   "name": "reset",
+   "path": "app/services/items.py",
+   "qualname": "reset",
+   "signature_hash": "49f3379656706de2"
+  },
+  {
+   "content_hash": "cf2bac766449ccd7",
+   "decorators": [],
+   "end_line": 2,
+   "exported": true,
+   "id": "app/text.py#normalize_name",
+   "kind": "function",
+   "line": 1,
+   "name": "normalize_name",
+   "path": "app/text.py",
+   "qualname": "normalize_name",
+   "signature_hash": "3ff6d8bef2a2c64d"
+  },
+  {
+   "content_hash": "0d67fc2730b91822",
+   "decorators": [],
+   "end_line": 6,
+   "exported": true,
+   "id": "app/text.py#slugify",
+   "kind": "function",
+   "line": 5,
+   "name": "slugify",
+   "path": "app/text.py",
+   "qualname": "slugify",
+   "signature_hash": "2cd7fc46df749e70"
+  },
+  {
+   "content_hash": "416bf9e54dd3a2a3",
+   "decorators": [
+    "pytest.fixture"
+   ],
+   "end_line": 7,
+   "exported": true,
+   "id": "tests/conftest.py#store",
+   "kind": "function",
+   "line": 6,
+   "name": "store",
+   "path": "tests/conftest.py",
+   "qualname": "store",
+   "signature_hash": "dea78bd892903459"
+  },
+  {
+   "bases": "unittest.TestCase",
+   "content_hash": "e01a72c4ae67d77b",
+   "decorators": [],
+   "end_line": 8,
+   "exported": true,
+   "id": "tests/test_admin.py#AdminTest",
+   "kind": "class",
+   "line": 6,
+   "name": "AdminTest",
+   "path": "tests/test_admin.py",
+   "qualname": "AdminTest",
+   "signature_hash": "6aa348e763b638f7"
+  },
+  {
+   "content_hash": "8e8788c545d80c16",
+   "decorators": [],
+   "end_line": 8,
+   "exported": true,
+   "id": "tests/test_admin.py#AdminTest.test_clear_cache",
+   "kind": "method",
+   "line": 7,
+   "name": "test_clear_cache",
+   "path": "tests/test_admin.py",
+   "qualname": "AdminTest.test_clear_cache",
+   "signature_hash": "6c4d55dfa4e45c85"
+  },
+  {
+   "bases": "",
+   "content_hash": "2bccd94b6edcceb7",
+   "decorators": [],
+   "end_line": 21,
+   "exported": true,
+   "id": "tests/test_items.py#TestReset",
+   "kind": "class",
+   "line": 18,
+   "name": "TestReset",
+   "path": "tests/test_items.py",
+   "qualname": "TestReset",
+   "signature_hash": "4041ce776563c079"
+  },
+  {
+   "content_hash": "477060763d9c18a2",
+   "decorators": [],
+   "end_line": 21,
+   "exported": true,
+   "id": "tests/test_items.py#TestReset.test_reset",
+   "kind": "method",
+   "line": 19,
+   "name": "test_reset",
+   "path": "tests/test_items.py",
+   "qualname": "TestReset.test_reset",
+   "signature_hash": "b159b8fd69188bfd"
+  },
+  {
+   "content_hash": "5488a33c9c92f9e4",
+   "decorators": [],
+   "end_line": 6,
+   "exported": false,
+   "id": "tests/test_items.py#_make",
+   "kind": "function",
+   "line": 5,
+   "name": "_make",
+   "path": "tests/test_items.py",
+   "qualname": "_make",
+   "signature_hash": "82ef8841cf8b3eef"
+  },
+  {
+   "content_hash": "2d32cedb3fdd37a5",
+   "decorators": [],
+   "end_line": 11,
+   "exported": true,
+   "id": "tests/test_items.py#test_create_and_read",
+   "kind": "function",
+   "line": 9,
+   "name": "test_create_and_read",
+   "path": "tests/test_items.py",
+   "qualname": "test_create_and_read",
+   "signature_hash": "23a781945ff12bf6"
+  },
+  {
+   "content_hash": "723750ea739b4879",
+   "decorators": [],
+   "end_line": 15,
+   "exported": true,
+   "id": "tests/test_items.py#test_store_saves",
+   "kind": "function",
+   "line": 14,
+   "name": "test_store_saves",
+   "path": "tests/test_items.py",
+   "qualname": "test_store_saves",
+   "signature_hash": "84bd3246ae56675b"
+  }
+ ],
+ "test_edges": [
+  {
+   "source": "static",
+   "symbol": "app/routers/admin.py#clear_cache",
+   "test": "tests/test_admin.py::AdminTest::test_clear_cache"
+  },
+  {
+   "source": "static",
+   "symbol": "app/services/items.py#get_item",
+   "test": "tests/test_items.py::TestReset::test_reset"
+  },
+  {
+   "source": "static",
+   "symbol": "app/services/items.py#reset",
+   "test": "tests/test_items.py::TestReset::test_reset"
+  },
+  {
+   "source": "static",
+   "symbol": "app/services/items.py#create_item",
+   "test": "tests/test_items.py::test_create_and_read",
+   "through": [
+    "tests/test_items.py#_make"
+   ]
+  },
+  {
+   "source": "static",
+   "symbol": "app/services/items.py#get_item",
+   "test": "tests/test_items.py::test_create_and_read"
+  },
+  {
+   "source": "static",
+   "symbol": "app/services/items.py#ItemStore",
+   "test": "tests/test_items.py::test_store_saves",
+   "through": [
+    "tests/conftest.py#store"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "file": "tests/test_admin.py",
+   "framework": "unittest",
+   "id": "tests/test_admin.py::AdminTest::test_clear_cache",
+   "symbol": "tests/test_admin.py#AdminTest.test_clear_cache"
+  },
+  {
+   "file": "tests/test_items.py",
+   "framework": "pytest",
+   "id": "tests/test_items.py::TestReset::test_reset",
+   "symbol": "tests/test_items.py#TestReset.test_reset"
+  },
+  {
+   "file": "tests/test_items.py",
+   "framework": "pytest",
+   "id": "tests/test_items.py::test_create_and_read",
+   "symbol": "tests/test_items.py#test_create_and_read"
+  },
+  {
+   "file": "tests/test_items.py",
+   "framework": "pytest",
+   "id": "tests/test_items.py::test_store_saves",
+   "symbol": "tests/test_items.py#test_store_saves"
+  }
+ ],
+ "version": 1
+}

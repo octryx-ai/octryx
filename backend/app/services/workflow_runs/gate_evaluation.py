@@ -119,6 +119,10 @@ def _record_gate(db: AsyncSession, run: WorkflowRun, node: PhasedNode, phase_id:
         **({"failed": [{"type": item.type, **({"detail": str(item.detail or "")[:300]} if item.type in OWN_WORDS
                                                else {"detail_withheld": True})} for item in failed[:10]]}
            if value == FAILED else {})})
+    if value == FAILED:
+        from ..flows.trigger_octryx import check_red
+
+        check_red(db, run, kind="gate", node_id=node.id, name=node.title or node.id, head=gate["at"])
 
 
 def _note_gate(db: AsyncSession, run: WorkflowRun, node: PhasedNode, phase_id: str, value: Any, results: list[Any],

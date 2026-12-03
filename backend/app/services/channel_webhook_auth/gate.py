@@ -10,6 +10,7 @@ from typing import Any
 
 from ...channel_webhook_dev_policy import channel_webhook_dev_bypass_active
 from ...config import get_settings
+from ...plugins.channels.teams_plugin_info import TEAMS_PLUGIN_ID
 from .microsoft_channel_token import (
     BOT_FRAMEWORK,
     GRAPH_CALLING,
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 SCHEME_MICROSOFT_TOKEN = "microsoft_token"
 SCHEME_SLACK_SIGNATURE = "slack_signature"
 SCHEME_DEV_UNAUTHENTICATED = "dev_unauthenticated"
-_SCHEMES = {"msteams": SCHEME_MICROSOFT_TOKEN, "slack": SCHEME_SLACK_SIGNATURE}
+_SCHEMES = {TEAMS_PLUGIN_ID: SCHEME_MICROSOFT_TOKEN, "slack": SCHEME_SLACK_SIGNATURE}
 
 _key_sources: dict[str, SigningKeySource] = {}
 

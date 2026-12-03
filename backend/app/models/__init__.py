@@ -14,7 +14,7 @@ from .call_agent import CallAgentConfig
 from .design.design_artifact import DesignArtifact
 from .design.design_trace_sync_template import DesignTraceSyncTemplate
 from .design.design_traceability import DesignArtifactTraceLink
-from .integration.channel_config import ChannelConfig
+from .integration.channel_config import ChannelConfig, FlowPostTarget
 from .integration.connector_health import ConnectorHealth, ConnectorHealthLog
 from .integration.connector_policy import ConnectorPolicy
 from .integration.connector_watcher import (
@@ -91,10 +91,7 @@ from .project.knowledge_graph import (
     KnowledgeMergeProposal,
     KnowledgeOntologyVersion,
 )
-from .project.project import (
-    KnowledgeChunk,
-    Project,
-)
+from .project.project import KnowledgeChunk, Project
 from .project.research_policy import (
     ResearchPolicyProfile,
     ResearchPolicyProfileVersion,
@@ -216,7 +213,7 @@ from .runtime.work_role_model import (
 from .runtime.workflow_handoff import WorkflowHandoff, WorkflowHandoffResponse
 from .runtime.model_policy import ModelPolicy, ModelPolicyRevision
 from .runtime.prompt_template import PromptTemplate, PromptTemplateVersion
-from .security.api_key import APIKey
+from .security.api_key import APIKey, WorkspaceIntegration
 from .security.compliance_audit import ComplianceAuditRecord, EvidencePackage
 from .security.content_trust import ContentTrustLabel, InjectionFinding, QuarantineEntry
 from .security.credential_governance import SecretAccessAuditLog
@@ -234,13 +231,14 @@ from .agent.device_tool_job import DeviceToolJob, DeviceToolJobArchive
 from .agent.agent_engine_choice import UserAgentEngine
 from .agent.session_transcript import SessionTranscriptChunk
 from .runtime.correction_signature import CorrectionSignature
+from .runtime.trigger import SourceWatch, TriggerDelivery, TriggerEvent
 from .agent.local_claude_session import LocalClaudeSession
 from .security.device import UserDevice
 from .security.mobile import MobileDevice, MobilePairing, MobilePushSubscription
 from .security.live import DeviceLiveSnapshot, LiveAttachment, LiveMessage, LiveProgressEvent
 from .security.invitation import UserInvitation
 from .security.classification_policy import ClassificationPolicyVersion, DataClassificationLevel
-from .security.content_handling import WorkspaceContentGovernance, WorkspaceContentHandling
+from .security.content_handling import WorkspaceContentGovernance, WorkspaceContentHandling, WorkspaceContentNer
 from .security.content_routing import ContentConversationState
 from .security.policy_engine import (
     PolicyDecisionCounter,
@@ -270,7 +268,6 @@ from .worker.teaming import Notification, NotificationPreference, Team, TeamMemb
 from .worker.worker import (
     AgentWorker,
     WorkerDailyAgenda,
-    WorkerDelegation,
     WorkerEscalation,
     WorkerEscalationRule,
     WorkerLearning,
@@ -294,6 +291,7 @@ __all__ = [
     "ContentConversationState",
     "WorkspaceContentGovernance",
     "WorkspaceContentHandling",
+    "WorkspaceContentNer",
     "AgentPresence",
     "WorkItemAnalysis",
     "WorkItemClaim",
@@ -405,7 +403,7 @@ __all__ = [
     "MessageFeedback",
     "SessionAccess",
     "SessionEvent",
-    "ToolArtifact",
+    "SourceWatch", "ToolArtifact", "TriggerDelivery", "TriggerEvent",
     "Task",
     "TaskStep",
     "TaskRun",
@@ -414,8 +412,7 @@ __all__ = [
     "AuditLog",
     "ToolCall",
     "UsageEvent",
-    "TurnTrace",
-    "TurnTraceSummary",
+    "TurnTrace", "TurnTraceSummary",
     "ThreadContext",
     "Approval",
     "ChangePreview",
@@ -519,7 +516,7 @@ __all__ = [
     "OutboundWebhook",
     "OutboundWebhookDelivery",
     "CallAgentConfig",
-    "ChannelConfig",
+    "ChannelConfig", "FlowPostTarget",
     "AgentChainTemplate",
     "AgentChainRun",
     "ExecPolicyConfig",
@@ -549,7 +546,7 @@ __all__ = [
     "BackgroundWorkerRunState",
     "CircuitBreakerState",
     "FailedTaskRun",
-    "APIKey",
+    "APIKey", "WorkspaceIntegration",
     "AnalyticsDaily",
     "ReportExport",
     "RuntimeProcess",
@@ -617,7 +614,6 @@ __all__ = [
     "WorkerRuntimeState",
     "WorkerShift",
     "WorkerDailyAgenda",
-    "WorkerDelegation",
     "WorkerEscalationRule",
     "WorkerEscalation",
     "WorkerReport",

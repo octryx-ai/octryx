@@ -1,0 +1,42 @@
+/* Work › Flows: one row per flow, the form for a new daily brief, then the Workspace's sources. */
+.work-flows { display: grid; gap: 1rem; }
+.work-flows__row, .work-flows__new, .work-flows__sources {
+  display: grid; gap: 0.5rem; padding: 0.75rem 1rem;
+  border: 1px solid var(--border-soft); border-radius: var(--ds-radius-lg); background: var(--surface-overlay);
+}
+.work-flows__row > span, .work-flows__hint { color: var(--muted-strong); font-size: var(--ds-text-md); }
+.work-flows__row [data-testid="work-flows-cost"] { font-variant-numeric: tabular-nums; }
+.work-flows__actions, .work-flows__picker, .work-flows__edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.work-flows__new h2, .work-flows__sources h2 { margin: 0; font-size: var(--ds-font-size, 0.82rem); font-weight: var(--ds-weight-strong); }
+.work-flows__new fieldset { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0; padding: 0; border: 0; }
+.work-flows__new label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.work-flows__problem { margin: 0; color: var(--status-danger, var(--text)); }
+.work-flows__sources ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.work-flows__source { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.flow-editor { display: grid; gap: 0.75rem; }
+.flow-editor__line { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.flow-editor__end { justify-self: start; padding: 0.15rem 0.6rem; border: 1px solid var(--border-soft); border-radius: 999px;
+  color: var(--muted-strong); font-size: var(--ds-text-md); }
+.flow-editor__block { display: grid; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--accent, var(--border-soft)); border-radius: var(--ds-radius-lg); }
+.flow-editor__field { display: grid; gap: 0.25rem; }
+.flow-editor__line > li + li::before { content: "↓"; display: block; color: var(--muted-strong); text-align: left; }
+/* Places to post and one run's brief: one column, readable at phone width. */
+.work-flows__targets, .work-flows__brief {
+  display: grid; gap: 0.5rem; padding: 0.75rem 1rem; min-width: 0;
+  border: 1px solid var(--border-soft); border-radius: var(--ds-radius-lg); background: var(--surface-overlay);
+}
+.work-flows__targets ul, .work-flows__items { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.work-flows__targets li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.work-flows__targets h2, .work-flows__brief h2, .work-flows__brief h3 { margin: 0; font-weight: var(--ds-weight-strong); }
+.work-flows__brief > button { justify-self: start; }
+.work-flows__brief-text { min-width: 0; overflow-wrap: anywhere; }
+.work-flows__brief-plain { margin: 0; white-space: pre-wrap; }
+.work-flows__item-facts { display: block; color: var(--muted-strong); font-size: var(--ds-text-md); }
+.work-flows__gaps { margin: 0; padding-left: 1.1rem; color: var(--muted-strong); font-size: var(--ds-text-md); }
+/* The Start of a line: what starts the flow besides its schedule, readable at phone width. */
+.flow-editor__start { display: grid; gap: 0.4rem; padding: 0.6rem 0.75rem; border: 1px dashed var(--border-soft);
+  border-radius: var(--ds-radius-lg); list-style: none; min-width: 0; }
+.flow-editor__when, .flow-editor__when-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.flow-editor__when-list { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
+.flow-editor__when-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; overflow-wrap: anywhere; }

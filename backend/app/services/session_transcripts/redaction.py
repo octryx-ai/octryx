@@ -10,7 +10,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-from ..knowledge.memory.session_lessons import redact as redact_secret_shapes
 from ..redaction_policy import redact_secret_text
 
 _SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "transcript_secrets.py"
@@ -33,7 +32,7 @@ def redact_text(text: str) -> str:
         return text
     text = rules().redact_text(text)
     lead, body, trail = _EDGE.match(text).groups()
-    return f"{lead}{redact_secret_text(redact_secret_shapes(body))}{trail}"
+    return f"{lead}{redact_secret_text(body)}{trail}"
 
 
 def _strings(value: Any) -> Any:

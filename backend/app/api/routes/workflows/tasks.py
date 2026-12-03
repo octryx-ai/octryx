@@ -12,7 +12,7 @@ from ....schemas.operations.task import TaskCreate, TaskResponse, TaskRunRespons
 from ....services.access_control import assert_user_owns_resource, require_project_access
 from ....services.admin.task._dispatch_binding import require_bound_state
 from ....services.auth import get_current_user
-from ....services.data_access import Viewer, run_as
+from ....services.data_access import background_viewer, run_as
 from ....services.notification_delivery.access import require_admin_user
 from ....services.run_admission.action_config import require_action_config
 from ....services.run_capability.schedule_capability import require_valid_schedule_capability
@@ -251,7 +251,8 @@ async def trigger_task(
     # (another process) from starting the same queued run too. Lost claim: it runs there.
     if await task_scheduler.claim_queued_run(payload["task_run_id"]):
         run = task_scheduler._execute_task(resolved_task_id, trigger_type="manual", task_run_id=payload["task_run_id"])
-        asyncio.create_task(run_as(Viewer(current_user.id), run))
+        # The request's own viewer, and with it a Workspace-bound key's binding.
+        asyncio.create_task(run_as(background_viewer(), run))
     return await _queued_run_answer(db, payload, resolved_task_id)
 
 

@@ -20,7 +20,7 @@ from .chat_turn import (
     record_target,
     store_prompt,
 )
-from .contract import STATE_DENIED, STATE_NEEDS_CONFIGURATION
+from .contract import PROFILE_SEAT, STATE_DENIED, STATE_NEEDS_CONFIGURATION
 from .job_state import STATUS_OFFERED, STATUS_REJECTED, STATUS_WAITING, DeviceJobError, _audit
 from .jobs import start_turn, wait_for_runner
 from .runner_pool import (
@@ -80,17 +80,24 @@ async def _queue_turn(
 
 
 async def claim_waiting(db: AsyncSession, device: UserDevice | None) -> list[DeviceJob]:
+    from ..model_gateway.health import bundled_down  # noqa: PLC0415
+
     if device is None or not await is_pool_runner(db, device):
         return []
+    # A governed turn waits queued while LiteLLM is down instead of starting and failing at once; a seat turn does not
+    # need it.
+    litellm_down = bundled_down()
     # Read and claimed past the viewer filter, like the runner's tenancy (``runner_tenant``): an idle runner's tick
     # reads as nobody, and a waiting turn may lie in its owner's private Workspace. It is admitted as that owner.
     table = DeviceJob.__table__
     connection = await db.connection()
     waiting = (await connection.execute(
-        select(table.c.id, table.c.owner_user_id, table.c.workspace_id).where(table.c.status == STATUS_WAITING)
-        .order_by(table.c.created_at, table.c.id).limit(_SCAN))).all()
+        select(table.c.id, table.c.owner_user_id, table.c.workspace_id, table.c.profile)
+        .where(table.c.status == STATUS_WAITING).order_by(table.c.created_at, table.c.id).limit(_SCAN))).all()
     taken: list[DeviceJob] = []
-    for job_id, owner, workspace in waiting:
+    for job_id, owner, workspace, profile in waiting:
+        if litellm_down and profile != PROFILE_SEAT:
+            continue
         with as_viewer(owner):
             if not await can_take(db, device, owner_user_id=owner, workspace_id=workspace):
                 continue

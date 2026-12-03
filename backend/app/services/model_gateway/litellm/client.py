@@ -10,6 +10,8 @@ from typing import Any
 import httpx
 
 from ...content_security.model_call_outbound import JSON_HEADERS, final_body
+from ..health import state as health_state
+from ..upstream_retry import RETRY_TRANSPORT_ERRORS, RetryBudget, platform_budget, retryable_status
 from .alias_catalog import CAPABILITY_REASONING, AliasEntry
 from .capability_evidence import PROBE_EVIDENCE_CACHE, ProbeEvidence, ProbeEvidenceCache, parse_probe_evidence
 from .chat_contract import chat_payload, required_capabilities, served_message
@@ -94,15 +96,7 @@ class LiteLLMGatewayHttpClient:
         await self._client.aclose()
 
     async def _request(self, method: str, path: str, *, content: bytes | None = None) -> httpx.Response:
-        failure: httpx.TransportError | None = None
-        response: httpx.Response | None = None
-        try:
-            response = await self._client.request(method, path, content=content,
-                                                  headers=JSON_HEADERS if content is not None else None)
-        except httpx.TransportError as exc:
-            failure = exc
-        if failure is not None or response is None:
-            raise gateway_transport_error(failure) from None
+        response = await self._sent(method, path, content=content)
         if 300 <= response.status_code < 400:
             # Redirects are not followed, so a 3xx is neither an answer nor an
             # error the gateway produced: the pinned endpoint is pointing
@@ -123,6 +117,35 @@ class LiteLLMGatewayHttpClient:
                 upstream_detail=upstream_error_detail(response.content),
             ) from None
         return response
+
+    async def _sent(self, method: str, path: str, *, content: bytes | None) -> httpx.Response:
+        # A call that served nothing is retried within a small budget (``upstream_retry``); never while LiteLLM is down.
+        origin = health_state.origin_of(str(self._client.base_url))
+        budget = platform_budget() if not health_state.is_down(origin) else RetryBudget(0, 0.0)
+        while True:
+            failure: httpx.TransportError | None = None
+            try:
+                response = await self._client.request(method, path, content=content,
+                                                      headers=JSON_HEADERS if content is not None else None)
+            except httpx.TransportError as exc:
+                failure = exc
+            if failure is not None:
+                # Raised outside the ``except``: the transport exception (a host, a path) never chains onto the error.
+                error = gateway_transport_error(failure)
+                health_state.record_transport_failure(origin, error.gateway_state, "transport_error")
+                retry = isinstance(failure, RETRY_TRANSPORT_ERRORS) and not health_state.is_down(origin)
+                if retry and await budget.wait():
+                    continue
+                raise error
+            status = response.status_code
+            if retryable_status(status):
+                health_state.record_provider_error(origin, gateway_state_for_status(status),
+                                                   f"upstream_status_{status}", status)
+                if await budget.wait(response.headers.get("retry-after")):
+                    continue
+            elif 200 <= status < 300:
+                health_state.record_success(origin)
+            return response
 
     @staticmethod
     def _error_state_for_response(response: httpx.Response) -> str:

@@ -19,7 +19,19 @@ def authors(proposal: dict[str, Any]) -> set[str]:
     author = proposal.get("author") or {}
     if author.get("kind") == "person" and author.get("user_id"):
         people.add(str(author["user_id"]))
+    people.update(str(person) for person in dict(proposal.get("evidence") or {}).get("correctors") or [] if person)
     return people
+
+
+# One wording for every refusal: the Workspace's approver_permission setting decides who approves, so no text may
+# name a fixed role.
+APPROVERS = ("this Workspace's check approvers (by default the Workspace owner; Work › Coding rules › Lessons and "
+             "checks › Approvers names them)")
+
+
+def approver_missing(what: str) -> CheckProposalRefusedError:
+    return CheckProposalRefusedError("approver_permission_missing", f"Only {APPROVERS} may {what}; instead ask one "
+                                     "of them.", 403)
 
 
 def approve_refusal(proposal: dict[str, Any], *, user_id: str, may_approve: bool,
@@ -28,13 +40,12 @@ def approve_refusal(proposal: dict[str, Any], *, user_id: str, may_approve: bool
         return CheckProposalRefusedError("not_proposed",
                                          f"This check is {proposal.get('state')}; only a proposed check is approved.")
     if not may_approve:
-        return CheckProposalRefusedError("approver_permission_missing",
-                       "You may not approve checks in this Workspace; instead ask a person with that permission "
-                       "(by default the Workspace owner).", 403)
+        return approver_missing("approve checks")
     if user_id in authors(proposal):
         return CheckProposalRefusedError("four_eyes_required",
-                       "You changed this proposal, so a second person approves it; instead ask another approver.", 403)
-    if (proposal.get("proof") or {}).get("state") != "proven" and not accept_unproven:
+                       "You made or changed this proposal, so a second person approves it; instead ask another "
+                       "approver.", 403)
+    if (proposal.get("proof") or {}).get("state") not in ("proven", "not_applicable") and not accept_unproven:
         return CheckProposalRefusedError("proof_missing",
                        "The check is not proven yet (red on the past mistakes, green on clean code); instead wait "
                        "for the proof, or approve it explicitly without proof.")
@@ -63,6 +74,5 @@ def reason_refusal(reason: Any) -> CheckProposalRefusedError | None:
     return None
 
 
-__all__ = ["MAX_REASON", "CheckProposalRefusedError", "STATE_APPROVED", "STATE_PROPOSED", "STATE_REJECTED",
-           "approve_refusal",
-           "authors", "editable_refusal", "instead_refusal", "reason_refusal"]
+__all__ = ["APPROVERS", "MAX_REASON", "CheckProposalRefusedError", "STATE_APPROVED", "STATE_PROPOSED", "STATE_REJECTED",
+           "approve_refusal", "approver_missing", "authors", "editable_refusal", "instead_refusal", "reason_refusal"]

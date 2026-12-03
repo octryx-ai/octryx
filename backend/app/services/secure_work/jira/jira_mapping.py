@@ -12,6 +12,7 @@ from ..jira_values import (
     list_value,
     name_value,
     object_value,
+    organization_value,
     parent_key,
     parse_datetime,
     project_key,
@@ -54,6 +55,7 @@ def jira_issue_to_work_item_payload(issue: dict[str, Any], config: WorkItemSyncC
     work_state, mapping_source = classify_jira_status(source_status, config, category=category)
     browse_url = blank_to_none(issue.get("browse_url") or issue.get("url"))
     status_mapping: StoredStatusMapping = {"source": mapping_source, "category": category}
+    organization = organization_value(_mapped_issue_field(issue, fields, config, "organization", "organization_field"))
     source_fields = {
         "raw": bounded_raw(issue),
         "field_mapping": dict(config.field_mapping_json or {}),
@@ -61,6 +63,7 @@ def jira_issue_to_work_item_payload(issue: dict[str, Any], config: WorkItemSyncC
         # Display names, the last comments (read-only) and how the state was chosen.
         **jira_detail_fields(issue, fields, browse_url),
         "status_mapping": status_mapping,
+        **({"organization": organization} if organization else {}),
     }
     return {
         "project_id": config.project_id,

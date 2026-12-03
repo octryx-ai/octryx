@@ -13,6 +13,7 @@ from .graph import FAILED, SUCCEEDED, PhasedNode
 from .platform import catalog
 from .platform.dispatch import APPROVAL_PENDING, CLASS_NEEDS_FIX, ToolOutcome, dispatch_tool
 from .records import WorkflowRunError, record_event
+from .sources import FLOW_ACTIONS
 from .states import EVENT_ACTION, EVENT_WAITING, STATUS_PAUSED, STATUS_WAITING, WAITING_TOOL_APPROVAL
 
 WAIT = "__wait__"
@@ -113,6 +114,8 @@ async def _typed(db: AsyncSession, run: WorkflowRun, key: str, params: dict[str,
 
 
 async def _perform(db: AsyncSession, run: WorkflowRun, node: PhasedNode, key: str) -> tuple[ToolOutcome, str]:
+    if key in FLOW_ACTIONS:
+        return await FLOW_ACTIONS[key](db, run, dict(node.config.get("params") or {}), node)
     if key:
         return await _typed(db, run, key, dict(node.config.get("params") or {}), node)
     tool = str(node.config.get("tool") or "").strip()

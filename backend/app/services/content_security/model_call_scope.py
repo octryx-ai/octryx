@@ -7,14 +7,15 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+from ..content_detection.vocabulary import NER_DETECTOR_IDS
 from .handling import (
     KIND_IDS,
     PLATFORM_SESSION_WITHOUT_WORKSPACE,
     REASON_HANDLING_SCOPE_MISSING,
     HandlingPlan,
     PlatformScope,
-    content_handling_isolated,
 )
+from .handling_store import content_handling_isolated
 from .refusal import ContentPolicyRefusedError
 
 REASON_HANDLING_CONFLICT = "content_handling_conflict"
@@ -96,8 +97,11 @@ def bound_scope() -> ModelCallScope | None:
     return _SCOPE.get()
 
 
-def _handling(plan: HandlingPlan) -> tuple[str, tuple[tuple[str, str], ...]]:
-    return plan.governance_alias or "", tuple((item.kind, item.action) for item in plan.items if item.kind in KIND_IDS)
+# Named-entity languages count only where such a kind acts: two Workspaces scanning different languages conflict.
+def _handling(plan: HandlingPlan) -> tuple[str, tuple[tuple[str, str], ...], tuple[str, ...]]:
+    languages = plan.ner_languages if plan.acting & NER_DETECTOR_IDS else ()
+    actions = tuple((item.kind, item.action) for item in plan.items if item.kind in KIND_IDS)
+    return plan.governance_alias or "", actions, languages
 
 
 async def scope_plan(scope: ModelCallScope, surface: str) -> HandlingPlan:

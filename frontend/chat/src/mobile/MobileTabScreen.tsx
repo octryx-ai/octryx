@@ -163,6 +163,8 @@ export function MobileTabScreen(props: MobileTabScreenProps) {
     onOpenRuns: () => setTab("runs"),
     onOpenWork: openWork,
     onOpenDevices: () => openPage({ kind: "devices" }),
+    poolWaiting: needs.filter((item) => item.kind === "pool").length,
+    onOpenPool: () => openPage({ kind: "pool" }),
   });
   const tabs: TabItem[] = [
     { key: "home", label: "Home", icon: "home", badge: needs.length + shownApprovals.length },

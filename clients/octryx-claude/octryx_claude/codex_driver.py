@@ -13,22 +13,20 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import codex_trust
+from . import codex_sandbox, codex_trust, local_decision_rules
 from .codex_appserver import EXITED, AppServerClient, AppServerError, UnknownServerRequestError
 from .codex_config import (
-    CONFIG_APPROVAL,
     ENV_WRAPPER,
-    container_boundary,
     environment,
     guard_command,
     hook_declarations,
     hook_path,
     prepare_home,
     shell_environment,
-    thread_approval,
 )
 from .codex_events import context_of, limit_code, map_hook, map_item, rollout_rate_limits, usage_of
 from .codex_hook_input import CODEX_MCP_SERVER
+from .codex_sandbox import CONFIG_APPROVAL, read_only_turn, restricted_turn, thread_approval, turn_sandbox
 from .device_sdk import DriverStartError
 from .device_sdk_events import _clip
 from .runner import agent_command
@@ -43,7 +41,6 @@ COMPACT_PROMPT = "/compact"
 INTERRUPT_TIMEOUT = 10.0
 MCP_READY_SECONDS = 10.0
 MCP_READY_POLL_SECONDS = 0.25
-_SANDBOX_TYPES = {"workspace-write": "workspaceWrite", "danger-full-access": "dangerFullAccess"}
 _ANSWER_PHASES = (None, "final_answer")
 _HTTP_STATUS = re.compile(r"HTTP[^0-9\n]{0,40}\b([45]\d\d)\b")
 _MCP_STATES = ("notStarted", "starting", "connected", "authenticationRequired", "failed", "cancelled", "disabled")
@@ -118,10 +115,8 @@ class CodexDriver:
         self._codex = codex_path
         self._client: AppServerClient | None = None
         self._decide: Any = None
-        self._stopped = False
-        self._thread = ""
-        self._turn = ""
-        self._wrapper = ""
+        self._read_only = self._restricted = self._stopped = False
+        self._thread = self._turn = self._wrapper = self._state_root = ""
         self._chain: list[Path] = []
         self._chain_files: list[Path] = []
         self._chain_hashes: dict[str, str] = {}
@@ -141,12 +136,14 @@ class CodexDriver:
         beat = asyncio.create_task(self._heartbeat(emit, result))
         try:
             self._check_stop()
-            sandbox = self._sandbox(prepared)
+            sandbox = turn_sandbox(prepared)
+            self._read_only, self._restricted = read_only_turn(prepared), restricted_turn(prepared)
             home = await asyncio.to_thread(prepare_home, prepared, sandboxed=sandbox == "workspace-write",
                                            device_turn=True)
             folders = await asyncio.to_thread(codex_trust.repository_folders, cwd)
             await asyncio.to_thread(codex_trust.untrust_folders, home / "config.toml", folders)
             self._wrapper = str(home / ENV_WRAPPER)
+            self._state_root = str(prepared.env.get("OCTRYX_CLAUDE_HOME") or "")
             # What the launcher wrote is checked again before every round: the Stop's replay runs repository
             # tools outside Codex's sandbox.
             from . import codex_hook_guard  # noqa: PLC0415
@@ -180,11 +177,6 @@ class CodexDriver:
                 result["seat_rate_limits"] = limits
         return result
 
-    @staticmethod
-    def _sandbox(prepared: Any) -> str:
-        sandboxed = prepared.extra.get("permission_mode") != "bypassPermissions"
-        return "workspace-write" if sandboxed and not container_boundary(prepared) else "danger-full-access"
-
     def _check_stop(self) -> None:
         if self._stopped:
             raise CodexStoppedError
@@ -207,13 +199,14 @@ class CodexDriver:
         servers = set(expected)
         reason = codex_trust.layers_refusal(
             await client.request("config/read", {"cwd": cwd, "includeLayers": True}),
-            mcp_servers=expected, approval=CONFIG_APPROVAL, sandbox=sandbox)
+            mcp_servers=expected, approval=CONFIG_APPROVAL, sandbox=sandbox, restricted=self._restricted)
         if reason:
             await self._refuse(emit, "codex_repository_config_active", reason)
         self._check_stop()
         # Thread overrides rank above any repository layer that might still load.
-        settings = {"cwd": cwd, "approvalPolicy": approval, "approvalsReviewer": "user", "sandbox": sandbox,
-                    "config": {"shell_environment_policy": shell_environment(prepared),
+        own, permissions = codex_sandbox.thread_permissions(prepared, sandbox)
+        settings = {"cwd": cwd, "approvalPolicy": approval, "approvalsReviewer": "user", **own,
+                    "config": {"shell_environment_policy": shell_environment(prepared), **permissions,
                                **{f"mcp_servers.{name}.enabled": True for name in servers}}}
         if resume:
             reply = await client.request("thread/resume", {"threadId": resume, **settings})
@@ -221,7 +214,7 @@ class CodexDriver:
             reply = await client.request("thread/start", settings)
         self._thread = str((reply.get("thread") or {}).get("id") or "")
         if (not self._thread or reply.get("approvalPolicy") != approval or reply.get("approvalsReviewer") != "user"
-                or (reply.get("sandbox") or {}).get("type") != _SANDBOX_TYPES[sandbox]):
+                or not codex_sandbox.thread_took(reply, prepared, sandbox)):
             await self._refuse(emit, "codex_thread_settings_mismatch", "thread_settings")
         roots = codex_trust.sandbox_roots(reply.get("sandbox") or {}, cwd)
         if sandbox == "workspace-write" and codex_trust.writable_in_sandbox(self._chain, roots):
@@ -407,17 +400,17 @@ class CodexDriver:
 
     async def _server_request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         if method == "item/commandExecution/requestApproval":
-            verdict = await self._ask("Bash", {"command": str(params.get("command") or ""),
-                                               "reason": params.get("reason")})
+            verdict = await self._ask("Bash", {"command": str(params.get("command") or ""), "cwd": params.get("cwd"),
+                                               "reason": params.get("reason")}, params)
             return {"decision": "accept" if verdict else "decline"}
         if method == "item/fileChange/requestApproval":
             verdict = await self._ask("apply_patch", {"reason": params.get("reason"),
-                                                      "grant_root": params.get("grantRoot")})
+                                                      "grant_root": params.get("grantRoot")}, params)
             return {"decision": "accept" if verdict else "decline"}
         if method == "item/permissions/requestApproval":
             requested = params.get("permissions") if isinstance(params.get("permissions"), dict) else {}
             verdict = await self._ask("RequestPermissions", {"permissions": requested,
-                                                             "reason": params.get("reason")})
+                                                             "reason": params.get("reason")}, params)
             return {"permissions": requested if verdict else {}, "scope": "turn"}
         if method == "mcpServer/elicitation/request":
             meta = params.get("_meta") or {}
@@ -428,11 +421,14 @@ class CodexDriver:
             return {"action": "accept", "content": {}} if verdict else {"action": "decline"}
         raise UnknownServerRequestError(method)
 
-    async def _ask(self, tool: str, tool_input: dict[str, Any]) -> bool:
-        if self._decide is None or self._stopped:
-            return False
+    async def _ask(self, tool: str, tool_input: dict[str, Any], params: dict[str, Any] | None = None) -> bool:
+        refused = self._read_only or (self._restricted and (params or {}).get("kind") == "writeStdin")
+        refused = refused or local_decision_rules.runs_in_launcher_state(
+            str((params or {}).get("cwd") or ""), self._state_root)
+        if self._decide is None or self._stopped or refused:
+            return False  # a plan turn never escalates; a restricted one sends no stdin, which passes no hook
         try:
-            verdict, _message = await self._decide(tool, tool_input)
+            verdict, _message = await self._decide(tool, tool_input, str((params or {}).get("itemId") or ""))
         except Exception:  # noqa: BLE001 - an approval that could not be asked is a no
             return False
         return verdict in ("allow", "allow_job_edits") and not self._stopped

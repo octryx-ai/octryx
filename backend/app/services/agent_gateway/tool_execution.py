@@ -59,7 +59,9 @@ def execution_evidence(outcome: ExecutionOutcome) -> ExecutionEvidence:
 
 def test_report(tool_name: str, hook_input: Mapping[str, Any]) -> StoredTestReport | None:
     facts = hook_input.get("workflow_run_facts")
-    report = facts.get(TEST_REPORT_KEY) if tool_name == "Bash" and isinstance(facts, Mapping) else None
+    from .tool_check import runs_shell  # noqa: PLC0415
+
+    report = facts.get(TEST_REPORT_KEY) if runs_shell(tool_name) and isinstance(facts, Mapping) else None
     xml = report.get("junit_xml") if isinstance(report, Mapping) else None
     if not isinstance(xml, str) or "<testcase" not in xml or len(xml) > MAX_TEST_REPORT_CHARS:
         return None

@@ -46,7 +46,9 @@ async def test_generate_workflow_from_session_creates_reviewable_draft(client, a
         context_snapshot_json={"request_analysis": {"requested_domains": ["aws"]}},
         usage_json={"prompt_tokens": 100, "completion_tokens": 20},
     )
-    db.add_all([session, user_message, assistant_message, tool_call, trace])
+    db.add_all([session, user_message, assistant_message])
+    await db.flush()
+    db.add_all([tool_call, trace])
     await db.commit()
 
     response = await client.post(

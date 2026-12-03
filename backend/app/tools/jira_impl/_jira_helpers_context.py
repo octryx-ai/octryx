@@ -15,7 +15,11 @@ def _jira_base_url(context: ToolContext) -> str:
 
 
 def _jira_allowed_projects(context: ToolContext) -> list[str] | None:
-    raw = context.project_config.get("jira_allowed_projects")
+    return allowed_projects_of(context.project_config)
+
+
+def allowed_projects_of(config: dict) -> list[str] | None:
+    raw = config.get("jira_allowed_projects")
     if raw is None:
         return None
     if isinstance(raw, list):

@@ -29,7 +29,7 @@ export function renderLiveMessage(message: LiveMessage) {
   ) : (
     <div key={message.id}>
       <div className="m-ai m-ai-md">
-        <MarkdownRenderer content={message.text} theme={theme()} />
+        <MarkdownRenderer content={message.text} theme={theme()} images="same-origin" />
       </div>
       <button
         type="button"

@@ -14,6 +14,7 @@ from octryx_claude import launch_settings
 
 from . import codex_hook_guard
 from .codex_hook_input import CODEX_MCP_SERVER
+from .codex_sandbox import container_boundary, permission_profile, read_only_turn, restricted_turn, sandbox_mode
 from .codex_trust import HookDeclaration, pin_hooks
 from .device_sdk import DriverStartError
 from .launch_sandbox import TEST_RUN_SHIM_ENV
@@ -30,11 +31,6 @@ THREADS_DIR = "codex-threads"
 CODEX_HOMES_DIR = "codex-homes"
 
 ENV_WRAPPER = "octryx-env.sh"
-
-# Set by the server runner image: without user namespaces Codex's sandbox cannot start; the container is the boundary.
-CONTAINER_BOUNDARY_ENV = "OCTRYX_CODEX_CONTAINER_BOUNDARY"
-ASK_BEFORE_CHANGES = "default"  # the chat's permission mode that asks before a change
-CONFIG_APPROVAL = "on-request"
 
 TOKEN_REFRESH_MS = 4 * 60 * 1000
 
@@ -58,11 +54,13 @@ def _inline(table: dict[str, str]) -> str:
     return "{ " + ", ".join(f"{json.dumps(key)} = {_toml(value)}" for key, value in table.items()) + " }"
 
 def hook_env(prepared: Any) -> dict[str, str]:
-    from .codex_hook_input import CODEX, ENGINE_ENV  # noqa: PLC0415
+    from .codex_hook_input import CODEX, ENGINE_ENV, PLAN_MODE, RESTRICTED_MODE, TURN_MODE_ENV  # noqa: PLC0415
 
     env = {key: value for key, value in prepared.env.items()
            if key in SESSION_METADATA or key.startswith("GIT_CONFIG_")}  # the job folder as safe git directory
     env[ENGINE_ENV] = CODEX  # the hooks know they answer Codex (no ``ask``)
+    if restricted_turn(prepared):
+        env[TURN_MODE_ENV] = PLAN_MODE if read_only_turn(prepared) else RESTRICTED_MODE
     return {**env, **agent_env(prepared)}
 
 
@@ -145,7 +143,7 @@ SESSION_METADATA = frozenset({
     "OCTRYX_CLAUDE_EXECUTABLE", "OCTRYX_CLAUDE_HOME", "OCTRYX_CODEX_CONTAINER_BOUNDARY", "OCTRYX_CODEX_PATH",
     "OCTRYX_CONTEXT_MANAGER", "OCTRYX_CREDENTIAL_SET", "OCTRYX_DEFER_SESSION_END", "OCTRYX_NO_BUILD_CACHE",
     "OCTRYX_PROFILE", "OCTRYX_SANDBOX_BRANCH", "OCTRYX_SANDBOX_RUN_ID", "OCTRYX_SESSION_KEY",
-    "OCTRYX_SESSION_LESSONS", "OCTRYX_SESSION_MODE", "OCTRYX_TEST_RUN_SHIM", "OCTRYX_TURN_MARK",
+    "OCTRYX_SESSION_MODE", "OCTRYX_TEST_RUN_SHIM", "OCTRYX_TURN_MARK",
     "OCTRYX_WORKFLOW_RUN", "OCTRYX_WORKSPACE", "OCTRYX_WORKSPACE_ID", "OCTRYX_WORK_ITEM", "OCTRYX_TOKEN_SOCKET",
     "OCTRYX_SHARED_STATE"})
 LOGIN_CREDENTIALS = ("OCTRYX_USERNAME", "OCTRYX_PASSWORD")
@@ -158,6 +156,8 @@ STEERING_ENV = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "
 
 def shell_environment(prepared: Any) -> dict[str, Any]:
     kept = {name: prepared.env[name] for name in SHELL_PASSTHROUGH if prepared.env.get(name)}
+    if read_only_turn(prepared):  # no pager a plan turn could steer through stdin past its hooks (``!cmd``)
+        kept.update(PAGER="cat", GIT_PAGER="cat")
     return {**SHELL_ENVIRONMENT, **({"set": kept} if kept else {})}
 
 def _shell_environment() -> list[str]:
@@ -194,7 +194,7 @@ def _browser_server(spec: dict[str, Any] | None) -> list[str]:
 def config_toml(*, base_url: str, headers: dict[str, str], model: str, wrapper: str, sandboxed: bool,
                 interactive: bool = False, story: bool = False, seat: bool = False,
                 browser: dict[str, Any] | None = None, container_boundary: bool = False, device_turn: bool = False,
-                context_window: int = 0) -> str:
+                context_window: int = 0, read_only: bool = False, restricted: bool = False) -> str:
     from .codex_seat import SEAT_PROVIDER_ID  # noqa: PLC0415
 
     lines = [
@@ -207,7 +207,7 @@ def config_toml(*, base_url: str, headers: dict[str, str], model: str, wrapper: 
         f"cli_auth_credentials_store = {_toml('file' if seat else 'ephemeral')}",
         # A one-shot ``codex exec`` cannot ask anyone; the terminal and a device turn ask through their client.
         f"approval_policy = {_toml('on-request' if interactive or device_turn else 'never')}",
-        f"sandbox_mode = {_toml('workspace-write' if sandboxed and not container_boundary else 'danger-full-access')}",
+        f"sandbox_mode = {_toml(sandbox_mode(sandboxed, container_boundary, read_only))}",
         # Only an epic's story session (plain, decided on the device) gets the story note; any other phase follows
         # the platform's prompt and run contract, and the terminal session is the person's own.
         *([f"developer_instructions = {_toml(NOTE)}"] if story and not interactive else []),
@@ -221,7 +221,7 @@ def config_toml(*, base_url: str, headers: dict[str, str], model: str, wrapper: 
         "",
         "[features]",
         "hooks = true",
-        "multi_agent = true",
+        "multi_agent = true", *(["unified_exec_tty = false"] if restricted else []),  # 0.169 keeps unified_exec on
         "",
         *_provider(base_url=base_url, headers=headers, wrapper=wrapper, seat=seat),
         f"[mcp_servers.{CODEX_MCP_SERVER}]",
@@ -231,7 +231,7 @@ def config_toml(*, base_url: str, headers: dict[str, str], model: str, wrapper: 
         'default_tools_approval_mode = "approve"',
         "",
         *_browser_server(browser),
-        *(_shell_environment() if device_turn else []),
+        *_shell_environment(),
         *(line for hook in hook_declarations(wrapper, guarded=device_turn) for line in _hook_block(hook)),
     ]
     return "\n".join(lines) + "\n"
@@ -258,17 +258,17 @@ def prepare_home(prepared: Any, *, sandboxed: bool, interactive: bool = False, d
 
         link_login(home, prepared.extra.get("state_root") or Path(prepared.settings_path).parents[2])
     wrapper = write_env_wrapper(home, prepared)
-    (home / "config.toml").write_text(config_toml(
+    top, tables = permission_profile(prepared, sandboxed, wrapper)
+    (home / "config.toml").write_text(top + config_toml(
         base_url=str(gateway["base_url"]), headers=session_headers(prepared),
         # A seat session uses Codex's own default model unless one is named; a governed one the device's alias.
         model=prepared.model or ("" if seat else str(prepared.extra.get("default_model") or "")),
         wrapper=str(wrapper), sandboxed=sandboxed, interactive=interactive,
-        story=bool(prepared.extra.get("plain")), seat=seat,
+        story=bool(prepared.extra.get("plain")), seat=seat, restricted=restricted_turn(prepared),
         # A run phase that opted in to a browser (``browser_mcp``); never the terminal session or a chat turn.
         browser=prepared.extra.get("browser_mcp") if not interactive else None,
-        container_boundary=container_boundary(prepared), device_turn=device_turn,
-        context_window=int(prepared.extra.get("model_context_window") or 0)),
-        encoding="utf-8")
+        container_boundary=container_boundary(prepared), device_turn=device_turn, read_only=read_only_turn(prepared),
+        context_window=int(prepared.extra.get("model_context_window") or 0)) + tables, encoding="utf-8")
     pin_hooks(home / "config.toml", hook_declarations(str(wrapper), guarded=device_turn))
     (home / "config.toml").chmod(0o644 if agent_mode() else 0o600)
     return home
@@ -294,19 +294,6 @@ def codex_home(prepared: Any) -> Path:
     home.mkdir(exist_ok=True)
     home.chmod(0o3770)
     return home
-
-def container_boundary(prepared: Any) -> bool:
-    return (prepared.env.get(CONTAINER_BOUNDARY_ENV) or os.environ.get(CONTAINER_BOUNDARY_ENV)) == "1"
-
-
-def thread_approval(prepared: Any) -> str:
-    # Behind a container boundary Codex has no sandbox whose refusal would make it ask, so "ask before changes" is
-    # Codex's policy of asking before every command not known to be read-only. Per thread only: Codex 0.169 refuses
-    # ``untrusted`` in config.toml.
-    if container_boundary(prepared) and prepared.extra.get("permission_mode") == ASK_BEFORE_CHANGES:
-        return "untrusted"
-    return CONFIG_APPROVAL
-
 
 def share_threads(home: Path, prepared: Any) -> None:
     # One thread folder per device: an epic's next story runs in a new CODEX_HOME and resumes the thread by id.

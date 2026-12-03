@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
-from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
 
 from app.agent.runtime.trace_runtime import persist_turn_trace
-from app.models import ConnectorHealthLog, DeviceJobEvent, RetentionPolicy, TurnTrace
+from app.models import ConnectorHealthLog, DeviceJob, DeviceJobEvent, RetentionPolicy, TurnTrace
 from app.services.devices.run_trace import compact_finished_turn_text
 from app.services.observability.run_owner_view import HIDDEN_NOTE, run_details_for_viewer
 from app.services.privacy import apply_retention_policies
@@ -28,6 +27,15 @@ async def _trace(db, session, raw_output):
         context_snapshot={"request_id": f"req-{uuid.uuid4().hex[:6]}", "system_prompt": "platform rules"},
         tool_trace=[{"tool_name": "bash", "result": {"stdout": SECRET}}], raw_output=raw_output, usage={},
     )
+
+
+async def _finished_job(db) -> DeviceJob:
+    admin = await admin_user(db)
+    job = DeviceJob(owner_user_id=admin.id, session_id=(await session_for(db, admin)).id, folder="/work",
+                    profile="seat", turn_id="t1")
+    db.add(job)
+    await db.flush()
+    return job
 
 
 @pytest.mark.asyncio
@@ -90,7 +98,7 @@ async def test_retention_reduces_old_run_content_and_drops_old_connection_checks
 
 @pytest.mark.asyncio
 async def test_a_finished_device_turn_keeps_its_text_and_drops_the_chunks(db):
-    job = SimpleNamespace(id=f"job-{uuid.uuid4().hex[:8]}", turn_id="t1")
+    job = await _finished_job(db)
     for seq, kind in enumerate(("text_delta", "text_delta", "tool_use", "text"), start=1):
         db.add(DeviceJobEvent(job_id=job.id, seq=seq, type="job_event", body={"turn_id": "t1", "kind": kind}))
     await db.flush()
@@ -116,7 +124,7 @@ async def test_many_chunks_are_deleted_in_batches_below_the_bind_limit(db, monke
         return await execute(statement, *args, **kwargs)
 
     monkeypatch.setattr(db, "execute", counting)
-    job = SimpleNamespace(id=f"job-{uuid.uuid4().hex[:8]}", turn_id="t1")
+    job = await _finished_job(db)
     kinds = ["text_delta"] * 7 + ["text"]
     for seq, kind in enumerate(kinds, start=1):
         db.add(DeviceJobEvent(job_id=job.id, seq=seq, type="job_event", body={"turn_id": "t1", "kind": kind}))

@@ -176,3 +176,23 @@ async def test_a_taken_session_leaves_the_holders_open_job_behind_and_a_running_
     job.status = "idle"
     await take(db, entry.id, user=taker)
     assert (job.status, job.status_reason, job.owner_user_id) == ("closed", "handed_over", owner.id)
+
+
+@pytest.mark.asyncio
+async def test_an_entry_in_someone_elses_private_workspace_answers_like_an_unknown_one(db):
+    from app.models import Project
+
+    owner = await db.get(User, await make_user(db, admin=False))
+    thread = await chat_session(db, owner)
+    project = await db.get(Project, thread.project_id)
+    project.access_mode, project.owner_user_id = "private", owner.id
+    db.add(UserProject(user_id=owner.id, project_id=project.id, role="owner"))
+    await db.flush()
+    entry = await hand_over(db, user=owner, session_id=thread.id)
+    stranger = await _member(db, project.id)  # a member row in a private Workspace it does not own
+    refused = []
+    for handover_id in (entry.id, "no-such-handover"):
+        with pytest.raises(HandoverError) as error:
+            await take(db, handover_id, user=stranger)
+        refused.append((error.value.code, error.value.status_code, str(error.value)))
+    assert refused[0] == refused[1] == ("unknown_handover", 404, "Unknown handover.")

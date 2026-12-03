@@ -5,13 +5,21 @@ import tomllib
 
 import pytest
 
-from octryx_claude import codex_config, codex_driver, codex_events, codex_trust, contract_change, launch_settings
+from octryx_claude import (
+    codex_config,
+    codex_driver,
+    codex_events,
+    codex_sandbox,
+    codex_trust,
+    contract_change,
+    launch_settings,
+)
 from tests.codex_appserver_fake import fake_appserver
-from tests.codex_driver_support import _prepared
+from tests.codex_driver_support import codex_prepared
 
 
 def test_codex_home_names_only_the_platform_gateway_and_no_key(tmp_path):
-    prepared = _prepared(tmp_path, OPENAI_API_KEY="sk-from-the-shell")
+    prepared = codex_prepared(tmp_path, OPENAI_API_KEY="sk-from-the-shell")
     home = codex_driver.prepare_home(prepared, sandboxed=False)
     config = tomllib.loads((home / "config.toml").read_text())
     provider = config["model_providers"]["octryx"]
@@ -54,9 +62,51 @@ def test_codex_home_names_only_the_platform_gateway_and_no_key(tmp_path):
 
 
 def test_in_a_container_the_container_is_the_sandbox(tmp_path):
-    prepared = _prepared(tmp_path, OCTRYX_CODEX_CONTAINER_BOUNDARY="1")
+    prepared = codex_prepared(tmp_path, OCTRYX_CODEX_CONTAINER_BOUNDARY="1")
     config = tomllib.loads(codex_driver.prepare_home(prepared, sandboxed=True).joinpath("config.toml").read_text())
     assert config["sandbox_mode"] == "danger-full-access"
+    assert "default_permissions" not in config and "permissions" not in config
+
+
+@pytest.mark.parametrize(("mode", "parent"), [("default", ":workspace"), ("plan", ":read-only")])
+def test_a_sandboxed_codex_turn_cannot_read_the_launchers_state(tmp_path, monkeypatch, mode, parent):
+    venv = tmp_path / "state" / "venvs" / "current"
+    monkeypatch.setattr(sys, "prefix", str(venv))  # an installed launcher lives in the state folder
+    monkeypatch.setattr(sys, "platform", "darwin")
+    prepared = codex_prepared(tmp_path / "state")
+    prepared.extra["permission_mode"] = mode
+    home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
+    config = tomllib.loads((home / "config.toml").read_text())
+    state_root = str(tmp_path / "state")
+    profile = config["permissions"][config["default_permissions"]]
+    assert profile["extends"] == parent and config["sandbox_mode"] in ("workspace-write", "read-only")
+    assert profile["filesystem"][state_root] == "deny"
+    # The test-run shim (with the run contract it reads), the launcher's own tools and Codex's shell snapshot run
+    # or are read inside Codex's sandbox: only they stay readable.
+    assert {path for path, access in profile["filesystem"].items() if access == "read"} == {
+        str(home / codex_config.ENV_WRAPPER), str(venv), str(tmp_path / "state" / "tools"),
+        str(tmp_path / "state" / "sessions" / "k1" / "workflow_run.json"), str(home / "shell_snapshots")}
+
+
+def test_on_linux_a_codex_turn_keeps_its_sandbox_without_the_read_block(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")  # bubblewrap keeps no read carve-out inside a denied folder
+    prepared = codex_prepared(tmp_path)
+    prepared.extra["permission_mode"] = "default"
+    config = tomllib.loads(codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True).joinpath(
+        "config.toml").read_text())
+    assert config["sandbox_mode"] == "workspace-write" and "permissions" not in config
+    assert codex_sandbox.thread_permissions(prepared, "workspace-write") == ({"sandbox": "workspace-write"}, {})
+
+
+def test_a_sandboxed_turn_without_a_state_folder_says_it_has_no_read_block(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    prepared = codex_prepared(tmp_path)
+    prepared.extra["permission_mode"] = "default"
+    del prepared.env["OCTRYX_CLAUDE_HOME"]
+    with caplog.at_level("WARNING", logger="octryx_claude.codex_sandbox"):
+        home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
+    assert "permissions" not in tomllib.loads((home / "config.toml").read_text())
+    assert "without the read block" in caplog.text
 
 
 def test_the_launchers_hook_hash_is_the_one_codex_computes():
@@ -67,17 +117,20 @@ def test_the_launchers_hook_hash_is_the_one_codex_computes():
 
 
 def test_tool_shells_get_no_platform_credentials(tmp_path):
-    review = tomllib.loads(codex_driver.prepare_home(_prepared(tmp_path / "a"), sandboxed=True).joinpath(
-        "config.toml").read_text())
-    assert "shell_environment_policy" not in review
-    home = codex_driver.prepare_home(_prepared(tmp_path / "b"), sandboxed=True, device_turn=True)
+    seat = codex_prepared(tmp_path / "a")
+    seat.extra.update(codex_seat=True, state_root=str(tmp_path / "a"))  # the terminal's seat session
+    for interactive in (True, False):  # the person's terminal and the review call
+        config = tomllib.loads(codex_driver.prepare_home(seat, sandboxed=True, interactive=interactive).joinpath(
+            "config.toml").read_text())
+        assert config["shell_environment_policy"]["exclude"] == ["OCTRYX_*", "ANTHROPIC_*", "CLAUDE_CODE_*"]
+    home = codex_driver.prepare_home(codex_prepared(tmp_path / "b"), sandboxed=True, device_turn=True)
     config = tomllib.loads((home / "config.toml").read_text())
     policy = config["shell_environment_policy"]
     assert policy == {"inherit": "all", "ignore_default_excludes": False,
                       "exclude": ["OCTRYX_*", "ANTHROPIC_*", "CLAUDE_CODE_*"]}
     pre = config["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
     assert pre.startswith("exec ") and "codex_hook_guard.py" in pre and "||" not in pre
-    prepared = _prepared(tmp_path / "c", OCTRYX_TURN_MARK="mark-1", OCTRYX_PASSWORD="dev-secret",
+    prepared = codex_prepared(tmp_path / "c", OCTRYX_TURN_MARK="mark-1", OCTRYX_PASSWORD="dev-secret",
                          OCTRYX_CODEX_SEAT_CREDENTIAL="seat-secret")
     assert codex_config.shell_environment(prepared)["set"] == {"OCTRYX_TURN_MARK": "mark-1"}
     home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
@@ -146,9 +199,12 @@ def test_the_terminal_starts_only_an_allowed_engine_and_never_a_bypass():
     assert "Codex (Workspace default" in engine_choice.EngineSetting(
         engine="codex", source="workspace", allowed=("claude_code", "codex"), known=True).line()
     for bypass in (["--yolo"], ["-c", "model_provider=openai"], ["--config=x"], ["--oss"],
-                   ["--dangerously-bypass-approvals-and-sandbox"]):
+                   ["--dangerously-bypass-approvals-and-sandbox"], ["--sandbox", "danger-full-access"],
+                   ["--sandbox=danger-full-access"], ["-s", "danger-full-access"], ["-sdanger-full-access"],
+                   ["--full-auto"], ["-csandbox_mode=danger-full-access"], ["-pother"]):
         assert codex_cli.refused_arg(bypass), bypass
     assert codex_cli.refused_arg(["--search", "explain this repo"]) == ""
+    assert codex_cli.refused_arg(["-m", "gpt-6", "--skip-git-repo-check", "summarize -s"]) == ""
 
 
 def test_the_general_help_names_both_engines():
@@ -159,11 +215,11 @@ def test_the_general_help_names_both_engines():
 
 
 def test_every_session_sees_the_devices_codex_threads(tmp_path):
-    first = _prepared(tmp_path, OCTRYX_CLAUDE_HOME=str(tmp_path / "state"))
+    first = codex_prepared(tmp_path, OCTRYX_CLAUDE_HOME=str(tmp_path / "state"))
     home = codex_driver.prepare_home(first, sandboxed=False)
     (home / "sessions" / "2026" ).mkdir(parents=True)
     (home / "sessions" / "2026" / "rollout-x-th-1.jsonl").write_text("{}")
-    second = _prepared(tmp_path / "other", OCTRYX_CLAUDE_HOME=str(tmp_path / "state"))
+    second = codex_prepared(tmp_path / "other", OCTRYX_CLAUDE_HOME=str(tmp_path / "state"))
     other = codex_driver.prepare_home(second, sandboxed=False)
     assert (other / "sessions" / "2026" / "rollout-x-th-1.jsonl").read_text() == "{}"
     assert (home / "config.toml").exists() and (other / "config.toml").exists()  # config stays per session
@@ -184,13 +240,14 @@ def test_a_too_old_codex_names_the_minimum_the_found_version_and_the_update_comm
 
 def test_codex_stop_hook_has_the_time_to_build_a_large_change(tmp_path):
 
-    home = codex_driver.prepare_home(_prepared(tmp_path), sandboxed=False)
+    home = codex_driver.prepare_home(codex_prepared(tmp_path), sandboxed=False)
     stop = tomllib.loads((home / "config.toml").read_text())["hooks"]["Stop"][0]["hooks"][0]
     assert stop["timeout"] == launch_settings.STOP_HOOK_TIMEOUT >= 3 * contract_change.CHANGE_GIT_TIMEOUT + 60
 
 
 def test_the_wrapper_starts_the_launcher_by_absolute_path_isolated_from_the_work_folder(tmp_path):
-    prepared = _prepared(tmp_path, PATH=f"{tmp_path}/repo/.venv/bin:/usr/bin:/bin", PYTHONPATH=f"{tmp_path}/repo/src")
+    prepared = codex_prepared(tmp_path, PATH=f"{tmp_path}/repo/.venv/bin:/usr/bin:/bin",
+                              PYTHONPATH=f"{tmp_path}/repo/src")
     home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
     wrapper = (home / codex_config.ENV_WRAPPER).read_text()
     assert wrapper.startswith("#!/bin/sh\n")
@@ -220,7 +277,7 @@ def test_the_real_stop_replay_through_the_wrapper_reaches_the_verification(tmp_p
 
     monkeypatch.setattr(plain_driver, "REPLAY_RETRY_SECONDS", 0)
     key = "00000000-0000-4000-8000-0000000000ee"
-    prepared = _prepared(tmp_path, OCTRYX_BASE_URL="http://127.0.0.1:9", OCTRYX_SESSION_KEY=key)
+    prepared = codex_prepared(tmp_path, OCTRYX_BASE_URL="http://127.0.0.1:9", OCTRYX_SESSION_KEY=key)
     prepared.session_key = key
     prepared.extra["gateway"]["base_url"] = "http://127.0.0.1:9"
     home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
@@ -239,7 +296,7 @@ def test_the_real_stop_replay_through_the_wrapper_reaches_the_verification(tmp_p
 def test_a_wrapped_test_run_keeps_the_shells_pythonpath_and_hooks_do_not(tmp_path):
     import subprocess
 
-    prepared = _prepared(tmp_path)
+    prepared = codex_prepared(tmp_path)
     home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
     wrapper = (home / codex_config.ENV_WRAPPER).read_text()
     probe = home / "probe.sh"  # the wrapper with its launcher replaced by a print of what it would get
@@ -260,9 +317,9 @@ def test_codex_streams_its_answer_as_text_deltas_before_the_whole_message(tmp_pa
 
     from octryx_claude import codex_driver, plain_driver
     from tests.codex_appserver_fake import fake_appserver
-    from tests.codex_driver_support import _prepared, _stop_replay
+    from tests.codex_driver_support import codex_prepared, stop_replay
 
-    monkeypatch.setattr(plain_driver, "judged_stop", _stop_replay((None, True)))
+    monkeypatch.setattr(plain_driver, "judged_stop", stop_replay((None, True)))
     codex = fake_appserver(tmp_path / "bin", turns=[[
         {"notify": "item/agentMessage/delta", "params": {"itemId": "a", "delta": "Hel"}},
         {"notify": "item/agentMessage/delta", "params": {"itemId": "a", "delta": "lo."}},
@@ -273,7 +330,7 @@ def test_codex_streams_its_answer_as_text_deltas_before_the_whole_message(tmp_pa
     async def emit(event):
         events.append(event)
 
-    asyncio.run(codex_driver.CodexDriver(str(codex)).run_turn(_prepared(tmp_path), cwd=str(tmp_path), prompt="x",
+    asyncio.run(codex_driver.CodexDriver(str(codex)).run_turn(codex_prepared(tmp_path), cwd=str(tmp_path), prompt="x",
                                                               resume=None, emit=emit))
     texts = [(event["kind"], event["text"]) for event in events if event["kind"] in ("text_delta", "text")]
     assert texts == [("text_delta", "Hel"), ("text_delta", "lo."), ("text", "Hello.")]
@@ -285,9 +342,9 @@ def test_a_compact_turn_compacts_the_thread_and_reports_how_full_its_context_is(
 
     from octryx_claude import codex_driver, plain_driver
     from tests.codex_appserver_fake import fake_appserver
-    from tests.codex_driver_support import _prepared, _stop_replay
+    from tests.codex_driver_support import codex_prepared, stop_replay
 
-    monkeypatch.setattr(plain_driver, "judged_stop", _stop_replay((None, True)))
+    monkeypatch.setattr(plain_driver, "judged_stop", stop_replay((None, True)))
     usage = {"last": {"totalTokens": 12000, "inputTokens": 11000, "cachedInputTokens": 0, "outputTokens": 1000,
                       "reasoningOutputTokens": 0},
              "total": {"totalTokens": 90000, "inputTokens": 80000, "cachedInputTokens": 0, "outputTokens": 10000,
@@ -295,7 +352,7 @@ def test_a_compact_turn_compacts_the_thread_and_reports_how_full_its_context_is(
              "modelContextWindow": 200000}
     codex = fake_appserver(tmp_path / "bin", turns=[[
         {"notify": "thread/tokenUsage/updated", "params": {"tokenUsage": usage}}, {"status": "completed"}]])
-    prepared = _prepared(tmp_path)
+    prepared = codex_prepared(tmp_path)
     events: list[dict] = []
 
     async def emit(event):
@@ -313,12 +370,46 @@ def test_a_gateway_alias_gets_its_context_window_from_the_platform(tmp_path):
     import tomllib
 
     from octryx_claude import codex_driver
-    from tests.codex_driver_support import _prepared
+    from tests.codex_driver_support import codex_prepared
 
-    prepared = _prepared(tmp_path)
+    prepared = codex_prepared(tmp_path)
     prepared.extra["model_context_window"] = 200000
     home = codex_driver.prepare_home(prepared, sandboxed=False)
     assert tomllib.loads((home / "config.toml").read_text())["model_context_window"] == 200000
-    bare = _prepared(tmp_path / "bare")
+    bare = codex_prepared(tmp_path / "bare")
     assert "model_context_window" not in tomllib.loads(
         (codex_driver.prepare_home(bare, sandboxed=False) / "config.toml").read_text())
+
+
+@pytest.mark.parametrize(("mode", "restricted", "interactive_shell"), [
+    ("default", False, True), ("bypassPermissions", False, True),
+    ("plan", False, False),  # a plan turn, a read-only child among them
+    ("default", True, False),  # a path-scoped child: the platform's offer says restricted
+])
+def test_a_restricted_turn_has_no_shell_that_takes_input_later(tmp_path, mode, restricted, interactive_shell):
+    prepared = codex_prepared(tmp_path)
+    prepared.extra.update(permission_mode=mode, restricted=restricted)
+    home = codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True)
+    features = tomllib.loads((home / "config.toml").read_text())["features"]
+    assert features.get("unified_exec_tty", True) is interactive_shell
+
+
+def test_a_restricted_and_an_unrestricted_turn_side_by_side_keep_their_own_config(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    turns = []
+    for key, restricted in (("parent", False), ("child", True)):
+        prepared = codex_prepared(tmp_path / key)
+        session = tmp_path / "state" / "sessions" / key  # one device, its sessions side by side
+        session.mkdir(parents=True)
+        prepared.session_key, prepared.settings_path = key, session / "settings.json"
+        prepared.extra.update(permission_mode="default", restricted=restricted)
+        turns.append(prepared)
+
+    with ThreadPoolExecutor(2) as pool:
+        homes = list(pool.map(lambda prepared: codex_driver.prepare_home(prepared, sandboxed=True, device_turn=True),
+                              turns * 5))
+
+    assert len({str(home) for home in homes}) == 2
+    features = [tomllib.loads((home / "config.toml").read_text())["features"] for home in homes[:2]]
+    assert [feature.get("unified_exec_tty", True) for feature in features] == [True, False]

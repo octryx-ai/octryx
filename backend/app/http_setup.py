@@ -46,6 +46,7 @@ from .api.routes.error_contracts import (
 from .api.routes.identity import api_keys, auth, auth_users, invitations, privacy
 from .api.routes.identity import linked_accounts as linked_account_routes
 from .api.routes.identity import oauth_provider as oauth_provider_routes
+from .api.routes.integrations import router as integrations_router
 from .api.routes.knowledge import (
     knowledge_bindings,
     knowledge_connection_repositories,
@@ -129,6 +130,7 @@ from .api.routes.workflows import (
 from .api.routes.workflows import phased_workflows as phased_workflow_routes
 from .api.routes.workflows import pr_review_bot as pr_review_bot_routes
 from .api.routes.workflows import review_defaults as review_defaults_routes
+from .api.routes.workflows import team_flows as flow_routes
 from .api.routes.workflows import work_item_analysis as work_item_analysis_routes
 from .api.routes.workflows import workflow_handoffs as workflow_handoff_routes
 from .api.routes.workflows import workflow_run_emergency_stop as workflow_run_emergency_stop_routes
@@ -184,7 +186,6 @@ def _configure_middleware(app: FastAPI) -> None:
     settings = get_settings()
     allowed_origins = parse_cors_allowed_origins(settings.cors_allowed_origins)
 
-    # Validate each request's Origin against the explicit allow-list.
     # allow_credentials=True requires Origin to be in the explicit list — we
     # enforce that explicitly rather than relying on browser behavior.
     async def _validate_origin(request: Request, call_next):
@@ -321,12 +322,11 @@ def _configure_routes(app: FastAPI, *, static_dir: Path) -> None:
         unpriced_model_policy_routes.router,
         inbox_routes.router,
         attention_routes.router,
-        workspace_members_routes.router,
+        workspace_members_routes.router, integrations_router,
         workspace_work_me_routes.router,
         workflow_run_routes.router,
         workflow_run_emergency_stop_routes.router, session_handover_routes.router, workflow_handoff_routes.router,
-        work_roles_admin_routes.router,
-        phased_workflow_routes.router,
+        work_roles_admin_routes.router, phased_workflow_routes.router, flow_routes.router,
         speakers.router,
         canvas.router,
         oauth_provider_routes.router,

@@ -191,6 +191,12 @@ def _definition_key_errors(definition: dict[str, Any], graph: PhasedGraph) -> li
         if not isinstance(raw_budget, dict) or set(raw_budget) - set(BUDGET_KEYS) or (
                 len(budget_values(raw_budget)) != len(raw_budget)):
             errors.append(_error("budget", f"budget takes positive numbers for: {', '.join(BUDGET_KEYS)}."))
+    if "pr_size_limit_lines" in definition:
+        from .pr_size import MAX_LIMIT, valid_limit
+
+        if not valid_limit(definition.get("pr_size_limit_lines")):
+            errors.append(_error("pr_size_limit_lines", "pr_size_limit_lines takes a whole number of changed lines "
+                                                        f"from 0 (no limit) to {MAX_LIMIT}."))
     if "models" in definition:
         from .octryx.seat_models import class_models, classes
 
@@ -217,4 +223,7 @@ def _graph_rule_errors(graph: PhasedGraph) -> list[dict[str, str]]:
     from .phase_agents import static_phase_agent_errors
 
     errors.extend(static_phase_agent_errors(graph, require=True))
+    from .sources.post_approval import post_approval_errors
+
+    errors.extend(post_approval_errors(graph))
     return errors

@@ -93,6 +93,9 @@ async def _continue_run(db: AsyncSession, job: DeviceJob, *, failed: bool = Fals
     from ..workflow_runs.teamwork.coordinator import main_turn_ended
 
     await main_turn_ended(db, job.session_id)  # a board wake of the coordinator that waited for this thread
+    from ..session.children.ended import child_turn_ended
+
+    await child_turn_ended(db, job.session_id, failed=failed, said=said)
 
 
 async def _drop_held_prompt(db: AsyncSession, job: DeviceJob) -> None:
@@ -161,7 +164,17 @@ async def _gateway_refusal(db: AsyncSession, job: DeviceJob, *, clear: bool = Fa
     if clear:
         clear_refusal(session)
         return ""
-    return turn_refusal(session, job.turn_id or "")
+    return turn_refusal(session, job.turn_id or "") or _gateway_down(job)
+
+
+def _gateway_down(job: DeviceJob) -> str:
+    # A stream LiteLLM dropped mid-answer leaves no refusal to note; the health state still knows it is down. A seat
+    # turn calls its provider through the seat relay, never LiteLLM.
+    from ..model_gateway.health import bundled_down
+    from ..model_gateway.inbound.refusal_note import REASON_MODEL_GATEWAY_UNAVAILABLE
+    from .contract import PROFILE_SEAT
+
+    return REASON_MODEL_GATEWAY_UNAVAILABLE if job.profile != PROFILE_SEAT and bundled_down() else ""
 
 
 async def _turn_finished_event(db: AsyncSession, job: DeviceJob, message_type: str, body: dict[str, Any]) -> None:

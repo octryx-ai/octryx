@@ -9,6 +9,7 @@ import shlex
 from pathlib import Path
 from typing import Any
 
+from .shell_tools import shell_command
 from .state import LocalState, read_json, write_private_json
 
 STAMPS_FILE = "test_report_stamps.json"
@@ -33,13 +34,11 @@ def _junit_target(words: list[str]) -> str | None:
 
 def declared_report(contract: dict[str, Any] | None, hook_input: dict[str, Any], root: Path) -> Path | None:
     environment = ((contract or {}).get("preparation") or {}).get("environment")
-    tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-    if hook_input.get("tool_name") != "Bash" or not isinstance(environment, dict) or environment.get(
-            "source") not in DECLARED_SOURCES:
+    command = shell_command(hook_input.get("tool_name"), hook_input.get("tool_input"))
+    if command is None or not isinstance(environment, dict) or environment.get("source") not in DECLARED_SOURCES:
         return None
     try:
-        words, declared = shlex.split(str(tool_input.get("command") or "")), shlex.split(str(environment.get("test")
-                                                                                              or ""))
+        words, declared = shlex.split(command), shlex.split(str(environment.get("test") or ""))
     except ValueError:
         return None
     target = _junit_target(words) if words and words == declared else None

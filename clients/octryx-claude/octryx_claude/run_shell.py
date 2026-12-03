@@ -127,6 +127,10 @@ PROTECTED_MARKERS = ("/api/v1/agent-gateway", "/api/v1/mcp/", "/api/v1/model-gat
 LAUNCHER_COMMANDS = frozenset({"octryx-claude", "octryx_claude_entry.py"})
 LAUNCHER_MODULE = "octryx_claude"
 OPEN_SUBCOMMANDS = frozenset({"l10n-merge"})  # no token, no state: a repository build step (self_protection)
+STATE_FOLDER = "/.octryx/claude/"  # self_protection.STATE_FOLDER: the default state root, as a whole folder
+PROTECTED_REASON = "platform_credentials_protected"
+PROTECTED_MESSAGE = ("Octryx protects its own credentials and control endpoints from the session's tools. "
+                     "Use the Octryx MCP tools instead; a workflow confirmation is asked in your permission prompt.")
 
 
 def names_platform_credentials(command_or_path: str, state_root: str = "") -> bool:
@@ -149,6 +153,9 @@ def runs_the_launcher(segments: list[Segment]) -> bool:
 
 __all__ = [
     "DEFAULT_SCM_HOSTS",
+    "PROTECTED_MESSAGE",
+    "PROTECTED_REASON",
+    "STATE_FOLDER",
     "bash_run_rules",
     "hard_denied",
     "names_platform_credentials",

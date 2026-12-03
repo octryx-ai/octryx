@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 import pytest
 from sqlalchemy import select
 
-from app.models import Project, Task, TaskDependency, TaskRun
+from app.models import Project, Session, Task, TaskDependency, TaskRun
 from app.scheduler import TaskScheduler
 
 
@@ -102,6 +102,7 @@ async def test_scheduler_allows_task_when_dependency_condition_matches(db, monke
             output={"status": "completed"},
         )
     )
+    db.add(Session(id="session-123", user_id=auth_user.id, agent_type="diagnosis"))
     await db.commit()
 
     async def fake_run_agent_for_task(db, task, prompt, **kwargs):

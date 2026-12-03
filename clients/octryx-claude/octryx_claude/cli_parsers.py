@@ -10,6 +10,7 @@ from . import (
     analyze_cli,
     configure_cli,
     device_cli,
+    engine_choice,
     handoff_cli,
     mobile_cli,
     profile_choice,
@@ -18,7 +19,7 @@ from . import (
 from .pet import cli as pet_cli
 
 SUBCOMMANDS = ("login", "seat-login", "status", "configure", "api-key-helper", "mcp-headers", "hook", "handoff",
-               "resume", "analyze", "device", "pet", "mobile", "profiles", "context-manager")
+               "resume", "analyze", "device", "pet", "mobile", "profiles", "context-manager", "acp")
 
 
 def subcommand_parser() -> argparse.ArgumentParser:
@@ -40,8 +41,16 @@ def subcommand_parser() -> argparse.ArgumentParser:
                                         "user-prompt-submit", "user-prompt-expansion", "pre-compact",
                                         "session-start", "post-compact"))
     context = sub.add_parser("context-manager", help="what sessions keep when they compact (on by default)")
-    context.add_argument("context_action", nargs="?", choices=("on", "off", "status", "lessons"), default="status")
-    context.add_argument("lessons_switch", nargs="?", choices=("on", "off"), default=None)
+    context.add_argument("context_action", nargs="?", choices=("on", "off", "status"), default="status")
+    acp = sub.add_parser("acp", help="serve the Agent Client Protocol on stdio (an editor starts this command)")
+    acp.add_argument("--profile", choices=(profile_choice.PROFILE_AUTO, *launch_process.PROFILES),
+                     default=profile_choice.PROFILE_AUTO)
+    acp.add_argument("--workspace", default="")
+    acp.add_argument("--work-item", default="")
+    acp.add_argument("--no-code-intelligence", action="store_true")
+    acp.add_argument("--engine", choices=(engine_choice.CLAUDE_CODE, engine_choice.CODEX),
+                     default=engine_choice.CLAUDE_CODE)
+    acp.add_argument("--model", default="", help="Codex: a model alias the Workspace admits (default: the main alias)")
     handoff_cli.add_parsers(sub)
     analyze_cli.add_parser(sub)
     configure_cli.add_parser(sub)

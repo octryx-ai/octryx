@@ -20,6 +20,7 @@ from .continuation_marker import (
     _set_marker,
 )
 from .continuation_turn import _start_continuation_turn, _turn_refused, _turn_started
+from .gateway_wait import wait_for_model_gateway
 from .phase_sessions import _remember_ended_pass, _remember_phase_session
 from .run_turn import REASON_SEAT_LIMIT, _switch_to_governed, start_run_turn
 from .turn_failures import (
@@ -171,6 +172,9 @@ async def continue_after_device_turn(db: AsyncSession, session_id: str, *, failu
             db, await lock_run(db, run), marker, said, failure=failure, seat_rate_limits=seat_rate_limits):
         return
     elif failure and rejected and _current_pass_started(run, marker) and await _wait_while_device_busy(
+            db, await lock_run(db, run), failure):
+        return
+    elif failure and _current_pass_started(run, marker) and await wait_for_model_gateway(
             db, await lock_run(db, run), failure):
         return
     elif failure and _current_pass_started(run, marker) and await _retry_after_transient_failure(

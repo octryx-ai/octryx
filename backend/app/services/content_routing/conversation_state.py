@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import ContentConversationState
+from ...models import ContentConversationState, Session
 from ...time_utils import utc_now
 from ..content_detection.scanner import ScanReport
 
@@ -69,6 +69,8 @@ async def remember(session_id: str | None, key: str, report: ScanReport, *, poli
         async with db_core.async_session_factory() as db:
             row = await _row(db, session_id, key)
             now = utc_now()
+            if row is None and await db.get(Session, session_id) is None:
+                return  # a tool call outside a session (an account check, a flow step) has no conversation to badge
             if row is None:
                 row = ContentConversationState(session_id=session_id, conversation_key=key, categories=[],
                                                detectors={}, first_at=now)

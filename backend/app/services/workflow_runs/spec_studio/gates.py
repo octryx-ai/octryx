@@ -88,6 +88,18 @@ def _glossary(artefact: dict[str, Any]) -> list[dict[str, str]]:
     return points
 
 
+def _workspace_words(artefact: dict[str, Any], glossary: list[dict[str, Any]]) -> list[dict[str, str]]:
+    points = []
+    for screen in artefact["screens"]:
+        copy = " ".join(block_texts([*screen["filled"], *screen["empty"]]))
+        for entry in glossary:
+            for word in entry.get("avoid") or []:
+                if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", copy, re.IGNORECASE):
+                    points.append(_point("glossary", screen["id"], f"{screen['name']}: '{word}' is used; the "
+                                         f"Workspace's glossary says '{entry['term']}'."))
+    return points
+
+
 def _conditions(artefact: dict[str, Any]) -> list[dict[str, str]]:
     points = [_point("conditions", c["word"], f"'{c['word']}': define it (field or formula).")
               for c in artefact["conditions"] if not c["definition"]]
@@ -125,10 +137,11 @@ def _acceptance(artefact: dict[str, Any], state: dict[str, Any]) -> list[dict[st
 
 
 def open_points(artefact: dict[str, Any], state: dict[str, Any], design: dict[str, Any],
-                deviations: list[dict[str, Any]] = ()) -> list[dict[str, str]]:
+                deviations: list[dict[str, Any]] = (), glossary: list[dict[str, Any]] = ()) -> list[dict[str, str]]:
     # A product owner's point is settled in the Studio, never sent to the agent.
     return [*_screens(artefact), *_contrast(design), *_deviations(list(deviations)), *_requirements(artefact),
-            *_rules(artefact, state), *_glossary(artefact), *_conditions(artefact), *_acceptance(artefact, state)]
+            *_rules(artefact, state), *_glossary(artefact), *_workspace_words(artefact, list(glossary)),
+            *_conditions(artefact), *_acceptance(artefact, state)]
 
 
 def needs_revision(points: list[dict[str, str]]) -> bool:

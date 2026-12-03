@@ -5,15 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from ...models import WorkspaceContentGovernance, WorkspaceContentHandling
 from ..content_detection.vocabulary import (
     DETECTOR_CREDENTIAL_ASSIGNMENT,
     DETECTOR_EMAIL,
     DETECTOR_IBAN,
     DETECTOR_INTERNAL_IP,
+    DETECTOR_LOCATION,
+    DETECTOR_PERSON_NAME,
     DETECTOR_PHONE,
     DETECTOR_SECRETS,
 )
@@ -50,6 +48,8 @@ REASON_COMMAND_DENIED = "command_denied"
 REASON_PLATFORM_ONLY = "platform_calls_only"
 REASON_OLDER_HISTORY_MASKED = "older_history_masked"
 RECORD_KIND = "content_handling"
+AUDIT_ACTION = "content_handling.changed"
+AUDIT_RESOURCE = "workspace_content_handling"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +57,8 @@ class ContentKind:
     kind: str
     label: str
     commands: bool = False
+    # A coding agent's request body is mostly code: named-entity detection there is slow and reads identifiers as names.
+    gateway: bool = True
 
 
 KINDS: tuple[ContentKind, ...] = (
@@ -66,9 +68,12 @@ KINDS: tuple[ContentKind, ...] = (
     ContentKind(DETECTOR_INTERNAL_IP, "Internal IP addresses", commands=True),
     ContentKind(DETECTOR_IBAN, "IBANs"),
     ContentKind(DETECTOR_PHONE, "Phone numbers"),
+    ContentKind(DETECTOR_PERSON_NAME, "Person names (named-entity recognition)", gateway=False),
+    ContentKind(DETECTOR_LOCATION, "Places and addresses (named-entity recognition)", gateway=False),
 )
 KIND_IDS: frozenset[str] = frozenset(item.kind for item in KINDS)
 COMMAND_KINDS: frozenset[str] = frozenset(item.kind for item in KINDS if item.commands)
+GATEWAY_KINDS: frozenset[str] = frozenset(item.kind for item in KINDS if item.gateway)
 
 #: The platform's own model calls and the external coding agents' gateway share one setting. Their defaults differ
 #: only in email: in code it is real data (git authors, package metadata, fixtures), so a coding agent gets it as is.
@@ -102,8 +107,6 @@ POINT_CODEX_SEAT = "codex_seat"
 POINT_COMMANDS = "commands"
 
 
-
-
 @dataclass(frozen=True, slots=True)
 class KindHandling:
     kind: str
@@ -121,6 +124,7 @@ class HandlingPlan:
     surface: str
     items: tuple[KindHandling, ...]
     governance_alias: str | None
+    ner_languages: tuple[str, ...] = ()
 
     def get(self, kind: str) -> KindHandling:
         return next(item for item in self.items if item.kind == kind)
@@ -159,10 +163,13 @@ Settings = Mapping[str, str]
 
 
 def _applies(surface: str, info: ContentKind, action: str) -> bool:
-    return surface != SURFACE_COMMANDS or info.commands
+    if surface == SURFACE_COMMANDS:
+        return info.commands
+    return surface != SURFACE_GATEWAY or info.gateway
 
 
-def plan_for(settings: Settings, surface: str, governance_alias: str | None = None) -> HandlingPlan:
+def plan_for(settings: Settings, surface: str, governance_alias: str | None = None,
+             ner_languages: tuple[str, ...] = ()) -> HandlingPlan:
     defaults = SHIPPED_DEFAULTS[surface]
     items = []
     for info in KINDS:
@@ -170,7 +177,7 @@ def plan_for(settings: Settings, surface: str, governance_alias: str | None = No
             items.append(KindHandling(info.kind, settings[info.kind], False))
         else:
             items.append(KindHandling(info.kind, defaults.get(info.kind, ACTION_NONE), True))
-    return HandlingPlan(surface, tuple(items), governance_alias)
+    return HandlingPlan(surface, tuple(items), governance_alias, ner_languages)
 
 
 def shipped_plan(surface: str) -> HandlingPlan:
@@ -207,41 +214,9 @@ class PlatformScope:
 HandlingScope = str | PlatformScope
 
 
-async def workspace_settings(db: AsyncSession, workspace_id: str | None) -> dict[str, str]:
-    if not workspace_id:
-        return {}
-    rows = (await db.execute(select(WorkspaceContentHandling).where(
-        WorkspaceContentHandling.workspace_id == workspace_id))).scalars()
-    return {row.kind: row.action for row in rows if row.kind in KIND_IDS and row.action in ACTIONS}
-
-
-async def governance_alias(db: AsyncSession, workspace_id: str | None) -> str | None:
-    if not workspace_id:
-        return None
-    return (await db.execute(select(WorkspaceContentGovernance.governance_alias).where(
-        WorkspaceContentGovernance.workspace_id == workspace_id))).scalar_one_or_none()
-
-
-async def content_handling(db: AsyncSession, workspace_id: str | None, surface: str) -> HandlingPlan:
-    return plan_for(await workspace_settings(db, workspace_id), surface, await governance_alias(db, workspace_id))
-
-
-async def content_handling_isolated(scope: HandlingScope, surface: str) -> HandlingPlan:
-    if isinstance(scope, PlatformScope):
-        return shipped_plan(surface)
-    if not isinstance(scope, str) or not scope.strip():
-        raise ContentHandlingScopeMissingError(surface)
-    workspace_id = scope
-    from ...db import core as db_core
-
-    try:
-        async with db_core.async_session_factory() as session:
-            return await content_handling(session, workspace_id, surface)
-    except Exception as exc:  # noqa: BLE001 - an unread setting refuses; it is never replaced by a default
-        raise ContentHandlingUnavailableError(workspace_id) from exc
-
-
 __all__ = [
+    "AUDIT_ACTION",
+    "AUDIT_RESOURCE",
     "ACTIONS",
     "ACTION_DENY",
     "ACTION_MASK",
@@ -252,6 +227,7 @@ __all__ = [
     "ACTION_REROUTE",
     "ACTION_REVIEW",
     "COMMAND_KINDS",
+    "GATEWAY_KINDS",
     "KINDS",
     "KIND_IDS",
     "MASKING",
@@ -293,10 +269,6 @@ __all__ = [
     "HandlingScope",
     "KindHandling",
     "PlatformScope",
-    "content_handling",
-    "content_handling_isolated",
-    "governance_alias",
     "plan_for",
     "shipped_plan",
-    "workspace_settings",
 ]

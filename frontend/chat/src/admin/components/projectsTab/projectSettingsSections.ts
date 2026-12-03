@@ -4,6 +4,7 @@ export type ProjectSettingsTab =
   | "overview"
   | "access"
   | "roles"
+  | "integrations"
   | "plugins"
   | "models"
   | "coding"
@@ -25,6 +26,7 @@ export const PROJECT_SETTINGS_SECTIONS: ProjectSettingsSection[] = [
   { key: "overview", label: "Overview" },
   { key: "access", label: "Access" },
   { key: "roles", label: "Roles" },
+  { key: "integrations", label: "Integrations" },
   { key: "plugins", label: "Plugins" },
   { key: "models", label: "Models" },
   { key: "coding", label: "Coding tools & devices" },
@@ -45,7 +47,7 @@ export type ProjectSettingsGroup = { key: string; label: string; sections: Proje
 export const PROJECT_SETTINGS_GROUPS: ProjectSettingsGroup[] = [
   { key: "general", label: "Overview", sections: ["overview", "diagnostics"] },
   // Plugins: switching the image's plugins on in this Workspace sits next to who may do what.
-  { key: "access", label: "Access", sections: ["access", "roles", "plugins"] },
+  { key: "access", label: "Access", sections: ["access", "roles", "integrations", "plugins"] },
   { key: "ai", label: "Models & agents", sections: ["models", "agents", "coding", "voice"] },
   { key: "data", label: "Data", sections: ["connectors", "knowledge", "repositories"] },
   { key: "rules", label: "Rules & monitoring", sections: ["rules", "observability"] },

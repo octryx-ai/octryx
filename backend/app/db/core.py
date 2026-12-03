@@ -66,6 +66,7 @@ def independent_write_engine(engine: AsyncEngine) -> AsyncEngine:
                 "max_overflow": _INDEPENDENT_MAX_OVERFLOW, "pool_timeout": settings.db_pool_timeout,
                 "pool_pre_ping": not sqlite}
     independent = create_async_engine(engine.url, connect_args={"timeout": 60} if sqlite else {}, **pool)
+    configure_sqlite_connections(independent)
     _independent_engines[engine.sync_engine] = independent
     # It lives as long as its caller's engine: a pooled connection left open would outlive the caller's dispose (at
     # shutdown, or before a database is dropped).
@@ -112,17 +113,23 @@ def _normalize_session_datetimes(session, _flush_context, _instances):
         _normalize_naive_datetime_columns(instance)
 
 
-if _is_sqlite:
+def _configure_sqlite(dbapi_connection, _connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA synchronous=NORMAL")
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.execute("PRAGMA busy_timeout=60000")
+    cursor.execute(f"PRAGMA journal_size_limit={SQLITE_WAL_JOURNAL_SIZE_LIMIT_BYTES}")
+    cursor.close()
 
-    @event.listens_for(async_engine.sync_engine, "connect")
-    def _configure_sqlite(dbapi_connection, _connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA journal_mode=WAL")
-        cursor.execute("PRAGMA synchronous=NORMAL")
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.execute("PRAGMA busy_timeout=60000")
-        cursor.execute(f"PRAGMA journal_size_limit={SQLITE_WAL_JOURNAL_SIZE_LIMIT_BYTES}")
-        cursor.close()
+
+def configure_sqlite_connections(engine: AsyncEngine) -> None:
+    # SQLite enforces foreign keys only on a connection that turned them on: every engine sets them per connection.
+    if engine.dialect.name == "sqlite" and not event.contains(engine.sync_engine, "connect", _configure_sqlite):
+        event.listen(engine.sync_engine, "connect", _configure_sqlite)
+
+
+configure_sqlite_connections(async_engine)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

@@ -34,7 +34,7 @@ test("a user's API keys load, create with scopes and expiry, revoke after a conf
   assert.deepEqual(calls[1], ["POST", "/admin/chat/api/panel/users/u1/api-keys", { name: "ci", scopes: ["read", "write"], expires_at: "2030-01-02T00:00:00.000Z" }]);
   assert.equal(state.apiKeyCreatedSecret, "secret-1");
   assert.deepEqual(plain(state.apiKeys).map((key) => key.id), ["k2", "k1"]);
-  assert.deepEqual([state.apiKeyName, state.apiKeyScopes, state.apiKeyExpiresAt], ["", "", ""]);
+  assert.deepEqual([state.apiKeyName, state.apiKeyScopes, state.apiKeyExpiresAt], ["", "read", ""], "a new key starts from the read scope");
   await act(async () => { await state.revokeApiKey({ id: "k1", name: "old" }); });
   assert.equal(calls.length, 2, "no revoke without a confirm");
   confirmAnswer = true;

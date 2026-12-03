@@ -183,6 +183,11 @@ async def test_admin_circuit_breakers_endpoint_lists_breakers_and_failed_runs(ad
             last_error="jira down",
         )
     )
+    db.add(Task(dispatch_binding="task_definition", id="task-1", name="Dead task", description="test",
+               task_type="agent_run", agent_type="change", is_active=True, owner_id="user-1"))
+    await db.flush()
+    db.add(TaskRun(id="run-1", task_id="task-1", status="error", started_by="user-1", input_={}))
+    await db.flush()
     db.add(
         FailedTaskRun(
             id=str(uuid.uuid4()),

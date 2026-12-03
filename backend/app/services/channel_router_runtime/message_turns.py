@@ -7,6 +7,7 @@ from app.services.ai_marking_channels import marked_message, reaches_others
 from app.services.run_capability.worker_profiles import worker_session_capability_metadata
 
 from .approval_commands import SENDER_UNRESOLVED_REPLY, is_approval_command
+from .post_here import bind_here, is_post_here
 from .run_as import resolve_run_as_user
 from .sender_identity import resolve_sender_user_id
 
@@ -99,6 +100,11 @@ class ChannelTurnsMixin:
         if sender_user_id is None and is_approval_command(content):
             # An unresolved sender never decides, whatever the channel runs it as.
             await plugin.send_message(target, SENDER_UNRESOLVED_REPLY)
+            return None
+        if is_post_here(content):
+            await plugin.send_message(target, await bind_here(
+                db, plugin=plugin, msg=msg, channel_id=inbound.channel_id, project_id=inbound.project_id,
+                sender_user_id=sender_user_id))
             return None
         run_as = await resolve_run_as_user(
             db, plugin, channel_id=inbound.channel_id, project_id=inbound.project_id, resolved=sender_user_id

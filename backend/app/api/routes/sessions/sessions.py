@@ -19,11 +19,13 @@ from ....services.session.api import (
 from ....services.session.feedback import SessionFeedbackRefusedError
 from ....services.session.pdf_export import build_session_pdf_export
 from ._session_api_helpers import FeedbackCreate, FeedbackResponse, get_message_feedback, submit_message_feedback
+from ._sessions_children_routes import router as children_router
 from ._sessions_coordinator_routes import router as coordinator_router
 from ._sessions_sharing_routes import router as sharing_router
 from ._sessions_turn_routes import router as turn_router
 
 router = APIRouter(prefix="/api/v1/sessions", tags=["sessions"])
+router.include_router(children_router)
 router.include_router(coordinator_router)
 router.include_router(turn_router)
 

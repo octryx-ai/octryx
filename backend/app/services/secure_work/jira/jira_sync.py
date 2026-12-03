@@ -62,7 +62,7 @@ async def run_jira_work_item_sync(
     dry_run: bool,
 ) -> dict[str, Any]:
     # One run at a time per configuration; previews and request-supplied issue lists bypass the lease and window.
-    from ..sync_window import acquire_sync_lease, sync_window
+    from ..sync_window import acquire_sync_lease, release_sync_lease, sync_window
 
     if dry_run or isinstance(payload.get("issues"), list):
         return await _run_jira_sync(db, config_id=config_id, current_user=current_user, payload=payload,
@@ -75,7 +75,7 @@ async def run_jira_work_item_sync(
         return await _skipped_run(db, config=config, current_user=current_user, payload=payload)
     started = time.monotonic()
     window: dict[str, Any] = {}
-    outcome, items = "failed", 0
+    outcome, items, released = "failed", 0, False
     try:
         window = await sync_window(db, config, payload)
         result = await _run_jira_sync(db, config_id=config_id, current_user=current_user, payload=payload,
@@ -83,11 +83,13 @@ async def run_jira_work_item_sync(
         run = dict(result.get("sync_run") or {})
         outcome = str(run.get("status") or "completed")
         items = int(dict(run.get("summary") or {}).get("total_source") or 0)
+        released = await release_sync_lease(db, config_id)  # this run holds the row: another session would wait
         return result
     finally:
         record_run(kind="jira", window=str(window.get("mode") or "none"), outcome=outcome, items=items,
                    seconds=time.monotonic() - started)
-        await _release_lease_isolated(config_id)
+        if not released:
+            await _release_lease_isolated(config_id)
 
 
 async def _release_lease_isolated(config_id: str) -> None:
@@ -97,7 +99,7 @@ async def _release_lease_isolated(config_id: str) -> None:
 
     try:
         async with db_core.async_session_factory() as own:
-            await release_sync_lease(own, config_id)
+            await release_sync_lease(own, config_id, skip_locked=True)  # a failed run may still hold the row
             await own.commit()
     except Exception:  # noqa: BLE001 - the lease expires by itself (sync_window.RUN_LEASE)
         logger.warning("jira_sync.lease_release_failed config=%s", config_id, exc_info=True)

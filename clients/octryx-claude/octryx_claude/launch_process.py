@@ -79,12 +79,16 @@ def _flag_name(arg: str) -> str:
     return arg.split("=", 1)[0]
 
 
+def check_user_flags(user_args: Sequence[str]) -> None:
+    for arg in user_args:
+        if arg.startswith("-") and _flag_name(arg) in REFUSED_FLAGS:
+            raise LaunchRefusedError("flag_not_allowed", _flag_name(arg))
+
+
 def build_claude_argv(claude: str, *, settings_path: Path, mcp_path: Path, session_key: str,
                       user_args: Sequence[str], plugin_dir: Path | None = None) -> list[str]:
+    check_user_flags(user_args)
     names = [_flag_name(arg) for arg in user_args if arg.startswith("-")]
-    for name in names:
-        if name in REFUSED_FLAGS:
-            raise LaunchRefusedError("flag_not_allowed", name)
     argv = [claude, "--settings", str(settings_path), "--strict-mcp-config", "--mcp-config", str(mcp_path)]
     if plugin_dir is not None:
         argv += ["--plugin-dir", str(plugin_dir)]

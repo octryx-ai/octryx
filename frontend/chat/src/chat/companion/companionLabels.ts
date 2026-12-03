@@ -48,6 +48,7 @@ export const PAUSE_REASON: Record<string, string> = {
   publish_unverified: "publishing was not verified", review_no_decision: "the review made no decision",
   runtime_failed: "the run location failed", watch_timeout: "waiting for merge took too long",
   workspace_dirty: "the folder has uncommitted changes",
+  pr_too_large: "the change is too large for one pull request",
   emergency_stop: "stopped by emergency stop",
   loop_detected: "paused automatically after a loop",
 };

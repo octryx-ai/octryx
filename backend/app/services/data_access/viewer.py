@@ -27,6 +27,8 @@ class RequestScope:
 class Viewer:
     user_id: str | None
     scope: RequestScope | None = field(default=None, compare=False, repr=False)
+    # A Workspace-bound API key: every other Workspace is hidden like a foreign private one.
+    workspace_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,8 +66,8 @@ def reset_viewer(token: Token) -> None:
     _DATA_VIEWER.reset(token)
 
 
-def bind_request_viewer(user_id: str | None) -> Viewer:
-    viewer = Viewer(str(user_id) if user_id else None, scope=_REQUEST_SCOPE.get())
+def bind_request_viewer(user_id: str | None, *, workspace_id: str | None = None) -> Viewer:
+    viewer = Viewer(str(user_id) if user_id else None, scope=_REQUEST_SCOPE.get(), workspace_id=workspace_id or None)
     _DATA_VIEWER.set(viewer)
     return viewer
 
@@ -96,7 +98,7 @@ def as_viewer(user_id: str | None) -> Iterator[Viewer]:
 def background_viewer() -> DataViewer | None:
     """The current viewer for work that outlives the request: the same person, without the request's lifetime."""
     viewer = current_viewer()
-    return Viewer(viewer.user_id) if isinstance(viewer, Viewer) else viewer
+    return Viewer(viewer.user_id, workspace_id=viewer.workspace_id) if isinstance(viewer, Viewer) else viewer
 
 
 @contextmanager

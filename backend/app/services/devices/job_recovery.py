@@ -72,11 +72,13 @@ async def fail_stalled_turns(db: AsyncSession, *, device_id: str | None = None,
                         details={"device_id": job.device_id, "turn_id": job.turn_id, "stale_turn_minutes": minutes}))
         stalled.append(job)
     await db.flush()
+    from ..session.children.ended import child_turn_ended
     from ..workflow_runs.octryx.continuation import continue_after_device_turn
 
     for job in stalled:
         # A pending next phase starts after a stalled turn; a stalled phase turn pauses its run.
         await continue_after_device_turn(db, job.session_id, failure=REASON_TURN_STALLED)
+        await child_turn_ended(db, job.session_id, failed=True)
     return stalled
 
 

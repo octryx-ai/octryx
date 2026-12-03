@@ -1,0 +1,3206 @@
+{
+ "version": 1,
+ "seed": 3003,
+ "texts": [
+  {
+   "id": "de-001",
+   "lang": "de",
+   "text": "Hallo Laura, bitte schick die unterschriebene Offerte bis Freitag an paul.wagner@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 6,
+     "end": 11
+    },
+    {
+     "type": "email",
+     "start": 69,
+     "end": 92
+    }
+   ]
+  },
+  {
+   "id": "de-002",
+   "lang": "de",
+   "text": "Hallo Lea, bitte schick die unterschriebene Offerte bis Freitag an leon.keller@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 6,
+     "end": 9
+    },
+    {
+     "type": "email",
+     "start": 67,
+     "end": 90
+    }
+   ]
+  },
+  {
+   "id": "de-003",
+   "lang": "de",
+   "text": "Hallo Anna, bitte schick die unterschriebene Offerte bis Freitag an felix.vogel@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 6,
+     "end": 10
+    },
+    {
+     "type": "email",
+     "start": 68,
+     "end": 91
+    }
+   ]
+  },
+  {
+   "id": "de-004",
+   "lang": "de",
+   "text": "Hallo Anna, bitte schick die unterschriebene Offerte bis Freitag an jonas.roth@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 6,
+     "end": 10
+    },
+    {
+     "type": "email",
+     "start": 68,
+     "end": 90
+    }
+   ]
+  },
+  {
+   "id": "de-005",
+   "lang": "de",
+   "text": "Hallo Mia, bitte schick die unterschriebene Offerte bis Freitag an anna.brunner@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 6,
+     "end": 9
+    },
+    {
+     "type": "email",
+     "start": 67,
+     "end": 91
+    }
+   ]
+  },
+  {
+   "id": "de-006",
+   "lang": "de",
+   "text": "Kundin Mia Keller, wohnhaft Lindenstrasse 0, 0000 Zürich, meldet einen Wasserschaden in der Küche.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 17
+    },
+    {
+     "type": "location",
+     "start": 28,
+     "end": 56
+    }
+   ]
+  },
+  {
+   "id": "de-007",
+   "lang": "de",
+   "text": "Kundin Anna Vogel, wohnhaft Rosengasse 0, 00000 München, meldet einen Wasserschaden in der Küche.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 17
+    },
+    {
+     "type": "location",
+     "start": 28,
+     "end": 55
+    }
+   ]
+  },
+  {
+   "id": "de-008",
+   "lang": "de",
+   "text": "Kundin Paul Meier, wohnhaft Ahornallee 0, 00000 Berlin, meldet einen Wasserschaden in der Küche.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 17
+    },
+    {
+     "type": "location",
+     "start": 28,
+     "end": 54
+    }
+   ]
+  },
+  {
+   "id": "de-009",
+   "lang": "de",
+   "text": "Kundin Anna Graf, wohnhaft Rosengasse 0, 00000 München, meldet einen Wasserschaden in der Küche.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 16
+    },
+    {
+     "type": "location",
+     "start": 27,
+     "end": 54
+    }
+   ]
+  },
+  {
+   "id": "de-010",
+   "lang": "de",
+   "text": "Kundin Anna Brunner, wohnhaft Birkenweg 0, 0000 Bern, meldet einen Wasserschaden in der Küche.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 19
+    },
+    {
+     "type": "location",
+     "start": 30,
+     "end": 52
+    }
+   ]
+  },
+  {
+   "id": "de-011",
+   "lang": "de",
+   "text": "Neuer Mitarbeiter: Paul Frei, geb. 9. Mai 1968, Start am 1. Februar. Lohn auf AT80 0000 0422 3793 0599.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 28
+    },
+    {
+     "type": "date_of_birth",
+     "start": 35,
+     "end": 46
+    },
+    {
+     "type": "iban",
+     "start": 78,
+     "end": 102
+    }
+   ]
+  },
+  {
+   "id": "de-012",
+   "lang": "de",
+   "text": "Neuer Mitarbeiter: Mia Frei, geb. 03.07.1979, Start am 1. Februar. Lohn auf DE16 0000 0000 1077 5122 50.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 27
+    },
+    {
+     "type": "date_of_birth",
+     "start": 34,
+     "end": 44
+    },
+    {
+     "type": "iban",
+     "start": 76,
+     "end": 103
+    }
+   ]
+  },
+  {
+   "id": "de-013",
+   "lang": "de",
+   "text": "Neuer Mitarbeiter: Anna Vogel, geb. 21.12.1990, Start am 1. Februar. Lohn auf DE39 0000 0000 7972 8168 79.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 29
+    },
+    {
+     "type": "date_of_birth",
+     "start": 36,
+     "end": 46
+    },
+    {
+     "type": "iban",
+     "start": 78,
+     "end": 105
+    }
+   ]
+  },
+  {
+   "id": "de-014",
+   "lang": "de",
+   "text": "Neuer Mitarbeiter: Elias Huber, geb. 03.07.1979, Start am 1. Februar. Lohn auf AT77 0000 0828 3570 9641.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 30
+    },
+    {
+     "type": "date_of_birth",
+     "start": 37,
+     "end": 47
+    },
+    {
+     "type": "iban",
+     "start": 79,
+     "end": 103
+    }
+   ]
+  },
+  {
+   "id": "de-015",
+   "lang": "de",
+   "text": "Neuer Mitarbeiter: Leon Meier, geb. 14. März 1987, Start am 1. Februar. Lohn auf AT62 0000 0853 4313 9735.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 29
+    },
+    {
+     "type": "date_of_birth",
+     "start": 36,
+     "end": 49
+    },
+    {
+     "type": "iban",
+     "start": 81,
+     "end": 105
+    }
+   ]
+  },
+  {
+   "id": "de-016",
+   "lang": "de",
+   "text": "Rückruf erbeten: Paul Frei, Tel. +41 00 555 12 34, wegen der offenen Rechnung.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 26
+    },
+    {
+     "type": "phone",
+     "start": 33,
+     "end": 49
+    }
+   ]
+  },
+  {
+   "id": "de-017",
+   "lang": "de",
+   "text": "Rückruf erbeten: Leon Graf, Tel. 0000 5550 1234, wegen der offenen Rechnung.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 26
+    },
+    {
+     "type": "phone",
+     "start": 33,
+     "end": 47
+    }
+   ]
+  },
+  {
+   "id": "de-018",
+   "lang": "de",
+   "text": "Rückruf erbeten: Mia Baumann, Tel. 000 555 98 76, wegen der offenen Rechnung.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 28
+    },
+    {
+     "type": "phone",
+     "start": 35,
+     "end": 48
+    }
+   ]
+  },
+  {
+   "id": "de-019",
+   "lang": "de",
+   "text": "Rückruf erbeten: Mia Brunner, Tel. 0000 5550 1234, wegen der offenen Rechnung.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 28
+    },
+    {
+     "type": "phone",
+     "start": 35,
+     "end": 49
+    }
+   ]
+  },
+  {
+   "id": "de-020",
+   "lang": "de",
+   "text": "Rückruf erbeten: Anna Schmid, Tel. 0000 5550 1234, wegen der offenen Rechnung.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 28
+    },
+    {
+     "type": "phone",
+     "start": 35,
+     "end": 49
+    }
+   ]
+  },
+  {
+   "id": "de-021",
+   "lang": "de",
+   "text": "Bitte überweise die Spesen von Paul auf das Konto CH61 0000 0661 6400 6533 2 (Inhaber Paul Keller).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 31,
+     "end": 35
+    },
+    {
+     "type": "iban",
+     "start": 50,
+     "end": 76
+    },
+    {
+     "type": "person",
+     "start": 86,
+     "end": 97
+    }
+   ]
+  },
+  {
+   "id": "de-022",
+   "lang": "de",
+   "text": "Bitte überweise die Spesen von Lukas auf das Konto AT610000011484538587 (Inhaber Leon Huber).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 31,
+     "end": 36
+    },
+    {
+     "type": "iban",
+     "start": 51,
+     "end": 71
+    },
+    {
+     "type": "person",
+     "start": 81,
+     "end": 91
+    }
+   ]
+  },
+  {
+   "id": "de-023",
+   "lang": "de",
+   "text": "Bitte überweise die Spesen von Leon auf das Konto CH65 0000 0808 5050 8941 8 (Inhaber Jonas Meier).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 31,
+     "end": 35
+    },
+    {
+     "type": "iban",
+     "start": 50,
+     "end": 76
+    },
+    {
+     "type": "person",
+     "start": 86,
+     "end": 97
+    }
+   ]
+  },
+  {
+   "id": "de-024",
+   "lang": "de",
+   "text": "Bitte überweise die Spesen von Jonas auf das Konto AT65 0000 0714 7981 3448 (Inhaber Elias Baumann).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 31,
+     "end": 36
+    },
+    {
+     "type": "iban",
+     "start": 51,
+     "end": 75
+    },
+    {
+     "type": "person",
+     "start": 85,
+     "end": 98
+    }
+   ]
+  },
+  {
+   "id": "de-025",
+   "lang": "de",
+   "text": "Bitte überweise die Spesen von Mia auf das Konto AT43 0000 0500 3762 3665 (Inhaber Jonas Huber).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 31,
+     "end": 34
+    },
+    {
+     "type": "iban",
+     "start": 49,
+     "end": 73
+    },
+    {
+     "type": "person",
+     "start": 83,
+     "end": 94
+    }
+   ]
+  },
+  {
+   "id": "de-026",
+   "lang": "de",
+   "text": "Lea Wagner hat heute angerufen und bittet um einen Termin. Erreichbar unter 000 555 98 76.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 10
+    },
+    {
+     "type": "phone",
+     "start": 76,
+     "end": 89
+    }
+   ]
+  },
+  {
+   "id": "de-027",
+   "lang": "de",
+   "text": "Sophie Roth hat heute angerufen und bittet um einen Termin. Erreichbar unter 000 555 98 76.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 11
+    },
+    {
+     "type": "phone",
+     "start": 77,
+     "end": 90
+    }
+   ]
+  },
+  {
+   "id": "de-028",
+   "lang": "de",
+   "text": "Marie Frei hat heute angerufen und bittet um einen Termin. Erreichbar unter 000 555 98 76.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 10
+    },
+    {
+     "type": "phone",
+     "start": 76,
+     "end": 89
+    }
+   ]
+  },
+  {
+   "id": "de-029",
+   "lang": "de",
+   "text": "Anna Baumann hat heute angerufen und bittet um einen Termin. Erreichbar unter 000 555 98 76.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 12
+    },
+    {
+     "type": "phone",
+     "start": 78,
+     "end": 91
+    }
+   ]
+  },
+  {
+   "id": "de-030",
+   "lang": "de",
+   "text": "Jonas Baumann hat heute angerufen und bittet um einen Termin. Erreichbar unter +41 00 555 01 77.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 13
+    },
+    {
+     "type": "phone",
+     "start": 79,
+     "end": 95
+    }
+   ]
+  },
+  {
+   "id": "de-031",
+   "lang": "de",
+   "text": "Lieferadresse geändert: Jonas Vogel, Birkenweg 0, 0000 Bern. Bestätigung ging an sophie.brunner@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 24,
+     "end": 35
+    },
+    {
+     "type": "location",
+     "start": 37,
+     "end": 59
+    },
+    {
+     "type": "email",
+     "start": 81,
+     "end": 107
+    }
+   ]
+  },
+  {
+   "id": "de-032",
+   "lang": "de",
+   "text": "Lieferadresse geändert: Leon Schmid, Seestrasse 0, 0000 Thalwil. Bestätigung ging an lea.vogel@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 24,
+     "end": 35
+    },
+    {
+     "type": "location",
+     "start": 37,
+     "end": 63
+    },
+    {
+     "type": "email",
+     "start": 85,
+     "end": 106
+    }
+   ]
+  },
+  {
+   "id": "de-033",
+   "lang": "de",
+   "text": "Lieferadresse geändert: Elias Graf, Bahnhofplatz 0, 0000 Luzern. Bestätigung ging an laura.baumann@example.org.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 24,
+     "end": 34
+    },
+    {
+     "type": "location",
+     "start": 36,
+     "end": 63
+    },
+    {
+     "type": "email",
+     "start": 85,
+     "end": 110
+    }
+   ]
+  },
+  {
+   "id": "de-034",
+   "lang": "de",
+   "text": "Lieferadresse geändert: Lukas Baumann, Rosengasse 0, 00000 München. Bestätigung ging an leon.schmid@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 24,
+     "end": 37
+    },
+    {
+     "type": "location",
+     "start": 39,
+     "end": 66
+    },
+    {
+     "type": "email",
+     "start": 88,
+     "end": 111
+    }
+   ]
+  },
+  {
+   "id": "de-035",
+   "lang": "de",
+   "text": "Lieferadresse geändert: Marie Graf, Rosengasse 0, 00000 München. Bestätigung ging an mia.meier@example.org.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 24,
+     "end": 34
+    },
+    {
+     "type": "location",
+     "start": 36,
+     "end": 63
+    },
+    {
+     "type": "email",
+     "start": 85,
+     "end": 106
+    }
+   ]
+  },
+  {
+   "id": "de-036",
+   "lang": "de",
+   "text": "Im Gespräch mit Paul Wagner wurde vereinbart, dass Leon die Präsentation übernimmt.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 27
+    },
+    {
+     "type": "person",
+     "start": 51,
+     "end": 55
+    }
+   ]
+  },
+  {
+   "id": "de-037",
+   "lang": "de",
+   "text": "Im Gespräch mit Felix Roth wurde vereinbart, dass Sophie die Präsentation übernimmt.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 26
+    },
+    {
+     "type": "person",
+     "start": 50,
+     "end": 56
+    }
+   ]
+  },
+  {
+   "id": "de-038",
+   "lang": "de",
+   "text": "Im Gespräch mit Paul Huber wurde vereinbart, dass Paul die Präsentation übernimmt.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 26
+    },
+    {
+     "type": "person",
+     "start": 50,
+     "end": 54
+    }
+   ]
+  },
+  {
+   "id": "de-039",
+   "lang": "de",
+   "text": "Im Gespräch mit Mia Schmid wurde vereinbart, dass Leon die Präsentation übernimmt.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 26
+    },
+    {
+     "type": "person",
+     "start": 50,
+     "end": 54
+    }
+   ]
+  },
+  {
+   "id": "de-040",
+   "lang": "de",
+   "text": "Im Gespräch mit Sophie Frei wurde vereinbart, dass Elias die Präsentation übernimmt.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 27
+    },
+    {
+     "type": "person",
+     "start": 51,
+     "end": 56
+    }
+   ]
+  },
+  {
+   "id": "de-041",
+   "lang": "de",
+   "text": "Geburtsdatum der versicherten Person: 21.12.1990. Name: Elias Frei.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 38,
+     "end": 48
+    },
+    {
+     "type": "person",
+     "start": 56,
+     "end": 66
+    }
+   ]
+  },
+  {
+   "id": "de-042",
+   "lang": "de",
+   "text": "Geburtsdatum der versicherten Person: 14. März 1987. Name: Laura Schmid.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 38,
+     "end": 51
+    },
+    {
+     "type": "person",
+     "start": 59,
+     "end": 71
+    }
+   ]
+  },
+  {
+   "id": "de-043",
+   "lang": "de",
+   "text": "Geburtsdatum der versicherten Person: 03.07.1979. Name: Lukas Brunner.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 38,
+     "end": 48
+    },
+    {
+     "type": "person",
+     "start": 56,
+     "end": 69
+    }
+   ]
+  },
+  {
+   "id": "de-044",
+   "lang": "de",
+   "text": "Geburtsdatum der versicherten Person: 14. März 1987. Name: Leon Brunner.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 38,
+     "end": 51
+    },
+    {
+     "type": "person",
+     "start": 59,
+     "end": 71
+    }
+   ]
+  },
+  {
+   "id": "de-045",
+   "lang": "de",
+   "text": "Geburtsdatum der versicherten Person: 21.12.1990. Name: Mia Vogel.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 38,
+     "end": 48
+    },
+    {
+     "type": "person",
+     "start": 56,
+     "end": 65
+    }
+   ]
+  },
+  {
+   "id": "de-046",
+   "lang": "de",
+   "text": "Von: anna.graf@example.org\nBetreff: Konto gesperrt\nGuten Tag, hier ist Lukas Huber. Mein Login geht seit gestern nicht.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 5,
+     "end": 26
+    },
+    {
+     "type": "person",
+     "start": 71,
+     "end": 82
+    }
+   ]
+  },
+  {
+   "id": "de-047",
+   "lang": "de",
+   "text": "Von: felix.wagner@example.org\nBetreff: Konto gesperrt\nGuten Tag, hier ist Sophie Meier. Mein Login geht seit gestern nicht.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 5,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 74,
+     "end": 86
+    }
+   ]
+  },
+  {
+   "id": "de-048",
+   "lang": "de",
+   "text": "Von: lea.schmid@example.com\nBetreff: Konto gesperrt\nGuten Tag, hier ist Lukas Keller. Mein Login geht seit gestern nicht.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 5,
+     "end": 27
+    },
+    {
+     "type": "person",
+     "start": 72,
+     "end": 84
+    }
+   ]
+  },
+  {
+   "id": "de-049",
+   "lang": "de",
+   "text": "Von: marie.wagner@example.com\nBetreff: Konto gesperrt\nGuten Tag, hier ist Felix Roth. Mein Login geht seit gestern nicht.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 5,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 74,
+     "end": 84
+    }
+   ]
+  },
+  {
+   "id": "de-050",
+   "lang": "de",
+   "text": "Von: laura.graf@example.com\nBetreff: Konto gesperrt\nGuten Tag, hier ist Sophie Wagner. Mein Login geht seit gestern nicht.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 5,
+     "end": 27
+    },
+    {
+     "type": "person",
+     "start": 72,
+     "end": 85
+    }
+   ]
+  },
+  {
+   "id": "de-051",
+   "lang": "de",
+   "text": "Notfallkontakt für Marie: Leon Graf, Handy 000 555 98 76.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 24
+    },
+    {
+     "type": "person",
+     "start": 26,
+     "end": 35
+    },
+    {
+     "type": "phone",
+     "start": 43,
+     "end": 56
+    }
+   ]
+  },
+  {
+   "id": "de-052",
+   "lang": "de",
+   "text": "Notfallkontakt für Paul: Elias Vogel, Handy 0000 5550 1234.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 23
+    },
+    {
+     "type": "person",
+     "start": 25,
+     "end": 36
+    },
+    {
+     "type": "phone",
+     "start": 44,
+     "end": 58
+    }
+   ]
+  },
+  {
+   "id": "de-053",
+   "lang": "de",
+   "text": "Notfallkontakt für Paul: Lukas Brunner, Handy 000 555 98 76.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 23
+    },
+    {
+     "type": "person",
+     "start": 25,
+     "end": 38
+    },
+    {
+     "type": "phone",
+     "start": 46,
+     "end": 59
+    }
+   ]
+  },
+  {
+   "id": "de-054",
+   "lang": "de",
+   "text": "Notfallkontakt für Jonas: Marie Brunner, Handy 0000 5550 1234.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 24
+    },
+    {
+     "type": "person",
+     "start": 26,
+     "end": 39
+    },
+    {
+     "type": "phone",
+     "start": 47,
+     "end": 61
+    }
+   ]
+  },
+  {
+   "id": "de-055",
+   "lang": "de",
+   "text": "Notfallkontakt für Jonas: Laura Roth, Handy 0000 5550 1234.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 19,
+     "end": 24
+    },
+    {
+     "type": "person",
+     "start": 26,
+     "end": 36
+    },
+    {
+     "type": "phone",
+     "start": 44,
+     "end": 58
+    }
+   ]
+  },
+  {
+   "id": "de-056",
+   "lang": "de",
+   "text": "Die Mieterin Elias Keller (9. Mai 1968) zieht per Ende Monat aus Rosengasse 0, 00000 München aus.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 25
+    },
+    {
+     "type": "date_of_birth",
+     "start": 27,
+     "end": 38
+    },
+    {
+     "type": "location",
+     "start": 65,
+     "end": 92
+    }
+   ]
+  },
+  {
+   "id": "de-057",
+   "lang": "de",
+   "text": "Die Mieterin Laura Brunner (14. März 1987) zieht per Ende Monat aus Seestrasse 0, 0000 Thalwil aus.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 26
+    },
+    {
+     "type": "date_of_birth",
+     "start": 28,
+     "end": 41
+    },
+    {
+     "type": "location",
+     "start": 68,
+     "end": 94
+    }
+   ]
+  },
+  {
+   "id": "de-058",
+   "lang": "de",
+   "text": "Die Mieterin Elias Frei (1985-11-02) zieht per Ende Monat aus Bahnhofplatz 0, 0000 Luzern aus.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 23
+    },
+    {
+     "type": "date_of_birth",
+     "start": 25,
+     "end": 35
+    },
+    {
+     "type": "location",
+     "start": 62,
+     "end": 89
+    }
+   ]
+  },
+  {
+   "id": "de-059",
+   "lang": "de",
+   "text": "Die Mieterin Lea Vogel (14. März 1987) zieht per Ende Monat aus Birkenweg 0, 0000 Bern aus.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 22
+    },
+    {
+     "type": "date_of_birth",
+     "start": 24,
+     "end": 37
+    },
+    {
+     "type": "location",
+     "start": 64,
+     "end": 86
+    }
+   ]
+  },
+  {
+   "id": "de-060",
+   "lang": "de",
+   "text": "Die Mieterin Lukas Keller (03.07.1979) zieht per Ende Monat aus Bahnhofplatz 0, 0000 Luzern aus.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 25
+    },
+    {
+     "type": "date_of_birth",
+     "start": 27,
+     "end": 37
+    },
+    {
+     "type": "location",
+     "start": 64,
+     "end": 91
+    }
+   ]
+  },
+  {
+   "id": "de-061",
+   "lang": "de",
+   "text": "Ticket 4821: Laura Huber kann sich nicht anmelden, bitte unter 000 555 12 34 oder laura.baumann@example.com melden.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 24
+    },
+    {
+     "type": "phone",
+     "start": 63,
+     "end": 76
+    },
+    {
+     "type": "email",
+     "start": 82,
+     "end": 107
+    }
+   ]
+  },
+  {
+   "id": "de-062",
+   "lang": "de",
+   "text": "Ticket 4821: Leon Baumann kann sich nicht anmelden, bitte unter +49 00 5550 1234 oder leon.wagner@example.com melden.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 25
+    },
+    {
+     "type": "phone",
+     "start": 64,
+     "end": 80
+    },
+    {
+     "type": "email",
+     "start": 86,
+     "end": 109
+    }
+   ]
+  },
+  {
+   "id": "de-063",
+   "lang": "de",
+   "text": "Ticket 4821: Jonas Roth kann sich nicht anmelden, bitte unter +41 00 555 01 77 oder paul.roth@example.org melden.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 23
+    },
+    {
+     "type": "phone",
+     "start": 62,
+     "end": 78
+    },
+    {
+     "type": "email",
+     "start": 84,
+     "end": 105
+    }
+   ]
+  },
+  {
+   "id": "de-064",
+   "lang": "de",
+   "text": "Ticket 4821: Leon Graf kann sich nicht anmelden, bitte unter 0000 5550 1234 oder anna.huber@example.org melden.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 22
+    },
+    {
+     "type": "phone",
+     "start": 61,
+     "end": 75
+    },
+    {
+     "type": "email",
+     "start": 81,
+     "end": 103
+    }
+   ]
+  },
+  {
+   "id": "de-065",
+   "lang": "de",
+   "text": "Ticket 4821: Marie Roth kann sich nicht anmelden, bitte unter 000 555 12 34 oder marie.frei@example.com melden.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 23
+    },
+    {
+     "type": "phone",
+     "start": 62,
+     "end": 75
+    },
+    {
+     "type": "email",
+     "start": 81,
+     "end": 103
+    }
+   ]
+  },
+  {
+   "id": "de-066",
+   "lang": "de",
+   "text": "Gutschrift an Jonas Vogel, IBAN CH61 0000 0939 7296 2335 2, Betrag CHF 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 14,
+     "end": 25
+    },
+    {
+     "type": "iban",
+     "start": 32,
+     "end": 58
+    }
+   ]
+  },
+  {
+   "id": "de-067",
+   "lang": "de",
+   "text": "Gutschrift an Jonas Schmid, IBAN AT75 0000 0573 4621 3025, Betrag CHF 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 14,
+     "end": 26
+    },
+    {
+     "type": "iban",
+     "start": 33,
+     "end": 57
+    }
+   ]
+  },
+  {
+   "id": "de-068",
+   "lang": "de",
+   "text": "Gutschrift an Paul Brunner, IBAN AT64 0000 0456 1018 7103, Betrag CHF 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 14,
+     "end": 26
+    },
+    {
+     "type": "iban",
+     "start": 33,
+     "end": 57
+    }
+   ]
+  },
+  {
+   "id": "de-069",
+   "lang": "de",
+   "text": "Gutschrift an Sophie Wagner, IBAN CH93 0000 0657 6591 2374 3, Betrag CHF 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 14,
+     "end": 27
+    },
+    {
+     "type": "iban",
+     "start": 34,
+     "end": 60
+    }
+   ]
+  },
+  {
+   "id": "de-070",
+   "lang": "de",
+   "text": "Gutschrift an Leon Graf, IBAN CH3200000393846778959, Betrag CHF 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 14,
+     "end": 23
+    },
+    {
+     "type": "iban",
+     "start": 30,
+     "end": 51
+    }
+   ]
+  },
+  {
+   "id": "de-071",
+   "lang": "de",
+   "text": "Notiz: Elias und Anna prüfen bis Mittwoch die Zahlen von Lea Vogel.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 12
+    },
+    {
+     "type": "person",
+     "start": 17,
+     "end": 21
+    },
+    {
+     "type": "person",
+     "start": 57,
+     "end": 66
+    }
+   ]
+  },
+  {
+   "id": "de-072",
+   "lang": "de",
+   "text": "Notiz: Lea und Lukas prüfen bis Mittwoch die Zahlen von Marie Wagner.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 10
+    },
+    {
+     "type": "person",
+     "start": 15,
+     "end": 20
+    },
+    {
+     "type": "person",
+     "start": 56,
+     "end": 68
+    }
+   ]
+  },
+  {
+   "id": "de-073",
+   "lang": "de",
+   "text": "Notiz: Lea und Sophie prüfen bis Mittwoch die Zahlen von Mia Wagner.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 10
+    },
+    {
+     "type": "person",
+     "start": 15,
+     "end": 21
+    },
+    {
+     "type": "person",
+     "start": 57,
+     "end": 67
+    }
+   ]
+  },
+  {
+   "id": "de-074",
+   "lang": "de",
+   "text": "Notiz: Laura und Sophie prüfen bis Mittwoch die Zahlen von Leon Brunner.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 12
+    },
+    {
+     "type": "person",
+     "start": 17,
+     "end": 23
+    },
+    {
+     "type": "person",
+     "start": 59,
+     "end": 71
+    }
+   ]
+  },
+  {
+   "id": "de-075",
+   "lang": "de",
+   "text": "Notiz: Elias und Marie prüfen bis Mittwoch die Zahlen von Marie Brunner.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 7,
+     "end": 12
+    },
+    {
+     "type": "person",
+     "start": 17,
+     "end": 22
+    },
+    {
+     "type": "person",
+     "start": 58,
+     "end": 71
+    }
+   ]
+  },
+  {
+   "id": "de-076",
+   "lang": "de",
+   "text": "Deployment um 03:14 UTC am 28.11.2026 fehlgeschlagen; Rollback auf v2.4.1 abgeschlossen.",
+   "spans": []
+  },
+  {
+   "id": "de-077",
+   "lang": "de",
+   "text": "Der Build auf main ist grün, 1'204 Tests in 6 Minuten.",
+   "spans": []
+  },
+  {
+   "id": "de-078",
+   "lang": "de",
+   "text": "SELECT name, email FROM kunden WHERE erstellt_am > '2025-01-01';",
+   "spans": []
+  },
+  {
+   "id": "de-079",
+   "lang": "de",
+   "text": "Rechnungsbetrag CHF 1'240.50, zahlbar innert 30 Tagen nach dem 15.01.2026.",
+   "spans": []
+  },
+  {
+   "id": "de-080",
+   "lang": "de",
+   "text": "Das Büro in Zürich zieht im März ins neue Gebäude.",
+   "spans": []
+  },
+  {
+   "id": "de-081",
+   "lang": "de",
+   "text": "Die Cluster in Berlin und Frankfurt melden 99.95 % Verfügbarkeit.",
+   "spans": []
+  },
+  {
+   "id": "de-082",
+   "lang": "de",
+   "text": "Bestellung 4471-2290 versandt, Sendungsnummer 9912 3456 7788.",
+   "spans": []
+  },
+  {
+   "id": "de-083",
+   "lang": "de",
+   "text": "Wir migrieren von Jackson auf Gson für die JSON-Serialisierung.",
+   "spans": []
+  },
+  {
+   "id": "de-084",
+   "lang": "de",
+   "text": "Port 8443 ist offen, das Zertifikat läuft am 2027-03-01 ab.",
+   "spans": []
+  },
+  {
+   "id": "de-085",
+   "lang": "de",
+   "text": "Das Quartalsergebnis liegt 4.2 % über Budget.",
+   "spans": []
+  },
+  {
+   "id": "de-086",
+   "lang": "de",
+   "text": "Version 3.8.0 des Modells wird ab Montag ausgerollt.",
+   "spans": []
+  },
+  {
+   "id": "de-087",
+   "lang": "de",
+   "text": "def iban_gueltig(wert: str) -> bool: return len(wert) >= 15",
+   "spans": []
+  },
+  {
+   "id": "de-088",
+   "lang": "de",
+   "text": "Die Retrospektive findet jeden zweiten Donnerstag um 14 Uhr statt.",
+   "spans": []
+  },
+  {
+   "id": "de-089",
+   "lang": "de",
+   "text": "Artikelnummer 100-2045-77 ist ausverkauft, Nachlieferung in KW 6.",
+   "spans": []
+  },
+  {
+   "id": "de-090",
+   "lang": "de",
+   "text": "Die Lizenz gilt für 250 Arbeitsplätze bis Ende 2027.",
+   "spans": []
+  },
+  {
+   "id": "de-091",
+   "lang": "de",
+   "text": "Fehlercode 0x80070005: Zugriff verweigert beim Schreiben der Logdatei.",
+   "spans": []
+  },
+  {
+   "id": "de-092",
+   "lang": "de",
+   "text": "Das Kafka-Topic orders.v2 hat 12 Partitionen und Replikationsfaktor 3.",
+   "spans": []
+  },
+  {
+   "id": "de-093",
+   "lang": "de",
+   "text": "Die Schulung 'Sicher im Netz' dauert 90 Minuten.",
+   "spans": []
+  },
+  {
+   "id": "de-094",
+   "lang": "de",
+   "text": "Der Zug nach Bern fährt um 07:32 ab Gleis 4.",
+   "spans": []
+  },
+  {
+   "id": "de-095",
+   "lang": "de",
+   "text": "Budget 2027: 1.2 Mio. für Infrastruktur, 0.4 Mio. für Lizenzen.",
+   "spans": []
+  },
+  {
+   "id": "de-096",
+   "lang": "de",
+   "text": "Merge-Request 512 wartet auf ein zweites Review.",
+   "spans": []
+  },
+  {
+   "id": "de-097",
+   "lang": "de",
+   "text": "Das Spring-Boot-Upgrade auf 3.4 ist für Sprint 23 geplant.",
+   "spans": []
+  },
+  {
+   "id": "de-098",
+   "lang": "de",
+   "text": "Temperatur im Serverraum: 22.5 °C, Luftfeuchtigkeit 41 %.",
+   "spans": []
+  },
+  {
+   "id": "de-099",
+   "lang": "de",
+   "text": "Die Kundenzufriedenheit stieg von 7.9 auf 8.4 Punkte.",
+   "spans": []
+  },
+  {
+   "id": "de-100",
+   "lang": "de",
+   "text": "Hotline-Öffnungszeiten: Montag bis Freitag, 8 bis 17 Uhr.",
+   "spans": []
+  },
+  {
+   "id": "en-101",
+   "lang": "en",
+   "text": "Hi Isla, please send the signed quote to samuel.turner@example.org by Friday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 3,
+     "end": 7
+    },
+    {
+     "type": "email",
+     "start": 41,
+     "end": 66
+    }
+   ]
+  },
+  {
+   "id": "en-102",
+   "lang": "en",
+   "text": "Hi Noah, please send the signed quote to chloe.reed@example.org by Friday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 3,
+     "end": 7
+    },
+    {
+     "type": "email",
+     "start": 41,
+     "end": 63
+    }
+   ]
+  },
+  {
+   "id": "en-103",
+   "lang": "en",
+   "text": "Hi Oliver, please send the signed quote to chloe.hughes@example.net by Friday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 3,
+     "end": 9
+    },
+    {
+     "type": "email",
+     "start": 43,
+     "end": 67
+    }
+   ]
+  },
+  {
+   "id": "en-104",
+   "lang": "en",
+   "text": "Hi Isla, please send the signed quote to samuel.hughes@example.net by Friday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 3,
+     "end": 7
+    },
+    {
+     "type": "email",
+     "start": 41,
+     "end": 66
+    }
+   ]
+  },
+  {
+   "id": "en-105",
+   "lang": "en",
+   "text": "Hi James, please send the signed quote to olivia.reed@example.net by Friday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 3,
+     "end": 8
+    },
+    {
+     "type": "email",
+     "start": 42,
+     "end": 65
+    }
+   ]
+  },
+  {
+   "id": "en-106",
+   "lang": "en",
+   "text": "Customer Isla Carter, living at 0 Elm Road, Leeds LS0 0AB, reported a leaking pipe in the kitchen.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 9,
+     "end": 20
+    },
+    {
+     "type": "location",
+     "start": 32,
+     "end": 57
+    }
+   ]
+  },
+  {
+   "id": "en-107",
+   "lang": "en",
+   "text": "Customer Ruby Ellis, living at 0 Harbour Lane, Bristol BS0 0TT, reported a leaking pipe in the kitchen.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 9,
+     "end": 19
+    },
+    {
+     "type": "location",
+     "start": 31,
+     "end": 62
+    }
+   ]
+  },
+  {
+   "id": "en-108",
+   "lang": "en",
+   "text": "Customer Olivia Bennett, living at 0 Maple Avenue, Springfield, IL 00000, reported a leaking pipe in the kitchen.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 9,
+     "end": 23
+    },
+    {
+     "type": "location",
+     "start": 35,
+     "end": 72
+    }
+   ]
+  },
+  {
+   "id": "en-109",
+   "lang": "en",
+   "text": "Customer Samuel Turner, living at 0 Mill Court, York YO0 0EP, reported a leaking pipe in the kitchen.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 9,
+     "end": 22
+    },
+    {
+     "type": "location",
+     "start": 34,
+     "end": 60
+    }
+   ]
+  },
+  {
+   "id": "en-110",
+   "lang": "en",
+   "text": "Customer Daniel Bennett, living at 0 Elm Road, Leeds LS0 0AB, reported a leaking pipe in the kitchen.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 9,
+     "end": 23
+    },
+    {
+     "type": "location",
+     "start": 35,
+     "end": 60
+    }
+   ]
+  },
+  {
+   "id": "en-111",
+   "lang": "en",
+   "text": "New hire: Daniel Ellis, born 03/07/1979, starts on 1 February. Salary goes to AT450000019606039833.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 10,
+     "end": 22
+    },
+    {
+     "type": "date_of_birth",
+     "start": 29,
+     "end": 39
+    },
+    {
+     "type": "iban",
+     "start": 78,
+     "end": 98
+    }
+   ]
+  },
+  {
+   "id": "en-112",
+   "lang": "en",
+   "text": "New hire: Daniel Morgan, born 03/07/1979, starts on 1 February. Salary goes to AT110000067940625084.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 10,
+     "end": 23
+    },
+    {
+     "type": "date_of_birth",
+     "start": 30,
+     "end": 40
+    },
+    {
+     "type": "iban",
+     "start": 79,
+     "end": 99
+    }
+   ]
+  },
+  {
+   "id": "en-113",
+   "lang": "en",
+   "text": "New hire: James Ellis, born 1985-11-02, starts on 1 February. Salary goes to CH83 0000 0051 7275 9286 8.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 10,
+     "end": 21
+    },
+    {
+     "type": "date_of_birth",
+     "start": 28,
+     "end": 38
+    },
+    {
+     "type": "iban",
+     "start": 77,
+     "end": 103
+    }
+   ]
+  },
+  {
+   "id": "en-114",
+   "lang": "en",
+   "text": "New hire: Noah Reed, born July 3, 1979, starts on 1 February. Salary goes to DE68 0000 0000 5507 9471 26.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 10,
+     "end": 19
+    },
+    {
+     "type": "date_of_birth",
+     "start": 26,
+     "end": 38
+    },
+    {
+     "type": "iban",
+     "start": 77,
+     "end": 104
+    }
+   ]
+  },
+  {
+   "id": "en-115",
+   "lang": "en",
+   "text": "New hire: Henry Turner, born 1985-11-02, starts on 1 February. Salary goes to CH0500000636102077545.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 10,
+     "end": 22
+    },
+    {
+     "type": "date_of_birth",
+     "start": 29,
+     "end": 39
+    },
+    {
+     "type": "iban",
+     "start": 78,
+     "end": 99
+    }
+   ]
+  },
+  {
+   "id": "en-116",
+   "lang": "en",
+   "text": "Please call back Daniel Price on 202-555-0122 about the open invoice.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 29
+    },
+    {
+     "type": "phone",
+     "start": 33,
+     "end": 45
+    }
+   ]
+  },
+  {
+   "id": "en-117",
+   "lang": "en",
+   "text": "Please call back James Ellis on +44 20 7946 0958 about the open invoice.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 28
+    },
+    {
+     "type": "phone",
+     "start": 32,
+     "end": 48
+    }
+   ]
+  },
+  {
+   "id": "en-118",
+   "lang": "en",
+   "text": "Please call back James Reed on +1 202 555 0147 about the open invoice.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 27
+    },
+    {
+     "type": "phone",
+     "start": 31,
+     "end": 46
+    }
+   ]
+  },
+  {
+   "id": "en-119",
+   "lang": "en",
+   "text": "Please call back Noah Reed on +44 7700 900123 about the open invoice.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 26
+    },
+    {
+     "type": "phone",
+     "start": 30,
+     "end": 45
+    }
+   ]
+  },
+  {
+   "id": "en-120",
+   "lang": "en",
+   "text": "Please call back Henry Bennett on (202) 555-0183 about the open invoice.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 30
+    },
+    {
+     "type": "phone",
+     "start": 34,
+     "end": 48
+    }
+   ]
+  },
+  {
+   "id": "en-121",
+   "lang": "en",
+   "text": "Refund the expenses of Oliver to account DE04000000005546112831 (holder Isla Price).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 23,
+     "end": 29
+    },
+    {
+     "type": "iban",
+     "start": 41,
+     "end": 63
+    },
+    {
+     "type": "person",
+     "start": 72,
+     "end": 82
+    }
+   ]
+  },
+  {
+   "id": "en-122",
+   "lang": "en",
+   "text": "Refund the expenses of Grace to account DE93000000003335305465 (holder Oliver Carter).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 23,
+     "end": 28
+    },
+    {
+     "type": "iban",
+     "start": 40,
+     "end": 62
+    },
+    {
+     "type": "person",
+     "start": 71,
+     "end": 84
+    }
+   ]
+  },
+  {
+   "id": "en-123",
+   "lang": "en",
+   "text": "Refund the expenses of Olivia to account CH16 0000 0188 6970 8543 8 (holder Oliver Hughes).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 23,
+     "end": 29
+    },
+    {
+     "type": "iban",
+     "start": 41,
+     "end": 67
+    },
+    {
+     "type": "person",
+     "start": 76,
+     "end": 89
+    }
+   ]
+  },
+  {
+   "id": "en-124",
+   "lang": "en",
+   "text": "Refund the expenses of Chloe to account AT790000006975879614 (holder James Carter).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 23,
+     "end": 28
+    },
+    {
+     "type": "iban",
+     "start": 40,
+     "end": 60
+    },
+    {
+     "type": "person",
+     "start": 69,
+     "end": 81
+    }
+   ]
+  },
+  {
+   "id": "en-125",
+   "lang": "en",
+   "text": "Refund the expenses of Henry to account CH56 0000 0936 3025 6057 7 (holder Chloe Walsh).",
+   "spans": [
+    {
+     "type": "person",
+     "start": 23,
+     "end": 28
+    },
+    {
+     "type": "iban",
+     "start": 40,
+     "end": 66
+    },
+    {
+     "type": "person",
+     "start": 75,
+     "end": 86
+    }
+   ]
+  },
+  {
+   "id": "en-126",
+   "lang": "en",
+   "text": "Oliver Price called today and asked for an appointment. Phone: +44 20 7946 0958.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 12
+    },
+    {
+     "type": "phone",
+     "start": 63,
+     "end": 79
+    }
+   ]
+  },
+  {
+   "id": "en-127",
+   "lang": "en",
+   "text": "James Morgan called today and asked for an appointment. Phone: +44 20 7946 0958.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 12
+    },
+    {
+     "type": "phone",
+     "start": 63,
+     "end": 79
+    }
+   ]
+  },
+  {
+   "id": "en-128",
+   "lang": "en",
+   "text": "Henry Hayes called today and asked for an appointment. Phone: (202) 555-0183.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 11
+    },
+    {
+     "type": "phone",
+     "start": 62,
+     "end": 76
+    }
+   ]
+  },
+  {
+   "id": "en-129",
+   "lang": "en",
+   "text": "Grace Carter called today and asked for an appointment. Phone: +44 7700 900123.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 12
+    },
+    {
+     "type": "phone",
+     "start": 63,
+     "end": 78
+    }
+   ]
+  },
+  {
+   "id": "en-130",
+   "lang": "en",
+   "text": "Ruby Reed called today and asked for an appointment. Phone: 202-555-0122.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 0,
+     "end": 9
+    },
+    {
+     "type": "phone",
+     "start": 60,
+     "end": 72
+    }
+   ]
+  },
+  {
+   "id": "en-131",
+   "lang": "en",
+   "text": "Delivery address changed: Noah Hughes, 0 Willow Close, Oxford OX0 0HG. Confirmation sent to james.foster@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 26,
+     "end": 37
+    },
+    {
+     "type": "location",
+     "start": 39,
+     "end": 69
+    },
+    {
+     "type": "email",
+     "start": 92,
+     "end": 116
+    }
+   ]
+  },
+  {
+   "id": "en-132",
+   "lang": "en",
+   "text": "Delivery address changed: Grace Bennett, 0 Willow Close, Oxford OX0 0HG. Confirmation sent to henry.reed@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 26,
+     "end": 39
+    },
+    {
+     "type": "location",
+     "start": 41,
+     "end": 71
+    },
+    {
+     "type": "email",
+     "start": 94,
+     "end": 116
+    }
+   ]
+  },
+  {
+   "id": "en-133",
+   "lang": "en",
+   "text": "Delivery address changed: Emily Walsh, 0 Maple Avenue, Springfield, IL 00000. Confirmation sent to daniel.hughes@example.org.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 26,
+     "end": 37
+    },
+    {
+     "type": "location",
+     "start": 39,
+     "end": 76
+    },
+    {
+     "type": "email",
+     "start": 99,
+     "end": 124
+    }
+   ]
+  },
+  {
+   "id": "en-134",
+   "lang": "en",
+   "text": "Delivery address changed: Olivia Carter, 0 Maple Avenue, Springfield, IL 00000. Confirmation sent to noah.bennett@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 26,
+     "end": 39
+    },
+    {
+     "type": "location",
+     "start": 41,
+     "end": 78
+    },
+    {
+     "type": "email",
+     "start": 101,
+     "end": 125
+    }
+   ]
+  },
+  {
+   "id": "en-135",
+   "lang": "en",
+   "text": "Delivery address changed: Oliver Ellis, 0 Elm Road, Leeds LS0 0AB. Confirmation sent to oliver.hughes@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 26,
+     "end": 38
+    },
+    {
+     "type": "location",
+     "start": 40,
+     "end": 65
+    },
+    {
+     "type": "email",
+     "start": 88,
+     "end": 113
+    }
+   ]
+  },
+  {
+   "id": "en-136",
+   "lang": "en",
+   "text": "In the call with Chloe Turner we agreed that Ruby takes over the presentation.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 45,
+     "end": 49
+    }
+   ]
+  },
+  {
+   "id": "en-137",
+   "lang": "en",
+   "text": "In the call with Henry Foster we agreed that Grace takes over the presentation.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 45,
+     "end": 50
+    }
+   ]
+  },
+  {
+   "id": "en-138",
+   "lang": "en",
+   "text": "In the call with James Morgan we agreed that Henry takes over the presentation.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 45,
+     "end": 50
+    }
+   ]
+  },
+  {
+   "id": "en-139",
+   "lang": "en",
+   "text": "In the call with Noah Morgan we agreed that Olivia takes over the presentation.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 28
+    },
+    {
+     "type": "person",
+     "start": 44,
+     "end": 50
+    }
+   ]
+  },
+  {
+   "id": "en-140",
+   "lang": "en",
+   "text": "In the call with Oliver Turner we agreed that Henry takes over the presentation.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 17,
+     "end": 30
+    },
+    {
+     "type": "person",
+     "start": 46,
+     "end": 51
+    }
+   ]
+  },
+  {
+   "id": "en-141",
+   "lang": "en",
+   "text": "Date of birth of the insured person: 1985-11-02. Name: Henry Morgan.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 37,
+     "end": 47
+    },
+    {
+     "type": "person",
+     "start": 55,
+     "end": 67
+    }
+   ]
+  },
+  {
+   "id": "en-142",
+   "lang": "en",
+   "text": "Date of birth of the insured person: 1985-11-02. Name: Oliver Bennett.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 37,
+     "end": 47
+    },
+    {
+     "type": "person",
+     "start": 55,
+     "end": 69
+    }
+   ]
+  },
+  {
+   "id": "en-143",
+   "lang": "en",
+   "text": "Date of birth of the insured person: 21 December 1990. Name: Samuel Carter.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 37,
+     "end": 53
+    },
+    {
+     "type": "person",
+     "start": 61,
+     "end": 74
+    }
+   ]
+  },
+  {
+   "id": "en-144",
+   "lang": "en",
+   "text": "Date of birth of the insured person: July 3, 1979. Name: Daniel Bennett.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 37,
+     "end": 49
+    },
+    {
+     "type": "person",
+     "start": 57,
+     "end": 71
+    }
+   ]
+  },
+  {
+   "id": "en-145",
+   "lang": "en",
+   "text": "Date of birth of the insured person: 14 March 1987. Name: James Walsh.",
+   "spans": [
+    {
+     "type": "date_of_birth",
+     "start": 37,
+     "end": 50
+    },
+    {
+     "type": "person",
+     "start": 58,
+     "end": 69
+    }
+   ]
+  },
+  {
+   "id": "en-146",
+   "lang": "en",
+   "text": "From: henry.reed@example.net\nSubject: Account locked\nHello, this is Henry Price. My login has not worked since yesterday.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 6,
+     "end": 28
+    },
+    {
+     "type": "person",
+     "start": 68,
+     "end": 79
+    }
+   ]
+  },
+  {
+   "id": "en-147",
+   "lang": "en",
+   "text": "From: daniel.ellis@example.net\nSubject: Account locked\nHello, this is Isla Reed. My login has not worked since yesterday.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 6,
+     "end": 30
+    },
+    {
+     "type": "person",
+     "start": 70,
+     "end": 79
+    }
+   ]
+  },
+  {
+   "id": "en-148",
+   "lang": "en",
+   "text": "From: james.bennett@example.org\nSubject: Account locked\nHello, this is Daniel Hughes. My login has not worked since yesterday.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 6,
+     "end": 31
+    },
+    {
+     "type": "person",
+     "start": 71,
+     "end": 84
+    }
+   ]
+  },
+  {
+   "id": "en-149",
+   "lang": "en",
+   "text": "From: olivia.walsh@example.org\nSubject: Account locked\nHello, this is Daniel Bennett. My login has not worked since yesterday.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 6,
+     "end": 30
+    },
+    {
+     "type": "person",
+     "start": 70,
+     "end": 84
+    }
+   ]
+  },
+  {
+   "id": "en-150",
+   "lang": "en",
+   "text": "From: henry.walsh@example.net\nSubject: Account locked\nHello, this is Isla Price. My login has not worked since yesterday.",
+   "spans": [
+    {
+     "type": "email",
+     "start": 6,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 69,
+     "end": 79
+    }
+   ]
+  },
+  {
+   "id": "en-151",
+   "lang": "en",
+   "text": "Emergency contact for Oliver: Ruby Walsh, mobile +44 7700 900123.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 22,
+     "end": 28
+    },
+    {
+     "type": "person",
+     "start": 30,
+     "end": 40
+    },
+    {
+     "type": "phone",
+     "start": 49,
+     "end": 64
+    }
+   ]
+  },
+  {
+   "id": "en-152",
+   "lang": "en",
+   "text": "Emergency contact for Ruby: Samuel Foster, mobile +1 202 555 0147.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 22,
+     "end": 26
+    },
+    {
+     "type": "person",
+     "start": 28,
+     "end": 41
+    },
+    {
+     "type": "phone",
+     "start": 50,
+     "end": 65
+    }
+   ]
+  },
+  {
+   "id": "en-153",
+   "lang": "en",
+   "text": "Emergency contact for Olivia: Ruby Hayes, mobile +44 20 7946 0958.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 22,
+     "end": 28
+    },
+    {
+     "type": "person",
+     "start": 30,
+     "end": 40
+    },
+    {
+     "type": "phone",
+     "start": 49,
+     "end": 65
+    }
+   ]
+  },
+  {
+   "id": "en-154",
+   "lang": "en",
+   "text": "Emergency contact for Henry: Henry Price, mobile 202-555-0122.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 22,
+     "end": 27
+    },
+    {
+     "type": "person",
+     "start": 29,
+     "end": 40
+    },
+    {
+     "type": "phone",
+     "start": 49,
+     "end": 61
+    }
+   ]
+  },
+  {
+   "id": "en-155",
+   "lang": "en",
+   "text": "Emergency contact for Oliver: Henry Morgan, mobile (202) 555-0183.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 22,
+     "end": 28
+    },
+    {
+     "type": "person",
+     "start": 30,
+     "end": 42
+    },
+    {
+     "type": "phone",
+     "start": 51,
+     "end": 65
+    }
+   ]
+  },
+  {
+   "id": "en-156",
+   "lang": "en",
+   "text": "The tenant Daniel Ellis (03/07/1979) moves out of 0 Harbour Lane, Bristol BS0 0TT at the end of the month.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 11,
+     "end": 23
+    },
+    {
+     "type": "date_of_birth",
+     "start": 25,
+     "end": 35
+    },
+    {
+     "type": "location",
+     "start": 50,
+     "end": 81
+    }
+   ]
+  },
+  {
+   "id": "en-157",
+   "lang": "en",
+   "text": "The tenant Henry Turner (1985-11-02) moves out of 0 Harbour Lane, Bristol BS0 0TT at the end of the month.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 11,
+     "end": 23
+    },
+    {
+     "type": "date_of_birth",
+     "start": 25,
+     "end": 35
+    },
+    {
+     "type": "location",
+     "start": 50,
+     "end": 81
+    }
+   ]
+  },
+  {
+   "id": "en-158",
+   "lang": "en",
+   "text": "The tenant Ruby Foster (July 3, 1979) moves out of 0 Harbour Lane, Bristol BS0 0TT at the end of the month.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 11,
+     "end": 22
+    },
+    {
+     "type": "date_of_birth",
+     "start": 24,
+     "end": 36
+    },
+    {
+     "type": "location",
+     "start": 51,
+     "end": 82
+    }
+   ]
+  },
+  {
+   "id": "en-159",
+   "lang": "en",
+   "text": "The tenant Oliver Bennett (July 3, 1979) moves out of 0 Elm Road, Leeds LS0 0AB at the end of the month.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 11,
+     "end": 25
+    },
+    {
+     "type": "date_of_birth",
+     "start": 27,
+     "end": 39
+    },
+    {
+     "type": "location",
+     "start": 54,
+     "end": 79
+    }
+   ]
+  },
+  {
+   "id": "en-160",
+   "lang": "en",
+   "text": "The tenant Chloe Hughes (1985-11-02) moves out of 0 Elm Road, Leeds LS0 0AB at the end of the month.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 11,
+     "end": 23
+    },
+    {
+     "type": "date_of_birth",
+     "start": 25,
+     "end": 35
+    },
+    {
+     "type": "location",
+     "start": 50,
+     "end": 75
+    }
+   ]
+  },
+  {
+   "id": "en-161",
+   "lang": "en",
+   "text": "Ticket 4821: Oliver Price cannot sign in, reach them at +44 7700 900123 or noah.walsh@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 25
+    },
+    {
+     "type": "phone",
+     "start": 56,
+     "end": 71
+    },
+    {
+     "type": "email",
+     "start": 75,
+     "end": 97
+    }
+   ]
+  },
+  {
+   "id": "en-162",
+   "lang": "en",
+   "text": "Ticket 4821: Oliver Hughes cannot sign in, reach them at (202) 555-0183 or emily.hayes@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 26
+    },
+    {
+     "type": "phone",
+     "start": 57,
+     "end": 71
+    },
+    {
+     "type": "email",
+     "start": 75,
+     "end": 98
+    }
+   ]
+  },
+  {
+   "id": "en-163",
+   "lang": "en",
+   "text": "Ticket 4821: Daniel Reed cannot sign in, reach them at 07700 900456 or oliver.ellis@example.org.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 24
+    },
+    {
+     "type": "phone",
+     "start": 55,
+     "end": 67
+    },
+    {
+     "type": "email",
+     "start": 71,
+     "end": 95
+    }
+   ]
+  },
+  {
+   "id": "en-164",
+   "lang": "en",
+   "text": "Ticket 4821: James Carter cannot sign in, reach them at 202-555-0122 or samuel.reed@example.net.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 25
+    },
+    {
+     "type": "phone",
+     "start": 56,
+     "end": 68
+    },
+    {
+     "type": "email",
+     "start": 72,
+     "end": 95
+    }
+   ]
+  },
+  {
+   "id": "en-165",
+   "lang": "en",
+   "text": "Ticket 4821: Samuel Bennett cannot sign in, reach them at (202) 555-0183 or noah.morgan@example.com.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 13,
+     "end": 27
+    },
+    {
+     "type": "phone",
+     "start": 58,
+     "end": 72
+    },
+    {
+     "type": "email",
+     "start": 76,
+     "end": 99
+    }
+   ]
+  },
+  {
+   "id": "en-166",
+   "lang": "en",
+   "text": "Credit note for Samuel Carter, IBAN CH06 0000 0692 5570 0523 5, amount GBP 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 29
+    },
+    {
+     "type": "iban",
+     "start": 36,
+     "end": 62
+    }
+   ]
+  },
+  {
+   "id": "en-167",
+   "lang": "en",
+   "text": "Credit note for Henry Ellis, IBAN DE57 0000 0000 8843 8932 39, amount GBP 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 27
+    },
+    {
+     "type": "iban",
+     "start": 34,
+     "end": 61
+    }
+   ]
+  },
+  {
+   "id": "en-168",
+   "lang": "en",
+   "text": "Credit note for Isla Morgan, IBAN CH2700000312561397327, amount GBP 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 27
+    },
+    {
+     "type": "iban",
+     "start": 34,
+     "end": 55
+    }
+   ]
+  },
+  {
+   "id": "en-169",
+   "lang": "en",
+   "text": "Credit note for Noah Turner, IBAN CH9600000111662289224, amount GBP 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 27
+    },
+    {
+     "type": "iban",
+     "start": 34,
+     "end": 55
+    }
+   ]
+  },
+  {
+   "id": "en-170",
+   "lang": "en",
+   "text": "Credit note for Isla Bennett, IBAN DE30000000009023401052, amount GBP 240.00.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 16,
+     "end": 28
+    },
+    {
+     "type": "iban",
+     "start": 35,
+     "end": 57
+    }
+   ]
+  },
+  {
+   "id": "en-171",
+   "lang": "en",
+   "text": "Meeting notes: Emily and Grace review the figures from Noah Bennett by Wednesday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 15,
+     "end": 20
+    },
+    {
+     "type": "person",
+     "start": 25,
+     "end": 30
+    },
+    {
+     "type": "person",
+     "start": 55,
+     "end": 67
+    }
+   ]
+  },
+  {
+   "id": "en-172",
+   "lang": "en",
+   "text": "Meeting notes: Emily and Noah review the figures from Chloe Hughes by Wednesday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 15,
+     "end": 20
+    },
+    {
+     "type": "person",
+     "start": 25,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 54,
+     "end": 66
+    }
+   ]
+  },
+  {
+   "id": "en-173",
+   "lang": "en",
+   "text": "Meeting notes: Noah and Samuel review the figures from Isla Bennett by Wednesday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 15,
+     "end": 19
+    },
+    {
+     "type": "person",
+     "start": 24,
+     "end": 30
+    },
+    {
+     "type": "person",
+     "start": 55,
+     "end": 67
+    }
+   ]
+  },
+  {
+   "id": "en-174",
+   "lang": "en",
+   "text": "Meeting notes: Olivia and Isla review the figures from Samuel Ellis by Wednesday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 15,
+     "end": 21
+    },
+    {
+     "type": "person",
+     "start": 26,
+     "end": 30
+    },
+    {
+     "type": "person",
+     "start": 55,
+     "end": 67
+    }
+   ]
+  },
+  {
+   "id": "en-175",
+   "lang": "en",
+   "text": "Meeting notes: Ruby and Henry review the figures from James Hughes by Wednesday.",
+   "spans": [
+    {
+     "type": "person",
+     "start": 15,
+     "end": 19
+    },
+    {
+     "type": "person",
+     "start": 24,
+     "end": 29
+    },
+    {
+     "type": "person",
+     "start": 54,
+     "end": 66
+    }
+   ]
+  },
+  {
+   "id": "en-176",
+   "lang": "en",
+   "text": "Deployment failed at 03:14 UTC on 2026-11-28; rollback to v2.4.1 completed.",
+   "spans": []
+  },
+  {
+   "id": "en-177",
+   "lang": "en",
+   "text": "The build on main is green, 1,204 tests in 6 minutes.",
+   "spans": []
+  },
+  {
+   "id": "en-178",
+   "lang": "en",
+   "text": "SELECT name, email FROM customers WHERE created_at > '2025-01-01';",
+   "spans": []
+  },
+  {
+   "id": "en-179",
+   "lang": "en",
+   "text": "Invoice total GBP 1,240.50, due 30 days after 15/01/2026.",
+   "spans": []
+  },
+  {
+   "id": "en-180",
+   "lang": "en",
+   "text": "The London office moves into the new building in March.",
+   "spans": []
+  },
+  {
+   "id": "en-181",
+   "lang": "en",
+   "text": "The Dublin and Frankfurt clusters report 99.95% availability.",
+   "spans": []
+  },
+  {
+   "id": "en-182",
+   "lang": "en",
+   "text": "Order 4471-2290 shipped, tracking number 9912 3456 7788.",
+   "spans": []
+  },
+  {
+   "id": "en-183",
+   "lang": "en",
+   "text": "We are moving from Jackson to Gson for JSON serialization.",
+   "spans": []
+  },
+  {
+   "id": "en-184",
+   "lang": "en",
+   "text": "Port 8443 is open, the certificate expires on 2027-03-01.",
+   "spans": []
+  },
+  {
+   "id": "en-185",
+   "lang": "en",
+   "text": "Quarterly results are 4.2% above budget.",
+   "spans": []
+  },
+  {
+   "id": "en-186",
+   "lang": "en",
+   "text": "Version 3.8.0 of the model rolls out on Monday.",
+   "spans": []
+  },
+  {
+   "id": "en-187",
+   "lang": "en",
+   "text": "def iban_valid(value: str) -> bool: return len(value) >= 15",
+   "spans": []
+  },
+  {
+   "id": "en-188",
+   "lang": "en",
+   "text": "The retrospective takes place every other Thursday at 2 pm.",
+   "spans": []
+  },
+  {
+   "id": "en-189",
+   "lang": "en",
+   "text": "Item 100-2045-77 is sold out, restock in week 6.",
+   "spans": []
+  },
+  {
+   "id": "en-190",
+   "lang": "en",
+   "text": "The licence covers 250 seats until the end of 2027.",
+   "spans": []
+  },
+  {
+   "id": "en-191",
+   "lang": "en",
+   "text": "Error code 0x80070005: access denied while writing the log file.",
+   "spans": []
+  },
+  {
+   "id": "en-192",
+   "lang": "en",
+   "text": "The Kafka topic orders.v2 has 12 partitions and replication factor 3.",
+   "spans": []
+  },
+  {
+   "id": "en-193",
+   "lang": "en",
+   "text": "The 'Safe online' training takes 90 minutes.",
+   "spans": []
+  },
+  {
+   "id": "en-194",
+   "lang": "en",
+   "text": "The train to Manchester leaves at 07:32 from platform 4.",
+   "spans": []
+  },
+  {
+   "id": "en-195",
+   "lang": "en",
+   "text": "Budget 2027: 1.2 million for infrastructure, 0.4 million for licences.",
+   "spans": []
+  },
+  {
+   "id": "en-196",
+   "lang": "en",
+   "text": "Merge request 512 is waiting for a second review.",
+   "spans": []
+  },
+  {
+   "id": "en-197",
+   "lang": "en",
+   "text": "The Spring Boot upgrade to 3.4 is planned for sprint 23.",
+   "spans": []
+  },
+  {
+   "id": "en-198",
+   "lang": "en",
+   "text": "Server room temperature: 22.5 °C, humidity 41%.",
+   "spans": []
+  },
+  {
+   "id": "en-199",
+   "lang": "en",
+   "text": "Customer satisfaction rose from 7.9 to 8.4 points.",
+   "spans": []
+  },
+  {
+   "id": "en-200",
+   "lang": "en",
+   "text": "Hotline hours: Monday to Friday, 8 am to 5 pm.",
+   "spans": []
+  }
+ ]
+}

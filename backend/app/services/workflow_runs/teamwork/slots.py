@@ -32,11 +32,12 @@ async def slot_free_sessions(db: Any, session_ids: list[str]) -> set[str]:
 
 
 async def _review_threads(db: Any, session_ids: list[str]) -> set[str]:
+    # The reviewer's seat calls only: a flow-generation seat call counts against the device's limit like any turn.
     from ....models import Session
-    from ..review.seat import is_review_thread
+    from ...devices.seat_call import PURPOSE_KEY, REVIEW_PURPOSE
 
     rows = (await db.execute(select(Session).where(Session.id.in_(session_ids)))).scalars().all()
-    return {str(row.id) for row in rows if is_review_thread(row)}
+    return {str(row.id) for row in rows if dict(row.metadata_ or {}).get(PURPOSE_KEY) == REVIEW_PURPOSE}
 
 
 async def slot_free(db: Any, session_id: str | None) -> bool:

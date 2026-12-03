@@ -61,6 +61,8 @@ def offer_fields(body: dict[str, Any], folder: str, device: dict[str, Any], job_
             "workflow_run": str(body.get("workflow_run_id") or ""),
             "lean": body.get("lean") is True,
             "subagents": body.get("subagents") is True,
+            # Held read-only or to paths by the platform (``codex_sandbox.restricted_turn``).
+            "restricted": body.get("restricted") is True,
             "browser": body.get("browser") is True,
             "builtin_tools": [str(name) for name in body.get("builtin_tools") or [] if isinstance(name, str) and name],
             "compact_window": body.get("compact_window") if type(body.get("compact_window")) is int else None,

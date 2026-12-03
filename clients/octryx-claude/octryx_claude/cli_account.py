@@ -139,25 +139,10 @@ def mcp_headers(state: LocalState) -> int:
     return 0
 
 def context_manager_command(args: argparse.Namespace, state: LocalState) -> int:
-    from . import (
-        context_manager,  # noqa: PLC0415
-        session_lessons,  # noqa: PLC0415
-    )
+    from . import context_manager  # noqa: PLC0415
 
     if args.context_action == "status":
-        print("context manager: " + ("on" if context_manager.enabled(state) else "off")
-              + " · lessons for the team: " + ("on" if session_lessons.enabled(state) else "off"))
-        return 0
-    if args.context_action == "lessons":
-        if args.lessons_switch is None:
-            print("lessons for the team: " + ("on" if session_lessons.enabled(state) else "off"))
-            return 0
-        config = state.config()
-        config["session_lessons"] = args.lessons_switch == "on"
-        state.ensure().write_config(config)
-        print("Lessons on: after compactions and at the end this Mac sends the session's facts (paths, no file "
-              "contents, secrets removed); the Workspace decides whether lessons are proposed."
-              if args.lessons_switch == "on" else "Lessons off: this Mac sends no session facts.")
+        print("context manager: " + ("on" if context_manager.enabled(state) else "off"))
         return 0
     config = state.config()
     config["context_manager"] = args.context_action == "on"
