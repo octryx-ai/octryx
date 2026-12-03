@@ -26,7 +26,7 @@ WRITE_LEVELS = frozenset({"admin", "maintain", "write"})
 ADMIN_ROLES = frozenset({"admin", "owner"})
 HELP_TEXT = ("Octryx understands: `review full` (a full review of the current head), `pause` (no reviews on this "
              "pull request), `resume`, `explain [question]` (in a finding's thread: why it matters and how to fix "
-             "it), `ignore [reason]` (in a finding's thread: close it and propose a team rule), `fix [note]` (a fix "
+             "it), `ignore [reason]` (in a finding's thread: close it and propose a convention), `fix [note]` (a fix "
              "run pushes a reviewed fix of the thread's finding, or of all open blocking findings) and `write tests "
              "[note]` (a run that only adds tests). Write it as the "
              "first word after the mention, for example `review full` after `@octryx`.")
@@ -115,7 +115,7 @@ async def handle_comment(db: AsyncSession, project_id: str, record: CodeReposito
     elif command.name == IGNORE:
         from .ignore import ignore_finding
 
-        outcome = await ignore_finding(db, project_id, record, event, command.args, user_id, who, reply.send)
+        outcome = await ignore_finding(db, project_id, event, command.args, user_id, who, reply.send)
         return _counted(event, outcome, command.name)
     elif command.name in (FIX, WRITE_TESTS):
         from .fix_command import fix_command

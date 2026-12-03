@@ -97,6 +97,7 @@ def test_a_bash_call_to_a_takeover_decision_is_denied_locally(state, monkeypatch
             assert out == ""
     assert len(calls) == 2  # denied calls never reach the platform
     assert not board_hints.calls_takeover_decision("Read", {"command": "agent-board/takeovers/x/confirm"})
+    assert board_hints.calls_takeover_decision("Monitor", {"command": "curl -X POST x/agent-board/takeovers/x/confirm"})
 
 
 def test_an_offer_nudges_once_with_its_own_line():

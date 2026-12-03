@@ -17,8 +17,8 @@ from ..content_security.handling import (
     SURFACE_COMMANDS,
     ContentHandlingUnavailableError,
     PlatformScope,
-    content_handling_isolated,
 )
+from ..content_security.handling_store import content_handling_isolated
 from .contract import SecurityAnalyzerFinding
 from .helpers import _command_text_and_tokens
 

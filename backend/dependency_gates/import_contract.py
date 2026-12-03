@@ -88,6 +88,11 @@ OPTIONAL_IMPORT_ALLOWLIST = {
         "S3/filesystem backends carry the product default"
     ),
     "html2text": "optional HTML-to-markdown conversion in the markup tool; the tool falls back without it",
+    "presidio-analyzer": (
+        "the opt-in named-entity detectors (content_detection/ner.py): imported at startup when the instance enables a "
+        "language (OCTRYX_NER_LANGUAGES) and by the detectors; the image installs it outside the lock (docker/ner), "
+        "and without it no language is offered and an acting kind leaves the scan unfinished"
+    ),
     "numpy": (
         "speaker diarization only; imported under a module-level try/except ImportError that leaves the module usable, "
         "and it reaches the lock transitively through the knowledge extra's fastembed"

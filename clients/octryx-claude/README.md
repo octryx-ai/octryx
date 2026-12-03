@@ -446,6 +446,40 @@ reports an auth error and you run `octryx-claude login` again.
   `backend/scripts/ingest_claude_session.build_digest` and
   `mcp_session_ingest_common.cap_digest` (redaction and cap). The hook always exits 0.
 
+## Editors (Agent Client Protocol)
+
+`octryx acp [--engine claude_code|codex] [--workspace ID|NAME] [--profile auto|governed|seat] [--work-item KEY]
+[--model ALIAS]` is an Agent Client Protocol (v1, stdio) agent: an editor that runs ACP agents (Zed, JetBrains IDEs,
+Neovim with CodeCompanion or avante) starts it and talks to Claude Code, or with `--engine codex` to Codex CLI,
+governed by Octryx. Sign in once with `octryx login` in a terminal; the command has no
+login of its own. Zed, in `settings.json`:
+
+```json
+"agent_servers": {
+  "Octryx": { "type": "custom", "command": "/path/to/octryx", "args": ["acp"], "env": {} }
+}
+```
+
+- Each editor session is a session like `octryx claude` (or `octryx codex`) in the editor's project folder: the
+  Workspace's client policy and engine, profile choice, registration, the platform hooks with the hook signer, the
+  platform MCP server and catalog skills, the gateway. Its turns run through the engine's device turn driver
+  (`acp_session`, `device_sdk`, `codex_driver`); a Codex session is `governed` unless `--profile seat` is given.
+- The platform's PreToolUse hook decides every tool call first. The editor's permission prompt (allow or reject,
+  once) appears only where the engine (Claude Code or Codex) would ask; a denial or a four-eyes approval cannot be
+  answered from the editor.
+- `--model` applies to `--engine codex` only and `--no-code-intelligence` to Claude Code only; the other combination
+  does not start.
+- MCP servers configured in the editor are not connected; the first message of the session names them.
+- An editor can reopen an earlier session (`session/load`), also after the editor or `octryx acp` restarted. It gets
+  the conversation shown again, and the next prompt continues the engine's conversation. Reopening checks everything
+  again: a new governed session is opened, and the platform's policy and seat decide as for a new one. A session reopens
+  only with the same engine, project folder, signed-in person, Workspace and profile, and only where it is not open
+  already (another editor window or `octryx acp` process); otherwise the editor gets the reason. The launcher keeps the last 50 sessions for 30 days (`<state dir>/acp-sessions`, readable by you only).
+  It keeps prompts and answer text, but for tool calls only the tool's name and outcome. An embedded file is kept only
+  as its path. Delete a session's file to forget it.
+- Not offered: images and audio in prompts, the editor's file system and terminal.
+- stdout carries only protocol messages; the launcher's own lines go to stderr (Zed: `dev: open acp logs`).
+
 ## Codex device turns
 
 A device turn on `codex app-server` runs only with the launcher's own hooks, settings and platform tools

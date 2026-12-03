@@ -22,6 +22,7 @@ from ...models.runtime.plugin_install import (
     PluginInstall,
 )
 from ...time_utils import utc_now
+from .contributions import switch_contributions
 from .install import (
     AUDIT_INSTALLED,
     PluginError,
@@ -36,7 +37,6 @@ from .install import (
     set_status,
     skill_findings,
     store_ui_bundle,
-    switch_contributions,
 )
 from .package import PackageError, PluginPackage, files_from_folder, files_from_zip, read_package
 

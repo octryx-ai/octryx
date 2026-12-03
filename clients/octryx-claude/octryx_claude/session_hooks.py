@@ -89,6 +89,7 @@ def run_user_prompt_submit(state: LocalState, http: httpx.Client) -> int:
 
 
 CLEAR_REASON = "clear"
+COMPACTION_TIMEOUT = 30.0
 
 
 def _report_compaction(state: LocalState, hook_input: dict[str, Any], stage: str, http: httpx.Client) -> None:
@@ -97,7 +98,7 @@ def _report_compaction(state: LocalState, hook_input: dict[str, Any], stage: str
         if context is None:
             return
         summary = hook_input.get("compact_summary")
-        call_control_plane(state, context, "POST", "/sessions/compaction", http=http, timeout=LESSONS_TIMEOUT,
+        call_control_plane(state, context, "POST", "/sessions/compaction", http=http, timeout=COMPACTION_TIMEOUT,
                            body={"stage": stage, "trigger": str(hook_input.get("trigger") or ""),
                                  **({"summary_chars": len(summary)} if isinstance(summary, str) else {})})
     except Exception:  # noqa: BLE001
@@ -129,29 +130,10 @@ def run_session_start(state: LocalState, http: httpx.Client) -> int:
     return 0
 
 
-LESSONS_TIMEOUT = 30.0
-
-
-def _send_lessons(state: LocalState, context: Any, hook_input: dict[str, Any], *, kind: str,
-                  http: httpx.Client) -> None:
-    try:
-        from .session_lessons import lessons_body  # noqa: PLC0415
-
-        body = lessons_body(state, hook_input, kind=kind)
-        if body is not None:
-            call_control_plane(state, context, "POST", "/sessions/lessons", http=http, timeout=LESSONS_TIMEOUT,
-                               body=body)
-    except Exception:  # noqa: BLE001
-        pass
-
-
 def run_post_compact(state: LocalState, http: httpx.Client) -> int:
     try:
         hook_input = _read_hook_input()
         _report_compaction(state, hook_input, "post", http)
-        context = SessionContext.from_env()
-        if context is not None:
-            _send_lessons(state, context, hook_input, kind="compact", http=http)
     except Exception:  # noqa: BLE001 - never in the way of a compaction
         pass
     return 0
@@ -194,7 +176,6 @@ def run_session_end(state: LocalState, http: httpx.Client) -> int:
             # stderr of a SessionEnd hook is shown to the user only; fixed codes only.
             sys.stderr.write(f"octryx-claude: session not finalized{_codes(result)}\n")
         remove_plugin(state, context.session_key)  # the session's catalog skills
-        _send_lessons(state, context, hook_input, kind="end", http=http)  # lessons learned
     except Exception:  # noqa: BLE001 - never block session end
         sys.stderr.write("octryx-claude: session finalization failed\n")
     return 0

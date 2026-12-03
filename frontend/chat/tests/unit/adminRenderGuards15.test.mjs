@@ -18,7 +18,7 @@ const selection = { order: [model("a"), model("b")], fallback: "next", models: [
 test("Default & fallback edits the platform order and the task models and saves each", async () => {
   const saved = [], opened = [];
   const { AdminDefaultAndFallback } = loadStubbed("admin/components/modelSelection/AdminDefaultAndFallback.tsx", ["/LoadingState",
-    "/SegmentedTabs", "/EngineCards", "/LocalModelsCard", "./ExplainTurn"], {}, {
+    "/SegmentedTabs", "/EngineCards", "/LocalModelsCard", "./ExplainTurn", "./SeatGenerationCard"], {}, {
     "./modelSelectionApi": { loadSelection: async () => selection, saveOrder: async (...args) => { saved.push(["order", ...args]); return selection; },
       saveTasks: async (tasks) => { saved.push(["tasks", tasks]); throw new Error("no"); } },
     "/adminNavigation": { useAdminNavigation: () => ({ openAdminTab: (tab) => opened.push(tab) }) } });
@@ -40,7 +40,8 @@ test("Default & fallback edits the platform order and the task models and saves 
   includesAll(text(view.root), ["Task", "Titles", "2 Workspaces", "Summaries", "None", "Platform default (A)", "Save task models",
     "Open policy lists"]);
   assert.equal(byTestId(view, "task-model-title")[0].props.value, "b");
-  assert.equal(hostCount(view), 31);
+  assert.equal(hostCount(view), 32);  // the seat generation card is one stub
+  assert.equal(stubs(view, "SeatGenerationCard").length, 1);
   act(() => byTestId(view, "task-model-sum")[0].props.onChange({ target: { value: "a" } }));
   await act(async () => byTestId(view, "tasks-save")[0].props.onClick());
   assert.deepEqual(plain(saved[1]), ["tasks", { title: "b", sum: "a" }]);

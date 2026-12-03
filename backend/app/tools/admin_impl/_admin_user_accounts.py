@@ -208,9 +208,8 @@ class AdminUpdateUserTool:
 class AdminDeleteUserTool:
     name = "admin_delete_user"
     description = (
-        "Deactivate or permanently delete a user. "
-        "Admin only. Use action='deactivate' (default, reversible) or action='delete' (permanent). "
-        "Cannot deactivate/delete yourself."
+        "Deactivate a user (action 'delete' does the same: the account stays for its history). "
+        "Admin only. Cannot deactivate yourself."
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
@@ -220,14 +219,12 @@ class AdminDeleteUserTool:
             return {"error": "No database connection"}
 
         identifier = str(params.get("username") or params.get("user_id") or "").strip()
-        action = str(params.get("action") or "deactivate").lower()
         if not identifier:
             return {"error": "username or user_id is required"}
 
-        from sqlalchemy import delete as sa_delete
         from sqlalchemy import select
 
-        from ...models import User, UserRole
+        from ...models import User
 
         result = await context.db.execute(select(User).where((User.username == identifier) | (User.id == identifier)))
         user = result.scalar_one_or_none()
@@ -236,12 +233,7 @@ class AdminDeleteUserTool:
         if user.id == context.user_id:
             return {"error": "You cannot deactivate or delete your own account"}
 
-        if action == "delete":
-            await context.db.execute(sa_delete(UserRole).where(UserRole.user_id == user.id))
-            await context.db.delete(user)
-            await context.db.commit()
-            return {"status": "deleted", "username": identifier}
-
+        # Like the REST DELETE route: a user's audit, export and key rows hold keys to it, so the row stays.
         user.is_active = False
         await context.db.commit()
         return {"status": "deactivated", "username": user.username}

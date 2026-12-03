@@ -1,0 +1,91 @@
+{
+ "about": "Reference only: F1-F3 tuned CX1's confidence gate (MIN_MATCHES) and T1-T3 were its in-sample tasks; they are reported, never used for acceptance.",
+ "tasks": [
+  {
+   "id": "F1-unittest-report",
+   "base": "366e12a9a433a4248b680e4913dc2922609b7850^",
+   "fix": "366e12a9a433a4248b680e4913dc2922609b7850",
+   "language": "python",
+   "folder": "clients/octryx-claude",
+   "area": "launcher (clients/octryx-claude)",
+   "real": [
+    "clients/octryx-claude/octryx_claude/pipeline_commands.py"
+   ],
+   "primary": "clients/octryx-claude/octryx_claude/pipeline_commands.py",
+   "title": "The pipeline's proof gate cannot see early unittest results",
+   "description": "When a repository's declared test command runs Python's plain unittest, the launcher's pipeline run sends the platform only the last 20,000 characters of the output, and plain unittest prints one line per test only in verbose mode, so the platform's proof gate cannot tell which tests passed. For a test runner that writes no per-test report file, the launcher's pipeline should add that runner's verbose flag to the command (never when the command contains a pipe, a redirect or a subshell, where the flag would land on another program) and send the whole output, up to about two megabytes, as the per-test report next to the usual output tail."
+  },
+  {
+   "id": "F2-lsp-stop",
+   "base": "240fd25bfaa450921fa1adfd9ba376c68003a5d6^",
+   "fix": "240fd25bfaa450921fa1adfd9ba376c68003a5d6",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/lsp/service.py"
+   ],
+   "primary": "backend/app/services/lsp/service.py",
+   "title": "A language server that does not answer holds up the platform's stop",
+   "description": "When the platform stops, it asks every running language server to shut down and waits for each answer without a time limit, one server after another, so a single server that never answers holds up the whole stop. A stop should wait at most about two seconds for a server's answer to the shutdown request, terminate the process, and kill it when it still does not exit; all language servers should be stopped together rather than one after another."
+  },
+  {
+   "id": "F3-idle-web-limits",
+   "base": "8718bd5114a44fd7402d4a52d878c85dde1b72a9^",
+   "fix": "8718bd5114a44fd7402d4a52d878c85dde1b72a9",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/workflow_runs/octryx/tool_policy.py"
+   ],
+   "primary": "backend/app/services/workflow_runs/octryx/tool_policy.py",
+   "title": "Web and browser limits stop applying while a run is paused or waiting",
+   "description": "While a workflow run is paused or waiting for a person, the agent's web search, Codex's web tool and the browser tools are allowed without any check. They should keep the limits that the run's current phase sets for web and browser use, and a run without a current phase should follow the Workspace's setting for tools it does not know."
+  },
+  {
+   "id": "T1-injection",
+   "base": "27b57e12db23fc26b7a678a3dd7cc3525c61935c^",
+   "fix": "27b57e12db23fc26b7a678a3dd7cc3525c61935c",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/content_routing/gateway.py"
+   ],
+   "primary": "backend/app/services/content_routing/gateway.py",
+   "title": "Gateway: an injection in an older tool result refuses the session forever",
+   "description": "On the coding-agent gateway routes, every tool result in a request is re-checked for prompt injection. Because the client re-sends the whole conversation, an injection in a tool result from an earlier turn makes every later request of that conversation fail with content_policy_denied, forever. Like secrets, only the newest turn's content (its own text and its new tool results) should be refused for prompt injection; older content the client re-sends was already admitted and must not be refused again."
+  },
+  {
+   "id": "T2-webhook",
+   "base": "4435f0fcc0ab42ed4e28924d5d0f67eba50a4aa2^",
+   "fix": "4435f0fcc0ab42ed4e28924d5d0f67eba50a4aa2",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/connector_watcher_service/ingest.py",
+    "backend/app/services/connector_watcher_service/watchers.py"
+   ],
+   "primary": "backend/app/services/connector_watcher_service/ingest.py",
+   "title": "A connector watcher without a webhook secret accepts unauthenticated events",
+   "description": "A connector watcher that has no webhook secret configured currently accepts webhook events without any secret (only in a private Workspace is such a call refused, and the require_secret flag in the watcher's webhook settings is never set). A watcher without a secret must refuse every webhook event exactly like a wrong secret (401 Invalid watcher webhook secret), in every Workspace. Remove the then-dead require_secret handling."
+  },
+  {
+   "id": "T3-runner-switch",
+   "base": "67ed78ee908956de191e0e84dad1f5ae6faf1233^",
+   "fix": "67ed78ee908956de191e0e84dad1f5ae6faf1233",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/devices/jobs.py",
+    "backend/app/services/devices/runner_tenant.py"
+   ],
+   "primary": "backend/app/services/devices/jobs.py",
+   "title": "A server runner that switches person keeps the previous person's idle job open",
+   "description": "A server runner serves one person in one Workspace at a time. When a runner starts a turn for another person or another Workspace, the previous person's idle device jobs on that runner stay open, so the runner's channel tick sees two owners and reads as nobody. When a turn starts on a runner device (service kind runner) the other owners' (or other Workspaces') idle jobs on that device should be closed with the reason runner_switched."
+  }
+ ]
+}

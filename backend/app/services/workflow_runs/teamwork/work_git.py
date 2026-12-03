@@ -67,8 +67,9 @@ async def flush(db: AsyncSession, run: WorkflowRun) -> str | None:
     return started.job_id
 
 
-def _record_change(run: WorkflowRun, change: Any, entry: Any) -> None:
+def _record_change(run: WorkflowRun, change: Any, entry: Any, delta: Any = None) -> None:
     from ..octryx.facts import MAX_PATCH
+    from ..octryx.map_delta import DELTA_KEY, accepted_delta
 
     if not isinstance(change, dict):
         return
@@ -80,6 +81,10 @@ def _record_change(run: WorkflowRun, change: Any, entry: Any) -> None:
         "node_id": run.current_node_id, "entry": entry, "base": base, "patch": "" if unavailable else patch[:MAX_PATCH],
         "truncated": change.get("truncated") is True or len(patch) > MAX_PATCH, "base_unavailable": unavailable,
         "at": utc_now().isoformat()}
+    # Only the merged change's own facts are reviewed with it, never those of an earlier change.
+    context.pop(DELTA_KEY, None)
+    if (map_delta := accepted_delta(delta)) is not None:
+        context[DELTA_KEY] = map_delta
     run.context = context
 
 
@@ -126,7 +131,7 @@ async def work_git_reported(db: AsyncSession, run: WorkflowRun, report: dict[str
             files = [str(name)[:300] for name in result.get("files") or []] or None
             merges.append((key, merged, files, str(result.get("head") or "") or None))
     if "change" in report:
-        _record_change(run, report["change"], sent.get("entry"))
+        _record_change(run, report["change"], sent.get("entry"), report.get("code_map_delta"))
     _set_state(run, {**state, "sent": None, "branched": branched, "resync": sorted(resync),
                      **({"fallback": fallback} if fallback else {})})
     for key, merged, files, sha in merges:

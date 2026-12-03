@@ -11,7 +11,7 @@ from app.services.auth import get_current_user
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
 from tests.knowledge_runtime_support import set_evidence_runtime
-from tests.support.multipart_admission_support import OVERRIDDEN_USER_CREDENTIAL
+from tests.support.multipart_admission_support import overridden_user_credential
 
 BASE = "/api/v1/workspaces"
 
@@ -43,7 +43,7 @@ async def _upload(client, workspace_id, *, payload=FIRST, source_key="runbook", 
         f"{BASE}/{workspace_id}/knowledge/sources",
         files={"file": ("ignored.md", payload, media_type)},
         data={"source_key": source_key, "display_title": "Runbook"},
-        headers=OVERRIDDEN_USER_CREDENTIAL,
+        headers=overridden_user_credential(),
     )
     assert response.status_code == 201, response.text
     return response.json()

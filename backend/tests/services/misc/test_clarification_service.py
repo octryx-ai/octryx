@@ -1,6 +1,5 @@
 """Unit tests for clarification_service."""
 
-import uuid
 
 import pytest
 
@@ -10,11 +9,12 @@ from app.services.clarification_service import (
     create_clarification_question,
     skip_clarification_question,
 )
+from tests.support.actor_users import new_session
 
 
 @pytest.mark.asyncio
 async def test_create_clarification_question(db, auth_headers):
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db)
     question = await create_clarification_question(
         db,
         session_id=session_id,
@@ -37,7 +37,7 @@ async def test_create_clarification_question(db, auth_headers):
 
 @pytest.mark.asyncio
 async def test_create_clarification_idempotent_by_question_id_and_session(db, auth_headers):
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db)
     q1 = await create_clarification_question(
         db,
         session_id=session_id,
@@ -69,7 +69,7 @@ async def test_create_clarification_idempotent_by_question_id_and_session(db, au
 async def test_answer_clarification_question(db, auth_headers):
     question = await create_clarification_question(
         db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db),
         project_id=None,
         run_id=None,
         question_id="scope-missing",
@@ -96,7 +96,7 @@ async def test_answer_clarification_question(db, auth_headers):
 async def test_answer_clarification_already_answered_raises(db, auth_headers):
     question = await create_clarification_question(
         db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db),
         project_id=None,
         run_id=None,
         question_id="scope-missing",
@@ -105,10 +105,10 @@ async def test_answer_clarification_already_answered_raises(db, auth_headers):
         requested_by="test-user",
     )
     await db.flush()
-    await answer_clarification_question(db, question_id=question.id, answer_text="Answer 1", answered_by="user1")
+    await answer_clarification_question(db, question_id=question.id, answer_text="Answer 1", answered_by="u1")
     from fastapi import HTTPException
     with pytest.raises(HTTPException) as exc_info:
-        await answer_clarification_question(db, question_id=question.id, answer_text="Answer 2", answered_by="user2")
+        await answer_clarification_question(db, question_id=question.id, answer_text="Answer 2", answered_by="other-user")
     assert exc_info.value.status_code == 400
 
 
@@ -116,7 +116,7 @@ async def test_answer_clarification_already_answered_raises(db, auth_headers):
 async def test_skip_clarification_question(db, auth_headers):
     question = await create_clarification_question(
         db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db),
         project_id=None,
         run_id=None,
         question_id="scope-missing",
@@ -140,7 +140,7 @@ async def test_skip_clarification_question(db, auth_headers):
 async def test_cancel_clarification_question_only_by_requester(db, auth_headers):
     question = await create_clarification_question(
         db,
-        session_id=str(uuid.uuid4()),
+        session_id=await new_session(db),
         project_id=None,
         run_id=None,
         question_id="scope-missing",

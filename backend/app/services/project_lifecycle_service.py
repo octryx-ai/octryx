@@ -155,6 +155,9 @@ async def delete_project_for_admin(db: AsyncSession, *, project_id: str, actor: 
         "delete_mode": "soft",
     }
     await deactivate_project_bindings(db, project_id=project.id, actor=actor)
+    from .observability.team_facts import erase_workspace_facts
+
+    await erase_workspace_facts(db, project.id)
     return project
 
 

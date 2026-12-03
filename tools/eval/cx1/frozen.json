@@ -1,0 +1,9 @@
+{
+ "about": "The measured task and case files as they were frozen, before any map tuning; measure.py refuses to run when one changed.",
+ "frozen_on": "2026-11-28",
+ "files": {
+  "tasks/f4_f9.json": "7ea7c11dc5d688ed4b2066b544db4c2ccff78b52a71ded2546af46c0522e2af0",
+  "tasks/reference.json": "e5a37d2d69e68407669f28995d616217755537450f892633612dc7e6fc513258",
+  "seeded/cases.json": "f33fa0e892b610eb5f0e12374f70127f5c081adfd8a1666ed15dd5e73216125e"
+ }
+}

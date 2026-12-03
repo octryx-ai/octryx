@@ -57,7 +57,11 @@ async def test_select_dispatch_worker_reports_required_worker_unavailable(db, au
         config={"required_domain": "kubernetes"},
         required_domain="kubernetes",
     )
-    queue_entry.required_worker_id = "missing-worker"
+    retired = _ready_worker(project, name="Retired Alex")
+    retired.is_active = False  # required, but not among the workers that can take a turn
+    db.add(retired)
+    await db.flush()
+    queue_entry.required_worker_id = retired.id
     await db.commit()
 
     selected, reason = await select_dispatch_worker(db, task=task, queue_entry=queue_entry)

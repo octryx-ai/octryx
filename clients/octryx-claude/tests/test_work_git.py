@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from octryx_claude import work_git, work_git_commit
+from octryx_claude import review_map_delta, work_git, work_git_commit
 from octryx_claude.device_session import WORK_GIT_DONE, SessionRefusedError, prepare_session
 from tests.gitrepo import git, requires_git
 from tests.test_device_session_parity import BASE, CONTRACT, RUN, _answer, _of, device_state  # noqa: F401
@@ -124,3 +124,33 @@ def test_a_device_job_with_work_git_reports_it_and_runs_no_agent(device_state, t
     assert (main / ".octryx-items" / "api").is_dir()
     # The registration names the job, so the platform binds the thread's own session (an item's: octryx:<key>).
     assert json.loads(_of(record, "/sessions/register")[0].content)["job_id"] == "dj_main"
+
+
+def _merge_job(device_state, main, base, record):  # noqa: F811
+    work_git.run({"node_id": "work", "entry": 3, "seq": 1, "ops": [_op("branch", "api")]}, main, base=base)
+    (main / ".octryx-items" / "api" / "search.py").write_text("def search():\n    return []\n")
+    contract = {**CONTRACT, "phase": None, "facts": {"base_sha": base},
+                "work_git": {"node_id": "work", "entry": 3, "seq": 2, "ops": [_op("merge", "api")]}}
+    with _platform(record, contract) as http, pytest.raises(SessionRefusedError):
+        prepare_session(device_state, base_url=BASE, workspace_id="ws-1", profile="governed", folder=str(main),
+                        http=http, shim=Path("/bin/octryx-claude"), workflow_run=RUN, job_id="dj_main")
+    return json.loads(_of(record, "/sessions/work-git")[0].content)
+
+
+@requires_git
+def test_a_merge_reports_its_change_with_the_code_map_facts(device_state, tmp_path, monkeypatch):  # noqa: F811
+    main, base = _main(tmp_path, monkeypatch)
+    report = _merge_job(device_state, main, base, [])
+    assert report["results"][0]["state"] == "merged" and "search.py" in report["change"]["patch"]
+    delta = report["code_map_delta"]
+    assert delta["schema_version"] == 1
+    assert {"kind": "untested_change", "symbol": "search.py#search"} in delta["facts"]
+
+
+@requires_git
+def test_with_the_facts_off_a_merge_reports_only_its_change(device_state, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setenv(review_map_delta.SETTING_ENV, "off")
+    main, base = _main(tmp_path, monkeypatch)
+    report = _merge_job(device_state, main, base, [])
+    assert "search.py" in report["change"]["patch"] and "code_map_delta" not in report
+

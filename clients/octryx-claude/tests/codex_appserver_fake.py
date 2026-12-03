@@ -181,7 +181,7 @@ def run_turn(turn_id, steps):
 
 
 cwd = os.getcwd()
-sandbox_types = {"workspace-write": "workspaceWrite", "danger-full-access": "dangerFullAccess"}
+sandbox_types = {"read-only": "readOnly", "workspace-write": "workspaceWrite", "danger-full-access": "dangerFullAccess"}
 while True:
     message = receive()
     method, request_id = message.get("method"), message.get("id")
@@ -215,6 +215,11 @@ while True:
                   or config.get("approval_policy"),
                   "approvalsReviewer": params.get("approvalsReviewer", "user"),
                   "sandbox": {"type": sandbox_types.get(params.get("sandbox") or config.get("sandbox_mode"))}}
+        # As in Codex 0.169: a thread's own sandbox replaces any named permission profile.
+        profile = None if params.get("sandbox") else (overrides.get("default_permissions")
+                                                       or config.get("default_permissions"))
+        result["activePermissionProfile"] = ({"id": profile} if profile and not scenario.get("drop_profile")
+                                             else None)
     elif method == "mcpServerStatus/list":
         result = {"data": servers(cwd, params.get("serverName"))}
     elif method == "turn/start":

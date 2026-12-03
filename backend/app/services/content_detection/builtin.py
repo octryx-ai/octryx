@@ -42,6 +42,11 @@ _EMAIL = _compile(
     r"\.[A-Za-z]{2,24}"
 )
 _E164 = _compile(r"\+[1-9](?:[ -]?[0-9]){7,14}")
+# National numbers by shape alone: a trunk 0, an area of up to four digits, then grouped digits (Swiss 0xx xxx xx xx,
+# German 0xxx xxxxxxx, British 0xxxx xxxxxx); dates and versions fall below the digit floor.
+_NATIONAL = _compile(r"\(?0[0-9]{1,4}\)?(?:[ /.-][0-9]{2,6}){1,4}")
+_NATIONAL_DIGITS = (9, 12)
+_NANP = _compile(r"\(?[2-9][0-9]{2}\)?[ .-][2-9][0-9]{2}[ .-][0-9]{4}")
 _PHONE_KEYWORD = _compile(r"(?i)\b(?:tel|phone|mobile|fax)\b\.?[ \t]*[:=#]?[ \t]*(\(?[0-9][0-9 ()/.-]{5,20}[0-9])")
 
 
@@ -62,6 +67,20 @@ def _matches(pattern, text: str):
         if count >= MAX_CANDIDATES:
             raise CandidateLimitError()
         yield match
+
+
+def _continues_digits(text: str, start: int) -> bool:
+    # A grouped IBAN or account number ("DE89 3704 0044 ...") continues a token with digits; a phone follows a word
+    # or ends a list item ("044 555 12 34, 0176 ...").
+    index = start - 1
+    while index >= 0 and text[index] in " \t":
+        index -= 1
+    if index < 0 or text[index] in ",;:)":
+        return False
+    token_end = index + 1
+    while index >= 0 and not text[index].isspace():
+        index -= 1
+    return any(char.isdigit() for char in text[index + 1:token_end])
 
 
 def _digits(value: str) -> str:
@@ -106,6 +125,14 @@ def find_phone(text: str) -> list[Finding]:
         if _bounded(text, match.start() + 1, match.end()) and (match.start() == 0 or not _wordish(
                 text[match.start() - 1])):
             found.append(Finding(DETECTOR_PHONE, CATEGORY_PII, CONFIDENCE_MEDIUM, match.start(), match.end()))
+    for pattern in (_NATIONAL, _NANP):
+        for match in _matches(pattern, text):
+            start, end = match.start(), match.end()
+            digits = len(_digits(text[start:end]))
+            shaped = pattern is _NANP or _NATIONAL_DIGITS[0] <= digits <= _NATIONAL_DIGITS[1]
+            if shaped and _bounded(text, start, end) and (start == 0 or text[start - 1] not in "+.,/-") and not (
+                    _continues_digits(text, start) or any(item.start < end and start < item.end for item in found)):
+                found.append(Finding(DETECTOR_PHONE, CATEGORY_PII, CONFIDENCE_MEDIUM, start, end))
     for match in _matches(_PHONE_KEYWORD, text):
         start, end = match.start(1), match.end(1)
         if 7 <= len(_digits(text[start:end])) <= 15 and (end >= len(text) or not text[end].isdigit()) and not any(

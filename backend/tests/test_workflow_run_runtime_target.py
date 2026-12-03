@@ -10,6 +10,8 @@ from app.models import DeviceJob, Session, UserDevice, WorkflowRun
 from app.services.devices.hub import device_hub
 from app.services.devices.job_events import apply_event
 from app.services.devices.jobs_channel import DeviceJobHandlers
+from app.services.devices.runner_pool import RUNNER_ROOT
+from tests import scripted_pool_support
 from tests.device_job_session_parity_support import GATEWAY, REMOTE, _device, _headers, _register
 from tests.devices.device_support import RecordingConnection, device_with_grant, enable_device_runs, user_named
 from tests.phased_workflow_fixtures import admin_user
@@ -223,6 +225,27 @@ async def test_switching_the_target_is_an_explicit_action_that_prepares_the_new_
 
 
 @pytest.mark.asyncio
+async def test_a_follow_up_on_an_active_server_runs_thread_goes_to_the_pool_not_into_a_mismatch(
+        client, auth_headers, db, systems, server_build_lock_lifted, scripted_pool):  # noqa: F811
+    project, item, _device = await _device_workspace(db, systems)
+    _status, body = await _start(client, auth_headers, item, {"kind": "server"})
+    run_id, session_id = body["run"]["id"], body["session_id"]
+    assert (await _settle(client, auth_headers, run_id))["current_node"]["id"] == "clarify"
+    for job in scripted_pool:  # the pool's Clarify turn ended; the run is still active
+        job.status = "completed"
+    runner = await db.get(UserDevice, scripted_pool_support.RUNNER_ID)
+    # Like an enrolled runner: every run's folder lies under its root, and it reports its engines.
+    runner.folders, runner.engines = [RUNNER_ROOT], ["claude_code", "codex"]
+    await db.commit()
+    sent = await client.post("/chat/api/send", headers=auth_headers, json={
+        "prompt": "One more detail for Clarify", "project_id": project.id, "session_id": session_id,
+        "execution_target": {"kind": "device", "device_id": "pool", "folder": "", "profile": "governed"}})
+    assert sent.status_code == 200, sent.text
+    [follow_up] = [job for job in await _jobs(db, session_id) if "One more detail" in (job.turn_prompt or "")]
+    assert follow_up.device_id == scripted_pool_support.RUNNER_ID  # the pool kept the thread on the run's runner
+
+
+@pytest.mark.asyncio
 async def test_the_start_dialog_offers_the_requesters_devices_and_defaults_to_their_last_choice(
         client, auth_headers, db, systems):  # noqa: F811
     project, item, device = await _device_workspace(db, systems)
@@ -271,3 +294,12 @@ async def test_switching_the_folder_keeps_the_runs_model_unless_the_switch_names
     assert explicit.status_code == 200, explicit.text
     await db.refresh(run)
     assert run.context["runtime_target"]["model"] == "claude-haiku-5-5"
+
+
+def test_a_server_runner_runs_view_says_pool_so_the_composer_never_takes_the_runner_for_a_device():
+    from app.services.workflow_runs.runtime_target.target import CONTEXT_KEY, target_view
+
+    run = WorkflowRun(context={CONTEXT_KEY: {"kind": "device", "device_id": "runner_3", "folder": "/workspace",
+                                             "profile": "governed", "pool": True}})
+    view = target_view(run)
+    assert (view["pool"], view["label"]) == (True, "the server runners")

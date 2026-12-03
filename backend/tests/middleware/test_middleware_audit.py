@@ -108,6 +108,9 @@ async def test_audit_middleware_persists_request_id(monkeypatch):
     captured = {}
 
     class AuditSession:
+        async def get(self, _model, _key):
+            return object()
+
         def add(self, obj):
             captured["log"] = obj
 
@@ -158,3 +161,27 @@ async def test_audit_middleware_persists_anonymous_mutation_with_audit_principal
         )
     ).scalar_one()
     assert log.details["request_id"] == "req-anon"
+
+
+@pytest.mark.asyncio
+async def test_a_signed_token_of_a_user_without_a_row_is_audited_as_anonymous_naming_the_claim(monkeypatch, db):
+    request = _build_request("/api/test", method="POST", headers={"Authorization": "Bearer valid"})
+
+    async def next_handler(_request):
+        return Response("no", status_code=401)
+
+    async def removed_user(_db, _token):
+        return "user-removed-long-ago"
+
+    @asynccontextmanager
+    async def fake_session_factory():
+        yield db
+
+    monkeypatch.setattr(audit_module, "resolve_bearer_principal_user_id", removed_user)
+    monkeypatch.setattr(audit_module, "async_session_factory", fake_session_factory)
+
+    await audit_module.audit_middleware(request, next_handler)
+
+    log = (await db.execute(select(AuditLog).where(AuditLog.action == "POST /api/test"))).scalar_one()
+    assert (log.user_id, log.details["claimed_user_id"], log.details["status_code"]) == (
+        "anonymous", "user-removed-long-ago", 401)

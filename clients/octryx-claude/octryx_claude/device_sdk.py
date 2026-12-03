@@ -33,8 +33,8 @@ from .device_turn_kind import (
 from .seat_status import turn_limit_code
 
 Emit = Callable[[dict[str, Any]], Awaitable[None]]
-# (tool, input) → ("allow" | "allow_job_edits" | "deny", message)
-Decide = Callable[[str, dict[str, Any]], Awaitable[tuple[str, str]]]
+# (tool, input, tool_use_id) → ("allow" | "allow_job_edits" | "deny", message)
+Decide = Callable[[str, dict[str, Any], str], Awaitable[tuple[str, str]]]
 
 
 class DriverUnavailableError(Exception):
@@ -74,7 +74,7 @@ def _can_use_tool(sdk: Any, prepared: PreparedSession, decide: Decide) -> Callab
     async def can_use_tool(tool_name: str, tool_input: dict[str, Any], context: Any) -> Any:
         if open_network_host(prepared, tool_name, tool_input):
             return sdk.PermissionResultAllow(updated_input=tool_input)
-        verdict, message = await decide(tool_name, tool_input)
+        verdict, message = await decide(tool_name, tool_input, str(getattr(context, "tool_use_id", "") or ""))
         if verdict == "allow":
             return sdk.PermissionResultAllow(updated_input=tool_input)
         if verdict == "allow_job_edits":
@@ -148,6 +148,8 @@ class SdkDriver:
     def __init__(self, sdk: Any = None) -> None:
         self._sdk = sdk
         self._client: Any = None
+        self._starting = False
+        self._interrupt_requested = False
 
     @property
     def sdk(self) -> Any:
@@ -182,6 +184,8 @@ class SdkDriver:
             **({"disallowed_tools": list(INTERACTIVE_TOOLS)} if story else {}),
             **({"allowed_tools": list(WEB_ALLOWED)} if web_turn(prepared) else {}),
             **({"thinking": dict(PLAIN_THINKING)} if story and plain_session(prepared) else {}),
+            **({"plugins": [{"type": "local", "path": str(prepared.extra["plugin_dir"])}]}
+               if prepared.extra.get("plugin_dir") else {}),
             include_partial_messages=True, resume=resume or None, model=prepared.model or None,
             can_use_tool=can_use_tool,
             hooks={"PreToolUse": [sdk.HookMatcher(matcher=None, hooks=[_keep_stream_open])]},
@@ -194,11 +198,17 @@ class SdkDriver:
         options = self._options(prepared, cwd=cwd, resume=resume, decide=decide, fork=fork)
         result: dict[str, Any] = {"status": "error", "result_text": "", "claude_session_id": resume}
         context = {"tokens": 0, "sent": 0}  # the app shows how full the context is
+        self._starting, self._interrupt_requested = True, False
         async with contextlib.AsyncExitStack() as stack:
             try:
                 client = await stack.enter_async_context(self.sdk.ClaudeSDKClient(options=options))
             except Exception as exc:  # noqa: BLE001 - every start failure becomes a fixed code
                 raise DriverStartError(start_error_code(exc)) from exc
+            finally:
+                self._starting = False
+            if self._interrupt_requested:  # stopped while Claude Code was starting: the prompt is never sent
+                result["error"] = "interrupted"
+                return result
             self._client = client
             try:
                 await client.query(prompt)
@@ -238,6 +248,8 @@ class SdkDriver:
     async def interrupt(self) -> None:
         if self._client is not None:
             await self._client.interrupt()
+        elif self._starting:
+            self._interrupt_requested = True
 
     async def disconnect(self) -> None:
         if self._client is not None:

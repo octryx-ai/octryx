@@ -3,12 +3,15 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { loadDeviceRunsPolicy, saveDeviceRunsPolicy } from "./devicesApi";
 import {
   MAX_BROWSER_PHASES,
+  MAX_PR_SIZE_LIMIT,
   MIN_SOURCES_HIGH,
   MIN_SOURCES_LOW,
   browserPhaseProblem,
   browserPhasesPatch,
   checkAttemptsPatch,
   minSourcesValue,
+  prSizeLimitPatch,
+  prSizeLimitValue,
   readRunPhaseSettings,
   researchMinSourcesPatch,
   researchPhasesPatch,
@@ -20,7 +23,8 @@ import "./devices.css";
 
 // Workspace settings › Coding tools & devices › "Workflow runs on devices": the phases that get a browser of
 // their own (`device_runs.browser_phases`), the research phases (`device_runs.research_phases`) and their minimum
-// of sources (`device_runs.research_min_sources`). Each field saves on its own with a one-key patch. Code
+// of sources (`device_runs.research_min_sources`), the attempts after failed checks and the pull request size limit
+// (`device_runs.pr_size_limit_lines`, over the workflow's). Each field saves on its own with a one-key patch. Code
 // conventions come from the code style only (backend services/code_style).
 export function RunPhaseSettingsCard({ projectId }: { projectId: string }) {
   const [settings, setSettings] = useState<RunPhaseSettings | null>(null);
@@ -68,13 +72,20 @@ export function RunPhaseSettingsCard({ projectId }: { projectId: string }) {
         hint={<>How many searches/fetches and distinct cited URLs a research phase needs.
           {settings.researchPhases.length > 0 ? null : " Not in effect: add a research phase first."}</>}
         saved="Saved. Research phases of runs started from now on need this many sources."
-        onSave={(count) => save(researchMinSourcesPatch(count))} />
+        onSave={(count) => save(researchMinSourcesPatch(count ?? 3))} />
       <NumberField id="check-attempts" label="Attempts after failed checks" count={settings.checkAttempts}
         disabled={!editable} inEffect
         hint={<>How often a red gate, pipeline or CI result sends the work back to the agent. Then the run stops as
           <code> checks_failed</code> with the failed checks, and a person decides.</>}
         saved="Saved. Runs use this from their next failed check."
-        onSave={(count) => save(checkAttemptsPatch(count))} />
+        onSave={(count) => save(checkAttemptsPatch(count ?? 3))} />
+      <NumberField id="pr-size-limit" label="Pull request size limit (changed lines)" count={settings.prSizeLimit}
+        disabled={!editable} inEffect min={0} max={MAX_PR_SIZE_LIMIT} parse={prSizeLimitValue}
+        hint={<>A change over this many lines (lockfiles and binary files not counted) gets no pull request: the run
+          pauses to split it into stories, or a Workspace admin opens it anyway. Empty: the workflow's limit
+          (team-delivery 800); 0: no limit.</>}
+        saved="Saved. Runs started from now on use this limit."
+        onSave={(lines) => save(prSizeLimitPatch(lines))} />
     </section>
   );
 }
@@ -148,23 +159,29 @@ function PhaseListField({ testId, label, example, hint, empty, phases, disabled,
   );
 }
 
-/** A whole number 1..20 of the device_runs section (research_min_sources, check_attempts), saved on its own. */
-function NumberField({ id, label, hint, saved, count, inEffect, disabled, onSave }: {
+/** A whole number of the device_runs section, saved on its own: 1..20 by default (research_min_sources,
+ * check_attempts); a field with its own `parse` may be empty (null: the workflow's value). */
+function NumberField({ id, label, hint, saved, count, inEffect, disabled, onSave, min = MIN_SOURCES_LOW,
+  max = MIN_SOURCES_HIGH, parse = minSourcesValue }: {
   id: string;
   label: string;
   hint: ReactNode;
   saved: string;
-  count: number;
+  count: number | null;
   inEffect: boolean;
   disabled: boolean;
-  onSave: (count: number) => Promise<void>;
+  onSave: (count: number | null) => Promise<void>;
+  min?: number;
+  max?: number;
+  parse?: (draft: string) => { value: number | null } | { problem: string };
 }) {
-  const [draft, setDraft] = useState(String(count));
+  const shown = count === null ? "" : String(count);
+  const [draft, setDraft] = useState(shown);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setDraft(String(count)); }, [count]);
-  const parsed = minSourcesValue(draft);
-  const changed = draft.trim() !== String(count);
+  useEffect(() => { setDraft(shown); }, [shown]);
+  const parsed = parse(draft);
+  const changed = draft.trim() !== shown;
   const off = disabled || !inEffect;
 
   const submit = async () => {
@@ -189,7 +206,7 @@ function NumberField({ id, label, hint, saved, count, inEffect, disabled, onSave
       <p className="sk-hint">{hint}</p>
       <div className="sk-row">
         <input id={`${id}-input`} className="admin-users__toolbar-input" type="number" inputMode="numeric"
-          min={MIN_SOURCES_LOW} max={MIN_SOURCES_HIGH} step={1} value={draft} disabled={off || busy}
+          min={min} max={max} step={1} value={draft} disabled={off || busy}
           aria-invalid={message && !message.ok ? true : undefined} data-testid={`${id}-input`}
           onChange={(event) => { setDraft(event.target.value); setMessage(null); }}
           onKeyDown={(event) => { if (event.key === "Enter" && changed) { event.preventDefault(); void submit(); } }} />

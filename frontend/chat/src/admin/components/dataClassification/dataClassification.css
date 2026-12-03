@@ -164,3 +164,4 @@
   border-radius: var(--ds-radius-md);
   font-size: var(--ds-text-sm);
 }
+.workspace-classification fieldset { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0; padding: 0; border: 0; }

@@ -62,6 +62,14 @@ export const FIELD_LABELS: Record<string, string> = {
 // Credentials are write-only: an edit shows them empty and an empty field keeps the stored value.
 export const SECRET_FIELDS = new Set(["api_key", "aws_access_key_id", "aws_secret_access_key", "aws_session_token"]);
 
+// A local OpenAI-compatible endpoint without auth works with an empty key: the platform sends LiteLLM a placeholder.
+export const NO_AUTH_HINT = "Leave empty for local endpoints without auth";
+
+export function credentialPlaceholder(providerType: string, field: string, editing: boolean): string | undefined {
+  if (editing && SECRET_FIELDS.has(field)) return "Unchanged";
+  return providerType === "openai_compatible" && field === "api_key" ? NO_AUTH_HINT : undefined;
+}
+
 export function emptyDraft(defaults: { providerType: string; dataClass: string }): ModelRouteDraft {
   return {
     alias: "", provider_type: defaults.providerType, model: "", credentials: {}, data_policy_class: defaults.dataClass,

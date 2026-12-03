@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,9 +43,26 @@ def _refused(error: HandoverError) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail={"code": error.code, "message": str(error)})
 
 
+PHONE_POOL_ONLY = HandoverError(
+    "phone_pool_only", "From the phone a session goes into the pool; hand a run or hand to a named person in the web.",
+    403)
+
+
+# The credential the login took (a bearer, else the cookie): a paired phone's token names its phone.
+def _from_phone(request: Request, user_id: str) -> bool:
+    from ....services.auth.tokens import cookie_access_token
+    from ....services.mobile.session import verified_phone_id
+
+    scheme, _, bearer = str(request.headers.get("authorization") or "").partition(" ")
+    token = bearer.strip() if scheme.lower() == "bearer" and bearer.strip() else cookie_access_token(request)
+    return bool(token and verified_phone_id(token, user_id=user_id))
+
+
 @router.post("")
-async def post_handover(body: HandoverCreate, current_user: User = Depends(get_current_user),
+async def post_handover(body: HandoverCreate, request: Request, current_user: User = Depends(get_current_user),
                         db: AsyncSession = Depends(get_db)):
+    if (body.to_user_id or body.run_id) and _from_phone(request, str(current_user.id)):
+        raise _refused(PHONE_POOL_ONLY)
     try:
         row = await hand_over(db, user=current_user, session_id=body.session_id, run_id=body.run_id,
                               to_user_id=body.to_user_id, reason=body.reason, context_summary=body.context_summary)

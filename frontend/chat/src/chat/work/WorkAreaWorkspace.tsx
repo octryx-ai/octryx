@@ -25,6 +25,9 @@ import { LoadingState } from "../../layout/LoadingState";
 import { WorkMyWorkPanel, WorkScopeSwitch } from "./myWork/WorkMyWork";
 import { WorkRunsPage } from "./WorkRunsPage";
 import { WorkEpicsPage } from "./WorkEpicsPage";
+import { WorkspaceOutcomeSection } from "./WorkOutcome";
+import { WorkspaceTrendsSection } from "./WorkTrends";
+import { WorkFlowsPage } from "./flows/WorkFlowsPage";
 import type { PluginViewer } from "../../admin/components/plugins/usePluginFrame";
 import { WorkPluginPage } from "./WorkPluginPage";
 import { useWorkAreaItems, useWorkAreaNavigation } from "./useWorkAreaState";
@@ -186,8 +189,16 @@ function WorkAreaContentGrid({ nav, view, projects, workspaceId, workspaceName, 
         onOpenPlan={detail.openPlan} onOpenApprovalRule={() => onOpenAdminTab?.("approvalRule")} />
     ) : null}
     {activeNav === "runs" ? <WorkRunsPage projectId={workspaceId} reloadKey={reloadToken} /> : null}
+    {activeNav === "flows" ? (
+      workspaceId ? <WorkFlowsPage workspaceId={workspaceId} reloadKey={reloadToken} />
+        : <ChooseWorkspaceLine projects={projects} purpose="to see its flows" />
+    ) : null}
     {ready && activeNav === "epics" ? (
-      <WorkEpicsPage items={items} reloadKey={reloadToken} onOpenItem={detail.openItem} />
+      <>
+        <WorkEpicsPage items={items} reloadKey={reloadToken} onOpenItem={detail.openItem} />
+        {workspaceId ? <WorkspaceOutcomeSection workspaceId={workspaceId} reloadKey={reloadToken} /> : null}
+        {workspaceId ? <WorkspaceTrendsSection workspaceId={workspaceId} reloadKey={reloadToken} /> : null}
+      </>
     ) : null}
     {activeNav === "intake" ? (
       workspaceId ? (

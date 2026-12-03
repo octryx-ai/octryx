@@ -19,6 +19,7 @@ async def dispatch_registered_mcp_tool(
 ) -> dict[str, Any]:
     from app.web._helpers.context_runtime import _MCP_CATALOG
 
+    from ..services.mcp_activation_runtime import credential_refusal, named_refusal
     from ..services.mcp_server_registry_connections import connect_mcp_server
     from ..services.mcp_workspace_context import resolve_workspace_context
 
@@ -33,7 +34,7 @@ async def dispatch_registered_mcp_tool(
             "reason": workspace.reason or "missing_database_context",
         }
     try:
-        await connect_mcp_server(
+        connected = await connect_mcp_server(
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
@@ -49,8 +50,11 @@ async def dispatch_registered_mcp_tool(
             "source": "mcp",
             "error_category": "inactive_server",
             "reason": "mcp_registry_connection_denied",
+            **(credential_refusal(exc) or {}),
         }
-    return await mcp_client_manager.call_tool(server_name, tool_name, arguments)
+    runtime = connected["runtime_name"]
+    return named_refusal(mcp_client_manager, server_name, runtime,
+                         await mcp_client_manager.call_tool(runtime, tool_name, arguments))
 
 
 __all__ = ["dispatch_registered_mcp_tool"]

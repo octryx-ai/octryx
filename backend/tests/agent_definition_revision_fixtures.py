@@ -17,6 +17,7 @@ from app.models import (
     User,
     UserProject,
 )
+from app.services.agent_definition_snapshot import SNAPSHOT_DEFINITION_KEY
 from app.services.auth import create_access_token, hash_password
 
 DEFINITION_NAME = "Revision Fixture Agent"
@@ -152,6 +153,14 @@ async def make_step(
     db.add(step)
     await db.flush()
     return step
+
+
+def point_snapshot_at_missing(revision, *fields: str) -> None:
+    # A snapshot outlives what it names; the database keeps no dangling key, so the snapshot gets the missing id.
+    snapshot = revision.snapshot
+    definition = dict(snapshot.get(SNAPSHOT_DEFINITION_KEY) or {})
+    revision.snapshot = {**snapshot, SNAPSHOT_DEFINITION_KEY: {**definition,
+                                                                **{field: str(uuid.uuid4()) for field in fields}}}
 
 
 def auth_headers(user: User) -> dict[str, str]:

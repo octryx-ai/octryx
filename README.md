@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/readme/logo.svg" alt="Octryx AI logo" width="96"></p>
+
 # Octryx AI
 
 **The layer above your coding agents.** Your developers keep Claude Code or Codex.
@@ -8,7 +10,20 @@ request. Open source, self-hosted.
 - Documentation: <https://octryx.ai/docs/>
 - Benchmark: <https://github.com/octryx-ai/octryx-bench>
 
-## Status: v0.0.2-alpha
+## What it looks like
+
+The team asks in chat; answers cite the Workspace's own documents and code.
+
+![A chat in the Demo Shop Workspace: the agent searches the Workspace knowledge and answers with cited sources](.github/readme/chat-with-knowledge.png)
+
+A ticket runs through a workflow your team defines, with the review step you choose. The review comes back as findings
+you answer before anything ships.
+
+| Workflow | Review findings |
+|---|---|
+| ![The Ticket delivery workflow: preparation, spec check, implement, CI pipeline, review, wrap-up](.github/readme/workflow.png) | ![A review asking for changes, with one high and one medium finding to answer](.github/readme/review-findings.png) |
+
+## Status: v0.0.3-alpha
 
 Early and changing: expect rough edges and breaking changes. Do not run this alpha with production data or expose it
 to the internet. See the [known limitations](#known-limitations).

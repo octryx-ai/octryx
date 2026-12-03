@@ -6,6 +6,7 @@ import re
 from typing import Any
 
 from .platform import PlatformResult
+from .shell_tools import shell_command
 
 MAX_REMEMBERED_MARKERS = 50
 _MARKER = re.compile(r"^[A-Za-z0-9:._\-]{1,120}$")
@@ -59,10 +60,8 @@ def with_handoff_nudge(
 
 
 def calls_takeover_decision(tool_name: object, tool_input: object) -> bool:
-    if tool_name != "Bash" or not isinstance(tool_input, dict):
-        return False
-    command = tool_input.get("command")
-    return isinstance(command, str) and bool(_DECISION_ENDPOINT.search(command))
+    command = shell_command(tool_name, tool_input)
+    return command is not None and bool(_DECISION_ENDPOINT.search(command))
 
 
 __all__ = [

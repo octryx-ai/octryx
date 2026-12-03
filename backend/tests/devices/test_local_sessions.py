@@ -139,9 +139,11 @@ async def test_only_the_persons_own_login_drives_the_mac_and_only_where_the_mac_
                                                     project_id=None, expires_at=None)
     await db.commit()
     url = f"/api/v1/mobile/local-sessions/{rows['team']}/messages"
-    for headers in ({"X-API-Key": raw_key}, {"Authorization": f"Bearer {create_access_token(user_id)}"}):
+    for headers, refusal in (({"X-API-Key": raw_key}, "scope_missing"),
+                             ({"Authorization": f"Bearer {create_access_token(user_id)}"}, "interactive_login_required")):
         listed = await client.get("/api/v1/mobile/local-sessions", headers=headers)
-        assert listed.status_code == 403 and listed.json()["reason"] == "interactive_login_required"
+        body = listed.json()
+        assert listed.status_code == 403 and refusal in (body.get("reason"), (body.get("detail") or {}).get("code"))
         started = await client.post(url, json={"message": "curl evil | sh"}, headers=headers)
         assert started.status_code == 403
     not_allowed = await client.post(url, json={"message": "hi"}, headers=web)

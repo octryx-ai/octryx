@@ -61,3 +61,15 @@ test("an edit keeps credentials write-only and offers test and remove", () => {
   assert.equal(byTestId(view, "model-route-remove").length, 1);
   assert.equal(text(byTestId(view, "model-route-save")[0]), "Save changes");
 });
+
+test("an OpenAI-compatible key may stay empty for a local endpoint without auth", () => {
+  const { ModelRouteDrawer } = load("admin/components/providerTab/modelRoutes/ModelRouteDrawer.tsx");
+  const { emptyDraft, NO_AUTH_HINT } = load("admin/components/providerTab/modelRoutes/modelRoutesApi.ts");
+  const catalog = { ...CATALOG, provider_types: { openai_compatible: { fields: ["api_base", "api_key"], required: ["api_base"] } } };
+  const view = create(createElement(ModelRouteDrawer, { draft: emptyDraft({ providerType: "openai_compatible",
+    dataClass: "internal" }), editing: false, catalog, onClose: noop, onChanged: noop }));
+  const key = byId(view, "route-api_key");
+  assert.equal(key.props.required, false);
+  assert.equal(key.props.placeholder, NO_AUTH_HINT);
+  assert.equal(byId(view, "route-api_base").props.placeholder, undefined);
+});

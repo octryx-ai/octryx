@@ -49,7 +49,9 @@ def evaluate(run: Any) -> dict[str, Any] | None:
     corporate = snapshot(run)
     design = effective_design(artefact, state, base, corporate)
     found = deviations(design, corporate, state)
-    points = open_points(artefact, state, design, found)
+    from ...workspace_settings.glossary import run_glossary
+
+    points = open_points(artefact, state, design, found, run_glossary(run))
     return {"artefact": artefact, "version": envelope.get("version"), "hash": envelope.get("hash"),
             "base": base, "state": state, "design": design, "contrast": contrast_report(design),
             "corporate": _corporate_view(corporate), "deviations": found,

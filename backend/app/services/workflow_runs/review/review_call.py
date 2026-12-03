@@ -10,25 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import WorkflowRun
 from .answer_checks import RETRY_RULE, _reviewed_phase_protects_tests, _settle, look_floor, root_cause_gate
 from .call_inputs import _review_model, _screens, _working_copy
-from .convergence import FOLLOW_UP_RULE, Scope, follow_up_task, previous_findings
+from .convergence import Scope, follow_up_task, previous_findings
 from .model import ReviewModelUnavailableError
+from .prompt import ReviewRules, answer_contract, system_prompt
 from .reading import NOTES_KEY, SCREENS_RULE, _answer_with_screens, _summed, _two_stage_spec_review, read_in_parts
-from .verdict import (
-    ACCEPTANCE_FOLLOW_UP,
-    ACCEPTANCE_RULE,
-    ANSWER_CONTRACT,
-    ASSUMPTIONS_RULE,
-    CONFIRMED_CONTRACT_RULE,
-    PO_ANSWERS_RULE,
-    ROOT_CAUSE_RULE,
-    SCOPE_RULE,
-    SEVERITY_RULE,
-    SPEC_DECISIONS_RULE,
-    SPEC_IDENTIFIER_RULE,
-    SPEC_REVIEW_RULE,
-    SUGGESTION_RULE,
-    WALKTHROUGH_RULE,
-)
 
 ModelFactory = Callable[..., Awaitable[Any]]
 
@@ -54,9 +39,10 @@ async def _ask(db: AsyncSession, run: WorkflowRun, model_factory: ModelFactory
     config = dict(node.config or {}) if node is not None else {}
     spec = config.get("checklist") == "spec"
     previous = previous_findings(run, node)
-    system = f"{setup.instructions}\n{CONFIRMED_CONTRACT_RULE}"
     tests_protected = _reviewed_phase_protects_tests(await graph_for_run(db, run), run, config)
-    system = _system_rules(system, config, review, spec=spec, tests_protected=tests_protected)
+    rules = ReviewRules.of(setup.instructions, config, tests_protected=tests_protected,
+                           po_answers=bool(review.answers), task_list=bool(review.tasks))
+    system = system_prompt(rules, spec=spec, map_facts=bool(review.map_facts))
     if previous:
         import dataclasses
 
@@ -79,34 +65,6 @@ async def _ask(db: AsyncSession, run: WorkflowRun, model_factory: ModelFactory
         return None, None, error.reason, review.tree, {}
     return _outcome(run, config, review, setup, choice, model, answered, settled, notes,
                     tests_protected=tests_protected, decisions=decisions, screens=screens)
-
-
-def _system_rules(system: str, config: dict[str, Any], review: Any, *, spec: bool, tests_protected: bool) -> str:
-    if tests_protected:
-        from .tests_gate import TESTS_PROTECTED_RULE
-
-        system = f"{system}\n{TESTS_PROTECTED_RULE}"
-    # A follow-up answers its previous findings by id instead of giving a fresh verdict (``convergence``): its
-    # contract replaces the first-round one and comes last, so no rule after it asks for a full audit again.
-    system = (f"{system}\n{SPEC_REVIEW_RULE}\n{SPEC_IDENTIFIER_RULE}" if spec
-              else f"{system}\n{SCOPE_RULE}\n{SEVERITY_RULE}")
-    if config.get("assumptions") is True:
-        system = f"{system}\n{ASSUMPTIONS_RULE}"
-    if config.get("suggestions") is True:
-        system = f"{system}\n{SUGGESTION_RULE}"
-    if config.get("walkthrough") is True:
-        system = f"{system}\n{WALKTHROUGH_RULE}"
-    if config.get("acceptance") is True:
-        system = f"{system}\n{ACCEPTANCE_RULE}"
-    if config.get("root_cause") is True:
-        system = f"{system}\n{ROOT_CAUSE_RULE}"
-    if review.answers:
-        system = f"{system}\n{PO_ANSWERS_RULE}" + (f"\n{SPEC_DECISIONS_RULE}" if spec else "")
-    if review.tasks:
-        from ..task_list import REVIEW_RULE as TASK_LIST_RULE
-
-        system = f"{system}\n{TASK_LIST_RULE}"
-    return system
 
 
 async def _with_spec_decisions(db: AsyncSession, run: WorkflowRun, review: Any, system: str
@@ -159,10 +117,7 @@ async def _ask_model(db: AsyncSession, run: WorkflowRun, model_factory: ModelFac
     screens = _screens(run, config, review, root)
     if screens:
         system = f"{system}\n{SCREENS_RULE}"
-    system = f"{system}\n{FOLLOW_UP_RULE if previous else ANSWER_CONTRACT}"
-    if previous and config.get("acceptance") is True:
-        # The PR review bot's incremental pass re-assesses the listed criteria in the follow-up answer too.
-        system = f"{system}\n{ACCEPTANCE_FOLLOW_UP}"
+    system = answer_contract(system, follow_up=bool(previous), acceptance=config.get("acceptance") is True)
     task, read = review.task, None
     if spec and not previous:
         answered = await _two_stage_spec_review(model, setup, review, system)
@@ -191,7 +146,9 @@ def _outcome(run: WorkflowRun, config: dict[str, Any], review: Any, setup: Any, 
              "reviewer_runtime_shared": bool(getattr(model, "runtime_shared", False)), **choice.facts(),
              "reviewer_route_used": str(getattr(model, "route", "") or choice.route)}
     if getattr(model, "fallback_from", ""):  # the record names the model that reviewed, not the absent default
-        facts.update({"reviewer_model": model.first_model, "reviewer_model_source": "installation_default",
+        # The runtime that answered: the fallback can move past a failing first one.
+        facts.update({"reviewer_model": answered.usage.model or model.first_model,
+                      "reviewer_model_source": "installation_default",
                       "reviewer_model_requested": model.fallback_from})
     if screens:
         # The screenshots this verdict judged, on the review result (served by GET workflow-runs/<id>/screens/<name>).

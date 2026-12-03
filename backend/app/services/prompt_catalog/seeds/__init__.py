@@ -16,6 +16,8 @@ from . import (
     office,
     personality,
     run,
+    run_glossary,
+    run_limits,
     secure_work,
     tool_guard_results,
     workflow_capability,
@@ -24,6 +26,8 @@ from . import (
 
 SEED_MODULES = (
     run,
+    run_glossary,
+    run_limits,
     evidence,
     evidence_guard,
     personality,

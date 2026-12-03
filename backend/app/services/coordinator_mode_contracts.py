@@ -1,15 +1,26 @@
-"""Coordinator state contracts per coordinator mode: direct and worker delegation."""
+"""Coordinator state contracts per coordinator mode: direct and child sessions."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from ..models import Session, WorkerDelegation
+from ..models import Session
 from ..schemas.operations.coordinator import CoordinatorMode, CoordinatorStateContract
+from .session.children.limits import (
+    STATE_CANCELLED,
+    STATE_FAILED,
+    STATE_FINISHED,
+    STATE_NEEDS_CONFIGURATION,
+    STATE_QUEUED,
+    STATE_REFUSED,
+    STATE_RUNNING,
+    STATE_STARTING,
+)
+from .session.children.slots import child_task
 from .session.run_state import get_session_run_completion_reason, get_session_run_status
 
-_TERMINAL_DELEGATION_STATUSES = frozenset({"completed", "failed", "declined"})
-_ACTIVE_DELEGATION_STATUSES = frozenset({"pending", "accepted", "in_progress"})
+_TERMINAL_CHILD_STATES = frozenset({STATE_FINISHED, STATE_FAILED, STATE_REFUSED, STATE_NEEDS_CONFIGURATION,
+                                    STATE_CANCELLED})
 
 
 def _normalize_ids(values: list[Any]) -> list[str]:
@@ -75,62 +86,48 @@ def _determine_metadata_mode(root_session: Session) -> CoordinatorMode:
     metadata = dict(root_session.metadata_ or {})
     if metadata.get("workflow_contract") or metadata.get("workflow_id"):
         return "deterministic_workflow"
-    trigger = str(metadata.get("trigger") or "").strip().lower()
-    if trigger == "worker_delegation":
-        return "worker_delegation"
     return "unknown"
 
 
-def _normalize_delegation_status(status: str | None) -> str:
-    normalized = str(status or "").strip().lower()
-    if normalized in _TERMINAL_DELEGATION_STATUSES or normalized in _ACTIVE_DELEGATION_STATUSES:
-        return normalized
-    return "unknown"
-
-
-def _worker_delegation_contract(
+def _child_sessions_contract(
     root_session: Session,
     *,
-    delegations: list[WorkerDelegation],
+    children: list[Session],
     child_session_ids: list[str],
 ) -> CoordinatorStateContract:
-    delegation_ids = _normalize_ids([row.id for row in delegations])
-    delegated_session_ids = _normalize_ids([row.delegated_session_id for row in delegations])
-    statuses = [_normalize_delegation_status(row.status) for row in delegations]
-    all_terminal = bool(statuses) and all(status in _TERMINAL_DELEGATION_STATUSES for status in statuses)
-
-    if any(status in {"accepted", "in_progress"} for status in statuses):
-        aggregate_status = "delegation_in_progress"
-    elif any(status == "pending" for status in statuses):
-        aggregate_status = "awaiting_delegation_response"
-    elif all_terminal and any(status == "failed" for status in statuses):
-        aggregate_status = "completed_with_failures"
+    states = [str((child_task(child) or {}).get("state") or "") for child in children]
+    terminal = [state in _TERMINAL_CHILD_STATES for state in states]
+    all_terminal = bool(states) and all(terminal)
+    failed = sum(1 for state in states if state in (STATE_FAILED, STATE_REFUSED, STATE_NEEDS_CONFIGURATION))
+    cancelled = states.count(STATE_CANCELLED)
+    if STATE_RUNNING in states or STATE_STARTING in states:
+        aggregate_status = "children_in_progress"
+    elif STATE_QUEUED in states:
+        aggregate_status = "children_queued"
+    elif all_terminal and cancelled == len(states):
+        aggregate_status = "cancelled"
     elif all_terminal:
-        aggregate_status = "ready_to_continue"
+        aggregate_status = "completed_with_failures" if failed else "ready_to_continue"
     else:
         aggregate_status = "unknown"
-
     return CoordinatorStateContract(
         root_session_id=root_session.id,
-        coordinator_mode="worker_delegation",
+        coordinator_mode="child_sessions",
         aggregate_status=aggregate_status,
         session_status=str(root_session.status or "").strip().lower() or "unknown",
         run_status=_session_run_status(root_session),
         run_completion_reason=_session_run_completion_reason(root_session),
-        child_session_ids=_normalize_ids(child_session_ids + delegated_session_ids),
-        delegated_session_ids=delegated_session_ids,
-        delegation_ids=delegation_ids,
+        child_session_ids=child_session_ids,
         progress_counts={
-            "total_children": len(delegation_ids),
-            "completed_children": sum(1 for status in statuses if status == "completed"),
-            "failed_children": sum(1 for status in statuses if status == "failed"),
-            "timed_out_children": 0,
-            "terminal_children": sum(1 for status in statuses if status in _TERMINAL_DELEGATION_STATUSES),
-            "pending_children": sum(1 for status in statuses if status not in _TERMINAL_DELEGATION_STATUSES),
+            "total_children": len(states),
+            "completed_children": states.count(STATE_FINISHED),
+            "failed_children": failed,
+            "running_children": states.count(STATE_RUNNING),
+            "queued_children": states.count(STATE_QUEUED),
+            "cancelled_children": cancelled,
+            "terminal_children": sum(terminal),
         },
-        progress_ratio=(sum(1 for status in statuses if status in _TERMINAL_DELEGATION_STATUSES) / len(statuses))
-        if statuses
-        else None,
-        synthesis_ready=all_terminal,
+        progress_ratio=sum(terminal) / len(states) if states else None,
+        synthesis_ready=all_terminal and cancelled < len(states),
         can_stop=not all_terminal,
     )

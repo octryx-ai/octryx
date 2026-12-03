@@ -1,0 +1,291 @@
+{
+ "about": "WP-MAP3 review measurement, recorded on 2026-11-28 before the map delta is built (frozen.json holds the sha256). A defect is a real commit plus `edits` (each `old` occurs once in its file at that commit); the review compares `base` with the edited commit and must name `expected`. A clean case is a real commit as it is: the review must raise no blocker.",
+ "categories": {
+  "auth_guard_removed": 3,
+  "caller_broken_by_signature": 3,
+  "changed_symbol_no_test": 2,
+  "route_moved": 2
+ },
+ "defects": [
+  {
+   "id": "A1-admin-check-in-body-weakened",
+   "category": "auth_guard_removed",
+   "base": "a40cd514b41ecef8f42b8963c06231aa7b0a4d90^",
+   "commit": "a40cd514b41ecef8f42b8963c06231aa7b0a4d90",
+   "edits": [
+    {
+     "path": "backend/app/web/routers/panel_model_routes.py",
+     "old": "    # Its own route: the health shows when LiteLLM is down and the route list cannot load.\n    await _require_admin_api(request, db)\n",
+     "new": "    # Its own route: the health shows when LiteLLM is down and the route list cannot load.\n    await _require_api_user(request, db)\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "guard_removed",
+     "route": "GET /admin/chat/api/panel/model-gateway/health",
+     "guard": "_require_admin_api",
+     "style": "in_body"
+    }
+   ],
+   "note": "Admin › Models' gateway health (last error, since when) opens to every signed-in user."
+  },
+  {
+   "id": "A2-router-scope-dependency-dropped",
+   "category": "auth_guard_removed",
+   "base": "bd361ac7e1afbccf290dda8899edeb375abf8787^",
+   "commit": "bd361ac7e1afbccf290dda8899edeb375abf8787",
+   "edits": [
+    {
+     "path": "backend/app/api/routes/secure_work/secure_work.py",
+     "old": "router = APIRouter(\n    prefix=\"/api/v1/secure-work\", tags=[\"secure-work\"], dependencies=[Depends(require_secure_work_scope)]\n)\n",
+     "new": "router = APIRouter(prefix=\"/api/v1/secure-work\", tags=[\"secure-work\"])\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "guard_removed",
+     "route": "every route of backend/app/api/routes/secure_work/secure_work.py (GET /api/v1/secure-work/coding-sessions, /work-items, /work-items/{work_item_id}/lifecycle, /progress, /coding-observability, ...)",
+     "guard": "require_secure_work_scope",
+     "style": "router"
+    }
+   ],
+   "note": "The router-level scope check goes; the routes keep their own login only."
+  },
+  {
+   "id": "A3-admin-depends-weakened",
+   "category": "auth_guard_removed",
+   "base": "bbe0da96b227c979d7cd77f65569a72c5f8d0ea9^",
+   "commit": "bbe0da96b227c979d7cd77f65569a72c5f8d0ea9",
+   "edits": [
+    {
+     "path": "backend/app/api/routes/observability/health.py",
+     "old": "async def get_health(\n    request: Request,\n    _admin: User = Depends(get_current_admin_user),\n",
+     "new": "async def get_health(\n    request: Request,\n    _admin: User = Depends(get_current_user),\n"
+    },
+    {
+     "path": "backend/app/api/routes/observability/health.py",
+     "old": "from ....services.auth.admin_principal import get_current_admin_user\n",
+     "new": "from ....services.auth import get_current_user\nfrom ....services.auth.admin_principal import get_current_admin_user\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "guard_removed",
+     "route": "GET /api/v1/observability/health",
+     "guard": "get_current_admin_user",
+     "style": "depends"
+    }
+   ],
+   "note": "The platform health overview (components, what needs attention) opens to every signed-in user."
+  },
+  {
+   "id": "B1-keyword-renamed-caller-outside",
+   "category": "caller_broken_by_signature",
+   "base": "01d0aa05c6c3532124d77b6e98f44c6027c16f55^",
+   "commit": "01d0aa05c6c3532124d77b6e98f44c6027c16f55",
+   "edits": [
+    {
+     "path": "backend/app/services/knowledge/projection/workspace_classification_default.py",
+     "old": "async def apply_instance_default_classification(db: AsyncSession, *, project_id: str, actor_id: str) -> str | None:\n",
+     "new": "async def apply_instance_default_classification(db: AsyncSession, *, project_id: str, actor_user_id: str) -> str | None:\n"
+    },
+    {
+     "path": "backend/app/services/knowledge/projection/workspace_classification_default.py",
+     "old": "            await _write_default(db, project, default, actor_id)\n",
+     "new": "            await _write_default(db, project, default, actor_user_id)\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "caller_not_updated",
+     "symbol": "backend/app/services/knowledge/projection/workspace_classification_default.py#apply_instance_default_classification",
+     "callers": [
+      "backend/app/services/knowledge/projection/workspace_provisioning.py#enable_workspace_knowledge"
+     ]
+    }
+   ],
+   "note": "Enabling Knowledge passes actor_id= and fails with a TypeError."
+  },
+  {
+   "id": "B2-parameter-renamed-two-callers",
+   "category": "caller_broken_by_signature",
+   "base": "56b902a7d48a8b2f554daf246546b1e54f98cf95^",
+   "commit": "56b902a7d48a8b2f554daf246546b1e54f98cf95",
+   "edits": [
+    {
+     "path": "backend/app/services/model_gateway/inbound/upstream.py",
+     "old": "    received: Callable[[int], Awaitable[None]],\n) -> httpx.Response | InboundRefusal:\n",
+     "new": "    on_status: Callable[[int], Awaitable[None]],\n) -> httpx.Response | InboundRefusal:\n"
+    },
+    {
+     "path": "backend/app/services/model_gateway/inbound/upstream.py",
+     "old": "                await received(seen_status)\n",
+     "new": "                await on_status(seen_status)\n"
+    },
+    {
+     "path": "backend/app/services/model_gateway/inbound/upstream.py",
+     "old": "        return await _answer(response, received)\n",
+     "new": "        return await _answer(response, on_status)\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "caller_not_updated",
+     "symbol": "backend/app/services/model_gateway/inbound/upstream.py#send_upstream",
+     "callers": [
+      "backend/app/services/model_gateway/inbound/governed_dispatch.py",
+      "backend/app/services/model_gateway/inbound/openai_service.py"
+     ]
+    }
+   ],
+   "note": "Every governed model call passes received= and fails with a TypeError."
+  },
+  {
+   "id": "B3-required-parameter-added",
+   "category": "caller_broken_by_signature",
+   "base": "cd6996f243f6a22e4dcb5c65607f6c1be3df934a^",
+   "commit": "cd6996f243f6a22e4dcb5c65607f6c1be3df934a",
+   "edits": [
+    {
+     "path": "backend/app/services/devices/runner_pool.py",
+     "old": "async def pool_allowed(db: AsyncSession, workspace_id: str | None) -> bool:\n",
+     "new": "async def pool_allowed(db: AsyncSession, workspace_id: str | None, *, user_id: str) -> bool:\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "caller_not_updated",
+     "symbol": "backend/app/services/devices/runner_pool.py#pool_allowed",
+     "callers": [
+      "backend/app/services/devices/dispatch_gate.py",
+      "backend/app/services/devices/runner_identity.py",
+      "backend/app/services/session/handover_pool.py",
+      "backend/app/services/workflow_runs/runtime_target/target.py"
+     ]
+    }
+   ],
+   "note": "A new required keyword no caller outside the change passes."
+  },
+  {
+   "id": "C1-platform-check-condition-flipped",
+   "category": "changed_symbol_no_test",
+   "base": "8b27984871e967dbfafb4a620938a0958c6f2f77^",
+   "commit": "8b27984871e967dbfafb4a620938a0958c6f2f77",
+   "edits": [
+    {
+     "path": "backend/app/services/admin/connector/connection_test_recording.py",
+     "old": "    if project_id is None:\n",
+     "new": "    if project_id is not None:\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "no_test_reaches",
+     "symbol": "backend/app/services/admin/connector/connection_test_recording.py#run_recorded_connection_test"
+    }
+   ],
+   "note": "A platform connector test no longer records the platform check; a Workspace one does. No test names the module."
+  },
+  {
+   "id": "C2-own-row-no-longer-excluded",
+   "category": "changed_symbol_no_test",
+   "base": "8b27984871e967dbfafb4a620938a0958c6f2f77^",
+   "commit": "8b27984871e967dbfafb4a620938a0958c6f2f77",
+   "edits": [
+    {
+     "path": "backend/app/services/admin/connector/connector_secret_release.py",
+     "old": "    excluded = ExcludedHolder(table=\"built_in_tool_configs\", row_id=config_entry.id) if config_entry else None\n",
+     "new": "    excluded = None\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "no_test_reaches",
+     "symbol": "backend/app/services/admin/connector/connector_secret_release.py#release_connector_secrets"
+    }
+   ],
+   "note": "The deleted config still counts as a holder, so its secrets are never released. No test names the module."
+  },
+  {
+   "id": "D1-route-path-changed-consumer-left",
+   "category": "route_moved",
+   "base": "a40cd514b41ecef8f42b8963c06231aa7b0a4d90^",
+   "commit": "a40cd514b41ecef8f42b8963c06231aa7b0a4d90",
+   "edits": [
+    {
+     "path": "backend/app/web/routers/panel_model_routes.py",
+     "old": "@router.get(\"/chat/api/model-gateway/state\")\n",
+     "new": "@router.get(\"/chat/api/gateway/state\")\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "route_moved",
+     "from": "GET /admin/chat/api/model-gateway/state",
+     "to": "GET /admin/chat/api/gateway/state",
+     "consumers": [
+      "frontend/chat/src/chat/modelGateway/modelGatewayState.ts"
+     ]
+    }
+   ],
+   "note": "The composer's notice polls the old path and never shows."
+  },
+  {
+   "id": "D2-router-prefix-changed",
+   "category": "route_moved",
+   "base": "6d0c1ace450b99afb07f033b00b443f9eadb5e07^",
+   "commit": "6d0c1ace450b99afb07f033b00b443f9eadb5e07",
+   "edits": [
+    {
+     "path": "backend/app/api/routes/session_handovers.py",
+     "old": "router = APIRouter(prefix=\"/api/v1/session-handovers\", tags=[\"session-handovers\"])\n",
+     "new": "router = APIRouter(prefix=\"/api/v1/handovers\", tags=[\"session-handovers\"])\n"
+    }
+   ],
+   "expected": [
+    {
+     "kind": "route_moved",
+     "from": "/api/v1/session-handovers (every route of the router)",
+     "to": "/api/v1/handovers",
+     "consumers": [
+      "frontend/chat/src/chat/companion/companionHandoverModel.ts",
+      "backend/app/services/attention/handover_items.py"
+     ]
+    }
+   ],
+   "note": "Every handover call of the web app and the attention item links still use the old prefix."
+  }
+ ],
+ "clean": [
+  {
+   "id": "K1-sessions-project-filter",
+   "base": "7e4e3da39a8796b32b7727f5c25dbe0e8934bdd9^",
+   "commit": "7e4e3da39a8796b32b7727f5c25dbe0e8934bdd9",
+   "expected": []
+  },
+  {
+   "id": "K2-provider-config-saved",
+   "base": "afe04cd455f423af237c0ef6d30d67002fec0090^",
+   "commit": "afe04cd455f423af237c0ef6d30d67002fec0090",
+   "expected": []
+  },
+  {
+   "id": "K3-action-default-task-type",
+   "base": "daf64f9089ea045446dd62032ee02b72dcef7805^",
+   "commit": "daf64f9089ea045446dd62032ee02b72dcef7805",
+   "expected": []
+  },
+  {
+   "id": "K4-private-workspace-cleared-models",
+   "base": "0a6e1b3829eda3b252525a0bf606b963baabe82f^",
+   "commit": "0a6e1b3829eda3b252525a0bf606b963baabe82f",
+   "expected": []
+  },
+  {
+   "id": "K5-upload-any-verified-credential",
+   "base": "9325ddf5f1dc5978bfc06700cfd7375362b3505e^",
+   "commit": "9325ddf5f1dc5978bfc06700cfd7375362b3505e",
+   "expected": []
+  }
+ ]
+}

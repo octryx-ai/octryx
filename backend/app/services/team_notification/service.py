@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import (
+    AuditLog,
     Notification,
     NotificationPreference,
     Project,
@@ -16,7 +17,6 @@ from ...models import (
     TeamMember,
     TeamProject,
     User,
-    UserProject,
     UserRole,
 )
 from ...time_utils import utc_now
@@ -234,14 +234,11 @@ async def grant_team_project(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     await _require_team_manager(db, team_id, current_user)
-    if not await _is_global_admin(db, current_user.id):
-        user_project = (
-            await db.execute(
-                select(UserProject).where(UserProject.project_id == project_id, UserProject.user_id == current_user.id)
-            )
-        ).scalar_one_or_none()
-        if user_project is None:
-            raise HTTPException(status_code=403, detail="Project access required to grant team access")
+    from ..check_proposals.approver import may_approve
+
+    # A linked team's checks run on the Workspace's pull requests: its approver links it, not any member.
+    if not await may_approve(db, current_user, project_id):
+        raise HTTPException(status_code=403, detail="Linking a team needs this Workspace's approver")
     normalized_role = role.strip().lower()
     if normalized_role not in TEAM_MEMBER_ROLES:
         raise HTTPException(status_code=400, detail="Invalid project role")
@@ -261,6 +258,8 @@ async def grant_team_project(
     else:
         team_project.role = normalized_role
         team_project.granted_by = current_user.id
+    db.add(AuditLog(user_id=current_user.id, action="team.workspace_linked", resource_type="team_project",
+                    resource_id=team_id, project_id=project_id, details={"team_id": team_id, "role": normalized_role}))
     await db.commit()
     return await _serialize_team(db, team, current_user.id)
 

@@ -33,6 +33,8 @@ INSTANCE_DEFAULT_AUDIT_ACTION = "admin.data_classification.default_updated"
 WORKSPACE_CLASSIFICATION_AUDIT_ACTION = "admin.data_classification.workspace_updated"
 DEFAULT_SOURCE_ADMIN = "admin"
 DEFAULT_SOURCE_ENV = "env"
+# No environment value and no admin value: the built-in PRESET_CLASSIFICATION, never reported as an env setting.
+DEFAULT_SOURCE_PRESET = "preset"
 REASON_CLASSIFICATION_UNKNOWN = "data_classification_unknown"
 
 
@@ -97,7 +99,13 @@ async def _instance_default_for(db: AsyncSession) -> tuple[str | None, str, str]
             return value, DEFAULT_SET, DEFAULT_SOURCE_ADMIN
         return None, DEFAULT_INVALID, DEFAULT_SOURCE_ADMIN
     value, state = instance_default_classification()
-    return value, state, DEFAULT_SOURCE_ENV if state != DEFAULT_UNSET else SOURCE_UNSET
+    if state == DEFAULT_UNSET:
+        return value, state, SOURCE_UNSET
+    return value, state, DEFAULT_SOURCE_ENV if environment_names_default() else DEFAULT_SOURCE_PRESET
+
+
+def environment_names_default() -> bool:
+    return bool(normalized_classification(get_settings().knowledge_default_data_classification))
 
 
 def _section(config: object) -> dict:

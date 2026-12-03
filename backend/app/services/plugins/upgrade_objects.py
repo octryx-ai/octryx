@@ -135,17 +135,15 @@ async def _mcp(db: AsyncSession, server, item: dict[str, Any], *, user: User,
         registration.updated_by, registration.revision = user.id, registration.revision + 1
         await db.refresh(registration, ["secret_bindings"])
         await _audit_change(db, registration=registration, actor_user_id=user.id, action=ACTION_CONFIGURATION_UPDATED)
-        await _disconnect(registration.name)
+        await _disconnect(registration.id)
     return {"kind": "mcp_server", "id": registration.id, "key": server.name, "created": True}
 
 
-async def _disconnect(name: str) -> None:
-    try:
-        from ...plugins.mcp.client import mcp_client_manager
+async def _disconnect(registration_id: str) -> None:
+    from ...plugins.mcp.client import mcp_client_manager
+    from ..mcp_server_registry_config import end_registration_runtimes
 
-        await mcp_client_manager.disconnect(name)
-    except Exception:  # noqa: BLE001 - not connected in this process (or no MCP runtime here): nothing to close
-        pass
+    await end_registration_runtimes(mcp_client_manager, registration_id)
 
 
 async def _drop(db: AsyncSession, item: dict[str, Any], *, user: User) -> dict[str, Any]:

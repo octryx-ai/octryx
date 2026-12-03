@@ -81,3 +81,12 @@ def tool_context(*, user_id: str, project_id: str | None, project_ids: list[str]
         project_config={"project_id": project_id} if project_id else {},
         db=db,
     )
+
+
+async def workspace_author_id(db, workspace_id: str) -> str:
+    from sqlalchemy import select
+
+    from app.models.security.user import UserProject
+
+    return (await db.execute(select(UserProject.user_id).where(
+        UserProject.project_id == workspace_id, UserProject.role.in_(("owner", "admin"))).limit(1))).scalar_one()

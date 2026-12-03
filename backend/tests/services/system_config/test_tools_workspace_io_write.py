@@ -118,7 +118,7 @@ async def test_write_workspace_file_tool_syncs_to_filesystem_workspace_storage(d
     await db.flush()
 
     context = ToolContext(
-        user_id="test",
+        user_id="user-1",
         project_ids=[],
         roles=["viewer"],
         session_id=session.id,

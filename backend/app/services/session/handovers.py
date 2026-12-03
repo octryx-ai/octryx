@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, Session, SessionCollaborator, SessionHandover, User, WorkflowRun
 from ...time_utils import utc_now
+from ..project.private_workspace import refuse_foreign_private
 from ..team_notification import create_notification
 from .handover_pool import STATUS_PENDING, entry_needs, is_member
 
@@ -131,6 +132,9 @@ async def _pending(db: AsyncSession, handover_id: str, user: User) -> tuple[Sess
     session = await db.get(Session, row.session_id) if row is not None else None
     if row is None or session is None or user.id not in (row.to_user_id, row.from_user_id) and not await is_member(
             db, user.id, session.project_id):
+        raise HandoverError("unknown_handover", "Unknown handover.", 404)
+    # As the pool lists it: an entry in someone else's private Workspace answers like an unknown one.
+    if await refuse_foreign_private(db, session.project_id, user.id):
         raise HandoverError("unknown_handover", "Unknown handover.", 404)
     if row.status != STATUS_PENDING:
         raise HandoverError("handover_resolved", "This handover is already resolved.", 409)

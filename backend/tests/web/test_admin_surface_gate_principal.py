@@ -59,7 +59,7 @@ def _bearer(user: User) -> dict[str, str]:
 
 async def _api_key(db, user: User) -> dict[str, str]:
     raw, prefix = generate_api_key_value()
-    db.add(APIKey(user_id=user.id, key_hash=_hash_api_key(raw), key_prefix=prefix, name="gate", scopes=[]))
+    db.add(APIKey(user_id=user.id, key_hash=_hash_api_key(raw), key_prefix=prefix, name="gate", scopes=["admin"]))
     await db.commit()
     return {"X-API-Key": raw}
 

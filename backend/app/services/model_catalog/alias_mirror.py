@@ -31,6 +31,14 @@ def _write_entry(provider: LLMProvider, alias: str, entry: dict[str, Any]) -> No
     provider.config_json = config
 
 
+def _clearance(entry: dict[str, Any], model: LLMModel) -> dict[str, Any]:
+    if model.cleared_up_to:
+        entry["data_policy_class"] = model.cleared_up_to
+    else:
+        entry.pop("data_policy_class", None)
+    return entry
+
+
 def _governed_fields(entry: dict[str, Any], model: LLMModel) -> dict[str, Any]:
     # ``capabilities_of`` falls back to the ``supports_*`` columns for a row whose ``capabilities_json`` was never
     # written: reading the raw column would mirror ``tools=false`` and the gateway would refuse a tool-capable model.
@@ -41,10 +49,7 @@ def _governed_fields(entry: dict[str, Any], model: LLMModel) -> dict[str, Any]:
     entry["capabilities"] = alias_capabilities
     if model.display_name:
         entry["display_name"] = str(model.display_name)
-    if model.cleared_up_to:
-        entry["data_policy_class"] = model.cleared_up_to
-    else:
-        entry.pop("data_policy_class", None)
+    _clearance(entry, model)
     categories = sorted(set(model.approved_data_categories or []))
     if categories:
         entry["approved_data_categories"] = categories
@@ -59,6 +64,12 @@ def mirror_into_alias(provider: LLMProvider, model: LLMModel) -> bool:
         return False
     _write_entry(provider, model.model_id, _governed_fields(copy.deepcopy(entries[model.model_id]), model))
     return True
+
+
+def mirror_clearance_into_alias(provider: LLMProvider, model: LLMModel) -> None:
+    entry = alias_entries(provider).get(model.model_id)
+    if isinstance(entry, dict):
+        _write_entry(provider, model.model_id, _clearance(copy.deepcopy(entry), model))
 
 
 def write_alias_cost(provider: LLMProvider, alias: str, cost: dict[str, Any]) -> None:
@@ -80,4 +91,5 @@ def create_alias(provider: LLMProvider, model: LLMModel) -> None:
     _write_entry(provider, model.model_id, _governed_fields(entry, model))
 
 
-__all__ = ["alias_entries", "create_alias", "has_alias", "mirror_into_alias", "write_alias_cost"]
+__all__ = ["alias_entries", "create_alias", "has_alias", "mirror_clearance_into_alias", "mirror_into_alias",
+           "write_alias_cost"]

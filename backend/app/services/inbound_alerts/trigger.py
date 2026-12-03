@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Mapping
 from typing import Any
 
@@ -121,10 +122,14 @@ async def _decide_locked(
 
 async def _record_decision(
     db: AsyncSession, webhook: Webhook, decision: AlertDecision, alert: NormalizedAlert, data: Any, *,
-    is_test: bool, signature_method: str | None,
+    is_test: bool, signature_method: str | None, event_id: str, handed: dict[str, bool] | None = None,
 ) -> tuple[WebhookEvent, dict[str, Any]]:
     event = _event(webhook, outcome=decision.outcome, alert=alert, payload=data, is_test=is_test,
-                   words=_words(decision))
+                   words=_words(decision), event_id=event_id)
+    if handed is not None:  # a flow's call: what happens next is the dispatcher's, written in this same commit
+        from ..flows.trigger_webhook_flow import hand_to_flow
+
+        hand_to_flow(event, **handed)
     if decision.outcome == OUTCOME_GROUPED:
         event.task_run_id = decision.grouped_with_run_id
     db.add(event)
@@ -215,9 +220,16 @@ async def receive_alert(
     if is_intake_task(bound):  # a Work intake's sync, never an agent turn (``intake_trigger``)
         return await trigger_intake_sync(db, webhook, bound, _scheduler(scheduler), is_test=is_test,
                                          signature_method=signature_method)
+    event_id, emitted = str(uuid.uuid4()), None
+    if not (resend or verified or is_test):
+        # A verified, first-seen call is a trigger event in this call's transaction (the WebhookEvent is its record).
+        from ..flows.trigger_webhooks import emit_webhook_event
+
+        emitted = await emit_webhook_event(db, webhook, data, headers or {}, method=signature_method,
+                                           delivery_key=delivery_key, webhook_event_id=event_id)
     if (webhook.source_type or "") in RUN_EVENT_SOURCE_TYPES:
         return await _deliver_run_event(db, webhook, data, headers or {}, is_test=is_test,
-                                        signature_method=signature_method)
+                                        signature_method=signature_method, event_id=event_id)
     if (webhook.source_type or "") == "jira_change" and isinstance(data, dict) and not is_test:
         # A polled Jira change also reaches workflow runs that watch the issue's Work state (S4b); a test alert never.
         from ..workflow_runs.watch import deliver_jira_change
@@ -229,12 +241,22 @@ async def receive_alert(
         # Only a resend of an occurrence already analysed is answered; anything else stays a replay.
         await record_rejection(db, webhook, outcome=OUTCOME_REJECTED_REPLAY, reason=OUTCOME_REJECTED_REPLAY)
         raise HTTPException(status_code=409, detail="Replayed webhook call")
+    from ..flows.dispatch_guard import is_flow
+    from ..flows.trigger_webhooks import VERIFIED
+
+    # A flow starts only through the trigger dispatcher, never a second, direct way.
+    flow = decision.starts and is_flow(task)
+    handed = {"emitted": emitted is not None, "signed": signature_method in VERIFIED} if flow else None
     event, result = await _record_decision(db, webhook, decision, alert, data, is_test=is_test,
-                                           signature_method=signature_method)
+                                           signature_method=signature_method, event_id=event_id, handed=handed)
     if not decision.starts:
         if decision.reason:
             result["reason"] = decision.reason
         return result
+    if flow:
+        from ..flows.trigger_webhook_flow import handed_result
+
+        return handed_result(webhook, event, result)
     return await _start_action(db, webhook, task, alert, decision, event, data, result, is_test=is_test,
                                delivery_key=delivery_key, scheduler=scheduler)
 

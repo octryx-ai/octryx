@@ -114,7 +114,9 @@ async def draft_proposal(db: AsyncSession, proposal: CheckProposal, signature: d
     if found is None:
         proposal.draft = {**dict(proposal.draft or {}), "problem": problem}
         return False
-    proposal.draft, proposal.message = found["draft"], found["message"]
+    lesson = dict(proposal.draft or {}).get("convention")
+    proposal.draft = {**found["draft"], **({"convention": lesson} if isinstance(lesson, dict) else {})}
+    proposal.message = found["message"]
     return True
 
 

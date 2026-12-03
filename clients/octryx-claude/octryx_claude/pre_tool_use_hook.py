@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from octryx_claude import browser_rules, local_tests_words, pipeline_texts
+from octryx_claude import browser_rules, local_decision_rules, local_tests_words, pipeline_texts, run_shell
 
 from . import (
     codex_hook_input,
@@ -19,6 +19,7 @@ from . import (
     spill_copy,
 )
 from .board_hints import calls_takeover_decision
+from .codex_shell_patch import PATCH_ALONE
 from .hook_evidence import _note_system_test_run, _note_test_report, _remember, _with_facts, launcher_texts
 from .hook_outputs import (
     _allows,
@@ -31,6 +32,7 @@ from .hook_outputs import (
 )
 from .launch_sandbox import TEST_RUN_SHIM_ENV
 from .platform import PlatformResult, SessionContext, call_control_plane
+from .shell_tools import shell_command
 from .signer import confirmation_proof
 from .state import LocalState
 
@@ -73,7 +75,7 @@ def _local_pre_tool_use(state: LocalState, context: SessionContext,
 
 def run_pre_tool_use(state: LocalState, http: httpx.Client) -> int:
     try:
-        hook_input = _read_hook_input()
+        hook_input = codex_hook_input.with_turn_mode(_read_hook_input())
         context = SessionContext.from_env()
         if context is None or not hook_input:
             _emit(pre_tool_use_output(PlatformResult("unreachable", reason="hook_context_missing")))
@@ -84,8 +86,12 @@ def run_pre_tool_use(state: LocalState, http: httpx.Client) -> int:
             _emit(_local_deny(state, context, hook_input, "local_unreadable_patch",
                               pipeline.text(launcher_texts(state, context), "run.launcher.patch_format")))
             return 0
+        if codex_hook_input.restricted() and codex_hook_input.unsplittable_patch(hook_input):
+            # A patch the hooks cannot place: elsewhere decided whole as shell, here never run.
+            _emit(_local_deny(state, context, hook_input, "local_unsplittable_patch", PATCH_ALONE))
+            return 0
         for part in codex_hook_input.split_apply_patch(hook_input):
-            output = _pre_tool_use_decision(state, http, context, part)
+            output = _pre_tool_use_decision(state, http, context, run_contract.with_resolved_path(part))
             if codex_hook_input.in_codex():
                 output = codex_hook_input.without_ask(output)  # Codex cannot ask: an ask is a deny there
             if codex_hook_input.is_deny(output):
@@ -118,12 +124,15 @@ def _pre_tool_use_decision(state: LocalState, http: httpx.Client, context: Sessi
 def _decided(state: LocalState, http: httpx.Client, context: SessionContext,
              hook_input: dict[str, Any]) -> dict[str, Any] | None:
     tool_input = hook_input.get("tool_input")
+    cwd = str(hook_input.get("cwd") or "")
+    if shell_command(hook_input.get("tool_name"), tool_input) is not None and (
+            local_decision_rules.runs_in_launcher_state(cwd, str(state.root))):
+        return _local_deny(state, context, hook_input, run_shell.PROTECTED_REASON, run_shell.PROTECTED_MESSAGE)
     if calls_takeover_decision(hook_input.get("tool_name"), tool_input):
         # a person decides in the UI, never the agent
         return _local_deny(state, context, hook_input, "local_takeover_decision",
                            pipeline.text(launcher_texts(state, context), "run.launcher.takeover_denied"))
-    if hook_input.get("tool_name") == "Bash" and isinstance(tool_input, dict) and local_tests_words.names_wrapper(
-            str(tool_input.get("command") or "")):
+    if (command := shell_command(hook_input.get("tool_name"), tool_input)) and local_tests_words.names_wrapper(command):
         return _local_deny(state, context, hook_input, "local_test_run_wrapper",
                            pipeline.text(launcher_texts(state, context), "run.launcher.wrapper_denied"))
     local = _local_pre_tool_use(state, context, hook_input)

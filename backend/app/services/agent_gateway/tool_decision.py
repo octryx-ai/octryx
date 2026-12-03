@@ -177,6 +177,12 @@ async def decide_tool_check(
     decision = await _cedar_tool_rules(session, policy, hook_input, evaluate_tool_check(policy, hook_input))
     if decision.decision == DECISION_DENY:
         return await _denied(db, session, hook_input, decision)
+    from ..session.children.path_scope import child_scope_decision
+
+    # Before a run's rules: a run a scoped child joins narrows its paths, never replaces them.
+    scoped = await child_scope_decision(db, session=session, policy=policy, hook_input=hook_input)
+    if scoped is not None:
+        return await _denied(db, session, hook_input, scoped)
     from ..workflow_runs.octryx.hooks import run_pre_tool_use
 
     bound = await run_pre_tool_use(db, session=session, policy=policy, hook_input=hook_input)

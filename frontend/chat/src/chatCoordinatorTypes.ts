@@ -1,8 +1,8 @@
-// Coordinator state contract and controls for a root session with delegated work.
+// Coordinator state contract and controls for a root session and its child sessions.
 
 export type CoordinatorMode =
   | "direct"
-  | "worker_delegation"
+  | "child_sessions"
   | "deterministic_workflow"
   | "unknown";
 
@@ -16,8 +16,6 @@ export type CoordinatorStateContract = {
   run_status: string;
   run_completion_reason?: string | null;
   child_session_ids: string[];
-  delegated_session_ids: string[];
-  delegation_ids: string[];
   progress_counts: Record<string, number>;
   progress_ratio?: number | null;
   synthesis_ready: boolean;

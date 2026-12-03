@@ -133,6 +133,20 @@ async def test_a_platform_default_the_installation_lacks_reviews_on_its_own_mode
 
 
 @pytest.mark.asyncio
+async def test_the_fallback_record_names_the_runtime_that_answered_not_the_first_one_tried(db, tmp_path,
+                                                                                       workspace_runtimes):  # noqa: F811
+    workspace_runtimes.runtimes = [_runtime("qwen3.5-9b"), _runtime("gpt-oss-20b")]
+    workspace_runtimes.failing = {"qwen3.5-9b"}
+    run, _ = await _awaiting_review(db, tmp_path)
+    assert await run_due_reviews(db) == 1
+    await db.refresh(run)
+    assert [model for model, _ in workspace_runtimes.called][:2] == ["qwen3.5-9b", "gpt-oss-20b"]
+    review = run.context["review"]
+    assert (review["reviewer_model"], review["reviewer_model_source"], review["reviewer_model_requested"]) == (
+        "gpt-oss-20b", "installation_default", DEFAULT)
+
+
+@pytest.mark.asyncio
 async def test_a_model_chosen_explicitly_that_is_not_admitted_still_pauses_with_the_clear_reason(
         db, tmp_path, workspace_runtimes):  # noqa: F811
     workspace_runtimes.runtimes = [_runtime("qwen3.5-9b")]

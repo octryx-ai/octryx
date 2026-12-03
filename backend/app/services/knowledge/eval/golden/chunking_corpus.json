@@ -1,0 +1,2021 @@
+{
+ "version": 1,
+ "seed": 3031,
+ "company": "Example Systems",
+ "documents": [
+  {
+   "key": "en-security-policy",
+   "lang": "en",
+   "format": "pdf",
+   "title": "IT Security Policy",
+   "sections": [
+    {
+     "heading": "Scope",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The owning team reviews this section once a year and after every major change. Translations of this document are provided for information only. The board receives a yearly summary of the most important figures from this area. The intranet page of the responsible team lists the current contact details.",
+        "Where this document and a contract differ, the contract takes precedence. The central IT department keeps the tools up to date and announces planned maintenance. Teams outside the head office follow the same rules unless a local regulation says otherwise. Department heads receive a monthly report with the open cases of their teams.",
+        "The figures in this section are reviewed against market data every spring. Each department names a contact person who answers first questions about this topic. Department heads receive a monthly report with the open cases of their teams. The archive keeps signed documents in a format that can still be read in ten years. Access to the records is granted on a need-to-know basis and reviewed twice a year. If a step cannot be completed, the reason is documented and the manager is informed.",
+        "The figures in this section are reviewed against market data every spring. The legal department reviews the wording whenever the underlying law changes. Personal data in the records is limited to what the process actually needs. Templates for the most common cases are stored in the shared document library. Each department names a contact person who answers first questions about this topic."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Translations of this document are provided for information only. In urgent cases the on-call manager may decide and documents the decision afterwards. The board receives a yearly summary of the most important figures from this area. Each department names a contact person who answers first questions about this topic.",
+        "A short summary of this section is part of the yearly compliance training. The process owner meets the department contacts every quarter to discuss improvements. Where this document and a contract differ, the contract takes precedence.",
+        "The central IT department keeps the tools up to date and announces planned maintenance. The process was simplified last year after feedback from several departments. A pilot with two departments tested the current process before it was rolled out."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Passwords",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Teams outside the head office follow the same rules unless a local regulation says otherwise. A short summary of this section is part of the yearly compliance training. The board receives a yearly summary of the most important figures from this area. Department heads receive a monthly report with the open cases of their teams. The process owner meets the department contacts every quarter to discuss improvements. Each department names a contact person who answers first questions about this topic.",
+        "Tools mentioned here are provided by the central IT department and need no separate licence. A pilot with two departments tested the current process before it was rolled out. The legal department reviews the wording whenever the underlying law changes. Templates for the most common cases are stored in the shared document library. Where this document and a contract differ, the contract takes precedence. Teams outside the head office follow the same rules unless a local regulation says otherwise.",
+        "Department heads receive a monthly report with the open cases of their teams. Exceptions need a written approval from the line manager and are recorded in the register. The process owner meets the department contacts every quarter to discuss improvements."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Every account is protected by a password with a minimum length of 16 characters, and a password is changed only when it may have been disclosed."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The previous version of this text stays available in the document archive for reference. Costs that arise from this process are charged to the cost centre of the requesting team. Translations of this document are provided for information only. The rules apply to permanent staff, temporary staff and external contractors alike. Feedback on this section is welcome and is collected by the document owner.",
+        "Suppliers involved in the process have signed the group's code of conduct. Customers are informed about relevant changes through the usual account channels. Exceptions need a written approval from the line manager and are recorded in the register. The rules apply to permanent staff, temporary staff and external contractors alike. Training material for this topic is available in the learning portal in several languages.",
+        "Suppliers involved in the process have signed the group's code of conduct. The wording follows the group-wide template for policies and guidelines. The board receives a yearly summary of the most important figures from this area. Colleagues working remotely use the same tools through the company network connection. The owning team reviews this section once a year and after every major change."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Multi-factor authentication",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The rules apply to permanent staff, temporary staff and external contractors alike. The intranet page of the responsible team lists the current contact details. The process was simplified last year after feedback from several departments. A short summary of this section is part of the yearly compliance training.",
+        "When a team changes its tools, it informs the process owner before the change. Costs that arise from this process are charged to the cost centre of the requesting team. Most requests are handled within two working days; complex cases may take longer. The figures in this section are reviewed against market data every spring. In urgent cases the on-call manager may decide and documents the decision afterwards. The wording follows the group-wide template for policies and guidelines."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "New accounts must register a second factor within 5 days, otherwise the account is locked."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Feedback on this section is welcome and is collected by the document owner. The process was simplified last year after feedback from several departments. The service portal shows the status of every request and sends a message when it changes. The figures in this section are reviewed against market data every spring.",
+        "Colleagues working remotely use the same tools through the company network connection. The process was simplified last year after feedback from several departments. The service portal shows the status of every request and sends a message when it changes. Records that show the rule was followed are kept by the responsible department. If a step cannot be completed, the reason is documented and the manager is informed.",
+        "The board receives a yearly summary of the most important figures from this area. Questions from customers about this topic are answered by the account team. The process owner meets the department contacts every quarter to discuss improvements. Tools mentioned here are provided by the central IT department and need no separate licence.",
+        "Where a step requires a second signature, the deputy may sign when the approver is absent. The service portal shows the status of every request and sends a message when it changes. If a step cannot be completed, the reason is documented and the manager is informed. The archive keeps signed documents in a format that can still be read in ten years. Teams may add stricter local rules, but they may not relax the rules of this document. Where this document and a contract differ, the contract takes precedence."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Reporting security incidents",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The previous version of this text stays available in the document archive for reference. The rules were aligned with those of the sister companies in Germany and Austria. Audits check a random sample of cases against the rules described here. The legal department reviews the wording whenever the underlying law changes. Costs that arise from this process are charged to the cost centre of the requesting team.",
+        "The central IT department keeps the tools up to date and announces planned maintenance. Costs that arise from this process are charged to the cost centre of the requesting team. The process owner meets the department contacts every quarter to discuss improvements. The intranet page of the responsible team lists the current contact details. A short summary of this section is part of the yearly compliance training. Paper copies are scanned and then destroyed in the secure bins on every floor.",
+        "Tools mentioned here are provided by the central IT department and need no separate licence. Colleagues working remotely use the same tools through the company network connection. In urgent cases the on-call manager may decide and documents the decision afterwards. A pilot with two departments tested the current process before it was rolled out. Teams outside the head office follow the same rules unless a local regulation says otherwise."
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        "Disconnect the affected device from the network.",
+        "Do not delete any files or messages.",
+        "Report the incident to the security desk within 8 hours.",
+        "Write down what you observed and when."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Suppliers involved in the process have signed the group's code of conduct. Access to the records is granted on a need-to-know basis and reviewed twice a year. Feedback on this section is welcome and is collected by the document owner.",
+        "Managers make sure that new colleagues read this section during their first weeks. Suppliers involved in the process have signed the group's code of conduct. Records that show the rule was followed are kept by the responsible department. Training material for this topic is available in the learning portal in several languages. The owning team reviews this section once a year and after every major change.",
+        "Changes are announced in the monthly internal newsletter before they take effect. All amounts are stated in Swiss francs unless another currency is named. Paper copies are scanned and then destroyed in the secure bins on every floor. This section does not replace the detailed work instructions of the departments."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Backups",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Changes are announced in the monthly internal newsletter before they take effect. Access to the records is granted on a need-to-know basis and reviewed twice a year. Paper copies are scanned and then destroyed in the secure bins on every floor. The service portal shows the status of every request and sends a message when it changes. The rules were aligned with those of the sister companies in Germany and Austria.",
+        "The previous version of this text stays available in the document archive for reference. In urgent cases the on-call manager may decide and documents the decision afterwards. Audits check a random sample of cases against the rules described here. The archive keeps signed documents in a format that can still be read in ten years. Suppliers involved in the process have signed the group's code of conduct.",
+        "Colleagues working remotely use the same tools through the company network connection. The wording follows the group-wide template for policies and guidelines. Questions from customers about this topic are answered by the account team. Department heads receive a monthly report with the open cases of their teams. Managers make sure that new colleagues read this section during their first weeks. Templates for the most common cases are stored in the shared document library.",
+        "Where this document and a contract differ, the contract takes precedence. A short summary of this section is part of the yearly compliance training. The previous version of this text stays available in the document archive for reference. Most requests are handled within two working days; complex cases may take longer. This section does not replace the detailed work instructions of the departments."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Backups of central systems are kept for 35 days and are tested by a restore every quarter."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The legal department reviews the wording whenever the underlying law changes. The process was simplified last year after feedback from several departments. When a team changes its tools, it informs the process owner before the change. Each department names a contact person who answers first questions about this topic. Late or missing steps are followed up by the responsible manager within a week. The board receives a yearly summary of the most important figures from this area.",
+        "The process was simplified last year after feedback from several departments. Teams may add stricter local rules, but they may not relax the rules of this document. Managers make sure that new colleagues read this section during their first weeks. Tools mentioned here are provided by the central IT department and need no separate licence. Records that show the rule was followed are kept by the responsible department."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-travel-expenses",
+   "lang": "en",
+   "format": "docx",
+   "title": "Travel Expense Guideline",
+   "sections": [
+    {
+     "heading": "Purpose",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The rules were aligned with those of the sister companies in Germany and Austria. The legal department reviews the wording whenever the underlying law changes. Exceptions need a written approval from the line manager and are recorded in the register. Colleagues working remotely use the same tools through the company network connection. Questions from customers about this topic are answered by the account team.",
+        "The rules apply to permanent staff, temporary staff and external contractors alike. Teams may add stricter local rules, but they may not relax the rules of this document. Where this document and a contract differ, the contract takes precedence. Changes are announced in the monthly internal newsletter before they take effect.",
+        "Each department names a contact person who answers first questions about this topic. Access to the records is granted on a need-to-know basis and reviewed twice a year. The service portal shows the status of every request and sends a message when it changes. Customers are informed about relevant changes through the usual account channels.",
+        "Changes are announced in the monthly internal newsletter before they take effect. Translations of this document are provided for information only. The wording follows the group-wide template for policies and guidelines. Teams may add stricter local rules, but they may not relax the rules of this document."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Daily allowances",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The owning team reviews this section once a year and after every major change. The central IT department keeps the tools up to date and announces planned maintenance. Each department names a contact person who answers first questions about this topic. The previous version of this text stays available in the document archive for reference.",
+        "Each department names a contact person who answers first questions about this topic. The board receives a yearly summary of the most important figures from this area. The archive keeps signed documents in a format that can still be read in ten years. Changes are announced in the monthly internal newsletter before they take effect. Tools mentioned here are provided by the central IT department and need no separate licence."
+       ]
+      },
+      {
+       "kind": "table",
+       "header": [
+        "City",
+        "Daily allowance",
+        "Breakfast included"
+       ],
+       "rows": [
+        [
+         "Geneva",
+         "CHF 78.50",
+         "yes"
+        ],
+        [
+         "Munich",
+         "CHF 64.00",
+         "no"
+        ],
+        [
+         "London",
+         "CHF 94.50",
+         "no"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Questions from customers about this topic are answered by the account team. Most requests are handled within two working days; complex cases may take longer. Where this document and a contract differ, the contract takes precedence. Incidents related to this topic are recorded and analysed in the monthly risk meeting. The rules apply to permanent staff, temporary staff and external contractors alike. Access to the records is granted on a need-to-know basis and reviewed twice a year.",
+        "This section does not replace the detailed work instructions of the departments. All amounts are stated in Swiss francs unless another currency is named. Translations of this document are provided for information only. The previous version of this text stays available in the document archive for reference. Questions from customers about this topic are answered by the account team.",
+        "Incidents related to this topic are recorded and analysed in the monthly risk meeting. Teams may add stricter local rules, but they may not relax the rules of this document. The previous version of this text stays available in the document archive for reference. Managers make sure that new colleagues read this section during their first weeks. Teams outside the head office follow the same rules unless a local regulation says otherwise."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Hotels",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Most requests are handled within two working days; complex cases may take longer. Audits check a random sample of cases against the rules described here. The central IT department keeps the tools up to date and announces planned maintenance. Exceptions need a written approval from the line manager and are recorded in the register.",
+        "The board receives a yearly summary of the most important figures from this area. The central IT department keeps the tools up to date and announces planned maintenance. Managers make sure that new colleagues read this section during their first weeks. A short summary of this section is part of the yearly compliance training. Training material for this topic is available in the learning portal in several languages.",
+        "The wording follows the group-wide template for policies and guidelines. A pilot with two departments tested the current process before it was rolled out. Where this document and a contract differ, the contract takes precedence."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "A hotel night is reimbursed up to CHF 240, including taxes; higher rates need an approval before booking."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "All amounts are stated in Swiss francs unless another currency is named. Records that show the rule was followed are kept by the responsible department. The owning team reviews this section once a year and after every major change. Department heads receive a monthly report with the open cases of their teams.",
+        "Records that show the rule was followed are kept by the responsible department. Each department names a contact person who answers first questions about this topic. The legal department reviews the wording whenever the underlying law changes.",
+        "Most requests are handled within two working days; complex cases may take longer. Late or missing steps are followed up by the responsible manager within a week. Colleagues working remotely use the same tools through the company network connection. Templates for the most common cases are stored in the shared document library. The rules were aligned with those of the sister companies in Germany and Austria. If a step cannot be completed, the reason is documented and the manager is informed."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Private car",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The service portal shows the status of every request and sends a message when it changes. The process owner meets the department contacts every quarter to discuss improvements. The central IT department keeps the tools up to date and announces planned maintenance. Suppliers involved in the process have signed the group's code of conduct.",
+        "The figures in this section are reviewed against market data every spring. Access to the records is granted on a need-to-know basis and reviewed twice a year. The board receives a yearly summary of the most important figures from this area. Where a step requires a second signature, the deputy may sign when the approver is absent. Changes are announced in the monthly internal newsletter before they take effect. Suppliers involved in the process have signed the group's code of conduct."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Business trips with a private car are reimbursed at CHF 0.65 per kilometre."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "In urgent cases the on-call manager may decide and documents the decision afterwards. The archive keeps signed documents in a format that can still be read in ten years. Exceptions need a written approval from the line manager and are recorded in the register. Training material for this topic is available in the learning portal in several languages.",
+        "Department heads receive a monthly report with the open cases of their teams. Questions about this topic go to the responsible team through the internal service portal. If a step cannot be completed, the reason is documented and the manager is informed. Costs that arise from this process are charged to the cost centre of the requesting team. Colleagues working remotely use the same tools through the company network connection.",
+        "Where a step requires a second signature, the deputy may sign when the approver is absent. Teams may add stricter local rules, but they may not relax the rules of this document. Suppliers involved in the process have signed the group's code of conduct. This section does not replace the detailed work instructions of the departments. The legal department reviews the wording whenever the underlying law changes. Questions about this topic go to the responsible team through the internal service portal.",
+        "Where a step requires a second signature, the deputy may sign when the approver is absent. The legal department reviews the wording whenever the underlying law changes. When a team changes its tools, it informs the process owner before the change."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-gateway-datasheet",
+   "lang": "en",
+   "format": "pdf2col",
+   "title": "NG-400 Gateway Datasheet",
+   "sections": [
+    {
+     "heading": "Overview",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The process was simplified last year after feedback from several departments. Questions from customers about this topic are answered by the account team. Translations of this document are provided for information only. The rules were aligned with those of the sister companies in Germany and Austria. Changes are announced in the monthly internal newsletter before they take effect. Teams may add stricter local rules, but they may not relax the rules of this document.",
+        "Teams outside the head office follow the same rules unless a local regulation says otherwise. Paper copies are scanned and then destroyed in the secure bins on every floor. Where this document and a contract differ, the contract takes precedence.",
+        "Templates for the most common cases are stored in the shared document library. The rules were aligned with those of the sister companies in Germany and Austria. Paper copies are scanned and then destroyed in the secure bins on every floor.",
+        "Each department names a contact person who answers first questions about this topic. The service portal shows the status of every request and sends a message when it changes. Department heads receive a monthly report with the open cases of their teams. Paper copies are scanned and then destroyed in the secure bins on every floor."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Changes are announced in the monthly internal newsletter before they take effect. A checklist on the intranet helps teams to complete the steps in the right order. The legal department reviews the wording whenever the underlying law changes. A pilot with two departments tested the current process before it was rolled out.",
+        "Training material for this topic is available in the learning portal in several languages. Tools mentioned here are provided by the central IT department and need no separate licence. If a step cannot be completed, the reason is documented and the manager is informed. Feedback on this section is welcome and is collected by the document owner. The central IT department keeps the tools up to date and announces planned maintenance. Records that show the rule was followed are kept by the responsible department.",
+        "Templates for the most common cases are stored in the shared document library. The board receives a yearly summary of the most important figures from this area. The archive keeps signed documents in a format that can still be read in ten years."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Technical data",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The process owner meets the department contacts every quarter to discuss improvements. Teams outside the head office follow the same rules unless a local regulation says otherwise. Access to the records is granted on a need-to-know basis and reviewed twice a year. A pilot with two departments tested the current process before it was rolled out.",
+        "The central IT department keeps the tools up to date and announces planned maintenance. Managers make sure that new colleagues read this section during their first weeks. The archive keeps signed documents in a format that can still be read in ten years. Audits check a random sample of cases against the rules described here. Customers are informed about relevant changes through the usual account channels. Training material for this topic is available in the learning portal in several languages."
+       ]
+      },
+      {
+       "kind": "table",
+       "header": [
+        "Property",
+        "Value"
+       ],
+       "rows": [
+        [
+         "Firewall throughput",
+         "8 Gbit/s"
+        ],
+        [
+         "Power consumption",
+         "65 W typical"
+        ],
+        [
+         "Operating temperature",
+         "0 to 50 °C"
+        ],
+        [
+         "Network ports",
+         "8 × 1 GbE, 2 × 10 GbE SFP+"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Changes are announced in the monthly internal newsletter before they take effect. Audits check a random sample of cases against the rules described here. The owning team reviews this section once a year and after every major change.",
+        "A short summary of this section is part of the yearly compliance training. The central IT department keeps the tools up to date and announces planned maintenance. If a step cannot be completed, the reason is documented and the manager is informed. Translations of this document are provided for information only. Department heads receive a monthly report with the open cases of their teams. This section does not replace the detailed work instructions of the departments.",
+        "Questions about this topic go to the responsible team through the internal service portal. In urgent cases the on-call manager may decide and documents the decision afterwards. Questions from customers about this topic are answered by the account team. If a step cannot be completed, the reason is documented and the manager is informed."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Firmware updates",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The board receives a yearly summary of the most important figures from this area. Where this document and a contract differ, the contract takes precedence. Exceptions need a written approval from the line manager and are recorded in the register. The wording follows the group-wide template for policies and guidelines. A short summary of this section is part of the yearly compliance training. Changes are announced in the monthly internal newsletter before they take effect.",
+        "Suppliers involved in the process have signed the group's code of conduct. Tools mentioned here are provided by the central IT department and need no separate licence. The process owner meets the department contacts every quarter to discuss improvements. Where this document and a contract differ, the contract takes precedence. The central IT department keeps the tools up to date and announces planned maintenance.",
+        "Colleagues working remotely use the same tools through the company network connection. Feedback on this section is welcome and is collected by the document owner. The archive keeps signed documents in a format that can still be read in ten years."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Firmware updates are installed in the maintenance window on Saturday 23:00 local time and take about ten minutes."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The intranet page of the responsible team lists the current contact details. The rules were aligned with those of the sister companies in Germany and Austria. The service portal shows the status of every request and sends a message when it changes. If a step cannot be completed, the reason is documented and the manager is informed. Managers make sure that new colleagues read this section during their first weeks.",
+        "If a step cannot be completed, the reason is documented and the manager is informed. The rules were aligned with those of the sister companies in Germany and Austria. Tools mentioned here are provided by the central IT department and need no separate licence.",
+        "The owning team reviews this section once a year and after every major change. A short summary of this section is part of the yearly compliance training. The figures in this section are reviewed against market data every spring. Personal data in the records is limited to what the process actually needs."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ordering",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Access to the records is granted on a need-to-know basis and reviewed twice a year. Questions from customers about this topic are answered by the account team. The board receives a yearly summary of the most important figures from this area. Changes are announced in the monthly internal newsletter before they take effect.",
+        "Where this document and a contract differ, the contract takes precedence. The service portal shows the status of every request and sends a message when it changes. The wording follows the group-wide template for policies and guidelines.",
+        "Department heads receive a monthly report with the open cases of their teams. The board receives a yearly summary of the most important figures from this area. The process was simplified last year after feedback from several departments. Training material for this topic is available in the learning portal in several languages. The intranet page of the responsible team lists the current contact details. The service portal shows the status of every request and sends a message when it changes.",
+        "Each department names a contact person who answers first questions about this topic. Exceptions need a written approval from the line manager and are recorded in the register. The central IT department keeps the tools up to date and announces planned maintenance."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-onboarding",
+   "lang": "en",
+   "format": "docx",
+   "title": "Onboarding Handbook",
+   "sections": [
+    {
+     "heading": "Welcome",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Department heads receive a monthly report with the open cases of their teams. Late or missing steps are followed up by the responsible manager within a week. Questions from customers about this topic are answered by the account team. The service portal shows the status of every request and sends a message when it changes. Where a step requires a second signature, the deputy may sign when the approver is absent.",
+        "This section does not replace the detailed work instructions of the departments. All amounts are stated in Swiss francs unless another currency is named. A pilot with two departments tested the current process before it was rolled out. The legal department reviews the wording whenever the underlying law changes. The service portal shows the status of every request and sends a message when it changes. When a team changes its tools, it informs the process owner before the change.",
+        "Each department names a contact person who answers first questions about this topic. The wording follows the group-wide template for policies and guidelines. Where this document and a contract differ, the contract takes precedence. Audits check a random sample of cases against the rules described here. Questions about this topic go to the responsible team through the internal service portal.",
+        "A checklist on the intranet helps teams to complete the steps in the right order. A pilot with two departments tested the current process before it was rolled out. The process owner meets the department contacts every quarter to discuss improvements. Exceptions need a written approval from the line manager and are recorded in the register. A short summary of this section is part of the yearly compliance training. Paper copies are scanned and then destroyed in the secure bins on every floor."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Each department names a contact person who answers first questions about this topic. Tools mentioned here are provided by the central IT department and need no separate licence. When a team changes its tools, it informs the process owner before the change.",
+        "Suppliers involved in the process have signed the group's code of conduct. The legal department reviews the wording whenever the underlying law changes. This section does not replace the detailed work instructions of the departments."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Your first day",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Department heads receive a monthly report with the open cases of their teams. The board receives a yearly summary of the most important figures from this area. Colleagues working remotely use the same tools through the company network connection. Questions from customers about this topic are answered by the account team. Questions about this topic go to the responsible team through the internal service portal.",
+        "Department heads receive a monthly report with the open cases of their teams. Feedback on this section is welcome and is collected by the document owner. In urgent cases the on-call manager may decide and documents the decision afterwards. The legal department reviews the wording whenever the underlying law changes. Customers are informed about relevant changes through the usual account channels."
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        "Collect your badge at the reception.",
+        "Pick up your laptop in room A3.22.",
+        "Meet your mentor for lunch.",
+        "Complete the security training in the learning portal."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Translations of this document are provided for information only. Teams outside the head office follow the same rules unless a local regulation says otherwise. The wording follows the group-wide template for policies and guidelines.",
+        "All amounts are stated in Swiss francs unless another currency is named. Department heads receive a monthly report with the open cases of their teams. Costs that arise from this process are charged to the cost centre of the requesting team. The intranet page of the responsible team lists the current contact details. A checklist on the intranet helps teams to complete the steps in the right order. The process owner meets the department contacts every quarter to discuss improvements.",
+        "Incidents related to this topic are recorded and analysed in the monthly risk meeting. Costs that arise from this process are charged to the cost centre of the requesting team. Teams may add stricter local rules, but they may not relax the rules of this document. The process owner meets the department contacts every quarter to discuss improvements."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Badges",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "When a team changes its tools, it informs the process owner before the change. The archive keeps signed documents in a format that can still be read in ten years. Access to the records is granted on a need-to-know basis and reviewed twice a year. A short summary of this section is part of the yearly compliance training. In urgent cases the on-call manager may decide and documents the decision afterwards.",
+        "Managers make sure that new colleagues read this section during their first weeks. Costs that arise from this process are charged to the cost centre of the requesting team. Templates for the most common cases are stored in the shared document library. A short summary of this section is part of the yearly compliance training. All amounts are stated in Swiss francs unless another currency is named. This section does not replace the detailed work instructions of the departments.",
+        "The legal department reviews the wording whenever the underlying law changes. The previous version of this text stays available in the document archive for reference. The archive keeps signed documents in a format that can still be read in ten years. The rules were aligned with those of the sister companies in Germany and Austria."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "The badge office is open on working days from 09:00 to 11:00."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Customers are informed about relevant changes through the usual account channels. Incidents related to this topic are recorded and analysed in the monthly risk meeting. Each department names a contact person who answers first questions about this topic.",
+        "Costs that arise from this process are charged to the cost centre of the requesting team. Questions from customers about this topic are answered by the account team. The rules apply to permanent staff, temporary staff and external contractors alike. Personal data in the records is limited to what the process actually needs. Late or missing steps are followed up by the responsible manager within a week. Exceptions need a written approval from the line manager and are recorded in the register."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Probation period",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The figures in this section are reviewed against market data every spring. Where this document and a contract differ, the contract takes precedence. Exceptions need a written approval from the line manager and are recorded in the register. The board receives a yearly summary of the most important figures from this area. Teams may add stricter local rules, but they may not relax the rules of this document.",
+        "The owning team reviews this section once a year and after every major change. Training material for this topic is available in the learning portal in several languages. A pilot with two departments tested the current process before it was rolled out. Teams may add stricter local rules, but they may not relax the rules of this document. Colleagues working remotely use the same tools through the company network connection.",
+        "This section does not replace the detailed work instructions of the departments. Tools mentioned here are provided by the central IT department and need no separate licence. Translations of this document are provided for information only."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "The probation period lasts 6 months and ends with a feedback meeting."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The board receives a yearly summary of the most important figures from this area. This section does not replace the detailed work instructions of the departments. Questions from customers about this topic are answered by the account team. Templates for the most common cases are stored in the shared document library. Customers are informed about relevant changes through the usual account channels.",
+        "Questions from customers about this topic are answered by the account team. Questions about this topic go to the responsible team through the internal service portal. Suppliers involved in the process have signed the group's code of conduct.",
+        "Personal data in the records is limited to what the process actually needs. A pilot with two departments tested the current process before it was rolled out. When a team changes its tools, it informs the process owner before the change. A checklist on the intranet helps teams to complete the steps in the right order. Translations of this document are provided for information only. Costs that arise from this process are charged to the cost centre of the requesting team."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-business-review",
+   "lang": "en",
+   "format": "pptx",
+   "title": "Quarterly Business Review Q3",
+   "sections": [
+    {
+     "heading": "Agenda",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Results of the quarter",
+        "Customers",
+        "People",
+        "Outlook"
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Results of the quarter",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Revenue grew by 6.2 % compared with the same quarter last year.",
+        "Operating costs stayed within budget.",
+        "Two large projects were delivered early."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Customers",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Customer churn was 3.0 % in the quarter.",
+        "The net promoter score rose to 47.",
+        "Support tickets dropped after the new self-service portal."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "People",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Headcount at the end of the quarter: 312 employees.",
+        "Eleven open positions, mostly in engineering.",
+        "Employee survey planned for November."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Outlook",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Launch of the new console release.",
+        "Entry into two new markets.",
+        "Focus on customer retention."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-postmortem",
+   "lang": "en",
+   "format": "pdf",
+   "title": "Postmortem: Payment Service Outage",
+   "sections": [
+    {
+     "heading": "Summary",
+     "blocks": [
+      {
+       "kind": "p",
+       "text": "Card payments failed for 63 minutes during the evening peak."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Costs that arise from this process are charged to the cost centre of the requesting team. Tools mentioned here are provided by the central IT department and need no separate licence. Department heads receive a monthly report with the open cases of their teams. The central IT department keeps the tools up to date and announces planned maintenance. Training material for this topic is available in the learning portal in several languages. Templates for the most common cases are stored in the shared document library.",
+        "The owning team reviews this section once a year and after every major change. The rules apply to permanent staff, temporary staff and external contractors alike. Personal data in the records is limited to what the process actually needs. Most requests are handled within two working days; complex cases may take longer. The archive keeps signed documents in a format that can still be read in ten years.",
+        "Questions from customers about this topic are answered by the account team. Incidents related to this topic are recorded and analysed in the monthly risk meeting. The owning team reviews this section once a year and after every major change. Suppliers involved in the process have signed the group's code of conduct."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Timeline",
+     "blocks": [
+      {
+       "kind": "table",
+       "header": [
+        "Time",
+        "Event"
+       ],
+       "rows": [
+        [
+         "19:02",
+         "First alert from monitoring"
+        ],
+        [
+         "19:10",
+         "On-call engineer starts the investigation"
+        ],
+        [
+         "19:35",
+         "Cause identified"
+        ],
+        [
+         "19:49",
+         "Service restored"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Paper copies are scanned and then destroyed in the secure bins on every floor. Questions about this topic go to the responsible team through the internal service portal. The process owner meets the department contacts every quarter to discuss improvements. The rules apply to permanent staff, temporary staff and external contractors alike. Costs that arise from this process are charged to the cost centre of the requesting team.",
+        "Translations of this document are provided for information only. The owning team reviews this section once a year and after every major change. The process owner meets the department contacts every quarter to discuss improvements."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Root cause",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The owning team reviews this section once a year and after every major change. The rules were aligned with those of the sister companies in Germany and Austria. Where a step requires a second signature, the deputy may sign when the approver is absent. The process owner meets the department contacts every quarter to discuss improvements.",
+        "Most requests are handled within two working days; complex cases may take longer. The previous version of this text stays available in the document archive for reference. Department heads receive a monthly report with the open cases of their teams."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "The outage was caused by an expired TLS certificate on the database proxy."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The central IT department keeps the tools up to date and announces planned maintenance. The intranet page of the responsible team lists the current contact details. The wording follows the group-wide template for policies and guidelines.",
+        "Teams may add stricter local rules, but they may not relax the rules of this document. Where this document and a contract differ, the contract takes precedence. A pilot with two departments tested the current process before it was rolled out. Audits check a random sample of cases against the rules described here. The service portal shows the status of every request and sends a message when it changes.",
+        "The intranet page of the responsible team lists the current contact details. The legal department reviews the wording whenever the underlying law changes. Feedback on this section is welcome and is collected by the document owner. The archive keeps signed documents in a format that can still be read in ten years. The rules were aligned with those of the sister companies in Germany and Austria."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Actions",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Add an alert thirty days before a certificate expires.",
+        "Add a capacity check to the weekly review.",
+        "Network team owns the follow-up and reports in the next review."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Teams outside the head office follow the same rules unless a local regulation says otherwise. Where a step requires a second signature, the deputy may sign when the approver is absent. Audits check a random sample of cases against the rules described here.",
+        "Suppliers involved in the process have signed the group's code of conduct. Paper copies are scanned and then destroyed in the secure bins on every floor. The intranet page of the responsible team lists the current contact details. The owning team reviews this section once a year and after every major change.",
+        "The board receives a yearly summary of the most important figures from this area. Access to the records is granted on a need-to-know basis and reviewed twice a year. Department heads receive a monthly report with the open cases of their teams. The rules apply to permanent staff, temporary staff and external contractors alike. Colleagues working remotely use the same tools through the company network connection."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-retention",
+   "lang": "en",
+   "format": "docx",
+   "title": "Data Retention Policy",
+   "sections": [
+    {
+     "heading": "Principles",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "A short summary of this section is part of the yearly compliance training. Colleagues working remotely use the same tools through the company network connection. The rules were aligned with those of the sister companies in Germany and Austria. Access to the records is granted on a need-to-know basis and reviewed twice a year.",
+        "The service portal shows the status of every request and sends a message when it changes. The figures in this section are reviewed against market data every spring. All amounts are stated in Swiss francs unless another currency is named. When a team changes its tools, it informs the process owner before the change. The process owner meets the department contacts every quarter to discuss improvements. The wording follows the group-wide template for policies and guidelines.",
+        "If a step cannot be completed, the reason is documented and the manager is informed. The central IT department keeps the tools up to date and announces planned maintenance. The process was simplified last year after feedback from several departments.",
+        "The archive keeps signed documents in a format that can still be read in ten years. Personal data in the records is limited to what the process actually needs. Costs that arise from this process are charged to the cost centre of the requesting team. This section does not replace the detailed work instructions of the departments. Training material for this topic is available in the learning portal in several languages. Colleagues working remotely use the same tools through the company network connection."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The legal department reviews the wording whenever the underlying law changes. The owning team reviews this section once a year and after every major change. Each department names a contact person who answers first questions about this topic. The intranet page of the responsible team lists the current contact details.",
+        "The previous version of this text stays available in the document archive for reference. Records that show the rule was followed are kept by the responsible department. Questions about this topic go to the responsible team through the internal service portal.",
+        "A checklist on the intranet helps teams to complete the steps in the right order. The owning team reviews this section once a year and after every major change. The rules apply to permanent staff, temporary staff and external contractors alike. Paper copies are scanned and then destroyed in the secure bins on every floor. The legal department reviews the wording whenever the underlying law changes. A pilot with two departments tested the current process before it was rolled out."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Retention periods",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The archive keeps signed documents in a format that can still be read in ten years. Teams may add stricter local rules, but they may not relax the rules of this document. If a step cannot be completed, the reason is documented and the manager is informed. Exceptions need a written approval from the line manager and are recorded in the register. The owning team reviews this section once a year and after every major change.",
+        "Colleagues working remotely use the same tools through the company network connection. Where a step requires a second signature, the deputy may sign when the approver is absent. This section does not replace the detailed work instructions of the departments. Training material for this topic is available in the learning portal in several languages. The process owner meets the department contacts every quarter to discuss improvements."
+       ]
+      },
+      {
+       "kind": "table",
+       "header": [
+        "Record type",
+        "Retention",
+        "Owner"
+       ],
+       "rows": [
+        [
+         "Invoices",
+         "10 years",
+         "Finance"
+        ],
+        [
+         "Applications of rejected candidates",
+         "12 months",
+         "HR"
+        ],
+        [
+         "Server access logs",
+         "90 days",
+         "IT"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Colleagues working remotely use the same tools through the company network connection. Tools mentioned here are provided by the central IT department and need no separate licence. This section does not replace the detailed work instructions of the departments. Suppliers involved in the process have signed the group's code of conduct. Personal data in the records is limited to what the process actually needs.",
+        "This section does not replace the detailed work instructions of the departments. The archive keeps signed documents in a format that can still be read in ten years. All amounts are stated in Swiss francs unless another currency is named. A checklist on the intranet helps teams to complete the steps in the right order. Where this document and a contract differ, the contract takes precedence.",
+        "Late or missing steps are followed up by the responsible manager within a week. Each department names a contact person who answers first questions about this topic. All amounts are stated in Swiss francs unless another currency is named. Paper copies are scanned and then destroyed in the secure bins on every floor. Exceptions need a written approval from the line manager and are recorded in the register."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Deletion",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "A pilot with two departments tested the current process before it was rolled out. A short summary of this section is part of the yearly compliance training. Exceptions need a written approval from the line manager and are recorded in the register.",
+        "The owning team reviews this section once a year and after every major change. Managers make sure that new colleagues read this section during their first weeks. The wording follows the group-wide template for policies and guidelines.",
+        "The rules apply to permanent staff, temporary staff and external contractors alike. Costs that arise from this process are charged to the cost centre of the requesting team. If a step cannot be completed, the reason is documented and the manager is informed. The board receives a yearly summary of the most important figures from this area.",
+        "The process owner meets the department contacts every quarter to discuss improvements. Tools mentioned here are provided by the central IT department and need no separate licence. The legal department reviews the wording whenever the underlying law changes. The central IT department keeps the tools up to date and announces planned maintenance. The service portal shows the status of every request and sends a message when it changes."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The process was simplified last year after feedback from several departments. Colleagues working remotely use the same tools through the company network connection. A short summary of this section is part of the yearly compliance training. The figures in this section are reviewed against market data every spring. Paper copies are scanned and then destroyed in the secure bins on every floor.",
+        "Access to the records is granted on a need-to-know basis and reviewed twice a year. A pilot with two departments tested the current process before it was rolled out. Exceptions need a written approval from the line manager and are recorded in the register. Suppliers involved in the process have signed the group's code of conduct. The archive keeps signed documents in a format that can still be read in ten years."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-release-notes",
+   "lang": "en",
+   "format": "pdf2col",
+   "title": "Example Console 5.2 Release Notes",
+   "sections": [
+    {
+     "heading": "New features",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Dark mode for all pages.",
+        "Export of reports as CSV.",
+        "Faster search in the device list."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The legal department reviews the wording whenever the underlying law changes. The board receives a yearly summary of the most important figures from this area. Suppliers involved in the process have signed the group's code of conduct.",
+        "Incidents related to this topic are recorded and analysed in the monthly risk meeting. If a step cannot be completed, the reason is documented and the manager is informed. This section does not replace the detailed work instructions of the departments. Tools mentioned here are provided by the central IT department and need no separate licence. The owning team reviews this section once a year and after every major change.",
+        "Costs that arise from this process are charged to the cost centre of the requesting team. Where this document and a contract differ, the contract takes precedence. Training material for this topic is available in the learning portal in several languages. If a step cannot be completed, the reason is documented and the manager is informed."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Breaking changes",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The process owner meets the department contacts every quarter to discuss improvements. Feedback on this section is welcome and is collected by the document owner. The board receives a yearly summary of the most important figures from this area. Colleagues working remotely use the same tools through the company network connection.",
+        "The archive keeps signed documents in a format that can still be read in ten years. If a step cannot be completed, the reason is documented and the manager is informed. The rules apply to permanent staff, temporary staff and external contractors alike."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "The REST API v1 has been removed; clients must move to the current API before upgrading."
+      },
+      {
+       "kind": "p",
+       "text": "Idle sessions now end after 30 minutes."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The rules apply to permanent staff, temporary staff and external contractors alike. The process owner meets the department contacts every quarter to discuss improvements. Costs that arise from this process are charged to the cost centre of the requesting team. Training material for this topic is available in the learning portal in several languages.",
+        "This section does not replace the detailed work instructions of the departments. Each department names a contact person who answers first questions about this topic. A pilot with two departments tested the current process before it was rolled out.",
+        "Teams may add stricter local rules, but they may not relax the rules of this document. The owning team reviews this section once a year and after every major change. A pilot with two departments tested the current process before it was rolled out. Audits check a random sample of cases against the rules described here. Templates for the most common cases are stored in the shared document library."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Known issues",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The legal department reviews the wording whenever the underlying law changes. If a step cannot be completed, the reason is documented and the manager is informed. Training material for this topic is available in the learning portal in several languages. The rules were aligned with those of the sister companies in Germany and Austria. In urgent cases the on-call manager may decide and documents the decision afterwards.",
+        "Late or missing steps are followed up by the responsible manager within a week. Where this document and a contract differ, the contract takes precedence. Tools mentioned here are provided by the central IT department and need no separate licence. Department heads receive a monthly report with the open cases of their teams."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "In Edge 120 the date picker may open behind the dialog; a fix is planned for 5.2.1."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The central IT department keeps the tools up to date and announces planned maintenance. Audits check a random sample of cases against the rules described here. Teams outside the head office follow the same rules unless a local regulation says otherwise.",
+        "Costs that arise from this process are charged to the cost centre of the requesting team. Managers make sure that new colleagues read this section during their first weeks. Feedback on this section is welcome and is collected by the document owner. Changes are announced in the monthly internal newsletter before they take effect. Customers are informed about relevant changes through the usual account channels. Colleagues working remotely use the same tools through the company network connection.",
+        "Teams may add stricter local rules, but they may not relax the rules of this document. Paper copies are scanned and then destroyed in the secure bins on every floor. The previous version of this text stays available in the document archive for reference. The process was simplified last year after feedback from several departments."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-support-playbook",
+   "lang": "en",
+   "format": "pptx",
+   "title": "Customer Support Playbook",
+   "sections": [
+    {
+     "heading": "Priorities",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "P1: a production system is down for many users.",
+        "P2: a function is impaired, a workaround exists.",
+        "P3: a question or a minor defect."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Response times",
+     "blocks": [
+      {
+       "kind": "table",
+       "header": [
+        "Priority",
+        "First response"
+       ],
+       "rows": [
+        [
+         "P1",
+         "30 minutes"
+        ],
+        [
+         "P2",
+         "4 hours"
+        ],
+        [
+         "P3",
+         "2 working days"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Escalation",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "A P1 without progress after one hour is escalated to the head of support.",
+        "Every escalation is noted in the ticket.",
+        "The customer is informed about the escalation."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Closing a ticket",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Confirm the solution with the customer.",
+        "Add the root cause to the ticket.",
+        "Link related knowledge articles."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-facilities",
+   "lang": "en",
+   "format": "pdf",
+   "title": "Office Facilities Guide",
+   "sections": [
+    {
+     "heading": "Building access",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Incidents related to this topic are recorded and analysed in the monthly risk meeting. The wording follows the group-wide template for policies and guidelines. Templates for the most common cases are stored in the shared document library. Feedback on this section is welcome and is collected by the document owner. Colleagues working remotely use the same tools through the company network connection.",
+        "Managers make sure that new colleagues read this section during their first weeks. Most requests are handled within two working days; complex cases may take longer. Access to the records is granted on a need-to-know basis and reviewed twice a year. The archive keeps signed documents in a format that can still be read in ten years. Translations of this document are provided for information only.",
+        "Personal data in the records is limited to what the process actually needs. The central IT department keeps the tools up to date and announces planned maintenance. Audits check a random sample of cases against the rules described here. This section does not replace the detailed work instructions of the departments. Suppliers involved in the process have signed the group's code of conduct."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "The building is open on working days from 07:00 to 21:00; outside these hours the badge also opens the side entrance."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Feedback on this section is welcome and is collected by the document owner. The archive keeps signed documents in a format that can still be read in ten years. Questions about this topic go to the responsible team through the internal service portal.",
+        "Audits check a random sample of cases against the rules described here. Questions about this topic go to the responsible team through the internal service portal. The wording follows the group-wide template for policies and guidelines.",
+        "Each department names a contact person who answers first questions about this topic. A pilot with two departments tested the current process before it was rolled out. This section does not replace the detailed work instructions of the departments."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Meeting rooms",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Teams outside the head office follow the same rules unless a local regulation says otherwise. Translations of this document are provided for information only. Colleagues working remotely use the same tools through the company network connection. Questions about this topic go to the responsible team through the internal service portal. The wording follows the group-wide template for policies and guidelines.",
+        "A pilot with two departments tested the current process before it was rolled out. Questions about this topic go to the responsible team through the internal service portal. The previous version of this text stays available in the document archive for reference. Access to the records is granted on a need-to-know basis and reviewed twice a year. The process was simplified last year after feedback from several departments."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "A meeting room can be booked for at most 2 hours in a row through the calendar."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "The legal department reviews the wording whenever the underlying law changes. Questions about this topic go to the responsible team through the internal service portal. Questions from customers about this topic are answered by the account team.",
+        "Teams outside the head office follow the same rules unless a local regulation says otherwise. Changes are announced in the monthly internal newsletter before they take effect. Where this document and a contract differ, the contract takes precedence. Late or missing steps are followed up by the responsible manager within a week. The wording follows the group-wide template for policies and guidelines. The intranet page of the responsible team lists the current contact details.",
+        "All amounts are stated in Swiss francs unless another currency is named. The owning team reviews this section once a year and after every major change. The legal department reviews the wording whenever the underlying law changes. Customers are informed about relevant changes through the usual account channels. Incidents related to this topic are recorded and analysed in the monthly risk meeting. The central IT department keeps the tools up to date and announces planned maintenance.",
+        "A checklist on the intranet helps teams to complete the steps in the right order. The rules apply to permanent staff, temporary staff and external contractors alike. If a step cannot be completed, the reason is documented and the manager is informed."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Parking",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Access to the records is granted on a need-to-know basis and reviewed twice a year. The rules apply to permanent staff, temporary staff and external contractors alike. Colleagues working remotely use the same tools through the company network connection.",
+        "Paper copies are scanned and then destroyed in the secure bins on every floor. A checklist on the intranet helps teams to complete the steps in the right order. Late or missing steps are followed up by the responsible manager within a week. Audits check a random sample of cases against the rules described here. Where a step requires a second signature, the deputy may sign when the approver is absent.",
+        "Changes are announced in the monthly internal newsletter before they take effect. Personal data in the records is limited to what the process actually needs. Questions about this topic go to the responsible team through the internal service portal. Training material for this topic is available in the learning portal in several languages. The figures in this section are reviewed against market data every spring."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "A parking space in the garage costs CHF 8 per day and is charged to the cost centre."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Paper copies are scanned and then destroyed in the secure bins on every floor. Managers make sure that new colleagues read this section during their first weeks. The intranet page of the responsible team lists the current contact details.",
+        "Most requests are handled within two working days; complex cases may take longer. The intranet page of the responsible team lists the current contact details. Changes are announced in the monthly internal newsletter before they take effect. Incidents related to this topic are recorded and analysed in the monthly risk meeting."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Cleaning and waste",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Where this document and a contract differ, the contract takes precedence. Managers make sure that new colleagues read this section during their first weeks. Questions from customers about this topic are answered by the account team. Suppliers involved in the process have signed the group's code of conduct. Teams may add stricter local rules, but they may not relax the rules of this document. Late or missing steps are followed up by the responsible manager within a week.",
+        "The intranet page of the responsible team lists the current contact details. Suppliers involved in the process have signed the group's code of conduct. Where a step requires a second signature, the deputy may sign when the approver is absent.",
+        "Each department names a contact person who answers first questions about this topic. Where a step requires a second signature, the deputy may sign when the approver is absent. Exceptions need a written approval from the line manager and are recorded in the register. Teams outside the head office follow the same rules unless a local regulation says otherwise. Questions about this topic go to the responsible team through the internal service portal.",
+        "The intranet page of the responsible team lists the current contact details. Late or missing steps are followed up by the responsible manager within a week. Exceptions need a written approval from the line manager and are recorded in the register."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Audits check a random sample of cases against the rules described here. The service portal shows the status of every request and sends a message when it changes. Managers make sure that new colleagues read this section during their first weeks. The rules were aligned with those of the sister companies in Germany and Austria. Access to the records is granted on a need-to-know basis and reviewed twice a year. Templates for the most common cases are stored in the shared document library.",
+        "The rules were aligned with those of the sister companies in Germany and Austria. Changes are announced in the monthly internal newsletter before they take effect. All amounts are stated in Swiss francs unless another currency is named. Training material for this topic is available in the learning portal in several languages. Exceptions need a written approval from the line manager and are recorded in the register."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-security-policy",
+   "lang": "de",
+   "format": "pdf",
+   "title": "Informatik-Sicherheitsrichtlinie",
+   "sections": [
+    {
+     "heading": "Geltungsbereich",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet.",
+        "Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek.",
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+        "Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an.",
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+        "Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Passwörter",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma.",
+        "Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf.",
+        "Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Jedes Konto ist mit einem Passwort von mindestens 12 Zeichen Länge geschützt, und ein Passwort wird nur geändert, wenn es bekannt geworden sein könnte."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal.",
+        "Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln.",
+        "Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Mehrfaktor-Authentisierung",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag.",
+        "Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Neue Konten müssen innert 3 Tagen einen zweiten Faktor registrieren, sonst wird das Konto gesperrt."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig.",
+        "Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen.",
+        "Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Übersetzungen dieses Dokuments dienen nur der Information. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert.",
+        "Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Meldung von Sicherheitsvorfällen",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek.",
+        "Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag.",
+        "Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig."
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        "Trennen Sie das betroffene Gerät vom Netzwerk.",
+        "Löschen Sie keine Dateien oder Nachrichten.",
+        "Melden Sie den Vorfall innert 8 Stunden dem Security Desk.",
+        "Notieren Sie, was Sie beobachtet haben und wann."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen.",
+        "Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert.",
+        "Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Datensicherung",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist.",
+        "Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Übersetzungen dieses Dokuments dienen nur der Information.",
+        "Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln.",
+        "Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Sicherungen der zentralen Systeme werden 35 Tage aufbewahrt und jedes Quartal mit einer Wiederherstellung getestet."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten.",
+        "Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-travel-expenses",
+   "lang": "de",
+   "format": "docx",
+   "title": "Spesenreglement Geschäftsreisen",
+   "sections": [
+    {
+     "heading": "Zweck",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert.",
+        "Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar.",
+        "Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung.",
+        "Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Tagespauschalen",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma.",
+        "Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht."
+       ]
+      },
+      {
+       "kind": "table",
+       "header": [
+        "Stadt",
+        "Tagespauschale",
+        "Frühstück inbegriffen"
+       ],
+       "rows": [
+        [
+         "Genf",
+         "CHF 82.00",
+         "ja"
+        ],
+        [
+         "München",
+         "CHF 66.50",
+         "nein"
+        ],
+        [
+         "London",
+         "CHF 94.50",
+         "nein"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert.",
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf.",
+        "Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Hotels",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung.",
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit.",
+        "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Eine Hotelnacht wird bis CHF 240 inklusive Taxen vergütet; höhere Preise brauchen vor der Buchung eine Genehmigung."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist.",
+        "Übersetzungen dieses Dokuments dienen nur der Information. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen.",
+        "Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Privatfahrzeug",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert.",
+        "Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Geschäftsfahrten mit dem Privatfahrzeug werden mit CHF 0.65 pro Kilometer vergütet."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek.",
+        "Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht.",
+        "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert.",
+        "Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-gateway-datasheet",
+   "lang": "de",
+   "format": "pdf2col",
+   "title": "Datenblatt Gateway NG-400",
+   "sections": [
+    {
+     "heading": "Übersicht",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf.",
+        "Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich.",
+        "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team.",
+        "Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit.",
+        "Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an.",
+        "Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Technische Daten",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten.",
+        "Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen."
+       ]
+      },
+      {
+       "kind": "table",
+       "header": [
+        "Eigenschaft",
+        "Wert"
+       ],
+       "rows": [
+        [
+         "Firewall-Durchsatz",
+         "8 Gbit/s"
+        ],
+        [
+         "Leistungsaufnahme",
+         "55 W typisch"
+        ],
+        [
+         "Betriebstemperatur",
+         "0 bis 50 °C"
+        ],
+        [
+         "Netzwerkanschlüsse",
+         "8 × 1 GbE, 2 × 10 GbE SFP+"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist.",
+        "Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich.",
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Firmware-Updates",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben.",
+        "Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen.",
+        "Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Firmware-Updates werden im Wartungsfenster am Sunday 02:00 Ortszeit installiert und dauern rund zehn Minuten."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal.",
+        "Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma.",
+        "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Bestellung",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos.",
+        "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet.",
+        "Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person.",
+        "Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-onboarding",
+   "lang": "de",
+   "format": "docx",
+   "title": "Handbuch für neue Mitarbeitende",
+   "sections": [
+    {
+     "heading": "Willkommen",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit.",
+        "Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht.",
+        "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger.",
+        "Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet.",
+        "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ihr erster Tag",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Übersetzungen dieses Dokuments dienen nur der Information. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit.",
+        "Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist."
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        "Holen Sie Ihren Badge am Empfang ab.",
+        "Holen Sie Ihren Laptop im Raum B2.14 ab.",
+        "Treffen Sie Ihre Mentorin oder Ihren Mentor zum Mittagessen.",
+        "Absolvieren Sie die Sicherheitsschulung im Lernportal."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams.",
+        "Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person.",
+        "Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Badges",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig.",
+        "Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist.",
+        "Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Das Badge-Büro ist an Arbeitstagen von 08:00 to 10:00 geöffnet."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen.",
+        "Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Übersetzungen dieses Dokuments dienen nur der Information. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Probezeit",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern.",
+        "Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert.",
+        "Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Die Probezeit dauert 4 Monate und endet mit einem Feedbackgespräch."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten.",
+        "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach.",
+        "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Übersetzungen dieses Dokuments dienen nur der Information. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-business-review",
+   "lang": "de",
+   "format": "pptx",
+   "title": "Quartalsbericht Q3",
+   "sections": [
+    {
+     "heading": "Agenda",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Ergebnis des Quartals",
+        "Kundschaft",
+        "Mitarbeitende",
+        "Ausblick"
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ergebnis des Quartals",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Der Umsatz wuchs um 7.8 % gegenüber dem Vorjahresquartal.",
+        "Die Betriebskosten blieben im Budget.",
+        "Zwei grosse Projekte wurden früher abgeschlossen."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Kundschaft",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Die Kundenabwanderung betrug 3.0 % im Quartal.",
+        "Der Net Promoter Score stieg auf 41.",
+        "Supportanfragen gingen nach dem neuen Self-Service-Portal zurück."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Mitarbeitende",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Personalbestand am Quartalsende: 312 Mitarbeitende.",
+        "Elf offene Stellen, vor allem in der Entwicklung.",
+        "Mitarbeiterumfrage im November geplant."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ausblick",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Einführung des neuen Konsolen-Release.",
+        "Eintritt in zwei neue Märkte.",
+        "Fokus auf Kundenbindung."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-postmortem",
+   "lang": "de",
+   "format": "pdf",
+   "title": "Nachbetrachtung: Ausfall des Zahlungsdienstes",
+   "sections": [
+    {
+     "heading": "Zusammenfassung",
+     "blocks": [
+      {
+       "kind": "p",
+       "text": "Kartenzahlungen schlugen während der Abendspitze während 88 Minuten fehl."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger.",
+        "Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar.",
+        "Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ablauf",
+     "blocks": [
+      {
+       "kind": "table",
+       "header": [
+        "Zeit",
+        "Ereignis"
+       ],
+       "rows": [
+        [
+         "19:02",
+         "Erster Alarm aus dem Monitoring"
+        ],
+        [
+         "19:10",
+         "Pikett beginnt mit der Analyse"
+        ],
+        [
+         "19:35",
+         "Ursache gefunden"
+        ],
+        [
+         "19:49",
+         "Dienst wiederhergestellt"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Übersetzungen dieses Dokuments dienen nur der Information. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt.",
+        "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ursache",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person.",
+        "Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Der Ausfall wurde durch eine Konfigurationsänderung, die eine Firewall-Regel entfernte verursacht."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln.",
+        "Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern.",
+        "Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Massnahmen",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Alarm dreissig Tage vor Ablauf eines Zertifikats einrichten.",
+        "Kapazitätsprüfung in die wöchentliche Besprechung aufnehmen.",
+        "Operations team verantwortet die Nacharbeit und berichtet in der nächsten Besprechung."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen.",
+        "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern.",
+        "Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-retention",
+   "lang": "de",
+   "format": "docx",
+   "title": "Richtlinie zur Aufbewahrung von Daten",
+   "sections": [
+    {
+     "heading": "Grundsätze",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Übersetzungen dieses Dokuments dienen nur der Information. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist.",
+        "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet.",
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben.",
+        "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln.",
+        "Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln.",
+        "Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Aufbewahrungsfristen",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen.",
+        "Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen."
+       ]
+      },
+      {
+       "kind": "table",
+       "header": [
+        "Art der Unterlagen",
+        "Aufbewahrung",
+        "Verantwortlich"
+       ],
+       "rows": [
+        [
+         "Rechnungen",
+         "10 Jahre",
+         "Finanzen"
+        ],
+        [
+         "Bewerbungen abgelehnter Personen",
+         "12 Monate",
+         "Personal"
+        ],
+        [
+         "Zugriffsprotokolle der Server",
+         "180 Tage",
+         "Informatik"
+        ]
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger.",
+        "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung.",
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Löschung",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben.",
+        "Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert.",
+        "In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams.",
+        "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma.",
+        "Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-release-notes",
+   "lang": "de",
+   "format": "pdf2col",
+   "title": "Versionshinweise Example Console 5.2",
+   "sections": [
+    {
+     "heading": "Neue Funktionen",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Dunkler Modus für alle Seiten.",
+        "Export von Berichten als CSV.",
+        "Schnellere Suche in der Geräteliste."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist.",
+        "Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Übersetzungen dieses Dokuments dienen nur der Information. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet.",
+        "Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Kann ein Schritt nicht erledigt werden, wird der Grund dokumentiert und die vorgesetzte Person informiert. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Inkompatible Änderungen",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos.",
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Die REST-API v2 wurde entfernt; Clients müssen vor dem Update auf die aktuelle API wechseln."
+      },
+      {
+       "kind": "p",
+       "text": "Inaktive Sitzungen enden neu nach 30 Minuten."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag.",
+        "Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos.",
+        "Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Bekannte Probleme",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht.",
+        "Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "In Edge 120 kann sich die Datumsauswahl hinter dem Dialog öffnen; eine Korrektur ist für 5.2.1 geplant."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf.",
+        "Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person.",
+        "Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-support-playbook",
+   "lang": "de",
+   "format": "pptx",
+   "title": "Leitfaden Kundensupport",
+   "sections": [
+    {
+     "heading": "Prioritäten",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "P1: ein Produktivsystem ist für viele Nutzende ausgefallen.",
+        "P2: eine Funktion ist beeinträchtigt, es gibt eine Umgehung.",
+        "P3: eine Frage oder ein kleiner Fehler."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Reaktionszeiten",
+     "blocks": [
+      {
+       "kind": "table",
+       "header": [
+        "Priorität",
+        "Erste Antwort"
+       ],
+       "rows": [
+        [
+         "P1",
+         "30 Minuten"
+        ],
+        [
+         "P2",
+         "4 Stunden"
+        ],
+        [
+         "P3",
+         "2 Arbeitstage"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Eskalation",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Ein P1 ohne Fortschritt nach einer Stunde wird an die diensthabende Führungsperson eskaliert.",
+        "Jede Eskalation wird im Ticket vermerkt.",
+        "Die Kundschaft wird über die Eskalation informiert."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Ticket abschliessen",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        "Lösung mit der Kundschaft bestätigen.",
+        "Ursache im Ticket ergänzen.",
+        "Verwandte Wissensartikel verlinken."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-facilities",
+   "lang": "de",
+   "format": "pdf",
+   "title": "Leitfaden Büroinfrastruktur",
+   "sections": [
+    {
+     "heading": "Zutritt zum Gebäude",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Personendaten in den Unterlagen beschränken sich auf das, was der Prozess wirklich braucht. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+        "Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen.",
+        "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Das Gebäude ist an Arbeitstagen von 07:00 to 21:00 geöffnet; ausserhalb dieser Zeiten öffnet der Badge auch den Seiteneingang."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Der Wortlaut folgt der konzernweiten Vorlage für Richtlinien und Weisungen. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Die meisten Anfragen werden innert zwei Arbeitstagen erledigt; komplexe Fälle dauern länger. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos.",
+        "Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Der Ablauf wurde letztes Jahr nach Rückmeldungen mehrerer Abteilungen vereinfacht. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Papierkopien werden eingescannt und danach in den gesicherten Behältern auf jedem Stockwerk vernichtet."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Sitzungszimmer",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Vorgesetzte sorgen dafür, dass neue Mitarbeitende diesen Abschnitt in den ersten Wochen lesen. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal. Kundinnen und Kunden erfahren relevante Änderungen über die üblichen Kanäle ihres Kontos.",
+        "Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Ein Sitzungszimmer kann über den Kalender für höchstens 3 Stunden am Stück gebucht werden."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Die frühere Fassung dieses Textes bleibt im Dokumentenarchiv zur Einsicht verfügbar. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team.",
+        "Vorfälle zu diesem Thema werden erfasst und in der monatlichen Risikobesprechung analysiert. Dieser Abschnitt ersetzt nicht die detaillierten Arbeitsanweisungen der Abteilungen. Die Intranetseite des zuständigen Teams führt die aktuellen Kontaktangaben. Verspätete oder fehlende Schritte verfolgt die zuständige Führungsperson innert einer Woche nach.",
+        "Eine Checkliste im Intranet hilft den Teams, die Schritte in der richtigen Reihenfolge zu erledigen. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Der Rechtsdienst prüft den Wortlaut, sobald sich das zugrunde liegende Gesetz ändert. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+        "Änderungen werden im monatlichen internen Newsletter angekündigt, bevor sie gelten. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Parkieren",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Jede Abteilung bestimmt eine Ansprechperson, die erste Fragen zu diesem Thema beantwortet. Übersetzungen dieses Dokuments dienen nur der Information. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Die Zahlen in diesem Abschnitt werden jedes Frühjahr mit Marktdaten abgeglichen.",
+        "Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Zugriff auf die Unterlagen gibt es nur bei Bedarf, und er wird zweimal jährlich überprüft. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt.",
+        "Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Die zentrale Informatik hält die Werkzeuge aktuell und kündigt geplante Wartungen an. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Kosten aus diesem Prozess werden der Kostenstelle des anfragenden Teams belastet."
+       ]
+      },
+      {
+       "kind": "p",
+       "text": "Ein Parkplatz in der Garage kostet CHF 10 pro Tag und wird der Kostenstelle belastet."
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Ein Pilot mit zwei Abteilungen hat den heutigen Ablauf vor der Einführung getestet. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach.",
+        "Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Audits prüfen eine Stichprobe von Fällen gegen die hier beschriebenen Regeln. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Lieferanten, die am Prozess beteiligt sind, haben den Verhaltenskodex der Gruppe unterzeichnet."
+       ]
+      }
+     ]
+    },
+    {
+     "heading": "Reinigung und Abfall",
+     "blocks": [
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Das Serviceportal zeigt den Stand jeder Anfrage und meldet sich, wenn er sich ändert. Die prozessverantwortliche Person trifft die Ansprechpersonen der Abteilungen jedes Quartal.",
+        "Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Braucht ein Schritt eine zweite Unterschrift, darf die Stellvertretung unterschreiben. Eine kurze Zusammenfassung dieses Abschnitts ist Teil der jährlichen Compliance-Schulung. Abteilungsleitungen erhalten monatlich einen Bericht mit den offenen Fällen ihrer Teams.",
+        "Fragen zu diesem Thema gehen über das interne Serviceportal an das zuständige Team. Rückmeldungen zu diesem Abschnitt sind willkommen und werden von der Dokumentverantwortlichen gesammelt. Die Regeln wurden mit jenen der Schwesterfirmen in Deutschland und Österreich abgestimmt. Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Die Regeln gelten für Festangestellte, Temporärkräfte und externe Auftragnehmende gleichermassen. Teams ausserhalb des Hauptsitzes folgen denselben Regeln, sofern keine lokale Vorschrift abweicht.",
+        "Ausnahmen brauchen eine schriftliche Genehmigung der vorgesetzten Person und werden im Register erfasst. Mitarbeitende im Homeoffice nutzen dieselben Werkzeuge über die Netzwerkverbindung der Firma. Das verantwortliche Team prüft diesen Abschnitt einmal pro Jahr und nach jeder grösseren Änderung."
+       ]
+      },
+      {
+       "kind": "paragraphs",
+       "texts": [
+        "Der Verwaltungsrat erhält jährlich eine Zusammenfassung der wichtigsten Zahlen aus diesem Bereich. Fragen von Kundinnen und Kunden zu diesem Thema beantwortet das Account-Team. Weichen dieses Dokument und ein Vertrag voneinander ab, gilt der Vertrag. Teams dürfen strengere lokale Regeln ergänzen, die Regeln dieses Dokuments aber nicht lockern. Das Archiv bewahrt unterschriebene Dokumente in einem Format auf, das auch in zehn Jahren lesbar ist. Wechselt ein Team seine Werkzeuge, informiert es vorher die prozessverantwortliche Person.",
+        "Alle Beträge sind in Schweizer Franken angegeben, sofern keine andere Währung genannt ist. Vorlagen für die häufigsten Fälle liegen in der gemeinsamen Dokumentenbibliothek. Die hier genannten Werkzeuge stellt die zentrale Informatik bereit, eine eigene Lizenz ist nicht nötig. Schulungsunterlagen zu diesem Thema stehen im Lernportal in mehreren Sprachen bereit. Nachweise über die Einhaltung der Regel bewahrt die zuständige Abteilung auf. In dringenden Fällen entscheidet die diensthabende Führungsperson und dokumentiert den Entscheid danach."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

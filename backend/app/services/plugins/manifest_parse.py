@@ -19,6 +19,8 @@ from .manifest import (
     MCP_TRANSPORTS,
     PERMISSION_KEYS,
     SETTINGS_METHOD,
+    SOURCE_KEY,
+    SOURCE_TOOL,
     TOOL_METHOD,
     TOP_KEYS,
     UI_SLOTS,
@@ -32,6 +34,7 @@ from .manifest import (
     issue,
     package_path,
 )
+from .manifest_triggers import parse_triggers
 
 
 def _mcp_servers(raw: Any, issues: list[dict[str, str]]) -> list[McpServer]:
@@ -171,6 +174,8 @@ def parse_manifest(text: str) -> Manifest:
         skills=paths("skills"), workflows=paths("workflows"), roles=paths("roles"),
         mcp_servers=_mcp_servers(contributes.get("mcp_servers"), issues),
         server=_server(contributes.get("server"), issues), ui=_ui(contributes.get("ui"), issues),
+        sources=_sources(contributes.get("sources"), issues),
+        triggers=parse_triggers(contributes.get("triggers"), issues),
         connections=_names(permissions.get("connections"), "permissions.connections", CONNECTION_KINDS, issues),
         egress=_names(permissions.get("egress"), "permissions.egress", None, issues),
         writes=_names(permissions.get("writes"), "permissions.writes", CONNECTION_KINDS, issues),
@@ -197,13 +202,38 @@ def _cross_check(manifest: Manifest, issues: list[dict[str, str]]) -> None:
                 issues.append(issue("manifest_ui_method_unknown",
                                     f"'{method}' is not a tool of an MCP server this plugin declares.",
                                     "contributes.ui.methods"))
+    for source in manifest.sources:
+        server = servers.get(source["server"])
+        if server is None or (server.tools and SOURCE_TOOL not in server.tools):
+            issues.append(issue("manifest_source_server_unknown",
+                                f"Source '{source['key']}' names '{source['server']}', which is not an MCP server of "
+                                f"this plugin with the tool {SOURCE_TOOL}.", "contributes.sources"))
     for kind in manifest.writes:
         if kind not in manifest.connections:
             issues.append(issue("manifest_write_without_connection",
                                 f"writes '{kind}' needs '{kind}' in permissions.connections.", "permissions.writes"))
     if not any((manifest.skills, manifest.workflows, manifest.roles, manifest.mcp_servers, manifest.server,
-                manifest.ui)):
+                manifest.ui, manifest.sources, manifest.triggers)):
         issues.append(issue("manifest_empty", "The plugin contributes nothing.", "contributes"))
+
+
+def _sources(raw: Any, issues: list[dict[str, str]]) -> list[dict[str, str]]:
+    sources: dict[str, dict[str, str]] = {}
+    for index, entry in enumerate(_list(raw, "contributes.sources", issues)):
+        path = f"contributes.sources[{index}]"
+        if not isinstance(entry, dict):
+            issues.append(issue("manifest_field_invalid", f"'{path}' is a mapping.", path))
+            continue
+        _keys(entry, {"key", "title", "server"}, path, issues)
+        key, server = _text(entry, "key", issues, required=True, limit=40), _text(entry, "server", issues,
+                                                                                 required=True, limit=63)
+        if key and not SOURCE_KEY.fullmatch(key):
+            issues.append(issue("manifest_source_key_invalid", f"'{path}.key' is a-z, 0-9 and '_'.", path))
+        elif key in sources:
+            issues.append(issue("manifest_source_duplicate", f"The source '{key}' is declared twice.", path))
+        elif key and server:
+            sources[key] = {"key": key, "title": _text(entry, "title", issues, limit=120) or key, "server": server}
+    return list(sources.values())
 
 
 def _egress_allows(egress: list[str], host: str) -> bool:

@@ -11,7 +11,6 @@ from .test_output import ERROR, FAILED, PASSED, SKIPPED, ParsedTests, parse
 TEST_TOOLS = frozenset({"run_test_suite"})
 CHANGE_TOOLS = frozenset({"write_workspace_file", "edit_workspace_file", "multi_edit_workspace_file",
                           "apply_patch_workspace"})
-SHELL_TOOLS = frozenset({"bash"})
 DEFAULT_TEST_PREFIXES: tuple[tuple[str, ...], ...] = (("pytest",), ("python", "-m", "pytest"),
                                                        ("python3", "-m", "pytest"), ("flutter", "test"),
                                                        ("dart", "test"))
@@ -51,11 +50,12 @@ def test_run_from_tool(name: str, result: Any, *, source: str, command: str = ""
 
 def is_test_command(use: Any, prefixes: Iterable[Iterable[str]] = DEFAULT_TEST_PREFIXES) -> bool:
     from ..agent_gateway.command_match import command_segments, segment_matches
+    from ..agent_gateway.tool_check import shell_command
 
-    if use.name not in SHELL_TOOLS:
+    command = shell_command(use.name, use.params)
+    if command is None:
         return False
-    params = use.params if isinstance(use.params, Mapping) else {}
-    segments = command_segments(str(params.get("command") or ""))
+    segments = command_segments(command)
     return bool(segments) and any(segment_matches(segment, tuple(prefix))
                                   for segment in segments for prefix in prefixes)
 
@@ -73,7 +73,9 @@ def test_run_from_use(use: Any, *, source: str,
 def is_change(use: Any, prefixes: Iterable[Iterable[str]] = DEFAULT_TEST_PREFIXES) -> bool:
     if use.name in CHANGE_TOOLS:
         return bool(use.succeeded)
-    return use.name in SHELL_TOOLS and not is_test_command(use, prefixes)
+    from ..agent_gateway.tool_check import runs_shell
+
+    return runs_shell(use.name) and not is_test_command(use, prefixes)
 
 
 def _selected(confirmed: str, test_id: str, value: Mapping[str, Any]) -> bool:
@@ -192,7 +194,6 @@ def chat_verification_state(uses: Iterable[Any], prefixes: Iterable[Iterable[str
 __all__ = [
     "CHANGE_TOOLS",
     "DEFAULT_TEST_PREFIXES",
-    "SHELL_TOOLS",
     "TEST_TOOLS",
     "all_green",
     "all_red",

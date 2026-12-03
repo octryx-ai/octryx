@@ -86,8 +86,9 @@ async def test_completion_gate_blocks_unverified_contract(db):
 
     from app.models import ToolCall
     from app.services.session.completion_quality import unverified_verification_contract_summary
+    from tests.support.actor_users import new_session
 
-    session_id = str(_uuid.uuid4())
+    session_id = await new_session(db)
     metadata = {
         "secure_work_execution": {
             "verification_contract": {"commands": [{"command": "true", "source": "change_unit"}]}

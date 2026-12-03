@@ -87,6 +87,14 @@ async def test_the_stored_default_wins_over_the_env_bootstrap_value(client, db, 
 
 
 @pytest.mark.asyncio
+async def test_with_no_env_and_no_admin_value_the_view_names_the_built_in_preset_not_the_env(client, db, env):  # noqa: F811
+    env.setattr(get_settings(), "knowledge_default_data_classification", "")
+    view = (await client.get(DEFAULT_ROUTE, headers=await _bearer(await _admin_id(db)))).json()
+    assert (view["classification"], view["source"], view["env_value"], view["env_in_effect"],
+            view["preset_in_effect"]) == ("internal", "preset", None, False, True)
+
+
+@pytest.mark.asyncio
 async def test_an_invalid_stored_default_fails_closed_and_never_falls_back_to_env(client, db, env):  # noqa: F811
     from app.services.knowledge.projection.workspace_classification_default import apply_instance_default_classification
     from app.services.knowledge.projection.workspace_classification_values import instance_default_for

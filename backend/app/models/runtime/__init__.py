@@ -72,6 +72,10 @@ from . import feature_flag as _impl_feature_flag
 
 _export_module(_impl_feature_flag)
 
+from . import agent_check as _impl_agent_check
+
+_export_module(_impl_agent_check)
+
 from . import check_proposal as _impl_check_proposal
 
 _export_module(_impl_check_proposal)
@@ -119,6 +123,10 @@ _export_module(_impl_sla)
 from . import system_config as _impl_system_config
 
 _export_module(_impl_system_config)
+
+from . import team_facts as _impl_team_facts
+
+_export_module(_impl_team_facts)
 
 from . import tool_config as _impl_tool_config
 

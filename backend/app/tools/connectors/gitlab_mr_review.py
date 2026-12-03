@@ -14,10 +14,11 @@ from .common import _string, connection_http_json
 from .gitlab import _gitlab_base_url, _gitlab_headers, _resolve_gitlab_project
 from .gitlab_mr_comments import DISCUSSION_ID, answer_threads, comments_since, pages, permissions
 from .gitlab_source_control_common import require_gitlab_repository_operation
+from .review_status_names import REVIEW_KEY, gitlab_name
 
 _http_json = connection_http_json(CONNECTION_GITLAB)
 STATES = {"pending": "pending", "success": "success", "failure": "failed", "error": "failed"}
-STATUS_NAME = "octryx-review"
+STATUS_NAME = REVIEW_KEY
 MAX_DESCRIPTION = 255
 MAX_COMMENT = 100_000  # far below GitLab's 1,000,000 characters of a note; the same order as the other providers
 IID = re.compile(r"^\d{1,10}$")
@@ -117,7 +118,8 @@ async def _status(base: str, headers: dict[str, str], commit: str, raw: Any) -> 
     state = STATES.get(_string(status.get("state")).lower())
     if state is None:
         return {}
-    payload = {"state": state, "name": STATUS_NAME, "description": _string(status.get("description"))[:MAX_DESCRIPTION]}
+    payload = {"state": state, "name": gitlab_name(_string(status.get("context"))),
+               "description": _string(status.get("description"))[:MAX_DESCRIPTION]}
     if _string(status.get("target_url")).startswith("https://"):
         payload["target_url"] = _string(status["target_url"])
     try:

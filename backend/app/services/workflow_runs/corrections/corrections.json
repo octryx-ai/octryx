@@ -10,7 +10,10 @@
       "pr_comment",
       "pipeline_cause",
       "revert",
-      "refused_call"
+      "refused_call",
+      "review_ignored",
+      "session_refused_call",
+      "session_lesson"
     ]
   },
   "sources": {
@@ -18,8 +21,11 @@
     "review_change_request": "A person asked for a change: a confirmation answered 'change' with a reason, or a functional acceptance rejected with one.",
     "pr_comment": "A person's comment on a pull request (webhook or poll), not an @octryx command and not the bot's own.",
     "pipeline_cause": "A cause that made the platform's own pipeline red: a code style error, a failed command, a missing proof test, a red-on-base error.",
-    "revert": "A revert of the agent's change (stage 1b: needs the repository's history, not captured yet).",
-    "refused_call": "A tool call the platform refused, answered by the call that worked next in the same phase pass (run memory)."
+    "revert": "A pull request of a run that a later pull request reverted (the repository's webhook).",
+    "refused_call": "A tool call the platform refused, answered by the call that worked next in the same phase pass (run memory).",
+    "review_ignored": "A person answered a PR review bot finding with @octryx ignore: a lesson at once, no threshold.",
+    "session_refused_call": "A tool call the Workspace policy refused in a person's agent session, kept when the session ends (no model).",
+    "session_lesson": "A lesson the model proposed from one session when a person asked for it: a proposal at once, no threshold."
   },
   "kind_hints": {
     "about": "The check kind a signature most likely becomes (the proposal decides): by the correction's check kind.",
@@ -31,6 +37,9 @@
     "change_request": "design_change",
     "pr_comment": "pattern",
     "refused_call": "platform_rule",
+    "revert": "design_change",
+    "review_ignored": "pattern",
+    "session_lesson": "pattern",
     "default": "pattern"
   },
   "normalise": {

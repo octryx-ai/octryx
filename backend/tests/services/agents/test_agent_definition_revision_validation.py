@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
-
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +15,7 @@ from tests.agent_definition_revision_fixtures import (
     make_definition,
     make_project,
     make_step,
+    point_snapshot_at_missing,
 )
 
 
@@ -62,14 +61,10 @@ async def test_validation_rejects_unknown_header_values(
 
 async def test_validation_rejects_unknown_project_and_runtime_target(db: AsyncSession):
     admin = await admin_user(db)
-    definition = await make_definition(
-        db,
-        owner=admin,
-        project_id=str(uuid.uuid4()),
-        runtime_target_id=str(uuid.uuid4()),
-    )
+    definition = await make_definition(db, owner=admin)
 
     revision = await create_draft_revision(db, definition=definition, created_by=admin.id)
+    point_snapshot_at_missing(revision, "project_id", "runtime_target_id")
     result = await validate_revision(db, revision=revision)
 
     codes = {issue.code for issue in result.issues}

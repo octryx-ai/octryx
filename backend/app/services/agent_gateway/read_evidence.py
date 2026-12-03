@@ -12,7 +12,7 @@ from .capability import bound_root, within_root
 from .contract import EXECUTION_OUTCOME_SUCCEEDED, TOOL_CALL_EXECUTED_KEY, TOOL_CALL_SOURCE_HOOK
 from .shell_read import shell_read
 from .stored_types import NativeReadTarget, ShellReadTarget
-from .tool_check import candidate_paths
+from .tool_check import candidate_paths, runs_shell, shell_command
 
 READ_TARGET_KEY = "read_target"
 # Claude Code's read tool → the platform read tool a phase's checks name.
@@ -25,7 +25,6 @@ NATIVE_READ_EVIDENCE = {
 # The field of each tool's input that names what it reads; without one the tool reads the cwd.
 _TARGET_FIELD = {"Read": "file_path", "Grep": "path", "Glob": "path", "LS": "path"}
 MAX_TARGET_CHARS = 500
-SHELL_TOOL = "Bash"  # the hooks' name of a shell call, for Claude Code and Codex alike
 
 
 def _escapes(pattern: Any) -> bool:
@@ -35,11 +34,10 @@ def _escapes(pattern: Any) -> bool:
 
 def read_target(session: Session, hook_input: Mapping[str, Any]) -> NativeReadTarget | ShellReadTarget | None:
     tool = str(hook_input.get("tool_name") or "")
-    if tool == SHELL_TOOL:
-        tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), Mapping) else {}
-        shell = shell_read(str(tool_input.get("command") or ""), str(hook_input.get("cwd") or ""),
-                           bound_root(session))
-        return {"tool": SHELL_TOOL, **shell} if shell is not None else None
+    command = shell_command(tool, hook_input.get("tool_input"))
+    if command is not None:
+        shell = shell_read(command, str(hook_input.get("cwd") or ""), bound_root(session))
+        return {"tool": tool, **shell} if shell is not None else None
     if tool not in NATIVE_READ_EVIDENCE:
         return None
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), Mapping) else {}
@@ -59,8 +57,8 @@ def native_read_use(row: ToolCall) -> ToolUse | None:
     tool = str(row.tool_name or "")
     parameters = row.parameters if isinstance(row.parameters, Mapping) else {}
     target = parameters.get(READ_TARGET_KEY) if isinstance(parameters.get(READ_TARGET_KEY), Mapping) else {}
-    if target.get("tool") == SHELL_TOOL and target.get("read_tool") in NATIVE_READ_EVIDENCE.values():
-        tool = SHELL_TOOL
+    if runs_shell(target.get("tool")) and target.get("read_tool") in NATIVE_READ_EVIDENCE.values():
+        tool = str(target["tool"])
     elif tool not in NATIVE_READ_EVIDENCE:
         return None
     executed = parameters.get(TOOL_CALL_EXECUTED_KEY) if isinstance(parameters.get(TOOL_CALL_EXECUTED_KEY),
@@ -73,7 +71,7 @@ def native_read_use(row: ToolCall) -> ToolUse | None:
         and target.get("in_root") is True
         and "block_index" in parameters
     )
-    platform_tool = str(target["read_tool"]) if tool == SHELL_TOOL else NATIVE_READ_EVIDENCE[tool]
+    platform_tool = str(target["read_tool"]) if runs_shell(tool) else NATIVE_READ_EVIDENCE[tool]
     return ToolUse(platform_tool, succeeded, None, {"path": target.get("path")})
 
 

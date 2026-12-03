@@ -4,6 +4,8 @@ import asyncio
 import logging
 from typing import Any
 
+from .teams_text import without_images
+
 logger = logging.getLogger(__name__)
 
 
@@ -13,6 +15,7 @@ class TeamsMessaging:
             logger.error("Teams plugin: not initialised")
             return False
 
+        content = without_images(content)
         try:
             token = await self._ensure_token()
             if target.startswith("thread|"):

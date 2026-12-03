@@ -11,6 +11,7 @@ from app.agent.runtime.runtime_fallback_policy import (
     RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
     RUNTIME_FALLBACK_MODE_FIRST_RUNTIME_ONLY,
 )
+from tests.devices.device_support import user_named
 from tests.model_gateway.conftest import backup_runtime
 
 RUNTIME_SETTINGS_PATH = "/admin/chat/api/panel/runtime-settings"
@@ -24,7 +25,7 @@ async def _update_runtime_settings(db: Any, payload: dict[str, Any]) -> dict[str
         db,
         payload=payload,
         get_or_create_control_plane_config_func=get_or_create_control_plane_config,
-        actor_user_id="fallback-mode-admin",
+        actor_user_id=(await user_named(db, "fallback-mode-admin")).id,
     )
 
 

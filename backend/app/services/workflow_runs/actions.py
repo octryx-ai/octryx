@@ -34,7 +34,7 @@ ACTION_CHANGE_PLAN = "change_plan"
 ACTION_ABORT = "abort"
 ACTION_FOLLOW_UP = "follow_up"
 ACTION_TAKE_OVER = "take_over"
-_FAILED_ACTION_DECISIONS = frozenset({"retry_action", "adopt_branch", "new_branch"})
+_FAILED_ACTION_DECISIONS = frozenset({"retry_action", "adopt_branch", "new_branch", "open_pr_anyway"})
 
 
 def _number_input(name: str, label: str, maximum: int) -> dict[str, Any]:
@@ -145,10 +145,20 @@ async def available_actions(
 
         if retry := await retry_step_action(db, run):
             actions.append(retry)
-        actions.append(await _runtime_action(db, run, user))
+        if not await _runs_on_the_platform(db, run):
+            actions.append(await _runtime_action(db, run, user))
     actions.append({"key": ACTION_ABORT, "label": "Abort the run", "input": dict(REASON_INPUT), "tone": "danger"})
     actions.append({"key": ACTION_RESUME_IN_NEW_SESSION, "label": "Continue in a new chat", "input": None})
     return actions
+
+
+async def _runs_on_the_platform(db: AsyncSession, run: WorkflowRun) -> bool:
+    # A flow whose every step runs on the platform has no runner or device to change to.
+    from ...models import FlowDefinitionVersion
+    from .runtime_target.runtime_free import runtime_free
+
+    version = await db.get(FlowDefinitionVersion, run.flow_definition_version_id or "")
+    return version is not None and runtime_free(dict(version.definition_json or {}))
 
 
 async def _runtime_action(db: AsyncSession, run: WorkflowRun, user: User | None) -> dict[str, Any]:

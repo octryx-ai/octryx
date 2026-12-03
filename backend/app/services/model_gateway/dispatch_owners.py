@@ -90,6 +90,22 @@ DISPATCH_OWNERS: Mapping[str, DispatchOwner] = {
             DISPATCH_MODE_ADMITTED,
         ),
         _owner(
+            # A flow's Compose: one brief over the gathered items; the Workspace is the run's.
+            "workflow_run_compose",
+            "workflow flow compose (no tools, one brief citing only gathered items)",
+            "app/services/workflow_runs/sources/compose.py",
+            DISPATCH_MODE_ADMITTED,
+            boundary_module="app/services/workflow_runs/review/admitted_model.py",
+        ),
+        _owner(
+            # A flow from words: a line of blocks for the editor, never published; the Workspace is the author's.
+            "flow_generate",
+            "flow generation (no tools, a line of listed blocks over connected sources, at most three calls)",
+            "app/services/flows/generation.py",
+            DISPATCH_MODE_ADMITTED,
+            boundary_module="app/services/workflow_runs/review/admitted_model.py",
+        ),
+        _owner(
             # One work item analysis; the Workspace is the item's, the policy its analysis setting.
             "work_item_analysis",
             "work item analysis",

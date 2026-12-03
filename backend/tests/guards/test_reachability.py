@@ -26,6 +26,7 @@ ENTRY_MODULES = (
     "app.services.knowledge.eval.run",
     "app.services.knowledge.eval.library_run",
     "app.services.knowledge.eval.change_typing",
+    "app.services.knowledge.eval.chunking_corpus",
 )
 
 ENTRY_FILE_GLOBS = (

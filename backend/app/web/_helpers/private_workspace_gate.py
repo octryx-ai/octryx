@@ -90,8 +90,12 @@ async def _refuse_hidden(request: Request, db: AsyncSession, user: User | None, 
             raise workspace_not_found()
 
 
-async def api_viewer(user: User = Depends(get_current_user)) -> None:
-    bind_request_viewer(str(user.id))
+def _key_workspace(request: Request) -> str | None:
+    return getattr(request.state, "api_key_project_id", None) or None
+
+
+async def api_viewer(request: Request, user: User = Depends(get_current_user)) -> None:
+    bind_request_viewer(str(user.id), workspace_id=_key_workspace(request))
 
 
 async def web_viewer(request: Request, db: AsyncSession = Depends(get_db)) -> None:
@@ -103,6 +107,9 @@ async def api_private_workspace_gate(
     request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> None:
     workspaces, sessions = _named_ids(request)
+    bound = _key_workspace(request)
+    if bound and workspaces - {bound}:
+        raise workspace_not_found()
     if workspaces or sessions:
         await _refuse_hidden(request, db, user, workspaces, sessions)
 

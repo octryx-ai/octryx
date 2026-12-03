@@ -44,6 +44,7 @@ CONSUMERS = frozenset({
     "app.api.routes.agent_gateway.agent_gateway",
     "octryx_claude.content_hooks",
     "octryx_claude.post_tool_use_hook",
+    "app.services.workspace_integrations.invocations.inputs",
 })
 
 
@@ -137,6 +138,8 @@ EDGES: dict[str, str] = {
         "app.tools.result_content",
     edge("octryx_claude.post_tool_use_hook", "run_post_tool_use", "octryx_claude.content_hooks.content_output"):
         "octryx_claude.post_tool_use_hook",
+    edge("app.services.workspace_integrations.invocations.inputs", "content_refusal", f"{_DECISION}.scan_for"):
+        "app.services.workspace_integrations.invocations.inputs",
 }
 #: Interfaces whose every edge needs its own edge case (the module's case does not assert that result's use): the
 #: decisions that act on the examination's findings never receive an unfinished one.

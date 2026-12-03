@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-import uuid
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.agent_definition_revision_publish import validate_revision
 from app.services.agent_definition_revisions import create_draft_revision
-from tests.agent_definition_revision_fixtures import admin_user, make_definition, make_group, make_project
+from tests.agent_definition_revision_fixtures import (
+    admin_user,
+    make_definition,
+    make_group,
+    make_project,
+    point_snapshot_at_missing,
+)
 
 
 async def test_validation_accepts_a_group_in_the_definition_workspace(db: AsyncSession):
@@ -74,10 +78,9 @@ async def test_validation_accepts_an_unassigned_group_for_an_owner_scope_definit
 async def test_validation_rejects_an_unknown_group(db: AsyncSession):
     admin = await admin_user(db)
     definition = await make_definition(db, owner=admin)
-    definition.group_id = str(uuid.uuid4())
-    await db.flush()
 
     revision = await create_draft_revision(db, definition=definition, created_by=admin.id)
+    point_snapshot_at_missing(revision, "group_id")
     result = await validate_revision(db, revision=revision)
 
     assert not result.ok

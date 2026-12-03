@@ -25,6 +25,7 @@ from tests.agent_definition_revision_fixtures import (
     make_definition,
     make_project,
     make_step,
+    point_snapshot_at_missing,
 )
 from tests.services.agents.agent_definition_revision_lifecycle_support import _force_revision_number
 
@@ -106,7 +107,7 @@ async def test_publish_revalidates_instead_of_trusting_stored_verdict(db: AsyncS
     revision = await create_draft_revision(db, definition=definition, created_by=admin.id)
     assert (await validate_revision(db, revision=revision)).ok
 
-    await db.delete(project)
+    point_snapshot_at_missing(revision, "project_id")
     await db.flush()
 
     with pytest.raises(HTTPException) as excinfo:
@@ -133,7 +134,7 @@ async def test_validate_does_not_mutate_a_published_revision(db: AsyncSession):
     revision = await create_draft_revision(db, definition=definition, created_by=admin.id)
     await publish_revision(db, revision=revision, published_by=admin.id)
 
-    await db.delete(project)
+    point_snapshot_at_missing(revision, "project_id")
     await db.flush()
     result = await validate_revision(db, revision=revision)
 

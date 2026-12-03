@@ -1,4 +1,5 @@
 import type { StatusTone } from "../../layout/StatusLabel";
+import { readOutcome, type Outcome } from "./outcomeViewModel";
 import type { WorkItem } from "./workItemTypes";
 
 // The lanes and their counts come from the backend (`/work-items/{id}/progress`); this module only shapes them for display.
@@ -23,6 +24,7 @@ export type EpicProgress = {
   epic: { id: string; key: string; title: string; url: string };
   summary: EpicProgressSummary;
   stories: EpicProgressStory[];
+  outcome: Outcome | null;
 };
 export type EpicBarSegment = { lane: EpicLane; label: string; count: number; share: number };
 
@@ -84,6 +86,7 @@ export function readEpicProgress(raw: unknown): EpicProgress {
       open: num(summary.open), total: num(summary.total), needsYou: num(summary.needs_you),
     },
     stories: stories.sort(byLane),
+    outcome: readOutcome(payload.outcome),
   };
 }
 

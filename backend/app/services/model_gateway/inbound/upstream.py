@@ -8,14 +8,25 @@ from dataclasses import dataclass
 
 import httpx
 
+from .. import upstream_retry
+from ..health import state as health_state
 from ..litellm.config import LiteLLMGatewayConfig
 from ..litellm.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_CONTEXT_PRESSURE,
     GATEWAY_STATE_TIMEOUT,
     GATEWAY_STATE_UNAUTHORIZED,
+    GATEWAY_STATE_UNAVAILABLE,
     GATEWAY_STATE_UNREACHABLE,
     gateway_state_for_status,
+)
+from ..upstream_retry import (
+    DOWN_RETRY_AFTER_SECONDS,
+    DOWN_RETRY_WINDOW_SECONDS,
+    RETRY_TRANSPORT_ERRORS,
+    RetryBudget,
+    inbound_budget,
+    retryable_status,
 )
 from .refusals import InboundRefusal
 
@@ -37,6 +48,8 @@ _CONTEXT_LENGTH_ERROR_CODE = "context_length_exceeded"
 REASON_UPSTREAM_REDIRECTED = "upstream_redirected"
 REASON_UPSTREAM_TIMEOUT = "upstream_timeout"
 REASON_UPSTREAM_UNREACHABLE = "upstream_unreachable"
+# LiteLLM did not answer and the health state says it is down (probe or calls in a row): not one lost connection.
+REASON_MODEL_GATEWAY_DOWN = "model_gateway_down"
 # No route to a seat provider (DNS, refused, connect timeout): the platform's egress allowlist, not a busy provider.
 REASON_SEAT_UPSTREAM_UNREACHABLE = "seat_upstream_unreachable"
 
@@ -80,6 +93,8 @@ def relayed_response_headers(headers: httpx.Headers) -> dict[str, str]:
 
 # ``received`` hears the status the moment the headers arrive, before any error body is read: the body crossed the
 # transport, so the content record says sent. The client's Authorization and x-api-key never leave the platform.
+# A call that served nothing is retried within a small budget (``upstream_retry``); while LiteLLM is down it is tried
+# once and the engine is told when to come back.
 async def send_upstream(
     client: httpx.AsyncClient,
     *,
@@ -88,21 +103,49 @@ async def send_upstream(
     headers: Mapping[str, str],
     received: Callable[[int], Awaitable[None]],
 ) -> httpx.Response | InboundRefusal:
-    request = client.build_request(
-        "POST", upstream_path_for(client, path), content=body, headers=forwarded_request_headers(headers)
-    )
-    failure = ""
-    response: httpx.Response | None = None
-    try:
-        response = await client.send(request, stream=True)
-    except httpx.TimeoutException:
-        failure = REASON_UPSTREAM_TIMEOUT
-    except httpx.TransportError:
-        failure = REASON_UPSTREAM_UNREACHABLE
-    if response is None:
-        if failure == REASON_UPSTREAM_TIMEOUT:
-            return InboundRefusal(GATEWAY_STATE_TIMEOUT, failure, 504)
-        return InboundRefusal(GATEWAY_STATE_UNREACHABLE, failure or REASON_UPSTREAM_UNREACHABLE, 502)
+    origin = health_state.origin_of(str(client.base_url))
+    budget = inbound_budget() if not health_state.is_down(origin) else RetryBudget(0, 0.0)
+    seen_status = 0
+    while True:
+        request = client.build_request(
+            "POST", upstream_path_for(client, path), content=body, headers=forwarded_request_headers(headers)
+        )
+        try:
+            response = await client.send(request, stream=True)
+        except httpx.TransportError as exc:
+            timed_out = isinstance(exc, httpx.TimeoutException)
+            state = GATEWAY_STATE_TIMEOUT if timed_out else GATEWAY_STATE_UNREACHABLE
+            reason = REASON_UPSTREAM_TIMEOUT if timed_out else REASON_UPSTREAM_UNREACHABLE
+            health_state.record_transport_failure(origin, state, reason)
+            if isinstance(exc, RETRY_TRANSPORT_ERRORS) and not health_state.is_down(origin) and await budget.wait():
+                continue
+            if seen_status:
+                await received(seen_status)
+            return _not_reached(origin, state, reason)
+        status = response.status_code
+        seen_status = status
+        if retryable_status(status):
+            health_state.record_provider_error(origin, gateway_state_for_status(status), f"upstream_status_{status}",
+                                               status)
+            if await _retry_after_status(response, budget):
+                continue
+        elif 200 <= status < 300:
+            health_state.record_success(origin)
+        return await _answer(response, received)
+
+
+async def _retry_after_status(response: httpx.Response, budget: RetryBudget) -> bool:
+    delay = budget.delay(response.headers.get("retry-after"))
+    if delay is None:
+        return False
+    await response.aclose()
+    await upstream_retry.sleep(delay)
+    return True
+
+
+async def _answer(
+    response: httpx.Response, received: Callable[[int], Awaitable[None]]
+) -> httpx.Response | UpstreamAnswer:
     relayed = False
     try:
         await received(response.status_code)
@@ -113,6 +156,25 @@ async def send_upstream(
     finally:
         if not relayed:
             await response.aclose()
+
+
+def _not_reached(origin: str, state: str, reason: str) -> InboundRefusal:
+    if health_state.is_down(origin):
+        if health_state.down_for(origin) < DOWN_RETRY_WINDOW_SECONDS:
+            # A young outage may be a restart: the engine retries at the probe's rhythm and the turn survives it.
+            return InboundRefusal(
+                GATEWAY_STATE_UNAVAILABLE, REASON_MODEL_GATEWAY_DOWN, 503,
+                hint="The model gateway (LiteLLM) is down; the request can be retried.",
+                headers={"retry-after": str(DOWN_RETRY_AFTER_SECONDS), "x-should-retry": "true"},
+            )
+        return InboundRefusal(
+            GATEWAY_STATE_UNAVAILABLE, REASON_MODEL_GATEWAY_DOWN, 503,
+            hint="The model gateway (LiteLLM) has been down for a while; send the turn again once it answers.",
+            headers={"x-should-retry": "false"},
+        )
+    if state == GATEWAY_STATE_TIMEOUT:
+        return InboundRefusal(GATEWAY_STATE_TIMEOUT, reason, 504)
+    return InboundRefusal(GATEWAY_STATE_UNREACHABLE, reason, 502)
 
 
 def upstream_path_for(client: httpx.AsyncClient, path: str) -> str:
@@ -173,6 +235,7 @@ __all__ = [
     "COUNT_TOKENS_PATH",
     "FORWARDED_REQUEST_HEADERS",
     "MESSAGES_PATH",
+    "REASON_MODEL_GATEWAY_DOWN",
     "RESPONSES_PATH",
     "STREAM_READ_TIMEOUT_SECONDS",
     "UpstreamAnswer",

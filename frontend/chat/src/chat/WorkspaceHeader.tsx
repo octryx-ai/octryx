@@ -16,6 +16,7 @@ import { useMyRole } from "./roles/useMyRole";
 import { ThreadEngineBadge } from "./engines/ThreadEngineBadge";
 import { useThreadTranscript } from "./transcripts/useThreadTranscript";
 import { lastModelUsed, modelDisplayName, modelShortLabel, modelsUsed, runDetailsFacts, runStatusText } from "./header/runDetailsFacts";
+import { useSessionLessons } from "./header/useSessionLessons";
 import { useSessionPool } from "./header/useSessionPool";
 
 type WorkspaceHeaderProps = {
@@ -190,6 +191,7 @@ function HeaderActions({ props, layoutMode, run }: {
 }) {
   const { selectedSession } = props;
   const pool = useSessionPool(selectedSession?.id ?? null);
+  const lessons = useSessionLessons(selectedSession?.id ?? null, selectedSession?.projectId);
   return (
     <WorkspaceHeaderActions
       layoutMode={layoutMode}
@@ -206,6 +208,7 @@ function HeaderActions({ props, layoutMode, run }: {
       onExportEvidencePdf={() => openSessionExport(selectedSession, "export.pdf")}
       onExportAnalysisJson={() => openSessionExport(selectedSession, "export.analysis.json")}
       poolItem={pool}
+      lessonsItem={lessons}
       chatTheme={props.chatTheme}
       setChatTheme={props.setChatTheme}
       statsOpen={props.statsOpen}

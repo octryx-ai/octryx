@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -70,9 +70,9 @@ async def update_sla_definition(db: AsyncSession, *, definition_id: str, payload
 
 
 async def delete_sla_definition(db: AsyncSession, *, definition_id: str) -> dict[str, Any]:
-    row = await db.get(SLADefinition, definition_id)
-    if row is None:
+    if (row := await db.get(SLADefinition, definition_id)) is None:
         raise HTTPException(status_code=404, detail="SLA definition not found")
+    await db.execute(delete(SLABreach).where(SLABreach.sla_definition_id == row.id))
     await db.delete(row)
     await db.commit()
     return {"status": "deleted", "id": definition_id}

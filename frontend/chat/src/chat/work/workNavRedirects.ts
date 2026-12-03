@@ -13,6 +13,7 @@ const HOME: WorkLocation = { nav: "runs", itemsMode: "board", plansTab: "all" };
 const ADDRESSES: Record<string, Partial<WorkLocation>> = {
   runs: { nav: "runs" },
   epics: { nav: "epics" },
+  flows: { nav: "flows" },
   board: { nav: "board", itemsMode: "board" },
   table: { nav: "board", itemsMode: "table" },
   plans: { nav: "changePlans", plansTab: "all" },

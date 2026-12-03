@@ -1,6 +1,6 @@
 [project]
 name = "octryx"
-version = "0.0.2-alpha"
+version = "0.0.3-alpha"
 description = "Octryx AI, the layer above your coding agents"
 requires-python = ">=3.12"
 license = "Apache-2.0"

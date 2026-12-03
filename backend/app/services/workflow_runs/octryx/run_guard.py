@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import ToolCall, WorkflowRun
+from ...agent_gateway.tool_check import shell_command
 
 CODE_AGENT_LOOP = "agent_loop"
 REASON_AGENT_LOOP = "workflow_run_agent_loop"
@@ -19,7 +20,6 @@ NOOP_WINDOW = 8
 NOOP_LIMIT = 6
 REPEAT_WINDOW = 12
 REPEAT_LIMIT = 4
-SHELL_TOOLS = frozenset({"Bash", "bash", "shell"})
 _NOOP_PART = re.compile(r"""^\s*(?:echo|printf|true|:)(?:\s+(?:"[^"`$]*"|'[^']*'|[^\s;&|`$<>()]+))*\s*$""")
 
 
@@ -30,9 +30,7 @@ def _input(row: ToolCall) -> dict[str, Any]:
 
 
 def noop_shell(tool_name: str, tool_input: dict[str, Any]) -> bool:
-    if tool_name not in SHELL_TOOLS:
-        return False
-    command = str(tool_input.get("command") or "").strip()
+    command = (shell_command(tool_name, tool_input) or "").strip()
     if not command:
         return False
     parts = [part for part in re.split(r"&&|;|\n", command) if part.strip()]

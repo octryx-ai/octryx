@@ -12,7 +12,7 @@ from .examination import DOMAIN_TEXT, Examination, RequestBudget, compose, exami
 from .request_examination import utf8_clean
 from .request_text import UnreadableRequestError, credential_findings, request_text
 from .scanner import DetectorSet
-from .vocabulary import DETECTOR_CREDENTIAL_ASSIGNMENT, DETECTOR_PROMPT_INJECTION
+from .vocabulary import DETECTOR_CREDENTIAL_ASSIGNMENT, DETECTOR_PROMPT_INJECTION, NER_DETECTOR_IDS
 
 REASON_FINAL_CHECK = "content_final_check_refused"
 REASON_ROUTE = "content_route_unavailable"
@@ -49,9 +49,11 @@ class FinalCheck:
     system: tuple[str, ...] = ()  # all of the call's system texts, as sent, in order
     passed: Callable[[Examination], None] = _nothing  # handed to the transport, with what the sent bytes carry
 
+    # The named-entity kinds are enforced on the messages and tools before they are serialized (masked or refused
+    # there); rescanning the serialized bytes would cost seconds per call and reads names inside escaped JSON poorly.
     @property
     def detectors(self) -> DetectorSet:
-        return DetectorSet(builtin=self.keep_out | self.route_kinds | self.reported)
+        return DetectorSet(builtin=(self.keep_out | self.route_kinds | self.reported) - NER_DETECTOR_IDS)
 
     # Only a whole value counts: an authored text inside a longer value, or in any other field, is evaluated.
     def exempt(self, value: str) -> bool:

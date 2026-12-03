@@ -49,6 +49,7 @@ REASON_ALIAS_PROVIDER_AMBIGUOUS = "alias_provider_ambiguous"
 REASON_BUDGET_EXCEEDED = "budget_exceeded"
 REASON_SECRET_DETECTED = "secret_detected_in_prompt"
 REASON_COUNT_TOKENS_UNSUPPORTED = "count_tokens_not_supported"
+REASON_ADDITIONAL_TOOLS = "responses_additional_tools_unsupported"
 
 _HINT_DEFAULT = "The request was not sent to the model."
 # A model the Workspace does not admit, on either route; /model lists the ones it does.
@@ -66,6 +67,10 @@ _HINTS: dict[str, str] = {
     REASON_BODY_TOO_LARGE: "The request body exceeds the gateway limit. Compact the conversation and retry.",
     REASON_BODY_INVALID: "The request body is not a valid Anthropic Messages request.",
     REASON_COUNT_TOKENS_UNSUPPORTED: "Token counting is not available through this gateway.",
+    REASON_ADDITIONAL_TOOLS: (
+        "Codex sent its tools as an additional_tools input item (code mode); a company model takes tools only in "
+        "the request's tools. Run this model without Codex code mode."
+    ),
 }
 _STATE_HINTS: dict[str, str] = {
     STATE_UNAUTHORIZED: "Sign in again with octryx-claude.",

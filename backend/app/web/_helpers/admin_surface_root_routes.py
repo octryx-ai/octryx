@@ -46,9 +46,6 @@ _FLOWS = {
     ("POST", "/api/v1/flows/{flow_id}/archive"),
     # An optional shipped workflow switched on or off by a platform admin (no draft or version change).
     ("POST", "/api/v1/flows/{flow_id}/active"),
-    ("POST", "/api/v1/flows/versions/{version_id}/publish"),
-    # Four-eyes publish: the author asks a second admin to publish.
-    ("POST", "/api/v1/flows/versions/{version_id}/request-review"),
 }
 
 ADMIN_ONLY_ROUTES_OUTSIDE_ADMIN_PATH: frozenset[tuple[str, str]] = frozenset(

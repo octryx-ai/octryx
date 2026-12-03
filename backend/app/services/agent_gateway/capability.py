@@ -19,11 +19,10 @@ from ..security_analyzer.invocation import read_only_invocation_refusal
 from .capability_session import EffectiveCapability, _bound_root, _mode, effective_capability
 from .command_match import command_segments, segment_matches, writes_by_redirection
 from .command_tokens import without_data_heredocs
-from .tool_check import DECISION_DENY, ToolDecision, candidate_paths
+from .tool_check import DECISION_DENY, ToolDecision, candidate_paths, shell_command
 
 PLATFORM_MCP_TOOL_PREFIX = "mcp__octryx-knowledge__"
 FILE_MUTATION_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
-SHELL_TOOLS = frozenset({"Bash"})
 READ_TOOLS = frozenset(
     {
         "Read", "Glob", "Grep", "LS", "NotebookRead", "WebFetch", "WebSearch", "TodoWrite", "TodoRead",
@@ -157,8 +156,8 @@ def capability_decision(
         ):
             return _deny(REASON_OUTSIDE_ROOT, root=capability.root)
         return None
-    if tool_name in SHELL_TOOLS:
-        command = str(tool_input.get("command") or "")
+    command = shell_command(tool_name, tool_input)
+    if command is not None:
         if _destructive(command, list(exec_config.get("always_deny_patterns") or [])):
             return _deny(REASON_DESTRUCTIVE)
         if may_change and capability.root is not None and cwd.startswith("/") and _within(cwd, capability.root):
@@ -179,6 +178,7 @@ async def enforce_capability(
     db: AsyncSession, *, session: Session, session_key: str, hook_input: dict[str, Any]
 ) -> ToolDecision | None:
     from ...models import Project  # noqa: PLC0415
+    from .job_mode import with_job_mode  # noqa: PLC0415
     from .role_modes import (  # noqa: PLC0415
         CEILING_BYPASS,
         CEILING_READ_ONLY,
@@ -187,6 +187,7 @@ async def enforce_capability(
         workspace_ceiling,
     )
 
+    hook_input = await with_job_mode(db, session, hook_input)
     # The person's role in the Workspace caps the session (viewer reads, member edits, owner also
     # bypass), on top of the Workspace's own switches (free_sessions read_only, bypass_permissions disabled).
     ceiling = await session_ceiling(db, user_id=session.user_id, workspace_id=session.project_id)

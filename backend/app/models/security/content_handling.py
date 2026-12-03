@@ -1,4 +1,4 @@
-"""Content handling: a Workspace's action per sensitive content kind and its governance alias."""
+"""Content handling: a Workspace's action per content kind, its governance alias, its named-entity languages."""
 
 from __future__ import annotations
 
@@ -39,3 +39,14 @@ class WorkspaceContentGovernance(WorkspaceBound, Base):
 
 
 __all__ = ["WorkspaceContentGovernance", "WorkspaceContentHandling"]
+
+
+class WorkspaceContentNer(WorkspaceBound, Base):
+    __workspace_column__ = "workspace_id"
+    __tablename__ = "workspace_content_ner"
+
+    workspace_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    # Comma-separated language codes in the order chosen (``de,en``); the named-entity detectors run each in turn.
+    languages = Column(String(40), nullable=False)
+    updated_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=utc_now)

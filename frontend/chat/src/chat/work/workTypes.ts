@@ -3,6 +3,7 @@
 export type WorkNavKey =
   | "runs"
   | "epics"
+  | "flows"
   | "board"
   | "changePlans"
   | "intake"

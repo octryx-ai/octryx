@@ -27,7 +27,7 @@ const AREAS = ["chat", "knowledge", "work", "coding", "agents", "workflows", "ad
 const LINK_AREAS = [...AREAS, "help"];
 const NAV = {
   setup: ["workspace", "connectors", "sources", "models", "sso", "roles", "agents"],
-  work: ["board", "changePlans", "intake", "writeback"],
+  work: ["board", "changePlans", "intake", "writeback", "flows"],
   agents: ["clients", "install", "board", "claims", "classification", "policy"],
   coding: ["sessions", "repositories", "pipelines", "rules"],
   personal: ["notifications"],

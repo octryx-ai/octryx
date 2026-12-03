@@ -146,6 +146,11 @@ def _store_report(db: AsyncSession, run: WorkflowRun, current: dict[str, Any], r
                       **({"rerun_exit_code": item["rerun"]["exit_code"], "rerun_tests": item["rerun"]["tests"]}
                          if item.get("rerun") else {})}
                      for item in results]})
+    if not green:
+        from ..flows.trigger_octryx import check_red
+
+        check_red(db, run, kind="pipeline", node_id=run.current_node_id, name="Pipeline",
+                  head=str(bound.get("tree") or ""))
 
 
 async def _outcome(db: AsyncSession, run: WorkflowRun, results: list[dict[str, Any]], commands: list[str],

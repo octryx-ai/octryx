@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import DatabaseQueryTool, DatabaseQueryToolRun
+from ...models import DatabaseQueryTool, DatabaseQueryToolRun, User
 from ...time_utils import utc_now
 from ...tools.context import ToolContext
 from .runtime_policy import database_runtime_profile
@@ -62,6 +62,8 @@ async def create_database_query_tool_run(
     params: dict[str, Any],
     applied_rls_rules: list[str],
 ) -> DatabaseQueryToolRun:
+    # The run records a refusal for an unknown context user too, so its actor is kept only when that user exists.
+    actor = context.user_id if context.user_id and await db.get(User, context.user_id) is not None else None
     run = DatabaseQueryToolRun(
         query_tool_id=tool.id,
         connector_id=tool.connector.id,
@@ -69,7 +71,7 @@ async def create_database_query_tool_run(
         tool_name=tool.tool_name,
         connector_name=tool.connector.name,
         db_type=tool.connector.db_type,
-        actor_user_id=context.user_id,
+        actor_user_id=actor,
         session_id=context.session_id,
         status="running",
         max_rows=max(1, min(int(tool.max_rows or 100), 10000)),
@@ -80,6 +82,7 @@ async def create_database_query_tool_run(
             "rls_rule_count": len(applied_rls_rules or []),
             "context_project_count": len(context.project_ids or []),
             "context_role_count": len(context.roles or []),
+            **({} if actor or not context.user_id else {"context_user_unknown": True}),
         },
     )
     db.add(run)

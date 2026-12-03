@@ -1,5 +1,5 @@
 """Settings rules: inherited daily budgets survive, Workspace admins may only tighten, scoped MCP lists,
-visible tool policy, resolved MCP classification, and backup history naming deleted users."""
+visible tool policy, resolved MCP classification, and backup history naming deleted Workspaces."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.models import McpServerRegistration, Project
+from app.models import McpServerRegistration, Project, User
 from app.services.agent_gateway.policy import load_workspace_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.data_classification.effect_rules import EffectRule, set_effect_rules
-from app.services.data_transfer.backup import DELETED_USER, DELETED_WORKSPACE, backup_history
+from app.services.data_transfer.backup import DELETED_WORKSPACE, backup_history
 from app.services.mcp_access_policy import mcp_server_access_decision
 from app.services.tool_approval.policy import effective_policy, set_platform_default
 from tests.knowledge_evidence_seed_support import seed_member
@@ -198,12 +198,13 @@ def test_a_workspace_cannot_exempt_a_tool_from_approval():
 
 
 @pytest.mark.asyncio
-async def test_backup_history_names_deleted_users_and_workspaces_not_ids(db):
+async def test_backup_history_names_users_and_deleted_workspaces_not_ids(db):
     from app.models import DataExportJob
 
-    job_id = str(uuid.uuid4())
-    db.add(DataExportJob(id=job_id, created_by=str(uuid.uuid4()), export_type="admin_config_backup", scope_type="project",
-                         scope_id=str(uuid.uuid4()), format="json", status="failed", summary_json={}))
-    await db.commit()
-    row = next(entry for entry in await backup_history(db) if entry["id"] == job_id)
-    assert row["workspace"] == DELETED_WORKSPACE and row["by"] == DELETED_USER
+    user = await db.get(User, await make_user(db, admin=False))
+    job = DataExportJob(created_by=user.id, export_type="admin_config_backup", scope_type="project",
+                        scope_id=str(uuid.uuid4()), format="json", status="failed", summary_json={})
+    db.add(job)
+    await db.flush()
+    row = next(entry for entry in await backup_history(db) if entry["id"] == job.id)
+    assert row["workspace"] == DELETED_WORKSPACE and row["by"] == user.username

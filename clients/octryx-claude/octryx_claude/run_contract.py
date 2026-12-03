@@ -76,6 +76,17 @@ def resolved_path(hook_input: dict[str, Any], root: Path) -> str | None:
     return target.relative_to(real_root).as_posix() if target.is_relative_to(real_root) else ".."
 
 
+# Outside a run too: a path-scoped child's write is decided by where it really lands (symlinks resolved).
+RESOLVED_PATH_KEY = "octryx_resolved_path"
+
+
+def with_resolved_path(hook_input: dict[str, Any]) -> dict[str, Any]:
+    cwd = str(hook_input.get("cwd") or "")
+    # Against the work folder, not the shell's current one: the platform matches the scope from the job's folder.
+    resolved = resolved_path(hook_input, project_root(cwd)) if cwd else None
+    return {**hook_input, RESOLVED_PATH_KEY: resolved} if resolved else hook_input
+
+
 def _environment_names(root: Path) -> set[str]:
     names = set(sys.stdlib_module_names)
     venvs = [Path(os.environ["VIRTUAL_ENV"])] if os.environ.get("VIRTUAL_ENV") else []
@@ -177,6 +188,7 @@ def pending_notice(state: LocalState, session_key: str) -> str:
 __all__ = [
     "CONTRACT_FILE",
     "FACTS_KEY",
+    "RESOLVED_PATH_KEY",
     "current",
     "facts",
     "pending_notice",
@@ -184,4 +196,5 @@ __all__ = [
     "remember",
     "resolved_path",
     "shadows_installed",
+    "with_resolved_path",
 ]

@@ -8,6 +8,8 @@ import {
   browserPhaseProblem,
   browserPhasesPatch,
   checkAttemptsPatch,
+  prSizeLimitPatch,
+  prSizeLimitValue,
   minSourcesValue,
   readRunPhaseSettings,
   researchMinSourcesPatch,
@@ -129,4 +131,18 @@ test("attempts after failed checks: 1..20, default 3, own patch key", () => {
   assert.equal(readRunPhaseSettings({ ...section, check_attempts: 5 }).checkAttempts, 5);
   assert.equal(readRunPhaseSettings({ ...section, check_attempts: 0 }).checkAttempts, 3);
   assert.deepEqual(checkAttemptsPatch(4), { check_attempts: 4 });
+});
+
+test("pull request size limit: empty is the workflow's, 0 is none, bounded, own patch key", () => {
+  assert.equal(readRunPhaseSettings(section).prSizeLimit, null);
+  assert.equal(readRunPhaseSettings({ ...section, pr_size_limit_lines: 0 }).prSizeLimit, 0);
+  assert.equal(readRunPhaseSettings({ ...section, pr_size_limit_lines: 1200 }).prSizeLimit, 1200);
+  assert.deepEqual(prSizeLimitValue(""), { value: null });
+  assert.deepEqual(prSizeLimitValue("0"), { value: 0 });
+  assert.deepEqual(prSizeLimitValue(" 800 "), { value: 800 });
+  assert.ok("problem" in prSizeLimitValue("100001"));
+  assert.ok("problem" in prSizeLimitValue("-5"));
+  assert.ok("problem" in prSizeLimitValue("8.5"));
+  assert.deepEqual(prSizeLimitPatch(null), { pr_size_limit_lines: null });
+  assert.deepEqual(prSizeLimitPatch(600), { pr_size_limit_lines: 600 });
 });

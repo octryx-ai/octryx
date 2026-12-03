@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....models import WorkflowRun
+from ...agent_gateway.tool_check import runs_shell
 from ...redaction_policy import redact_secret_text
 from .store import bounded, data, remember
 
@@ -96,7 +97,7 @@ async def large_outputs(db: Any, session_id: str, tools: list[Any]) -> None:
     from ....models import WorkflowRun, WorkflowRunSession
 
     large = int(data()["large_output_kb"]) * 1024
-    if not any(getattr(tool, "tool", "") == "Bash" and getattr(tool, "chars", 0) >= large for tool in tools):
+    if not any(runs_shell(getattr(tool, "tool", "")) and getattr(tool, "chars", 0) >= large for tool in tools):
         return
     run = (await db.execute(select(WorkflowRun).join(WorkflowRunSession, WorkflowRunSession.run_id == WorkflowRun.id)
                             .where(WorkflowRunSession.session_id == session_id).limit(1))).scalar_one_or_none()
@@ -106,7 +107,7 @@ async def large_outputs(db: Any, session_id: str, tools: list[Any]) -> None:
 
 async def remember_large(db: Any, run: WorkflowRun, tools: list[Any]) -> None:
     large, small = int(data()["large_output_kb"]) * 1024, int(data()["short_output_kb"]) * 1024
-    bash = [tool for tool in tools if getattr(tool, "tool", "") == "Bash" and getattr(tool, "label", "")]
+    bash = [tool for tool in tools if runs_shell(getattr(tool, "tool", "")) and getattr(tool, "label", "")]
     for tool in [item for item in bash if item.chars >= large]:
         command = bounded(tool.label)
         shorter = next((bounded(later.label) for later in bash if later.call > tool.call and later.chars <= small

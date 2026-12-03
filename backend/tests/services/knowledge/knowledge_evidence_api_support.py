@@ -8,7 +8,7 @@ from app.main import app
 from app.services.auth import get_current_user
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_runtime_support import set_evidence_runtime
-from tests.support.multipart_admission_support import OVERRIDDEN_USER_CREDENTIAL
+from tests.support.multipart_admission_support import overridden_user_credential
 
 BASE = "/api/v1/workspaces"
 
@@ -39,5 +39,5 @@ def _upload(payload: bytes, *, content_type: str = "text/plain", source_key: str
     return {
         "files": {"file": ("ignored-name.txt", payload, content_type)},
         "data": {"source_key": source_key, "display_title": "Runbook"},
-        "headers": OVERRIDDEN_USER_CREDENTIAL,
+        "headers": overridden_user_credential(),
     }

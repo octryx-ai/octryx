@@ -117,6 +117,11 @@ async def test_thread_usage_stats_keep_deterministic_steps_out_of_llm_requests(d
             session,
             Message(id=str(uuid.uuid4()), session_id=session.id, role="user", content="Draw topology"),
             assistant_message,
+        ]
+    )
+    await db.flush()
+    db.add_all(
+        [
             ToolCall(
                 id=str(uuid.uuid4()),
                 session_id=session.id,

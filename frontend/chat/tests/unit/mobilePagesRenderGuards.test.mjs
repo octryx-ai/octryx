@@ -64,7 +64,7 @@ test("a phone chat shows messages, the live turn, cards, the state line and the 
     Artifacts: { Artifacts: box("artifacts") }, MacFiles: { MacFiles: box("files") }, ServerOptionsBar: { ServerOptionsBar: box("server") },
     TurnOptionsBar: { TurnOptionsBar: box("turn-options") }, WriteApprovalCard: { WriteApprovalCard: box("write") },
     WritePlanApprovalCard: { WritePlanApprovalCard: box("plan") }, WorkflowProposalCard: { WorkflowProposalCard: box("proposal") },
-    ChatPageHeader: { ChatPageHeader: box("header") }, JobApprovals: { JobApprovals: (p) => createElement("div", { "data-testid": "approvals", "data-pending": p.pending.length }) },
+    ChatPageHeader: { ChatPageHeader: box("header") }, HandIntoPool: { HandIntoPool: box("hand-into-pool") }, JobApprovals: { JobApprovals: (p) => createElement("div", { "data-testid": "approvals", "data-pending": p.pending.length }) },
     JobCodeChanges: { JobCodeChanges: box("changes") }, icons: { Icon: icon }, mobileChatBrowser: { copy: noop, theme: () => "dark" },
   });
   const view = await render(ChatPage, { sessionId: "s1", title: "T", projectId: "p", onBack: noop });
@@ -109,7 +109,7 @@ test("a Work item on the phone shows facts, its run, the change plan and comment
 
 test("the detail page switch opens one page per kind and returns null without a detail", () => {
   const names = ["ApprovalPage", "CasePage", "ChatPage", "DevicesPage", "LivePage", "LocalSessionPage", "NewChatSheet", "OperationsPage",
-    "PluginPage", "RolePage", "RunPage", "SeatPage", "TerminalPage", "WorkspaceSwitcher"];
+    "PluginPage", "PoolPage", "RolePage", "RunPage", "SeatPage", "TerminalPage", "WorkspaceSwitcher"];
   const pages = Object.fromEntries(names.map((name) => [name, { [name]: box(name) }]));
   const { detailPage } = load("mobile/mobileDetailPages.tsx", { ...pages, mobileWorkspace: { newChatWorkspace: () => "w1" } });
   const opened = [];
@@ -122,7 +122,8 @@ test("the detail page switch opens one page per kind and returns null without a 
     ["local", { session: { id: "l" } }, "LocalSessionPage"], ["case", { item: { id: "c1", projectId: "w1" } }, "CasePage"],
     ["approval", { approval: { id: "a" } }, "ApprovalPage"], ["run", { runId: "r", title: "R" }, "RunPage"],
     ["live", { session: {} }, "LivePage"], ["terminal", { session: {} }, "TerminalPage"], ["devices", {}, "DevicesPage"],
-    ["operations", {}, "OperationsPage"], ["seat", {}, "SeatPage"], ["role", {}, "RolePage"], ["plugin", { key: "k1" }, "PluginPage"]];
+    ["operations", {}, "OperationsPage"], ["seat", {}, "SeatPage"], ["role", {}, "RolePage"], ["plugin", { key: "k1" }, "PluginPage"],
+    ["pool", {}, "PoolPage"]];
   for (const [kind, extra, name] of kinds) {
     const element = detailPage({ ...props, detail: { kind, ...extra } });
     assert.equal(element.type, pages[name][name], kind);
@@ -134,4 +135,8 @@ test("the detail page switch opens one page per kind and returns null without a 
   assert.equal(seat.props.switcher.props.workspace, "w2");
   detailPage({ ...props, detail: { kind: "run", runId: "r", title: "R" } }).props.links.onOpenWorkItem({ id: "c1", key: "K", title: "T" });
   assert.equal(opened[0].item.assignee, "Ann");
+  const replaced = [];
+  detailPage({ ...props, replacePage: (page) => replaced.push(page), detail: { kind: "pool" } })
+    .props.onOpenChat({ sessionId: "s-pool", title: "Checkout copy", workspaceId: "w2" });
+  assert.equal(json(replaced), json([{ kind: "chat", id: "s-pool", title: "Checkout copy", projectId: "w2", onServer: true }]));
 });

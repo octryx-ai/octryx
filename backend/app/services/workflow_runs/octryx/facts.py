@@ -8,6 +8,7 @@ from typing import Any
 
 from ....models import WorkflowRun
 from ....time_utils import utc_now
+from .map_delta import DELTA_KEY, accepted_delta
 
 FACTS_KEY = "workflow_run_facts"
 # A guard against a runaway, never a cut of a real story: screenshot baselines can make a patch tens of MB.
@@ -75,6 +76,10 @@ def _apply(run: WorkflowRun, facts: Any) -> dict[str, Any] | None:
             **({"reason": str(change.get("reason") or "")[:300] or f"the device diffed against {base or 'no base'}, "
                 f"the run's base is {context.get('base_sha') or 'unknown'}"} if unavailable else {}),
             **({"attempts": int(change["attempts"])} if isinstance(change.get("attempts"), int) else {})}
+        # The delta belongs to this change: a change reported without one leaves no older delta behind.
+        context.pop(DELTA_KEY, None)
+        if (map_delta := accepted_delta(facts.get(DELTA_KEY))) is not None:
+            context[DELTA_KEY] = map_delta
     if context == dict(run.context or {}):
         return None
     return context

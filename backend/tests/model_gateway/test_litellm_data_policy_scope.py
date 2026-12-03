@@ -8,6 +8,7 @@ from app.models import Project
 from app.services.model_gateway.data_policy import DENIAL_CLASS_INSUFFICIENT, resolve_workspace_data_classification
 from app.services.model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 from app.services.model_gateway.litellm import LiteLLMGatewayError
+from tests.devices.device_support import user_named
 from tests.model_gateway.conftest import ALIAS, MESSAGES, gateway_config, gateway_runtime, verified_admission
 
 #: These tests call provider drivers directly: they run as the platform (``tests/support/model_call_scope_plugin.py``).
@@ -90,13 +91,14 @@ async def test_the_admin_surface_persists_and_validates_the_classification(db) -
 
     project = Project(id="project-admin-write", name="admin-write-project", config={})
     db.add(project)
+    admin = await user_named(db, "data-policy-admin")
     await db.commit()
 
     written = await merge_project_config(
         db,
         project_id=project.id,
         patch={"data_policy": {"classification": "Confidential "}},
-        actor_user_id="data-policy-admin",
+        actor_user_id=admin.id,
     )
     assert written["config"]["data_policy"]["classification"] == "confidential"
 
@@ -105,7 +107,7 @@ async def test_the_admin_surface_persists_and_validates_the_classification(db) -
             db,
             project_id=project.id,
             patch={"data_policy": {"classification": "ultra-secret"}},
-            actor_user_id="data-policy-admin",
+            actor_user_id=admin.id,
         )
     assert excinfo.value.status_code == 400
     assert "data_policy.classification" in str(excinfo.value.detail)

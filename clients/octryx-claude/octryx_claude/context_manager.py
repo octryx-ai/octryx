@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .shell_tools import shell_command
 from .state import LocalState, read_json, write_private_json
 
 MAX_TRANSCRIPT_BYTES = 16 * 1024 * 1024
@@ -120,8 +121,8 @@ def extract(lines: list[str]) -> dict[str, Any]:
                     path = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
                     if path:
                         files = [item for item in files if item != path] + [path]
-                elif name == "Bash" and is_test_command(str(tool_input.get("command") or "")):
-                    pending_tests[str(part.get("id") or "")] = str(tool_input.get("command"))[:200]
+                elif (command := shell_command(name, tool_input)) is not None and is_test_command(command):
+                    pending_tests[str(part.get("id") or "")] = command[:200]
                 elif name == "TodoWrite" and isinstance(tool_input.get("todos"), list):
                     todos = [str(item.get("content") or "")[:200] for item in tool_input["todos"]
                              if isinstance(item, dict) and item.get("status") != "completed" and item.get("content")]

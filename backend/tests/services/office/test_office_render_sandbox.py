@@ -116,10 +116,12 @@ async def test_legacy_formats_and_oversized_documents_are_not_rendered(fake_soff
 
 async def test_a_timed_out_render_leaves_no_process_behind(fake_soffice):
     script, pids = fake_soffice
+    # Under a loaded machine the shell may need over a second to start; the timeout must hit a running render.
+    task = asyncio.create_task(render_sandbox.convert(b"PK", ".docx", binary=str(script), prefix=[], timeout_sec=5))
+    child, launcher = await _wait_for(pids / "child.pid"), await _wait_for(pids / "launcher.pid")
     with pytest.raises(RenderError) as timed_out:
-        await render_sandbox.convert(b"PK", ".docx", binary=str(script), prefix=[], timeout_sec=1)
+        await task
     assert timed_out.value.code == render_sandbox.OFFICE_RENDER_FAILED
-    child, launcher = int((pids / "child.pid").read_text()), int((pids / "launcher.pid").read_text())
     await asyncio.sleep(0.2)
     assert not _alive(child) and not _alive(launcher)
 

@@ -5,6 +5,7 @@ import uuid
 import pytest
 
 from app.models import ClarificationQuestion, Session
+from tests.devices.device_support import user_named
 
 
 @pytest.mark.asyncio
@@ -215,7 +216,7 @@ async def test_cancel_clarification_by_non_requester_returns_403(client, db, aut
         context_json={},
         status="open",
         priority="medium",
-        requested_by="other-user-id",
+        requested_by=(await user_named(db, "clarification-other-requester")).id,
     )
     db.add(q)
     await db.flush()

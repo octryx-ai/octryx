@@ -165,6 +165,9 @@ BUILT_IN_INTERNAL_WRITE_DEFINITION_NAMES = frozenset(
         # Rating an answer like the chat's thumbs: session feedback, platform state.
         "knowledge_feedback",
         "write_workspace_file",
+        # Child sessions of this session on the server runner pool: platform state, each child governed on its own.
+        "start_child_sessions",
+        "cancel_child_sessions",
     }
 )
 

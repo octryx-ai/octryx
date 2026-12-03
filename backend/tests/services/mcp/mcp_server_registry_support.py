@@ -46,6 +46,9 @@ class FakeMcpClientManager:
     def get_server(self, name):
         return next((config for config in reversed(self.registered) if config.name == name), None)
 
+    def list_servers(self):
+        return list(self.registered)
+
     async def connect(self, name):
         self.connect_calls.append(name)
         return self.connection_result

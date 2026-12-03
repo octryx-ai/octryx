@@ -66,8 +66,8 @@ def test_flutter_offers_its_linter_only_no_pattern():
 
 
 @pytest.mark.asyncio
-async def test_the_worker_drafts_a_new_proposal_with_the_newest_run_s_review_model(db, monkeypatch):
-    from app.services.check_proposals import signature_updated, worker
+async def test_the_worker_drafts_a_requested_check_with_the_newest_run_s_review_model(db, monkeypatch):
+    from app.services.check_proposals import signature_updated, store, worker
     from tests.knowledge_evidence_seed_support import seed_workspace
 
     workspace_id = await seed_workspace(db)
@@ -76,6 +76,8 @@ async def test_the_worker_drafts_a_new_proposal_with_the_newest_run_s_review_mod
                                  for item in SIGNATURE["occurrences"]]}
     proposal = await signature_updated(db, signature)
     await db.commit()
+    assert await worker.draft_due(db, signature_of=None) == 0  # a convention is never drafted unasked
+    await store.request_check(db, workspace_id, proposal.id, may_approve=True)
 
     async def model_for(_db, _run, _factory):
         return _Model(GOOD)
@@ -83,7 +85,7 @@ async def test_the_worker_drafts_a_new_proposal_with_the_newest_run_s_review_mod
     async def signature_of(_db, _id):
         return signature
 
-    monkeypatch.setattr(worker, "_model_for", model_for)
+    monkeypatch.setattr(worker, "model_for_run", model_for)
     real_get = db.get
 
     async def get(model, ident):

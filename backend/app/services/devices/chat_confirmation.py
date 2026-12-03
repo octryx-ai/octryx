@@ -13,7 +13,7 @@ from ...models import AuditLog, DeviceJob, DeviceJobApproval, Session
 from ...models.security.oauth_provider import OAuthGrant
 from ..agent_gateway.capability import DELIVER_COMMAND_PREFIXES, FILE_MUTATION_TOOLS
 from ..agent_gateway.command_match import command_segments, segment_matches
-from ..agent_gateway.tool_check import DECISION_DENY, ToolDecision, candidate_paths
+from ..agent_gateway.tool_check import DECISION_DENY, SHELL_TOOL_NAMES, ToolDecision, candidate_paths, shell_command
 from .job_state import ACTIVE_STATUSES, DECISION_ALLOW_JOB_EDITS, MAX_PREVIEW_CHARS, input_digest
 
 SETTING_KEY = "chat_approvals_confirm_changes"
@@ -25,14 +25,14 @@ REASON_DELIVER = "capability_deliver_required"
 CAPABILITY_READ_ONLY_REASON = "capability_read_only"
 AUDIT_REQUESTED = "device.job.change_confirmation_requested"
 AUDIT_CONFIRMED = "device.job.change_confirmed"
-WRITE_TOOLS = FILE_MUTATION_TOOLS | {"Bash"}
+WRITE_TOOLS = FILE_MUTATION_TOOLS | SHELL_TOOL_NAMES
 _ASK_MESSAGE = ("This would change files or state. On your own device, your approval in the Octryx chat "
                 "confirms the change.")
 
 
 def tool_preview(tool: str, tool_input: dict[str, Any]) -> str:
-    if tool == "Bash" and isinstance(tool_input.get("command"), str):
-        text = tool_input["command"]
+    if command := shell_command(tool, tool_input):
+        text = command
     elif isinstance(tool_input.get("file_path"), str):
         text = tool_input["file_path"]
     else:
@@ -120,7 +120,7 @@ async def chat_confirmed_change(db: AsyncSession, *, session: Session, grant_id:
                                               "input_digest": input_digest(tool_preview(tool, tool_input))})
             await db.flush()
             return {"decision": "allow", "state": "allowed", "reason": REASON_ASKED, "rule_id": None, "message": ""}
-    elif _delivers(str(tool_input.get("command") or "")):
+    elif _delivers(shell_command(tool, tool_input) or ""):
         return ToolDecision(DECISION_DENY, "denied", REASON_DELIVER, REASON_DELIVER.replace("_", "-"),
                             "Pushing or opening a pull request needs a confirmed deliver workflow.").to_payload()
     _audit(db, job, AUDIT_REQUESTED, {"tool": tool, "input_digest": input_digest(tool_preview(tool, tool_input))})

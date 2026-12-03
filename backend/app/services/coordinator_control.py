@@ -17,7 +17,7 @@ from .session.turn_stop import stop_session_turn
 
 logger = logging.getLogger(__name__)
 
-_STOP_UNSUPPORTED_DETAIL = "Coordinator stop is only supported for direct parent-session runs in phase 1."
+_STOP_UNSUPPORTED_DETAIL = "Coordinator stop is only supported for direct runs, workflow runs and child sessions."
 
 
 async def apply_coordinator_control(
@@ -42,7 +42,7 @@ async def apply_coordinator_control(
         raise HTTPException(status_code=409, detail="Archived threads must be restored before coordinator control")
 
     if action == "stop":
-        return await _stop_coordinator_contract(db, contract=contract, root_session=root_session)
+        return await _stop_coordinator_contract(db, contract=contract, root_session=root_session, user_id=user_id)
     raise HTTPException(status_code=400, detail="Unsupported coordinator control action")
 
 
@@ -51,13 +51,20 @@ async def _stop_coordinator_contract(
     *,
     contract: CoordinatorStateContract,
     root_session: Session,
+    user_id: str,
 ) -> CoordinatorStateContract:
     if not contract.can_stop:
         raise HTTPException(status_code=409, detail="Coordinator session cannot stop in its current state")
-    if contract.coordinator_mode not in {"direct", "deterministic_workflow"}:
-        raise HTTPException(status_code=409, detail=_STOP_UNSUPPORTED_DETAIL)
+    if contract.coordinator_mode == "child_sessions":
+        from .session.children.cancel import cancel_children
 
-    await stop_session_turn(db, root_session)
+        await cancel_children(db, parent=root_session, user_id=user_id, session_ids=None)
+        if str(root_session.status or "").strip().lower() == "running":
+            await stop_session_turn(db, root_session)  # else the root's own turn could start new children
+    elif contract.coordinator_mode in {"direct", "deterministic_workflow"}:
+        await stop_session_turn(db, root_session)
+    else:
+        raise HTTPException(status_code=409, detail=_STOP_UNSUPPORTED_DETAIL)
 
     refreshed = await load_coordinator_state_contract(db, session_id=root_session.id)
     if refreshed is None:

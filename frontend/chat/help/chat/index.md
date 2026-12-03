@@ -10,6 +10,8 @@ Ask questions; the agent answers from the Workspace's sources and tools and show
 - **Off / Quick / Thorough** sets how long the agent thinks before answering.
 - Open **Sources** under an answer to check it.
 - Approve a tool step when the Workspace policy asks for it.
+- When the agent started child sessions, they show above the messages: each child's state, cost and report, and
+  **Cancel all** while some still run or wait.
 
 ### Next steps
 - [Open connectors](/chat?area=admin&tab=connectors)

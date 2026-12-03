@@ -1,0 +1,91 @@
+{
+ "about": "WP-MAP out-of-sample tasks, chosen and frozen on 2026-11-28 before any map tuning (frozen.json holds their sha256). Each starts at the parent of its real fix commit; `real` are the fix's source files, `primary` the one the pack must name for recall.",
+ "tasks": [
+  {
+   "id": "F4-upload-inactive-user",
+   "base": "ec5e3d251aad302103fb39a0b4aa6d1993720c48^",
+   "fix": "ec5e3d251aad302103fb39a0b4aa6d1993720c48",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/http_multipart_route.py"
+   ],
+   "primary": "backend/app/http_multipart_route.py",
+   "title": "An upload of a deactivated user is written to disk before it is refused",
+   "description": "Multipart form uploads pass a credential check before their body is read, so an anonymous upload never reaches a temporary file. That check only verifies the token's signature: a signed token of a user who was deactivated or deleted, or of a phone whose pairing was revoked, still gets its whole upload spooled to a temporary file before the route refuses the request. Before any of the body is spooled, the upload's credential check should refuse what the login refuses: a token whose user is not active, and a phone token that is no longer allowed on that route."
+  },
+  {
+   "id": "F5-detector-own-placeholder",
+   "base": "e5e1f2bbb09ac1c89b208e5befae31b203bc7178^",
+   "fix": "e5e1f2bbb09ac1c89b208e5befae31b203bc7178",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/content_detection/custom_validation.py",
+    "backend/app/services/content_detection/custom_definitions.py",
+    "backend/app/services/policy_engine/detector_edits.py"
+   ],
+   "primary": "backend/app/services/content_detection/custom_validation.py",
+   "title": "A custom detector whose pattern matches its own mask placeholder breaks masking",
+   "description": "An admin can define custom content detectors with a regular expression and a mask style. When a detector's pattern also matches the placeholder that masking writes in place of a found value, the rescan of the masked copy finds the placeholder again, and every mask repair for that detector fails closed. Saving or submitting such a detector set should be refused with an issue on that detector, under its own issue code, naming the placeholder its pattern matches. Placeholders vary with the value's digits, so the check should try values across all digits."
+  },
+  {
+   "id": "F6-report-redaction",
+   "base": "b838340f12a7d61037c768e6bf7713310616e7cf^",
+   "fix": "b838340f12a7d61037c768e6bf7713310616e7cf",
+   "language": "python",
+   "folder": "clients/octryx-claude",
+   "area": "launcher (clients/octryx-claude)",
+   "real": [
+    "clients/octryx-claude/octryx_claude/output_redact.py"
+   ],
+   "primary": "clients/octryx-claude/octryx_claude/output_redact.py",
+   "title": "Test reports leave the device without the output redaction",
+   "description": "The launcher redacts secrets in the command output of a pipeline run before the job's results go to the platform. The per-test report of a plain unittest run and a JUnit report (its test output and failure messages) are sent without that redaction. Both should pass the same output redaction as the command output itself."
+  },
+  {
+   "id": "F7-object-store-service-name",
+   "base": "ed8065d29292cd64f327d6b99d12b3b9779f9348^",
+   "fix": "ed8065d29292cd64f327d6b99d12b3b9779f9348",
+   "language": "python",
+   "folder": "backend",
+   "area": "backend",
+   "real": [
+    "backend/app/services/knowledge/endpoint_rules.py"
+   ],
+   "primary": "backend/app/services/knowledge/endpoint_rules.py",
+   "title": "The compose stack's own object store is refused as an insecure endpoint",
+   "description": "The compose stack reaches its bundled object store (SeaweedFS) over plain http at http://seaweedfs:8333. The endpoint rules of the Knowledge object store allow plain http only on loopback, so this endpoint is refused as invalid configuration and Knowledge storage fails on compose. Plain http should also be accepted for a single-label service name (a host without dots, which only resolves on the deployment's own network); dotted hosts and IP addresses other than loopback still need https."
+  },
+  {
+   "id": "F8-epic-row-pull-request",
+   "base": "2803349e350201a405e0d794b710286027935987^",
+   "fix": "2803349e350201a405e0d794b710286027935987",
+   "language": "typescript",
+   "folder": "frontend/chat",
+   "area": "web app (frontend/chat)",
+   "real": [
+    "frontend/chat/src/chat/work/WorkEpicsPage.tsx"
+   ],
+   "primary": "frontend/chat/src/chat/work/WorkEpicsPage.tsx",
+   "title": "An Epic row says its pull request's state twice",
+   "description": "In the Work area's Epics view, a story row whose state comes from its pull request shows the pull request link, which already says open or merged, and next to it the row's reason text, which says \"pull request open\" or \"merged\" again. When a row has a pull request and its reason is one of those two, the reason text should be left out; every other reason stays."
+  },
+  {
+   "id": "F9-model-list-not-empty",
+   "base": "426c389c6bdb57ba11f10aa6cabc0d8bfcac1ca1^",
+   "fix": "426c389c6bdb57ba11f10aa6cabc0d8bfcac1ca1",
+   "language": "typescript",
+   "folder": "frontend/chat",
+   "area": "web app (frontend/chat)",
+   "real": [
+    "frontend/chat/src/admin/components/providerTab/modelRoutes/ModelRoutesSection.tsx"
+   ],
+   "primary": "frontend/chat/src/admin/components/providerTab/modelRoutes/ModelRoutesSection.tsx",
+   "title": "Admin › Models says there is no model when the model list could not load",
+   "description": "In Admin › Models, the section with the bundled LiteLLM's models shows an error when its model list cannot be loaded, for example while LiteLLM does not answer, but the table below it still says \"No model yet. Add the first one to use it in chats and runs.\", as if there were none. When the list failed to load, the empty table should say that the models could not be listed instead."
+  }
+ ]
+}

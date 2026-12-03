@@ -1,20 +1,22 @@
-"""PR review bot: ``@octryx ignore`` closes a finding and proposes a team rule; ``@octryx explain`` answers
+"""PR review bot: ``@octryx ignore`` closes a finding and proposes a convention; ``@octryx explain`` answers
 in the thread from its own read-only run."""
 
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import select
 
-from app.models import Project, UserLinkedAccount, WorkflowRun
-from app.services.code_style.store import repository_profile
+from app.models import CheckProposal, Project, UserLinkedAccount, WorkflowRun
+from app.services.check_proposals import store
+from app.services.check_proposals.rules import CheckProposalRefusedError
+from app.services.code_style.resolve import effective, flat
+from app.services.code_style.store import levels
 from app.services.pr_review_bot import comment_poll
 from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.explain import start_explain
 from app.services.pr_review_bot.ignore import without_ignored
-from app.services.pr_review_bot.rule_proposals import proposals
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
 from app.services.workflow_runs.review.runner import run_due_reviews
 from tests.pr_review_bot_flow_support import HEADERS, _origin, _payload, _tools, _workspace
@@ -62,7 +64,7 @@ def _provider(monkeypatch, head: str, comments: list[dict]) -> list:
     return posts
 
 
-async def test_ignore_in_a_findings_thread_closes_it_turns_the_status_and_proposes_a_rule(db, monkeypatch, tmp_path):
+async def test_ignore_in_a_findings_thread_closes_it_turns_the_status_and_proposes_a_convention(db, monkeypatch, tmp_path):
     project_id, record, run, head, owner, _tools_ = await _reviewed(db, monkeypatch, tmp_path)
     facts = run.context["pr_review"]
     assert facts["posted"]["blocking"] == ["F1"] and facts["open_findings"][0]["comment_id"] == "4711"
@@ -77,31 +79,25 @@ async def test_ignore_in_a_findings_thread_closes_it_turns_the_status_and_propos
     assert facts["open_findings"] == [] and facts["ignored"][0]["reason"] == "rounding is set by the bank"
     answer = posts[0]["thread_answers"][0]
     assert (answer["comment_id"], answer["resolve"]) == ("4711", True) and "🙈 Ignored by @octryx-ai" in answer["reply"]
+    assert "Proposed to the Workspace as a convention" in answer["reply"]
     assert posts[1]["commit_status"]["state"] == "success" and posts[1]["commit"] == head  # it was the last blocking
 
+    proposal = (await db.execute(select(CheckProposal).where(CheckProposal.workspace_id == project_id))).scalar_one()
+    assert proposal.draft["kind"] == "convention" and proposal.evidence["sources"] == {"review_ignored": 1}
+    lesson = ('In *.py: Observed: reviewers do not report "Use half-away-from-zero rounding." in totals.py '
+              "(reason: rounding is set by the bank)")
+    assert proposal.draft["summary"] == lesson and proposal.evidence["correctors"] == [owner.id]
+    with pytest.raises(CheckProposalRefusedError) as alone:  # who ignored it never approves the lesson alone
+        await store.approve(db, project_id, proposal.id, user_id=owner.id, may_approve=True)
+    assert alone.value.code == "four_eyes_required"
+    from tests.knowledge_evidence_seed_support import seed_member
+
+    second = await seed_member(db, workspace_id=project_id, role="owner")
+    approved = await store.approve(db, project_id, proposal.id, user_id=second, may_approve=True)
+    assert approved["state"] == "approved"
     project = await db.get(Project, project_id)
-    proposal = proposals(project)[0]
-    assert proposal["rule"] == ("Do not report in totals.py: Use half-away-from-zero rounding. (reason: rounding is "
-                                "set by the bank)")
-    from app.api.routes.workflows import pr_review_bot as routes
-
-    roles = {owner.id: "admin", "dev": "member"}
-
-    async def role(_db, user_id, _project_id):
-        return roles.get(user_id)
-
-    monkeypatch.setattr(routes, "get_project_role_for_user", role)
-    listed = await routes.get_rule_proposals(project_id, current_user=SimpleNamespace(id="dev"), db=db)
-    assert listed["can_edit"] is False and listed["proposals"][0]["id"] == proposal["id"]
-    refused = await routes.decide_rule_proposal(project_id, proposal["id"], "accept", None,
-                                                current_user=SimpleNamespace(id="dev"), db=db)
-    assert refused.status_code == 403
-    accepted = await routes.decide_rule_proposal(project_id, proposal["id"], "accept", {
-        "rule": "Rounding in totals.py follows the bank's rule; do not report it."}, current_user=owner, db=db)
-    assert accepted["proposal"]["state"] == "accepted"
-    assert repository_profile(record)["rules"] == "- Rounding in totals.py follows the bank's rule; do not report it."
-    again = await routes.decide_rule_proposal(project_id, proposal["id"], "reject", None, current_user=owner, db=db)
-    assert json.loads(again.body)["reason"] == "proposal_decided"
+    rules = flat(effective(await levels(db, project=project, record=record), None))["rules"]
+    assert lesson in rules
 
 
 async def test_ignore_outside_a_findings_thread_closes_nothing(db, monkeypatch, tmp_path):

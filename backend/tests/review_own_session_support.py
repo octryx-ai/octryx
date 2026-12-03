@@ -28,7 +28,8 @@ def workspace_runtimes(monkeypatch):
     import app.services.workflow_routing.proposal_model as proposal_model
     import app.services.workflow_runs.review.model as review_model
 
-    state = SimpleNamespace(runtimes=[_runtime("qwen3.5-9b"), _runtime(DEFAULT)], called=[], answer=PASS)
+    state = SimpleNamespace(runtimes=[_runtime("qwen3.5-9b"), _runtime(DEFAULT)], called=[], answer=PASS,
+                            failing=set())
 
     async def runtimes(db, project_id):
         return list(state.runtimes)
@@ -45,6 +46,8 @@ def workspace_runtimes(monkeypatch):
             import json
 
             state.called.append((model, messages))
+            if model in state.failing:
+                raise RuntimeError("synthetic runtime outage")
             return {"content": json.dumps(state.answer), "usage": {"prompt_tokens": 120, "completion_tokens": 30}}
 
     monkeypatch.setattr(proposal_model, "_workspace_runtimes", runtimes)

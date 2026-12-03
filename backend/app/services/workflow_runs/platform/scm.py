@@ -214,6 +214,10 @@ async def open_pr(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) ->
     earlier = await earlier_pull_request(db, run, ref)
     if earlier is not None:
         return earlier
+    from ..pr_size import refusal as too_large
+
+    if refused := await too_large(run):
+        return refused
     chosen = await reviewers_for(db, run, ref)
     item = await db.get(WorkItem, run.work_item_id) if run.work_item_id else None
     title = f"{work_key(run, item)}: {item.title if item is not None else run.title}".strip(": ")

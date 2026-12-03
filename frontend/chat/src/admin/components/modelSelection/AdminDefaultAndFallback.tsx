@@ -6,6 +6,7 @@ import "../modelCatalog/modelCatalog.css";
 import { PlatformEngineCard } from "../../../chat/engines/EngineCards";
 import { LocalModelsCard } from "../localModels/LocalModelsCard";
 import { ExplainTurn } from "./ExplainTurn";
+import { SeatGenerationCard } from "./SeatGenerationCard";
 import { loadSelection, saveOrder, saveTasks } from "./modelSelectionApi";
 import {
   FALLBACK_CHOICES,
@@ -62,6 +63,7 @@ export function AdminDefaultAndFallback() {
       {!page && !loadError && usesPage ? <LoadingState label="the platform order" /> : null}
       {page && tab === "order" ? <PlatformOrder key={JSON.stringify(page.order.map((m) => m.key))} page={page} onSaved={setPage} /> : null}
       {page && tab === "tasks" ? <TaskModels page={page} onSaved={setPage} /> : null}
+      {tab === "tasks" ? <SeatGenerationCard /> : null}
       {tab === "engine" ? <PlatformEngineCard /> : null}
       {tab === "local" ? <LocalModelsCard /> : null}
       {tab === "explain" ? <ExplainTurn /> : null}

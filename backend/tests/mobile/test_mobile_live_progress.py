@@ -98,3 +98,12 @@ def test_events_are_normalized_to_a_closed_shape():
     assert normalize_event({"kind": "nope"}) is None
     assert normalize_event({"kind": "compact", "at": "2026-11-09T08:00:00Z"}) == {
         "kind": "compact", "at": "2026-11-09T08:00:00Z"}
+
+
+def test_a_secret_cut_by_the_length_limit_is_still_hidden():
+    key = "-----BEGIN RSA PRIVATE KEY-----\n" + "MIIEowIBAAKCAQEA" * 60 + "\n-----END RSA PRIVATE KEY-----"
+    text = normalize_event({"kind": "text", "text": "the key: " + key})["text"]
+    assert "MIIEowIBAAKCAQEA" not in text and text.startswith("the key: [redacted]")
+    token = "ghp_" + "a1B2" * 9
+    tail = normalize_event({"kind": "text", "text": "x" * 590 + " " + token})["text"]
+    assert "a1B2" not in tail

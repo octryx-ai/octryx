@@ -20,7 +20,7 @@ NAMESPACE_RE = r"^(|[a-z][a-z0-9_]{0,31}\.)$"
 MAX_NODE_ID = 128
 PORT_NAME_RE = r"^[a-z][a-z0-9_]{0,31}$"
 # What the composite owns; a fragment carries none of them.
-DEFINITION_LEVEL_KEYS = frozenset({"plan_node", "failure_policy", "budget", "size_classes"})
+DEFINITION_LEVEL_KEYS = frozenset({"plan_node", "failure_policy", "budget", "size_classes", "pr_size_limit_lines"})
 _CHECKSUM_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _TARGET_KEYS = ("target_node_id", "target", "to_node_id", "to")
 _SOURCE_KEYS = ("source_node_id", "source", "from_node_id", "from")

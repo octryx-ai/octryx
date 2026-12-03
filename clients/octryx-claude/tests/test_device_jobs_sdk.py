@@ -20,7 +20,7 @@ async def test_sdk_options_pin_the_launcher_session_and_map_decisions():
                                profile="governed")
     verdicts = iter([("allow", ""), ("allow_job_edits", ""), ("deny", "Denied by the owner in the chat.")])
 
-    async def decide(tool, tool_input):
+    async def decide(tool, tool_input, tool_use_id):
         return next(verdicts)
 
     options = SdkDriver(sdk)._options(prepared, cwd="/home/sample/src", resume=None, decide=decide)
@@ -46,7 +46,7 @@ async def test_an_open_sandbox_network_reaches_other_hosts_without_asking_but_ne
     sdk = _fake_sdk()
     asked = []
 
-    async def decide(tool, tool_input):
+    async def decide(tool, tool_input, tool_use_id):
         asked.append(tool_input["host"])
         return "deny", "no"
 

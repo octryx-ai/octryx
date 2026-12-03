@@ -17,7 +17,7 @@ from octryx_claude import codex_driver, engine_state, plain_driver, runner
 from octryx_claude.device_session import PreparedSession
 from octryx_claude.state import LocalState
 from tests.codex_appserver_fake import calls, fake_appserver
-from tests.codex_driver_support import _stop_replay
+from tests.codex_driver_support import stop_replay
 from tests.device_jobs_support import FakeDriver, _manager, _offer, _settle
 
 ROLLOUT = "2026/11/26/rollout-2026-11-26T10-00-00-th-42.jsonl"
@@ -195,7 +195,7 @@ async def test_without_the_platforms_files_the_turn_starts_fresh(tmp_path, platf
 
 @pytest.mark.asyncio
 async def test_codex_resumes_its_thread_on_another_runner_from_the_platform(tmp_path, platform, monkeypatch):
-    monkeypatch.setattr(plain_driver, "judged_stop", _stop_replay((None, True)))
+    monkeypatch.setattr(plain_driver, "judged_stop", stop_replay((None, True)))
     monkeypatch.setattr(codex_driver, "MCP_READY_POLL_SECONDS", 0.01)
     answer = [{"notify": "item/completed", "params": {"item": {"id": "m1", "type": "agentMessage", "text": "Done."}}}]
     codex = fake_appserver(tmp_path / "bin", thread="th-42", turns=[answer, answer])

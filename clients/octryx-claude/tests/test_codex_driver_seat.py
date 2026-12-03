@@ -5,7 +5,7 @@ import tomllib
 
 from octryx_claude import codex_config, codex_driver
 from tests.codex_appserver_fake import fake_appserver
-from tests.codex_driver_support import _prepared, _stop_replay
+from tests.codex_driver_support import codex_prepared, stop_replay
 
 
 def test_a_seat_session_uses_the_persons_login_through_the_platforms_seat_route(tmp_path):
@@ -14,7 +14,7 @@ def test_a_seat_session_uses_the_persons_login_through_the_platforms_seat_route(
     state = tmp_path / "state"
     seat_home = codex_seat.ensure_seat_home(state)
     (seat_home / "auth.json").write_text("{\"tokens\": \"person's own login\"}")
-    prepared = _prepared(tmp_path, OCTRYX_CLAUDE_HOME=str(state))
+    prepared = codex_prepared(tmp_path, OCTRYX_CLAUDE_HOME=str(state))
     prepared.extra.update(codex_seat=True, seat_credential="seat-cred-123", state_root=str(state))
     prepared.model = ""
     home = codex_driver.prepare_home(prepared, sandboxed=False)
@@ -79,7 +79,7 @@ def test_the_device_reports_the_codex_seat_login_from_the_exit_code_only_and_cac
 def test_a_codex_seat_at_its_usage_limit_reports_the_fixed_code_not_the_text(tmp_path, monkeypatch):
     from octryx_claude import plain_driver
 
-    monkeypatch.setattr(plain_driver, "judged_stop", _stop_replay((None, True)))
+    monkeypatch.setattr(plain_driver, "judged_stop", stop_replay((None, True)))
     limited = fake_appserver(tmp_path / "bin", turns=[[
         {"notify": "item/completed", "params": {"item": {"id": "a", "type": "agentMessage",
                                                          "text": "I hit a rate limit earlier."}}},
@@ -89,13 +89,13 @@ def test_a_codex_seat_at_its_usage_limit_reports_the_fixed_code_not_the_text(tmp
         return None
 
     result = asyncio.run(codex_driver.CodexDriver(str(limited)).run_turn(
-        _prepared(tmp_path), cwd=str(tmp_path), prompt="x", resume=None, emit=emit))
+        codex_prepared(tmp_path), cwd=str(tmp_path), prompt="x", resume=None, emit=emit))
     assert (result["status"], result["error"]) == ("error", "usage_limit")
 
 
 def test_no_turn_searches_at_the_provider_not_even_a_research_phase_on_the_seat(tmp_path):
     def config(sub: str, **extra) -> dict:
-        prepared = _prepared(tmp_path / sub)
+        prepared = codex_prepared(tmp_path / sub)
         prepared.extra.update(extra)
         home = codex_driver.prepare_home(prepared, sandboxed=False)
         return tomllib.loads((home / "config.toml").read_text())

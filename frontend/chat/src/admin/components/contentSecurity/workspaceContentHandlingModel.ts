@@ -1,3 +1,6 @@
+import { NER_REFUSAL_TEXT, nerChoiceProblem, readNer } from "./nerLanguagesModel";
+import type { NerSetting } from "./nerLanguagesModel";
+
 export type PointCondition = { where: string; label: string; action: string; reason: string };
 export type PointAction = {
   surface: string; label: string; configuredAction: string; action: string; reason: string | null;
@@ -17,7 +20,7 @@ export type ContentHandling = {
   workspaceId: string; canEdit: boolean; actions: string[];
   governanceAlias: string | null;
   governanceAliases: GovernedAlias[];
-  kinds: HandlingKind[]; fixed: FixedPoint[];
+  kinds: HandlingKind[]; fixed: FixedPoint[]; ner: NerSetting;
 };
 export type HandlingChoice = string;
 
@@ -95,6 +98,7 @@ export function readContentHandling(payload: unknown): ContentHandling | null {
       .map((item) => ({ alias: text(item.alias), label: text(item.label) || text(item.alias) })).filter((item) => item.alias),
     kinds: payload.kinds.map(readHandlingKind).filter((kind): kind is HandlingKind => kind !== null),
     fixed: list(payload.fixed).filter(isRecord).map(readFixedPoint).filter((point) => point.surface && point.rules.length),
+    ner: readNer(payload.ner),
   };
 }
 
@@ -115,10 +119,11 @@ export const choiceUnchanged = (choice: HandlingChoice, kind: HandlingKind) => c
 export const NO_ALIASES_TEXT = "A governed alias must exist before content can be rerouted; ask a platform admin to set one up.";
 export const ALIAS_REQUIRED_TEXT = "Rerouting sends the content to the Workspace's governance alias: set it above first.";
 
-export function choiceProblem(choice: HandlingChoice, data: Pick<ContentHandling, "actions" | "governanceAlias">): string | null {
+export function choiceProblem(choice: HandlingChoice, data: Pick<ContentHandling, "actions" | "governanceAlias">,
+  kind = "", ner: NerSetting = { installed: [], languages: [] }): string | null {
   if (choice !== DEFAULT_CHOICE && !data.actions.includes(choice)) return "Choose an action.";
   if (reroutes(choice) && !data.governanceAlias) return ALIAS_REQUIRED_TEXT;
-  return null;
+  return nerChoiceProblem(kind, choice, ner);
 }
 
 export const choiceBody = (choice: HandlingChoice) => ({ action: choice });
@@ -197,6 +202,7 @@ const REFUSAL_TEXT: Record<string, string> = {
   content_handling_action_invalid: "This action cannot be chosen for this content kind.",
   content_handling_alias_required: ALIAS_REQUIRED_TEXT,
   content_handling_alias_unknown: "The chosen alias is not a governed alias (any more); choose another one.",
+  ...NER_REFUSAL_TEXT,
 };
 export const ALIAS_IN_USE_TEXT = "Kinds still reroute to the governance alias; set them to another action before clearing it.";
 export const CONFLICT_TEXT = "Someone else changed this setting at the same time, so yours was not saved. Reload the page and apply your change again.";
@@ -209,6 +215,7 @@ export function contentHandlingSaveErrorText(error: unknown): string {
   if (record.status === 422 && typeof record.code === "string" && REFUSAL_TEXT[record.code]) return REFUSAL_TEXT[record.code];
   if (record.status === 409 && record.code === "content_handling_conflict") return CONFLICT_TEXT;
   if (record.status === 409 && record.code === "content_handling_alias_in_use") return ALIAS_IN_USE_TEXT;
+  if (record.status === 409 && typeof record.code === "string" && NER_REFUSAL_TEXT[record.code]) return NER_REFUSAL_TEXT[record.code];
   if (record.status === 403) return "Only Workspace admins and owners can change this.";
   if (record.status === 404) return NOT_FOUND_TEXT;
   const message = typeof record.message === "string" && record.message ? record.message : "the request failed";

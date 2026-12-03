@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from ..content_detection.vocabulary import NER_DETECTOR_IDS
 from .handling import (
     ACTION_DENY,
     ACTION_MASK,
@@ -15,6 +16,7 @@ from .handling import (
     ACTION_REVIEW,
     ACTIONS,
     COMMAND_KINDS,
+    GATEWAY_KINDS,
     KIND_IDS,
     MASKING,
     POINT_CODEX_SEAT,
@@ -123,7 +125,6 @@ class EnforcementPoint:
     fixed: tuple[FixedOutcome, ...] = ()
 
 
-
 #: ``content_security.enforcement_call``: a ``refuse`` kind refuses the call in the newest turn and the offered tool
 #: definitions; in earlier turns the client re-sends it is masked instead (it never leaves, the conversation goes on).
 OLDER_HISTORY_MASKED = PointCondition(
@@ -138,16 +139,19 @@ POINTS: tuple[EnforcementPoint, ...] = (
                      fixed=_MODEL_CALL_FIXED),
     EnforcementPoint(POINT_MODEL_OUTPUT, "Model replies (answer and reasoning)", SURFACE_PLATFORM, REROUTE_AS_MASK,
                      fixed=_MODEL_OUTPUT_FIXED),
+    # The named-entity kinds are read where a tool result reaches a model call, not in the tool loop itself.
     EnforcementPoint(POINT_TOOL_RESULTS, "Tool results (refused here; the rest where they reach a model)",
-                     SURFACE_PLATFORM, REROUTE_APPLIED, deferred=MASKING | REROUTING, fixed=_TOOL_RESULTS_FIXED),
+                     SURFACE_PLATFORM, REROUTE_APPLIED, KIND_IDS - NER_DETECTOR_IDS, deferred=MASKING | REROUTING,
+                     fixed=_TOOL_RESULTS_FIXED),
     # ``content_security.enforcement_inbound``: a Claude subscription seat reroutes to the company route.
     EnforcementPoint(POINT_GATEWAY_MESSAGES, "External coding agents on the Anthropic route (the whole request)",
-                     SURFACE_GATEWAY, REROUTE_APPLIED, conditions=(OLDER_HISTORY_MASKED,), fixed=_GATEWAY_FIXED),
+                     SURFACE_GATEWAY, REROUTE_APPLIED, GATEWAY_KINDS, conditions=(OLDER_HISTORY_MASKED,),
+                     fixed=_GATEWAY_FIXED),
     EnforcementPoint(POINT_GATEWAY_RESPONSES, "Codex on the Responses route (the whole request)", SURFACE_GATEWAY,
-                     REROUTE_APPLIED, conditions=(OLDER_HISTORY_MASKED,), fixed=_GATEWAY_FIXED),
+                     REROUTE_APPLIED, GATEWAY_KINDS, conditions=(OLDER_HISTORY_MASKED,), fixed=_GATEWAY_FIXED),
     # The ChatGPT backend serves only the person's own login: there is no governed alias to send it to.
     EnforcementPoint(POINT_CODEX_SEAT, "Codex on a ChatGPT seat", SURFACE_GATEWAY, REROUTE_UNAVAILABLE,
-                     conditions=(OLDER_HISTORY_MASKED,), fixed=_GATEWAY_FIXED),
+                     GATEWAY_KINDS, conditions=(OLDER_HISTORY_MASKED,), fixed=_GATEWAY_FIXED),
     # ``security_analyzer.content_command``: a command cannot be masked or rerouted.
     EnforcementPoint(POINT_COMMANDS, "Commands (Command safety)", SURFACE_COMMANDS, REROUTE_UNAVAILABLE,
                      COMMAND_KINDS, fixed=_COMMANDS_FIXED, applied_as={

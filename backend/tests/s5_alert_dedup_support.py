@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from app.models import TaskRun, WorkflowRun
+from app.models import Session, TaskRun, WorkflowRun
 from app.models.integration.webhook import Webhook
 from app.models.runtime.workflow_run import WorkflowRunSession
 from app.services.inbound_alerts import trigger
@@ -49,7 +49,11 @@ async def deliver(db, webhook_id: str, payload: dict, scheduler=None, *, is_test
 async def bind_workflow_run(db, task_run_id: str, owner_id: str, *, status: str = "waiting",
                             minutes_ago: int | None = None) -> WorkflowRun:
     run = await db.get(TaskRun, task_run_id)
-    run.session_id = run.session_id or str(uuid.uuid4())
+    if not run.session_id:
+        session = Session(id=str(uuid.uuid4()), user_id=owner_id, agent_type="diagnosis")
+        db.add(session)
+        await db.flush()
+        run.session_id = session.id
     workflow = WorkflowRun(workflow_kind="phased", workflow_key="incident-analysis", title="Incident",
                            requested_by=owner_id, status=status,
                            completed_at=utc_now() - timedelta(minutes=minutes_ago) if minutes_ago else None)

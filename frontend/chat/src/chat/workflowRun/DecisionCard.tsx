@@ -198,7 +198,7 @@ function AgentNote({ note }: { note: string }) {
     <details className="decision-card__note">
       <summary>The agent's full note</summary>
       <Suspense fallback={<p className="workflow-run-banner__text">{note}</p>}>
-        <MarkdownRenderer content={note} theme={pageTheme()} />
+        <MarkdownRenderer content={note} theme={pageTheme()} images="same-origin" />
       </Suspense>
     </details>
   );

@@ -16,7 +16,9 @@ async def _human(db: AsyncSession, user_id: str | None) -> Any:
     if not user_id:
         return None
     user = await db.get(User, user_id)
-    return user if user is not None and getattr(user, "account_type", HUMAN) == HUMAN else None
+    if user is None or getattr(user, "account_type", HUMAN) != HUMAN or not getattr(user, "is_active", True):
+        return None
+    return user
 
 
 def display_name(user: Any) -> str:
@@ -50,6 +52,16 @@ async def _workspace_admin(db: AsyncSession, project_id: str | None) -> str | No
     return admins[0] if admins else None
 
 
+async def _own_workspace_admin(db: AsyncSession, project_id: str | None) -> str | None:
+    from ..models import User, UserProject
+    from .admin.governance.admin_access_service import PROJECT_ADMIN_ROLES
+
+    # Only the Workspace's own owners and admins: a platform admin may not even see a private Workspace.
+    return (await db.execute(select(UserProject.user_id).join(User, User.id == UserProject.user_id).where(
+        UserProject.project_id == project_id, UserProject.role.in_(sorted(PROJECT_ADMIN_ROLES)), User.is_active)
+        .order_by(UserProject.user_id).limit(1))).scalar_one_or_none() if project_id else None
+
+
 async def _review_bot_responsible(db: AsyncSession, run: Any) -> Any:
     from .pr_review_bot.starter import CONTEXT_KEY
 
@@ -62,7 +74,7 @@ async def _review_bot_responsible(db: AsyncSession, run: Any) -> Any:
     return None
 
 
-async def run_responsible(db: AsyncSession, run: Any) -> Any:
+async def run_responsible(db: AsyncSession, run: Any, *, own_admins_only: bool = False) -> Any:
     from ..models import User
     from .pr_review_bot.bot_user import ACCOUNT_TYPE_REVIEW_BOT
 
@@ -73,14 +85,16 @@ async def run_responsible(db: AsyncSession, run: Any) -> Any:
         user = await _human(db, candidate)
         if user is not None:
             return user
-    return await _human(db, await _workspace_admin(db, run.project_id))
+    fallback = _own_workspace_admin if own_admins_only else _workspace_admin
+    return await _human(db, await fallback(db, run.project_id))
 
 
 async def responsible_name(db: AsyncSession, *, run: Any = None, user_id: str | None = None,
-                           session_id: str | None = None) -> str | None:
+                           session_id: str | None = None, own_admins_only: bool = False) -> str | None:
     from .workflow_runs.records import active_run_for_session
 
     run = run if run is not None else await active_run_for_session(db, session_id)
-    user = await run_responsible(db, run) if run is not None else await _human(db, user_id)
+    user = await run_responsible(db, run, own_admins_only=own_admins_only) if run is not None else await _human(
+        db, user_id)
     name = display_name(user) if user is not None else ""
     return name or None

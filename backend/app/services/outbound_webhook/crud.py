@@ -8,7 +8,7 @@ import uuid
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import OutboundWebhook, OutboundWebhookDelivery, Project, User
@@ -168,6 +168,8 @@ async def update_outbound_webhook(
 
 async def delete_outbound_webhook(db: AsyncSession, *, webhook_id: str, viewer_id: str) -> dict[str, Any]:
     row = await _load(db, webhook_id, viewer_id)
+    # Its delivery history goes with it: a delivery row holds a key to the webhook.
+    await db.execute(delete(OutboundWebhookDelivery).where(OutboundWebhookDelivery.webhook_id == row.id))
     await db.delete(row)
     await db.commit()
     return {"status": "deleted", "id": webhook_id}

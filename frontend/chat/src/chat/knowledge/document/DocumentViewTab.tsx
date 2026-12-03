@@ -64,7 +64,7 @@ export function DocumentViewTab({ workspaceId, sourceId, revision }: {
     const plain = <pre className="document-view__text">{view.text}</pre>;
     return <div className="document-view">{heading}
       <div className="document-view__markdown" data-testid="document-view-markdown">
-        <Suspense fallback={plain}><MarkdownRenderer content={view.text} theme={pageTheme()} /></Suspense>
+        <Suspense fallback={plain}><MarkdownRenderer content={view.text} theme={pageTheme()} images="same-origin" /></Suspense>
       </div></div>;
   }
   if (view.text) return <div className="document-view">{heading}

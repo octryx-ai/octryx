@@ -10,6 +10,7 @@ from ....models import ToolCall, WorkflowRun
 from ...agent_gateway.capability import FILE_MUTATION_TOOLS, PLATFORM_MCP_TOOL_PREFIX
 from ...agent_gateway.command_match import command_segments, segment_matches
 from ...agent_gateway.read_evidence import native_read_use, native_web_use
+from ...agent_gateway.tool_check import runs_shell, shell_command
 from ...model_gateway.inbound.seat_transcript import HOSTED_SEARCH_TOOL
 from ...observability.knowledge_metrics import knowledge_hits, web_result_ok
 from ...workflow_checks.library import ToolUse, TurnEvidence
@@ -87,9 +88,9 @@ def phase_evidence(rows: Sequence[ToolCall], *, since: datetime | None,
                 uses.append(ToolUse(KNOWLEDGE_HIT, True, row.result))
         elif name in FILE_MUTATION_TOOLS:
             uses.append(ToolUse("edit_workspace_file", _green(row) or row.status == "success"))
-        elif name == "Bash" and system and declared_command(str(_parameters(row).get("command") or ""), system):
+        elif runs_shell(name) and system and declared_command(shell_command(name, _parameters(row)) or "", system):
             uses.append(ToolUse("run_system_tests", _green(row), row.result))
-        elif name == "Bash":
+        elif runs_shell(name):
             _bash_evidence(row, result, test_prefixes, checks, uses=uses, runs=runs, outcomes=outcomes)
     state = chat_verification_state(uses, test_prefixes)
     return TurnEvidence(tools=uses, verification_state=None if state == "not_applicable" else state, test_runs=runs,

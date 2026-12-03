@@ -8,6 +8,9 @@ import {
   shippedDefaultText, surfaceDefaultLines,
 } from "./workspaceContentHandlingModel";
 import type { ContentHandling, HandlingChoice, HandlingKind } from "./workspaceContentHandlingModel";
+import { NerLanguages } from "./NerLanguages";
+import { offeredKind } from "./nerLanguagesModel";
+import type { NerSetting } from "./nerLanguagesModel";
 
 const path = (workspaceId: string) => `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/content-handling`;
 type Message = { ok: boolean; text: string } | null;
@@ -81,7 +84,7 @@ function KindEditor({ workspaceId, kind, data, onSaved }: {
   const [choice, setChoice] = useState<HandlingChoice>(() => initialChoice(kind));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<Message>(null);
-  const problem = choiceProblem(choice, data);
+  const problem = choiceProblem(choice, data, kind.kind, data.ner);
   const preview = choiceUnchanged(choice, kind) ? [] : choicePreviewLines(choice, kind);
 
   const save = async () => {
@@ -162,6 +165,7 @@ export function WorkspaceContentHandling({ workspaceId }: { workspaceId: string 
   const replaceKind = (saved: HandlingKind) =>
     setData((before) => before && { ...before, kinds: before.kinds.map((kind) => (kind.kind === saved.kind ? saved : kind)) });
   const replaceAlias = (alias: string | null) => setData((before) => before && { ...before, governanceAlias: alias });
+  const replaceNer = (ner: NerSetting) => setData((before) => before && { ...before, ner });
 
   return (
     <section className="admin-panel__card workspace-classification" aria-label="Sensitive content handling" data-testid="content-handling">
@@ -174,13 +178,16 @@ export function WorkspaceContentHandling({ workspaceId }: { workspaceId: string 
               {ACTION_EXPLANATIONS.map((line) => <li key={line.action}>{line.text}</li>)}
             </ul>
             <GovernanceAlias workspaceId={workspaceId} data={data} onSaved={replaceAlias} />
+            {data.ner.installed.length ? (
+              <NerLanguages path={path(workspaceId)} ner={data.ner} kinds={data.kinds} canEdit={data.canEdit} onSaved={replaceNer} />
+            ) : null}
             <div className="work-table-wrap">
               <table className="work-table" data-testid="content-handling-kinds">
                 <thead>
                   <tr><th>Content kind</th><th>In effect</th><th>Shipped default</th>{data.canEdit ? <th>Change</th> : null}</tr>
                 </thead>
                 <tbody>
-                  {data.kinds.map((kind) => (
+                  {data.kinds.filter((kind) => offeredKind(kind, data.ner)).map((kind) => (
                     <tr key={kind.kind} data-testid={`content-handling-kind-${kind.kind}`}>
                       <td>{kind.label}</td>
                       <td>

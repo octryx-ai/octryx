@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from ....models import DeviceJob, Session
-from .seat import ANSWER_KEY, GATEWAY_REVIEW_JOB_KEY, PURPOSE_KEY, REQUEST_KEY, REVIEW_PURPOSE, is_review_thread
+from ...devices.seat_call import is_seat_call_thread
+from .seat import ANSWER_KEY, GATEWAY_REVIEW_JOB_KEY, PURPOSE_KEY, REQUEST_KEY
 
 
 async def mark_review_session(db: AsyncSession, gateway_session: Session, job_id: str, user_id: str) -> bool:
@@ -17,10 +18,11 @@ async def mark_review_session(db: AsyncSession, gateway_session: Session, job_id
     job = await db.get(DeviceJob, job_id)
     if job is None or job.owner_user_id != user_id:
         return False
-    if not is_review_thread(await db.get(Session, job.session_id)):
+    thread = await db.get(Session, job.session_id)
+    if not is_seat_call_thread(thread):
         return False
     gateway_session.metadata_ = {**dict(gateway_session.metadata_ or {}), GATEWAY_REVIEW_JOB_KEY: job.id,
-                                 PURPOSE_KEY: REVIEW_PURPOSE}
+                                 PURPOSE_KEY: dict(thread.metadata_ or {})[PURPOSE_KEY]}
     flag_modified(gateway_session, "metadata_")
     return True
 
@@ -35,7 +37,7 @@ async def _review_job(db: AsyncSession, gateway_session: Session, user_id: str) 
     if job is None or job.owner_user_id != user_id:
         return None
     thread = await db.get(Session, job.session_id)
-    return (job, thread) if is_review_thread(thread) else None
+    return (job, thread) if is_seat_call_thread(thread) else None
 
 
 async def review_request_for(db: AsyncSession, gateway_session: Session, user_id: str) -> dict[str, Any] | None:

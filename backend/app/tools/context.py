@@ -50,3 +50,4 @@ class ToolContext:
     # ``None`` means nothing narrows (switch off, platform admin, no chat).
     work_role_grant: Any | None = None
     mcp_caller: Any | None = None
+    turn_permission_mode: str = ""

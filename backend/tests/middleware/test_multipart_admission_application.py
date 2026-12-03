@@ -15,7 +15,6 @@ from tests.support.multipart_admission_support import (
     CHUNK,
     LIMIT,
     MULTIPART_CONTENT_TYPE,
-    OVERRIDDEN_USER_CREDENTIAL,
     OVERSIZE_CHUNKS,
     WORKSPACE_PATH,
     _part_header,
@@ -82,7 +81,7 @@ async def test_an_unauthenticated_oversized_upload_reaches_neither_parser_nor_ro
 
 
 @pytest.mark.asyncio
-async def test_a_streamed_upload_without_content_length_is_refused(client, low_ceiling):
+async def test_a_streamed_upload_without_content_length_is_refused(client, low_ceiling, auth_headers):
     async def _chunks():
         yield _part_header()
         for _ in range(OVERSIZE_CHUNKS):
@@ -91,7 +90,7 @@ async def test_a_streamed_upload_without_content_length_is_refused(client, low_c
     response = await client.post(
         WORKSPACE_PATH,
         content=_chunks(),
-        headers={"content-type": MULTIPART_CONTENT_TYPE, **OVERRIDDEN_USER_CREDENTIAL},
+        headers={"content-type": MULTIPART_CONTENT_TYPE, **auth_headers},
     )
 
     assert response.status_code == TOO_LARGE_STATUS
@@ -100,7 +99,7 @@ async def test_a_streamed_upload_without_content_length_is_refused(client, low_c
 
 @pytest.mark.asyncio
 async def test_a_streaming_overrun_closes_the_spool_file_the_parser_created(
-    client, low_ceiling, created_spool_files
+    client, low_ceiling, created_spool_files, auth_headers
 ):
     async def _chunks():
         yield _part_header()
@@ -110,7 +109,7 @@ async def test_a_streaming_overrun_closes_the_spool_file_the_parser_created(
     response = await client.post(
         WORKSPACE_PATH,
         content=_chunks(),
-        headers={"content-type": MULTIPART_CONTENT_TYPE, **OVERRIDDEN_USER_CREDENTIAL},
+        headers={"content-type": MULTIPART_CONTENT_TYPE, **auth_headers},
     )
 
     assert response.status_code == TOO_LARGE_STATUS

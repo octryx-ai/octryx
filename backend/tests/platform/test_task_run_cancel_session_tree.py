@@ -9,6 +9,7 @@ from app import runtime_lifecycle
 from app.models import Session, TaskRun
 from app.services.admin.task._admin_task_management import cancel_task_run
 from tests.action_agent_binding_support import _task
+from tests.devices.device_support import user_named
 from tests.scheduler.test_action_runtime_admission import _project
 
 
@@ -22,7 +23,7 @@ async def test_cancelling_a_run_cancels_its_session_tree_and_keeps_archived_sess
     task = await _task(db, project, binding="task_definition")
     root = _session(task.owner_id)
     child = _session(task.owner_id, parent_id=root.id)
-    grandchild = _session(str(uuid.uuid4()), parent_id=child.id)
+    grandchild = _session((await user_named(db, "session-tree-other-owner")).id, parent_id=child.id)
     archived = _session(task.owner_id, parent_id=root.id, status="archived")
     unrelated = _session(task.owner_id)
     db.add_all([root, child, grandchild, archived, unrelated])

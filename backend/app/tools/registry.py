@@ -168,11 +168,14 @@ def unfenced_arguments(params: Any) -> Any:
 
 
 async def execute_tool(tool_name: str, params: dict, context: ToolContext) -> dict:
+    from ..services.flows.trigger_outbox import tool_call_cause
+
     params = await marked_arguments(tool_name, unfenced_arguments(params), context)
     blocked = await _run_governed_tool_checks(tool_name, params, context)
     if blocked is not None:
         return blocked
-    result = await _dispatch_registered_tool(tool_name, params, context)
+    async with tool_call_cause(context):
+        result = await _dispatch_registered_tool(tool_name, params, context)
     return await content_checked(tool_name, _without_echoed_secrets(result, params), context)
 
 
@@ -205,8 +208,11 @@ def get_all_tools_with_plugins(agent_type: str = "diagnosis") -> list[dict]:
 
 async def execute_tool_with_plugins(tool_name: str, params: dict, context: ToolContext) -> dict:
     """Execute a tool (MCP tools first, then plugins, then built-in tools); its result passes the content check."""
+    from ..services.flows.trigger_outbox import tool_call_cause
+
     params = await marked_arguments(tool_name, unfenced_arguments(params), context)
-    result = await _execute_tool_with_plugins(tool_name, params, context)
+    async with tool_call_cause(context):  # what the tool changes carries the run its session belongs to
+        result = await _execute_tool_with_plugins(tool_name, params, context)
     return await content_checked(tool_name, _without_echoed_secrets(result, params), context)
 
 

@@ -14,7 +14,7 @@ from .continuation_marker import BUSY_SINCE_KEY, FRESH_KEY, PROVENANCE, STATE_RE
 from .continuation_prompts import _epic_prompt, _prompt, plain_story_prompt
 from .phase_sessions import RESUME_EPIC, _resumable_session
 from .turn_failures import ATTEMPT_RETRY
-from .turn_offered import _offered_after_commit
+from .turn_offered import offered_after_commit
 
 
 async def _start_continuation_turn(db: AsyncSession, run: WorkflowRun, marker: dict[str, Any], node: PhasedNode,
@@ -90,5 +90,5 @@ async def _turn_started(db: AsyncSession, run: WorkflowRun, marker: dict[str, An
     _set_marker(run, {**marker, "state": STATE_STARTED, "job_id": started.job_id, "started_at": utc_now().isoformat(),
                       "phase": node.kind == NODE_PHASE, "turn_id": job.turn_id if job is not None else None})
     record_event(db, run, "device_continuation_started", node_id=node.id, detail={"job_id": started.job_id})
-    await _offered_after_commit(db, started.job_id)
+    await offered_after_commit(db, started.job_id)
     return started.job_id

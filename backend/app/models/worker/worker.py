@@ -72,18 +72,6 @@ class AgentWorker(WorkspaceBound, Base):
     escalations = relationship("WorkerEscalation", back_populates="worker", cascade="all, delete-orphan")
     reports = relationship("WorkerReport", back_populates="worker", cascade="all, delete-orphan")
     learnings = relationship("WorkerLearning", back_populates="worker", cascade="all, delete-orphan")
-    outgoing_delegations = relationship(
-        "WorkerDelegation",
-        back_populates="from_worker",
-        cascade="all, delete-orphan",
-        foreign_keys="WorkerDelegation.from_worker_id",
-    )
-    incoming_delegations = relationship(
-        "WorkerDelegation",
-        back_populates="to_worker",
-        cascade="all, delete-orphan",
-        foreign_keys="WorkerDelegation.to_worker_id",
-    )
 
 
 class WorkerOnboarding(WorkspaceBound, Base):
@@ -267,44 +255,6 @@ class WorkerDailyAgenda(WorkspaceBound, Base):
     status = Column(String(20), nullable=False, default="pending")
 
     worker = relationship("AgentWorker", back_populates="daily_agendas")
-
-
-class WorkerDelegation(WorkspaceBound, Base):
-    __tablename__ = "worker_delegations"
-    __table_args__ = (
-        Index("ix_worker_delegations_from_created", "from_worker_id", "created_at"),
-        Index("ix_worker_delegations_to_status", "to_worker_id", "status"),
-        Index("ix_worker_delegations_project_status", "project_id", "status"),
-    )
-
-    id = Column(String(36), primary_key=True, default=uuid_pk)
-    project_id = Column(String(36), ForeignKey("projects.id"), nullable=False, index=True)
-    from_worker_id = Column(String(36), ForeignKey("agent_workers.id"), nullable=False, index=True)
-    to_worker_id = Column(String(36), ForeignKey("agent_workers.id"), nullable=False, index=True)
-    source_session_id = Column(String(36), ForeignKey("sessions.id"), nullable=True, index=True)
-    delegated_session_id = Column(String(36), ForeignKey("sessions.id"), nullable=True, index=True)
-    task_run_id = Column(String(36), ForeignKey("task_runs.id"), nullable=True, index=True)
-    required_domain = Column(String(50), nullable=True, index=True)
-    priority = Column(Integer, nullable=False, default=5)
-    requested_action = Column(String(50), nullable=False, default="diagnose")
-    context_summary = Column(Text, nullable=True)
-    context_payload = Column(JSON, default=dict)
-    auto_selected = Column(Boolean, nullable=False, default=False)
-    status = Column(String(20), nullable=False, default="pending", index=True)
-    response_note = Column(Text, nullable=True)
-    completion_summary = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=utc_now, index=True)
-    responded_at = Column(DateTime, nullable=True)
-    completed_at = Column(DateTime, nullable=True)
-
-    project = relationship("Project")
-    from_worker = relationship("AgentWorker", foreign_keys=[from_worker_id], back_populates="outgoing_delegations")
-    to_worker = relationship("AgentWorker", foreign_keys=[to_worker_id], back_populates="incoming_delegations")
-    source_session = relationship("Session", foreign_keys=[source_session_id])
-    delegated_session = relationship("Session", foreign_keys=[delegated_session_id])
-    task_run = relationship("TaskRun")
-
-
 class WorkerEscalationRule(WorkspaceBound, Base):
     __workspace_column__ = None
     __workspace_owners__ = {"worker_id": "agent_workers"}

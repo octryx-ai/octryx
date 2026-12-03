@@ -145,11 +145,14 @@ async def initial_limits(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph,
     budget_ceiling = {key: value * BUDGET_CEILING_FACTOR for key, value in workflow_budget.items()}
     item_budget = {**await inherited_budget(db, item), **budget_values(item_limits.get("budget"))}
     overrides = {key: min(value, budget_ceiling.get(key, value)) for key, value in item_budget.items()}
+    from .pr_size import LIMIT_KEY, limit_for_start
+
     run.limits = {
         "loop_ceiling": ceiling,
         "work_item_loop_limit": override,
         "budget": {**workflow_budget, **overrides},
         "budget_ceiling": budget_ceiling,
+        LIMIT_KEY: await limit_for_start(db, run, graph.pr_size_limit_lines),
     }
 
 

@@ -5,9 +5,17 @@ from __future__ import annotations
 
 import os
 import posixpath
+import re
 from typing import Any
 
+from .codex_shell_patch import leads_with_apply_patch, runs_apply_patch, split_shell_patch
+from .shell_tools import shell_command
+
 ENGINE_ENV = "OCTRYX_ENGINE"
+# Set by the hook wrapper for a plan turn; Codex itself reports no permission mode.
+TURN_MODE_ENV = "OCTRYX_TURN_MODE"
+PLAN_MODE = "plan"
+RESTRICTED_MODE = "restricted"  # held read-only or to paths by the platform, without plan mode
 CODEX = "codex"
 APPLY_PATCH = "apply_patch"
 # Codex names an MCP server's tools ``mcp__<server>__<tool>`` and allows no "-" in the server name it shows the
@@ -25,10 +33,14 @@ def in_codex(environ: Any = None) -> bool:
     return str((os.environ if environ is None else environ).get(ENGINE_ENV) or "") == CODEX
 
 
+# Codex reads a header with whitespace around it too, so the headers are matched on the stripped line.
+_HEADER = re.compile(r"^\*\*\* [A-Za-z][A-Za-z ]*:")  # the shape of a file header (a Markdown rule is not one)
+
+
 def patch_paths(patch: str) -> list[tuple[str, str]]:
     seen: set[str] = set()
     found: list[tuple[str, str]] = []
-    for line in str(patch or "").splitlines():
+    for line in (raw.strip() for raw in str(patch or "").splitlines()):
         for marker, tool in _MARKERS:
             if line.startswith(marker):
                 path = line[len(marker):].strip()
@@ -46,17 +58,6 @@ def platform_tool_name(name: str) -> str:
     return f"mcp__{PLATFORM_MCP_SERVER}__{name[len(prefix):]}" if name.startswith(prefix) else name
 
 
-# Codex patches in the shell for a model it offers no ``apply_patch`` tool.
-def shell_patch(command: str) -> str:
-    text = str(command or "")
-    start = text.find("*** Begin Patch")
-    end = text.find("*** End Patch")
-    head = text[:start] if start >= 0 else ""
-    if start < 0 or end < start or "apply_patch" not in head.split("<<")[0]:
-        return ""
-    return text[start:end + len("*** End Patch")]
-
-
 PATCH_FORMAT = ("Write files with apply_patch in the shell, exactly this form (one call per change, paths relative "
                 "to the repository):\napply_patch <<'PATCH'\n*** Begin Patch\n*** Add File: docs/NEW.md\n+first line\n"
                 "+second line\n*** Update File: src/app.py\n@@\n-old line\n+new line\n*** End Patch\nPATCH\n"
@@ -64,28 +65,41 @@ PATCH_FORMAT = ("Write files with apply_patch in the shell, exactly this form (o
                 "Delete File).")
 
 
-def _first_word(command: str) -> str:
-    import shlex  # noqa: PLC0415
+def _unread(patch: str) -> bool:
+    # A header the hooks cannot name could carry a file past every path rule: such a patch is not read at all.
+    lines = [raw.strip() for raw in patch.splitlines()]
+    odd = [line for line in lines if _HEADER.match(line) and not any(line.startswith(marker) for marker, _ in _MARKERS)]
+    # A ".." after a symlink leaves the folder the text check sees: such a path is not read either.
+    paths = patch_paths(patch)
+    return bool(odd) or not paths or any(".." in path.replace("\\", "/").split("/") for _tool, path in paths)
 
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
-    if len(words) >= 3 and posixpath.basename(words[0]) in {"sh", "bash", "zsh", "dash"} and words[1].startswith("-") \
-            and "c" in words[1]:
-        script = words[2].strip().split(None, 1)
-        return script[0] if script else ""
-    return words[0] if words else ""
+
+def _parent(folder: str) -> bool:
+    return ".." in folder.replace("\\", "/").split("/")
 
 
 def unreadable_patch(hook_input: dict[str, Any]) -> bool:
     given = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
     if hook_input.get("tool_name") == APPLY_PATCH:
-        return not patch_paths(str(given.get("command") or ""))
-    if hook_input.get("tool_name") == "Bash":
-        command = str(given.get("command") or "")
-        return _first_word(command) == APPLY_PATCH and not patch_paths(shell_patch(command))
-    return False
+        return _unread(str(given.get("command") or ""))
+    command = shell_command(hook_input.get("tool_name"), given)
+    if command is None or not in_codex():  # Claude Code has no apply_patch: its shell calls are plain shell
+        return False
+    found = split_shell_patch(command)
+    if found is None:  # starts as apply_patch but is not the form Codex applies: how to write one
+        return leads_with_apply_patch(command)
+    # The folder it runs in follows symlinks before "..", the text check does not: such a patch is not read.
+    return _unread(found.patch) or _parent(str(hook_input.get("cwd") or ""))
+
+
+def unsplittable_patch(hook_input: dict[str, Any]) -> bool:
+    command = shell_command(hook_input.get("tool_name"), hook_input.get("tool_input")) or ""
+    return runs_apply_patch(command) and split_shell_patch(command) is None
+
+
+def restricted(environ: Any = None) -> bool:
+    environ = os.environ if environ is None else environ
+    return in_codex(environ) and environ.get(TURN_MODE_ENV) in (PLAN_MODE, RESTRICTED_MODE)
 
 
 # Decided as a Read: a denial after every screenshot would cost a model round each time.
@@ -100,16 +114,16 @@ def _as_read(hook_input: dict[str, Any]) -> dict[str, Any]:
 def split_apply_patch(hook_input: dict[str, Any]) -> list[dict[str, Any]]:
     if hook_input.get("tool_name") == VIEW_IMAGE:
         return [_as_read(hook_input)]
-    if hook_input.get("tool_name") == "Bash":
-        given = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-        patch = shell_patch(str(given.get("command") or ""))
-        if patch:  # the file change of a shell ``apply_patch``: decided per file like the tool
-            hook_input = {**hook_input, "tool_name": APPLY_PATCH, "tool_input": {"command": patch}}
+    cwd = str(hook_input.get("cwd") or "")
+    given = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
+    found = split_shell_patch(shell_command(hook_input.get("tool_name"), given) or "") if in_codex() else None
+    if found is not None:  # Codex applies it itself: decided per file where it writes
+        cwd = posixpath.join(cwd or "/", found.folder)
+        hook_input = {**hook_input, "tool_name": APPLY_PATCH, "tool_input": {"command": found.patch}}
     if hook_input.get("tool_name") != APPLY_PATCH:
         name = str(hook_input.get("tool_name") or "")
         return [{**hook_input, "tool_name": platform_tool_name(name)} if name else hook_input]
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-    cwd = str(hook_input.get("cwd") or "")
     parts = []
     for tool, path in patch_paths(str(tool_input.get("command") or "")):
         absolute = path if posixpath.isabs(path) else posixpath.normpath(posixpath.join(cwd or "/", path))
@@ -130,6 +144,14 @@ def without_ask(output: dict[str, Any] | None) -> dict[str, Any] | None:
     reason = str(specific.get("permissionDecisionReason") or "").strip()
     return {**output, "hookSpecificOutput": {**specific, "permissionDecision": "deny",
                                              "permissionDecisionReason": f"{ASK_DENIED} {reason}".strip()[:600]}}
+
+
+def with_turn_mode(hook_input: dict[str, Any], environ: Any = None) -> dict[str, Any]:
+    # Only ever tightens: a plan turn makes the platform treat every call as read-only.
+    environ = os.environ if environ is None else environ
+    if in_codex(environ) and environ.get(TURN_MODE_ENV) == PLAN_MODE:
+        return {**hook_input, "permission_mode": PLAN_MODE}
+    return hook_input
 
 
 def guarded(environ: Any = None) -> bool:
@@ -153,12 +175,14 @@ def decided(output: dict[str, Any] | None) -> dict[str, Any]:
 
 __all__ = [
     "PATCH_FORMAT",
-    "shell_patch",
     "unreadable_patch",
     "APPLY_PATCH",
     "CODEX",
     "CODEX_MCP_SERVER",
     "ENGINE_ENV",
+    "PLAN_MODE",
+    "RESTRICTED_MODE",
+    "TURN_MODE_ENV",
     "ALLOW",
     "decided",
     "guarded",
@@ -166,6 +190,9 @@ __all__ = [
     "is_deny",
     "patch_paths",
     "platform_tool_name",
+    "restricted",
     "split_apply_patch",
+    "unsplittable_patch",
+    "with_turn_mode",
     "without_ask",
 ]

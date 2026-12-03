@@ -36,6 +36,8 @@ CLASS_WORKSPACE_DIRTY = "workspace_dirty"
 CLASS_NEEDS_FIX = "needs_fix"
 # A write-back definition of another Workspace than the Work item's: a configuration error, never retried.
 CLASS_SCOPE_MISMATCH = "scope_mismatch"
+# The change is over the pull request size limit (``pr_size``): a person splits it or a Workspace admin opens it.
+CLASS_TOO_LARGE = "too_large"
 # "environment": the platform's own disk or runtime (``connectors.git_errors`` disk), never the service's.
 _STATUS_CLASSES = {"timeout": CLASS_TRANSIENT, "denied": CLASS_PERMISSION, "refused": CLASS_PERMISSION,
                    "environment": CLASS_ENVIRONMENT_NOT_READY}
@@ -130,7 +132,6 @@ async def dispatch_tool(
     db: AsyncSession, run: WorkflowRun, tool: str, arguments: dict[str, Any], *, capability_class: str,
     workspace_root: str | None = None, typed_action: bool = True,
 ) -> ToolOutcome:
-    from ....tools.registry import execute_tool_with_plugins
     from ..handoff.lifecycle import guard_receiver
 
     await guard_receiver(db, run)
@@ -140,6 +141,12 @@ async def dispatch_tool(
         if refused:
             return ToolOutcome(FAILED, {}, refused, failure_class=CLASS_NOT_CONFIGURED)
     context = await tool_context(db, run, capability_class, workspace_root=workspace_root, typed_action=typed_action)
+    return await _executed(tool, arguments, context)
+
+
+async def _executed(tool: str, arguments: dict[str, Any], context: ToolContext) -> ToolOutcome:
+    from ....tools.registry import execute_tool_with_plugins
+
     try:
         from ...content_security.knowledge_fence import unfenced_result
 
@@ -150,5 +157,21 @@ async def dispatch_tool(
                            failure_class=class_of_exception(error))
 
 
+async def dispatch_as(db: AsyncSession, *, user_id: str, project_id: str, tool: str, arguments: dict[str, Any],
+                      capability_class: str) -> ToolOutcome:
+    # A read made as a person outside any run (a flow's change watch): no session, no working copy, no handoff.
+    from ...tool_approval.rules import tool_approval_requirement
+
+    config = await get_project_config(project_id, db)
+    if tool_approval_requirement(tool, config).required:  # nobody answers a card that every poll would raise again
+        return ToolOutcome(APPROVAL_PENDING, {}, "The tool needs an approval for every call.")
+    capability = declared_run_capability(capability_class, source=SOURCE_FLOW_DEFINITION)
+    context = ToolContext(user_id=user_id, project_ids=[project_id], roles=[], session_id=None,
+                          project_config=config, db=db,
+                          run_capability=capability.tool_context_state(), workspace_root=None,
+                          workflow_platform_action=True)
+    return await _executed(tool, arguments, context)
+
+
 __all__ = ["APPROVAL_PENDING", "FAILED", "SUCCEEDED", "ToolOutcome", "class_of_exception", "class_of_status_code",
-           "dispatch_tool", "read_outcome", "run_root", "tool_context"]
+           "dispatch_as", "dispatch_tool", "read_outcome", "run_root", "tool_context"]

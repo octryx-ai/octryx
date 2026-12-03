@@ -19,7 +19,7 @@ class ShellRead(TypedDict):
 
 
 class ShellReadTarget(ShellRead):
-    tool: Literal["Bash"]
+    tool: Literal["Bash", "Monitor"]
 
 
 class NativeReadTarget(TypedDict):

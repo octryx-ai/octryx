@@ -54,6 +54,11 @@ from app.tools.secure_work_impl._work_lifecycle_tools import (
     WorkItemTakeoverStatusTool,
     WorkItemTransitionTool,
 )
+from app.tools.session_children_tool import (
+    CancelChildSessionsTool,
+    ChildSessionsStatusTool,
+    StartChildSessionsTool,
+)
 from app.tools.session_platform_tools import SESSION_PLATFORM_TOOLS
 from app.tools.session_tools import PlanExitTool, TodoReadTool, TodoWriteTool
 from app.tools.specification_outputs import (
@@ -149,6 +154,9 @@ TOOL_CLASSES_WORKFLOW = [
     WorkItemTakeoverStatusTool,
     # The session's workflow-run, approval, task and Knowledge tools (also on the session MCP endpoint)
     *SESSION_PLATFORM_TOOLS,
+    StartChildSessionsTool,
+    ChildSessionsStatusTool,
+    CancelChildSessionsTool,
     # Proactive Teams
     AskReporterViaTeams,
 ]

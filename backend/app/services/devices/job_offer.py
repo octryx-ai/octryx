@@ -13,7 +13,7 @@ def offer_body(job: DeviceJob, *, limits: dict[str, Any], workflow_run_id: str |
                web: bool = False, browser_external: bool = False, builtin_tools: list[str] | None = None,
                system_prompt: str = "", compact_window: int | None = None, story_prompt: str = "",
                plain_prompt: str = "", context_window: int = 0, context_pack: dict[str, Any] | None = None,
-               session_state: dict[str, Any] | None = None) -> dict[str, Any]:
+               session_state: dict[str, Any] | None = None, restricted: bool = False) -> dict[str, Any]:
     return {
         **({"slot_exempt": True} if slot_exempt else {}),
         "workflow_run_id": workflow_run_id,
@@ -29,6 +29,7 @@ def offer_body(job: DeviceJob, *, limits: dict[str, Any], workflow_run_id: str |
         # plugins (a plain Gemma turn can otherwise carry 123 tools / 149k characters and the upstream refuses).
         "lean": str(job.profile or "") == "governed",
         **({"engine": engine} if engine else {}),
+        **({"restricted": True} if restricted else {}),
         **({"subagents": True} if subagents else {}),
         **({"builtin_tools": list(builtin_tools)} if builtin_tools else {}),
         **({"system_prompt": system_prompt} if system_prompt else {}),

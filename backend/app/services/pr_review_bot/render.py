@@ -5,13 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...tools.connectors.review_status_names import REVIEW_CONTEXT
 from .diff_lines import ADDED, CONTEXT, FileChange, line_kind, old_line_of, range_in_diff
 from .render_summary import acceptance, cell, footer, incremental_lines, walkthrough, where
 from .suggestion_names import problem
 from .suggestion_range import cover
 
 MARKER = "<!-- octryx-review-summary -->"
-STATUS_CONTEXT = "octryx/review"
+STATUS_CONTEXT = REVIEW_CONTEXT
 SEVERITY_LABELS = {"high": "🔴 High", "medium": "🟠 Medium", "low": "🔵 Low"}
 _ORDER = {"high": 0, "medium": 1, "low": 2}
 BLOCKING = frozenset({"high", "medium"})

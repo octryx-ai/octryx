@@ -1,0 +1,567 @@
+{
+ "corpus": "backend/tests/fixtures/knowledge_chunking",
+ "sources": {
+  "en-security-policy": {
+   "file": "en-security-policy.pdf",
+   "title": "IT Security Policy",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-travel-expenses": {
+   "file": "en-travel-expenses.docx",
+   "title": "Travel Expense Guideline",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-gateway-datasheet": {
+   "file": "en-gateway-datasheet.pdf",
+   "title": "NG-400 Gateway Datasheet",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-onboarding": {
+   "file": "en-onboarding.docx",
+   "title": "Onboarding Handbook",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-business-review": {
+   "file": "en-business-review.pptx",
+   "title": "Quarterly Business Review Q3",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-postmortem": {
+   "file": "en-postmortem.pdf",
+   "title": "Postmortem: Payment Service Outage",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-retention": {
+   "file": "en-retention.docx",
+   "title": "Data Retention Policy",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-release-notes": {
+   "file": "en-release-notes.pdf",
+   "title": "Example Console 5.2 Release Notes",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-support-playbook": {
+   "file": "en-support-playbook.pptx",
+   "title": "Customer Support Playbook",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "en-facilities": {
+   "file": "en-facilities.pdf",
+   "title": "Office Facilities Guide",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-security-policy": {
+   "file": "de-security-policy.pdf",
+   "title": "Informatik-Sicherheitsrichtlinie",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-travel-expenses": {
+   "file": "de-travel-expenses.docx",
+   "title": "Spesenreglement Geschäftsreisen",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-gateway-datasheet": {
+   "file": "de-gateway-datasheet.pdf",
+   "title": "Datenblatt Gateway NG-400",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-onboarding": {
+   "file": "de-onboarding.docx",
+   "title": "Handbuch für neue Mitarbeitende",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-business-review": {
+   "file": "de-business-review.pptx",
+   "title": "Quartalsbericht Q3",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-postmortem": {
+   "file": "de-postmortem.pdf",
+   "title": "Nachbetrachtung: Ausfall des Zahlungsdienstes",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-retention": {
+   "file": "de-retention.docx",
+   "title": "Richtlinie zur Aufbewahrung von Daten",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-release-notes": {
+   "file": "de-release-notes.pdf",
+   "title": "Versionshinweise Example Console 5.2",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-support-playbook": {
+   "file": "de-support-playbook.pptx",
+   "title": "Leitfaden Kundensupport",
+   "url": "",
+   "products": "example",
+   "version": null
+  },
+  "de-facilities": {
+   "file": "de-facilities.pdf",
+   "title": "Leitfaden Büroinfrastruktur",
+   "url": "",
+   "products": "example",
+   "version": null
+  }
+ },
+ "queries": [
+  {
+   "id": "c01",
+   "lang": "en",
+   "question": "How long must a password be according to the IT security policy?",
+   "source": "en-security-policy",
+   "passage": "minimum length of 16 characters"
+  },
+  {
+   "id": "c02",
+   "lang": "en",
+   "question": "Within how many hours must a security incident be reported?",
+   "source": "en-security-policy",
+   "passage": "within 8 hours"
+  },
+  {
+   "id": "c03",
+   "lang": "en",
+   "question": "How long are backups of central systems kept?",
+   "source": "en-security-policy",
+   "passage": "kept for 35 days"
+  },
+  {
+   "id": "c04",
+   "lang": "en",
+   "question": "What is the daily allowance for a business trip to Geneva?",
+   "source": "en-travel-expenses",
+   "passage": "CHF 78.50"
+  },
+  {
+   "id": "c05",
+   "lang": "en",
+   "question": "How much is reimbursed per kilometre for a private car?",
+   "source": "en-travel-expenses",
+   "passage": "CHF 0.65 per kilometre"
+  },
+  {
+   "id": "c06",
+   "lang": "en",
+   "question": "Up to what amount is a hotel night reimbursed?",
+   "source": "en-travel-expenses",
+   "passage": "up to CHF 240"
+  },
+  {
+   "id": "c07",
+   "lang": "en",
+   "question": "What firewall throughput does the NG-400 gateway reach?",
+   "source": "en-gateway-datasheet",
+   "passage": "8 Gbit/s"
+  },
+  {
+   "id": "c08",
+   "lang": "en",
+   "question": "How much power does the NG-400 gateway use?",
+   "source": "en-gateway-datasheet",
+   "passage": "65 W typical"
+  },
+  {
+   "id": "c09",
+   "lang": "en",
+   "question": "When are firmware updates installed on the NG-400?",
+   "source": "en-gateway-datasheet",
+   "passage": "maintenance window on Saturday 23:00"
+  },
+  {
+   "id": "c10",
+   "lang": "en",
+   "question": "Where do new employees pick up their laptop on the first day?",
+   "source": "en-onboarding",
+   "passage": "laptop in room A3.22"
+  },
+  {
+   "id": "c11",
+   "lang": "en",
+   "question": "How long is the probation period?",
+   "source": "en-onboarding",
+   "passage": "lasts 6 months"
+  },
+  {
+   "id": "c12",
+   "lang": "en",
+   "question": "When is the badge office open?",
+   "source": "en-onboarding",
+   "passage": "from 09:00 to 11:00"
+  },
+  {
+   "id": "c13",
+   "lang": "en",
+   "question": "By how much did revenue grow in Q3?",
+   "source": "en-business-review",
+   "passage": "Revenue grew by 6.2 %"
+  },
+  {
+   "id": "c14",
+   "lang": "en",
+   "question": "What was customer churn in the third quarter?",
+   "source": "en-business-review",
+   "passage": "churn was 3.0 %"
+  },
+  {
+   "id": "c15",
+   "lang": "en",
+   "question": "What was the headcount at the end of Q3?",
+   "source": "en-business-review",
+   "passage": "312 employees"
+  },
+  {
+   "id": "c16",
+   "lang": "en",
+   "question": "How long did card payments fail during the payment service outage?",
+   "source": "en-postmortem",
+   "passage": "for 63 minutes"
+  },
+  {
+   "id": "c17",
+   "lang": "en",
+   "question": "What caused the payment service outage?",
+   "source": "en-postmortem",
+   "passage": "caused by an expired TLS certificate on the database proxy"
+  },
+  {
+   "id": "c18",
+   "lang": "en",
+   "question": "Who owns the follow-up actions of the payment outage?",
+   "source": "en-postmortem",
+   "passage": "Network team owns the follow-up"
+  },
+  {
+   "id": "c19",
+   "lang": "en",
+   "question": "How long are invoices kept under the data retention policy?",
+   "source": "en-retention",
+   "passage": "10 years"
+  },
+  {
+   "id": "c20",
+   "lang": "en",
+   "question": "How long are applications of rejected candidates kept?",
+   "source": "en-retention",
+   "passage": "12 months"
+  },
+  {
+   "id": "c21",
+   "lang": "en",
+   "question": "How long are server access logs retained?",
+   "source": "en-retention",
+   "passage": "90 days"
+  },
+  {
+   "id": "c22",
+   "lang": "en",
+   "question": "Which REST API was removed in Console 5.2?",
+   "source": "en-release-notes",
+   "passage": "REST API v1 has been removed"
+  },
+  {
+   "id": "c23",
+   "lang": "en",
+   "question": "After how many minutes do idle sessions end in Console 5.2?",
+   "source": "en-release-notes",
+   "passage": "after 30 minutes"
+  },
+  {
+   "id": "c24",
+   "lang": "en",
+   "question": "In which browser does the date picker open behind the dialog?",
+   "source": "en-release-notes",
+   "passage": "In Edge 120 the date picker"
+  },
+  {
+   "id": "c25",
+   "lang": "en",
+   "question": "What is the first response time for a P1 ticket?",
+   "source": "en-support-playbook",
+   "passage": "30 minutes"
+  },
+  {
+   "id": "c26",
+   "lang": "en",
+   "question": "What is the first response time for a P2 ticket?",
+   "source": "en-support-playbook",
+   "passage": "4 hours"
+  },
+  {
+   "id": "c27",
+   "lang": "en",
+   "question": "To whom is a P1 without progress escalated?",
+   "source": "en-support-playbook",
+   "passage": "escalated to the head of support"
+  },
+  {
+   "id": "c28",
+   "lang": "en",
+   "question": "When is the office building open on working days?",
+   "source": "en-facilities",
+   "passage": "from 07:00 to 21:00"
+  },
+  {
+   "id": "c29",
+   "lang": "en",
+   "question": "For how long can a meeting room be booked in a row?",
+   "source": "en-facilities",
+   "passage": "at most 2 hours"
+  },
+  {
+   "id": "c30",
+   "lang": "en",
+   "question": "How much does a parking space in the garage cost?",
+   "source": "en-facilities",
+   "passage": "CHF 8 per day"
+  },
+  {
+   "id": "c31",
+   "lang": "de",
+   "question": "Wie lang muss ein Passwort gemäss der Informatik-Sicherheitsrichtlinie sein?",
+   "source": "de-security-policy",
+   "passage": "mindestens 12 Zeichen"
+  },
+  {
+   "id": "c32",
+   "lang": "de",
+   "question": "Innert wie vielen Stunden muss ein Sicherheitsvorfall gemeldet werden?",
+   "source": "de-security-policy",
+   "passage": "innert 8 Stunden dem Security Desk"
+  },
+  {
+   "id": "c33",
+   "lang": "de",
+   "question": "Wie lange werden Sicherungen der zentralen Systeme aufbewahrt?",
+   "source": "de-security-policy",
+   "passage": "35 Tage aufbewahrt"
+  },
+  {
+   "id": "c34",
+   "lang": "de",
+   "question": "Wie hoch ist die Tagespauschale für eine Reise nach Genf?",
+   "source": "de-travel-expenses",
+   "passage": "CHF 82.00"
+  },
+  {
+   "id": "c35",
+   "lang": "de",
+   "question": "Wie viel wird pro Kilometer mit dem Privatfahrzeug vergütet?",
+   "source": "de-travel-expenses",
+   "passage": "CHF 0.65 pro Kilometer"
+  },
+  {
+   "id": "c36",
+   "lang": "de",
+   "question": "Bis zu welchem Betrag wird eine Hotelnacht vergütet?",
+   "source": "de-travel-expenses",
+   "passage": "bis CHF 240"
+  },
+  {
+   "id": "c37",
+   "lang": "de",
+   "question": "Welchen Firewall-Durchsatz erreicht das Gateway NG-400?",
+   "source": "de-gateway-datasheet",
+   "passage": "8 Gbit/s"
+  },
+  {
+   "id": "c38",
+   "lang": "de",
+   "question": "Wie viel Leistung nimmt das Gateway NG-400 auf?",
+   "source": "de-gateway-datasheet",
+   "passage": "55 W typisch"
+  },
+  {
+   "id": "c39",
+   "lang": "de",
+   "question": "Wann werden Firmware-Updates auf dem NG-400 installiert?",
+   "source": "de-gateway-datasheet",
+   "passage": "Wartungsfenster am Sunday 02:00"
+  },
+  {
+   "id": "c40",
+   "lang": "de",
+   "question": "Wo holen neue Mitarbeitende am ersten Tag ihren Laptop ab?",
+   "source": "de-onboarding",
+   "passage": "Laptop im Raum B2.14"
+  },
+  {
+   "id": "c41",
+   "lang": "de",
+   "question": "Wie lange dauert die Probezeit?",
+   "source": "de-onboarding",
+   "passage": "dauert 4 Monate"
+  },
+  {
+   "id": "c42",
+   "lang": "de",
+   "question": "Wann ist das Badge-Büro geöffnet?",
+   "source": "de-onboarding",
+   "passage": "von 08:00 to 10:00 geöffnet"
+  },
+  {
+   "id": "c43",
+   "lang": "de",
+   "question": "Um wie viel wuchs der Umsatz im dritten Quartal?",
+   "source": "de-business-review",
+   "passage": "Umsatz wuchs um 7.8 %"
+  },
+  {
+   "id": "c44",
+   "lang": "de",
+   "question": "Wie hoch war die Kundenabwanderung im dritten Quartal?",
+   "source": "de-business-review",
+   "passage": "Kundenabwanderung betrug 3.0 %"
+  },
+  {
+   "id": "c45",
+   "lang": "de",
+   "question": "Wie hoch war der Personalbestand am Ende von Q3?",
+   "source": "de-business-review",
+   "passage": "312 Mitarbeitende"
+  },
+  {
+   "id": "c46",
+   "lang": "de",
+   "question": "Wie lange schlugen Kartenzahlungen beim Ausfall des Zahlungsdienstes fehl?",
+   "source": "de-postmortem",
+   "passage": "während 88 Minuten fehl"
+  },
+  {
+   "id": "c47",
+   "lang": "de",
+   "question": "Was verursachte den Ausfall des Zahlungsdienstes?",
+   "source": "de-postmortem",
+   "passage": "durch eine Konfigurationsänderung, die eine Firewall-Regel entfernte verursacht"
+  },
+  {
+   "id": "c48",
+   "lang": "de",
+   "question": "Wer verantwortet die Nacharbeit zum Ausfall des Zahlungsdienstes?",
+   "source": "de-postmortem",
+   "passage": "Operations team verantwortet die Nacharbeit"
+  },
+  {
+   "id": "c49",
+   "lang": "de",
+   "question": "Wie lange werden Rechnungen gemäss Aufbewahrungsrichtlinie aufbewahrt?",
+   "source": "de-retention",
+   "passage": "10 Jahre"
+  },
+  {
+   "id": "c50",
+   "lang": "de",
+   "question": "Wie lange werden Bewerbungen abgelehnter Personen aufbewahrt?",
+   "source": "de-retention",
+   "passage": "12 Monate"
+  },
+  {
+   "id": "c51",
+   "lang": "de",
+   "question": "Wie lange werden Zugriffsprotokolle der Server aufbewahrt?",
+   "source": "de-retention",
+   "passage": "180 Tage"
+  },
+  {
+   "id": "c52",
+   "lang": "de",
+   "question": "Welche REST-API wurde in Console 5.2 entfernt?",
+   "source": "de-release-notes",
+   "passage": "REST-API v2 wurde entfernt"
+  },
+  {
+   "id": "c53",
+   "lang": "de",
+   "question": "Nach wie vielen Minuten enden inaktive Sitzungen in Console 5.2?",
+   "source": "de-release-notes",
+   "passage": "nach 30 Minuten"
+  },
+  {
+   "id": "c54",
+   "lang": "de",
+   "question": "In welchem Browser öffnet sich die Datumsauswahl hinter dem Dialog?",
+   "source": "de-release-notes",
+   "passage": "In Edge 120 kann sich die Datumsauswahl"
+  },
+  {
+   "id": "c55",
+   "lang": "de",
+   "question": "Wie schnell muss ein P1-Ticket eine erste Antwort erhalten?",
+   "source": "de-support-playbook",
+   "passage": "30 Minuten"
+  },
+  {
+   "id": "c56",
+   "lang": "de",
+   "question": "Wie schnell muss ein P2-Ticket eine erste Antwort erhalten?",
+   "source": "de-support-playbook",
+   "passage": "4 Stunden"
+  },
+  {
+   "id": "c57",
+   "lang": "de",
+   "question": "An wen wird ein P1 ohne Fortschritt eskaliert?",
+   "source": "de-support-playbook",
+   "passage": "an die diensthabende Führungsperson eskaliert"
+  },
+  {
+   "id": "c58",
+   "lang": "de",
+   "question": "Wann ist das Bürogebäude an Arbeitstagen geöffnet?",
+   "source": "de-facilities",
+   "passage": "von 07:00 to 21:00 geöffnet"
+  },
+  {
+   "id": "c59",
+   "lang": "de",
+   "question": "Wie lange kann ein Sitzungszimmer am Stück gebucht werden?",
+   "source": "de-facilities",
+   "passage": "höchstens 3 Stunden"
+  },
+  {
+   "id": "c60",
+   "lang": "de",
+   "question": "Was kostet ein Parkplatz in der Garage?",
+   "source": "de-facilities",
+   "passage": "CHF 10 pro Tag"
+  }
+ ]
+}

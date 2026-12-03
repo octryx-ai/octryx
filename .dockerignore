@@ -18,6 +18,9 @@
 !plugins/
 !plugins/**
 
+# Tests, fixtures and eval data stay in the repository; the runtime image ships the product only.
+backend/tests/
+
 backend/.venv/
 backend/.octryx/
 backend/.pytest_cache/

@@ -1,4 +1,5 @@
 import { ComposerNotices } from "./ComposerNotices";
+import { ModelGatewayNotice } from "./modelGateway/ModelGatewayNotice";
 import {
   buildGroupedAgentOptions,
   getResumeComposerCopy,
@@ -66,6 +67,7 @@ export function ComposerShell(props: ComposerShellProps) {
   return (
     <footer className="composer-shell">
       <div className="composer-shell__stack">
+        <ModelGatewayNotice />
         <ComposerNotices
           editingMessage={props.editingMessage}
           onCancelEditMessage={props.onCancelEditMessage}

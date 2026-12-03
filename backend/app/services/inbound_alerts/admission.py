@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.integration.webhook import Webhook, WebhookEvent
@@ -25,6 +25,7 @@ OUTCOME_SKIPPED_RATE_LIMIT = "skipped_rate_limit"
 OUTCOME_NEEDS_SETUP = "needs_setup"
 OUTCOME_COMPLETED = "completed"
 OUTCOME_FAILED = "failed"
+COUNTED_OUTCOMES = (OUTCOME_STARTED, OUTCOME_COMPLETED, OUTCOME_FAILED)
 
 ALERT_FILTERS = ("critical_warning", "all_firing", "all")
 DEFAULT_RATE_LIMIT_PER_HOUR = 20
@@ -76,7 +77,10 @@ def action_setup_gap(webhook: Webhook, task: Any | None) -> str | None:
     if task.task_type not in AGENT_TURN_TASK_TYPES:
         return SETUP_ACTION_NOT_AGENT_TURN
     config = task.config if isinstance(task.config, dict) else {}
-    if not str(config.get("capability_class") or "").strip():
+    from ..flows.dispatch_guard import is_flow
+
+    # A flow's Action runs its own workflow (no capability class): it starts through the trigger dispatcher.
+    if not is_flow(task) and not str(config.get("capability_class") or "").strip():
         return SETUP_ACTION_NO_WORKFLOW
     if not str(config.get("prompt") or "").strip() and not str(config.get("agent_definition_id") or "").strip():
         return SETUP_ACTION_NO_INSTRUCTION
@@ -120,7 +124,7 @@ async def _previous_in_window(
     ).scalar_one_or_none()
 
 
-async def _rate_limited(db: AsyncSession, webhook: Webhook, *, now: datetime) -> bool:
+async def rate_limited(db: AsyncSession, webhook: Webhook, *, now: datetime) -> bool:
     # There is no "unlimited": a missing or non-positive limit is the safe default.
     limit = int(webhook.rate_limit_per_hour or 0)
     if limit <= 0:
@@ -132,7 +136,9 @@ async def _rate_limited(db: AsyncSession, webhook: Webhook, *, now: datetime) ->
                 .select_from(WebhookEvent)
                 .where(
                     WebhookEvent.webhook_id == webhook.id,
-                    WebhookEvent.outcome.in_((OUTCOME_STARTED, OUTCOME_COMPLETED, OUTCOME_FAILED)),
+                    # A call counts once it started something: an Action, or a flow through its trigger event.
+                    or_(WebhookEvent.outcome.in_(COUNTED_OUTCOMES),
+                        and_(WebhookEvent.outcome != OUTCOME_GROUPED, WebhookEvent.task_run_id.is_not(None))),
                     WebhookEvent.is_test.is_(False),
                     WebhookEvent.received_at >= now - timedelta(hours=1),
                 )
@@ -175,13 +181,14 @@ async def decide(
         previous = await _previous_in_window(db, webhook, alert, now=now)
         if previous is not None:
             return AlertDecision(OUTCOME_GROUPED, grouped_with_run_id=previous.task_run_id, target=target)
-    if await _rate_limited(db, webhook, now=now):
+    if await rate_limited(db, webhook, now=now):
         return AlertDecision(OUTCOME_SKIPPED_RATE_LIMIT, target=target, dedup=dedup)
     return AlertDecision(OUTCOME_STARTED, target=target, dedup=dedup)
 
 
 __all__ = [
     "ALERT_FILTERS",
+    "COUNTED_OUTCOMES",
     "OUTCOME_COMPLETED",
     "OUTCOME_FAILED",
     "OUTCOME_GROUPED",
@@ -199,5 +206,6 @@ __all__ = [
     "action_setup_gap",
     "decide",
     "passes_filter",
+    "rate_limited",
     "target_required",
 ]

@@ -17,7 +17,9 @@ from ....models import (
     Role,
     User,
     UserProject,
+    WorkspaceIntegration,
 )
+from ...workspace_integrations.principal import refuse_foreign_principals
 from ._admin_project_access_roles import (
     DEFAULT_PROJECT_ACCESS_ROLE,
     _merge_project_roles,
@@ -123,11 +125,17 @@ async def serialized_role_assignments_for(
 async def replace_user_rows(
     db: AsyncSession, *, project_id: str, normalized: dict[str, list[str]], granted_by_user_id: str
 ) -> None:
-    await db.execute(sa_delete(UserProject).where(UserProject.project_id == project_id))
-    await db.execute(
-        sa_delete(ProjectUserRoleAssignment).where(ProjectUserRoleAssignment.project_id == project_id)
-    )
+    await refuse_foreign_principals(db, project_id, list(normalized))
+    # The Workspace's own integrations are members through their integration, not through this list.
+    own = (await db.execute(select(WorkspaceIntegration.principal_user_id).where(
+        WorkspaceIntegration.project_id == project_id))).scalars().all()
+    await db.execute(sa_delete(UserProject).where(UserProject.project_id == project_id,
+                                                  UserProject.user_id.not_in(own)))
+    await db.execute(sa_delete(ProjectUserRoleAssignment).where(
+        ProjectUserRoleAssignment.project_id == project_id, ProjectUserRoleAssignment.user_id.not_in(own)))
     for user_id, roles in sorted(normalized.items()):
+        if user_id in own:
+            continue
         primary = roles[0] if roles else DEFAULT_PROJECT_ACCESS_ROLE
         db.add(
             UserProject(

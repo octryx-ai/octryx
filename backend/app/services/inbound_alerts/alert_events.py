@@ -65,9 +65,9 @@ def _parse(body: bytes) -> Any:
 
 
 def _event(webhook: Webhook, *, outcome: str, alert: NormalizedAlert | None, payload: Any, is_test: bool,
-           words: str) -> WebhookEvent:
+           words: str, event_id: str | None = None) -> WebhookEvent:
     return WebhookEvent(
-        id=str(uuid.uuid4()),
+        id=event_id or str(uuid.uuid4()),
         webhook_id=webhook.id,
         status="processing" if outcome == OUTCOME_STARTED else "skipped",
         outcome=outcome,
@@ -109,7 +109,8 @@ async def _record_alert_linked(db: AsyncSession, event: WebhookEvent, decision: 
 
 
 async def _deliver_run_event(db: AsyncSession, webhook: Webhook, data: Any, headers: Mapping[str, str], *,
-                             is_test: bool, signature_method: str | None) -> dict[str, Any]:
+                             is_test: bool, signature_method: str | None,
+                             event_id: str | None = None) -> dict[str, Any]:
     from ..workflow_runs.watch import deliver_event
     from ..workflow_runs.watch_events import ci_event, scm_event
 
@@ -117,9 +118,14 @@ async def _deliver_run_event(db: AsyncSession, webhook: Webhook, data: Any, head
     event = reader(data, headers)
     moved = [] if event is None or is_test else await deliver_event(db, event, source=webhook.source_type,
                                                                      project_id=webhook.project_id)
+    if event is not None and not is_test:
+        from ..workflow_runs.outcome import pull_request_facts
+
+        await pull_request_facts(db, event, project_id=webhook.project_id)
     words = (f"Moved {len(moved)} workflow run(s)" if moved else
              "No workflow run waits for this event" if event is not None else "Not an event workflow runs watch")
-    row = WebhookEvent(id=str(uuid.uuid4()), webhook_id=webhook.id, status="processed", outcome="run_event",
+    row = WebhookEvent(id=event_id or str(uuid.uuid4()), webhook_id=webhook.id, status="processed",
+                       outcome="run_event",
                        raw_payload=_bounded_payload(data), parsed_message=words,
                        alert_title=event.condition if event is not None else None, is_test=is_test,
                        processed_at=utc_now())

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from octryx_claude import codex_driver, codex_seat
 from tests.codex_appserver_fake import fake_appserver
-from tests.codex_driver_support import _stop_replay
+from tests.codex_driver_support import stop_replay
 
 SEAT_RESPONSES = "/api/v1/model-gateway/openai/seat/responses"
 
@@ -98,7 +98,7 @@ def test_codex_on_the_seat_points_at_the_platforms_seat_route_with_only_the_seat
 def test_a_seat_job_sends_codexs_calls_to_the_platforms_seat_route(tmp_path, monkeypatch):
     from octryx_claude import plain_driver
 
-    monkeypatch.setattr(plain_driver, "judged_stop", _stop_replay((None, True)))
+    monkeypatch.setattr(plain_driver, "judged_stop", stop_replay((None, True)))
     codex = fake_appserver(tmp_path / "bin", turns=[[
         {"call_provider": True},
         {"notify": "item/completed", "params": {"item": {"id": "m", "type": "agentMessage", "text": "Done."}}}]])

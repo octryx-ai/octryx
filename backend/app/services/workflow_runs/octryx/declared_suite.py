@@ -8,6 +8,7 @@ from typing import Any
 
 from ....models import ToolCall
 from ...agent_gateway.capability import FILE_MUTATION_TOOLS
+from ...agent_gateway.tool_check import runs_shell
 from ...engineering_knowledge.stacks import full_run_hint
 from ...workflow_checks.library import FAILED, PASSED, CheckResult
 from ..run_texts import run_text
@@ -33,7 +34,7 @@ def _changes(row: ToolCall) -> bool:
 
     if row.tool_name in FILE_MUTATION_TOOLS:
         return row.status == "success"
-    return row.tool_name == "Bash" and row.status == "success" and removal_paths(_command(row)) is not None
+    return runs_shell(row.tool_name) and row.status == "success" and removal_paths(_command(row)) is not None
 
 
 def _path(row: ToolCall) -> str:
@@ -82,7 +83,7 @@ def declared_suite_result(contract: dict[str, Any], rows: Sequence[ToolCall],
     folder = str(environment.get("app_folder") or "")
     for command in commands:
         runs = [row for row in ordered[last_change + 1:]
-                if row.tool_name == "Bash" and full_suite_run(_command(row), command, folder)]
+                if runs_shell(row.tool_name) and full_suite_run(_command(row), command, folder)]
         outcome = run_outcome(_command(runs[-1]), command, succeeded=_green(runs[-1]), output=_text(runs[-1]),
                               app_folder=folder) if runs else ""
         if outcome == UNKNOWN:

@@ -102,6 +102,9 @@ def record_event(
                              actor_id=actor_id)
     db.add(event)
     run.updated_at = utc_now()
+    from .outcome import count_event
+
+    count_event(run, kind, dict(detail or {}))
     from ..attention.stream import NUDGE_EVENT_KINDS, job_changed_after_commit, nudge_after_commit
 
     if kind not in NUDGE_EVENT_KINDS:
@@ -159,7 +162,15 @@ def has_done_criteria(contract: dict[str, Any]) -> bool:
 
 
 async def new_chat_session(db: AsyncSession, user: User, project_id: str | None) -> Session:
-    session = Session(user_id=user.id, project_id=project_id, status="active", origin="chat", metadata_={})
+    return await new_machine_session(db, user, project_id, origin="chat")
+
+
+ORIGIN_FLOW = "flow"
+
+
+async def new_machine_session(db: AsyncSession, user: User, project_id: str | None, *, origin: str) -> Session:
+    # A session a platform step owns (its origin keeps it out of the chat sidebar unless it is "chat").
+    session = Session(user_id=user.id, project_id=project_id, status="active", origin=origin, metadata_={})
     db.add(session)
     await db.flush()
     return session
@@ -216,6 +227,16 @@ async def active_run_for_session(db: AsyncSession, session_id: str | None) -> Wo
     return row
 
 
+async def latest_run_for_session(db: AsyncSession, session_id: str | None) -> WorkflowRun | None:
+    # Whatever its status: a run of platform steps only can finish within the call that started it.
+    if not session_id:
+        return None
+    return (await db.execute(
+        select(WorkflowRun).join(WorkflowRunSession, WorkflowRunSession.run_id == WorkflowRun.id)
+        .where(WorkflowRunSession.session_id == session_id).order_by(WorkflowRunSession.linked_at.desc()).limit(1)
+    )).scalar_one_or_none()
+
+
 async def main_session_id(db: AsyncSession, run: WorkflowRun) -> str | None:
     return (await db.execute(
         select(WorkflowRunSession.session_id)
@@ -227,14 +248,17 @@ async def main_session_id(db: AsyncSession, run: WorkflowRun) -> str | None:
 
 
 __all__ = [
+    "ORIGIN_FLOW",
     "RUN_METADATA_KEY",
     "WorkflowRunError",
     "active_run_for_session",
     "bind_session",
     "has_done_criteria",
+    "latest_run_for_session",
     "lock_run",
     "lock_run_id",
     "new_chat_session",
+    "new_machine_session",
     "main_session_id",
     "record_event",
     "start_run",

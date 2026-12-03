@@ -83,6 +83,7 @@ export function readInstanceDefault(payload: unknown): InstanceDefault | null {
     classification: text(payload.classification) || null,
     environmentInEffect: payload.env_in_effect === true,
     environmentValue: text(payload.env_value) || null,
+    presetInEffect: payload.preset_in_effect === true,
     levels,
     unclassifiedWorkspaces: count(payload.unclassified_count),
   };
@@ -224,7 +225,10 @@ export function defaultSavedText(levels: ClassificationLevel[], classification: 
 /** Where the Instance default comes from. */
 export function defaultSourceText(model: InstanceDefault): string {
   if (model.environmentInEffect) {
-    return `The instance's preset value is in effect (${levelLabel(model.levels, model.environmentValue ?? model.classification)}). Saving here replaces it.`;
+    return `The instance's environment setting is in effect (${levelLabel(model.levels, model.environmentValue ?? model.classification)}). Saving here replaces it.`;
+  }
+  if (model.presetInEffect) {
+    return `The built-in default is in effect (${levelLabel(model.levels, model.classification)}). Saving here replaces it.`;
   }
   if (!model.classification) return "No Instance default is set: new Workspaces start unclassified.";
   return "Set here.";

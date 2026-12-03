@@ -32,7 +32,7 @@ const CODING = () => ({
 
 test("the Workspace page has the mock's sections; a card address opens its section", () => {
   assert.deepEqual(PROJECT_SETTINGS_SECTIONS.map((section) => section.label), [
-    "Overview", "Access", "Roles", "Plugins", "Models", "Coding tools & devices", "Connectors", "Knowledge", "Repositories",
+    "Overview", "Access", "Roles", "Integrations", "Plugins", "Models", "Coding tools & devices", "Connectors", "Knowledge", "Repositories",
     "Agents & skills", "Rules", "Observability", "Voice", "Diagnostics",
   ]);
   assert.equal(resolveProjectSettingsTab("documentation"), "knowledge");
@@ -50,6 +50,7 @@ test("the sections sit in five groups, each section in exactly one, so two short
   assert.equal(projectSettingsGroupOf("voice").key, "ai");
   assert.equal(projectSettingsGroupOf("diagnostics").key, "general");
   assert.equal(projectSettingsGroupOf("plugins").key, "access", "Plugins (phase 1) sit next to Access and Roles");
+  assert.equal(projectSettingsGroupOf("integrations").key, "access");
 });
 
 test("command & file rules: one typed row per kind, only the fields it needs, a free id", () => {

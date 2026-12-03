@@ -1,0 +1,249 @@
+{
+ "app-callers": {
+  "event": {
+   "cached": false,
+   "chars": 521,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 33,
+   "fastapi_routes": 6,
+   "files": 2,
+   "indexed_files": 16,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 3,
+   "tests": 0,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `normalize_name` app/text.py:1; called from app/text.py:6 `slugify`, app/services/items.py:11 `create_item`\n- `slugify` app/text.py:5; called from app/services/items.py:11 `create_item`\n- `slugify` app/legacy_text.py:1; called from app/services/items.py:11 `create_item`\nFiles:\n- app/text.py\n- app/legacy_text.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `normalize_name` app/text.py:1; called from app/text.py:6 `slugify`, app/services/items.py:11 `create_item`\n- `slugify` app/text.py:5; called from app/services/items.py:11 `create_item`\n- `slugify` app/legacy_text.py:1; called from app/services/items.py:11 `create_item`\nFiles:\n- app/text.py\n- app/legacy_text.py"
+ },
+ "app-full-path": {
+  "event": {
+   "cached": false,
+   "chars": 0,
+   "confident": 0,
+   "cut": 0,
+   "definitions": 33,
+   "fastapi_routes": 6,
+   "files": 0,
+   "indexed_files": 16,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 0,
+   "tests": 0,
+   "text": ""
+  },
+  "text": ""
+ },
+ "app-router-path": {
+  "event": {
+   "cached": false,
+   "chars": 547,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 33,
+   "fastapi_routes": 6,
+   "files": 1,
+   "indexed_files": 16,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 1,
+   "symbols": 1,
+   "tests": 2,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `read_item` app/routers/items.py:11\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- GET /items/{item_id} -> `read_item` app/routers/items.py:11 [dependencies: require_user, scoped_token]\nTests that match the item or import these symbols:\n- tests/conftest.py\n- tests/test_items.py\nFiles:\n- app/routers/items.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `read_item` app/routers/items.py:11\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- GET /items/{item_id} -> `read_item` app/routers/items.py:11 [dependencies: require_user, scoped_token]\nTests that match the item or import these symbols:\n- tests/conftest.py\n- tests/test_items.py\nFiles:\n- app/routers/items.py"
+ },
+ "app-routes": {
+  "event": {
+   "cached": false,
+   "chars": 633,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 33,
+   "fastapi_routes": 6,
+   "files": 2,
+   "indexed_files": 16,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 2,
+   "symbols": 2,
+   "tests": 1,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `clear_cache` app/routers/admin.py:12\n- `ping` app/routers/orphan.py:7\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- DELETE /admin/cache -> `clear_cache` app/routers/admin.py:12 [no dependencies]\n- GET /orphan/ping -> `ping` app/routers/orphan.py:7 [no dependencies]\nTests that match the item or import these symbols:\n- tests/test_admin.py\nFiles:\n- app/routers/admin.py\n- app/routers/orphan.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `clear_cache` app/routers/admin.py:12\n- `ping` app/routers/orphan.py:7\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- DELETE /admin/cache -> `clear_cache` app/routers/admin.py:12 [no dependencies]\n- GET /orphan/ping -> `ping` app/routers/orphan.py:7 [no dependencies]\nTests that match the item or import these symbols:\n- tests/test_admin.py\nFiles:\n- app/routers/admin.py\n- app/routers/orphan.py"
+ },
+ "app-tests": {
+  "event": {
+   "cached": false,
+   "chars": 417,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 33,
+   "fastapi_routes": 6,
+   "files": 1,
+   "indexed_files": 16,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 1,
+   "tests": 2,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `get_item` app/services/items.py:16; called from app/routers/items.py:12 `read_item`\nTests that match the item or import these symbols:\n- tests/test_items.py\n- tests/conftest.py\nFiles:\n- app/services/items.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `get_item` app/services/items.py:16; called from app/routers/items.py:12 `read_item`\nTests that match the item or import these symbols:\n- tests/test_items.py\n- tests/conftest.py\nFiles:\n- app/services/items.py"
+ },
+ "ledger-words": {
+  "event": {
+   "cached": false,
+   "chars": 920,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 93,
+   "fastapi_routes": 0,
+   "files": 1,
+   "indexed_files": 4,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 8,
+   "tests": 0,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `refund_ledger_alpha` billing/ledger.py:1; called from billing/jobs.py:2 `run_all`\n- `refund_ledger_bravo` billing/ledger.py:5; called from billing/jobs.py:3 `run_all`\n- `refund_ledger_charlie` billing/ledger.py:9; called from billing/jobs.py:4 `run_all`\n- `refund_ledger_delta` billing/ledger.py:13; called from billing/jobs.py:5 `run_all`\n- `refund_ledger_echo` billing/ledger.py:17; called from billing/jobs.py:6 `run_all`\n- `refund_ledger_foxtrot` billing/ledger.py:21; called from billing/jobs.py:7 `run_all`\n- `refund_ledger_golf` billing/ledger.py:25; called from billing/jobs.py:8 `run_all`\n- `refund_ledger_hotel` billing/ledger.py:29; called from billing/jobs.py:9 `run_all`\nFiles:\n- billing/ledger.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `refund_ledger_alpha` billing/ledger.py:1; called from billing/jobs.py:2 `run_all`\n- `refund_ledger_bravo` billing/ledger.py:5; called from billing/jobs.py:3 `run_all`\n- `refund_ledger_charlie` billing/ledger.py:9; called from billing/jobs.py:4 `run_all`\n- `refund_ledger_delta` billing/ledger.py:13; called from billing/jobs.py:5 `run_all`\n- `refund_ledger_echo` billing/ledger.py:17; called from billing/jobs.py:6 `run_all`\n- `refund_ledger_foxtrot` billing/ledger.py:21; called from billing/jobs.py:7 `run_all`\n- `refund_ledger_golf` billing/ledger.py:25; called from billing/jobs.py:8 `run_all`\n- `refund_ledger_hotel` billing/ledger.py:29; called from billing/jobs.py:9 `run_all`\nFiles:\n- billing/ledger.py"
+ },
+ "rounding": {
+  "event": {
+   "cached": false,
+   "chars": 437,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 6,
+   "fastapi_routes": 1,
+   "files": 1,
+   "indexed_files": 6,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 1,
+   "tests": 2,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `refund_payment` shop/orders.py:5; called from shop/orders.py:2 `cancel_order`\nTests that match the item or import these symbols:\n- tests/test_rounding.py\n- tests/test_orders.py\nFiles:\n- shop/orders.py (its tests match the item)"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `refund_payment` shop/orders.py:5; called from shop/orders.py:2 `cancel_order`\nTests that match the item or import these symbols:\n- tests/test_rounding.py\n- tests/test_orders.py\nFiles:\n- shop/orders.py (its tests match the item)"
+ },
+ "shop-item": {
+  "event": {
+   "cached": false,
+   "chars": 683,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 5,
+   "fastapi_routes": 1,
+   "files": 2,
+   "indexed_files": 5,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 1,
+   "symbols": 3,
+   "tests": 1,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `cancel_order` shop/orders.py:1; called from shop/routes.py:10 `cancel`\n- `cancel` shop/routes.py:9\n- `refund_payment` shop/orders.py:5; called from shop/orders.py:2 `cancel_order`\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- POST /orders/{order_id}/cancel -> `cancel` shop/routes.py:9 [dependencies: current_customer, open_db]\nTests that match the item or import these symbols:\n- tests/test_orders.py\nFiles:\n- shop/orders.py\n- shop/routes.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `cancel_order` shop/orders.py:1; called from shop/routes.py:10 `cancel`\n- `cancel` shop/routes.py:9\n- `refund_payment` shop/orders.py:5; called from shop/orders.py:2 `cancel_order`\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- POST /orders/{order_id}/cancel -> `cancel` shop/routes.py:9 [dependencies: current_customer, open_db]\nTests that match the item or import these symbols:\n- tests/test_orders.py\nFiles:\n- shop/orders.py\n- shop/routes.py"
+ },
+ "shop-paths": {
+  "event": {
+   "cached": false,
+   "chars": 192,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 5,
+   "fastapi_routes": 1,
+   "files": 1,
+   "indexed_files": 5,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 0,
+   "tests": 0,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nFiles:\n- shop/auth.py (named by the item)"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nFiles:\n- shop/auth.py (named by the item)"
+ },
+ "shop-prose": {
+  "event": {
+   "cached": false,
+   "chars": 0,
+   "confident": 0,
+   "cut": 0,
+   "definitions": 5,
+   "fastapi_routes": 1,
+   "files": 0,
+   "indexed_files": 5,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 0,
+   "tests": 0,
+   "text": ""
+  },
+  "text": ""
+ },
+ "shop-route": {
+  "event": {
+   "cached": false,
+   "chars": 437,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 5,
+   "fastapi_routes": 1,
+   "files": 1,
+   "indexed_files": 5,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 1,
+   "symbols": 1,
+   "tests": 0,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `cancel` shop/routes.py:9\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- POST /orders/{order_id}/cancel -> `cancel` shop/routes.py:9 [dependencies: current_customer, open_db]\nFiles:\n- shop/routes.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `cancel` shop/routes.py:9\nRoutes they serve (method, path, handler, the dependencies that guard it):\n- POST /orders/{order_id}/cancel -> `cancel` shop/routes.py:9 [dependencies: current_customer, open_db]\nFiles:\n- shop/routes.py"
+ },
+ "shop-weak": {
+  "event": {
+   "cached": false,
+   "chars": 0,
+   "confident": 0,
+   "cut": 0,
+   "definitions": 5,
+   "fastapi_routes": 1,
+   "files": 0,
+   "indexed_files": 5,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 0,
+   "tests": 0,
+   "text": ""
+  },
+  "text": ""
+ },
+ "steps-cap": {
+  "event": {
+   "cached": false,
+   "chars": 570,
+   "confident": 1,
+   "cut": 0,
+   "definitions": 405,
+   "fastapi_routes": 1,
+   "files": 1,
+   "indexed_files": 6,
+   "kind": "context_pack",
+   "phase": "implement",
+   "routes": 0,
+   "symbols": 8,
+   "tests": 0,
+   "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `refund_payment_step_0` shop/steps.py:1\n- `refund_payment_step_1` shop/steps.py:4\n- `refund_payment_step_2` shop/steps.py:7\n- `refund_payment_step_3` shop/steps.py:10\n- `refund_payment_step_4` shop/steps.py:13\n- `refund_payment_step_5` shop/steps.py:16\n- `refund_payment_step_6` shop/steps.py:19\n- `refund_payment_step_7` shop/steps.py:22\nFiles:\n- shop/steps.py"
+  },
+  "text": "Context pack (built from the checkout by a script, not a model; read a file before you change it; the test and lint commands are in your phase brief):\nLikely affected symbols (name, definition, call sites):\n- `refund_payment_step_0` shop/steps.py:1\n- `refund_payment_step_1` shop/steps.py:4\n- `refund_payment_step_2` shop/steps.py:7\n- `refund_payment_step_3` shop/steps.py:10\n- `refund_payment_step_4` shop/steps.py:13\n- `refund_payment_step_5` shop/steps.py:16\n- `refund_payment_step_6` shop/steps.py:19\n- `refund_payment_step_7` shop/steps.py:22\nFiles:\n- shop/steps.py"
+ }
+}

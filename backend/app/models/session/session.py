@@ -58,6 +58,9 @@ class Session(WorkspaceBound, Base):
     agent_type = Column(String(50), default="diagnosis")
     status = Column(String(50), default="active", index=True)
     metadata_ = Column("metadata", JSON, default=dict)
+    # The gateway's last refusal for this chat's turn (``model_gateway/inbound/refusal_note``): its own column, written
+    # by one UPDATE, so it and the device turn's metadata writes never overwrite each other.
+    gateway_refusal = Column(JSON, nullable=True)
     run_status = Column(String(30), nullable=True, index=True)
     started_at = Column(DateTime, default=utc_now, index=True)
     ended_at = Column(DateTime, nullable=True)

@@ -32,7 +32,11 @@ QUESTION_TOOLS = frozenset({"AskUserQuestion"})
 class TurnServices:
     def _start_audit_upload(self, prepared: PreparedSession, offer: dict[str, Any]) -> asyncio.Task | None:
         offered = offer.get("local_decisions")
-        if not isinstance(offered, dict) or not offer.get("workflow_run") or not getattr(prepared, "session_key", ""):
+        if not getattr(prepared, "session_key", ""):
+            return None
+        if not isinstance(offered, dict) or not offer.get("workflow_run"):
+            # No policy of an earlier turn decides this one locally (a restricted turn is offered none).
+            (self.state.session_dir(prepared.session_key) / local_policy.POLICY_FILE).unlink(missing_ok=True)
             return None
 
         try:

@@ -158,23 +158,22 @@ const memoryItem = (patch) => ({ id: "m1", kind: "memory", scope: "workspace", c
   state: "observed", product: null, text: "Use squash merges", recorded_by: "Ada", present_as: "from session of Ada", session_id: null,
   session_link: null, supersedes_id: null, created_at: null, expires_at: null, state_changed_at: null, may_change: true, ...patch });
 
-test("workspace memory shows its switches, the lesson roles and one row per memory with its actions", async () => {
-  const overview = { workspace_id: "w1", may_author: true, automatic_capture: false, session_lessons: true, confirm_roles: ["owner"],
-    items: [memoryItem({}), memoryItem({ id: "m2", state: "proposed", text: null, may_change: true }), memoryItem({ id: "m3", state: "confirmed", may_change: false })] };
+test("workspace memory shows its switch and one row per memory with its actions", async () => {
+  const overview = { workspace_id: "w1", may_author: true, automatic_capture: false,
+    items: [memoryItem({}), memoryItem({ id: "m2", state: "contradicted", text: null, may_change: true }), memoryItem({ id: "m3", state: "confirmed", may_change: false })] };
   const srv = server((call) => (call.url.includes("/feedback") ? { status: 200, body: { items: [], by_workflow: [], by_aspect: [], total: 0 } }
     : { status: 200, body: overview }));
   const { KnowledgeMemoryPanel } = load("admin/components/workspaceKnowledge/KnowledgeMemoryPanel.tsx", { fetch: srv.fetch });
   const view = await createAsync(createElement(KnowledgeMemoryPanel, { workspaceId: "w1" }));
   const page = text(view.root);
-  for (const part of ["Show superseded and forgotten", "Capture memories automatically", "Propose lessons learned", "Viewer", "Platform admin",
-    "Use squash merges", "stated by a person", "proposed lesson", "Forgotten: the text was erased.", "Answer feedback"]) assert.ok(page.includes(part), part);
+  for (const part of ["Show superseded and forgotten", "Capture memories automatically", "Use squash merges", "stated by a person",
+    "contradicted", "Forgotten: the text was erased.", "Answer feedback"]) assert.ok(page.includes(part), part);
+  assert.ok(!page.includes("Propose lessons learned"), "lessons are proposed in Lessons and checks, not here");
   assert.deepEqual(all(view, "th").map((node) => text(node)).slice(0, 6), ["Memory", "Scope", "Class", "Author", "State", ""]);
   assert.equal(all(view, "tbody")[0].findAll((node) => node.type === "tr").length, 3);
-  const roleBoxes = byTestId(view, "memory-session-lessons")[0].findAll((node) => node.type === "input");
-  assert.deepEqual(roleBoxes.map((node) => node.props.checked), [true, false, false, true, false]);
   const actions = all(view, "button").map((node) => text(node));
   assert.deepEqual(actions.filter((label) => ["Confirm", "Reject", "Correct", "Forget"].includes(label)),
-    ["Confirm", "Correct", "Forget", "Confirm", "Reject", "Forget"]);
+    ["Confirm", "Correct", "Forget", "Correct", "Forget"]);
   await act(async () => { all(view, "button").find((node) => text(node) === "Correct").props.onClick(); });
   assert.equal(all(view, "textarea").length, 1);
   assert.ok(all(view, "button").some((node) => text(node) === "Save"));

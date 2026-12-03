@@ -1538,6 +1538,7 @@
     "description": "A spec agent asks you once for the whole epic what the work item and the repository leave open, with a proposed answer for each; it writes the specification with your answers; a spec reviewer checks it for open behaviours, contradictions, wrong worked examples and untestable criteria; you approve it in the Spec Studio (the live mock in light and dark, on desktop and phone, its questions, rules and acceptance criteria, with comments) or answer again; then a coordinator splits the epic into stories in build order (S1 the design system and the app shell), the platform creates them under the epic, pushes the spec and opens the pull request, and the stories are built one after another with story delivery.",
     "definition": {
       "execution_kind": "phased",
+      "pr_size_limit_lines": 800,
       "when_to_use": "An idea or a new epic without its specification and stories: writes the specification, splits the epic into stories and then builds them (its epic chain starts epic delivery). Use it for 'write the spec, cut stories, then implement'.",
       "nodes": [
         {
@@ -1995,6 +1996,7 @@
     "description": "A coordinator writes the story's shared contract and splits the work into items by what the story needs, each with the files it alone writes, its dependencies and its proof tests; backend, frontend (the design system's owner) and test items that do not depend on each other are built at the same time by small models in their own working copies and merged at once; the CI pipeline runs the tests on the merged story and sends a failure straight back to the item that owns it, an independent reviewer judges the change and its screens and its findings go to the items owning their files the same way, what no item owns goes back to the coordinator, and the product owner is asked only on an open high finding before the platform pushes and opens the pull request.",
     "definition": {
       "execution_kind": "phased",
+      "pr_size_limit_lines": 800,
       "layout": {
         "direction": "tb"
       },
@@ -2472,6 +2474,7 @@
     "description": "Builds the stories an existing epic already has (an idea or a new epic goes to spec writing first, which then starts this). The default way to build an epic's stories: plain Claude Code builds each story in one session for the whole epic (the next story continues the same session), with its own subagents and task list, on the story's branch; it decides its own tool calls on the device (the hard-deny list only) and looks at every screen in its own browser before it says done. The platform does only what only it can: the branch, the CI pipeline of the declared tests, an independent review, the pull request (stacked on the epic's previous story) and the work item's status. A red pipeline or a high finding goes back into the same session as one message; medium and low findings become notes on the pull request.",
     "definition": {
       "execution_kind": "phased",
+      "pr_size_limit_lines": 800,
       "when_to_use": "Builds the stories an EXISTING epic already has, for example 'build epic CHEF-12'. Not for an idea or a new epic that still needs its specification or stories: that is spec-writing, which starts epic delivery itself.",
       "nodes": [
         {

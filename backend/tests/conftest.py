@@ -62,6 +62,7 @@ from tests.support.policy_engine_shadow_plugin import (  # noqa: F401 - register
     pytest_terminal_summary,
 )
 from tests.sample_workspace_support import ensure_sample_workspace_bootstrap
+from tests.support.actor_users import ensure_actor_users
 
 # The in-process HTTP harness (httpx ASGITransport) speaks plain HTTP from a
 # loopback peer, i.e. exactly the explicit local-debug case of the auth-cookie
@@ -141,6 +142,16 @@ _test_engine = create_async_engine(
     # writer runs to completion on its own connection before closing.
     poolclass=NullPool,
 )
+db_core.configure_sqlite_connections(_test_engine)  # foreign keys on every test connection, as in production
+
+
+@event.listens_for(_test_engine.sync_engine, "connect")
+def _test_busy_timeout(dbapi_connection, _connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA busy_timeout=120000")
+    cursor.close()
+
+
 _test_session_factory = async_sessionmaker(_test_engine, class_=AsyncSession, expire_on_commit=False)
 
 
@@ -220,7 +231,6 @@ async def _init_schema():
                 sync_conn.execute(text("PRAGMA journal_mode=WAL")),
                 sync_conn.execute(text("PRAGMA busy_timeout=120000")),
                 sync_conn.execute(text("PRAGMA synchronous=NORMAL")),
-                sync_conn.execute(text("PRAGMA foreign_keys=ON")),
             )
         )
         await conn.run_sync(Base.metadata.create_all)
@@ -234,6 +244,8 @@ async def _clear_all_tables(db: AsyncSession) -> None:
     await db.execute(text("PRAGMA foreign_keys=OFF"))
     for table in reversed(Base.metadata.sorted_tables):
         await db.execute(table.delete())
+    # The PRAGMA is a no-op inside a transaction: commit first, so the seed that follows runs with keys enforced.
+    await db.commit()
     await db.execute(text("PRAGMA foreign_keys=ON"))
 
 
@@ -271,6 +283,7 @@ async def _publish_engineering_base(db: AsyncSession) -> None:
 async def _seed_test_baseline(db: AsyncSession, *, include_legacy_projects: bool) -> None:
     await _clear_all_tables(db)
     await seed_database(db)
+    await ensure_actor_users(db)
     await _switch_optional_workflows_on(db)
     await _publish_engineering_base(db)
     await _seed_fallback_runtime_target(db)
@@ -442,6 +455,21 @@ def _jira_api_versions_unlearned():
     forget_api_versions()
     yield
     forget_api_versions()
+
+
+@pytest.fixture(autouse=True)
+def _model_gateway_health_unlearned(monkeypatch):
+    # The gateway's health is per process: a test that made LiteLLM unreachable must not leave it down for the next.
+    from app.services.model_gateway import upstream_retry
+    from app.services.model_gateway.health.state import forget_all
+
+    async def _no_wait(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(upstream_retry, "sleep", _no_wait)
+    forget_all()
+    yield
+    forget_all()
 
 
 @pytest.fixture(autouse=True)

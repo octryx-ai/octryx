@@ -57,6 +57,12 @@ from app.services.system_config.values import bounded_float, bounded_int, get_ag
 
 
 async def get_agent_runtime_settings(db: AsyncSession) -> dict[str, Any]:
+    from app.services.flows.generation_setting import seat_generation_allowed
+
+    return {**await _stored_agent_runtime_settings(db), "allow_seat_generation": await seat_generation_allowed(db)}
+
+
+async def _stored_agent_runtime_settings(db: AsyncSession) -> dict[str, Any]:
     raw_values = await load_agent_runtime_setting_values(db)
     approx_chars_per_token = raw_values["approx_chars_per_token"]
     trace_max_string = raw_values["trace_max_string"]

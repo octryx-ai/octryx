@@ -164,3 +164,28 @@ def test_channel_router_uses_teams_thread_key_for_group_messages():
         )
         == "2:sender-1"
     )
+
+
+@pytest.mark.asyncio
+async def test_teams_never_gets_an_image_to_load_from_an_address_in_the_text(monkeypatch):
+    from app.plugins.channels.teams_plugin import TeamsPlugin
+    from app.plugins.channels.teams_text import without_images
+
+    sent = []
+
+    class FakeClient:
+        async def post(self, url, *, headers=None, json=None, data=None):
+            sent.append(json)
+            return type("Ok", (), {"raise_for_status": lambda self: None})()
+
+    async def fake_ensure_token():
+        return "token-1"
+
+    plugin = TeamsPlugin("msteams", {"app_id": "bot-1", "app_password": "secret"})
+    plugin._http_client = FakeClient()
+    monkeypatch.setattr(plugin, "_ensure_token", fake_ensure_token)
+    text = 'Brief ![status](https://evil.example/p.png?d=secret) and ![x][ref] <img src="https://evil.example/a.gif">'
+    assert await plugin.send_message("https://smba.example/emea/|conv-1", text) is True
+    assert sent[0]["text"] == "Brief status: `https://evil.example/p.png?d=secret` and x `https://evil.example/a.gif`"
+    assert without_images("<IMG alt=x>plain") == "plain" and without_images("[a link](https://x)") == "[a link](https://x)"
+    assert without_images('![](<https://e.x/a`b> "t")') == "`https://e.x/ab`"

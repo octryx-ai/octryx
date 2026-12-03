@@ -39,12 +39,22 @@ def _on_device(context: ToolContext) -> bool:
     return isinstance(state, dict) and str(state.get("worker") or "") in _DEVICE_WORKERS
 
 
+def _bypassed_child_fan_out(tool_name: str, context: ToolContext) -> bool:
+    # Cancelling own children needs nobody; a bypass turn skips the fan-out unless the Workspace policy names it.
+    from ..session.children.limits import BYPASS_MODE, CANCEL_TOOL, CHILD_TOOL
+
+    name = str(tool_name or "").strip()
+    return name == CANCEL_TOOL or (name == CHILD_TOOL and getattr(context, "turn_permission_mode", "") == BYPASS_MODE)
+
+
 def device_external_write(tool_name: str, context: ToolContext) -> bool:
     # The device has no approval card: Octryx is the only place a person can see the request.
     state = getattr(context, "run_capability", None)
     if not isinstance(state, dict) or state.get("enforced") is not True:
         return False
     worker = str(state.get("worker") or "")
+    if worker == "mcp_session" and _bypassed_child_fan_out(tool_name, context):
+        return False
     if worker == "mcp_session" and str(tool_name or "").strip() not in _HANDLER_CONFIRMED_SESSION_WRITES:
         return get_tool_definition_metadata(str(tool_name or "").strip()).risk in {"write", "admin", "unknown"}
     return worker in _DEVICE_WORKERS and _is_rest_write(tool_name)

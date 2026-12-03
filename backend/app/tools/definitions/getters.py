@@ -37,6 +37,7 @@ from .presentation import get_presentation_definitions
 from .prometheus import get_prometheus_definitions
 from .quality import get_quality_definitions
 from .secure_work import get_client_work_definitions, get_secure_work_definitions
+from .session_children import get_session_children_definitions
 from .session_platform import get_session_run_definitions
 from .skills import get_skills_definitions
 from .specification_outputs import get_specification_output_definitions
@@ -84,6 +85,7 @@ DEFINITION_GETTERS = (
     get_secure_work_definitions,
     get_client_work_definitions,
     get_session_run_definitions,
+    get_session_children_definitions,
     get_skills_definitions,
     get_workspace_definitions,
     get_workflow_output_definitions,

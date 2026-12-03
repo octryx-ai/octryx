@@ -33,11 +33,9 @@ from ...models import (
     UserRole,
 )
 from ...time_utils import utc_now
-from ..artifact_store import (
-    delete_tool_artifacts_for_sessions,
-    delete_tool_artifacts_for_tool_call_ids,
-)
+from ..artifact_store import delete_tool_artifacts_for_sessions, delete_tool_artifacts_for_tool_call_ids
 from .observability_retention import OBSERVABILITY_RETENTION_ENTITIES, apply_observability_retention
+from .personal_records import delete_personal_records
 
 logger = logging.getLogger(__name__)
 WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
@@ -195,6 +193,7 @@ async def _export_user_data(
 
 
 async def _apply_user_deletion(db: AsyncSession, *, target_user: User) -> None:
+    await delete_personal_records(db, target_user.id)
     sessions = (await db.execute(select(Session.id).where(Session.user_id == target_user.id))).scalars().all()
     if sessions:
         await delete_tool_artifacts_for_sessions(db, list(sessions))

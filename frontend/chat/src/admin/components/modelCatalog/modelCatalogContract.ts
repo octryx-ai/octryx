@@ -110,6 +110,9 @@ const ISSUE_TEXT: Record<string, string> = {
 };
 export const issueText = (issue: CatalogIssue): string => ISSUE_TEXT[issue.code] ?? "Needs attention";
 
+/** An enabled model cleared for no data class: no Workspace with classified data may use it until an admin clears it. */
+export const NOT_CLEARED_HINT = "Not cleared: no Workspace can use it for its data yet.";
+
 export const providerOff = (row: CatalogRow): boolean => !row.provider.isActive;
 export const isOn = (row: CatalogRow): boolean => row.enabled && !providerOff(row);
 export const needsAttention = (row: CatalogRow): boolean => isOn(row) && row.status === "needs_attention";

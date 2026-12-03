@@ -42,6 +42,7 @@ class Ranking:
     files: list[tuple[float, str, str]] = field(default_factory=list)  # score, file, why
     tests: list[str] = field(default_factory=list)
     confident: bool = False
+    named: bool = False  # the item names one of its identifiers, routes or files
 
 
 def _named(file: str, patterns: list[str]) -> bool:
@@ -87,13 +88,14 @@ def _kept(scores: list[float], floor: float) -> float:
     return max(floor, RELATIVE * max(by_words)) if by_words else floor
 
 
-def rank(structure: Structure, routes: list[Route], item: dict[str, Any], limits: dict[str, int]) -> Ranking:
+def rank(structure: Structure, routes: list[Route], item: dict[str, Any], limits: dict[str, int],
+         route_tails: bool = False) -> Ranking:
     found = terms(str(item.get("title") or ""), str(item.get("description") or ""), structure)
     patterns = [str(path).strip("/") for path in item.get("paths") or [] if str(path).strip("/")][:MAX_PATHS]
     patterns += sorted(found.paths)
     tests = _test_scores(structure, found)
     boost = _imported(structure, tests)
-    raw = score_definitions(structure, routes, found)
+    raw = score_definitions(structure, routes, found, route_tails)
     matched = {file for _score, file, _name, _line in raw}
     # A matching test lifts what its files define at most by BOOST_CAP of the symbol's own score (a long test name
     # shares many words), and lists only files that also define a matching name.
@@ -117,6 +119,7 @@ def rank(structure: Structure, routes: list[Route], item: dict[str, Any], limits
     ranking = Ranking(symbols, ranked_files[:limits["files"]])
     named = bool(found.identifiers) or any(-score >= EXACT for score, *_rest in raw) or any(
         why == "named by the item" for _score, _file, why in ranked_files)
+    ranking.named = named
     ranking.confident = named or sum(1 for score, *_rest in raw if -score >= floor_of(structure)) >= MIN_MATCHES
     ranking.tests = [test for test, _score in sorted(tests.items(), key=lambda entry: (-entry[1], entry[0]))]
     return ranking

@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import IdentityGroup, UserGroup
+from ...workspace_integrations.principal import refuse_principal
 
 RLS_ATTRIBUTE_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
@@ -146,6 +147,8 @@ async def resolve_groups(db: AsyncSession, group_ids: list[str]) -> list[Identit
 
 async def replace_user_groups(db: AsyncSession, *, user_id: str, group_ids: list[str]) -> list[dict[str, Any]]:
     groups = await resolve_groups(db, group_ids)
+    if groups:
+        await refuse_principal(db, user_id)
     await db.execute(sa_delete(UserGroup).where(UserGroup.user_id == user_id))
     for group in groups:
         db.add(UserGroup(user_id=user_id, group_id=group.id))

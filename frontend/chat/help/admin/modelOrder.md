@@ -21,6 +21,9 @@ The default model, what happens when a model fails, and the model of each backgr
 ### Task models
 - Background tasks are work that is not a conversation. Each uses the platform default unless a model from the platform order is set.
 - A Workspace can override a task in its Models section.
+- **Let people generate flows on their own seat**: the company default model stays the default for a flow written
+  from words; when this is on, a person can choose their own seat for one generation. Their device must then be online:
+  there is no fallback to the company model.
 - The lists other features read (diagram types, workflow proposal settings) are under **Open policy lists**.
 
 ### Explain a turn

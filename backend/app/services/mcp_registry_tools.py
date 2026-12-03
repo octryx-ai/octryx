@@ -109,12 +109,19 @@ async def offered_tools(db: AsyncSession, caller: McpCaller, workspace: str, ski
 async def call_registry_tool(db: AsyncSession, *, caller: McpCaller, tool_name: str, arguments: dict[str, Any],
                              skip: frozenset[str]) -> dict[str, Any]:
     from ..tools.registry import execute_tool_with_plugins
+    from .devices.device_turn_results import caller_device_job
 
     async def execute(user: User, workspace: str, session_id: str) -> dict[str, Any]:
         if not await member_workspace(db, str(user.id), workspace):
             return failure("not_found")  # outside the person's Workspaces is indistinguishable from unknown
-        context = await session_tool_context(db, caller, user, workspace, await _session_id(db, caller, user,
-                                                                                            workspace, session_id))
+        # The person's session the call belongs to, which holds its approvals across turns: the platform session of
+        # the device or runner job the launcher session runs (each turn has a launcher session of its own), else that
+        # launcher session, else the connection's daily activity session.
+        job = await caller_device_job(db, caller, user, workspace)
+        context = await session_tool_context(db, caller, user, workspace,
+                                             str(job.session_id) if job is not None else
+                                             await _launcher_session_id(db, caller, user, workspace, session_id))
+        context.turn_permission_mode = str(getattr(job, "turn_permission_mode", "") or "")  # the job's, never input
         # Never trusts an earlier listing or tool_search: the visible set is decided again for every call.
         offered = {_name(definition) for definition in offered_definitions(context, skip)}
         if tool_name not in offered or not (workspace or tool_name in PERSON_SCOPED_TOOLS):
@@ -128,16 +135,9 @@ async def call_registry_tool(db: AsyncSession, *, caller: McpCaller, tool_name: 
     return {**result, "required_scope": scope} if scope not in caller.scopes else result
 
 
-async def _session_id(db: AsyncSession, caller: McpCaller, user: User, workspace: str, activity: str) -> str:
-    # The person's session the call belongs to, which holds its approvals across turns: the platform session of the
-    # device or runner job the launcher session runs (each turn has a launcher session of its own), else that launcher
-    # session, else the connection's daily activity session.
-    from .devices.device_turn_results import caller_device_job
+async def _launcher_session_id(db: AsyncSession, caller: McpCaller, user: User, workspace: str, activity: str) -> str:
     from .mcp_workflow_run_session import _gateway
 
-    job = await caller_device_job(db, caller, user, workspace)
-    if job is not None:
-        return str(job.session_id)
     gateway = await _gateway(db, caller, user, workspace) if workspace else None
     return str(gateway.id) if gateway is not None else activity
 

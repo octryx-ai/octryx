@@ -1,4 +1,4 @@
-"""Shared helpers for the test_codex_driver_* modules."""
+"""Shared helpers for the Codex driver and ACP Codex tests."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 
-def _prepared(tmp_path: Path, **env: str) -> SimpleNamespace:
+def codex_prepared(tmp_path: Path, **env: str) -> SimpleNamespace:
     session = tmp_path / "sessions" / "k1"
     session.mkdir(parents=True)
     return SimpleNamespace(
@@ -19,7 +19,7 @@ def _prepared(tmp_path: Path, **env: str) -> SimpleNamespace:
                "hook_shim": "/opt/octryx/bin/octryx-claude", "permission_mode": "bypassPermissions"})
 
 
-def _stop_replay(*rounds, then=None):
+def stop_replay(*rounds, then=None):
     from octryx_claude import plain_driver
     from octryx_claude.hooks import STOP_VERDICT_FILE
     from octryx_claude.state import write_private_json
@@ -39,3 +39,16 @@ def _stop_replay(*rounds, then=None):
         return answer, judged
 
     return replay
+
+
+def codex_launch(monkeypatch, tmp_path: Path, **scenario) -> Path:
+    from octryx_claude import cli_session, codex_cli, engine_choice
+    from tests.codex_appserver_fake import fake_appserver
+
+    codex = fake_appserver(tmp_path / "bin", **scenario)
+    monkeypatch.setenv("OCTRYX_CODEX_PATH", str(codex))
+    monkeypatch.setattr(codex_cli, "call_control_plane", cli_session.call_control_plane)  # launch_env's fake
+    monkeypatch.setattr(engine_choice, "fetch", lambda *_a, **_k: engine_choice.EngineSetting(
+        engine=engine_choice.CODEX, source="workspace", allowed=(engine_choice.CLAUDE_CODE, engine_choice.CODEX),
+        known=True))
+    return codex

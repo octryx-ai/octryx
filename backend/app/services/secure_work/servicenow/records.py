@@ -14,7 +14,7 @@ from ...servicenow_record_limit import describe
 from ..intake.connections import intake_connection_config
 from ..intake.pipeline import text
 from ..intake.protocol import Listed
-from ..jira_values import parse_datetime
+from ..jira_values import organization_value, parse_datetime
 from .changed_since import changed_closed_records, window_minutes
 from .config import SOURCE_TYPE, is_closed, mapped_state, normalize_intake
 from .source import CODE_CONNECTION_UNAVAILABLE, IntakeSourceError, Listing, list_open_records
@@ -43,6 +43,9 @@ def _fields(record: Mapping[str, Any], table: str, state_source: str) -> dict[st
     fields = {"table": table, "sys_id": record.get("sys_id"), "state": record.get("state"),
               "assignment_group": record.get("assignment_group"), "opened_at": record.get("opened_at"),
               "state_mapping": state_source}
+    organization = organization_value(record.get("company"))
+    if organization:
+        fields["organization"] = organization
     service = record.get("service") or record.get("business_service")
     if service:
         fields["service"] = service

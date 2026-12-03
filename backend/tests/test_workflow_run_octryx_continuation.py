@@ -164,3 +164,25 @@ def test_only_model_service_and_gateway_errors_count_as_temporary():
     assert not is_transient_failure("error", "The test file can't be created.")
     assert is_transient_failure("service_restarted", "") and is_transient_failure("turn_stalled", "")
     assert not is_transient_failure("error", "You've hit your weekly limit · resets Nov 13 at 11am")
+
+
+@pytest.mark.asyncio
+async def test_a_savepoint_after_an_offered_turn_neither_publishes_nor_drops_it(db):
+    from app.services.workflow_runs.octryx.turn_offered import offered_after_commit
+
+    admin, device, thread, _run = await _device_run(db)
+    job = await start_turn(db, owner_user_id=admin.id, device=await db.get(UserDevice, device.id),
+                           session_id=thread.id, workspace_id=thread.project_id, folder=FOLDER, profile="governed",
+                           prompt="offered")
+    await offered_after_commit(db, job.id)
+
+    async with db.begin_nested():
+        pass
+    try:
+        async with db.begin_nested():
+            raise ValueError("a savepoint rolled back")
+    except ValueError:
+        pass
+
+    offered = db.sync_session.info.get("workflow_continuation_offered")
+    assert offered and offered[-1][0] == thread.id

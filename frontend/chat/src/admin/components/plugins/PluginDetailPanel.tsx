@@ -5,6 +5,8 @@ import { flowEditorHref } from "../../editorLinks";
 import { loadPlugin, type PluginContribution, type PluginInstall, type PluginPermissions } from "./pluginsApi";
 import { contributionName, kindLabel, pluginErrorView, uiContents } from "./pluginsModel";
 import { installedText } from "./pluginWords";
+import { PluginEventSecret } from "./PluginEventSecret";
+import { PluginMcpToken } from "./PluginMcpToken";
 import { PluginSettingsForm } from "./PluginSettingsForm";
 
 function Block({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
@@ -36,7 +38,9 @@ const hasSettings = (install: PluginInstall) => {
 
 // One plugin switched on in a Workspace: what it brought there, its pages and its settings (contract §4/§6). On and
 // off is the switch in the list; who may switch edits the settings, everyone else reads them.
-export function PluginDetailPanel({ installId, canEdit, onClose }: { installId: string; canEdit: boolean; onClose: () => void }) {
+export function PluginDetailPanel({ installId, canEdit, onClose, issuedMcpToken }: {
+  installId: string; canEdit: boolean; onClose: () => void; issuedMcpToken?: string | null;
+}) {
   const [install, setInstall] = useState<PluginInstall | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -82,6 +86,16 @@ export function PluginDetailPanel({ installId, canEdit, onClose }: { installId: 
                 </li>
               ))}
             </ul>
+          </Block>
+        ) : null}
+        {install.triggers?.length && install.workspace_id ? (
+          <Block title="Events for flows" testId="plugin-events">
+            <PluginEventSecret install={install} canEdit={canEdit} />
+          </Block>
+        ) : null}
+        {install.mcp_token_set !== undefined && install.workspace_id ? (
+          <Block title="MCP access token" testId="plugin-mcp-token-block">
+            <PluginMcpToken install={install} canEdit={canEdit} issued={issuedMcpToken} />
           </Block>
         ) : null}
         {hasSettings(install) ? (

@@ -21,15 +21,14 @@ from .local_policy import (
     load_policy,
     session_dir,
 )
+from .shell_tools import shell_command
 
 READS = frozenset({"Read", "Glob", "Grep", "LS", "NotebookRead"})
 # Claude Code's own tools that touch nothing outside the session (the server's READ_TOOLS without web access).
 # ``claude -p`` with background subagents waits with ScheduleWakeup and Monitor. ScheduleWakeup only wakes the session;
-# Monitor runs a
-# shell command, so it is judged like Bash.
+# Monitor runs a shell command, so it is judged like Bash (``shell_tools``).
 OWN_TOOLS = frozenset({"TodoWrite", "TodoRead", "Task", "Agent", "BashOutput", "KillShell", "KillBash", "TaskOutput",
                        "TaskStop", "ToolSearch", "ScheduleWakeup", "TaskList", "TaskGet", "TaskCreate", "TaskUpdate"})
-SHELL_LIKE = frozenset({"Monitor"})
 
 
 # --- the decision ---------------------------------------------------------------------------------------------------
@@ -89,8 +88,8 @@ def decide(hook_input: dict[str, Any], policy: dict[str, Any] | None,
         return ALLOW, "", ""
     if tool_name in READS or tool_name in WRITES:
         return _path_decision(tool_name, tool_input, cwd, policy), "", ""
-    if tool_name == "Bash" or tool_name in SHELL_LIKE:
-        return _bash_decision(str(tool_input.get("command") or ""), cwd, policy)
+    if (command := shell_command(tool_name, tool_input)) is not None:
+        return _bash_decision(command, cwd, policy)
     if tool_name.startswith(browser_rules.BROWSER_TOOL_PREFIX):
         refused = browser_rules.browser_rule(tool_name, tool_input)
         return (DENY, *refused) if refused is not None else (ALLOW, "", "")
@@ -147,7 +146,8 @@ def fast_hook(event: str, raw: bytes) -> bool:
     if not isinstance(hook_input, dict):
         return False
     tool_name = str(hook_input.get("tool_name") or "")
-    if tool_name == "Bash" and _wrapped_test_run(hook_input, _read_json(folder / CONTRACT_FILE)):
+    if shell_command(tool_name, hook_input.get("tool_input")) is not None and _wrapped_test_run(
+            hook_input, _read_json(folder / CONTRACT_FILE)):
         return False
     if event == "pre-tool-use" and "/tool-results/" in json.dumps(hook_input.get("tool_input")):
         return False  # possibly the session's own spilled output: the full hook reads it from a copy (spill_copy)

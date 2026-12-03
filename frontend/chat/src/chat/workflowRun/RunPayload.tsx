@@ -1,5 +1,11 @@
+import { lazy, Suspense } from "react";
+
 import { FOLD_AT, foldPreview } from "./workflowRunModel";
 import { type PayloadView } from "./workflowRunPayloadView";
+
+const MarkdownRenderer = lazy(async () => ({ default: (await import("../MarkdownRenderer")).MarkdownRenderer }));
+const pageTheme = (): "dark" | "light" =>
+  typeof document !== "undefined" && document.documentElement?.getAttribute("data-theme") === "light" ? "light" : "dark";
 
 // The typed payload a confirmation decides on: the test contract's criteria with their commands, a drafted
 // text, or the facts of the next step; what blocks a confirm is listed, never hidden.
@@ -22,6 +28,13 @@ export function RunPayload({ view }: { view: PayloadView | null }) {
             <li key={line}>{line}</li>
           ))}
         </ul>
+      ) : null}
+      {view.markdown ? (
+        <div className="workflow-run-banner__markdown" data-testid="run-payload-markdown">
+          <Suspense fallback={<pre className="workflow-run-banner__text">{view.markdown}</pre>}>
+            <MarkdownRenderer content={view.markdown} theme={pageTheme()} />
+          </Suspense>
+        </div>
       ) : null}
       {view.text && view.text.length > FOLD_AT ? (
         <details className="workflow-run-banner__fold" data-testid="run-payload-fold">

@@ -44,6 +44,7 @@ RUNTIME_SETTINGS_RESPONSE_KEYS = (
     "artifact_store_prefix",
     "artifact_store_s3_region",
     "artifact_store_s3_endpoint_url",
+    "allow_seat_generation",
 )
 
 

@@ -94,10 +94,14 @@ def _offer(repo, job_id="dj_1", turn_id="t1", **extra):
             "profile": "governed", "workspace_id": "ws-1", "limits": {"approval_timeout_s": 1}, **extra}
 
 
+# Only a hang ends the wait: a loaded gate may take seconds to start a turn's subprocesses.
+HANG_SECONDS = 60.0
+
+
 async def _settle(manager):
-    for _ in range(200):
-        if not manager.turns:
-            return
+    deadline = asyncio.get_running_loop().time() + HANG_SECONDS
+    while manager.turns:
+        assert asyncio.get_running_loop().time() < deadline, f"device turns still running: {list(manager.turns)}"
         await asyncio.sleep(0.01)
 
 

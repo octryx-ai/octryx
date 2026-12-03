@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
-from octryx_claude import review_call
+from octryx_claude import codex_config, review_call
 from octryx_claude.device_session import PreparedSession
 from octryx_claude.review_call import ReviewCallDriver, claude_command, claude_message, claude_result, codex_command
+from tests.codex_driver_support import codex_prepared
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
@@ -46,6 +48,34 @@ def test_the_codex_call_runs_read_only_in_an_empty_folder_without_a_thread():
     assert args[:3] == ["codex", "exec", "--json"] and "--ephemeral" in args and "resume" not in args
     assert args[args.index("--sandbox") + 1] == "read-only" and args[args.index("-C") + 1] == "/tmp/empty"
     assert args[args.index("--image") + 1] == "/tmp/a.png" and args[args.index("-m") + 1] == "gpt-6-luna"
+
+
+def test_a_codex_review_reads_only_and_cannot_read_the_launchers_state(tmp_path, monkeypatch):
+    import tomllib
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    calls: list[list[str]] = []
+
+    async def run(args, **_kwargs):
+        calls.append(args)
+        Path(args[args.index("-o") + 1]).write_text("ok")
+        return 0, []
+
+    monkeypatch.setattr(review_call, "_run", run)
+    prepared = codex_prepared(tmp_path / "state")
+    prepared.cli_path = "codex"
+    folder = tmp_path / "call"
+    folder.mkdir()
+    driver = ReviewCallDriver(lambda *a: (True, {}))
+    assert asyncio.run(driver._codex(prepared, _request(images=[]), folder))["text"] == "ok"
+    [args] = calls
+    assert "--sandbox" not in args and args[args.index("-c") + 1] == 'default_permissions="octryx"'
+    home = codex_config.codex_home(prepared)
+    config = tomllib.loads((home / "config.toml").read_text())
+    assert config["sandbox_mode"] == "read-only" and config["default_permissions"] == "octryx"
+    assert config["permissions"]["octryx"]["extends"] == ":read-only"
+    assert config["permissions"]["octryx"]["filesystem"][str(tmp_path / "state")] == "deny"
+    assert prepared.extra["permission_mode"] == "bypassPermissions"  # the session's own mode is untouched
 
 
 def test_the_answer_usage_and_model_come_from_the_result_line():

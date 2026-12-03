@@ -8,7 +8,7 @@ from .credentials import (
     revoke_refresh_token,
     rotate_refresh_token,
 )
-from .service import decode_token, get_current_user, require_api_key_scope, require_role, security
+from .service import decode_token, get_current_user, require_role, security
 from .tokens import (
     JWT_ALGORITHM,
     SESSION_STREAM_TOKEN_SCOPE,
@@ -32,7 +32,6 @@ __all__ = [
     "decode_token",
     "get_current_user",
     "hash_password",
-    "require_api_key_scope",
     "require_role",
     "resolve_bearer_principal_user_id",
     "revoke_refresh_token",

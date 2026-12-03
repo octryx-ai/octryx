@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 
 from sqlalchemy.exc import OperationalError
@@ -70,7 +71,7 @@ async def start_turn(request: TurnRequest, *, session_factory=None) -> PreparedT
             return TurnRefusal(TurnRefusalState.RUNNER_REFUSED, started.detail())
         await db.commit()
         await publish(await db.get(DeviceJob, started.job_id), {"eventType": "turn_offered"})
-    return prepared
+    return dataclasses.replace(prepared, device_job_id=started.job_id)
 
 
 async def load_prepared_session(db: AsyncSession, prepared: PreparedTurn) -> AgentSession | None:

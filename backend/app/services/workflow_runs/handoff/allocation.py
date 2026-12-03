@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import FlowDefinition, FlowDefinitionVersion, Session, User, WorkflowRun, WorkflowRunSession
 from ...secure_work.access import get_scoped_work_item
+from ...workspace_settings.glossary import snapshot_glossary
 from ..graph_validation import validate_phased_definition
 from ..phase_agents import phase_agent_db_errors
 from ..phase_outputs import HANDOFF_KEY
@@ -18,6 +19,19 @@ from .permissions import rights_evaluator
 
 HANDOFF_BINDING_KEY = "handoff_binding"
 PENDING_COMMIT = "handoff_commit_pending"
+
+
+def _refuse_server_build(target: dict, definition: dict, workflow: str, actor_id: str) -> None:
+    from app.services.execution_runtime.build_guard_rules import SERVER_BUILD_NOT_ALLOWED
+
+    from ..runtime_target.server_build import logger as server_build_log
+    from ..runtime_target.server_build import server_build_refusal
+
+    # A child that builds or tests never runs on the server: the receiver chooses a device.
+    if (server_build := server_build_refusal(target, definition=definition)) is not None:
+        server_build_log.warning("server_build_not_allowed: where=handoff_child workflow=%s steps=%s actor=%s",
+                                 workflow, server_build[1], actor_id)
+        refuse(SERVER_BUILD_NOT_ALLOWED, server_build[0])
 
 
 async def allocate_child(*, db: AsyncSession, parent: WorkflowRun, handoff, actor: User, runtime_proof: dict) -> dict:
@@ -50,16 +64,7 @@ async def allocate_child(*, db: AsyncSession, parent: WorkflowRun, handoff, acto
             or parse_target(current["runtime_target"]) != parse_target(runtime_proof.get("runtime_target"))
             or handoff.child_run_id or handoff.receiver_session_id):
         refuse("needs_configuration", "Allocation needs an unchanged current receiver proof and an empty child slot")
-    from app.services.execution_runtime.build_guard_rules import SERVER_BUILD_NOT_ALLOWED
-
-    from ..runtime_target.server_build import logger as server_build_log
-    from ..runtime_target.server_build import server_build_refusal
-
-    # A child that builds or tests never runs on the server: the receiver chooses a device.
-    if (server_build := server_build_refusal(current["runtime_target"], definition=definition)) is not None:
-        server_build_log.warning("server_build_not_allowed: where=handoff_child workflow=%s steps=%s actor=%s",
-                                 flow.key, server_build[1], actor.id)
-        refuse(SERVER_BUILD_NOT_ALLOWED, server_build[0])
+    _refuse_server_build(current["runtime_target"], definition, flow.key, actor.id)
     item = await get_scoped_work_item(db, actor, scope["work_item_id"]) if scope["work_item_id"] else None
     binding = {"handoff_id": handoff.id, "parent_run_id": parent.id, "parent_node_id": handoff.parent_node_id,
         "parent_entry": handoff.parent_entry, "actor_id": actor.id, "owner_epoch": handoff.owner_epoch + 1,
@@ -80,6 +85,7 @@ async def allocate_child(*, db: AsyncSession, parent: WorkflowRun, handoff, acto
     apply_to_thread(session, current["runtime_target"])
     db.add_all([child, session])
     await db.flush()
+    await snapshot_glossary(db, child)
     session.metadata_ = {**session.metadata_, RUN_METADATA_KEY: child.id}
     db.add(WorkflowRunSession(run_id=child.id, session_id=session.id, role="main", active=True,
         runtime="octryx_claude" if current["runtime_target"]["kind"] == "terminal" else "chat"))

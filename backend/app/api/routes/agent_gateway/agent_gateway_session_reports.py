@@ -112,30 +112,6 @@ async def tool_audit(request: Request, db: AsyncSession = Depends(get_db)):
     return {"state": STATE_RECORDED, **counts, **({"workflow_run": contract} if contract else {})}
 
 
-MAX_LESSONS_BODY_BYTES = 64 * 1024
-
-
-@router.post("/sessions/lessons")
-async def session_lessons(request: Request, db: AsyncSession = Depends(get_db)):
-    """Lessons learned for the team from this session, in the session's own Workspace."""
-    from ....services.knowledge.memory.session_lessons import capture_session_lessons  # noqa: PLC0415
-
-    resolved = await _identity_and_session(request, db)
-    if isinstance(resolved, GatewayRefusal):
-        return _from_refusal(resolved)
-    identity, session = resolved
-    body = await _bounded_json(request, MAX_LESSONS_BODY_BYTES)
-    if isinstance(body, tuple):
-        return _refusal(STATE_DENIED, *body)
-    if session.parent_session_id or (session.sub_agent_depth or 0) > 0:
-        return JSONResponse({"state": "skipped", "reason": "sub_agent_session"})
-    result = await capture_session_lessons(db, user_id=str(identity.user.id), workspace_id=identity.workspace_id,
-                                           session_id=session.id, ref=body.get("ref"), facts=body.get("facts"),
-                                           summary=body.get("summary"))
-    await db.commit()
-    return JSONResponse(result, headers={"cache-control": "no-store"})
-
-
 @router.post("/sessions/verification")
 async def verification(
     request: Request,

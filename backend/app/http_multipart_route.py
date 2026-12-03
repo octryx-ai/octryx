@@ -8,11 +8,13 @@ from typing import Any
 
 from fastapi import HTTPException, params
 from fastapi.routing import APIRoute
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 from starlette.responses import Response
 
 from .db import get_db
 from .http_security import API_KEY_HEADER
+from .models import User
 from .multipart_admission_policy import (
     MAX_FORM_FIELD_BYTES,
     MAX_FORM_FIELDS,
@@ -25,29 +27,44 @@ from .services.auth.tokens import cookie_access_token, decode_token
 FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
 
 
-# Admitted when any credential the request presents verifies: a route's own login accepts whichever one is valid (a
-# stale bearer next to a live session cookie is still a signed-in browser). A token by its signature, a key by lookup.
+async def _token_admits(db: AsyncSession, request: Request, token: str) -> bool:
+    try:
+        user_id = decode_token(token, allow_phone=True)
+    except HTTPException:
+        return False
+    user = await db.get(User, user_id)
+    if user is None or not user.is_active:
+        return False
+    from .services.mobile.session import mobile_access_refusal  # noqa: PLC0415 - mobile builds on the auth stack
+
+    return not await mobile_access_refusal(db, token, user_id=user.id, method=request.method, path=request.url.path)
+
+
+# Admitted when any credential the request presents passes what the route's login would check: a signed token of an
+# active user (and a phone still paired and allowed here), or a known API key. A stale bearer next to a live session
+# cookie is still a signed-in browser.
 async def verified_credential(request: Request) -> bool:
     scheme, _, bearer = str(request.headers.get("authorization") or "").partition(" ")
-    tokens = [bearer.strip() if scheme.lower() == "bearer" else "", cookie_access_token(request)]
-    for token in filter(None, tokens):
-        try:
-            decode_token(token, allow_phone=True)
-        except HTTPException:
-            continue
-        return True
+    tokens = [token for token in (bearer.strip() if scheme.lower() == "bearer" else "", cookie_access_token(request))
+              if token]
     raw_key = str(request.headers.get(API_KEY_HEADER) or "").strip()
-    if not raw_key:
+    if not tokens and not raw_key:
         return False
     sessions = request.app.dependency_overrides.get(get_db, get_db)()
     db = await anext(sessions)
     try:
-        await authenticate_api_key(db, raw_key)
-    except HTTPException:
-        return False
+        for token in tokens:
+            if await _token_admits(db, request, token):
+                return True
+        if not raw_key:
+            return False
+        try:
+            await authenticate_api_key(db, raw_key)
+        except HTTPException:
+            return False
+        return True
     finally:
         await sessions.aclose()
-    return True
 
 
 def _body_kind(route: APIRoute) -> str:

@@ -34,9 +34,14 @@ async def get_project_role_for_user(
     user_id: str,
     project_id: str,
 ) -> str | None:
-    # Admins get ``admin`` everywhere except in somebody else's private Workspace, where only its owner has a role.
+    # Admins get ``admin`` everywhere except in another's private Workspace and, on a Workspace-bound key, outside it.
+    from .data_access import current_viewer  # noqa: PLC0415
     from .project.private_workspace import private_project, private_role  # noqa: PLC0415
 
+    viewer = current_viewer()
+    bound = getattr(viewer, "workspace_id", None)
+    if bound and project_id != bound and getattr(viewer, "user_id", None) == user_id:
+        return None
     private = await private_project(db, project_id)
     if private is not None:
         return private_role(private, user_id)

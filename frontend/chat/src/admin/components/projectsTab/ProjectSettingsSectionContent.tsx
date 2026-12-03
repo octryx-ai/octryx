@@ -8,10 +8,12 @@ import { WorkspaceCodingSection } from "../workspaceSettings/WorkspaceCodingSect
 import { WorkspaceRulesSection } from "../workspaceSettings/WorkspaceRulesSection";
 import { WorkspaceDocumentationTargetCard } from "../workspaceSettings/WorkspaceDocumentationTargetCard";
 import { WorkspaceCorpIdentityCard } from "../workspaceSettings/WorkspaceCorpIdentityCard";
+import { WorkspaceGlossaryCard } from "../workspaceSettings/WorkspaceGlossaryCard";
 import { KnowledgeRepositoryPolicyPanel } from "../workspaceKnowledge/KnowledgeRepositoryPolicyPanel";
 import { AdminWorkspaceCompositionSection } from "./AdminWorkspaceCompositionSection";
 import { ProjectAccessSection } from "./ProjectAccessSection";
 import { WorkspaceRolesSection } from "../workRoles/WorkspaceRolesSection";
+import { WorkspaceIntegrationsSection } from "../workspaceIntegrations/WorkspaceIntegrationsSection";
 import { PluginsPage } from "../plugins/PluginsPage";
 import { ProjectConnectorSettingsSection } from "./ProjectConnectorSettingsSection";
 import { ProjectKnowledgeLookupSection } from "./ProjectKnowledgeLookupSection";
@@ -49,6 +51,8 @@ export function ProjectSettingsSectionContent({
     case "roles":
       // Work roles of this Workspace (board 8): assignments, the "Role-based tools" switch, effective permission.
       return <WorkspaceRolesSection workspaceId={project.id} workspaceName={project.name} />;
+    case "integrations":
+      return <WorkspaceIntegrationsSection workspaceId={project.id} />;
     case "plugins":
       // Workspace settings open from Admin; the server still decides (403 hides the install action).
       return <PluginsPage mode="workspace" workspace={{ id: project.id, name: project.name }} isPlatformAdmin={isAdmin} />;
@@ -114,6 +118,7 @@ function KnowledgeSection({ ctx, project, isAdmin }: { ctx: Ctx; project: AdminP
       <ProjectKnowledgeLookupSection ctx={ctx} />
       {/* Where runs publish feature documentation (`section=documentation` opens it). */}
       <WorkspaceDocumentationTargetCard projectId={project.id} isAdmin={isAdmin} />
+      <WorkspaceGlossaryCard projectId={project.id} />
       <ProjectResourcesSection ctx={ctx} view="knowledge" />
     </>
   );

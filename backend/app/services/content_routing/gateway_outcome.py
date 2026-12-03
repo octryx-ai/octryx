@@ -175,7 +175,7 @@ def recorded(handler: Handler) -> Handler:
             if response is not None:
                 from ..model_gateway.inbound.refusal_note import note_refusal
 
-                await note_refusal(outcome.session_id, response)
+                await note_refusal(outcome.session_id, response, route=outcome.route)
 
     return run
 

@@ -15,6 +15,7 @@ from app.services.control_plane_service import (
     toggle_runtime_target,
     upsert_runtime_target,
 )
+from tests.support.actor_users import ensure_actor_users
 
 
 async def _audit_log(db, action: str, resource_id: str) -> AuditLog:
@@ -69,6 +70,7 @@ def _assert_runtime_audit_has_no_test_secret_values(details: dict) -> None:
 
 @pytest.mark.asyncio
 async def test_update_runtime_settings_records_secret_safe_audit_log(db):
+    await ensure_actor_users(db, "runtime-audit-admin")
     before = await admin_runtime_service.get_runtime_settings(
         db,
         get_or_create_control_plane_config_func=get_or_create_control_plane_config,
@@ -93,6 +95,7 @@ async def test_update_runtime_settings_records_secret_safe_audit_log(db):
 
 @pytest.mark.asyncio
 async def test_runtime_target_mutations_record_secret_safe_audit_logs(db):
+    await ensure_actor_users(db, "runtime-audit-admin")
     suffix = uuid.uuid4().hex[:8]
     primary_provider = _runtime_provider(name=f"runtime-audit-primary-{suffix}", model_id="model-a")
     secondary_provider = _runtime_provider(name=f"runtime-audit-secondary-{suffix}", model_id="model-c")

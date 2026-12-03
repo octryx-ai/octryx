@@ -1,1 +1,1 @@
-"""Workers: pool, shifts, delegation, escalation, monitoring and reporting."""
+"""Workers: pool, shifts, escalation, monitoring and reporting."""

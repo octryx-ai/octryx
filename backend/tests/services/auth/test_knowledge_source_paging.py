@@ -9,7 +9,7 @@ from app.services.auth import get_current_user
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_outsider, seed_workspace
 from tests.knowledge_runtime_support import set_evidence_runtime
-from tests.support.multipart_admission_support import OVERRIDDEN_USER_CREDENTIAL
+from tests.support.multipart_admission_support import overridden_user_credential
 
 BASE = "/api/v1/workspaces"
 
@@ -37,7 +37,7 @@ async def _upload(client, workspace_id: str, key: str, title: str) -> None:
     response = await client.post(
         f"{BASE}/{workspace_id}/knowledge/sources",
         files={"file": ("doc.txt", f"{title} body text.\n".encode(), "text/plain")},
-        headers=OVERRIDDEN_USER_CREDENTIAL,
+        headers=overridden_user_credential(),
         data={"source_key": key, "display_title": title},
     )
     assert response.status_code == 201, response.text

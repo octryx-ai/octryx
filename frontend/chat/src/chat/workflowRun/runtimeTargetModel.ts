@@ -1,5 +1,5 @@
 import { WORKFLOW_RUNS_PATH } from "./workflowRunRequests";
-import type { ExecutionTarget } from "../devices/executionTarget";
+import { POOL_DEVICE_ID, type ExecutionTarget } from "../devices/executionTarget";
 
 // auto is resolved by the server at start; the run then carries the concrete target.
 export type RuntimeTarget =
@@ -19,6 +19,8 @@ export type RunRuntimeTarget = {
   profile?: string;
   model?: string;
   online?: boolean;
+  // A run on the server runners: its device id names one runner, but the thread sends to the pool.
+  pool?: boolean;
   resolved_from?: string;
   reason?: string;
 };
@@ -68,6 +70,9 @@ export function runtimeTargetReason(target: RunRuntimeTarget | null | undefined)
 // The server refuses anything else.
 export function composerTargetOf(target: RunRuntimeTarget | null | undefined): ExecutionTarget | null {
   if (!target || target.kind !== "device" || !target.device_id || !target.folder) return null;
+  // A pool run's thread names no runner and no folder: the pool keeps it on the run's runner and its folder.
+  if (target.pool) return { kind: "device", deviceId: POOL_DEVICE_ID, folder: "",
+    profile: target.profile === "seat" ? "seat" : "governed", model: target.model ?? "" };
   return { kind: "device", deviceId: target.device_id, folder: target.folder,
     profile: target.profile === "seat" ? "seat" : "governed", model: target.model ?? "" };
 }

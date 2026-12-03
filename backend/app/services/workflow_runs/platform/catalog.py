@@ -42,6 +42,16 @@ HANDS_ON_RUN = "hands_on.run"
 BUG_INTAKE_CHECK = "bug.intake_check"
 BUG_REPORT = "bug.report"
 PUBLISH_SPEC = "documentation.publish_spec"
+# A flow's Gather: read items from one source through the source contract (``workflow_runs/sources``), no model.
+SOURCE_LIST = "source.list"
+# A flow's Compose: one gateway model call over the gathered items, no tools (``workflow_runs/sources/compose``).
+COMPOSE_BRIEF = "compose.brief"
+# A flow's Post: the composed brief to a place bound to the Workspace (``flows/post_targets``), no model.
+CHANNEL_POST = "channel.post"
+# A flow's "who does what": the gathered items grouped by assignee, requester and parent (``sources/team_view``).
+TEAM_WHO_DOES_WHAT = "team.who_does_what"
+# A flow's team trends: this month against the last, from the dated team facts (``sources/team_trends_block``).
+TEAM_TRENDS = "team.trends"
 PUBLISH_FEATURE = "documentation.publish_feature"
 SKIPPED = "skipped"
 DOCUMENTATION_ROUTES = frozenset({"succeeded", "failed", SKIPPED})
@@ -78,6 +88,14 @@ ACTIONS: dict[str, ActionSpec] = {
                            (("event", frozenset({"cannot_reproduce", "fixed", "released"})),), requestable=False),
     PUBLISH_SPEC: ActionSpec(PUBLISH_SPEC, "deliver", frozenset(), requestable=False),
     PUBLISH_FEATURE: ActionSpec(PUBLISH_FEATURE, "deliver", frozenset(), requestable=False),
+    SOURCE_LIST: ActionSpec(SOURCE_LIST, "read_only", frozenset({"source", "query"}), frozenset({"source"}),
+                            requestable=False),
+    COMPOSE_BRIEF: ActionSpec(COMPOSE_BRIEF, "read_only", frozenset({"instruction", "from"}),
+                              frozenset({"instruction"}), requestable=False),
+    CHANNEL_POST: ActionSpec(CHANNEL_POST, "deliver", frozenset({"target", "from"}), frozenset({"target"}),
+                             requestable=False),
+    TEAM_WHO_DOES_WHAT: ActionSpec(TEAM_WHO_DOES_WHAT, "read_only", frozenset(), requestable=False),
+    TEAM_TRENDS: ActionSpec(TEAM_TRENDS, "read_only", frozenset(), requestable=False),
 }
 # Raw Jira status vocabulary is never a workflow parameter: the write-back mapping owns it.
 FORBIDDEN_PARAMS = frozenset({"status", "jira_status", "transition", "transition_id"})

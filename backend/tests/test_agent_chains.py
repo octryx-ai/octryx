@@ -116,6 +116,9 @@ async def test_execute_agent_chain_parallel_group_runs_concurrently_and_feeds_co
     project = (await db.execute(select(Project).where(Project.name == "acme-orders"))).scalar_one()
     current_user = (await db.execute(select(User).where(User.username == "admin"))).scalar_one()
     parent_session_id = str(uuid.uuid4())
+    db.add(Session(id=parent_session_id, user_id=current_user.id, agent_type="diagnosis", status="active",
+                   metadata_={}))
+    await db.commit()
 
     template = await templates.create_agent_chain_template(
         db,

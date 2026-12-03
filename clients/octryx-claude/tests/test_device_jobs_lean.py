@@ -119,7 +119,7 @@ def test_a_run_turn_without_the_platforms_prompt_text_does_not_start():
 
 
 @pytest.mark.asyncio
-async def test_the_offers_subagents_flag_reaches_the_turn_and_defaults_off(state, tmp_path):
+async def test_the_offers_subagents_and_restricted_flags_reach_the_turn_and_default_off(state, tmp_path):
     seen = []
 
     class Recording(FakeDriver):
@@ -128,11 +128,12 @@ async def test_the_offers_subagents_flag_reaches_the_turn_and_defaults_off(state
             return await super().run_turn(prepared, **kwargs)
 
     manager, _channel, repo = _manager(state, tmp_path, driver=Recording())
-    await manager.handle("job_offer", _offer(repo, workflow_run_id="run-1", subagents=True))
+    await manager.handle("job_offer", _offer(repo, workflow_run_id="run-1", subagents=True, restricted=True))
     await _settle(manager)
     await manager.handle("job_offer", _offer(repo, job_id="dj_2", turn_id="t2", workflow_run_id="run-1"))
     await _settle(manager)
-    assert [(extra["lean"], extra["subagents"]) for extra in seen] == [(True, True), (True, False)]
+    assert [(extra["lean"], extra["subagents"], extra["restricted"]) for extra in seen] == [
+        (True, True, True), (True, False, False)]
 
 
 @pytest.mark.asyncio

@@ -2,8 +2,9 @@
 
 from typing import Any
 
+TEAMS_PLUGIN_ID = "msteams"
 PLUGIN_INFO: dict[str, Any] = {
-    "id": "msteams",
+    "id": TEAMS_PLUGIN_ID,
     "name": "Microsoft Teams",
     "description": "Microsoft Teams Bot Framework channel plugin for sending and receiving messages",
     "version": "0.1.0",

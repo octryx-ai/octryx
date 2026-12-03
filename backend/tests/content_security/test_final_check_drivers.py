@@ -214,7 +214,7 @@ async def test_a_spent_request_budget_is_refused_at_the_final_bytes(monkeypatch)
 
 
 SEND_SITES = {
-    "app/services/model_gateway/litellm/client.py": {("_request", "request")},
+    "app/services/model_gateway/litellm/client.py": {("_sent", "request")},
 }
 _SENDS = frozenset({"post", "stream", "request", "send", "to_thread"})
 

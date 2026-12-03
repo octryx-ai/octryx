@@ -34,14 +34,28 @@ async def start_work_item(db: AsyncSession, work_item_id: str | None) -> WorkIte
 
 
 async def _start_target(db: AsyncSession, *, user: User, scope: str, raw: Any, repository: str | None,
-                        session: Any) -> dict[str, Any] | None:
+                        session: Any, definition: dict[str, Any]) -> dict[str, Any] | None:
     from ..devices.chat_turn import device_thread_target
-    from .runtime_target.target import validate_target
+    from .runtime_target.runtime_free import runtime_free
+    from .runtime_target.target import KIND_AUTO, KIND_SERVER, validate_target
+
+    named = raw.get("kind") if isinstance(raw, dict) else raw
+    if runtime_free(definition) and named in (None, KIND_SERVER, KIND_AUTO):
+        return None
 
     # A run named no runtime from a thread that runs on a device or runner: it runs where its thread runs.
     if raw is None and session is not None and device_thread_target(session) is not None:
         return None
     return await validate_target(db, user=user, project_id=scope, raw=raw, repository=repository)
+
+
+async def _refuse_flow_on_work_item(db: AsyncSession, workflow_key: str, scope: str | None) -> None:
+    from ..flows.dispatch_guard import is_flow_workflow
+
+    # A flow's outcomes are a brief's (done, stopped), not a Work item's: started on one it would move the item.
+    if await is_flow_workflow(db, workflow_key, scope):
+        raise WorkflowRunError("flow_takes_no_work_item", "A flow runs on its own; it is not started on a Work item.",
+                               422)
 
 
 async def plan_start(db: AsyncSession, *, user: User, workflow_key: str, project_id: str | None,
@@ -63,8 +77,6 @@ async def plan_start(db: AsyncSession, *, user: User, workflow_key: str, project
         from .definition_of_ready import default_repository
 
         repository = await default_repository(db, item.id if item is not None else None, scope)
-    target = await _start_target(db, user=user, scope=scope, raw=runtime_target, repository=repository,
-                                 session=session)
     phased = await published_phased_flow(db, workflow_key, scope)
     if phased is None:
         from ..run_admission.archived_workflows import is_archived_workflow_key
@@ -73,6 +85,10 @@ async def plan_start(db: AsyncSession, *, user: User, workflow_key: str, project
         if await is_archived_workflow_key(db, workflow_key, project_id=scope):  # typed, never 404
             raise WorkflowRunError(WORKFLOW_ARCHIVED, f"Workflow '{workflow_key}' is archived or switched off.", 409)
         raise WorkflowRunError("unknown_workflow", f"No published workflow '{workflow_key}'.", 404)
+    if item is not None:
+        await _refuse_flow_on_work_item(db, workflow_key, scope)
+    target = await _start_target(db, user=user, scope=scope, raw=runtime_target, repository=repository,
+                                 session=session, definition=dict(phased[1].definition_json or {}))
     # A build/test workflow never starts on the server, thread untouched.
     refuse_server_build(target, workflow_key=workflow_key, where="start", thread=session, actor_id=user.id,
                         definition=dict(phased[1].definition_json or {}))

@@ -14,20 +14,20 @@ from ...time_utils import utc_now
 from ..policy_engine.runtime import alias_approvals
 from .handling import (
     ACTIONS,
+    AUDIT_ACTION,
+    AUDIT_RESOURCE,
     KINDS,
     REROUTING,
     SHIPPED_DEFAULTS,
     SURFACE_GATEWAY,
     SURFACE_PLATFORM,
     ContentKind,
-    governance_alias,
-    workspace_settings,
 )
 from .handling_preview import fixed_outcomes, reroute_masked_at, reroute_unavailable, surface_actions
+from .handling_store import governance_alias, workspace_settings
+from .ner_settings import ner_view, require_languages
 
 ACTION_DEFAULT = "default"
-AUDIT_ACTION = "content_handling.changed"
-AUDIT_RESOURCE = "workspace_content_handling"
 GOVERNANCE_ALIAS = "governance_alias"
 CODE_KIND_UNKNOWN = "content_handling_kind_unknown"
 CODE_ACTION_INVALID = "content_handling_action_invalid"
@@ -81,6 +81,7 @@ async def handling_view(db: AsyncSession, workspace_id: str, *, can_edit: bool) 
             "governance_alias": await governance_alias(db, workspace_id),
             "governance_aliases": await governance_aliases(db),
             "kinds": [_entry(info, settings) for info in KINDS],
+            "ner": await ner_view(db, workspace_id),
             "fixed": fixed_outcomes()}
 
 
@@ -157,9 +158,10 @@ async def set_handling(db: AsyncSession, workspace_id: str, kind: str, body: Any
     if action in REROUTING and await governance_row(db, workspace_id) is None:
         raise _invalid(CODE_ALIAS_REQUIRED, "Reroute sends the content to the Workspace's governance alias: set it "
                                             "first.")
+    new = None if action == ACTION_DEFAULT else action
+    await require_languages(db, workspace_id, kind, new)
     row = await stored_row(db, workspace_id, kind)
     old = row.action if row is not None else None
-    new = None if action == ACTION_DEFAULT else action
     if old != new:
         await _write(db, row, workspace_id, kind, new, user_id)
         _audit(db, user_id, workspace_id, kind, _label(old, kind), _label(new, kind))

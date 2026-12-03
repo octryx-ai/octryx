@@ -60,7 +60,7 @@ _ADMIN_ACCESS_DEFINITIONS: dict[str, dict] = {
         "type": "function",
         "function": {
             "name": "admin_delete_user",
-            "description": "Deactivate or permanently delete a user. Admin only.",
+            "description": "Deactivate a user; 'delete' does the same and keeps the account for its history. Admin only.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -69,7 +69,7 @@ _ADMIN_ACCESS_DEFINITIONS: dict[str, dict] = {
                     "action": {
                         "type": "string",
                         "enum": ["deactivate", "delete"],
-                        "description": "deactivate (default, reversible) or delete (permanent)",
+                        "description": "both deactivate (reversible); the account stays for its history",
                     },
                 },
             },

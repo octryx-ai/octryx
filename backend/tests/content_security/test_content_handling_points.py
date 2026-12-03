@@ -14,7 +14,7 @@ from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_routing import tool_results as tool_results_module
 from app.services.content_security.handling import (
     ACTIONS,
-    KIND_IDS,
+    GATEWAY_KINDS,
     SHIPPED_DEFAULTS,
     SURFACE_COMMANDS,
     SURFACE_GATEWAY,
@@ -100,7 +100,8 @@ def test_reroute_unavailability_and_reply_masking_come_from_the_points():
     assert {item["surface"] for item in reroute_unavailable("secrets")} == {"model_call_direct", "codex_seat",
                                                                            "commands"}
     gateway = {item.id for item in POINTS if item.surface == SURFACE_GATEWAY}
-    assert all(item.supported == frozenset(ACTIONS) and item.kinds == KIND_IDS for item in POINTS if item.id in gateway)
+    assert all(item.supported == frozenset(ACTIONS) and item.kinds == GATEWAY_KINDS for item in POINTS
+               if item.id in gateway)
 
 
 @pytest.mark.parametrize("action", ["refuse", "mask", "reroute", "mask_reroute", "report"])

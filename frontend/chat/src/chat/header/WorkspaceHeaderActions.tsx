@@ -34,6 +34,8 @@ export type WorkspaceHeaderActionsProps = {
   onExportAnalysisJson: () => void;
   // The holder's "Put into the session pool"; null without an open session.
   poolItem?: SessionPoolItem | null;
+  // "Propose lessons from this session"; null without an open session of a Workspace.
+  lessonsItem?: SessionPoolItem | null;
   chatTheme: "dark" | "light";
   setChatTheme: (
     value: "dark" | "light" | ((value: "dark" | "light") => "dark" | "light"),
@@ -113,6 +115,11 @@ function renderTraceAction({ traceEventCount, onOpenTrace }: Props, labelled: bo
 
 function buildHandOverItems({ poolItem = null }: Props): WorkspaceHeaderMenuItem[] {
   return poolItem ? [{ key: "pool", label: poolItem.label, icon: <ExportIcon />, onSelect: poolItem.onSelect, disabled: poolItem.disabled }] : [];
+}
+
+function buildLessonsItems({ lessonsItem = null }: Props): WorkspaceHeaderMenuItem[] {
+  return lessonsItem ? [{ key: "lessons", label: lessonsItem.label, icon: <BrainIcon />, onSelect: lessonsItem.onSelect,
+    disabled: lessonsItem.disabled }] : [];
 }
 
 function buildExportItems({ onExportEvidencePdf, onExportAnalysisJson, hasSelectedSession }: Props): WorkspaceHeaderMenuItem[] {
@@ -235,9 +242,11 @@ export function WorkspaceHeaderActions(props: WorkspaceHeaderActionsProps) {
   const traceAction = (labelled: boolean) => renderTraceAction(props, labelled);
   const exportItems = buildExportItems(props);
   const handOverItems = buildHandOverItems(props);
+  const lessonsItems = buildLessonsItems(props);
 
   if (layoutMode === "phone") {
-    const overflowItems = buildPhoneOverflowItems(props, [...handOverItems, ...exportItems], themeActionLabel, toggleTheme);
+    const overflowItems = buildPhoneOverflowItems(props, [...handOverItems, ...lessonsItems, ...exportItems], themeActionLabel,
+      toggleTheme);
 
     return (
       <div className="workspace__actions workspace__actions--compact">
@@ -265,6 +274,12 @@ export function WorkspaceHeaderActions(props: WorkspaceHeaderActionsProps) {
         <WorkspaceHeaderOverflowMenu
           items={handOverItems}
           trigger={{ label: "Hand over", ariaLabel: "Hand this chat over", icon: <ExportIcon /> }}
+        />
+      ) : null}
+      {lessonsItems.length ? (
+        <WorkspaceHeaderOverflowMenu
+          items={lessonsItems}
+          trigger={{ label: "Lessons", ariaLabel: "Lessons from this chat", icon: <BrainIcon /> }}
         />
       ) : null}
       {renderStatsShell(props)}

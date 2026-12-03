@@ -15,6 +15,7 @@ from .context_pack_structure import Structure
 # a common one (tool, result, start) little; a name the item writes like code, its route or its path outweighs them.
 EXACT, ROUTE, TITLE_WORD, TEXT_WORD = 40.0, 40.0, 2.0, 1.0
 MIN_WORD = 4
+MIN_ROUTE_TAIL = 2
 MAX_SHARE = 0.25  # a word in more than a quarter of the names (test, data, get) tells nothing; no word list
 MAX_SAME_NAME = 3  # a name defined more often is too ambiguous to follow its callers
 MIN_SHARED_WORDS = 2
@@ -43,9 +44,12 @@ def is_test(name: str) -> bool:
     return any(marker in path for marker in _TEST_MARKERS) or bool(_TEST_NAME.search(PurePosixPath(name).name))
 
 
-def _route_pattern(path: str) -> re.Pattern[str]:
+# A map route's full mounted path also answers to its last segments (the path inside its router), from two segments
+# on: one segment (/cache, /items) names too many routes. The ast-grep routes carry only their router's prefix.
+def _route_pattern(path: str, tails: bool = False) -> re.Pattern[str]:
     parts = [r"[^/]+" if part.startswith(("{", ":", "<")) else re.escape(part) for part in path.strip("/").split("/")]
-    return re.compile("^/?" + "/".join(parts) + "/?$")
+    ends = ["/".join(parts[index:]) for index in range(1, len(parts) - MIN_ROUTE_TAIL + 1)] if tails else []
+    return re.compile("^/?(?:" + "|".join(["/".join(parts), *ends]) + ")/?$")
 
 
 @dataclass
@@ -85,9 +89,10 @@ def word_score(named: set[str], found: Terms, frequency: Counter[str], total: in
     return weight * (0.5 + 0.5 * len(shared) / len(named))  # a name made of the item's words beats a long one
 
 
-def score_definitions(structure: Structure, routes: list[Route], found: Terms) -> list[tuple[float, str, str, int]]:
+def score_definitions(structure: Structure, routes: list[Route], found: Terms,
+                      route_tails: bool = False) -> list[tuple[float, str, str, int]]:
     handlers = {(route[0], route[4]) for route in routes
-                if any(_route_pattern(route[3]).match(asked) or asked.rstrip("/") == route[3].rstrip("/")
+                if any(_route_pattern(route[3], route_tails).match(asked) or asked.rstrip("/") == route[3].rstrip("/")
                        for asked in found.routes)}
     defined = Counter(name for _file, name, _first, _last in structure.definitions)
     frequency = Counter(word for name in defined for word in set(words(name)))

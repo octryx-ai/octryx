@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from app.config import Settings
+from app.main import app
 from app.multipart_admission_policy import MIN_MULTIPART_REQUEST_BYTES
+from app.services.auth import get_current_user
 from app.services.auth.tokens import create_access_token
 
 BOUNDARY = "----------------------------820"
@@ -52,6 +54,8 @@ def _part_header(*, field: str = "file", file_name: str = "runbook.txt") -> byte
     ).encode()
 
 
-# A test that overrides get_current_user still has to carry a credential whose signature holds: an upload route
-# verifies it before it parses the body, before any route dependency runs.
-OVERRIDDEN_USER_CREDENTIAL = {"authorization": f"Bearer {create_access_token('synthetic-overridden-user')}"}
+# A test that overrides get_current_user still has to carry the credential of a real, active user: an upload route
+# checks it before it parses the body, before any route dependency runs.
+def overridden_user_credential() -> dict[str, str]:
+    override = app.dependency_overrides.get(get_current_user)
+    return {"authorization": f"Bearer {create_access_token(override().id)}"} if override else {}

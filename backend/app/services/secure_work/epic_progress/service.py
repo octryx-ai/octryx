@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
 from ....models.runtime.secure_work import WorkItem, WorkPullRequest
+from ...observability.outcome_view import outcome_summary
 from ...workflow_runs.views import run_nodes
 from .rules import ChildFacts, Lane, child_lane, rollup
 
@@ -37,6 +38,7 @@ async def epic_progress(db: AsyncSession, epic: WorkItem) -> dict[str, Any]:
                  "work_state": epic.work_state, "source_status": epic.source_status},
         "summary": rollup([_lane_of(row) for row in story_rows]),
         "stories": story_rows,
+        "outcome": await outcome_summary(db, epic.project_id, epic_key=epic.source_key) if epic.project_id else None,
     }
 
 

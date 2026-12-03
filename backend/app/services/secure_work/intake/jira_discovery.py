@@ -20,12 +20,14 @@ from .connections import connection_config_of
 
 APPROXIMATE_COUNT_PATH = "/rest/api/3/search/approximate-count"
 SPRINT_SCHEMA = "com.pyxis.greenhopper.jira:gh-sprint"
+ORGANIZATION_SCHEMA = "com.atlassian.servicedesk:sd-customer-organizations"
 # Field roles an intake maps, with the plain names Jira uses for them (the id is shown only as a hint).
 FIELD_ROLES = (
     ("sprint_field", "Sprint", ("sprint",)),
     ("team_field", "Team", ("team",)),
     ("story_points_field", "Story points", ("story points", "story point estimate")),
     ("board_field", "Board", ("board",)),
+    ("organization_field", "Organizations", ("organizations",)),
 )
 REASON_NOT_CONFIGURED = "connection_not_configured"
 REASON_UNAVAILABLE = "connection_unavailable"
@@ -67,6 +69,7 @@ def _field_roles(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
             schema = field.get("schema") if isinstance(field.get("schema"), dict) else {}
             custom = str(schema.get("custom") or "")
             if (role == "sprint_field" and custom == SPRINT_SCHEMA) or name.lower() in names or (
+                    role == "organization_field" and custom == ORGANIZATION_SCHEMA) or (
                     role == "team_field" and "atlassian-team" in custom):
                 found = {"id": str(field.get("id") or ""), "name": name}
                 break

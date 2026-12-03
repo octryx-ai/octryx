@@ -5,7 +5,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.models import ContextCheckpoint, Session
+from app.models import ContextCheckpoint, Project, Session
 from app.services.double_text_guard_service import (
     DoubleTextGuardError,
     check_double_text_guard,
@@ -20,11 +20,18 @@ from app.services.session.run_timeout import timeout_stalled_sessions
 from app.time_utils import utc_now
 
 
+async def _project_id(db) -> str:
+    project = Project(name=f"stress-{uuid.uuid4().hex[:8]}")
+    db.add(project)
+    await db.flush()
+    return project.id
+
+
 async def _create_session(db, *, project_id: str | None = None, run_status: str = "completed") -> Session:
     session = Session(
         id=str(uuid.uuid4()),
         user_id="u1",
-        project_id=project_id or str(uuid.uuid4()),
+        project_id=project_id or await _project_id(db),
         status="active",
         run_status=run_status,
         recovery_policy="auto_retry",
@@ -37,7 +44,7 @@ async def _create_session(db, *, project_id: str | None = None, run_status: str 
 
 @pytest.mark.asyncio
 async def test_parallel_session_creation_isolation(db):
-    project_id = str(uuid.uuid4())
+    project_id = await _project_id(db)
 
     sessions = []
     for _ in range(20):

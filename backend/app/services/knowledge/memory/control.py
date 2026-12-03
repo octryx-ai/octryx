@@ -18,10 +18,7 @@ from .visibility import RECALLABLE_STATES, is_expired, load_for_change, may_chan
 
 MAX_LISTED = 200
 MAX_SUPERSESSION_DEPTH = 50
-# Proposed lessons are listed (to be confirmed or rejected) but never recalled (``visibility.RECALLABLE_STATES``).
-_CURRENT_STATES = (*RECALLABLE_STATES, MemoryState.CONTRADICTED.value, MemoryState.PROPOSED.value)
-AUDIT_LESSON_CONFIRMED = "knowledge_memory.lesson_confirmed"
-AUDIT_LESSON_REJECTED = "knowledge_memory.lesson_rejected"
+_CURRENT_STATES = (*RECALLABLE_STATES, MemoryState.CONTRADICTED.value)
 _CORRECTABLE_STATES = frozenset(_CURRENT_STATES)
 
 
@@ -40,14 +37,11 @@ async def list_memory(
     if not include_history:
         rows = [row for row in rows if not is_expired(row, now)]
     names = await usernames(db, {row.author_user_id for row in rows if row.author_user_id})
-    from .settings import confirm_roles  # noqa: PLC0415
-
-    roles = await confirm_roles(db, authorized.project_id)
     return [
         control_entry(
             row,
             now=now,
-            may_change=may_change(row, authorized, user_id, roles),
+            may_change=may_change(row, authorized, user_id),
             recorded_by=names.get(row.author_user_id or ""),
         )
         for row in rows
@@ -66,31 +60,11 @@ async def confirm_memory(
     row = await load_for_change(db, authorized=authorized, user_id=user_id, memory_id=memory_id)
     if row.state == MemoryState.CONFIRMED.value and not is_expired(row, utc_now()):
         return row
-    if row.state not in (MemoryState.OBSERVED.value, MemoryState.PROPOSED.value) or is_expired(row, utc_now()):
+    if row.state != MemoryState.OBSERVED.value or is_expired(row, utc_now()):
         raise MemoryRefusedError("not_active")
-    if row.state == MemoryState.PROPOSED.value:
-        _audit_lesson(db, row, user_id, AUDIT_LESSON_CONFIRMED)
     _mark(row, MemoryState.CONFIRMED, user_id)
     await db.flush()
     return row
-
-
-def _audit_lesson(db: AsyncSession, row: KnowledgeMemoryItem, user_id: str, action: str) -> None:
-    from ....models import AuditLog  # noqa: PLC0415
-
-    db.add(AuditLog(user_id=user_id, action=action, resource_type="knowledge_memory_item", resource_id=row.id,
-                    project_id=row.project_id,
-                    details={"project_id": row.project_id, "item_class": row.item_class,
-                             "session_id": row.session_id}))
-
-
-async def reject_memory(db: AsyncSession, *, authorized: AuthorizedWorkspace, user_id: str, memory_id: object) -> None:
-    row = await load_for_change(db, authorized=authorized, user_id=user_id, memory_id=memory_id)
-    if row.state != MemoryState.PROPOSED.value:
-        raise MemoryRefusedError("not_active")
-    _audit_lesson(db, row, user_id, AUDIT_LESSON_REJECTED)
-    await db.delete(row)
-    await db.flush()
 
 
 async def correct_memory(
@@ -149,4 +123,4 @@ async def forget_memory(db: AsyncSession, *, authorized: AuthorizedWorkspace, us
     return erased
 
 
-__all__ = ["confirm_memory", "correct_memory", "forget_memory", "list_memory", "reject_memory"]
+__all__ = ["confirm_memory", "correct_memory", "forget_memory", "list_memory"]

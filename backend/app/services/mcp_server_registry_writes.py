@@ -20,13 +20,24 @@ from .mcp_server_registry import (
 )
 from .mcp_server_registry_config import (
     catalog_transport_metadata,
+    end_registration_runtimes,
     normalize_catalog_values,
-    registration_is_connected,
     validate_remote_url,
     validate_secret_bindings,
 )
 
 _REMOTE_TRANSPORTS = {"sse", "streamable-http"}
+
+
+def _server_name(value: Any) -> str:
+    name = str(value or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="name is required")
+    if "@" in name:
+        # '@' separates a server from the Workspace in its per-Workspace runtime name; a name with it could take
+        # another Workspace's session.
+        raise HTTPException(status_code=400, detail="An MCP server name cannot contain '@'")
+    return name
 
 
 async def create_remote_mcp_server(
@@ -40,9 +51,7 @@ async def create_remote_mcp_server(
     owner_scope, workspace_id = _normalize_owner(body.get("owner_scope"), body.get("workspace_id"))
     if workspace_id:
         await _require_workspace(db, workspace_id)
-    name = str(body.get("name") or "").strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="name is required")
+    name = _server_name(body.get("name"))
     transport = str(body.get("transport") or "streamable-http").strip()
     if transport not in _REMOTE_TRANSPORTS:
         raise HTTPException(status_code=400, detail="Custom MCP servers must use a governed remote transport")
@@ -90,7 +99,7 @@ async def install_catalog_mcp_server(
     owner_scope, workspace_id = _normalize_owner(body.get("owner_scope"), body.get("workspace_id"))
     if workspace_id:
         await _require_workspace(db, workspace_id)
-    name = str(body.get("name") or preset.get("default_name") or slug).strip()
+    name = _server_name(body.get("name") or preset.get("default_name") or slug)
     settings, refs = normalize_catalog_values(
         preset,
         settings=body.get("settings") if isinstance(body.get("settings"), dict) else {},
@@ -180,9 +189,7 @@ async def update_mcp_server(
         registration.is_active = bool(body["is_active"])
     registration.updated_by = actor_user_id
     registration.revision += 1
-    if await registration_is_connected(registration, mcp_client_manager=mcp_client_manager):
-        await mcp_client_manager.disconnect(registration.name)
-        mcp_client_manager.unregister_server(registration.name)
+    await end_registration_runtimes(mcp_client_manager, registration.id)
     changed = previous_active != bool(registration.is_active)
     action = ACTION_ACTIVATION_CHANGED if changed else ACTION_CONFIGURATION_UPDATED
     await _audit_change(db, registration=registration, actor_user_id=actor_user_id, action=action)

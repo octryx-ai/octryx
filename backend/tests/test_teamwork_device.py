@@ -217,3 +217,28 @@ async def test_a_new_device_folder_is_set_up_from_the_platforms_remote(tmp_path)
 
 def test_the_item_metadata_key():
     assert ITEM_METADATA_KEY == "workflow_run_item"
+
+
+@pytest.mark.asyncio
+async def test_a_merged_change_keeps_its_own_code_map_facts_for_the_review(db, scheduler):  # noqa: F811
+    from app.services.workflow_runs.review.map_facts import render_map_facts
+
+    admin, device, thread, run = await _run(db)
+    sent = {"seq": 4, "job_id": "j", "node_id": "work", "entry": 2, "ops": [{"op": "merge", "key": "api"}]}
+    delta = {"schema_version": 1, "cut": [], "inputs_cut": False, "facts": [
+        {"kind": "route_guard_removed", "route": "GET /search", "handler": "server/search.py#search",
+         "guard": {"via": "parameter", "kind": "depends", "symbol": "server/auth.py#require_user"}}]}
+    change = {"base": "a" * 40, "patch": "diff --git a/server/search.py b/server/search.py\n"}
+    merged = {"op": "merge", "key": "api", "state": "merged", "head": "c" * 40}
+    run.context = {**run.context, "code_map_delta": {"schema_version": 1, "facts": [], "cut": [], "inputs_cut": False},
+                   device_work_state.GIT_KEY: {"seq": 4, "branched": {"api": {}}, "sent": sent}}
+    report = {"seq": 4, "node_id": "work", "entry": 2, "results": [merged], "change": change, "code_map_delta": delta}
+    assert await work_git.work_git_reported(db, run, report) == "recorded"
+    assert run.context["code_map_delta"] == delta
+    assert "server/auth.py#require_user (parameter level) removed" in render_map_facts(run.context["code_map_delta"],
+                                                                                        "0011223344556677")
+
+    run.context = {**run.context, device_work_state.GIT_KEY: {"seq": 5, "branched": {"api": {}}, "sent": {**sent, "seq": 5}}}
+    malformed = {**report, "seq": 5, "code_map_delta": {"facts": "everything"}}
+    assert await work_git.work_git_reported(db, run, malformed) == "recorded"
+    assert "code_map_delta" not in run.context

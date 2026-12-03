@@ -41,7 +41,10 @@ async def test_remove_writes_an_audit_row_and_releases_the_password(db, auth_use
         await remove_database(db, connector_id=connector.id, actor_user_id=auth_user.id)
     assert in_use.value.status_code == 409
     assert in_use.value.detail["query_tools"] == [tool["tool_name"]]
-    await delete_database_query_tool(db, tool["id"])
+    await delete_database_query_tool(db, tool["id"], actor_user_id=auth_user.id)
+    tool_audit = (await db.execute(select(AuditLog).where(AuditLog.action == "admin.database_query_tool.deleted",
+                                                          AuditLog.resource_id == tool["id"]))).scalar_one()
+    assert (tool_audit.user_id, tool_audit.details["recorded_queries"]) == (auth_user.id, 1)
 
     result = await remove_database(db, connector_id=connector.id, actor_user_id=auth_user.id)
 

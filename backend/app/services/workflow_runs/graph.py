@@ -112,6 +112,8 @@ class PhasedGraph:
     order: list[str] = field(default_factory=list)
     budget: dict[str, Any] = field(default_factory=dict)
     plan_node: str = ""
+    # ``pr_size_limit_lines`` of the definition (``pr_size``); None when the workflow sets none.
+    pr_size_limit_lines: int | None = None
     # Compiled node id -> the fragment it came from (``runtime_settings.composition.provenance`` of the run's
     # version; ``fragments.provenance``). Empty for a plain graph; ``parse_phased_definition`` never fills it.
     provenance: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -132,6 +134,10 @@ class PhasedGraph:
 
 def _text(value: Any) -> str:
     return str(value or "").strip()
+
+
+def _limit(value: Any) -> int | None:
+    return value if type(value) is int and value >= 0 else None
 
 
 def is_phased_definition(definition: Any) -> bool:
@@ -188,7 +194,8 @@ def parse_phased_definition(definition: dict[str, Any]) -> PhasedGraph:
             title=_text(raw.get("label")) or _text(raw.get("title")),
         ))
     budget = definition.get("budget") if isinstance(definition.get("budget"), dict) else {}
-    graph = PhasedGraph(nodes=nodes, edges=edges, budget=dict(budget), plan_node=_text(definition.get("plan_node")))
+    graph = PhasedGraph(nodes=nodes, edges=edges, budget=dict(budget), plan_node=_text(definition.get("plan_node")),
+                        pr_size_limit_lines=_limit(definition.get("pr_size_limit_lines")))
     graph.order = _topological_order(graph) or []
     return graph
 

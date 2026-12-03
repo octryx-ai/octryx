@@ -35,6 +35,19 @@ inactive. Nothing is deleted; enabling turns everything back on.
   plugin wants what. Only after you approve does the change happen; the next change asks again.
 - A plugin's settings are on its detail. Whoever may install it changes them; everyone else sees them. A secret only
   shows whether it is set; leave its field empty to keep it.
+- A plugin that can start flows lists its events on its detail under **Events for flows**. A Workspace admin issues
+  its event secret there; it is shown once, a new one replaces it, and switching the plugin off in the Workspace
+  deletes it.
+- A plugin with its own MCP servers (for example a mailbox service) gets a token per Workspace when it is switched
+  on. The token is shown once, right after switching on, under **MCP access token** on its detail. Put it into the
+  companion service's configuration. Octryx sends it only on this Workspace's calls, so the service answers each
+  Workspace with its own data. Another Workspace has its own token, and the service refuses it until that token is
+  configured too. **Replace the MCP token** stops the old one at once. Switching the plugin off deletes the token,
+  and switching it on again issues a new one.
+- The **Shared mailbox** plugin makes a support address a source and a start for flows. It needs its mail bridge
+  running next to Octryx; the bridge's settings (mail server, the event secret) are set where it runs, not here.
+  The bridge serves one mailbox, and only to the Workspace whose MCP access token (shown once when the plugin is
+  switched on) is configured there. In any other Workspace the source is refused, not empty.
 
 ### Good to know
 - A plugin's own server comes in a later version of Octryx.

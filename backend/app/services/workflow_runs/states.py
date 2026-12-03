@@ -58,6 +58,7 @@ PAUSE_PHASE_SCOPE_EXCEEDED = "phase_scope_exceeded"
 PAUSE_DEVICE_UNREACHABLE = "device_unreachable"
 # A phase on the server runners needs a person's seat, which only exists on that person's device.
 PAUSE_SEAT_REQUIRED = "seat_required"
+PAUSE_PR_TOO_LARGE = "pr_too_large"
 # ``runtime_failed`` split by what failed: ``pause_causes.json`` maps a code to its class, an unmapped code stays.
 PAUSE_PHASE_NOT_FINISHED = "phase_not_finished"
 PAUSE_PHASE_STALLED = "phase_stalled"
@@ -84,7 +85,8 @@ PAUSE_REASONS = frozenset({PAUSE_LOOP_LIMIT, PAUSE_CHECKS_FAILED, PAUSE_NEEDS_AP
                            PAUSE_NEEDS_CONFIGURATION, PAUSE_PUBLISH_UNVERIFIED, PAUSE_AUDIENCE_UNPROVEN,
                            PAUSE_ACCEPTANCE_TIMEOUT, PAUSE_DOCUMENTATION_MISSING, PAUSE_CONTENT_BLOCKED,
                            PAUSE_PIPELINE_NOT_FOR_HEAD, PAUSE_PHASE_SCOPE_EXCEEDED,
-                           PAUSE_NEEDS_INPUT, PAUSE_DEVICE_UNREACHABLE, PAUSE_SEAT_REQUIRED}) | RUNTIME_FAILURE_REASONS
+                           PAUSE_NEEDS_INPUT, PAUSE_DEVICE_UNREACHABLE, PAUSE_SEAT_REQUIRED,
+                           PAUSE_PR_TOO_LARGE}) | RUNTIME_FAILURE_REASONS
 
 OUTCOME_DELIVERED = "delivered"
 OUTCOME_DONE = "done"
@@ -100,6 +102,7 @@ RUNTIME_CHAT = "chat"
 EVENT_STARTED = "run_started"
 #: Kept in ``run_started.detail`` so an evaluation needs no /metrics.
 CONTEXT_TRIGGER = "trigger"
+TRIGGER_EVENTS = "trigger_events"  # the changes that started an event-started run
 
 
 def started_by(run: Any) -> dict[str, str]:

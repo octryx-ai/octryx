@@ -3,7 +3,6 @@ call with a registered owner; ``request_id`` keeps its value."""
 
 from __future__ import annotations
 
-import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,6 +18,7 @@ from tests.alembic_model_parity_support import (
     missing_model_objects,
     schema_drift,
 )
+from tests.support.actor_users import new_session
 
 
 @pytest.mark.parametrize("dialect", DIALECTS)
@@ -38,7 +38,7 @@ async def test_governed_usage_writers_record_their_registered_owner(db, monkeypa
         )
 
     monkeypatch.setattr(execution_support_module, "compute_usage_event_cost_attribution", fixed_attribution)
-    session_id = str(uuid.uuid4())
+    session_id = await new_session(db, admin.id)
     common = {"db": db, "session_id": session_id, "user_id": admin.id, "provider": "fake"}
     usage = {"prompt_tokens": 3, "completion_tokens": 2}
 

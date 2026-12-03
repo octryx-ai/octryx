@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import HTTPException
@@ -48,8 +49,15 @@ SEQUENCE_WARNING = {
 }
 
 
+# A schedule may name its own zone ("TZ=Europe/Zurich 0 8 * * mon-fri"); without one it runs in the process zone.
+def split_zone(expression: str) -> tuple[str, str | None]:
+    head, _, rest = expression.strip().partition(" ")
+    return (rest.strip(), head[3:]) if head.startswith("TZ=") else (expression.strip(), None)
+
+
 def build_cron_trigger(expression: str) -> CronTrigger:
-    return CronTrigger.from_crontab(expression)
+    body, zone = split_zone(expression)
+    return CronTrigger.from_crontab(body, timezone=ZoneInfo(zone)) if zone else CronTrigger.from_crontab(body)
 
 
 def check_cron_syntax(expression: Any) -> tuple[CronTrigger | None, CronProblem | None]:
@@ -57,7 +65,13 @@ def check_cron_syntax(expression: Any) -> tuple[CronTrigger | None, CronProblem 
         return None, CronProblem("cron_required", "Enter a schedule.")
     if len(expression) > MAX_CRON_LENGTH:
         return None, CronProblem("cron_too_long", f"A cron expression has at most {MAX_CRON_LENGTH} characters.")
-    values = expression.split()
+    body, zone = split_zone(expression)
+    if zone is not None:
+        try:
+            ZoneInfo(zone)
+        except (ZoneInfoNotFoundError, ValueError):
+            return None, CronProblem("cron_timezone_invalid", "The time zone is not a known zone (e.g. Europe/Zurich).")
+    values = body.split()
     if len(values) != len(_FIELDS):
         return None, CronProblem(
             "cron_field_count",
@@ -111,10 +125,11 @@ def _zone_name(zone: tzinfo) -> str:
 def _preview(expression: Any, count: int, now: datetime) -> dict[str, Any]:
     trigger, problem = check_cron_syntax(expression)
     zone = trigger.timezone if trigger is not None else get_localzone()
+    named_zone = isinstance(expression, str) and split_zone(expression)[1] is not None
     result: dict[str, Any] = {
         "valid": False,
         "cron_expression": expression,
-        "timezone": {"name": _zone_name(zone), "source": "process_local"},
+        "timezone": {"name": _zone_name(zone), "source": "schedule" if named_zone else "process_local"},
         "scheduling": scheduling_scope(),
         "next_runs": [],
         "truncated": False,

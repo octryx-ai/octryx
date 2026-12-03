@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { DataTable, type DataTableColumn } from "../../../../layout/DataTable";
 import { FormSection } from "../../../../layout/FormSection";
+import { GatewayHealthStatus } from "./GatewayHealthStatus";
 import { ModelRouteDrawer } from "./ModelRouteDrawer";
 import {
   PROVIDER_TYPE_LABELS, draftFromRoute, emptyDraft, loadModelRoutes,
@@ -29,8 +30,10 @@ export function ModelRoutesSection() {
   const [catalog, setCatalog] = useState<ModelRoutesPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<{ draft: ModelRouteDraft; editing: boolean } | null>(null);
+  const [checked, setChecked] = useState(0);
   const reload = useCallback(() => {
     setError(null);
+    setChecked((count) => count + 1);
     loadModelRoutes().then(setCatalog, (failure: unknown) =>
       setError(failure instanceof Error ? failure.message : String(failure)));
   }, []);
@@ -42,6 +45,7 @@ export function ModelRoutesSection() {
   });
   return (
     <FormSection title="Models (bundled LiteLLM)" testId="model-routes">
+      <GatewayHealthStatus refreshKey={checked} />
       <div className="admin-panel__form-actions">
         <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary"
           disabled={!catalog} onClick={add} data-testid="model-route-add">Add model</button>
@@ -51,7 +55,8 @@ export function ModelRoutesSection() {
         rowKey={(route) => route.alias} loading={!catalog && !error} loadingLabel="models" onRetry={reload}
         selectedKey={open?.editing ? open.draft.alias : null}
         onOpen={(route) => setOpen({ draft: draftFromRoute(route), editing: true })}
-        empty={{ text: "No model yet. Add the first one to use it in chats and runs." }} testId="model-routes-table" />
+        empty={{ text: error ? "The models could not be listed (see above)."
+          : "No model yet. Add the first one to use it in chats and runs." }} testId="model-routes-table" />
       {open && catalog ? (
         <ModelRouteDrawer draft={open.draft} editing={open.editing} catalog={catalog}
           onClose={() => setOpen(null)} onChanged={reload} />

@@ -119,6 +119,15 @@ async def _reproduction(db: AsyncSession, run: WorkflowRun, node: PhasedNode) ->
 
 
 def _shown(run: WorkflowRun, kind: str) -> dict[str, Any] | None:
+    if kind == "composed_brief":  # a flow's brief, with how much of what was gathered it was written from
+        from .sources.compose import composed_view
+        from .sources.team_trends_block import posted_trends
+        from .sources.team_view import posted_section
+
+        composed = composed_view(run)
+        # The approver sees what the post will carry: the brief, its who-does-what and its trends sections.
+        section = "\n\n".join(part for part in (posted_section(run), posted_trends(run)) if part) if composed else ""
+        return {**composed, "posted_section": section} if section else composed
     if kind == "review_verdict":
         review = dict(dict(run.context or {}).get("review") or {})
         return {key: review.get(key) for key in ("verdict", "summary", "findings", "assumptions", "at")
@@ -126,6 +135,21 @@ def _shown(run: WorkflowRun, kind: str) -> dict[str, Any] | None:
     envelope = recorded_output(run, kind)
     return {"version": envelope.get("version"), "hash": envelope.get("hash"),
             **dict(envelope.get("record") or {})} if envelope else None
+
+
+async def _posts_after(db: AsyncSession, run: WorkflowRun, node_id: str) -> bool:
+    # A brief approved here is then posted when a Post follows on the approved path ("Approve and post").
+    from .platform.catalog import CHANNEL_POST
+
+    graph, seen, current = await graph_for_run(db, run), set(), node_id
+    while current and current not in seen:
+        seen.add(current)
+        node = graph.nodes.get(current)
+        if current != node_id and node is not None and node.config.get("action") == CHANNEL_POST:
+            return True
+        current = next((edge.target for edge in graph.exits(current)
+                        if edge.when in (None, "succeeded", "confirmed")), None)
+    return False
 
 
 def _latest_gate_state(run: WorkflowRun) -> dict[str, Any]:
@@ -197,6 +221,8 @@ async def confirmation_payload(db: AsyncSession, run: WorkflowRun, node: PhasedN
             # A subject's own blockers (a test contract's coverage) and the shown record's are both kept.
             merged["blockers"] = [*payload["blockers"], *shown["blockers"]]
         return merged
+    if shows == "composed_brief":
+        payload["posts"] = await _posts_after(db, run, node.id)
     if shows:
         shown = _shown(run, shows)
         payload.update(shows=shows, output=shown)

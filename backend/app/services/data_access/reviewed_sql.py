@@ -43,6 +43,15 @@ CONNECTION_READ_MODULES: dict[str, str] = {
         "whether the bundled LiteLLM's own database exists, in the server's maintenance database, at migrate",
     "app/services/database_tool/execution.py": "an admin-defined query against a customer's external database",
     "app/services/database_tool_service.py": "SELECT 1 against a customer's external database",
+    "app/services/flows/trigger_outbox.py":
+        "the trigger outbox rows a producer's flush collected (insert, duplicates dropped) and their sync-burst mark "
+        "before its commit; writes only, in the producer's own transaction",
+    "app/services/flows/trigger_work_items.py":
+        "a Work item event's labels in its producer's flush, before a request may have its viewer: the Workspace's "
+        "desk binding and whether the item's sync ever completed; stored on the event only, never returned",
+    "app/services/flows/trigger_octryx.py":
+        "a trigger event's labels in its producer's flush, before a request may have its viewer: the Workspace's data "
+        "class and desk binding, a Work item's system; stored on the event only, never returned",
     "app/services/decisions/approvals.py":
         "the decision timeline record of an approval, written in its flush: the requester's name and the session's "
         "Workspace, both stored on the record only",

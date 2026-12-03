@@ -162,6 +162,14 @@ async def sweep(db: AsyncSession, *, now=None) -> dict[str, int]:
     from .loop_guard import pause_looping_runs
 
     guarded = await pause_looping_runs(db, now=now)
+    from ..flows.trigger_octryx_pool import sweep as stalled_pool
+
+    try:
+        async with db.begin_nested():
+            stalled = await stalled_pool(db, now=now)
+    except Exception:  # its own savepoint: a failing announcement never rolls back the loop guard's pauses above
+        logger.exception("stalled pool sweep failed")
+        stalled = 0
     baseline = not await _has_history(db)
     current, already = await _current(db, now), await open_alerts(db, now)
     new = sorted((problem for key, problem in current.items() if key not in already),
@@ -179,7 +187,7 @@ async def sweep(db: AsyncSession, *, now=None) -> dict[str, int]:
         await _clear(db, key, details)
     await db.flush()
     return {"raised": len(announced), "held": len(recorded), "baseline": int(baseline), "cleared": len(cleared),
-            "paused_loops": len(guarded)}
+            "paused_loops": len(guarded), "stalled_pool": stalled}
 
 
 class ProblemAlertWorker:

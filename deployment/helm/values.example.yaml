@@ -9,7 +9,7 @@
 images:
   api:
     repository: registry.example.com/octryx-api
-    tag: "0.0.2-alpha"
+    tag: "0.0.3-alpha"
 
 # Public hostname (without https://). The ingress serves it with TLS.
 host: octryx.example.com

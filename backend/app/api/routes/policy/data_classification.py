@@ -16,8 +16,10 @@ from app.services.agent_gateway.seat_settings import (
     stored_seat_setting,
 )
 from app.services.knowledge.projection.workspace_classification_values import (
-    DEFAULT_SOURCE_ADMIN,
+    DEFAULT_SOURCE_ENV,
+    DEFAULT_SOURCE_PRESET,
     ClassificationValueError,
+    environment_names_default,
     instance_default_classification,
     instance_default_for,
 )
@@ -206,13 +208,14 @@ async def _default_payload(db: AsyncSession, **extra: Any) -> dict[str, Any]:
     from ....services.model_gateway.data_policy.classification import DATA_CLASSIFICATION_ORDER
 
     value, state, source = await instance_default_for(db)
-    env_value, _env_state = instance_default_classification()
+    env_value = instance_default_classification()[0] if environment_names_default() else None
     return {
         "classification": value,
         "state": state,
         "source": source,
         "env_value": env_value,
-        "env_in_effect": source != DEFAULT_SOURCE_ADMIN and env_value is not None,
+        "env_in_effect": source == DEFAULT_SOURCE_ENV and env_value is not None,
+        "preset_in_effect": source == DEFAULT_SOURCE_PRESET,
         "levels": list(DATA_CLASSIFICATION_ORDER),
         "unclassified_count": len(await eligible_workspace_ids(db)),
         **extra,

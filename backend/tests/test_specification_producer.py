@@ -22,6 +22,7 @@ from app.time_utils import utc_now
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.specification_definition_support import BUDGET
 from tests.specification_producer_support import SPEC, enter, producer, put
+from tests.support.actor_users import new_session
 
 pytestmark = pytest.mark.usefixtures("scripted_pool")
 
@@ -63,7 +64,7 @@ async def test_unproved_calls_never_mutate_output_or_loop(db, drift):
     if drift == "failed":
         call.status = "error"
     elif drift == "foreign_session":
-        call.session_id = str(uuid.uuid4())
+        call.session_id = await new_session(db, run.requested_by)
     elif drift == "foreign_request":
         call.request_id = "other-turn"
     elif drift == "old":

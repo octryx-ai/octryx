@@ -11,10 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceLiveSnapshot, LiveProgressEvent, User, UserDevice
 from ...time_utils import utc_now
-from ..knowledge.memory.session_lessons import redact
+from ..redaction_policy import redact_secret_text as redact
 from .live import _fresh, _own_device
 from .live_values import PEER, LiveError
 
+MAX_REDACTED = 64 * 1024
 KINDS = frozenset({"text", "tool", "result", "prompt", "compact"})
 FIELDS = {"text": 600, "tool": 60, "input": 160, "line": 160, "from": 60, "id": 80, "at": 40}
 MAX_EVENTS_PER_MESSAGE = 50
@@ -31,8 +32,9 @@ def normalize_event(raw: Any) -> dict[str, Any] | None:
     for field, limit in FIELDS.items():
         value = raw.get(field)
         if isinstance(value, str) and value:
-            text = value.replace("\x00", "")[:limit]
-            event[field] = text if field in ("id", "at") else redact(text)
+            # Redacted before the cut: a cut can split a secret's shape (a key block's END line) and hide it.
+            text = value.replace("\x00", "")
+            event[field] = text[:limit] if field in ("id", "at") else redact(text[:MAX_REDACTED])[:limit]
     if raw["kind"] == "result":
         event["ok"] = raw.get("ok") is not False
     return event

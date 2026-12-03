@@ -7,7 +7,7 @@ import posixpath
 from typing import Any
 
 from .command_match import command_segments
-from .tool_check import DECISION_DENY, PATH_FIELDS, ToolDecision
+from .tool_check import DECISION_DENY, PATH_FIELDS, ToolDecision, shell_command
 
 RULE_ID = "platform-credentials-protected"
 REASON = "platform_credentials_protected"
@@ -27,6 +27,7 @@ PROTECTED_MARKERS = (
     ".octryx/claude",
     "OCTRYX_CLAUDE_HOME",
 )
+STATE_FOLDER = "/.octryx/claude/"
 _MESSAGE = (
     "Octryx protects its own credentials and control endpoints from the session's tools. "
     "Use the Octryx MCP tools instead; a workflow confirmation is asked in your permission prompt."
@@ -47,6 +48,14 @@ def _launcher_segment(segment: tuple[str, ...]) -> bool:
     )
 
 
+def _runs_in_state(cwd: str, state_root: str | None) -> bool:
+    # Whole folders: a state root /x/octryx must not cover a project in /x/octryx-shop.
+    if not cwd:
+        return False
+    folder = posixpath.normpath(cwd) + "/"
+    return STATE_FOLDER in folder or bool(state_root) and folder.startswith(state_root.rstrip("/") + "/")
+
+
 def self_protection_decision(hook_input: dict[str, Any], *, state_root: str | None = None) -> ToolDecision | None:
     markers = (*PROTECTED_MARKERS, state_root) if state_root else PROTECTED_MARKERS
 
@@ -55,9 +64,10 @@ def self_protection_decision(hook_input: dict[str, Any], *, state_root: str | No
 
     tool_name = str(hook_input.get("tool_name") or "")
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
-    if tool_name == "Bash":
-        command = str(tool_input.get("command") or "")
-        if _names_protected(command):
+    command = shell_command(tool_name, tool_input)
+    if command is not None:
+        # Codex resolves an exec_command's workdir into the hook's cwd, so a relative path there names no marker.
+        if _names_protected(command) or _runs_in_state(str(hook_input.get("cwd") or ""), state_root):
             return _deny()
         segments = command_segments(command) or []
         if any(_launcher_segment(segment) for segment in segments):

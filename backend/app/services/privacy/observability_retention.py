@@ -1,4 +1,4 @@
-"""Retention of observability data."""
+"""Retention of observability data and the dated team facts."""
 
 from __future__ import annotations
 
@@ -8,13 +8,20 @@ from sqlalchemy import String, cast, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ConnectorHealthLog, DeviceJobEvent, TurnTrace
+from ...models.runtime.team_facts import OutcomeFactDaily, TeamFactDaily
 
-OBSERVABILITY_RETENTION_ENTITIES = {"turn_trace_content", "connector_health_log", "device_job_events"}
+FACT_RETENTION_ENTITIES = {"team_facts": TeamFactDaily, "outcome_facts": OutcomeFactDaily}
+
+OBSERVABILITY_RETENTION_ENTITIES = {"turn_trace_content", "connector_health_log", "device_job_events",
+                                    *FACT_RETENTION_ENTITIES}
 CONTENT_REMOVED = {"retention": "content removed"}
 BATCH = 1000
 
 
 async def apply_observability_retention(db: AsyncSession, *, entity_type: str, cutoff: datetime) -> int | None:
+    if model := FACT_RETENTION_ENTITIES.get(entity_type):
+        result = await db.execute(delete(model).where(model.day < cutoff.date()))
+        return int(result.rowcount or 0)
     if entity_type == "turn_trace_content":
         ids = (await db.execute(select(TurnTrace.id).where(
             TurnTrace.created_at < cutoff,
@@ -34,4 +41,4 @@ async def apply_observability_retention(db: AsyncSession, *, entity_type: str, c
     return None
 
 
-__all__ = ["OBSERVABILITY_RETENTION_ENTITIES", "apply_observability_retention"]
+__all__ = ["FACT_RETENTION_ENTITIES", "OBSERVABILITY_RETENTION_ENTITIES", "apply_observability_retention"]

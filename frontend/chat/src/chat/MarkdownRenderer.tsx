@@ -4,6 +4,7 @@ import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CodeBlock } from "./MarkdownCodeBlock";
 import { InsidePreContext } from "./insidePreContext";
+import { markdownImage, type MarkdownImages } from "./markdownImages";
 
 const MarkdownMathRenderer = lazy(async () => ({
   default: (await import("./MarkdownMathRenderer")).MarkdownMathRenderer,
@@ -39,13 +40,16 @@ const markdownComponents: Components = {
 export function MarkdownRenderer({
   content,
   theme,
+  images = "link",
 }: {
   content: string;
   theme: "dark" | "light";
+  images?: MarkdownImages;
 }) {
   const needsMath = useMemo(() => contentHasMath(content), [content]);
   const components: Components = {
     ...markdownComponents,
+    img: markdownImage(images),
     pre: ({ children, node, ...props }) => (
       <InsidePreContext.Provider value={true}>
         <pre {...props}>{children}</pre>

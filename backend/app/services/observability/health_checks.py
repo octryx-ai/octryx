@@ -154,6 +154,10 @@ async def run_platform_health_checks(
     checks: dict[str, dict[str, Any]] = {}
     workers_enabled = background_workers_enabled()
     checks["database"] = await _database_check(session_factory)
+    from ..model_gateway.health import health_check as model_gateway_check
+
+    if (gateway := model_gateway_check()) is not None:
+        checks["model_gateway"] = gateway
 
     if not workers_enabled:
         for component in WORKER_COMPONENTS:

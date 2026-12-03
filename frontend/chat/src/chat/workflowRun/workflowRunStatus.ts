@@ -45,6 +45,7 @@ const PAUSE_LABELS: Record<string, string> = {
   action_failed: "A step failed — retry, change or abort",
   environment_not_ready: "The tests cannot run here yet — fix the environment, then retry",
   workspace_dirty: "The working folder has uncommitted changes — commit or stash, then retry",
+  pr_too_large: "The change is too large for one pull request — split it into stories, or open it anyway",
   evidence_unresolved: "The platform could not match the test evidence — fix it, then re-check",
   needs_configuration: "Publication configuration is missing",
   publish_unverified: "Publication is unverified — reconcile before another send",

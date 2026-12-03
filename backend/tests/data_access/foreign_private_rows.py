@@ -28,6 +28,7 @@ from sqlalchemy.sql.schema import Column
 from app.db.workspace_bound import workspace_bound_models
 
 MARKER = "pg5-walker-row"
+FLOW_ID = "0f10f10f-0000-4000-8000-00000000f10f"
 # Values a model's own constraints or readers need; everything else comes from the column type.
 OVERRIDES: dict[str, dict[str, object]] = {
     "control_plane_config": {"name": f"{MARKER}-control-plane"},
@@ -40,6 +41,12 @@ OVERRIDES: dict[str, dict[str, object]] = {
     "mcp_server_registrations": {"owner_scope": "workspace"},
     "work_role_assignments": {"subject_kind": "user"},
     "workflow_handoffs": {"receiver_session_id": None},
+    # A team flow reads only a Task that is one; its run is the flow's when both name the same workflow. The flow's
+    # Task shares its id with the seeded flow definition, so a route naming a flow and a run reaches both.
+    "tasks": {"id": FLOW_ID,
+              "config": {"flow": {"template": "daily_brief"}, "workflow_run": {"workflow_key": f"{MARKER}-flow"}}},
+    "flow_definitions": {"id": FLOW_ID},
+    "workflow_runs": {"workflow_key": f"{MARKER}-flow"},
 }
 
 

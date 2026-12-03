@@ -19,6 +19,7 @@ from ...agent_gateway.contract import (
     TOOL_CALL_STATUS_SUCCESS,
 )
 from ...agent_gateway.stored_types import GatewayToolCallParameters
+from ...agent_gateway.tool_check import shell_command
 from ...redaction_policy import redact_secret_payload, redact_secret_text
 from .turn_delta import ToolUseBlock, TurnDelta
 
@@ -31,7 +32,6 @@ MAX_COMMAND_CHARS = 2_000
 CODEX_EXEC_TOOL = "exec"
 MAX_EXEC_INPUT_CHARS = 65_536
 MAX_TOOL_RESULT_EXCERPT_CHARS = 4_000
-BASH_TOOL_NAME = "Bash"
 
 
 def _redact_tree(value: Any, max_chars: int = MAX_TOOL_STRING_CHARS) -> Any:
@@ -74,8 +74,8 @@ def _tool_use_parameters(use: ToolUseBlock) -> GatewayToolCallParameters:
         "block_index": use.block_index,
         "input": bounded_tool_input(use.input, codex_exec=use.name == CODEX_EXEC_TOOL),
     }
-    if use.name == BASH_TOOL_NAME:
-        parameters["command"] = redact_secret_text(use.input.get("command"), max_chars=MAX_COMMAND_CHARS)
+    if (command := shell_command(use.name, use.input)) is not None:
+        parameters["command"] = redact_secret_text(command, max_chars=MAX_COMMAND_CHARS)
     return parameters
 
 

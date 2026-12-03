@@ -140,6 +140,17 @@ RUN --mount=type=cache,id=octryx-pip,target=/var/cache/pip,sharing=locked \
     && PIP_CACHE_DIR=/var/cache/pip pip install --require-hashes -r /tmp/requirements.txt \
     && rm -f /tmp/requirements.txt /tmp/build-requirements.txt
 
+# The opt-in named-entity detectors (OCTRYX_NER_LANGUAGES; content_detection/ner.py): Presidio, spaCy and two md
+# models in their own hash-pinned path after site-packages, so the lock's packages (numpy among them) always win. The
+# check fails the build unless both models load and detect against the image's numpy. About 400 MB.
+COPY docker/ner/requirements.txt docker/ner/check.py /tmp/ner/
+RUN --mount=type=cache,id=octryx-pip,target=/var/cache/pip,sharing=locked \
+    PIP_CACHE_DIR=/var/cache/pip pip install --require-hashes --no-deps --target /opt/octryx/ner \
+        -r /tmp/ner/requirements.txt \
+    && echo /opt/octryx/ner > "$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/octryx-ner.pth" \
+    && python /tmp/ner/check.py \
+    && rm -rf /tmp/ner
+
 COPY backend/ ./
 COPY --from=chat-frontend-build /app/backend/app/web/static/chat ./app/web/static/chat
 # Bytecode at build time: no import ever compiles at runtime (an import inside a request blocked the event loop).

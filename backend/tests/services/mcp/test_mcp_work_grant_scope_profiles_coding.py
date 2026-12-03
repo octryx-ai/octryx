@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.models import AuditLog, WorkItemChangeUnit, WorkItemWorkflowDefinition, WorkRepositoryProfile
 from app.models.runtime.code_intelligence import CodeRepository
@@ -246,16 +247,10 @@ async def test_coding_start_follows_the_native_unit_selection(world, monkeypatch
     assert foreign_unit not in started[-1]["change_unit_ids"]
 
 
-async def test_blank_project_id_is_not_the_global_marker(world, spies):  # noqa: F811
-    db, member = world.db, world.member
-    blank_workflow = WorkItemWorkflowDefinition(name="blank-owner", project_id="", created_by=world.admin.id)
-    blank_profile = WorkRepositoryProfile(name="blank-owner", project_id="", created_by=world.admin.id)
-    db.add_all([blank_workflow, blank_profile])
-    await db.commit()
-    token = await native_token(db, user_id=member.id, scopes=WORK_SCOPES, project_ids=[world.a])
-    item_a = world.items["a"].id
-    generate = {"work_item": item_a, "payload": {"workflow_id": blank_workflow.id}}
-    assert "404: Workflow definition not found" in _error_text(await mcp_call(token, "change_plan_generate", generate))
-    units = {"work_item": item_a, "units": [{"repository_profile_id": blank_profile.id}]}
-    assert "404: Repository profile not found" in _error_text(await mcp_call(token, "change_units_plan", units))
-    assert spies == []
+@pytest.mark.parametrize("model", [WorkItemWorkflowDefinition, WorkRepositoryProfile])
+async def test_blank_project_id_is_not_the_global_marker(world, model):  # noqa: F811
+    savepoint = await world.db.begin_nested()
+    world.db.add(model(name="blank-owner", project_id="", created_by=world.admin.id))
+    with pytest.raises(IntegrityError):
+        await world.db.flush()
+    await savepoint.rollback()

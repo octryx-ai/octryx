@@ -1,0 +1,9 @@
+# The trigger acceptance's plugin: it only pushes signed events (a mail arrives), read from OCTRYX_PLUGIN_DIR.
+apiVersion: octryx.ai/plugin/v1
+id: e2e.mailbox
+name: Mailbox (e2e)
+version: 0.1.0
+publisher: Octryx e2e
+contributes:
+  triggers:
+    - {type: mail.received, title: A mail arrives, subject_kind: mail, fields: [mailbox, sender_domain]}

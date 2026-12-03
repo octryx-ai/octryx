@@ -27,6 +27,7 @@ def _ticket_summary(issue: dict[str, object]) -> dict[str, object]:
         "creator": creator.get("displayName") if isinstance(creator, dict) else None,
         "priority": (fields.get("priority") or {}).get("name"),
         "issue_type": (fields.get("issuetype") or {}).get("name"),
+        "parent": (fields.get("parent") or {}).get("key") if isinstance(fields.get("parent"), dict) else None,
         "created": fields.get("created"),
         "updated": fields.get("updated"),
     }

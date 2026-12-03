@@ -51,7 +51,7 @@ async def is_member(db: AsyncSession, user_id: str, workspace_id: str | None) ->
     return await db.get(UserProject, {"user_id": user_id, "project_id": workspace_id}) is not None
 
 
-def _still_open(row: SessionHandover, run: WorkflowRun | None) -> bool:
+def still_open(row: SessionHandover, run: WorkflowRun | None) -> bool:
     from ..workflow_runs.runtime_target.seat_required import seat_paused
     from ..workflow_runs.states import ACTIVE_STATUSES
 
@@ -72,7 +72,7 @@ async def pool_entries(db: AsyncSession, user: User, *, workspace_id: str | None
     entries = []
     for row, session in (await db.execute(query)).all():
         run = await db.get(WorkflowRun, row.run_id) if row.run_id else None
-        if not _still_open(row, run):
+        if not still_open(row, run):
             continue
         runnable = await can_run_now(db, user, row.needs, session.project_id)
         if runnable or not runnable_only:

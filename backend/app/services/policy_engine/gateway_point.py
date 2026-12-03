@@ -29,7 +29,7 @@ def gateway_query(
     principal_records: Sequence[Mapping[str, Any]], classification: WorkspaceDataClassification | None = None,
 ) -> PointQuery:
     from ..agent_gateway.command_match import command_segments
-    from ..agent_gateway.tool_check import BASH_TOOL, PATH_FIELDS, candidate_paths
+    from ..agent_gateway.tool_check import PATH_FIELDS, candidate_paths, shell_command
 
     tool_name = str(hook_input.get("tool_name") or "")
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
@@ -40,8 +40,8 @@ def gateway_query(
     records: list[Mapping[str, Any]] = [*principal_records, workspace_record]
     labels: list[str] = []
     programs: list[str] = []
-    if tool_name == BASH_TOOL:
-        command = str(tool_input.get("command") or "")
+    command = shell_command(tool_name, tool_input)
+    if command is not None:
         segments = command_segments(command)
         built = [command_entity("unparseable", None, command)] if segments is None else [
             command_entity(f"segment-{index}", segment) for index, segment in enumerate(segments)
@@ -61,7 +61,7 @@ def gateway_query(
             requests.append(CedarRequest(principal, path_action, ref, context))
             records.append(record)
             labels.append(path)
-    action = ACTION_RUN_COMMAND if tool_name == BASH_TOOL else path_action
+    action = ACTION_RUN_COMMAND if command is not None else path_action
     policies = platform_policies([FAMILY_GATEWAY]) + workspace_gateway_policies(workspace.id, gateway).policies
     resource = f"{tool_name}: " + " | ".join(labels) if labels else tool_name
     log_resource = " ".join(part for part in (tool_name, " | ".join(dict.fromkeys(programs)),

@@ -54,13 +54,15 @@ async def record_gateway_tests(
     if run is None:
         return False
     from ..agent_gateway.command_match import command_segments, segment_matches
-    from ..agent_gateway.verification import BASH_TOOL, _order_key, _parameters
+    from ..agent_gateway.tool_check import shell_command
+    from ..agent_gateway.verification import _order_key, _parameters
     from .octryx.hooks import test_prefixes
 
     prefixes = test_prefixes(policy)
 
     def is_test(row: ToolCall) -> bool:
-        segments = command_segments(str(_parameters(row).get("command") or "")) if row.tool_name == BASH_TOOL else None
+        command = shell_command(row.tool_name, _parameters(row))
+        segments = command_segments(command) if command is not None else None
         return bool(segments) and any(segment_matches(segment, prefix) for segment in segments for prefix in prefixes)
 
     tests = sorted((row for row in tool_calls if is_test(row)), key=_order_key)

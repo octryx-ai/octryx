@@ -3,6 +3,8 @@ reads it there, lists and counts unchanged, nothing written, for an admin, an an
 
 from __future__ import annotations
 
+import warnings
+
 import pytest
 
 from tests.data_access.foreign_private_walk_support import (
@@ -17,12 +19,21 @@ from tests.data_access.foreign_private_walk_support import (
     url,
     world,
 )
+from tests.data_access.walker_deadline import SLOWEST
 from tests.data_access.walker_positive_controls import NO_POSITIVE_CONTROL, VOLATILE_LISTS
 from tests.workspace_id_route_inventory import changed, snapshot
 from tests.workspace_id_route_support import _fixtures_on, _platform_configured  # noqa: F401 - autouse
 
 LISTS = list_routes()
 BY_ID = id_cases()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _slowest_answer():
+    # In the gate's warnings summary, per worker: a slow host shows here before any answer comes near a failure.
+    yield
+    if SLOWEST.path:
+        warnings.warn(f"walker: slowest answer on this worker {SLOWEST}", UserWarning, stacklevel=1)
 
 
 def test_every_path_parameter_is_classified():
@@ -73,7 +84,7 @@ async def test_a_foreign_private_row_by_id_answers_an_outsider_like_an_unknown_i
     reached = []
     for table in case.tables:
         known, unknown, known_id, unknown_id = case_urls(case, table, rows)
-        if (await answer(client, known, scene.owner, known_id, unknown_id))[0] != 200:
+        if ((await answer(client, known, scene.owner, known_id, unknown_id)) or (None,))[0] != 200:
             continue  # the route reads another of the parameter's tables
         reached.append(table)
         before = await snapshot(db)

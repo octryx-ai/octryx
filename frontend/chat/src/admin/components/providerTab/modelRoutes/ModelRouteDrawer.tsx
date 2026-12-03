@@ -3,7 +3,8 @@ import { useState } from "react";
 import { FormSection } from "../../../../layout/FormSection";
 import { SidePanel } from "../../../../layout/SidePanel";
 import {
-  FIELD_LABELS, PROVIDER_TYPE_LABELS, SECRET_FIELDS, deleteModelRoute, saveModelRoute, testModelRoute,
+  FIELD_LABELS, PROVIDER_TYPE_LABELS, SECRET_FIELDS, credentialPlaceholder, deleteModelRoute, saveModelRoute,
+  testModelRoute,
   type ModelRouteDraft, type ModelRoutesPayload, type RouteTestResult,
 } from "./modelRoutesApi";
 
@@ -56,7 +57,7 @@ function ConnectionSection({ draft, editing, catalog, set }: {
         <TextField key={field} id={`route-${field}`} label={FIELD_LABELS[field] ?? field}
           type={SECRET_FIELDS.has(field) ? "password" : "text"}
           required={spec.required.includes(field) && !(editing && SECRET_FIELDS.has(field))}
-          placeholder={editing && SECRET_FIELDS.has(field) ? "Unchanged" : undefined}
+          placeholder={credentialPlaceholder(draft.provider_type, field, editing)}
           value={draft.credentials[field] ?? ""}
           onChange={(value) => set({ credentials: { ...draft.credentials, [field]: value } })} />
       ))}

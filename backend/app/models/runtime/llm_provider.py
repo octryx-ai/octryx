@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, false
 from sqlalchemy.orm import relationship
 
 from ...db import Base
@@ -80,6 +80,8 @@ class LLMModel(WorkspaceBound, Base):
     catalog_key = Column(String(320), nullable=True, unique=True, index=True)
     # The highest data classification this model is cleared for; NULL = not cleared for any data.
     cleared_up_to = Column(String(30), nullable=True)
+    # An admin set "not cleared" on purpose: no automatic clearance (platform default, route form) ever undoes it.
+    clearance_withdrawn = Column(Boolean, nullable=False, default=False, server_default=false())
     # Content categories (``pci``, ``pii``, ...) the model is approved to receive.
     approved_data_categories = Column(JSON, nullable=True)
     # Explicit capabilities ``{tools, vision, coding, long_context}``; nothing is inferred from the name.

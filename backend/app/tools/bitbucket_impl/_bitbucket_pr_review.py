@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from app.tools.context import ToolContext
 
 from ...services.project_resource_policy import require_project_repository_operation
+from ..connectors.review_status_names import REVIEW_KEY, bitbucket_key
 from . import _bitbucket_cloud_review as cloud_review
 from . import _bitbucket_internal_network
 from . import _bitbucket_pr_comments as pr_comments
@@ -20,7 +21,7 @@ from ._bitbucket_write_gate import bitbucket_write_refusal
 
 PAGE = 100
 STATES = {"pending": "INPROGRESS", "success": "SUCCESSFUL", "failure": "FAILED", "error": "FAILED"}
-STATUS_KEY, STATUS_NAME = "octryx-review", "Octryx review"
+STATUS_KEY, STATUS_NAME = REVIEW_KEY, "Octryx review"
 MAX_COMMENT = 32_000
 LINE_TYPES = frozenset({"ADDED", "CONTEXT"})
 
@@ -115,7 +116,9 @@ def _status(raw: Any) -> dict[str, Any] | None:
     url = str(status.get("target_url") or "").strip()
     if state is None or not url.startswith("https://"):
         return None
-    return {"key": STATUS_KEY, "name": STATUS_NAME, "state": state, "url": url,
+    context = str(status.get("context") or "")
+    key = bitbucket_key(context)
+    return {"key": key, "name": STATUS_NAME if key == STATUS_KEY else context[:255], "state": state, "url": url,
             "description": str(status.get("description") or "")[:255]}
 
 

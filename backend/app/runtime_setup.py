@@ -32,6 +32,7 @@ from .services.connector_test_service import run_connector_connection_test
 from .services.data_access import platform_maintenance
 from .services.decisions.flusher import decision_flusher
 from .services.durable_process_runtime import configure_durable_process_runtime
+from .services.flows.trigger_dispatch import TriggerDispatchWorker
 from .services.inbound_alerts.change_poller import ChangeSourcePollWorker
 from .services.interactive_python import interactive_python_manager
 from .services.knowledge.projection.worker import KnowledgeProjectionWorker
@@ -39,6 +40,7 @@ from .services.knowledge.retention.scheduled import KnowledgeRetentionReconcileW
 from .services.knowledge.sources.sync.scheduler import KnowledgeSourceSyncScheduler
 from .services.lsp import lsp_manager
 from .services.mobile.push import MobilePushSweeper
+from .services.model_gateway.lifecycle import start_model_gateway, stop_model_gateway
 from .services.notification_delivery import NotificationDeliveryWorker
 from .services.observability import _HTTP_REQUEST_COUNTER, render_prometheus_metrics, run_platform_health_checks
 from .services.observability.health_checks import evaluate_platform_health_summary
@@ -88,15 +90,8 @@ def _chat_frontend_sources_newer_than_build() -> bool:
     if not build_index.exists():
         return True
     build_mtime = build_index.stat().st_mtime
-    for relative in (
-        "src",
-        "public",
-        "package.json",
-        "package-lock.json",
-        "vite.config.ts",
-        "tsconfig.json",
-        "index.html",
-    ):
+    sources = ("src", "public", "package.json", "package-lock.json", "vite.config.ts", "tsconfig.json", "index.html")
+    for relative in sources:
         candidate = CHAT_FRONTEND_DIR / relative
         if not candidate.exists():
             continue
@@ -119,7 +114,6 @@ def ensure_chat_frontend_built() -> None:
         return
     if not (_chat_frontend_build_missing() or _chat_frontend_sources_newer_than_build()):
         return
-
     logger.info("Building chat frontend", extra={"path": str(CHAT_FRONTEND_DIR)})
     try:
         subprocess.run(["npm", "install"], cwd=CHAT_FRONTEND_DIR, check=True)
@@ -185,6 +179,8 @@ class PlatformRuntime:
     skill_upstream_worker: SkillUpstreamWorker | None = None
     # Jira/ServiceNow changes as an inbound webhook source (read every 5 minutes).
     change_source_poll_worker: ChangeSourcePollWorker | None = None
+    # Starts flows whose When matches a change from the trigger outbox (woken after each commit that emitted one).
+    trigger_dispatch_worker: TriggerDispatchWorker | None = None
     # Always started: this process's channels follow the channel_configs rows.
     channel_reconciler: ChannelReconciler | None = None
     # Always started: cancels local turns another process was asked to stop.
@@ -237,6 +233,7 @@ class PlatformRuntime:
         await self.runtime_ownership_worker.start()
         if self.remote_stop_watcher is not None:
             await self.remote_stop_watcher.start()
+        await start_model_gateway()  # every process calls LiteLLM, so each one probes it itself
         decision_flusher.start()
         await self._initialize_channels()
 
@@ -282,10 +279,7 @@ class PlatformRuntime:
             await self._stop_background_workers()
             self._background_workers_started = False
         await self._stop_channels()
-
-        from .services.model_gateway.inbound.seat_upstream import close_seat_clients
-
-        await close_seat_clients()  # the pooled seat upstream clients (one per upstream and loop)
+        await stop_model_gateway()
         await browser_automation_manager.stop_all()
         await interactive_python_manager.stop_all()
         await lsp_manager.stop_all()
@@ -392,8 +386,12 @@ class PlatformRuntime:
             await self.skill_upstream_worker.start()
         if self.change_source_poll_worker is not None:
             await self.change_source_poll_worker.start()
+        if self.trigger_dispatch_worker is not None:
+            await self.trigger_dispatch_worker.start()
 
     async def _stop_background_workers(self) -> None:
+        if self.trigger_dispatch_worker is not None:
+            await self.trigger_dispatch_worker.stop()
         if self.change_source_poll_worker is not None:
             await self.change_source_poll_worker.stop()
         self.task_scheduler.shutdown()
@@ -462,6 +460,7 @@ def build_platform_runtime(async_session_factory: object) -> PlatformRuntime:
         runtime_ownership_worker=RuntimeOwnershipWorker(async_session_factory),
         knowledge_source_sync_scheduler=KnowledgeSourceSyncScheduler(async_session_factory),
         change_source_poll_worker=ChangeSourcePollWorker(async_session_factory),
+        trigger_dispatch_worker=TriggerDispatchWorker(async_session_factory),
         stale_approval_expiry_worker=StaleApprovalExpiryWorker(async_session_factory),
         knowledge_retention_reconcile_worker=KnowledgeRetentionReconcileWorker(async_session_factory),
         workflow_run_sweep_worker=WorkflowRunSweepWorker(async_session_factory),

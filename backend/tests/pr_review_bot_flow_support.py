@@ -16,6 +16,7 @@ from app.services.pr_review_bot.settings import BotSettings, store_settings
 from app.services.workflow_runs.platform import scm
 from tests.agent_definition_revision_fixtures import make_project
 from tests.phased_workflow_fixtures import admin_user
+from tests.support.actor_users import ensure_actor_users
 from tests.test_workflow_run_platform_actions import FakeTools
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pr_review_bot"
@@ -49,6 +50,7 @@ def _origin(tmp_path: Path) -> tuple[Path, str]:
 async def _workspace(db, trigger: str = "both") -> tuple[str, CodeRepository, Webhook]:
     project = await make_project(db)
     owner = await admin_user(db)
+    await ensure_actor_users(db, "u", "bot")  # the requesters these flows name on their runs
     record = CodeRepository(project_id=project.id, name="acme/pay", provider="github", repo_root="/tmp/none",
                             config_json={})
     # The review as a required check (``gate``): these flows assert the failing status; ``inform`` is the default.

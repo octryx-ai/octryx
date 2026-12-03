@@ -42,9 +42,6 @@ class MemoryState(StrEnum):
     EXPIRED = "expired"
     FORGOTTEN = "forgotten"
     PROMOTED = "promoted"
-    # A lesson an agent session proposed for the team: never recalled, shown to nobody's sessions,
-    # until someone with the confirmation right confirms it; rejected, it is deleted.
-    PROPOSED = "proposed"
 
 
 MAX_MEMORY_TEXT_CHARS = 2000

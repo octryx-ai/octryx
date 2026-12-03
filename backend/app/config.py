@@ -149,7 +149,7 @@ class Settings(RateLimitSettings, KnowledgeSnapshotSettings, KnowledgeRetentionS
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), env_file_encoding="utf-8")
 
     app_name: str = "Octryx"
-    app_version: str = "0.0.2-alpha"
+    app_version: str = "0.0.3-alpha"
     debug: bool = False
 
     database_url: str = "sqlite+aiosqlite:///data/octryx.db"
@@ -329,9 +329,6 @@ class Settings(RateLimitSettings, KnowledgeSnapshotSettings, KnowledgeRetentionS
     # Platform feature switches: server config/env only, never settable from the UI.
     # Branding (custom app name/logo) is off until it is released (BRANDING_ENABLED).
     branding_enabled: bool = False
-    # "Proposed checks" (From Correction to Check) against fixtures until the signature store and the proposal
-    # service exist. None: on in a local runtime profile only, never on a production-like one.
-    check_proposals_stub: bool | None = None
 
     host: str = "0.0.0.0"
     port: int = 8000

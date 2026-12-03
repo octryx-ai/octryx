@@ -87,12 +87,16 @@ async def audit_middleware(request: Request, call_next):
             app = request.scope.get("app")
             session_factory = getattr(getattr(app, "state", None), "async_session_factory", async_session_factory)
             async with session_factory() as db:
+                claimed = None
                 if token:
                     try:
                         log_user_id = await resolve_bearer_principal_user_id(db, token)
                     except Exception:
                         # Log anonymous requests too; invalid Bearer auth must not drop audit records.
                         _log_exception("Failed to decode token for audit middleware (request_id=%s)", request_id)
+                if log_user_id != _ANONYMOUS_AUDIT_USER_ID and await db.get(User, log_user_id) is None:
+                    # A signed token of a user with no row (removed, or never one): the row names who it claimed.
+                    claimed, log_user_id = log_user_id, _ANONYMOUS_AUDIT_USER_ID
                 if log_user_id == _ANONYMOUS_AUDIT_USER_ID:
                     await _ensure_anonymous_audit_user(db)
                 log = AuditLog(
@@ -102,7 +106,7 @@ async def audit_middleware(request: Request, call_next):
                     project_id=_route_workspace(request),
                     ip_address=effective_client_address(request),
                     details={"status_code": response.status_code, "request_id": request_id or "",
-                             "path": request.url.path},
+                             "path": request.url.path, **({"claimed_user_id": claimed[:64]} if claimed else {})},
                 )
                 db.add(log)
                 await db.commit()

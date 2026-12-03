@@ -190,14 +190,14 @@ def test_the_offer_writes_the_policy_and_the_turn_uploads_what_its_hooks_spooled
     monkeypatch.setattr("octryx_claude.run_wip.push_run_wip", lambda *args: {"state": "unchanged"})
     asyncio.run(_offer_twice(manager, repo))
     assert seen[0]["root"] == str(repo.resolve()) and seen[0]["server_commands"] == [["kubectl"]]
-    assert seen[1] is None  # an offer without the block decides nothing locally (a fresh session folder)
+    assert seen[1] is None  # an offer without the block removes the earlier turn's policy: nothing decided locally
     assert uploads == ["00000000-0000-4000-8000-000000000001"]  # the final upload after the turn
 
 
 async def _offer_twice(manager, repo):
     await manager.handle("job_offer", _offer(repo, workflow_run_id="run-1", local_decisions=OFFERED))
     await _settle(manager)
-    (manager.state.session_dir("00000000-0000-4000-8000-000000000001") / local_policy.POLICY_FILE).unlink()
+    assert (manager.state.session_dir("00000000-0000-4000-8000-000000000001") / local_policy.POLICY_FILE).exists()
     await manager.handle("job_offer", _offer(repo, job_id="dj_2", turn_id="t2", workflow_run_id="run-1"))
     await _settle(manager)
 

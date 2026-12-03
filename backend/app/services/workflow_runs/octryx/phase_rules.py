@@ -8,9 +8,9 @@ from typing import Any
 
 from app.services.agent_gateway.command_strict import strict_argv
 
-from ...agent_gateway.capability import FILE_MUTATION_TOOLS, PLATFORM_MCP_TOOL_PREFIX, SHELL_TOOLS, within_root
+from ...agent_gateway.capability import FILE_MUTATION_TOOLS, PLATFORM_MCP_TOOL_PREFIX, within_root
 from ...agent_gateway.command_match import segment_matches, writes_by_redirection
-from ...agent_gateway.tool_check import ToolDecision, allowed_by_default, candidate_paths
+from ...agent_gateway.tool_check import ToolDecision, allowed_by_default, candidate_paths, runs_shell
 from ...work_role_model.commands import role_command_allowed
 from ..protected_paths import KIND_CONFIRMED_TEST, path_matches, protected_kind, protected_message
 from ..run_texts import run_text
@@ -35,7 +35,7 @@ from .tool_denial import (
 def _mutates(tool_name: str, command: str, exec_config: dict[str, Any]) -> bool:
     if tool_name in FILE_MUTATION_TOOLS:
         return True
-    if tool_name in SHELL_TOOLS:
+    if runs_shell(tool_name):
         segments = strict_argv(command)
         return segments is None or not all(read_only(segment) for segment in segments)
     # A tool the platform does not know is no change by default; only file tools and shell commands that write count.
@@ -119,19 +119,19 @@ def _tool_decision(phase: dict[str, Any], tool_name: str, command: str,
     runs_tests = bool((allowed - denied) & TEST_TOOLS)
     if tool_name in FILE_MUTATION_TOOLS and not (allowed - denied) & PLATFORM_WRITE_TOOLS:
         return _deny(REASON_OUTSIDE_PHASE_TOOLS, run_text("block.no_write_tools", phase=phase["title"]))
-    if runs_tests and tool_name in SHELL_TOOLS and (declared_command(command, declared)
+    if runs_tests and runs_shell(tool_name) and (declared_command(command, declared)
                                                      or declared_with_readers(command, declared)
                                                      or declared_part(command, declared, app_folder)):
         return None
     # Before a pipeline step the pipeline writes its own report, so pytest -q is fine; elsewhere gates need names.
-    if runs_tests and tool_name in SHELL_TOOLS and not phase.get("pipeline_after") and pytest_without_test_names(
+    if runs_tests and runs_shell(tool_name) and not phase.get("pipeline_after") and pytest_without_test_names(
             command, test_prefixes):
         if defaults is not None and defaults.get("shell") != "strict":
             return allowed_by_default("shell", updated_input=pytest_with_names(command, test_prefixes))
         return _deny(REASON_OUTSIDE_PHASE_TOOLS, run_text("block.pytest_names"))
-    if tool_name in SHELL_TOOLS and role_command_allowed(command, exec_config):
+    if runs_shell(tool_name) and role_command_allowed(command, exec_config):
         return None  # a work role's command rule admits it; the Workspace's blocked patterns still apply afterwards
-    if tool_name in SHELL_TOOLS and not free_shell(phase) and not strict_shell_allows(
+    if runs_shell(tool_name) and not free_shell(phase) and not strict_shell_allows(
             command, runs_tests=runs_tests, test_prefixes=test_prefixes,
             protected=bool(phase["path_rules"].get("protect_confirmed_tests")), exec_config=exec_config):
         # A changing phase runs any command in its folder by default (logged); the hard and SCM rules still apply, and

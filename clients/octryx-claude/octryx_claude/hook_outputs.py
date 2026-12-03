@@ -12,6 +12,7 @@ from octryx_claude import local_tests_forms, local_tests_words, pipeline_texts
 
 from . import codex_hook_input, local_tests, pipeline
 from .platform import PlatformResult, safe_code
+from .shell_tools import shell_command
 
 MAX_HOOK_INPUT_BYTES = 4 * 1024 * 1024
 MAX_MESSAGE_CHARS = 600
@@ -80,11 +81,11 @@ PLAIN_FORM_REASON = pipeline_texts.FALLBACK_TEXTS["run.launcher.plain_form"]
 def test_run_output(hook_input: dict[str, Any], contract: dict[str, Any] | None,
                     shim: str = "") -> dict[str, Any] | None:
     tool_input = hook_input.get("tool_input")
-    if hook_input.get("tool_name") != "Bash" or not isinstance(tool_input, dict) or not shim:
+    command = shell_command(hook_input.get("tool_name"), tool_input)
+    if command is None or not isinstance(tool_input, dict) or not shim:
         return None
     if not isinstance(contract, dict) or not contract.get("phase"):
         return None
-    command = str(tool_input.get("command") or "")
     root = str(hook_input.get("cwd") or "")
     pinned = contract.get("environment_pin") if isinstance(contract.get("environment_pin"), dict) else None
     tools = local_tests.style_tools(contract)  # the platform's style check, run the same way and place
@@ -107,9 +108,10 @@ def test_run_output(hook_input: dict[str, Any], contract: dict[str, Any] | None,
 
 def unwrapped(hook_input: dict[str, Any]) -> dict[str, Any]:
     tool_input = hook_input.get("tool_input")
-    if hook_input.get("tool_name") != "Bash" or not isinstance(tool_input, dict):
+    command = shell_command(hook_input.get("tool_name"), tool_input)
+    if command is None or not isinstance(tool_input, dict):
         return hook_input
-    original = local_tests.unwrap(str(tool_input.get("command") or ""))
+    original = local_tests.unwrap(command)
     if original is None:
         return hook_input
     return {**hook_input, "tool_input": {**tool_input, "command": original}}
@@ -120,7 +122,7 @@ def _rewritten(body: dict[str, Any], tool_input: object) -> dict[str, Any] | Non
     if not isinstance(updated, dict) or not isinstance(tool_input, dict) or codex_hook_input.in_codex():
         return None
     output = _permission("allow", _bounded_text(body.get("message")) or "Octryx adjusted this tool call.")
-    output["hookSpecificOutput"]["updatedInput"] = updated
+    output["hookSpecificOutput"]["updatedInput"] = {**tool_input, **updated}  # the rest of the call stays
     return output
 
 

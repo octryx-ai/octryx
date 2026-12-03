@@ -124,7 +124,7 @@ async def test_search_jira_tickets_returns_user_work_fields(monkeypatch):
 
     # ``project`` is requested so the allowlist filter cross-checks every returned key.
     assert observed["params"]["fields"] == (
-        "summary,status,assignee,reporter,creator,priority,issuetype,created,updated,project"
+        "summary,status,assignee,reporter,creator,priority,issuetype,created,updated,project,parent"
     )
     assert result["results"][0]["assignee"] == "Alice Example"
     assert result["results"][0]["reporter"] == "Rina PM"
