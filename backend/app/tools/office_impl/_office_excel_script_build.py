@@ -15,7 +15,7 @@ def generate_excel_script(
     sheets: list[dict[str, Any]],
     template_data: dict[str, Any],
 ) -> str:
-    from octryx_office.engine import IMPORT_ROOT
+    from octryx_office import IMPORT_ROOT
 
     return render_excel_script_template(
         import_root=str(IMPORT_ROOT),

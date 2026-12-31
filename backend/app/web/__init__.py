@@ -17,6 +17,12 @@ async def _redirect_admin_root():
     return _RedirectResponse(url="/chat", status_code=303)
 
 
+def _include_office_routes(admin_router: APIRouter) -> None:
+    if OFFICE_AVAILABLE:
+        admin_router.include_router(import_module(".routers.panel_office", __name__).router)
+        admin_router.include_router(import_module(".routers.panel_corp_identity_workspace", __name__).router)
+
+
 def _build_router() -> APIRouter:
     router = APIRouter(tags=["web"])
     admin_router = APIRouter(prefix="/admin", tags=["web"])
@@ -90,9 +96,8 @@ def _build_router() -> APIRouter:
     admin_router.include_router(panel_model_routes.router)
     admin_router.include_router(panel_research_policies.router)
     admin_router.include_router(panel_engineering_knowledge.router)
-    if OFFICE_AVAILABLE:
-        for module in ("panel_office", "panel_corp_identity_workspace"):
-            admin_router.include_router(import_module(f".routers.{module}", __name__).router)
+    admin_router.include_router(import_module(".routers.panel_runtimes", __name__).router)
+    _include_office_routes(admin_router)
     admin_router.include_router(panel_connector_lifecycle.router)
     admin_router.include_router(panel_connectors.router)
     admin_router.include_router(panel_rest_connectors.router)

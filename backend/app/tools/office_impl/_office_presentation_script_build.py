@@ -65,7 +65,7 @@ def generate_presentation_script(
     clone_order: list[int],
     slides: list[dict[str, Any]],
 ) -> str:
-    from octryx_office.engine import IMPORT_ROOT
+    from octryx_office import IMPORT_ROOT
 
     text_ops_body = build_presentation_text_ops_code(slides)
     visual_ops_body = build_presentation_visual_ops_code(slides)

@@ -20,7 +20,12 @@ def local_sdks(backend: Path) -> set[Path]:
         package = backend / source["path"]
         project = tomllib.loads((package / "pyproject.toml").read_text())["project"]
         assert project["name"] == name
-        assert f"{name}=={project['version']}" in pins
+        pin = f"{name}=={project['version']}"
+        if name == "octryx-office":
+            assert pin in config["project"]["optional-dependencies"]["office"]
+            assert not any(item.startswith(name) for item in pins)
+        else:
+            assert pin in pins
         result.add(package)
     return result
 
@@ -53,8 +58,14 @@ def check_sdk(package: Path) -> list[str]:
     }
     allowed_roots = sys.stdlib_module_names | {name} | extras
     problems = []
-    if project.get("dependencies") or project.get("dynamic"):
-        problems.append(f"{name}: review changes to the dependency-free SDK contract")
+    # Only the optional document engine can load the five reviewed format libraries.
+    approved = {}
+    if name == "octryx_office":
+        approved = {"python-docx": "docx", "python-pptx": "pptx", "pillow": "PIL", "openpyxl": "openpyxl", "lxml": "lxml"}
+    declared = {re.split(r"[^a-zA-Z0-9_.-]", dep)[0] for dep in project.get("dependencies", [])}
+    if declared != set(approved) or project.get("dynamic"):
+        problems.append(f"{name}: review changes to the SDK dependency contract")
+    allowed_roots |= {approved[dep] for dep in declared if dep in approved}
     if not (root / "__init__.py").is_file():
         problems.append(f"{name}: missing package")
     for path in sorted(root.rglob("*.py")):

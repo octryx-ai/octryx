@@ -34,8 +34,8 @@ class CreateOfficeDocumentTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
-        from octryx_office.engine.package import is_template
+        from octryx_office import api as office_engine
+        from octryx_office import is_template
 
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
@@ -85,7 +85,7 @@ class ReadOfficeDocumentTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         mode = str(params.get("view") or "text").strip().lower() or "text"
@@ -107,7 +107,7 @@ class GetOfficeDocumentInfoTool:
     description = "Get Office document stats such as paragraphs, words, sheets, or slides."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
@@ -124,7 +124,7 @@ class ValidateOfficeDocumentTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
@@ -153,7 +153,7 @@ class GetOfficeElementTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         element_path = str(params.get("path") or "").strip()
@@ -172,7 +172,7 @@ class QueryOfficeElementsTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         selector = str(params.get("selector") or "").strip()
@@ -186,7 +186,7 @@ class SetOfficePropertyTool:
     description = "Set one or more Office document properties (text, style, font, color, fill, geometry, value) on a selected node."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         target_path = str(params.get("path") or "").strip()
@@ -213,7 +213,7 @@ class AddOfficeElementTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         parent_path = str(params.get("parent_path") or "").strip()
@@ -244,7 +244,7 @@ class RemoveOfficeElementTool:
     description = "Remove an element from an Office document."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         target_path = str(params.get("path") or "").strip()
@@ -263,8 +263,8 @@ class FillOfficeTemplateTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
-        from octryx_office.engine.package import is_template
+        from octryx_office import api as office_engine
+        from octryx_office import is_template
 
         template_path = str(params.get("template_path") or "").strip()
         template_key = str(params.get("template_key") or "").strip()

@@ -4,6 +4,11 @@ The default API has no Office engine, authoring tools, template management or
 document renderer. Chat uploads, downloads and Knowledge ingestion are independent.
 For Knowledge, configure the appropriate parser separately.
 
+## Public modules
+
+- `octryx_office` exports the document API (`api`), template detection (`is_template`)
+  and the import path for generated scripts (`IMPORT_ROOT`).
+
 ## Authoring
 
 From the repository root, add the Office overlay to the normal Compose command.

@@ -75,7 +75,7 @@ class ReadExcelCellTool:
     description = "Read one Excel cell or range, e.g. /Sheet1/B4, /Sheet1/A1:C9 or Sheet1!B4."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         cell_path = str(params.get("path") or "").strip()
@@ -92,7 +92,7 @@ class SetExcelCellTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         cell_path = str(params.get("path") or "").strip()
@@ -114,7 +114,7 @@ class CreateExcelChartTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         parent_path = str(params.get("parent_path") or "").strip()
@@ -141,7 +141,7 @@ class GetPresentationHtmlTool:
     description = "Render a PowerPoint presentation as HTML for preview or export."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from octryx_office.engine import api as office_engine
+        from octryx_office import api as office_engine
 
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:

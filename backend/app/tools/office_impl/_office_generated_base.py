@@ -61,7 +61,7 @@ async def run_office_script(script_path: Path, *, timeout_sec: int) -> tuple[dic
 
 
 async def office_validation(output_path: Path) -> dict[str, Any]:
-    from octryx_office.engine import api as office_engine
+    from octryx_office import api as office_engine
 
     result = await asyncio.to_thread(office_engine.validate, output_path)
     if result.get("error"):
@@ -70,7 +70,7 @@ async def office_validation(output_path: Path) -> dict[str, Any]:
 
 
 async def office_stats(output_path: Path) -> dict[str, Any]:
-    from octryx_office.engine import api as office_engine
+    from octryx_office import api as office_engine
 
     result = await asyncio.to_thread(office_engine.view, output_path, "stats")
     if result.get("error"):

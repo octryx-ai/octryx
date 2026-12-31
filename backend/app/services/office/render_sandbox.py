@@ -171,6 +171,20 @@ def check_request(suffix: str, size: int, fmt: str) -> None:
         raise RenderError(OFFICE_RENDER_TOO_LARGE, f"limit={MAX_RENDER_BYTES}")
 
 
+def _renderer(suffix: str, fmt: str, binary: str | None) -> tuple[str, str | None]:
+    provider = os.environ.get("OCTRYX_OFFICE_RENDERER", "libreoffice")
+    if provider == "artcraft":
+        if suffix.lower() == ".xlsx" and fmt == "png":
+            raise RenderError(OFFICE_RENDER_UNSUPPORTED, "spreadsheet PNG")
+        tool = {".docx": "wordcraft", ".xlsx": "gridcraft", ".pptx": "deckcraft"}[suffix.lower()]
+        executable = binary or shutil.which(f"{tool}-cli")
+    elif provider == "libreoffice":
+        executable = binary or libreoffice_binary()
+    else:
+        raise RenderError(OFFICE_PREVIEW_UNAVAILABLE, "unknown renderer")
+    return provider, executable
+
+
 async def convert(
     data: bytes,
     suffix: str,
@@ -182,16 +196,7 @@ async def convert(
 ) -> bytes:
     check_request(suffix, len(data), fmt)
     wrapper = isolation_prefix() if prefix == "auto" else prefix
-    provider = os.environ.get("OCTRYX_OFFICE_RENDERER", "libreoffice")
-    if provider == "artcraft":
-        if suffix.lower() == ".xlsx" and fmt == "png":
-            raise RenderError(OFFICE_RENDER_UNSUPPORTED, "spreadsheet PNG")
-        tool = {".docx": "wordcraft", ".xlsx": "gridcraft", ".pptx": "deckcraft"}[suffix.lower()]
-        executable = binary or shutil.which(f"{tool}-cli")
-    elif provider == "libreoffice":
-        executable = binary or libreoffice_binary()
-    else:
-        raise RenderError(OFFICE_PREVIEW_UNAVAILABLE, "unknown renderer")
+    provider, executable = _renderer(suffix, fmt, binary)
     if wrapper is None or executable is None:
         raise RenderError(OFFICE_PREVIEW_UNAVAILABLE)
     semaphore = _semaphore()

@@ -174,7 +174,7 @@ async def render_office_preview_html(*, workspace_root: str | Path, path: str) -
     resolved = resolve_workspace_path(workspace_root, path)
     if not resolved.exists():
         raise FileNotFoundError(str(resolved))
-    from octryx_office.engine import api as engine_api
+    from octryx_office import api as engine_api
 
     data = _engine_result(await asyncio.to_thread(engine_api.view, resolved, "html"))
     return str(data.get("html") or "")
@@ -187,7 +187,7 @@ async def inspect_office_document(*, workspace_root: str | Path, path: str, mode
     normalized_mode = str(mode or "stats").strip().lower()
     if normalized_mode not in OFFICE_INSPECT_MODES:
         raise ValueError(f"unsupported office inspect mode: {mode}")
-    from octryx_office.engine import api as engine_api
+    from octryx_office import api as engine_api
 
     result = _engine_result(await asyncio.to_thread(engine_api.view, resolved, normalized_mode))
     return {

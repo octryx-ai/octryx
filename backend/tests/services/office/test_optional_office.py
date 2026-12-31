@@ -51,6 +51,7 @@ assert any(spec.area == "office" for spec in all_seed_specs()) == enabled
 app = FastAPI()
 app.include_router(_build_router())
 paths = set(app.openapi()["paths"])
+assert sum(path.endswith("/panel/runtimes") for path in paths) == 1
 assert {"/chat/api/upload", "/chat/api/send", "/chat/api/artifact-preview"} <= paths
 for suffix in ("/office-templates/upload", "/artifact-actions", "/corp-identities"):
     assert any(path.endswith(suffix) for path in paths) == enabled, suffix

@@ -60,7 +60,7 @@ async def run_generated_script(
     script_content: str,
     details: dict[str, Any],
 ) -> dict[str, Any]:
-    from octryx_office.engine.package import is_template
+    from octryx_office import is_template
 
     resolved = output.resolved
     template_resolved = output.template_resolved

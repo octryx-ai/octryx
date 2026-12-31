@@ -18,7 +18,7 @@ def generate_word_script(
     sources: list[dict[str, Any]],
     include_bibliography: bool,
 ) -> str:
-    from octryx_office.engine import IMPORT_ROOT
+    from octryx_office import IMPORT_ROOT
 
     return render_word_script_template(
         import_root=str(IMPORT_ROOT),

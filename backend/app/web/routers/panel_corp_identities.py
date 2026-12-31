@@ -8,7 +8,6 @@ from app.db import get_db
 from app.web.route_security import require_admin_api
 
 from ...http_multipart_route import BoundedFormRoute
-from .panel_runtimes import router as panel_runtimes_router
 
 router = APIRouter(route_class=BoundedFormRoute)
 
@@ -229,6 +228,3 @@ async def panel_delete_template(
         return JSONResponse(await delete_corp_identity_template(db, profile_id, template_id))
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-router.include_router(panel_runtimes_router)
