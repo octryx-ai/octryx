@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ConnectorHealth, DatabaseConnector
+from .connection_probe import DatabaseProbe, probe_database_connector
 
 DATABASE_HEALTH_PREFIX = "database:"
 
@@ -37,20 +38,24 @@ async def record_database_health(db: AsyncSession, connector_id: str, result: di
     return serialize_connector_health(row) or {}
 
 
-async def check_database_health(db: AsyncSession, connector_id: str) -> dict:
-    return (await test_and_record_database(db, connector_id))["health"]
+async def check_database_health(
+    db: AsyncSession, connector_id: str, *, probe: DatabaseProbe = probe_database_connector
+) -> dict:
+    return (await test_and_record_database(db, connector_id, probe=probe))["health"]
 
 
-async def test_and_record_database(db: AsyncSession, connector_id: str) -> dict:
-    from ..database_tool_service import test_database_connector
-
+async def test_and_record_database(
+    db: AsyncSession, connector_id: str, *, probe: DatabaseProbe = probe_database_connector
+) -> dict:
     started = time.perf_counter()
-    result = await test_database_connector(db, connector_id)
+    result = await probe(db, connector_id)
     health = await record_database_health(db, connector_id, result, int((time.perf_counter() - started) * 1000))
     return {**result, "health": health}
 
 
-async def refresh_due_database_health(db: AsyncSession, *, now: datetime, force: bool = False) -> list[dict]:
+async def refresh_due_database_health(
+    db: AsyncSession, *, now: datetime, force: bool = False, probe: DatabaseProbe = probe_database_connector
+) -> list[dict]:
     from ..connector_health.check_schedule import check_due
 
     connectors = (
@@ -65,7 +70,7 @@ async def refresh_due_database_health(db: AsyncSession, *, now: datetime, force:
             db, connector_name=key, last_checked=current.last_checked if current else None, now=now
         ):
             continue
-        results.append(await check_database_health(db, connector.id))
+        results.append(await check_database_health(db, connector.id, probe=probe))
     return results
 
 

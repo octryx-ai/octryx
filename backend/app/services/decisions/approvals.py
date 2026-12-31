@@ -7,9 +7,10 @@ from typing import Any
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.hook import on_commit
+from ...metrics.row_counts import approval_decided
 from ...models import Approval, PolicyDecisionLog, Session, User
 from ..governance.approval_rule import APPROVAL_RULE_LABELS, load_approval_rule
-from ..observability import agent_metrics
 from .recorder import (
     APPROVAL_OUTCOMES,
     GATE_GOVERNANCE_REVIEW,
@@ -69,7 +70,7 @@ async def _label(db: AsyncSession, user_id: str | None) -> str:
 async def record_approval_decided(db: AsyncSession, approval: Approval) -> None:
     if approval.status not in APPROVAL_OUTCOMES:
         return
-    agent_metrics.on_commit(db, agent_metrics.approval_decided(approval))
+    on_commit(db, approval_decided(approval))
     rule = APPROVAL_RULE_LABELS.get(await load_approval_rule(db), "")
     if approval.approved_by is None:
         rule = "time limit reached" if approval.status == "expired" else rule

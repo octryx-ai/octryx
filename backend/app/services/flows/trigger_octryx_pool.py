@@ -24,9 +24,11 @@ def _dedupe(handover_id: Any) -> Any:
 
 
 async def sweep(db: AsyncSession, *, now=None) -> int:
-    from ..session.handover_pool import STATUS_PENDING, still_open
+    from app.services.workflow_run_contracts.lifecycle import ACTIVE_STATUSES
+
+    from ..session.handover_pool import still_open
+    from ..session_contracts.handover import STATUS_PENDING
     from ..workflow_runs.sources.octryx import STALLED_MINUTES
-    from ..workflow_runs.states import ACTIVE_STATUSES
 
     stalled_before = (now or utc_now()) - timedelta(minutes=STALLED_MINUTES)
     # An entry whose run has ended is no longer waiting: left out here, so it never crowds out the newer ones.

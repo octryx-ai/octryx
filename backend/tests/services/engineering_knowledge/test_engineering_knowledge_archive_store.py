@@ -45,7 +45,7 @@ def test_engineering_archive_store_round_trips_s3(monkeypatch):
     monkeypatch.setattr(archive_store.artifact_store.settings, "artifact_store_prefix", "octryx")
     monkeypatch.setattr(archive_store.artifact_store, "_build_s3_client", lambda: client)
 
-    archive_store.write_engineering_archive_text("engineering-knowledge/test/v1/source.txt", "hello")
+    archive_store.write_engineering_archive_bytes("engineering-knowledge/test/v1/source.txt", b"hello", content_type="text/plain")
 
     assert "octryx/engineering-knowledge/test/v1/source.txt" in client.objects
     assert archive_store.engineering_archive_exists("engineering-knowledge/test/v1/source.txt") is True

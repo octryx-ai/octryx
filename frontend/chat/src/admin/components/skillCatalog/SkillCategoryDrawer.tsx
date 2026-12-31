@@ -1,21 +1,21 @@
 import { useState } from "react";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import { createCategory, saveCategory } from "./skillCatalogApi";
 import { refusalText } from "./skillCatalogModel";
 import type { CategoryNode } from "./skillCatalogTypes";
 import { resultingKey } from "./skillTabsModel";
 
-// Add or rename a skill category (WP 2.6). Two levels only: a new category sits at the top level or under a
-// top-level one, and a short key under a parent is prefixed by the server. The key and the parent never change after
-// creation (Workspace assignments store the key), so the rename form shows them read-only.
-export function SkillCategoryDrawer({ editing, roots, onClose, onSaved }: {
+type DrawerProps = {
   /** The category to rename; null adds a new one. */
   editing: CategoryNode | null;
   roots: CategoryNode[];
   onClose: () => void;
   onSaved: () => void | Promise<void>;
-}) {
+};
+
+// The form's fields, the parent and key they result in, and Save (a refusal keeps the form open).
+function useCategoryForm({ editing, roots, onSaved }: Omit<DrawerProps, "onClose">) {
   const [label, setLabel] = useState(editing?.label ?? "");
   const [key, setKey] = useState("");
   const [parentId, setParentId] = useState("");
@@ -42,6 +42,21 @@ export function SkillCategoryDrawer({ editing, roots, onClose, onSaved }: {
       setBusy(false);
     }
   };
+
+  return {
+    label, setLabel, key, setKey, parentId, setParentId, order, setOrder, description, setDescription,
+    busy, problem, parent, parents, finalKey, save,
+  };
+}
+
+// Add or rename a skill category (WP 2.6). Two levels only: a new category sits at the top level or under a
+// top-level one, and a short key under a parent is prefixed by the server. The key and the parent never change after
+// creation (Workspace assignments store the key), so the rename form shows them read-only.
+export function SkillCategoryDrawer({ editing, roots, onClose, onSaved }: DrawerProps) {
+  const {
+    label, setLabel, key, setKey, parentId, setParentId, order, setOrder, description, setDescription,
+    busy, problem, parent, parents, finalKey, save,
+  } = useCategoryForm({ editing, roots, onSaved });
 
   const footer = (
     <>

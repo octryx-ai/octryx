@@ -16,7 +16,7 @@ from app.services.run_capability.resolution import (
     decide_run_capability,
 )
 from app.services.session.execution_gate import evaluate_execution_gate
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from app.time_utils import utc_now
 
 KEY = ROUTING_RESOLUTION_KEY

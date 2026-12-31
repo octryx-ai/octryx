@@ -59,7 +59,8 @@ async def test_an_item_already_in_the_state_is_unchanged_without_resolving(world
     result = await auto_transition_work_item(world.db, item=item, current_user=world.admin,
                                              to_state="development", reason="probe")
     assert result == {"status": "unchanged", "to_state": "development"}
-    run = SimpleNamespace(work_item_id=item.id, requested_by=world.admin.id, title="probe")
+    run = SimpleNamespace(work_item_id=item.id, project_id=item.project_id, requested_by=world.admin.id,
+                          title="probe")
     outcome = await jira.transition(world.db, run, {"work_state": "development"})
     assert (outcome.state, outcome.result) == (SUCCEEDED, {"status": "unchanged", "work_state": "development"})
     assert resolved == [] and connectors == []
@@ -67,7 +68,8 @@ async def test_an_item_already_in_the_state_is_unchanged_without_resolving(world
 
 async def test_the_jira_transition_action_maps_every_result(world, connectors, monkeypatch):  # noqa: F811
     item = await _item(world, world.a)
-    run = SimpleNamespace(work_item_id=item.id, requested_by=world.admin.id, title="probe")
+    run = SimpleNamespace(work_item_id=item.id, project_id=item.project_id, requested_by=world.admin.id,
+                          title="probe")
     await _definition(world, world.b)
     missing = await jira.transition(world.db, run, {"work_state": "development"})
     # No write-back configured is not a failure; the run goes on and the step says Jira was left as is.
@@ -126,8 +128,8 @@ async def test_failure_and_pause_record_status_and_reason(world, monkeypatch, ou
     monkeypatch.setattr(lifecycle_transitions, "auto_transition_work_item", _auto)
     monkeypatch.setattr(failure, "record_event", _record)
     monkeypatch.setattr(pause, "record_event", _record)
-    run = SimpleNamespace(id="run", work_item_id=item.id, parent_run_id=None, requested_by=world.admin.id,
-                          title="probe", context={"stop": {"reason": "probe"}})
+    run = SimpleNamespace(id="run", work_item_id=item.id, parent_run_id=None, project_id=item.project_id,
+                          requested_by=world.admin.id, title="probe", context={"stop": {"reason": "probe"}})
     await failure.outcome_work_state(world.db, run, outcome="blocked", config={})
     await pause._block_work_item(world.db, run, world.admin)
     assert [(event["result"], event["reason"]) for event in events] == [(outcome["status"], outcome.get("reason"))] * 2

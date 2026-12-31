@@ -7,19 +7,15 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from app.services.office_identity.layout_shapes import category_for_shape
-
+from ..office_identity.layout_shapes import category_for_shape
+from ..office_open_xml.elements import placeholder_meta
+from ..office_open_xml.namespaces import COLOR_NAMES, NS_A, NS_P, XML_NS
 from .layout_structure import layout_content_shape
 from .parsing import (
-    COLOR_NAMES,
     EMU_PER_CM,
-    NS_A,
-    NS_P,
-    XML_NS,
     icon_zones_for_layout,
     infer_placeholder_purpose,
     is_corporate_safe,
-    placeholder_meta,
     shape_name,
     shape_rect_cm,
     text_guideline,

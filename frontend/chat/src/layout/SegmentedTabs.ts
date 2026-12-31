@@ -8,6 +8,8 @@ export type SegmentedTabsProps = {
   onChange: (key: string) => void;
   label: string;
   idPrefix?: string;
+  /** Only set for views that mount a corresponding labelled tabpanel. */
+  panelId?: string;
   size?: "regular" | "small";
   testId?: string;
 };
@@ -29,7 +31,7 @@ export function scrollToShow(scrollLeft: number, viewWidth: number, tabLeft: num
   return scrollLeft;
 }
 
-export function SegmentedTabs({ tabs, value, onChange, label, idPrefix = "ds-tabs", size = "regular", testId }: SegmentedTabsProps) {
+export function SegmentedTabs({ tabs, value, onChange, label, panelId, idPrefix = "ds-tabs", size = "regular", testId }: SegmentedTabsProps) {
   const refs = useRef(new Map<string, HTMLButtonElement | null>());
   const listRef = useRef<HTMLDivElement | null>(null);
   // On a narrow screen the selected tab can sit off-screen in the sideways-scrolling row.
@@ -63,7 +65,7 @@ export function SegmentedTabs({ tabs, value, onChange, label, idPrefix = "ds-tab
           role: "tab",
           id: `${idPrefix}-tab-${tab.key}`,
           "aria-selected": selected,
-          "aria-controls": `${idPrefix}-panel-${tab.key}`,
+          "aria-controls": selected ? panelId : undefined,
           tabIndex: selected ? 0 : -1,
           disabled: tab.disabled,
           className: `ds-segments__tab${selected ? " is-selected" : ""}`,

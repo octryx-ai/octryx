@@ -45,9 +45,19 @@ def schedule_step_tool_names(steps: Iterable[Any]) -> list[str]:
     return sorted(set(names))
 
 
+def _step_connector_calls(steps: Iterable[Any]) -> list[tuple[str, dict[str, Any]]]:
+    # The stored arguments, before templates resolve: a ``{{...}}`` value is judged as the text it is stored as.
+    return [
+        (str(getattr(step, "connector_action", None) or "").strip(), _config(getattr(step, "connector_params", None)))
+        for step in steps
+    ]
+
+
 def require_valid_schedule_capability(config: Any, steps: Iterable[Any] = ()) -> None:
+    stored_steps = list(steps)
     errors = validate_declared_capability_class(
-        _config(config).get(DECLARED_CAPABILITY_KEY), tool_names=schedule_step_tool_names(steps), subject="Task"
+        _config(config).get(DECLARED_CAPABILITY_KEY), tool_names=schedule_step_tool_names(stored_steps),
+        tool_calls=_step_connector_calls(stored_steps), subject="Task",
     )
     if errors:
         raise HTTPException(status_code=422, detail={"valid": False, "errors": errors})

@@ -11,9 +11,9 @@ from app.models import WorkItem
 from app.models.runtime.team_facts import TeamFactDaily
 from app.services.flows.blocks import blocks_of, compile_blocks
 from app.services.flows.trigger_dispatch import dispatch_pending, subscribe, unsubscribe
-from app.services.observability.team_facts import add_facts, customer_key
-from app.services.observability.team_trends import TEAM, TEAM_KEY, record_team_facts
-from app.services.observability.trend_view import week_starts
+from app.services.team_facts.store import add_facts, customer_key
+from app.services.team_facts.trends import week_starts
+from app.services.team_facts.work_items import TEAM, TEAM_KEY, record_team_facts
 from app.services.workflow_runs.sources.team_trends_block import posted_trends, team_trends, trends_view
 from app.time_utils import utc_now
 from tests.devices.device_support import user_named

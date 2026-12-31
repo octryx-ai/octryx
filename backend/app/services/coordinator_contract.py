@@ -5,13 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Session
 from ..schemas.operations.coordinator import CoordinatorStateContract
-from .coordinator_mode_contracts import (
-    _child_sessions_contract,
-    _determine_metadata_mode,
-    _direct_contract,
-    _normalize_ids,
-)
-from .session.children.slots import children_of
+from .coordinator_mode_contracts import coordinator_state_contract
+from .session_contracts.child_tasks import children_of
 
 
 async def _resolve_root_session(db: AsyncSession, session_id: str) -> Session | None:
@@ -37,14 +32,7 @@ async def load_coordinator_state_contract(
 
     child_session_ids = await _child_session_ids(db, root_session)
     children = await children_of(db, root_session.id)
-    if children:
-        return _child_sessions_contract(root_session, children=children, child_session_ids=child_session_ids)
-
-    metadata_mode = _determine_metadata_mode(root_session)
-    direct_contract = _direct_contract(root_session, child_session_ids)
-    if metadata_mode == "deterministic_workflow":
-        direct_contract = direct_contract.model_copy(update={"coordinator_mode": metadata_mode})
-    return direct_contract
+    return coordinator_state_contract(root_session, children=children, child_session_ids=child_session_ids)
 
 
 async def _child_session_ids(db: AsyncSession, root_session: Session) -> list[str]:
@@ -57,7 +45,7 @@ async def _child_session_ids(db: AsyncSession, root_session: Session) -> list[st
         .scalars()
         .all()
     )
-    return _normalize_ids([row.id for row in child_sessions])
+    return [row.id for row in child_sessions]
 
 
 __all__ = ["load_coordinator_state_contract"]

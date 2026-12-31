@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_workflow import TurnHandle, TurnRefused
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import Session, WorkflowRun
+from ....models import DeviceJob, Session, WorkflowRun
 from ..graph import NODE_PHASE, PhasedNode
 from ..records import main_session_id, record_event
-from ..states import STATUS_RUNNING
+from ..states import STATUS_RUNNING, STATUS_WAITING, WAITING_DEVICE
 from .continuation_marker import (
     STATE_PENDING,
     STATE_STARTED,
@@ -31,6 +32,7 @@ from .turn_failures import (
     _wait_while_device_busy,
     failed_turn_explanation,
 )
+from .turn_ownership import superseded
 
 
 async def phase_entered(db: AsyncSession, run: WorkflowRun, node: PhasedNode) -> None:
@@ -85,11 +87,11 @@ async def _following_phase(db: AsyncSession, run: WorkflowRun, node: PhasedNode)
 
 
 def _carried_into(run: WorkflowRun, node: PhasedNode, marker: dict[str, Any], busy: Any) -> bool:
-    from app.services.devices.job_state import ACTIVE_STATUSES
-
     if marker.get(THEN_KEY) != node.id or marker.get("state") != STATE_STARTED or busy is None:
         return False
-    if busy.status not in ACTIVE_STATUSES or busy.id != marker.get("job_id"):
+    if busy.status not in DeviceJob.ACTIVE_STATUSES or busy.id != marker.get("job_id"):
+        return False
+    if marker.get("turn_id") and marker["turn_id"] != busy.turn_id:
         return False
     _set_marker(run, {**{key: value for key, value in marker.items() if key != THEN_KEY}, "node_id": node.id,
                       "entry": dict(run.node_state or {}).get("entry"), "phase": True})
@@ -97,10 +99,8 @@ def _carried_into(run: WorkflowRun, node: PhasedNode, marker: dict[str, Any], bu
 
 
 async def continue_on_device(db: AsyncSession, run: WorkflowRun) -> str | None:
-    from app.services.devices.job_state import ACTIVE_STATUSES
-
-    from ...devices.chat_turn import DeviceTurnStarted
     from ...devices.jobs import thread_job
+    from ..definition_pin import hold_unpinned
     from ..graph import graph_for_run
     from ..handoff.lifecycle import guard_receiver
 
@@ -109,6 +109,9 @@ async def continue_on_device(db: AsyncSession, run: WorkflowRun) -> str | None:
     if marker.get("state") != STATE_PENDING:
         return None
     current = (run.current_node_id, dict(run.node_state or {}).get("entry"))
+    if (run.status, run.waiting_kind) == (STATUS_WAITING, WAITING_DEVICE) and current == (
+            marker.get("node_id"), marker.get("entry")):
+        return None  # ``resume_for_device`` starts this turn; a late report must not drop it
     if run.status != STATUS_RUNNING or current != (marker.get("node_id"), marker.get("entry")):
         _set_marker(run, None)  # paused, waiting, or already another pass: nothing continues this one
         return None
@@ -116,8 +119,12 @@ async def continue_on_device(db: AsyncSession, run: WorkflowRun) -> str | None:
     thread = await db.get(Session, thread_id) if thread_id else None
     target = _device_target(thread)
     busy = await thread_job(db, thread.id) if thread is not None else None
-    if target is None or (busy is not None and busy.status in ACTIVE_STATUSES):
+    if target is None or (busy is not None and busy.status in DeviceJob.ACTIVE_STATUSES):
         return None  # still the turn that advanced the run: it starts when that turn finishes
+    # The definition may have been altered or lost while the turn waited for its device.
+    if await hold_unpinned(db, run, actor_id=None):
+        _set_marker(run, None)
+        return None
     graph = await graph_for_run(db, run)
     node = graph.nodes[str(marker["node_id"])]
     # A runtime step's turn goes on with the phase after it: that phase's model and session.
@@ -125,7 +132,7 @@ async def continue_on_device(db: AsyncSession, run: WorkflowRun) -> str | None:
     # The turn's prompt is the platform's, not the user's: its message carries that provenance.
     attempt = f":{marker['attempt']}" if marker.get("attempt") else ""
 
-    async def start(target: dict[str, Any], suffix: str) -> Any:
+    async def start(target: dict[str, Any], suffix: str) -> TurnHandle | TurnRefused:
         return await _start_continuation_turn(db, run, marker, node, turn_node, thread, target, suffix)
 
     from ..runtime_target.device_wait import REASON_FOLDER_BUSY, wait_for_device
@@ -137,14 +144,15 @@ async def continue_on_device(db: AsyncSession, run: WorkflowRun) -> str | None:
         wait_for_device(db, run, node_id=node.id, reason=REASON_FOLDER_BUSY, thread_target=target)
         return None
     started, target = await start_run_turn(db, run, turn_node, thread, target, start, suffix=attempt)
-    if not isinstance(started, DeviceTurnStarted):
+    if not isinstance(started, TurnHandle):
         _turn_refused(db, run, marker, node, started, target)
         return None
     return await _turn_started(db, run, marker, node, started)
 
 
 async def continue_after_device_turn(db: AsyncSession, session_id: str, *, failure: str | None = None,
-                                     said: str = "", rejected: bool = False, seat_rate_limits: Any = None) -> None:
+                                     said: str = "", rejected: bool = False, seat_rate_limits: Any = None,
+                                     ended: DeviceJob | None = None) -> None:
     from ..records import active_run_for_session, lock_run
 
     run = await active_run_for_session(db, session_id)
@@ -159,6 +167,8 @@ async def continue_after_device_turn(db: AsyncSession, session_id: str, *, failu
         # Claim the run before judging its pass: a concurrent report may have moved it to another node meanwhile.
         run = await lock_run(db, run)
         marker = _marker(run)
+    if await superseded(db, run, ended):
+        return
     if marker.get("state") == STATE_STARTED and marker.get("phase"):
         run = await lock_run(db, run)
         await _remember_ended_pass(db, run, marker)

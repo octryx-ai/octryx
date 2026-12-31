@@ -8,11 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import User, WorkflowRun, WorkflowRunDecision
 from ....time_utils import utc_now
+from ..failure import NO_TICKET_PROVIDER, ticket_provider
 from ..graph import SUBJECT_EXCEPTION, SUBJECT_FOLLOWUP
 from ..platform.dispatch import (
-    APPROVAL_PENDING,
     CLASS_EXTERNAL,
     CLASS_INVALID,
+    CLASS_NOT_CONFIGURED,
     CLASS_SAFETY,
     FAILED,
     SUCCEEDED,
@@ -36,8 +37,9 @@ def _first_line(text: str, limit: int = 240) -> str:
 
 
 async def followup_payload(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]:
-    from ..platform.jira import _project_key
-
+    tickets = ticket_provider()
+    if tickets is None:
+        return {"subject": SUBJECT_FOLLOWUP, "missing": f"{NO_TICKET_PROVIDER}."}
     followup = dict(facts(run).get("followup") or {})
     payload: dict[str, Any] = {"subject": SUBJECT_FOLLOWUP}
     if not followup:
@@ -59,12 +61,13 @@ async def followup_payload(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]
         description = (f"Workflow run {run.id} ends with a declared exception ({followup.get('reason')}). "
                        f"Missing proof: {followup.get('missing_proof')}. Owner: {followup.get('owner')}.\n\n{page}")
     summary = _first_line(str(followup.get("summary_override") or summary))
-    project_key = await _project_key(db, run, {})
+    project_key = await tickets.project_key(db, run)
     payload.update(purpose=purpose, reason=followup.get("reason"), missing_proof=followup.get("missing_proof"),
                    owner=followup.get("owner"), late=bool(followup.get("late")), project_key=project_key,
                    issue_type=FOLLOWUP_ISSUE_TYPE, summary=summary, description=description[:4000])
     if not project_key:
-        payload["missing"] = "No Jira project is known for the follow-up (the run has no Work item or ticket)."
+        payload["missing"] = (f"No {tickets.LABEL} project is known for the follow-up "
+                              "(the run has no Work item or ticket).")
     return payload
 
 
@@ -86,9 +89,14 @@ def change_followup(run: WorkflowRun, text: Any) -> None:
     set_facts(run, followup={**followup, "summary_override": summary})
 
 
-async def followup_create(db: AsyncSession, run: WorkflowRun) -> ToolOutcome:
-    from ..platform.dispatch import dispatch_tool
+def _no_provider() -> ToolOutcome:
+    return ToolOutcome(FAILED, reason=NO_TICKET_PROVIDER, failure_class=CLASS_NOT_CONFIGURED)
 
+
+async def followup_create(db: AsyncSession, run: WorkflowRun) -> ToolOutcome:
+    tickets = ticket_provider()
+    if tickets is None:
+        return _no_provider()
     followup = dict(facts(run).get("followup") or {})
     created = dict(followup.get("created") or {})
     if created.get("key"):
@@ -97,16 +105,10 @@ async def followup_create(db: AsyncSession, run: WorkflowRun) -> ToolOutcome:
     if not authorised:
         return ToolOutcome(FAILED, reason="the follow-up was not authorised by the requester",
                            failure_class=CLASS_SAFETY)
-    outcome = await dispatch_tool(db, run, "create_jira_ticket", {
-        "project_key": authorised["project_key"], "summary": authorised["summary"],
-        "description": authorised["description"], "issue_type": authorised["issue_type"],
-        "labels": ["workflow-run", "follow-up"]}, capability_class="deliver")
-    if outcome.state == APPROVAL_PENDING or not outcome.ok:
+    outcome = await tickets.create_documentation_follow_up(db, run, followup, authorised)
+    if not outcome.ok:
         return outcome
-    key = str(outcome.result.get("ticket_id") or outcome.result.get("key") or "")
-    if not key:
-        return ToolOutcome(FAILED, outcome.result, "Jira answered without the follow-up's key; check Jira before a "
-                                                   "retry", failure_class=CLASS_EXTERNAL)
+    key = str(outcome.result["ticket_id"])
     set_facts(run, followup={**followup, "created": {"key": key, "at": utc_now().isoformat()}})
     record_event(db, run, "documentation_followup_created", node_id=run.current_node_id,
                  detail={"key": key, "purpose": followup.get("purpose")})
@@ -114,14 +116,15 @@ async def followup_create(db: AsyncSession, run: WorkflowRun) -> ToolOutcome:
 
 
 async def followup_readback(db: AsyncSession, run: WorkflowRun) -> tuple[ToolOutcome, str]:
-    from ..platform.dispatch import dispatch_tool
-
-    followup = dict(facts(run).get("followup") or {})
+    tickets = ticket_provider()
+    if tickets is None:
+        return _no_provider(), FAILED
+    followup =dict(facts(run).get("followup") or {})
     key = str(dict(followup.get("created") or {}).get("key") or "")
     authorised = dict(followup.get("authorised") or {})
     if not key or not authorised:
         return ToolOutcome(FAILED, reason="no authorised follow-up was created", failure_class=CLASS_INVALID), FAILED
-    read = await dispatch_tool(db, run, "get_jira_ticket", {"ticket_id": key}, capability_class="read_only")
+    read = await tickets.read_ticket(db, run, key)
     if not read.ok:
         return read, FAILED
     problems = []

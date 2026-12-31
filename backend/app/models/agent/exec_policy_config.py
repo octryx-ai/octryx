@@ -2,8 +2,8 @@ from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, Str
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 
 
 class ExecPolicyConfig(WorkspaceBound, Base):

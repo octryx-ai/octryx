@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import gzip
 import json
 import re
@@ -13,10 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceJob, Project, Session, SessionTranscriptChunk
+from ...stored_masking import note_secret_calls, redact_entry
 from ..agent_gateway.transcript_policy_keys import transcript_policy_from_config
-from ..artifact_store import artifact_store_backend, artifact_store_prefix
-from ..artifact_store.service import _delete_artifact_object, _read_artifact_object, _write_artifact_object
-from .redaction import note_secret_calls, redact_entry
+from ..artifact_store import StoredObject, artifact_store_backend
 
 STATE_STORED = "stored"
 STATE_DUPLICATE = "duplicate"
@@ -66,8 +64,7 @@ class TranscriptBatch:
 
 def object_location(backend: str, *, project_id: str, session_id: str, stream: str, first_line: int) -> str:
     relative = f"session-transcripts/{project_id}/{session_id}/{stream}/{first_line:09d}.jsonl.gz"
-    prefix = artifact_store_prefix()
-    return f"{prefix}/{relative}" if backend != "filesystem" and prefix else relative
+    return StoredObject.at(relative, backend=backend).location
 
 
 def encode_lines(lines: list[Any]) -> bytes:
@@ -80,13 +77,11 @@ def decode_lines(payload: bytes) -> list[Any]:
 
 
 async def read_chunk_lines(chunk: SessionTranscriptChunk) -> list[Any]:
-    payload = await asyncio.to_thread(_read_artifact_object, backend=chunk.storage_backend,
-                                      location=chunk.storage_location)
-    return decode_lines(payload)
+    return decode_lines(await StoredObject(chunk.storage_backend, chunk.storage_location).read())
 
 
 async def delete_chunk_object(chunk: SessionTranscriptChunk) -> None:
-    await asyncio.to_thread(_delete_artifact_object, backend=chunk.storage_backend, location=chunk.storage_location)
+    await StoredObject(chunk.storage_backend, chunk.storage_location).delete()
 
 
 async def transcripts_enabled(db: AsyncSession, project_id: str) -> bool:
@@ -104,7 +99,7 @@ async def _device_job(db: AsyncSession, job_id: str, session: Session) -> str | 
 
 
 async def _run_id(db: AsyncSession, session: Session) -> str | None:
-    from ..workflow_runs.records import active_run_for_session  # noqa: PLC0415 - heavy package
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session  # noqa: PLC0415 - heavy package
 
     run = await active_run_for_session(db, session.id)
     return run.id if run is not None else None
@@ -141,7 +136,7 @@ async def store_batch(db: AsyncSession, *, session: Session, batch: TranscriptBa
     backend = artifact_store_backend()
     location = object_location(backend, project_id=session.project_id, session_id=session.id, stream=batch.stream,
                                first_line=batch.first_line)
-    await asyncio.to_thread(_write_artifact_object, backend=backend, location=location, payload_bytes=payload)
+    await StoredObject(backend, location).write(payload)
     db.add(SessionTranscriptChunk(
         project_id=session.project_id, session_id=session.id, owner_user_id=session.user_id,
         claude_session_id=batch.claude_session_id, stream=batch.stream, first_line=batch.first_line,

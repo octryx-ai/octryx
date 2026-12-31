@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import WorkflowRunEvent
+from app.services.device_contracts.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs, tool_defaults
 from app.services.devices.device_models import nearest_model
-from app.services.devices.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs, tool_defaults
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.workflow_run_octryx_support import (
     ROOT,
@@ -119,9 +119,9 @@ async def test_the_admin_applies_a_remedy_and_only_known_settings(client, db):
         assert (await client.post(path, headers=auth_headers, json=bad)).status_code == 400
 
 
-def test_the_settings_default_to_allow_and_reject_unknown_values():
+def test_the_settings_have_explicit_defaults_and_reject_unknown_values():
     assert tool_defaults({}) == {"unknown_tools": "allow", "web_tools": "all", "shell": "free", "path_rules": "log",
-                                 "device_models": "nearest", "network": "open", "browser": "read_external",
+                                 "device_models": "list_only", "network": "open", "browser": "read_external",
                                  "allowed_tools": []}
     assert normalize_device_runs({"tool_defaults": {"shell": "strict"}}, "p") == {"tool_defaults": {"shell": "strict"}}
     for bad in ({"shell": "root"}, {"other": "x"}, {"allowed_tools": "spawn_agent"}):
@@ -129,7 +129,7 @@ def test_the_settings_default_to_allow_and_reject_unknown_values():
             normalize_device_runs({"tool_defaults": bad}, "p")
 
 
-def test_a_model_outside_the_list_becomes_the_nearest_listed_one():
+def test_nearest_model_picks_the_listed_model_with_the_longest_shared_prefix():
     options = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
     assert nearest_model("claude-sonnet-5", options) == "claude-sonnet-5-5"
     assert nearest_model("gpt-6-luna", ["gpt-6.1-sol", "gpt-6-luna-mini"]) == "gpt-6-luna-mini"

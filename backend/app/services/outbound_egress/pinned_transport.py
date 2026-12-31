@@ -8,9 +8,9 @@ from typing import Any
 import httpcore
 import httpx
 
-from ...loopback_stub_policy import loopback_stub_exemption
 from ..outbound_url_policy import CheckedTarget, OutboundURLPolicyError
 from .connections import connection_rule
+from .loopback_stubs import loopback_stub_exemption
 from .target_check import check_connection_target
 
 REASON_UNPINNED_TARGET = "unpinned_target"

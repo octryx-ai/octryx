@@ -13,15 +13,15 @@ from ...models.security.compliance_audit import (
     AUDIT_RUNTIME_ACTION,
     ComplianceAuditRecord,
 )
-from ..knowledge.projection.recovery_vocabulary import (
+from ..mcp_audit_vocabulary import ALL_ACTIONS as MCP_ACTIONS
+from ..mcp_audit_vocabulary import RESOURCE_TYPE as MCP_REGISTRATION_RESOURCE
+from ..projection_recovery_vocabulary import (
     ALL_RECOVERY_OPERATIONS,
     ALL_RECOVERY_RESULTS,
 )
-from ..knowledge.projection.recovery_vocabulary import (
+from ..projection_recovery_vocabulary import (
     AUDIT_RESOURCE_TYPE as PROJECTION_RECOVERY_RESOURCE,
 )
-from ..mcp_audit_vocabulary import ALL_ACTIONS as MCP_ACTIONS
-from ..mcp_audit_vocabulary import RESOURCE_TYPE as MCP_REGISTRATION_RESOURCE
 from .redaction import is_credential_value
 
 _MAX_COUNT = 1_000_000_000

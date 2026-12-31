@@ -10,13 +10,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Session, User
+from .external_shadow_session import create_external_shadow_session
 from .knowledge.access.authorization import authorize_tool_workspace
 from .knowledge.episodes.writer import EpisodeProvenance, episode_refusal, record_episode_summary, refusal
 from .knowledge.ledger.errors import EvidenceLedgerError
 from .mcp_auto_session import record_mcp_tool_activity
-from .mcp_external_session import EXTERNAL_AGENT_TYPE, create_external_shadow_session
-from .mcp_governed_knowledge import WRITE_SCOPE, McpCaller, failure, resolve_mcp_workspace
+from .mcp_caller_workspace import failure, resolve_mcp_workspace
+from .mcp_governed_caller import McpCaller
+from .mcp_governed_knowledge import WRITE_SCOPE
 from .mcp_knowledge_observability import audit_mcp_knowledge_tool_call, enforce_mcp_knowledge_rate_limit
+from .session_contracts.gateway_session import EXTERNAL_AGENT_TYPE
 
 TOOL_NAME = "episode_summary"
 # The CLI's own session id: a bounded token, validated as data, never interpreted.

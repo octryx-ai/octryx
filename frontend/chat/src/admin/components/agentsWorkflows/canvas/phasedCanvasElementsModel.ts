@@ -1,6 +1,7 @@
 // The phased canvas's React Flow elements as pure functions: the group placements, the nodes (groups before their
 // boxes), the arrows and the moves a drag reports. usePhasedCanvasElements calls these inside its memos and callbacks.
 import type { Edge, Node } from "@xyflow/react";
+import { say } from "./canvasText";
 import { boxHeight, BOX_WIDTH, type GraphBox, type PhasedGraph, type Point } from "./phasedGraphTypes";
 import { type GraphLayout } from "./phasedGraphLayout";
 import { foldArrows, groupFrame } from "./phasedGroups";
@@ -67,7 +68,7 @@ function groupNode(input: NodeInput, id: string, { group, frame, corner }: Place
       data: { ...box, height: heights.get(id)!, lr, editing, onBadge, onUnfold: () => onFold(id, false) },
       selected: group.members.some(isSelected),
       connectable: false,
-      ariaLabel: `Group: ${group.title}`,
+      ariaLabel: `${say("Group", "Gruppe")}: ${group.title}`,
     });
   }
   return {
@@ -82,7 +83,7 @@ function groupNode(input: NodeInput, id: string, { group, frame, corner }: Place
     draggable: editable,
     selectable: false,
     connectable: false,
-    ariaLabel: `Group: ${group.title}`,
+    ariaLabel: `${say("Group", "Gruppe")}: ${group.title}`,
   };
 }
 

@@ -1,3 +1,4 @@
+import { officeAvailable } from "../officeCapability";
 // Files, code changes and artifacts a session made, and how the phone opens each kind.
 
 /** The code changes of a chat's device jobs: each Edit/Write/MultiEdit with its file and the diff the Mac sent. */
@@ -145,7 +146,7 @@ export function serverArtifacts(messages: unknown[]): ServerArtifact[] {
           ? "diagram"
           : /\.html?$/i.test(path)
             ? "page"
-            : OFFICE_FILE.test(path)
+            : officeAvailable && OFFICE_FILE.test(path)
               ? "office"
               : "other";
         out.push({ key: path, name, path, kind });

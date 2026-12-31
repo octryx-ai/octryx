@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import type { ChatState } from "../types";
 import { shouldShowResumeNotice } from "./sessionStatusLabels";
-import { summarizeTaskError } from "./appHelpers";
+import { summarizeTaskError } from "../features/shell/appHelpers";
 import { resolveBranding } from "./branding";
 
 export function useSessionDisplayState({

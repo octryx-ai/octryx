@@ -1,10 +1,11 @@
 import type { ApprovalSummary } from "../chatDecisionTypes";
 import type { ChatMessage, ThreadGroup } from "../chatThreadTypes";
 import type { SelectedWorkspace, WorkspaceChangeEntry, WorkspaceFileEntry } from "../chatWorkspaceTypes";
-import { flattenThreadSearchFields } from "./appHelpers";
-import { parseChatTimestamp } from "./chatTimestamp";
+import { flattenThreadSearchFields } from "../features/shell/appHelpers";
+import { parseChatTimestamp } from "../features/format/chatTimestamp";
 import { isWorkflowProposalApproval } from "./composer/automaticWorkflow";
 import { normalizeTranscriptMessages } from "./chatTimelineHelpers";
+import { collectFileOrigins } from "./workspaceFileOrigins";
 
 
 function timestampOf(value: string | null | undefined, fallback = 0): number {
@@ -158,6 +159,7 @@ export function buildEffectiveWorkspace(
   messages: ChatMessage[],
   selectedApprovals: ApprovalSummary[],
   selectedWorkspace: SelectedWorkspace | null,
+  olderMessagesMissing = false,
 ) {
   const baseWorkspace = selectedWorkspace ?? {
     rootLabel: "Working Files",
@@ -178,6 +180,7 @@ export function buildEffectiveWorkspace(
     files: Array.from(fileMap.values()),
     loadedDirectories: baseWorkspace.loadedDirectories ?? [""],
     changes: Array.from(changeMap.values()),
+    fileOrigins: collectFileOrigins(messages, olderMessagesMissing),
   };
 }
 

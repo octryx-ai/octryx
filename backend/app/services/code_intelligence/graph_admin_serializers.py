@@ -6,6 +6,10 @@ from typing import Any
 
 from app.models import CodeGraphRepository, CodeGraphRun, CodeRepository
 from app.services.code_intelligence.mirror import mirror_status
+from app.services.code_intelligence.resource_diagnostics import (
+    run_resource_diagnostics,
+    summarize_resource_diagnostics,
+)
 from app.services.code_intelligence.storage_runtime import _coerce_dict
 
 
@@ -32,6 +36,7 @@ def _empty_status(
         "sync": {"state": status, "warnings": [], "summary": {}},
         "stale_files": [],
         "parse_errors": [],
+        "resource_warnings": [],
         "metrics": {
             "latest_duration_ms": None,
             "latest_file_count": 0,
@@ -77,6 +82,7 @@ def _serialize_graph_run(run: CodeGraphRun) -> dict[str, Any]:
         "node_count": run.node_count,
         "edge_count": run.edge_count,
         "unresolved_reference_count": run.unresolved_reference_count,
+        "resource_diagnostics": run_resource_diagnostics(run),
         "duration_ms": run.duration_ms,
         "is_stale": bool(run.is_stale),
         "staleness_reason": run.staleness_reason,
@@ -96,5 +102,7 @@ def _zero_summary() -> dict[str, Any]:
         "route_count": 0,
         "chunk_count": 0,
         "unresolved_reference_count": 0,
+        # Nothing was scanned, so nothing was skipped. The status already says there is no index.
+        "resource_diagnostics": summarize_resource_diagnostics({"scan_incomplete": False}, [])[0],
         "language_distribution": {},
     }

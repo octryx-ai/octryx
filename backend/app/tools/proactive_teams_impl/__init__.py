@@ -1,4 +1,4 @@
-"""Agent tool: ask the Jira reporter a question via Teams proactive messaging."""
+"""Agent tool: ask the ticket reporter a question via Teams proactive messaging."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from ...services.outbound_message_validation import outbound_message_refusal
 from ..context import ToolContext
-from ..outbound_message_contract import outbound_message_refusal
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 class AskReporterViaTeams:
     name = "ask_reporter_via_teams"
     description = (
-        "Send a clarification question to a Jira ticket's reporter via Microsoft Teams. "
+        "Send a clarification question to a ticket's reporter via Microsoft Teams. "
         "The reporter will receive a direct message. Their reply will be captured and "
         "added back to this session. Use this when a ticket lacks information needed "
         "to proceed. Params: ticket_id (str), reporter_email (str), question (str)."
@@ -29,7 +29,7 @@ class AskReporterViaTeams:
         if not ticket_id:
             return {"error": "ticket_id is required"}
         if not reporter_email:
-            return {"error": "reporter_email is required — use get_jira_ticket to obtain it"}
+            return {"error": "reporter_email is required — obtain it from the source ticket"}
         if not question:
             return {"error": "question is required"}
         refusal = outbound_message_refusal(self.name, params)

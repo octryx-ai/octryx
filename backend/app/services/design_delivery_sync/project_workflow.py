@@ -1,4 +1,4 @@
-"""Look up one trace sync workflow of a project, built-in or custom template."""
+"""Look up one runnable trace sync workflow of a project, built-in or custom template."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project
+from .provider_selection import require_runnable
 from .workflows import get_project_design_trace_sync_workflows, list_project_design_trace_sync_templates
 
 
@@ -23,4 +24,5 @@ async def load_project_workflow(db: AsyncSession, *, project_id: str, workflow_i
     workflow = next((item for item in workflows if item["id"] == workflow_id), None)
     if workflow is None:
         raise ValueError("Trace sync workflow not found")
+    require_runnable(workflow)
     return workflow

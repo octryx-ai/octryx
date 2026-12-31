@@ -171,3 +171,47 @@ test("a hidden tab reads nothing on nudges and catches up once when it is shown"
   assert.equal(srv.reads() - before, 1, "shown again: one read");
   await act(async () => view.unmount());
 });
+
+test("the core queue renders before optional hints, and late hints never cross viewers", async () => {
+  let finish;
+  const reply = (body) => ({ ok: true, status: 200, json: async () => body });
+  const calls = [];
+  const load = loader({ window: windowStub(), fetch: async (url, options) => {
+    calls.push(String(url));
+    if (String(url).endsWith("/signals")) return new Promise((resolve) => { finish = resolve; });
+    assert.equal(options.headers["X-Octryx-Defer-Signals"], "1");
+    return reply({ items: [{ kind: "done", id: "run", key: "done:run" }], signals_pending: true, count: 1 });
+  } });
+  const { readAttention } = load("chat/companion/companionConnection.ts");
+  let state = null;
+  const refs = {
+    generation: { current: 0 }, failures: { current: 0 }, seen: { current: null },
+    latest: { current: { userId: "first", notificationApi: null } },
+    setAttention: (next) => { state = typeof next === "function" ? next(state) : next; },
+    setProblem: (value) => assert.equal(value, null),
+  };
+  const hints = { items: [{ kind: "problem", id: "one", key: "signal:one" }] };
+  readAttention(refs);
+  await tick();
+  assert.equal(state.items[0].key, "done:run");
+  assert.deepEqual(calls, ["/api/v1/attention", "/api/v1/attention/signals"]);
+  refs.latest.current.userId = "second";
+  finish(reply(hints));
+  await tick();
+  assert.equal(state.items.length, 1);
+  readAttention(refs);
+  await tick();
+  state = { ...state, items: [], count: 0 };
+  finish(reply(hints));
+  await tick();
+  assert.equal(state.items.length, 1);
+  assert.equal(state.items[0].key, "signal:one");
+  assert.equal(state.signalsPending, false);
+  readAttention(refs);
+  await tick();
+  finish({ ok: false, status: 503, json: async () => ({}) });
+  await tick();
+  assert.equal(state.items[0].key, "done:run");
+  assert.equal(state.signalsPending, false);
+  assert.equal(refs.failures.current, 0);
+});

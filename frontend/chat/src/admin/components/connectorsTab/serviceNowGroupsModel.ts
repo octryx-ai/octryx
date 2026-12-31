@@ -1,4 +1,5 @@
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import { text as t, type Locale } from "../../../i18n/index";
 
 // Mirrors backend servicenow_record_limit.py; the string draft keeps each list as a JSON array.
 
@@ -10,18 +11,25 @@ export const FILTER_MODES = ["all", "any"] as const;
 export type FilterMode = (typeof FILTER_MODES)[number];
 export const MAX_GROUPS = 50;
 export const MAX_GROUP_CHARS = 100;
-export const GROUPS_HELP =
-  "Only incidents, changes and records of these assignment groups are read (chat, Knowledge MCP, source sync, intake). " +
-  "Names or sys_ids. Empty: no limit.";
-export const SERVICES_HELP =
-  "Only records of these services are read (Table API: business_service; Scripted REST: service). Names or sys_ids. " +
-  "Empty: no limit.";
-export const MODE_HELP: Record<FilterMode, string> = {
-  all: "Both must match: a record of one of the groups AND one of the services.",
-  any: "Either may match: a record of one of the groups OR one of the services (never one outside both lists).",
-};
 
 export type LimitNoun = "group" | "service";
+
+export function limitHelp(noun: LimitNoun, locale: Locale = "en"): string {
+  return noun === "group"
+    ? t(locale, "Only incidents, changes and records of these assignment groups are read (chat, Knowledge MCP, source sync, intake). Names or sys_ids. Empty: no limit.",
+      "Gelesen werden nur Incidents, Changes und Datensätze dieser Zuweisungsgruppen (Chat, Knowledge MCP, Quellensynchronisierung, Intake). Namen oder sys_ids. Leer: keine Einschränkung.")
+    : t(locale, "Only records of these services are read (Table API: business_service; Scripted REST: service). Names or sys_ids. Empty: no limit.",
+      "Gelesen werden nur Datensätze dieser Services (Table API: business_service; Scripted REST: service). Namen oder sys_ids. Leer: keine Einschränkung.");
+}
+
+export function modeHelp(mode: FilterMode, locale: Locale = "en"): string {
+  return mode === "all"
+    ? t(locale, "Both must match: a record of one of the groups AND one of the services.",
+      "Beides muss zutreffen: ein Datensatz einer der Gruppen UND eines der Services.")
+    : t(locale, "Either may match: a record of one of the groups OR one of the services (never one outside both lists).",
+      "Eines genügt: ein Datensatz einer der Gruppen ODER eines der Services (nie einer ausserhalb beider Listen).");
+}
+
 export type KnownValue = { name: string; count: number };
 export type KnownValues = { groups: KnownValue[]; services: KnownValue[]; scanned: number };
 
@@ -35,18 +43,27 @@ export function normalizeGroup(value: string): string {
   return value.split(/\s+/).filter(Boolean).join(" ");
 }
 
-export function groupEntryProblem(entry: string, current: readonly string[], noun: LimitNoun = "group"): string | null {
+export function groupEntryProblem(entry: string, current: readonly string[], noun: LimitNoun = "group", locale: Locale = "en"): string | null {
   const group = normalizeGroup(entry);
-  if (!group) return `Enter a ${noun} name or sys_id.`;
-  if (entry.trim().length > MAX_GROUP_CHARS) return `A ${noun} has at most ${MAX_GROUP_CHARS} characters.`;
-  if (FORBIDDEN.test(group)) return `A ${noun} must not contain ^, a comma, control characters or "javascript:".`;
-  if (current.some((existing) => existing.toLowerCase() === group.toLowerCase())) return `This ${noun} is already in the list.`;
-  if (current.length >= MAX_GROUPS) return `At most ${MAX_GROUPS} ${noun}s.`;
+  if (!group) return t(locale, `Enter a ${noun} name or sys_id.`, "Geben Sie einen Namen oder eine sys_id ein.");
+  if (entry.trim().length > MAX_GROUP_CHARS) {
+    return t(locale, `A ${noun} has at most ${MAX_GROUP_CHARS} characters.`, `Ein Eintrag hat höchstens ${MAX_GROUP_CHARS} Zeichen.`);
+  }
+  if (FORBIDDEN.test(group)) {
+    return t(locale, `A ${noun} must not contain ^, a comma, control characters or "javascript:".`,
+      "Ein Eintrag darf weder ^, Kommas, Steuerzeichen noch „javascript:“ enthalten.");
+  }
+  if (current.some((existing) => existing.toLowerCase() === group.toLowerCase())) {
+    return t(locale, `This ${noun} is already in the list.`, "Dieser Eintrag ist bereits in der Liste.");
+  }
+  if (current.length >= MAX_GROUPS) return t(locale, `At most ${MAX_GROUPS} ${noun}s.`, `Höchstens ${MAX_GROUPS} Einträge.`);
   return null;
 }
 
-export function addGroup(current: readonly string[], entry: string, noun: LimitNoun = "group"): { groups: string[]; problem: string | null } {
-  const problem = groupEntryProblem(entry, current, noun);
+export function addGroup(
+  current: readonly string[], entry: string, noun: LimitNoun = "group", locale: Locale = "en",
+): { groups: string[]; problem: string | null } {
+  const problem = groupEntryProblem(entry, current, noun, locale);
   return problem ? { groups: [...current], problem } : { groups: [...current, normalizeGroup(entry)], problem: null };
 }
 
@@ -96,12 +113,16 @@ export function serviceNowGroupsSaveFields(connector: AdminConnector, draft: Rec
   };
 }
 
-export function limitSummary(groups: readonly string[], services: readonly string[], mode: FilterMode): string | null {
+export function limitSummary(
+  groups: readonly string[], services: readonly string[], mode: FilterMode, locale: Locale = "en",
+): string | null {
+  const groupNames = groups.join(", ");
+  const serviceNames = services.join(", ");
   if (!groups.length && !services.length) return null;
-  if (!groups.length) return `Only the services ${services.join(", ")}.`;
-  if (!services.length) return `Only the assignment groups ${groups.join(", ")}.`;
-  const join = mode === "any" ? "or" : "and";
-  return `Only the assignment groups ${groups.join(", ")} ${join} the services ${services.join(", ")}.`;
+  if (!groups.length) return t(locale, `Only the services ${serviceNames}.`, `Nur die Services ${serviceNames}.`);
+  if (!services.length) return t(locale, `Only the assignment groups ${groupNames}.`, `Nur die Zuweisungsgruppen ${groupNames}.`);
+  return t(locale, `Only the assignment groups ${groupNames} ${mode === "any" ? "or" : "and"} the services ${serviceNames}.`,
+    `Nur die Zuweisungsgruppen ${groupNames} ${mode === "any" ? "oder" : "und"} die Services ${serviceNames}.`);
 }
 
 const knownList = (value: unknown): KnownValue[] =>

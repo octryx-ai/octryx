@@ -15,7 +15,6 @@ from app.services.office.action_catalog import (
     office_action_entries,
     office_action_text,
 )
-from app.services.office.engine import api as engine_api
 from app.services.office.template import (
     OFFICE_TEMPLATE_BUILTIN_ROOT,
     built_in_office_template_library,
@@ -25,6 +24,7 @@ from app.services.office.template import (
 )
 from app.services.prompt_catalog import bound_prompt_set, prompt_set_scope, resolve_prompt_set
 from app.services.system_config import get_agent_runtime_settings
+from app.services.workspace_root_service import office_template_upload_root, resolve_workspace_path
 
 #: OOXML only: legacy binary formats (.doc/.xls/.ppt) are neither read by the engine nor rendered.
 OFFICE_EXTENSIONS = {".docx", ".xlsx", ".pptx"}
@@ -33,15 +33,6 @@ OFFICE_INSPECT_MODES = {"stats", "text", "issues", "outline", "annotated", "form
 
 def is_office_document(path: str | Path) -> bool:
     return Path(path).suffix.lower() in OFFICE_EXTENSIONS
-
-
-def resolve_workspace_path(workspace_root: str | Path, requested_path: str) -> Path:
-    root = Path(workspace_root).resolve()
-    candidate = Path(str(requested_path or "").strip()).expanduser()
-    resolved = candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve()
-    if resolved != root and root not in resolved.parents:
-        raise ValueError(f"path must stay inside workspace root: {requested_path}")
-    return resolved
 
 
 def office_document_type(path: str | Path) -> str:
@@ -65,10 +56,6 @@ async def get_office_template_library(
     return merge_office_template_libraries(builtin_library, runtime_library, project_library)
 
 
-#: Uploaded Office templates (admin upload, ``web/_helpers/workspace_artifacts``) live under this root.
-OFFICE_TEMPLATE_UPLOAD_ROOT = (Path(__file__).resolve().parents[3] / "uploads" / "office-templates").resolve()
-
-
 class TemplatePathNotAllowedError(PermissionError):
     code = "office_template_path_not_allowed"
 
@@ -79,7 +66,7 @@ def allowed_template_roots(workspace_root: str | Path) -> list[Path]:
     return [
         Path(workspace_root).resolve(),
         Path(corp_identity_service.CORP_IDENTITY_ROOT).resolve(),
-        OFFICE_TEMPLATE_UPLOAD_ROOT,
+        office_template_upload_root(),
         OFFICE_TEMPLATE_BUILTIN_ROOT.resolve(),
     ]
 
@@ -187,6 +174,8 @@ async def render_office_preview_html(*, workspace_root: str | Path, path: str) -
     resolved = resolve_workspace_path(workspace_root, path)
     if not resolved.exists():
         raise FileNotFoundError(str(resolved))
+    from octryx_office.engine import api as engine_api
+
     data = _engine_result(await asyncio.to_thread(engine_api.view, resolved, "html"))
     return str(data.get("html") or "")
 
@@ -198,6 +187,8 @@ async def inspect_office_document(*, workspace_root: str | Path, path: str, mode
     normalized_mode = str(mode or "stats").strip().lower()
     if normalized_mode not in OFFICE_INSPECT_MODES:
         raise ValueError(f"unsupported office inspect mode: {mode}")
+    from octryx_office.engine import api as engine_api
+
     result = _engine_result(await asyncio.to_thread(engine_api.view, resolved, normalized_mode))
     return {
         "file_name": resolved.name,

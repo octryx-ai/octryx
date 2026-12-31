@@ -8,8 +8,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..content_security.handling import PLATFORM_RETRIEVAL_WITHOUT_WORKSPACE
-from ..content_security.model_call_scope import ModelCallScope, call_scope, model_call_scope
+from ..content_contract.handling import PLATFORM_RETRIEVAL_WITHOUT_WORKSPACE
+from ..content_contract.model_call_scope import ModelCallScope, call_scope, model_call_scope
 from ..error_facts import error_code, error_type
 from ..model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 

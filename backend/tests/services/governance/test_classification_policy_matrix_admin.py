@@ -9,9 +9,9 @@ from sqlalchemy import select
 
 from app.models import AuditLog, SystemConfig
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
-from app.services.data_classification.policy_matrix import load_classification_policy
 from app.services.data_classification.policy_matrix_admin import set_classification_policy
 from app.services.data_classification.policy_rules import POLICY_MATRIX_CONFIG_KEY
+from app.services.model_gateway.level_policy import load_level_policy
 from tests.knowledge_evidence_seed_support import seed_member
 from tests.model_gateway.conftest import ALIAS, VIRTUAL_KEY, gateway_provider
 from tests.support.classification_policy_matrix_support import (
@@ -97,10 +97,10 @@ async def test_a_write_stores_only_the_differences_audits_them_and_reset_removes
         "seat_allowed": False, "connectors": {"kubernetes": "none", "jira": "read_write"},
         "allowed_model_aliases": ["b", "a", "a"], "transcript_retention_days": 30}}]
 
-    await set_classification_policy(db, levels=change, actor_id=admin)
+    await set_classification_policy(db, levels=change, actor_id=admin, read_policy=load_level_policy)
     await db.commit()
     body = (await client.get(ROUTE, headers=await _bearer(admin))).json()
-    await set_classification_policy(db, levels=[], actor_id=admin)
+    await set_classification_policy(db, levels=[], actor_id=admin, read_policy=load_level_policy)
     await db.commit()
     reset = (await client.get(ROUTE, headers=await _bearer(admin))).json()
 
@@ -125,7 +125,7 @@ async def test_an_unreadable_stored_matrix_fails_closed(db):
     db.add(SystemConfig(key=POLICY_MATRIX_CONFIG_KEY, value='{"overrides": {"internal": {"seat_allowed": "x"}}}'))
     await db.commit()
 
-    policy = await load_classification_policy(db)
+    policy = await load_level_policy(db)
     rules = policy.rules_for("public")
 
     assert policy.state == "invalid"
@@ -145,9 +145,9 @@ async def test_effects_are_computed_from_the_matrix(client, db, monkeypatch):
     workspace_id = await _workspace(db, agent_gateway_policy={"seat_mode": "allowed"})
     owner = await seed_member(db, workspace_id=workspace_id, role="owner")
     await db.commit()
-    await set_classification_policy(db, actor_id=await _admin_id(db), levels=[{"level": "internal", "rules": {
-        "seat_allowed": False, "reranker_allowed": False,
-        "connectors": {"aws": "read"}, "log_masking_required": True}}])
+    await set_classification_policy(db, actor_id=await _admin_id(db), read_policy=load_level_policy, levels=[
+        {"level": "internal", "rules": {"seat_allowed": False, "reranker_allowed": False,
+                                        "connectors": {"aws": "read"}, "log_masking_required": True}}])
     await db.commit()
     await _catalog_clearance(db, "public")
 

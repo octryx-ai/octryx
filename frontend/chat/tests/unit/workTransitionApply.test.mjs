@@ -15,14 +15,14 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import {
-  jiraEffectText,
+  sourceEffectText,
   parseStringList,
   previewBinding,
   statusEffectText,
   transitionPlan,
   transitionRefusal,
 } from "../../src/chat/work/workTransitionModel.ts";
-import { readJson } from "../../src/admin/utils/adminPanelHelpers.ts";
+import { readJson } from "../../src/features/format/adminPanelHelpers.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -57,24 +57,24 @@ test("offered transitions are read from the server's Python list, apostrophes an
 test("the confirmation names the target status; a transition is labelled as a transition", () => {
   assert.equal(statusEffectText({ value: "Start Progress" }, { target_status: "In Arbeit", transition: "Start Progress" }),
     "Status → In Arbeit (via the transition “Start Progress”)");
-  assert.equal(statusEffectText({ value: "Start Progress" }, { transition: "Start Progress" }), "Transition “Start Progress” (Jira decides the resulting status)");
+  assert.equal(statusEffectText({ value: "Start Progress" }, { transition: "Start Progress" }, "jira"), "Transition “Start Progress” (Jira decides the resulting status)");
   assert.equal(statusEffectText({ value: "In Arbeit", target_status: "In Arbeit" }, {}), "Status → In Arbeit", "a C-7 effect may carry it itself");
   assert.equal(statusEffectText({ value: "Done" }, {}), "Status → Done");
   const plan = transitionPlan({ source_type: "jira", work_state: "intake" }, { sync_policy: { sync_mode: "execute" } },
-    { jira_sync_preview: { will_mutate_jira: true, transition: "Start Progress", target_status: "In Arbeit", effects: [{ kind: "status", value: "Start Progress" }] } });
+    { source_sync_preview: { will_mutate_source: true, transition: "Start Progress", target_status: "In Arbeit", effects: [{ kind: "status", value: "Start Progress" }] } });
   assert.equal(plan.effects[0].text, "Status → In Arbeit (via the transition “Start Progress”)");
   const viaTransition = transitionPlan({ source_type: "jira", work_state: "intake" }, { sync_policy: { sync_mode: "execute" } },
-    { jira_sync_preview: { will_mutate_jira: true, transition: "Start Progress", effects: [{ kind: "status", value: "Start Progress" }] } });
+    { source_sync_preview: { will_mutate_source: true, transition: "Start Progress", effects: [{ kind: "status", value: "Start Progress" }] } });
   assert.equal(viaTransition.effects[0].text, "Transition “Start Progress” (Jira decides the resulting status)");
 });
 
 // ---- binding and stale ---------------------------------------------------------------------------
 
 test("the apply carries the preview's binding from the sync preview", () => {
-  assert.deepEqual(json(previewBinding({ jira_sync_preview: { effects_hash: "h1", workflow_updated_at: "2026-10-05T10:00:00Z" } })),
+  assert.deepEqual(json(previewBinding({ source_sync_preview: { effects_hash: "h1", workflow_updated_at: "2026-10-05T10:00:00Z" } })),
     { effects_hash: "h1", workflow_updated_at: "2026-10-05T10:00:00Z" });
-  assert.deepEqual(json(previewBinding({ jira_sync_preview: { effects_hash: "h2" } })), { effects_hash: "h2" });
-  assert.deepEqual(json(previewBinding({ jira_sync_preview: {} })), {});
+  assert.deepEqual(json(previewBinding({ source_sync_preview: { effects_hash: "h2" } })), { effects_hash: "h2" });
+  assert.deepEqual(json(previewBinding({ source_sync_preview: {} })), {});
   assert.deepEqual(json(previewBinding(null)), {});
 });
 
@@ -104,9 +104,9 @@ test("readJson keeps a refusal's fixed code; a stale preview is explained, not s
 
 test("the timeline names the labels applied", () => {
   const event = { id: "e", to_state: "development", dry_run: false, conflict: {},
-    jira_sync_preview: { execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true, labels_applied: ["octryx", "dev"] } } };
-  assert.equal(jiraEffectText(event), "Jira: transition “Start” → In Arbeit, comment posted, labels applied: octryx, dev.");
-  assert.equal(jiraEffectText({ ...event, jira_sync_preview: { execution: { transition_name: "Start", resulting_status: "X", labels_applied: [] } } }),
+    source_sync_preview: { execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true, labels_applied: ["octryx", "dev"] } } };
+  assert.equal(sourceEffectText(event, "jira"), "Jira: transition “Start” → In Arbeit, comment posted, labels applied: octryx, dev.");
+  assert.equal(sourceEffectText({ ...event, source_sync_preview: { execution: { transition_name: "Start", resulting_status: "X", labels_applied: [] } } }, "jira"),
     "Jira: transition “Start” → X.");
 });
 
@@ -148,7 +148,7 @@ const ITEM = { id: "wi-4", project_id: "ws-1", source_type: "jira", source_key: 
   last_source_updated_at: "2026-10-05T08:43:00+00:00" };
 const PREVIEW = {
   valid: true, workflow_id: "wf-1", work_item_id: "wi-4", source_key: "BRD-4", from_state: "intake", to_state: "development", reason: "",
-  jira_sync_preview: { mode: "dry_run", will_mutate_jira: true, transition: "Start Progress", target_status: "In Arbeit",
+  source_sync_preview: { mode: "dry_run", will_mutate_source: true, transition: "Start Progress", target_status: "In Arbeit",
     effects: [{ kind: "status", value: "Start Progress" }], effects_hash: "sha256:abc", workflow_updated_at: "2026-10-05T09:00:00Z" },
   conflict: { has_conflict: false },
 };
@@ -167,17 +167,17 @@ const choose = (view, value) => act(() => view.root.find((node) => node.type ===
 const button = (view, label) => view.root.findAll((node) => node.type === "button" && text(node).trim() === label)[0] ?? null;
 
 test("rendered: preview and apply send the conflict guard; the apply sends the binding; the target status is shown", async () => {
-  const srv = server({ status: 200, body: { item_id: "wi-4", work_state: "development", event: {}, preview: { ...PREVIEW, jira_sync_preview: { ...PREVIEW.jira_sync_preview, execution: { transition_name: "Start Progress", resulting_status: "In Arbeit" } } } } });
+  const srv = server({ status: 200, body: { item_id: "wi-4", work_state: "development", event: {}, preview: { ...PREVIEW, source_sync_preview: { ...PREVIEW.source_sync_preview, execution: { transition_name: "Start Progress", resulting_status: "In Arbeit" } } } } });
   const { WorkItemTransition } = load("chat/work/WorkItemTransition.tsx", { fetch: srv.fetch });
   let view;
   act(() => { view = TestRenderer.create(createElement(WorkItemTransition, { item: ITEM, workflows: [WORKFLOW] })); });
   choose(view, "development");
   await act(async () => { button(view, "Preview").props.onClick(); });
-  assert.deepEqual(srv.calls[0].body, { work_item_id: "wi-4", to_state: "development", reason: "", source: "ui_preview", source_jira_updated_at: "2026-10-05T08:43:00+00:00" });
+  assert.deepEqual(srv.calls[0].body, { work_item_id: "wi-4", to_state: "development", reason: "", source: "ui_preview", source_updated_at: "2026-10-05T08:43:00+00:00" });
   assert.deepEqual(byTestId(view, "transition-effects")[0].findAllByType("li").map(text), ["Status → In Arbeit (via the transition “Start Progress”)"]);
   await act(async () => { button(view, "Apply and write to Jira").props.onClick(); });
   assert.deepEqual(srv.calls[1].body, {
-    workflow_id: "wf-1", to_state: "development", reason: "", source: "ui_apply", source_jira_updated_at: "2026-10-05T08:43:00+00:00",
+    workflow_id: "wf-1", to_state: "development", reason: "", source: "ui_apply", source_updated_at: "2026-10-05T08:43:00+00:00",
     effects_hash: "sha256:abc", workflow_updated_at: "2026-10-05T09:00:00Z",
   });
   act(() => view.unmount());
@@ -190,7 +190,7 @@ test("rendered: a 409 preview_stale discards the preview and asks for a new one"
   act(() => { view = TestRenderer.create(createElement(WorkItemTransition, { item: { ...ITEM, last_source_updated_at: null }, workflows: [WORKFLOW] })); });
   choose(view, "development");
   await act(async () => { button(view, "Preview").props.onClick(); });
-  assert.equal("source_jira_updated_at" in srv.calls[0].body, false, "no guard without a synced update time");
+  assert.equal("source_updated_at" in srv.calls[0].body, false, "no guard without a synced update time");
   await act(async () => { button(view, "Apply and write to Jira").props.onClick(); });
   assert.match(text(byTestId(view, "transition-refusal")[0]), /^Not applied: The workflow or what it writes to Jira changed after the preview/);
   assert.equal(byTestId(view, "transition-confirmation").length, 0, "the stale preview cannot be applied again");
@@ -202,16 +202,16 @@ test("rendered: the timeline never shows the previous item's events while the ne
   let release;
   const fetch = async (url) => {
     if (String(url).includes("/wi-a/")) {
-      return { ok: true, status: 200, json: async () => ({ items: [{ id: "a1", from_state: "intake", to_state: "development", dry_run: false, jira_sync_preview: {}, conflict: {} }] }) };
+      return { ok: true, status: 200, json: async () => ({ items: [{ id: "a1", from_state: "intake", to_state: "development", dry_run: false, source_sync_preview: {}, conflict: {} }] }) };
     }
     await new Promise((resolve) => { release = resolve; });
     return { ok: true, status: 200, json: async () => ({ items: [] }) };
   };
   const { WorkItemStateTimeline } = load("chat/work/WorkItemStateTimeline.tsx", { fetch });
   let view;
-  await act(async () => { view = TestRenderer.create(createElement(WorkItemStateTimeline, { workItemId: "wi-a" })); });
+  await act(async () => { view = TestRenderer.create(createElement(WorkItemStateTimeline, { workItemId: "wi-a", sourceType: "jira" })); });
   assert.equal(byTestId(view, "state-timeline").length, 1);
-  await act(async () => { view.update(createElement(WorkItemStateTimeline, { workItemId: "wi-b" })); });
+  await act(async () => { view.update(createElement(WorkItemStateTimeline, { workItemId: "wi-b", sourceType: "jira" })); });
   assert.equal(byTestId(view, "state-timeline").length, 0, "item A's events are gone");
   assert.match(text(view.root), /Loading the audit timeline/);
   await act(async () => { release(); });

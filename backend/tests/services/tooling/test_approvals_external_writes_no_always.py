@@ -10,8 +10,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import Approval, ChangePreview, Project
+from app.services.approval_resolution.standing import decide_approval_always
 from app.services.auth import create_access_token
-from app.services.standing_approvals.decision import decide_approval_always
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.services.tool_approval.write_kinds import external_write
 from app.tools.context import ToolContext

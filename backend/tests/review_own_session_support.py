@@ -25,13 +25,13 @@ def _runtime(model: str, **extra) -> dict:
 @pytest.fixture
 def workspace_runtimes(monkeypatch):
     import app.agent.providers as providers
-    import app.services.workflow_routing.proposal_model as proposal_model
     import app.services.workflow_runs.review.model as review_model
+    import app.services.workspace_composition.runtime_choice as runtime_source
 
     state = SimpleNamespace(runtimes=[_runtime("qwen3.5-9b"), _runtime(DEFAULT)], called=[], answer=PASS,
                             failing=set())
 
-    async def runtimes(db, project_id):
+    async def runtimes(db, project_id, **_kwargs):
         return list(state.runtimes)
 
     async def admit(db, runtimes, **kwargs):
@@ -50,7 +50,7 @@ def workspace_runtimes(monkeypatch):
                 raise RuntimeError("synthetic runtime outage")
             return {"content": json.dumps(state.answer), "usage": {"prompt_tokens": 120, "completion_tokens": 30}}
 
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", runtimes)
+    monkeypatch.setattr(runtime_source, "configured_runtimes", runtimes)
     monkeypatch.setattr(review_model, "admit_runtimes_for_dispatch", admit)
     monkeypatch.setattr(providers, "get_provider", lambda **runtime: Client(**runtime))
     return state

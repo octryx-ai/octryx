@@ -12,7 +12,7 @@ from app.models import Project, User
 from app.models import Session as ChatSession
 from app.models.runtime.product_run import ProductRun
 from app.models.runtime.workflow_run import WorkflowRun
-from app.services.mcp_governed_knowledge import CHAT_TRANSPORT, McpCaller
+from app.services.mcp_governed_caller import CHAT_TRANSPORT, McpCaller
 from app.services.mcp_work_status_tools import mcp_product_run_list
 from app.time_utils import utc_now
 

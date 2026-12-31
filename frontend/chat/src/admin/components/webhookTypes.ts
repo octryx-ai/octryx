@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import type { Locale } from "../../i18n/index";
 
 export type ProjectOptionRow = {
   id: string;
@@ -196,3 +197,20 @@ export type AdminWebhooksTabProps = {
   readJson: ReadJsonFn;
   reloadWebhooksTab: () => void;
 };
+
+/** Whether the last delivery to this webhook failed. */
+export const lastDeliveryFailed = (hook: Pick<AdminOutboundWebhookRow, "last_delivery_status">): boolean =>
+  ["failed", "dead_letter", "error"].includes(hook.last_delivery_status ?? "");
+
+const GERMAN_STATUSES: Record<string, string> = {
+  pending: "Ausstehend", retrying: "Wird wiederholt", delivered: "Zugestellt", success: "Zugestellt", failed: "Fehlgeschlagen",
+  error: "Fehler", dead_letter: "Endgültig fehlgeschlagen",
+};
+
+/** A status code in words ("dead_letter" → "Dead letter"); an empty one reads as nothing. */
+export function statusWords(status: string | null | undefined, locale: Locale = "en"): string {
+  const german = GERMAN_STATUSES[status ?? ""];
+  if (locale === "de" && german) return german;
+  const words = String(status ?? "").replace(/_/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+}

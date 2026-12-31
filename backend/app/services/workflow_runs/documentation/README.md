@@ -1,7 +1,17 @@
 # Publish and prove
 
-`publication_v2.py` publishes a run's approved write intent through Confluence Cloud v2 exactly once, and proves
+`publication_v2.py` publishes a run's approved write intent through the connected documentation service exactly once, and proves
 what was published by reading it back. The intent states live in `write_intent.py`.
+
+The package's `__path__` includes the installed provider packages, so a provider's file keeps its module name
+(`workflow_runs.documentation.<file>`) wherever it is stored. Core files import a provider file only inside a function
+that is reached when the provider is installed (`platform_actions.py` checks it before every publish and prove step).
+Without it, recorded intents and pages stay readable, the publication card says why it cannot be confirmed, each
+publish and prove step fails with `not_configured`, and unattended pages are skipped.
+
+The gated entry points in core are `target.py` (serving connection), `write_intent.py` (reservation and body digest),
+`knowledge.py` and `knowledge_proof.py` (pinned source read). Their provider parts are `serving_connection.py`,
+`publication_reservation.py`, the storage renderer and `publication_source.py` in the provider package.
 
 ## The protocol
 

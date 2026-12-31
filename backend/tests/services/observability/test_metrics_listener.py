@@ -118,7 +118,7 @@ async def test_the_worker_serves_its_counters_on_the_metrics_port(monkeypatch) -
         return BODY
 
     port = _free_port()
-    monkeypatch.setattr(worker_main, "get_platform_runtime", lambda *_args: Runtime())
+    monkeypatch.setattr(worker_main, "bootstrap_platform_runtime", lambda *_args: Runtime())
     monkeypatch.setattr(worker_main, "configure_json_logging", lambda: None)
     monkeypatch.setattr("app.services.observability.metrics_render.render_worker_metrics", worker_metrics)
     monkeypatch.setenv(worker_main.HEALTH_PORT_ENV, "off")

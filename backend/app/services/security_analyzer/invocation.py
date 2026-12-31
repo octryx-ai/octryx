@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ..agent_gateway.command_match import is_env_assignment, raw_command_segments
+from ..command_analysis.command_parser import raw_command_segments
+from ..command_analysis.command_tokens import is_env_assignment
 from .read_only_options import read_option_refusal
 from .shell_expansion import shell_expansion_refusal
 

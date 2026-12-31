@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 
-import type { AdminConnector, AdminConnectorHealthLog, AdminDatabaseConnector, AdminDatabaseTool, GitHubConnectorRepository } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnector, AdminConnectorHealthLog, AdminDatabaseConnector, AdminDatabaseTool, GitHubConnectorRepository } from "../../features/governance/adminPanelTypes.usersProviders";
 
 export type ReadJsonFn = <T>(
   input: RequestInfo,

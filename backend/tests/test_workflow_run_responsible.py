@@ -300,13 +300,12 @@ async def test_a_non_admin_outside_the_workspace_neither_takes_over_nor_decides(
     assert "take_over" not in {item["key"] for item in await available_actions(db, run, access="write",
                                                                                user=requester)}
     self_taken = await client.post(path, json={"action": "take_over"}, headers=bearer(requester.id))
-    assert self_taken.status_code == 409 and self_taken.json()["detail"]["code"] == "already_responsible"
+    assert self_taken.status_code == 404 and self_taken.json()["detail"]["code"] == "unknown_run"
     await db.refresh(run)
     assert (run.responsible_user_id, run.responsible_source) == (requester.id, "requester")
     assert requester.id not in await _decider_ids(db, run)
     decided = await client.post(path, json=_confirm(run), headers=bearer(requester.id))
-    assert decided.status_code in (403, 409) and decided.json()["detail"]["code"] in ("decider_unresolved",
-                                                                                     "not_decider")
+    assert decided.status_code == 404 and decided.json()["detail"]["code"] == "unknown_run"
 
 
 async def test_a_member_requester_is_already_responsible_and_never_offered_a_self_take_over(client, db):

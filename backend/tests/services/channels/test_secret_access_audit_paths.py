@@ -25,15 +25,11 @@ from app.services.control_plane_service import build_provider_client_kwargs_asyn
 from app.services.data_access import as_viewer
 from app.services.database_tool.connector_engine import resolve_connector_config
 from app.services.design_delivery_sync.scm_common import resolved_gitlab_config
+from app.services.git_credentials.connector_secret import connector_secret_value
+from app.services.git_credentials.repository_token import SECRET_TOOL_NAME, repository_key, usable_git_token
 from app.services.github_connector.service import _resolved_github_config
 from app.services.inbound_alerts.signature import sign_timestamped
 from app.services.inbound_alerts.trigger import verify_signature
-from app.services.knowledge.sources.repository_access import RepositoryIdentity
-from app.services.knowledge.sources.repository_git_token import (
-    SECRET_TOOL_NAME,
-    repository_key,
-    usable_git_token,
-)
 from app.services.mcp_server_registry_config import resolved_runtime_config, secret_tool_name
 from app.services.named_connections.contract import NamedConnection, named_secret_field
 from app.services.named_connections.store import resolved_config as named_connection_config
@@ -43,6 +39,7 @@ from app.services.outbound_webhook import (
     emit_outbound_webhook_event,
     process_outbound_webhook_delivery_batch,
 )
+from app.services.registered_repositories import RepositoryIdentity
 from app.services.rest_connector.common import secret_scope
 from app.services.rest_connector.connections import resolved_config as rest_connection_config
 from app.services.stt.service import _stt_setting
@@ -54,7 +51,6 @@ from app.services.tts.service import (
     load_tts_config,
     save_tts_config,
 )
-from app.tools.connectors.credential_boundary import connector_secret_value
 from app.tools.context import ToolContext
 from tests.support.secret_access_audit_support import (
     VALUE,
@@ -230,7 +226,7 @@ async def test_a_connector_health_check_records_its_read(db):
         tested.append(config.get("sonarqube_token"))
         return {"ok": True, "summary": "reachable"}
 
-    await refresh_all_connector_health(db, run_connection_test=run_connection_test, force=True)
+    await refresh_all_connector_health(db, run_connection_test=run_connection_test, force=True, refresh_databases=None)
     assert VALUE in tested
     row = await assert_read_once(db, secret_id=secret.id, purpose="connector.health_check", workspace_id=None)
     assert row.principal.startswith("platform:")

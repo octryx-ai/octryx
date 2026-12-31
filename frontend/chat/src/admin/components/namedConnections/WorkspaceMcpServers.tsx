@@ -1,12 +1,6 @@
-import { useEffect, useState } from "react";
-import { useAdminNavigation } from "../../adminNavigation";
-import { MCP_ALLOW_API, allowErrorText } from "../mcpAllow/mcpAllowContract";
-import { mcpServersListPath } from "../mcpWorkspaceContract";
-import { parseMcpServerRows } from "./mcpServerListingModel";
-import type { McpServerRow } from "./mcpServerListingModel";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { useMcpServerAllowance, useMcpServerRows, type ReadJson } from "./useWorkspaceMcpServers";
 import "./namedConnections.css";
-
-type ReadJson = <T = unknown>(url: string, init?: RequestInit) => Promise<T>;
 
 type Props = {
   projectId: string;
@@ -18,41 +12,8 @@ type Props = {
 // deny-by-default, written into the Workspace's MCP policy). A failed listing shows nothing.
 export function WorkspaceMcpServers({ projectId, readJson }: Props) {
   const { openAdminTab } = useAdminNavigation();
-  const [rows, setRows] = useState<McpServerRow[] | null>(null);
-  const [allowed, setAllowed] = useState<Record<string, boolean>>({});
-  const [error, setError] = useState("");
-  const allowUrl = `${MCP_ALLOW_API}/workspaces/${encodeURIComponent(projectId)}/mcp-servers`;
-
-  useEffect(() => {
-    readJson<{ servers?: { server_id?: string; allowed?: boolean }[] }>(allowUrl)
-      .then((body) => setAllowed(Object.fromEntries((body.servers ?? []).map((row) => [String(row.server_id), row.allowed === true]))))
-      .catch(() => setAllowed({}));
-  }, [allowUrl, readJson]);
-
-  const toggle = async (serverId: string, next: boolean) => {
-    setError("");
-    try {
-      await readJson(`${allowUrl}/${encodeURIComponent(serverId)}`, { method: "PUT", body: JSON.stringify({ allowed: next }) });
-      setAllowed((current) => ({ ...current, [serverId]: next }));
-    } catch (failure) {
-      setError(allowErrorText(failure));
-    }
-  };
-
-  useEffect(() => {
-    let live = true;
-    setRows(null);
-    readJson(mcpServersListPath(projectId))
-      .then((raw) => {
-        if (live) setRows(parseMcpServerRows(raw, projectId));
-      })
-      .catch(() => {
-        if (live) setRows(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [projectId, readJson]);
+  const { allowed, error, toggle } = useMcpServerAllowance(projectId, readJson);
+  const rows = useMcpServerRows(projectId, readJson);
 
   if (rows === null) return null;
   return (

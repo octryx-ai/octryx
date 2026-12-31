@@ -77,6 +77,7 @@ async def test_scheduler_enqueued_runs_include_worker_pool_metadata_and_assignme
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
         seen.append((assigned_worker_id, queue_domain))
 
@@ -147,6 +148,7 @@ async def test_scheduler_dispatches_connector_only_action_without_worker(db, mon
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
         seen.append((assigned_worker_id, queue_domain))
 
@@ -208,6 +210,7 @@ async def test_scheduler_dispatches_deterministic_platform_task_without_worker(d
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
         seen.append((assigned_worker_id, queue_domain))
 

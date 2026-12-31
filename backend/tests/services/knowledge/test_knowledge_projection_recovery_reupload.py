@@ -13,9 +13,9 @@ from app.models.project.knowledge_evidence import (
     OUTBOX_STATE_PENDING,
     KnowledgeProjectionOutboxEntry,
 )
+from app.services import projection_recovery_vocabulary as recovery_vocabulary
 from app.services.knowledge.ingestion.text_ingest import ingest_text_source
 from app.services.knowledge.ledger import revisions as ledger_module
-from app.services.knowledge.projection import recovery_vocabulary
 from tests.support.knowledge_projection_recovery_support import (  # noqa: F401
     PAYLOAD,
     _audit_records,

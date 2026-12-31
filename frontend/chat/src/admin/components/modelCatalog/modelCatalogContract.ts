@@ -1,3 +1,4 @@
+import { text, type Locale } from "../../../i18n/index";
 import { isRecord, num, str, strings } from "./modelCatalogReaders";
 
 export const CAPABILITY_KEYS = ["tools", "vision", "coding", "long_context"] as const;
@@ -5,6 +6,11 @@ export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 export const CAPABILITY_LABELS: Record<CapabilityKey, string> = {
   tools: "Tools", vision: "Vision", coding: "Coding", long_context: "Long context",
 };
+const CAPABILITY_LABELS_DE: Record<CapabilityKey, string> = {
+  tools: "Werkzeuge", vision: "Bildverständnis", coding: "Programmierung", long_context: "Langer Kontext",
+};
+export const capabilityLabel = (key: CapabilityKey, locale: Locale = "en"): string =>
+  text(locale, CAPABILITY_LABELS[key], CAPABILITY_LABELS_DE[key]);
 export const COST_SOURCES = ["catalog_pricing", "gateway_reported", "governed_free"] as const;
 export type CostSource = (typeof COST_SOURCES)[number];
 export const COST_SOURCE_LABELS: Record<CostSource, string> = {
@@ -76,7 +82,14 @@ export function readCatalog(payload: unknown): Catalog {
   return { models, providers, levels: strings(body.clearance_levels) };
 }
 
-export const levelLabel = (level: string | null): string => (level ? level.charAt(0).toUpperCase() + level.slice(1) : "—");
+const LEVEL_LABELS_DE: Record<string, string> = {
+  public: "Öffentlich", internal: "Intern", confidential: "Vertraulich", restricted: "Eingeschränkt", secret: "Geheim",
+};
+export function levelLabel(level: string | null, locale: Locale = "en"): string {
+  if (!level) return "—";
+  const english = level.charAt(0).toUpperCase() + level.slice(1);
+  return text(locale, english, LEVEL_LABELS_DE[level] ?? english);
+}
 
 export function levelTone(level: string | null, levels: string[]): "attention" | "neutral" {
   const index = level ? levels.indexOf(level) : -1;
@@ -85,20 +98,21 @@ export function levelTone(level: string | null, levels: string[]): "attention" |
 
 const usd = (value: number) => `$${value.toFixed(2)}`;
 
-export function priceText(row: CatalogRow): string {
-  if (row.cost.costSource === "gateway_reported") return "Reported by the gateway";
-  if (row.cost.costSource === "governed_free") return "Free (governed)";
+export function priceText(row: CatalogRow, locale: Locale = "en"): string {
+  if (row.cost.costSource === "gateway_reported") return text(locale, "Reported by the gateway", "Vom Gateway gemeldet");
+  if (row.cost.costSource === "governed_free") return text(locale, "Free (governed)", "Kostenlos (geregelt)");
   const { pricingInput: input, pricingOutput: output } = row.cost;
   if (input === null && output === null) return "—";
   return `${input === null ? "—" : usd(input)} · ${output === null ? "—" : usd(output)}`;
 }
 
-export function usedByText(row: CatalogRow): string {
-  if (!row.usedBy) return "None";
+export function usedByText(row: CatalogRow, locale: Locale = "en"): string {
+  if (!row.usedBy) return text(locale, "None", "Keine");
   return `${row.usedBy} ${row.usedBy === 1 ? "Workspace" : "Workspaces"}`;
 }
 
-export const orderTag = (row: CatalogRow): string => (row.orderPosition ? `· order #${row.orderPosition}` : "");
+export const orderTag = (row: CatalogRow, locale: Locale = "en"): string =>
+  row.orderPosition ? `· ${text(locale, "order", "Reihenfolge")} #${row.orderPosition}` : "";
 
 const ISSUE_TEXT: Record<string, string> = {
   no_alias: "Not callable: no gateway alias",
@@ -108,33 +122,52 @@ const ISSUE_TEXT: Record<string, string> = {
   not_cleared: "Enabled, but not cleared for any data class",
   cost_drift: "Shown prices differ from what the gateway charges: save the cost again",
 };
-export const issueText = (issue: CatalogIssue): string => ISSUE_TEXT[issue.code] ?? "Needs attention";
+const ISSUE_TEXT_DE: Record<string, string> = {
+  no_alias: "Nicht aufrufbar: kein Gateway-Alias",
+  alias_incomplete: "Nicht aufrufbar: Der Gateway-Alias ist unvollständig",
+  gone_upstream: "Nicht mehr verfügbar: Der Anbieter führt es nicht mehr",
+  provider_off: "Die Anbieterverbindung ist deaktiviert",
+  not_cleared: "Aktiviert, aber für keine Datenklasse freigegeben",
+  cost_drift: "Die angezeigten Preise weichen von den Gateway-Kosten ab: Speichern Sie die Kosten erneut",
+};
+export const issueText = (issue: CatalogIssue, locale: Locale = "en"): string =>
+  text(locale, ISSUE_TEXT[issue.code] ?? "Needs attention", ISSUE_TEXT_DE[issue.code] ?? "Prüfung nötig");
 
 /** An enabled model cleared for no data class: no Workspace with classified data may use it until an admin clears it. */
-export const NOT_CLEARED_HINT = "Not cleared: no Workspace can use it for its data yet.";
+export const notClearedHint = (locale: Locale = "en"): string => text(locale,
+  "Not cleared: no Workspace can use it for its data yet.", "Nicht freigegeben: Noch kann kein Workspace es für seine Daten nutzen.");
 
 export const providerOff = (row: CatalogRow): boolean => !row.provider.isActive;
 export const isOn = (row: CatalogRow): boolean => row.enabled && !providerOff(row);
 export const needsAttention = (row: CatalogRow): boolean => isOn(row) && row.status === "needs_attention";
 
-export function statusView(row: CatalogRow): { label: string; tone: "active" | "neutral" | "attention"; title: string } {
-  const issues = row.issues.map(issueText).join(". ");
-  if (needsAttention(row)) return { label: "Needs attention", tone: "attention", title: issues };
+export function statusView(row: CatalogRow, locale: Locale = "en"): { label: string; tone: "active" | "neutral" | "attention"; title: string } {
+  const issues = row.issues.map((issue) => issueText(issue, locale)).join(". ");
+  if (needsAttention(row)) return { label: text(locale, "Needs attention", "Prüfung nötig"), tone: "attention", title: issues };
   if (row.enabled && providerOff(row)) {
-    const title = row.issues.some((issue) => issue.code === "provider_off") ? issues : [ISSUE_TEXT.provider_off, issues].filter(Boolean).join(". ");
-    return { label: "Provider off", tone: "neutral", title };
+    const off = issueText({ code: "provider_off", detail: "" }, locale);
+    const title = row.issues.some((issue) => issue.code === "provider_off") ? issues : [off, issues].filter(Boolean).join(". ");
+    return { label: text(locale, "Provider off", "Anbieter aus"), tone: "neutral", title };
   }
-  return row.enabled ? { label: "Enabled", tone: "active", title: "" } : { label: "Off", tone: "neutral", title: issues };
+  return row.enabled ? { label: text(locale, "Enabled", "Aktiviert"), tone: "active", title: "" }
+    : { label: text(locale, "Off", "Aus"), tone: "neutral", title: issues };
 }
 
-export type StatusFilter = "" | "on" | "off" | "issue";
+/** No input or output price, and no contract that states the cost: usage of this model is incomplete. */
+export const priceMissing = ({ cost }: CatalogRow): boolean =>
+  cost.costSource !== "gateway_reported" && cost.costSource !== "governed_free" && (cost.pricingInput === null || cost.pricingOutput === null);
+
+export type StatusFilter = "" | "on" | "off" | "issue" | "price" | "clearance";
+const STATUS_MATCH: Record<Exclude<StatusFilter, "">, (row: CatalogRow) => boolean> = {
+  on: isOn, off: (row) => !isOn(row), issue: needsAttention, price: priceMissing, clearance: (row) => !row.clearedUpTo,
+};
 export type CatalogScope = "inUse" | "all";
 
 export const inUse = (row: CatalogRow): boolean => row.usedBy > 0 || isOn(row);
 
 export function filterRows(rows: CatalogRow[], providerId: string, status: StatusFilter, scope: CatalogScope = "all"): CatalogRow[] {
-  return rows.filter((row) => (!providerId || row.provider.id === providerId) && (scope === "all" || inUse(row)) && (
-    !status || (status === "on" ? isOn(row) : status === "off" ? !isOn(row) : needsAttention(row))));
+  return rows.filter((row) => (!providerId || row.provider.id === providerId) && (scope === "all" || inUse(row))
+    && (!status || STATUS_MATCH[status](row)));
 }
 
 export function sortRows(rows: CatalogRow[]): CatalogRow[] {

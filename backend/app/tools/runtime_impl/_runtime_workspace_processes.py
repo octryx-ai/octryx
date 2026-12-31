@@ -26,7 +26,7 @@ from ._runtime_cli_helpers import (
     _workspace_root,
 )
 from ._runtime_command_policy import _policy_block_result
-from ._runtime_cwd_resolution import _resolve_cwd
+from .cwd_resolution import resolve_cwd
 
 
 async def _audit_refusal(command: str, where: str, reason: str) -> None:
@@ -97,7 +97,7 @@ class StartRuntimeProcessTool:
         if not command:
             return {"error": "command is required"}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         blocked = await _policy_block_result(self.name, command, context)

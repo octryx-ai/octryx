@@ -1,7 +1,9 @@
-import { readSegments } from "../../admin/components/policyEngine/policyCatalogModel";
-import type { Segment } from "../../admin/components/policyEngine/policyCatalogModel";
-import { RULE_COLUMNS, connectorModeText, familyLabel } from "../../admin/components/dataClassification/classificationPolicyModel";
-import { seatReasonText } from "../../admin/components/dataClassification/dataClassificationSeat";
+import { readSegments } from "../../features/policyEngine/policyCatalogModel";
+import type { Segment } from "../../features/policyEngine/policyCatalogModel";
+import { RULE_COLUMNS, connectorModeText, familyLabel } from "../../features/dataClassification/classificationPolicyModel";
+import { seatReasonText } from "../../features/dataClassification/dataClassificationSeat";
+import { text as say, type Locale } from "../../i18n/index";
+import { policyText } from "./workspacePolicyGerman";
 
 // Agents → Governance → "Policy": the effective policy of one Workspace, read-only for every member. Pure: no
 // requests, no React. Every line states what the server answered; nothing is guessed for a missing fact.
@@ -58,23 +60,29 @@ const SOURCE_TEXT: Record<string, string> = {
   default: "built-in default",
   baseline: "built-in baseline",
 };
-export const sourceWords = (source: string | null) => (source ? SOURCE_TEXT[source] || source : null);
+export const sourceWords = (source: string | null, locale: Locale = "en") =>
+  (source ? policyText(locale, SOURCE_TEXT[source] || source) : null);
 
 /** The level's rules as ✓/✗ lines, in the matrix's column order; connectors are listed on their own. */
-export function ruleLines(rules: unknown): RuleLine[] {
+export function ruleLines(rules: unknown, locale: Locale = "en"): RuleLine[] {
   if (!isRecord(rules)) return [];
   const lines: RuleLine[] = [];
+  const fixed = (english: string) => policyText(locale, english);
   for (const column of RULE_COLUMNS) {
     const value = rules[column.key];
     if (value === undefined || column.kind === "connectors") continue;
+    const label = fixed(column.label);
     if (column.kind === "bool") {
       if (typeof value !== "boolean") continue;
       // "Required" rules restrict: on is the stricter state, so they read as a requirement, not a permission.
-      lines.push({ key: column.key, label: column.label, allowed: column.yes === "required" ? null : value, value: value ? column.yes ?? "on" : column.no ?? "off" });
+      lines.push({ key: column.key, label, allowed: column.yes === "required" ? null : value,
+        value: fixed(value ? column.yes ?? "on" : column.no ?? "off") });
     } else if (column.kind === "aliases") {
-      lines.push({ key: column.key, label: column.label, allowed: null, value: Array.isArray(value) ? texts(value)!.join(", ") || "no company model" : "All admitted" });
+      lines.push({ key: column.key, label, allowed: null,
+        value: Array.isArray(value) ? texts(value)!.join(", ") || fixed("no company model") : fixed("All admitted") });
     } else {
-      lines.push({ key: column.key, label: column.label, allowed: null, value: typeof value === "number" ? `${value} ${value === 1 ? "day" : "days"}` : "kept" });
+      lines.push({ key: column.key, label, allowed: null, value: typeof value === "number"
+        ? say(locale, `${value} ${value === 1 ? "day" : "days"}`, `${value} ${value === 1 ? "Tag" : "Tage"}`) : fixed("kept") });
     }
   }
   return lines;
@@ -83,8 +91,9 @@ export function ruleLines(rules: unknown): RuleLine[] {
 const tokens = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean).join(" ") : text(value));
 
 /** One tool rule in words ("`kubectl delete` blocked"); an unknown kind is named, never dropped. */
-export function toolRuleLine(value: unknown, index: number): ToolRuleLine | null {
+export function toolRuleLine(value: unknown, index: number, locale: Locale = "en"): ToolRuleLine | null {
   if (!isRecord(value)) return null;
+  const blocked = policyText(locale, "blocked");
   // The summary nests what a rule applies to in `target`; the stored policy keeps it on the rule itself.
   const rule = isRecord(value.target) ? { ...value, ...value.target } : value;
   const id = text(rule.id) || `rule-${index + 1}`;
@@ -92,22 +101,24 @@ export function toolRuleLine(value: unknown, index: number): ToolRuleLine | null
   const command = tokens(rule.command);
   const argument = text(rule.argument);
   const tools = Array.isArray(rule.tools) ? rule.tools.map(text).filter(Boolean) : [];
-  if (kind === "command_prefix_denied") return { id, subject: tokens(rule.prefix) || command, text: "blocked" };
-  if (kind === "command_argument_denied") return { id, subject: `${command} ${argument}`.trim(), text: "blocked" };
-  if (kind === "command_requires_argument") return { id, subject: command, text: `only with ${argument}` };
+  if (kind === "command_prefix_denied") return { id, subject: tokens(rule.prefix) || command, text: blocked };
+  if (kind === "command_argument_denied") return { id, subject: `${command} ${argument}`.trim(), text: blocked };
+  if (kind === "command_requires_argument") return { id, subject: command, text: say(locale, `only with ${argument}`, `nur mit ${argument}`) };
   if (kind === "path_denied") {
     const glob = text(rule.glob).replace(/^\*\*\//, "");
-    return { id, subject: glob, text: `files blocked${tools.length ? ` for ${tools.join(", ")}` : ""}` };
+    const scope = tools.length ? ` ${say(locale, "for", "für")} ${tools.join(", ")}` : "";
+    return { id, subject: glob, text: `${policyText(locale, "files blocked")}${scope}` };
   }
   const target = tokens(first(rule, "prefix", "glob", "command"));
-  return { id, subject: target || id, text: kind ? `rule (${kind})` : "rule" };
+  const rest = policyText(locale, "rule");
+  return { id, subject: target || id, text: kind ? `${rest} (${kind})` : rest };
 }
 
-function permissionLines(value: unknown): ToolRuleLine[] {
+function permissionLines(value: unknown, locale: Locale): ToolRuleLine[] {
   if (!isRecord(value)) return [];
   const lines: ToolRuleLine[] = [];
   for (const [kind, words] of [["deny", "denied in the agent client"], ["ask", "asks first in the agent client"]] as const) {
-    (texts(value[kind]) ?? []).forEach((entry, index) => lines.push({ id: `${kind}-${index}`, subject: entry, text: words }));
+    (texts(value[kind]) ?? []).forEach((entry, index) => lines.push({ id: `${kind}-${index}`, subject: entry, text: policyText(locale, words) }));
   }
   return lines;
 }
@@ -120,7 +131,7 @@ const usd = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? (value === 0 ? "off" : `$${value}`) : value === null ? "no limit" : null;
 
 /** Budgets from `{key: {value_usd, source}}`, `{key: number}` or `[{key, value_usd, source}]`; null when not stated. */
-export function budgetLines(value: unknown): BudgetLine[] | null {
+export function budgetLines(value: unknown, locale: Locale = "en"): BudgetLine[] | null {
   if (!Array.isArray(value) && !isRecord(value)) return null;
   const entries: [string, unknown][] = Array.isArray(value)
     ? value.filter(isRecord).map((entry) => [text(first(entry, "key", "kind", "name")), entry])
@@ -131,7 +142,8 @@ export function budgetLines(value: unknown): BudgetLine[] | null {
     const record = isRecord(entry) ? entry : { value_usd: entry };
     const amount = usd(first(record, "value_usd", "limit_usd", "value", "usd"));
     if (amount === null) continue;
-    lines.push({ key, label: text(record.label) || BUDGET_LABELS[key] || key, value: amount, source: sourceWords(text(record.source) || null) });
+    lines.push({ key, label: text(record.label) || policyText(locale, BUDGET_LABELS[key] || key), value: policyText(locale, amount),
+      source: sourceWords(text(record.source) || null, locale) });
   }
   return lines;
 }
@@ -145,10 +157,10 @@ const DENIED_MODEL_TEXT: Record<string, string> = {
   data_policy_context_unverifiable: "the Workspace's data classification could not be verified",
   project_policy_context_unverifiable: "the Workspace's model policy could not be verified",
 };
-const deniedModelText = (reason: string) => DENIED_MODEL_TEXT[reason] || reason;
+const deniedModelText = (reason: string, locale: Locale) => policyText(locale, DENIED_MODEL_TEXT[reason] || reason);
 
 /** The Workspace policy read model; null when the answer is not an object. */
-export function readWorkspacePolicy(payload: unknown): WorkspacePolicy | null {
+export function readWorkspacePolicy(payload: unknown, locale: Locale = "en"): WorkspacePolicy | null {
   if (!isRecord(payload)) return null;
   const classification = isRecord(payload.classification) ? payload.classification : {};
   const seat = isRecord(payload.seat) ? payload.seat : null;
@@ -160,18 +172,19 @@ export function readWorkspacePolicy(payload: unknown): WorkspacePolicy | null {
     classification: text(first(classification, "label", "effective", "level")) || null,
     classificationSource: text(classification.source) || null,
     matrixInvalid: payload.matrix_state === "invalid",
-    rules: ruleLines(first(payload, "rules", "level_rules")),
+    rules: ruleLines(first(payload, "rules", "level_rules"), locale),
     gateway: gateway ? { ok: text(gateway.state) !== "needs_configuration", reason: text(gateway.reason) || null, source: text(gateway.source) || null } : null,
-    deniedModels: denied.filter(isRecord).map((entry) => ({ alias: text(entry.alias), reason: deniedModelText(text(entry.reason)) }))
+    deniedModels: denied.filter(isRecord).map((entry) => ({ alias: text(entry.alias), reason: deniedModelText(text(entry.reason), locale) }))
       .filter((entry) => entry.alias),
     seat: seat ? { mode: text(seat.seat_mode) || null, set: typeof seat.seat_mode_set === "boolean" ? seat.seat_mode_set : null,
       inEffect: flag(seat.in_effect), reason: text(seat.reason) || null } : null,
     toolRules: gateway && Array.isArray(gateway.tool_rules)
-      ? gateway.tool_rules.map(toolRuleLine).filter((line): line is ToolRuleLine => line !== null) : null,
-    clientPermissions: gateway ? permissionLines(gateway.client_permissions) : [],
+      ? gateway.tool_rules.map((rule, index) => toolRuleLine(rule, index, locale)).filter((line): line is ToolRuleLine => line !== null) : null,
+    clientPermissions: gateway ? permissionLines(gateway.client_permissions, locale) : [],
     models: texts(models),
-    budgets: budgetLines(payload.budgets),
-    connectors: connectors ? Object.entries(connectors).map(([family, mode]) => ({ family, label: familyLabel(family), mode: connectorModeText(mode) })) : null,
+    budgets: budgetLines(payload.budgets, locale),
+    connectors: connectors ? Object.entries(connectors).map(([family, mode]) => (
+      { family, label: familyLabel(family), mode: policyText(locale, connectorModeText(mode)) })) : null,
     platformPolicies: platformPolicyLines(payload.platform_policies),
     canEdit: payload.can_edit === true,
   };
@@ -186,23 +199,28 @@ function platformPolicyLines(raw: unknown): PlatformPolicyLine[] | null {
 }
 
 /** The seat state in one sentence. */
-export function seatText(seat: WorkspacePolicy["seat"]): string {
-  if (!seat) return "The server did not state the seat state.";
+export function seatText(seat: WorkspacePolicy["seat"], locale: Locale = "en"): string {
+  if (!seat) return policyText(locale, "The server did not state the seat state.");
   // An unset switch is open at public/internal data (seat_mode_set); servers without the flag: inferred.
   const unset = seat.set === false || (seat.set === null && seat.mode === "forbidden" && seat.inEffect === true);
-  const stored = unset ? (seat.inEffect === true ? "The Workspace allows seat sessions by default (public/internal data)"
+  const stored = policyText(locale, unset
+    ? (seat.inEffect === true ? "The Workspace allows seat sessions by default (public/internal data)"
       : "The Workspace does not allow seat sessions by default (confidential data or above)")
     : seat.mode === "allowed" ? "The Workspace allows seat sessions"
-      : seat.mode === "forbidden" ? "The Workspace does not allow seat sessions" : "The seat switch is unknown";
-  if (seat.inEffect === true) return `${stored}; seat sessions can run here.`;
-  if (seat.inEffect === false) return `${stored}; seat sessions are refused here: ${seatReasonText(seat.reason)}.`;
+      : seat.mode === "forbidden" ? "The Workspace does not allow seat sessions" : "The seat switch is unknown");
+  if (seat.inEffect === true) return `${stored}; ${say(locale, "seat sessions can run here", "Seat-Sitzungen können hier laufen")}.`;
+  if (seat.inEffect === false) {
+    return `${stored}; ${say(locale, "seat sessions are refused here", "Seat-Sitzungen werden hier abgelehnt")}: ${seatReasonText(seat.reason, locale)}.`;
+  }
   return `${stored}.`;
 }
 
-export function policyLoadErrorText(error: unknown): string {
+export function policyLoadErrorText(error: unknown, locale: Locale = "en"): string {
   const record = isRecord(error) ? error : null;
-  if (record?.status === 404) return "No policy is shown: this server does not offer it yet, or you are not a member of this Workspace.";
-  if (record?.status === 401 || record?.status === 403) return "Only members of this Workspace can see its policy.";
-  const message = typeof record?.message === "string" && record.message ? record.message : "the request failed";
-  return `The Workspace policy could not be loaded: ${message}.`;
+  if (record?.status === 404) {
+    return policyText(locale, "No policy is shown: this server does not offer it yet, or you are not a member of this Workspace.");
+  }
+  if (record?.status === 401 || record?.status === 403) return policyText(locale, "Only members of this Workspace can see its policy.");
+  const message = typeof record?.message === "string" && record.message ? record.message : policyText(locale, "the request failed");
+  return say(locale, `The Workspace policy could not be loaded: ${message}.`, `Die Workspace-Richtlinie konnte nicht geladen werden: ${message}.`);
 }

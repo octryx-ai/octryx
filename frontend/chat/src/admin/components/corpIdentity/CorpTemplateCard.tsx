@@ -1,6 +1,7 @@
 // One Office template inside a corporate identity profile: read view plus inline name/description editor.
 import { type ChangeEvent, useState } from "react";
-import type { OfficeTemplateEntry, OfficeTemplateType } from "../../types/adminPanelTypes.runtimeCorp";
+import { text as t, useLocale } from "../../../i18n/index";
+import type { OfficeTemplateEntry } from "../../types/adminPanelTypes.runtimeCorp";
 import { DocTypeIcon, EditIcon } from "./corpIdentityIcons";
 import "./corpIdentity.css";
 
@@ -8,12 +9,6 @@ export function HexSwatch({ hex }: { hex: string }) {
   // The swatch colour comes from the extracted brand data, so it stays inline.
   return <span className="corp-hex-swatch" style={{ background: hex }} />;
 }
-
-export const DOC_TYPE_LABELS: Record<OfficeTemplateType, string> = {
-  pptx: "PowerPoint",
-  docx: "Word",
-  xlsx: "Excel",
-};
 
 type TemplateEditorProps = {
   nameDraft: string;
@@ -25,6 +20,7 @@ type TemplateEditorProps = {
 };
 
 function TemplateEditor({ nameDraft, setNameDraft, descDraft, setDescDraft, onSave, onCancel }: TemplateEditorProps) {
+  const locale = useLocale();
   return (
     <div className="corp-panel">
       <input
@@ -33,7 +29,7 @@ function TemplateEditor({ nameDraft, setNameDraft, descDraft, setDescDraft, onSa
         onChange={(e: ChangeEvent<HTMLInputElement>) =>
           setNameDraft(e.target.value)
         }
-        placeholder="Template name"
+        placeholder={t(locale, "Template name", "Name der Vorlage")}
       />
       <textarea
         className="admin-panel__textarea corp-template__desc-input"
@@ -41,7 +37,7 @@ function TemplateEditor({ nameDraft, setNameDraft, descDraft, setDescDraft, onSa
         onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
           setDescDraft(e.target.value)
         }
-        placeholder="When to use this template (LLM guidance)…"
+        placeholder={t(locale, "When to use this template (LLM guidance)…", "Wann diese Vorlage zu verwenden ist (Hinweis für das LLM)…")}
       />
       <div className="corp-row">
         <button
@@ -49,14 +45,14 @@ function TemplateEditor({ nameDraft, setNameDraft, descDraft, setDescDraft, onSa
           className="admin-panel__action-btn admin-panel__action-btn--primary corp-btn-xs"
           onClick={onSave}
         >
-          Save
+          {t(locale, "Save", "Speichern")}
         </button>
         <button
           type="button"
           className="admin-panel__action-btn corp-btn-xs"
           onClick={onCancel}
         >
-          Cancel
+          {t(locale, "Cancel", "Abbrechen")}
         </button>
       </div>
     </div>
@@ -66,6 +62,7 @@ function TemplateEditor({ nameDraft, setNameDraft, descDraft, setDescDraft, onSa
 type TemplateReadViewProps = { template: OfficeTemplateEntry; isBusy: boolean; onEdit: () => void; onDelete: () => void };
 
 function TemplateReadView({ template, isBusy, onEdit, onDelete }: TemplateReadViewProps) {
+  const locale = useLocale();
   return (
     <div className="corp-template">
       <div className="corp-template__icon">
@@ -96,7 +93,7 @@ function TemplateReadView({ template, isBusy, onEdit, onDelete }: TemplateReadVi
               ? "admin-users__row-btn corp-row-btn--busy"
               : "admin-users__row-btn"
           }
-          title="Edit name/description"
+          title={t(locale, "Edit name/description", "Name/Beschreibung bearbeiten")}
           onClick={onEdit}
         >
           <EditIcon />
@@ -104,7 +101,7 @@ function TemplateReadView({ template, isBusy, onEdit, onDelete }: TemplateReadVi
         <button
           type="button"
           className="admin-users__row-btn admin-users__row-btn--danger"
-          title="Remove from profile"
+          title={t(locale, "Remove from profile", "Aus dem Profil entfernen")}
           disabled={isBusy}
           onClick={onDelete}
         >

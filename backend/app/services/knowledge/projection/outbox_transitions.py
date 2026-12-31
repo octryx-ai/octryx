@@ -15,10 +15,13 @@ from ....models.project.knowledge_evidence import (
     OUTBOX_OPERATION_RETIRE_REVISION,
     OUTBOX_STATE_APPLIED,
     OUTBOX_STATE_PENDING,
+    PROJECTION_FAILURE_PARSER_PARTIAL,
+    REVISION_STATE_PROJECTED,
 )
 from ....time_utils import utc_now
 from ..ledger.errors import EvidenceLedgerContractError, EvidenceRecordNotFoundError
 from ..ledger.lifecycle import settle_projection
+from ..structured.reparse import stage_reparse_build
 from .outbox_lease import (
     DEFAULT_CONTENTION_DEFER_SECONDS,
     LEASE_LOST,
@@ -29,18 +32,24 @@ from .outbox_lease import (
 )
 
 
-async def mark_applied(db: AsyncSession, claimed: ClaimedProjection, *, embed_current: bool = False) -> str:
+async def mark_applied(
+    db: AsyncSession, claimed: ClaimedProjection, *, embed_current: bool = False, partial_parse: bool = False
+) -> str:
+    if partial_parse and claimed.operation != OUTBOX_OPERATION_PARSE_REVISION:
+        raise EvidenceLedgerContractError()
     now = utc_now()
+    # Only a partial parse leaves its token on the applied row: that is what keeps the gap visible.
+    remaining = PROJECTION_FAILURE_PARSER_PARTIAL if partial_parse else None
     owned = await _owned_transition(
         db,
         claimed,
-        {"state": OUTBOX_STATE_APPLIED, "applied_at": now, "last_failure": None, "claimed_until": None},
+        {"state": OUTBOX_STATE_APPLIED, "applied_at": now, "last_failure": remaining, "claimed_until": None},
     )
     if not owned:
         return LEASE_LOST
     if claimed.operation == OUTBOX_OPERATION_PROJECT_REVISION:
         try:
-            await settle_projection(
+            settled = await settle_projection(
                 db, project_id=claimed.project_id, revision_id=claimed.revision_id, embed=embed_current
             )
         except (EvidenceLedgerContractError, EvidenceRecordNotFoundError):
@@ -48,6 +57,9 @@ async def mark_applied(db: AsyncSession, claimed: ClaimedProjection, *, embed_cu
             # fixed contract failure and records a bounded failed attempt.
             await db.rollback()
             raise EvidenceLedgerContractError() from None
+        if settled == REVISION_STATE_PROJECTED:
+            # Committed with the served revision, so a crash cannot lose the rebuild of a repeated parse.
+            await stage_reparse_build(db, claimed.project_id, claimed.revision_id)
     elif claimed.operation not in (
         OUTBOX_OPERATION_RETIRE_REVISION,
         OUTBOX_OPERATION_EMBED_REVISION,

@@ -8,14 +8,24 @@ import stat
 import httpx
 import pytest
 
-from octryx_claude import codex_config, codex_sandbox, device_state, runner, token_broker, tokens
+from octryx_claude import codex_config, codex_sandbox, device_state, runner, runner_startup, token_broker, tokens
+from octryx_claude.runner_startup import READY_PATH
 from octryx_claude.state import CREDENTIAL_SET_DEVICE, LocalState
 from tests.codex_driver_support import codex_prepared
+
+READY = {"registration_endpoint": "https://platform.test/oauth/register"}
+
+
+@pytest.fixture(autouse=True)
+def _no_stagger(monkeypatch):
+    monkeypatch.setattr(runner_startup, "STAGGER_SECONDS", 0.0)
 
 
 def _platform(seen: list):
     def handle(request: httpx.Request) -> httpx.Response:
         seen.append((request.url.path, json.loads(request.content or b"{}") if request.method == "POST" else {}))
+        if request.url.path == READY_PATH:
+            return httpx.Response(200, json=READY)
         if request.url.path == "/oauth/register":
             return httpx.Response(201, json={"client_id": "client-1"})
         if request.url.path == runner.ENROLL_PATH:
@@ -53,6 +63,8 @@ def test_a_runner_reports_its_runtime_and_names_the_platforms_refusal(tmp_path, 
     assert seen[-1][1]["runtime"] == "runsc"
 
     def refuse(request: httpx.Request) -> httpx.Response:
+        if request.url.path == READY_PATH:
+            return httpx.Response(200, json=READY)
         if request.url.path == "/oauth/register":
             return httpx.Response(201, json={"client_id": "client-1"})
         return httpx.Response(409, json={"state": "denied", "reason": "runner_runtime_mismatch"})
@@ -192,4 +204,67 @@ def test_a_runner_empties_itself_before_the_next_person_or_workspace(tmp_path, m
     assert runner.admit_tenant(state, other, busy=False, roots=roots)
     assert not any(roots[0].iterdir()) and "resume_session_id" not in other
     assert runner.admit_tenant(state, {"owner_user_id": "person-b", "workspace_id": "ws-2"}, busy=False, roots=roots)
-    assert (state.root / runner.TENANT_FILE).read_text() == "person-b/ws-2"
+    assert state.runner_tenant == ("person-b", "ws-2")
+
+
+def test_split_runner_routes_children_only_from_the_launcher(monkeypatch):
+    monkeypatch.setenv(runner.AGENT_UID_ENV, "10002")
+    monkeypatch.setenv("OCTRYX_SPLIT_RUNNER", "1")
+    monkeypatch.setattr(runner.os, "getuid", lambda: 10001)
+    assert runner.agent_command() == ["/opt/octryx/venv/bin/python", "-I", "/opt/split/runner.py", "child"]
+    monkeypatch.setattr(runner.os, "getuid", lambda: 10002)
+    with pytest.raises(runner.RunnerError):
+        runner.agent_command()
+
+
+@pytest.mark.parametrize("uid, nnp, effective, reduced", [
+    (10001, 1, "c0", True),
+    (10001, 0, "c0", False),
+    (10001, 1, "1c0", False),
+    (10001, 1, "invalid", False),
+    (0, 1, "c0", False),
+])
+def test_agent_switch_requires_a_restricted_launcher(monkeypatch, uid, nnp, effective, reduced):
+    monkeypatch.setenv(runner.AGENT_UID_ENV, "10002")
+    monkeypatch.delenv("OCTRYX_SPLIT_RUNNER", raising=False)
+    monkeypatch.setattr(runner.os, "getuid", lambda: uid)
+    status = f"NoNewPrivs: {nnp}\nCapEff: {effective}\nCapPrm: c0\nCapInh: c0\nCapAmb: c0"
+    monkeypatch.setattr(runner.Path, "read_text", lambda self: status)
+    command = runner.agent_command()
+    assert ("--bounding-set=-all" not in command) is reduced
+    assert {"--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--clear-groups"} <= set(command)
+
+
+def test_new_launcher_requires_cleanup_and_preserves_sticky_root(tmp_path, monkeypatch):
+    monkeypatch.setenv("OCTRYX_SHARED_STATE", "1")
+    monkeypatch.delenv(runner.AGENT_UID_ENV, raising=False)
+    state = LocalState(tmp_path / "state").ensure()
+    state.root.chmod(0o3770)
+    state.ensure()
+    assert stat.S_IMODE(state.root.stat().st_mode) == 0o3770
+    offer = {"owner_user_id": "one", "workspace_id": "first"}
+    assert runner.admit_tenant(state, offer, busy=False, roots=[])
+    restart = LocalState(state.root)
+    assert not runner.admit_tenant(restart, offer, busy=True, roots=[])
+
+
+@pytest.mark.parametrize("split", [True, False])
+def test_runner_cleanup_requires_agent_acknowledgement(tmp_path, monkeypatch, split):
+    import subprocess
+
+    state = LocalState(tmp_path).ensure()
+    monkeypatch.setenv("OCTRYX_SPLIT_RUNNER", "1" if split else "0")
+    monkeypatch.setenv(runner.AGENT_UID_ENV, "10002")
+    monkeypatch.setattr(runner, "agent_command", lambda: ["agent"])
+    calls = []
+
+    def cleanup(command):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, int(len(calls) == 1))
+
+    monkeypatch.setattr(runner, "_as_agent", cleanup)
+    offer = {"owner_user_id": "one", "workspace_id": "first"}
+    assert not runner.admit_tenant(state, offer, busy=False, roots=[])
+    assert state.runner_tenant is None
+    assert runner.admit_tenant(state, offer, busy=False, roots=[])
+    assert all(command[-1] == ("clean" if split else "clean-shared") for command in calls)

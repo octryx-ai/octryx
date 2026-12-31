@@ -36,7 +36,7 @@ class DeviceHub:
             previous = self._connections.get(connection.device_id)
             self._connections[connection.device_id] = connection
         if previous is not None:
-            from ..observability.run_quality_metrics import device_reconnected
+            from ...metrics.run_friction_metrics import device_reconnected
 
             device_reconnected()
         return previous

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_routing.explicit_selection import resolve_explicit_workflow_selection
-from app.services.workflow_runs.seeding import phased_seeds
 from app.services.workflow_runs.start_trigger import STARTED_BY_PULL_REQUEST, started_by
 from tests.explicit_workflow_selection_support import _profile_for_resolution
 

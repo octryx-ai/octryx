@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import Task, TaskRun, User, WorkItem
 from ...time_utils import utc_now
 from ..agent_definition_payload import CODING_DELIVERY_EXECUTION_MODE
+from ..workflow_run_contracts.triage_routes import TRIAGE_WORKFLOW_KEY
+from ..workflow_run_contracts.work_item_results import confirmed_ready
 from .platform_items import create_platform_work_item
 
 logger = logging.getLogger(__name__)
@@ -106,8 +108,6 @@ async def ensure_coding_run_work_item(
 
 async def definition_of_ready_gate(db: AsyncSession, item: WorkItem) -> dict[str, Any]:
     # Ready only after a confirmed Definition of Ready, never guessed from text.
-    from ..workflow_runs.definition_of_ready import TRIAGE_WORKFLOW_KEY, confirmed_ready
-
     if await confirmed_ready(db, item.id):
         return {"readiness": "ready", "source": "definition_of_ready", "questions": []}
     return {

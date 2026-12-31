@@ -27,8 +27,8 @@ function installWindow(href = "http://localhost/chat") {
   return { win, store };
 }
 
-const { newChatWorkspaceId, useNewChatWorkspaceId } = await import("../../src/chat/useActiveWorkspace.ts");
-const { setActiveWorkspaceUser, storeWorkspacePreference } = await import("../../src/chat/activeWorkspace.ts");
+const { newChatWorkspaceId, useNewChatWorkspaceId } = await import("../../src/features/workspace/useActiveWorkspace.ts");
+const { setActiveWorkspaceUser, storeWorkspacePreference } = await import("../../src/features/workspace/activeWorkspace.ts");
 const { useThreadSidebarActions } = await import("../../src/chat/useThreadSidebarActions.ts");
 
 // Active Workspaces only: the archived one ("legacy") is not in the list.

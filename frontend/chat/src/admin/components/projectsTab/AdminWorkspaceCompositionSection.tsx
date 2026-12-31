@@ -3,11 +3,11 @@ import { useMemo } from "react";
 import { useAdminWorkspaceComposition } from "../../hooks/useAdminWorkspaceComposition";
 import type { ReadJsonFn } from "../../hooks/useAdminTabLoader.types";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
-import type { ProjectSettingsTab } from "./projectSettingsSections";
+import type { ProjectSettingsTab } from "../../../features/projectsTab/projectSettingsSections";
 import { WorkspaceCapabilityBindingCard } from "./workspaceComposition/WorkspaceCapabilityBindingCard";
 import { WorkspaceDiagnosticsPanel } from "./workspaceComposition/WorkspaceDiagnosticsPanel";
 import { WorkspaceAssignmentControlsPanel } from "./workspaceComposition/WorkspaceAssignmentControlsPanel";
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import "../workflowSurfaces/areaPurpose.css";
 
 type AdminWorkspaceCompositionSectionProps = {

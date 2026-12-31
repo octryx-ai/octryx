@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app import provider_policy
+
 from ...models import WorkflowRunEvent
 
 TECHNICAL = frozenset({
@@ -13,7 +15,7 @@ TECHNICAL = frozenset({
     "failure_path", "runtime_target_changed", "action_turn_redriven",
 })
 _ACTIONS = {
-    "jira.create_issue": "Jira ticket", "jira.comment": "Jira comment", "jira.transition": "Jira status",
+    **provider_policy.mapping("EVENT_TITLES"),
     "scm.create_branch": "Branch", "scm.push": "Push", "scm.open_pr": "Pull request",
     "workspace.prepare": "Working folder prepared", "work.draft_change_plan": "Change plan drafted",
     "work.create_stories": "Stories created",

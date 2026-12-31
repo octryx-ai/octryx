@@ -129,6 +129,21 @@ class FixtureAdmin:
             body.close()
         return ""
 
+    def mutation_rejection_code(self, bucket: str, key: str, operation: str) -> str:
+        """Test only a disposable probe key with the inventory credentials."""
+        try:
+            if operation == "put":
+                self._client.put_object(Bucket=bucket, Key=key, Body=b"probe")
+            elif operation == "delete":
+                self._client.delete_object(Bucket=bucket, Key=key)
+            else:
+                raise ValueError(operation)
+        except ClientError as error:
+            return _error_code(error) or "no-code"
+        except BotoCoreError:
+            return "transport"
+        return ""
+
     def plant_object(self, bucket: str, key: str, body: bytes) -> None:
         """Write ``body`` at ``key`` with no checksum and no precondition.
 

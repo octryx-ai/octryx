@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -11,17 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.services.worker_monitor.common import _normalize_action
 
 from ...models import AgentWorker, Role, Session, User, UserRole, WorkerMonitor
-from ...services.content_security.untrusted_fence import untrusted_section
 from ...services.outbound_webhook import emit_outbound_webhook_event
 from ...services.run_capability.worker_profiles import worker_session_capability_metadata
 from ...services.team_notification import create_notification
 from ...services.worker import record_worker_trust_event
 from ...services.worker.policy import can_worker_execute_action
 from ...services.worker_escalation import log_worker_escalation
+from ..content_fencing.untrusted import untrusted_section
 
 logger = logging.getLogger(__name__)
-
-MonitorAgentRunner = Callable[..., Awaitable[None]]
 
 
 async def _run_monitor_agent_session(
@@ -75,7 +72,6 @@ async def _create_monitor_session(
     severity: str,
     detected_value: str,
     action: str,
-    run_monitor_agent_session: MonitorAgentRunner,
 ) -> str | None:
     targets = await _resolve_action_targets(db, worker)
     actor = targets[0] if targets else None
@@ -107,7 +103,7 @@ async def _create_monitor_session(
     db.add(session)
     await db.flush()
     asyncio.create_task(
-        run_monitor_agent_session(
+        _run_monitor_agent_session(
             session_factory,
             session_id=session.id,
             prompt=prompt,
@@ -119,6 +115,76 @@ async def _create_monitor_session(
     return session.id
 
 
+async def _send_monitor_alert(
+    db: AsyncSession, *, worker: AgentWorker, monitor: WorkerMonitor, severity: str, detected_value: str, action: str
+) -> None:
+    for target in await _resolve_action_targets(db, worker):
+        await create_notification(
+            db,
+            user_id=target.id,
+            notification_type="worker.monitor.alert",
+            title=f"Worker monitor alert: {monitor.name}",
+            body=f"{worker.name} reported {severity} on {monitor.monitor_type} ({detected_value}).",
+            link="/chat",
+        )
+    try:
+        await emit_outbound_webhook_event(
+            db,
+            event_type="worker.monitor.alert",
+            project_id=worker.project_id,
+            payload={
+                "worker_id": worker.id,
+                "worker_name": worker.name,
+                "monitor_id": monitor.id,
+                "monitor_name": monitor.name,
+                "monitor_type": monitor.monitor_type,
+                "severity": severity,
+                "detected_value": detected_value,
+                "action": action,
+            },
+        )
+    except Exception:
+        logger.exception("Failed to emit worker monitor webhook")
+    await log_worker_escalation(
+        db,
+        worker=worker,
+        reason=f"{severity} {monitor.monitor_type} alert",
+        context_summary=f"Monitor '{monitor.name}' triggered action '{action}' with value {detected_value}.",
+        escalation_channel=action,
+    )
+
+
+async def _escalate_blocked_action(
+    db: AsyncSession, *, worker: AgentWorker, monitor: WorkerMonitor, severity: str, action: str
+) -> None:
+    targets = await _resolve_action_targets(db, worker)
+    if targets:
+        await create_notification(
+            db,
+            user_id=targets[0].id,
+            notification_type="worker.monitor.escalation_required",
+            title=f"Worker action requires escalation: {monitor.name}",
+            body=(
+                f"{worker.name} reached {severity} on {monitor.monitor_type}, "
+                f"but autonomy policy blocked '{action}'."
+            ),
+            link="/chat",
+        )
+    await record_worker_trust_event(
+        db,
+        worker=worker,
+        event_type="correct_escalation",
+        reason=f"Autonomy gate blocked '{action}' for monitor {monitor.id}.",
+    )
+    await log_worker_escalation(
+        db,
+        worker=worker,
+        reason=f"autonomy gate blocked {action}",
+        context_summary=f"Monitor '{monitor.name}' reached {severity} and required escalation instead of '{action}'.",
+        escalation_channel=None,
+    )
+
+
 async def _apply_monitor_action(
     db: AsyncSession,
     session_factory: async_sessionmaker[AsyncSession],
@@ -128,7 +194,6 @@ async def _apply_monitor_action(
     severity: str,
     detected_value: str,
     action: str | None,
-    run_monitor_agent_session: MonitorAgentRunner,
 ) -> tuple[str | None, str | None]:
     action = _normalize_action(action) if action else None
     if action is None or action == "log":
@@ -137,72 +202,13 @@ async def _apply_monitor_action(
     if onboarding is None:
         return None, "log"
     if action in {"notify", "page", "escalate"}:
-        targets = await _resolve_action_targets(db, worker)
-        for target in targets:
-            await create_notification(
-                db,
-                user_id=target.id,
-                notification_type="worker.monitor.alert",
-                title=f"Worker monitor alert: {monitor.name}",
-                body=f"{worker.name} reported {severity} on {monitor.monitor_type} ({detected_value}).",
-                link="/chat",
-            )
-        try:
-            await emit_outbound_webhook_event(
-                db,
-                event_type="worker.monitor.alert",
-                project_id=worker.project_id,
-                payload={
-                    "worker_id": worker.id,
-                    "worker_name": worker.name,
-                    "monitor_id": monitor.id,
-                    "monitor_name": monitor.name,
-                    "monitor_type": monitor.monitor_type,
-                    "severity": severity,
-                    "detected_value": detected_value,
-                    "action": action,
-                },
-            )
-        except Exception:
-            logger.exception("Failed to emit worker monitor webhook")
-        await log_worker_escalation(
-            db,
-            worker=worker,
-            reason=f"{severity} {monitor.monitor_type} alert",
-            context_summary=f"Monitor '{monitor.name}' triggered action '{action}' with value {detected_value}.",
-            escalation_channel=action,
+        await _send_monitor_alert(
+            db, worker=worker, monitor=monitor, severity=severity, detected_value=detected_value, action=action
         )
         return None, action
     if action in {"create_ticket", "diagnose", "auto_fix"}:
         if not can_worker_execute_action(worker, onboarding, action):
-            targets = await _resolve_action_targets(db, worker)
-            if targets:
-                await create_notification(
-                    db,
-                    user_id=targets[0].id,
-                    notification_type="worker.monitor.escalation_required",
-                    title=f"Worker action requires escalation: {monitor.name}",
-                    body=(
-                        f"{worker.name} reached {severity} on {monitor.monitor_type}, "
-                        f"but autonomy policy blocked '{action}'."
-                    ),
-                    link="/chat",
-                )
-            await record_worker_trust_event(
-                db,
-                worker=worker,
-                event_type="correct_escalation",
-                reason=f"Autonomy gate blocked '{action}' for monitor {monitor.id}.",
-            )
-            await log_worker_escalation(
-                db,
-                worker=worker,
-                reason=f"autonomy gate blocked {action}",
-                context_summary=(
-                    f"Monitor '{monitor.name}' reached {severity} and required escalation instead of '{action}'."
-                ),
-                escalation_channel=None,
-            )
+            await _escalate_blocked_action(db, worker=worker, monitor=monitor, severity=severity, action=action)
             return None, "escalate"
         session_id = await _create_monitor_session(
             db,
@@ -212,7 +218,6 @@ async def _apply_monitor_action(
             severity=severity,
             detected_value=detected_value,
             action="diagnosis" if action == "create_ticket" else action,
-            run_monitor_agent_session=run_monitor_agent_session,
         )
         return session_id, action
     return None, action

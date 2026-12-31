@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
-import { KnowledgeCitation } from "./KnowledgeCitation";
-import { workspaceKnowledgeApi } from "./workspaceKnowledgeApi";
-import type { ChangesResult, GraphStatus } from "./workspaceKnowledgeTypes";
-
-const STATE_TEXT: Record<string, string> = {
-  not_extracted: "The sources of this range were never extracted into the graph. Start the extraction below.",
-  no_sources: "The workspace has no sources of this product in this version range.",
-};
+import { keepWorkspaceInUrl } from "../../../features/knowledge/knowledgeNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { workspaceKnowledgeApi } from "../../../features/workspaceKnowledge/workspaceKnowledgeApi";
+import { useLocale } from "../../../i18n/index";
+import { FACT_LIMIT } from "./changesModel";
+import type { AskedRange, ChangesAnswer } from "./changesModel";
+import { changesScope, changesScopeNote } from "./changesScope";
+import type { EnteredScope } from "./changesScope";
+import { KnowledgeChangesForm } from "./KnowledgeChangesForm";
+import { KnowledgeChangesGraphStatus } from "./KnowledgeChangesGraphStatus";
+import { KnowledgeChangesResult } from "./KnowledgeChangesResult";
+import { useGraphStatus, useWorkspaceProducts } from "./useKnowledgeChangesSources";
+import "./changes.css";
 
 /** One request of the panel: busy while it runs, its error shown, a success clears the error. */
 async function busyCall(setBusy: (busy: boolean) => void, setError: (error: string | null) => void, task: () => Promise<void>) {
@@ -24,143 +29,61 @@ async function busyCall(setBusy: (busy: boolean) => void, setError: (error: stri
 
 // "What changed from X to Y": typed, cited facts from the knowledge graph.
 export function KnowledgeChangesPanel({ workspaceId }: { workspaceId: string }) {
-  const [product, setProduct] = useState("spring-boot");
-  const [fromVersion, setFromVersion] = useState("3.5");
-  const [toVersion, setToVersion] = useState("4.0");
+  const locale = useLocale();
+  const { openAdminTab } = useAdminNavigation();
+  const { status, setStatus, loadStatus } = useGraphStatus(workspaceId);
+  const { products, productsFailed } = useWorkspaceProducts(workspaceId);
+  const [entered, setEntered] = useState<EnteredScope>({});
+  const { product, from: fromVersion, to: toVersion } = changesScope(products ?? {}, entered);
   const [query, setQuery] = useState("");
   const [changesOnly, setChangesOnly] = useState(true);
-  const [result, setResult] = useState<ChangesResult | null>(null);
-  const [status, setStatus] = useState<GraphStatus | null>(null);
+  const [answer, setAnswer] = useState<ChangesAnswer | null>(null);
+  const [requested, setRequested] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const loadStatus = useCallback(async () => {
-    try {
-      setStatus(await workspaceKnowledgeApi.graphStatus(workspaceId));
-    } catch {
-      setStatus(null);
-    }
-  }, [workspaceId]);
-
-  useEffect(() => {
-    void loadStatus();
-  }, [loadStatus]);
-
+  const enter = (next: EnteredScope) => setEntered((previous) => ({ ...previous, ...next }));
+  const asked: AskedRange = { product: product.trim(), from: fromVersion.trim(), to: toVersion.trim(), topic: query.trim(), changesOnly };
+  const complete = Boolean(asked.product && asked.to);
   const run = async (event: FormEvent) => {
     event.preventDefault();
+    if (!complete) return;
+    setAnswer(null);
+    setRequested(null);
+    // The answer names extraction that is still running, so its status is as fresh as the comparison.
+    void loadStatus();
     await busyCall(setBusy, setError, async () => {
-      setResult(
-        await workspaceKnowledgeApi.changes(workspaceId, {
-          product: product.trim(),
-          from_version: fromVersion.trim() || null,
-          to_version: toVersion.trim(),
-          query: query.trim() || null,
-          limit: 100,
-          changes_only: changesOnly,
-        }),
-      );
+      const result = await workspaceKnowledgeApi.changes(workspaceId, {
+        product: asked.product,
+        from_version: asked.from || null,
+        to_version: asked.to,
+        query: asked.topic || null,
+        limit: FACT_LIMIT,
+        changes_only: asked.changesOnly,
+      });
+      setAnswer({ asked, result });
     });
   };
 
-  const extract = () => busyCall(setBusy, setError, async () => {
-    setStatus(await workspaceKnowledgeApi.extractGraph(workspaceId, product.trim(), toVersion.trim()));
+  const extract = (name: string, version: string) => busyCall(setBusy, setError, async () => {
+    setStatus(await workspaceKnowledgeApi.extractGraph(workspaceId, name, version));
+    setRequested(`${name} ${version}`);
   });
 
   return (
-    <div>
-      <ChangesForm fields={{ product, fromVersion, toVersion, query, changesOnly }} busy={busy}
-        setters={{ setProduct, setFromVersion, setToVersion, setQuery, setChangesOnly }} onRun={(event) => void run(event)} />
-
-      <GraphStatusSection status={status} product={product} toVersion={toVersion} busy={busy}
-        onExtract={() => void extract()} onRefresh={() => void loadStatus()} />
-
-      {error ? <div className="admin-panel__hint" role="alert">{error}</div> : null}
-      <ChangesResultView result={result} />
-    </div>
-  );
-}
-
-type ChangesFields = { product: string; fromVersion: string; toVersion: string; query: string; changesOnly: boolean };
-type ChangesSetters = {
-  setProduct: (value: string) => void;
-  setFromVersion: (value: string) => void;
-  setToVersion: (value: string) => void;
-  setQuery: (value: string) => void;
-  setChangesOnly: (value: boolean) => void;
-};
-
-function ChangesForm({ fields, busy, setters, onRun }: {
-  fields: ChangesFields; busy: boolean; setters: ChangesSetters; onRun: (event: FormEvent) => void;
-}) {
-  return (
-    <form className="user-edit-panel__section" onSubmit={onRun}>
-      <div className="user-edit-panel__section-label">What changed between two versions</div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 0.6fr) minmax(0, 0.6fr) minmax(0, 1.4fr) auto", gap: "0.4rem" }}>
-        <input className="admin-panel__input" placeholder="Product" value={fields.product}
-          onChange={(event) => setters.setProduct(event.target.value)} />
-        <input className="admin-panel__input" placeholder="From" value={fields.fromVersion}
-          onChange={(event) => setters.setFromVersion(event.target.value)} />
-        <input className="admin-panel__input" placeholder="To" value={fields.toVersion}
-          onChange={(event) => setters.setToVersion(event.target.value)} />
-        <input className="admin-panel__input" placeholder="Topic (optional, e.g. Jackson)" value={fields.query}
-          onChange={(event) => setters.setQuery(event.target.value)} />
-        <button type="submit" className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={busy}>
-          Show changes
-        </button>
-      </div>
-      <label className="admin-panel__hint" style={{ display: "block", marginTop: "0.4rem" }}>
-        <input type="checkbox" checked={fields.changesOnly} onChange={(event) => setters.setChangesOnly(event.target.checked)} />{" "}
-        Only typed change records (removed, renamed, replaced, deprecated, requires, moved, default changed, new)
-      </label>
-    </form>
-  );
-}
-
-function GraphStatusSection({ status, product, toVersion, busy, onExtract, onRefresh }: {
-  status: GraphStatus | null; product: string; toVersion: string; busy: boolean; onExtract: () => void; onRefresh: () => void;
-}) {
-  return (
-    <div className="user-edit-panel__section">
-      <div className="user-edit-panel__section-label">Knowledge graph</div>
-      <div className="admin-panel__hint">
-        {status
-          ? `${status.episodes} extracted sections · ${status.pending_revisions} revisions still being extracted`
-          : "Graph status unavailable."}{" "}
-        Extraction runs governed model calls for every section of the product version, in the background.
-      </div>
-      <button type="button" className="admin-panel__action-btn" onClick={onExtract} disabled={busy}>
-        Extract {product || "product"} {toVersion} into the graph
-      </button>{" "}
-      <button type="button" className="admin-panel__action-btn" style={{ marginLeft: "0.4rem" }}
-        onClick={onRefresh}>
-        Refresh
-      </button>
-    </div>
-  );
-}
-
-function ChangesResultView({ result }: { result: ChangesResult | null }) {
-  return (
-    <>
-      {result ? (
-        <div className="admin-panel__hint">
-          {result.state === "ok"
-            ? `${result.facts.length} facts from ${result.episodes} extracted sections, versions ${result.versions.join(", ")}`
-              + (result.facts_workspace ? `, from the Workspace “${result.facts_workspace}”.` : ".")
-            : STATE_TEXT[result.state] ?? result.state}
-        </div>
+    <div className="knowledge-changes">
+      <KnowledgeChangesForm fields={{ product, fromVersion, toVersion, query, changesOnly }} busy={busy} complete={complete}
+        products={products ?? {}} note={changesScopeNote(locale, products, productsFailed, entered)}
+        onOpenSources={() => { keepWorkspaceInUrl(workspaceId); openAdminTab("workspaceKnowledge"); }}
+        setters={{ enter, setQuery, setChangesOnly }} onRun={(event) => void run(event)} />
+      {error ? <div className="phase20-sources__callout phase20-sources__callout--problem" role="alert">{error}</div> : null}
+      {answer ? (
+        <KnowledgeChangesResult answer={answer} busy={busy} extractable={status?.extractable !== false}
+          requested={requested === `${answer.asked.product} ${answer.asked.to}`} pendingRevisions={status?.pending_revisions}
+          onExtract={() => void extract(answer.asked.product, answer.asked.to)} />
       ) : null}
-      {result?.facts.map((fact, index) => (
-        <div key={`${fact.citation}-${index}`} className="user-edit-panel__section">
-          <div>
-            <span className="task-item__badge task-item__badge--secondary">{fact.relation}</span>{" "}
-            {fact.version ? <span className="admin-panel__cell--muted">{fact.version} · </span> : null}
-            {fact.fact}
-          </div>
-          <KnowledgeCitation title={fact.source_title} url={fact.source_url} citation={fact.citation}
-            section={fact.section} />
-        </div>
-      ))}
-    </>
+      <KnowledgeChangesGraphStatus status={status} product={product} toVersion={toVersion} disabled={busy || !complete}
+        requested={requested} onExtract={() => void extract(asked.product, asked.to)} onRefresh={() => void loadStatus()} />
+    </div>
   );
 }

@@ -12,12 +12,12 @@ from ..content_detection.examination import DOMAIN_FIELDS, DOMAIN_TEXT, Examinat
 from ..content_detection.findings import Finding
 from ..content_detection.request_examination import Evidence, RequestExaminer, digest
 from ..content_detection.scanner import Segment
+from ..content_detection.transport import TransportRun
 from ..content_detection.vocabulary import DETECTOR_PROMPT_INJECTION, SOURCE_HISTORY
-from .handling import ACTION_REFUSE, ACTION_REPORT, HandlingPlan
+from ..content_handling.plan import ACTION_REFUSE, ACTION_REPORT, HandlingPlan
 from .message_trust import TRUST_AUTHORED, TRUST_UNTRUSTED, without_role_phrasing
 from .model_call_masking import argument_text
 from .model_call_record import SURFACE_MESSAGE_EXTRAS, SURFACE_MESSAGES, SURFACE_OFFERED_TOOLS
-from .transport import TransportRun
 
 #: The reports this process recorded: ``(scope, text digest, kind)``.
 REPORTED = Evidence()

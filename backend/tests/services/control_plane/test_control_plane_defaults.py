@@ -21,7 +21,7 @@ from app.services.control_plane_service import (
     resequence_runtime_targets,
     sync_primary_runtime_target,
 )
-from app.services.model_gateway import bundled_litellm
+from app.services.provider_setup import bundled_litellm
 from tests.model_gateway.conftest import gateway_provider
 from tests.services.models_and_providers.test_bundled_routes import litellm  # noqa: F401
 

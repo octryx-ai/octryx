@@ -17,7 +17,7 @@ from app.services.agent_designer.service import (
     publish_displayed_revision,
     save_designer_document,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -44,7 +44,7 @@ def designer_origin(raw: str | None) -> str | None:
 
 @router.get("/chat/api/panel/agent-designer/config")
 async def panel_agent_designer_config(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     origin = designer_origin(get_settings().agent_designer_origin)
     if origin is None:
         return JSONResponse({"state": "needs_configuration", "origin": None})
@@ -53,7 +53,7 @@ async def panel_agent_designer_config(request: Request, db: AsyncSession = Depen
 
 @router.get("/chat/api/panel/agents/{agent_id}/designer-document")
 async def panel_get_designer_document(agent_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await load_designer_document(db, user_id=user.id, agent_id=agent_id))
 
 
@@ -64,7 +64,7 @@ async def panel_save_designer_document(
     document: Any = Body(..., embed=True),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     try:
         return JSONResponse(await save_designer_document(db, user_id=user.id, agent_id=agent_id, document=document))
     except DesignerDocumentError as exc:
@@ -81,7 +81,7 @@ async def panel_publish_designer_revision(
     revision_id: str = Body(..., embed=True, min_length=1, max_length=36),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await publish_displayed_revision(db, user_id=user.id, agent_id=agent_id, revision_id=revision_id)
     )

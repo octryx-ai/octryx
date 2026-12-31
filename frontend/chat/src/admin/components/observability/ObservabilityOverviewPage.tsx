@@ -1,138 +1,133 @@
-import { useCallback, useEffect, useState } from "react";
-
-import { useAdminNavigation } from "../../adminNavigation";
+import { OpsRefresh } from "./OpsRefresh";
+import { useOpsText, statusText } from "./opsText";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { checkedTime as formatDateTime } from "./obFormat";
+import type { AdminTab } from "../../../features/governance/adminPanelTypes.governance";
 import type { ReadJsonFn } from "../../hooks/useAdminTabLoader.types";
-import { HEALTH_BADGES, type HealthLink } from "./healthModel";
-import { formatMoney, formatTime, readErrorMessage } from "./obFormat";
-import { EmptyLine } from "../../../layout/EmptyLine";
+import { HEALTH_BADGES, type HealthLink, type HealthStatus } from "./healthModel";
+import { healthName } from "./healthText";
+import { formatMoney } from "./obFormat";
+import { LoadProblem } from "./obList";
 import { Badge, type ProjectOption } from "./obUi";
-import { attentionBreakdown, decisionsBreakdown, type OverviewPayload } from "./overviewModel";
+import { presetOpsView, rememberRow, useReturnToRow, type OpsView } from "./obView";
+import {
+  attentionBreakdown, attentionKey, coverageText, decisionsBreakdown, sortAttention, type AttentionItem, type OverviewPayload,
+} from "./overviewModel";
+import { useObLoad } from "./useObLoad";
 import "./observability.css";
 
 type Props = { projects: ProjectOption[]; readJson: ReadJsonFn };
+type OpenPage = (tab: AdminTab, view?: { page: string; filters: OpsView }) => void;
 
-// Observability → Overview: needs attention, health strip, spend this month, decisions today. Every item
+const healthFilter = (status: HealthStatus | "") => ({ page: "health", filters: { status: status === "ok" ? "" : status } });
+
+// Observability → Overview: needs attention, then health, spend this month and decisions today. Every item
 // links to the screen that owns it; nothing is decided here.
 export function ObservabilityOverviewPage({ readJson }: Props) {
+  const t = useOpsText();
   const { openAdminTab } = useAdminNavigation();
-  const [data, setData] = useState<OverviewPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { data, error, loading, reload } = useObLoad<OverviewPayload>(readJson, "/api/v1/observability/overview", t("The overview could not be loaded.", "Die Übersicht konnte nicht geladen werden."));
+  useReturnToRow("overview", data !== null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await readJson<OverviewPayload>("/api/v1/observability/overview"));
-      setError(null);
-    } catch (loadError) {
-      setError(readErrorMessage(loadError, "The overview could not be loaded."));
-    } finally {
-      setLoading(false);
-    }
-  }, [readJson]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const open = (link: HealthLink) => {
+  const openPage: OpenPage = (tab, view) => {
+    if (view) presetOpsView(view.page, view.filters);
+    openAdminTab(tab);
+  };
+  const openItem = (item: AttentionItem) => {
+    rememberRow("overview", attentionKey(item));
+    const link: HealthLink = item.link;
     if (link?.tab) openAdminTab(link.tab);
     else if (link?.href) window.location.assign(link.href);
   };
-  const summary = data?.health.summary;
-  const month = data ? new Date(data.spend.since).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" }) : "";
 
   return (
     <div className="ob-page" data-testid="observability-overview">
       <div className="ob-between">
-        <span className="ob-muted">{data ? `Checked ${formatTime(data.checked_at)}` : ""}</span>
-        <button type="button" className="admin-panel__action-btn" disabled={loading} onClick={() => void load()}>Refresh</button>
+        <span className="ob-muted">{data ? `${t("Checked", "Geprüft")} ${formatDateTime(data.checked_at)}` : loading ? t("Loading the overview…", "Übersicht wird geladen…") : ""}</span>
+        <OpsRefresh busy={loading} onRefresh={() => void reload()} />
       </div>
-      {error ? <div className="ob-warn" role="alert">{error}</div> : null}
-      {data && summary ? <OverviewTiles data={data} summary={summary} month={month} openAdminTab={openAdminTab} /> : null}
-      {data ? <AttentionCard data={data} onOpen={open} /> : null}
-      {data ? <HealthStripCard data={data} openAdminTab={openAdminTab} /> : null}
+      {error ? <LoadProblem text={data ? `${error} ${t("Showing the last state.", "Der letzte bekannte Stand wird angezeigt.")}` : error} busy={loading} onRetry={() => void reload()} /> : null}
+      {/* With nothing to do the tile says so; the card would only repeat it. */}
+      {data?.attention.length ? <AttentionCard data={data} onOpen={openItem} /> : null}
+      {data ? <OverviewTiles data={data} openPage={openPage} /> : null}
+      {data ? <HealthStripCard data={data} openPage={openPage} /> : null}
     </div>
   );
 }
 
-type OpenTab = ReturnType<typeof useAdminNavigation>["openAdminTab"];
-
-function OverviewTiles({ data, summary, month, openAdminTab }: {
-  data: OverviewPayload;
-  summary: OverviewPayload["health"]["summary"];
-  month: string;
-  openAdminTab: OpenTab;
-}) {
+function OverviewTiles({ data, openPage }: { data: OverviewPayload; openPage: OpenPage }) {
+  const t = useOpsText();
+  const { summary } = data.health;
+  const worst = (["failing", "degraded", "unknown"] as const).find((status) => summary[status]);
+  const month = new Date(data.spend.since).toLocaleDateString(t("en-GB", "de-DE"), { month: "long", timeZone: "UTC" });
+  const attention = (
+    <><b>{t("Needs attention", "Handlungsbedarf")}</b><strong>{data.attention.length}</strong><span>{attentionBreakdown(data.attention)}</span></>
+  );
   return (
     <div className="ob-tiles">
-      <button type="button" className="ob-tile" onClick={() => document.getElementById("overview-attention")?.scrollIntoView({ behavior: "smooth" })}>
-        <b>Needs attention</b><strong>{data.attention.length}</strong><span>{attentionBreakdown(data.attention)}</span>
-      </button>
-      <button type="button" className="ob-tile" onClick={() => openAdminTab("observabilityHealth")}>
-        <b>Health</b>
+      {data.attention.length ? (
+        <button type="button" className="ob-tile" onClick={() => document.getElementById("overview-attention")?.scrollIntoView({ behavior: "smooth" })}>
+          {attention}
+        </button>
+      ) : <div className="ob-tile">{attention}</div>}
+      <button type="button" className="ob-tile" onClick={() => openPage("observabilityHealth", healthFilter(worst ?? ""))}>
+        <b>{t("Health", "Systemzustand")}</b>
         <strong>
-          {summary.failing ? <Badge tone="danger">✕ {summary.failing} failing</Badge>
-            : summary.degraded ? <Badge tone="attention">! {summary.degraded} degraded</Badge>
-              : <Badge tone="active">✓ OK</Badge>}
+          {worst
+            ? <Badge tone={HEALTH_BADGES[worst][0]}>{`${HEALTH_BADGES[worst][1].split(" ")[0]} ${summary[worst]} ${statusText(worst)}`}</Badge>
+            : summary.ok ? <Badge tone="active">✓ OK</Badge>
+              : <Badge tone="neutral">{t("No active checks", "Keine aktiven Prüfungen")}</Badge>}
         </strong>
-        <span>{summary.degraded} degraded · {summary.unknown} unknown · {summary.ok} ok</span>
+        <span>{summary.degraded} {t("degraded ·", "eingeschränkt ·")} {summary.unknown} {t("unknown ·", "unbekannt ·")} {summary.ok} ok</span>
       </button>
-      <button type="button" className="ob-tile" onClick={() => openAdminTab("usage")}>
-        <b>Spend · {month}</b><strong>{formatMoney(data.spend.month_spend)}</strong>
-        <span>
-          {data.spend.priced_coverage !== null && data.spend.priced_coverage < 1
-            ? `${Math.round((1 - data.spend.priced_coverage) * 100)} % of tokens unpriced → the real figure is higher`
-            : "all platform-billed tokens are priced"}
-        </span>
+      <button type="button" className="ob-tile" onClick={() => openPage("usage", { page: "usage", filters: { window: "month" } })}>
+        <b>{t("Spend ·", "Kosten ·")} {month}</b><strong>{formatMoney(data.spend.month_spend)}</strong>
+        <span>{coverageText(data.spend.priced_coverage)}</span>
       </button>
-      <button type="button" className="ob-tile" onClick={() => openAdminTab("observabilityDecisions")}>
-        <b>Decisions · today</b><strong>{data.decisions_today.total}</strong>
+      <button type="button" className="ob-tile" onClick={() => openPage("observabilityDecisions", { page: "decisions", filters: { windowHours: 24 } })}>
+        <b>{t("Decisions · today", "Entscheidungen · heute")}</b><strong>{data.decisions_today.total}</strong>
         <span>{decisionsBreakdown(data.decisions_today.by_outcome)}</span>
       </button>
     </div>
   );
 }
 
-function AttentionCard({ data, onOpen }: { data: OverviewPayload; onOpen: (link: HealthLink) => void }) {
+function AttentionCard({ data, onOpen }: { data: OverviewPayload; onOpen: (item: AttentionItem) => void }) {
+  const t = useOpsText();
   return (
     <div className="admin-panel__card" id="overview-attention">
       <div className="admin-panel__section-header">
-        <span>Needs attention</span>
-        <span className="ob-muted">Each item opens the page where it is fixed.</span>
+        <span>{t("Needs attention", "Handlungsbedarf")}</span>
       </div>
-      {data.attention.length ? (
-        <div className="ob-list">
-          {data.attention.map((item, index) => (
-            <div className="ob-item" key={`${item.title}-${index}`}>
-              <span><Badge tone={item.severity}>{item.label}</Badge><div className="ob-sub">{item.age}</div></span>
-              <div><div className="ob-name">{item.title}</div><p>{item.cause}</p></div>
-              <button type="button" className="admin-panel__action-btn" onClick={() => onOpen(item.link)}>{item.action} →</button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <EmptyLine text={`Nothing needs attention. Last checked ${formatTime(data.checked_at)}.`} />
-      )}
+      <div className="ob-list">
+        {sortAttention(data.attention).map((item, index) => (
+          <div className="ob-item" key={`${item.title}-${index}`} data-row-key={attentionKey(item)}>
+            <span><Badge tone={item.severity}>{item.label}</Badge><div className="ob-sub">{item.age}</div></span>
+            <div><div className="ob-name">{item.title}</div><p>{item.cause}</p></div>
+            <button type="button" className="admin-panel__action-btn" onClick={() => onOpen(item)}>{item.action} →</button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function HealthStripCard({ data, openAdminTab }: { data: OverviewPayload; openAdminTab: OpenTab }) {
+function HealthStripCard({ data, openPage }: { data: OverviewPayload; openPage: OpenPage }) {
+  const t = useOpsText();
   return (
     <div className="admin-panel__card">
       <div className="admin-panel__section-header">
-        <span>Health at a glance</span>
-        <button type="button" className="ob-link" onClick={() => openAdminTab("observabilityHealth")}>Open Health</button>
+        <span>{t("Health at a glance", "Systemzustand im Überblick")}</span>
+        <button type="button" className="ob-link" onClick={() => openPage("observabilityHealth", healthFilter(""))}>{t("Open Health", "Systemzustand öffnen")}</button>
       </div>
       <div className="ob-strip">
         {data.health.strip.map((entry) => (
-          <button type="button" key={entry.key} onClick={() => openAdminTab("observabilityHealth")}>
-            <b>{entry.label}</b>
+          <button type="button" key={entry.key} onClick={() => openPage("observabilityHealth", healthFilter(entry.status))}>
+            <b>{healthName(entry.label)}</b>
             <Badge tone={HEALTH_BADGES[entry.status][0]}>
               {entry.status === "ok" || !entry.counts[entry.status]
-                ? HEALTH_BADGES[entry.status][1]
-                : `${HEALTH_BADGES[entry.status][1].split(" ")[0]} ${entry.counts[entry.status]} ${entry.status}`}
+                ? statusText(entry.status, HEALTH_BADGES[entry.status][1])
+                : `${HEALTH_BADGES[entry.status][1].split(" ")[0]} ${entry.counts[entry.status]} ${statusText(entry.status)}`}
             </Badge>
             {/* The server sends "–" when it has nothing to add; a lone dash is not shown. */}
             {entry.detail && entry.detail.trim() !== "–" ? <span className="ob-muted">{entry.detail}</span> : null}

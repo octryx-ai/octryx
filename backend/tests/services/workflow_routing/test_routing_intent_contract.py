@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib.util
 
 from app.services.execution_strategy_intent import ROUTING_INTENTS
-from app.services.workflow_routing.policy_intent import _SUPPORTED_ROUTING_INTENTS, _WORKFLOW_ID_ROUTING_INTENT_MAP
+from app.services.workflow_selection.policy_intent import _SUPPORTED_ROUTING_INTENTS, _WORKFLOW_ID_ROUTING_INTENT_MAP
 
 
 def test_every_policy_mapped_intent_is_a_known_routing_intent() -> None:

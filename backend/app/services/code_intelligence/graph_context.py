@@ -6,23 +6,22 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import CodeGraphEdge
 from app.services.code_intelligence.graph_context_selection import build_budgeted_context
 from app.services.code_intelligence.graph_query_serializers import (
     missing_graph_response,
     normalize_direction,
     serialize_graph_context,
     serialize_node,
+    unresolved_selection,
 )
 from app.services.code_intelligence.graph_query_support import (
     MAX_NODE_LIMIT,
     MAX_TRAVERSAL_DEPTH,
-    GraphContext,
-    load_edges,
     load_graph_context,
     load_nodes_by_ids,
-    resolve_node,
+    resolve_candidates,
 )
+from app.services.code_intelligence.graph_walk import walk_graph
 from app.services.code_intelligence.storage_repository import _serialize_repository
 
 # Selection fields copied into the response, in response order.
@@ -56,14 +55,19 @@ async def get_code_graph_context(
     ctx = await load_graph_context(db=db, repository_id=repository_id, project_id=project_id)
     if ctx is None:
         return missing_graph_response(repository_id=repository_id)
-    start = await resolve_node(db, ctx=ctx, node_id=node_id, query=query, name=name, path=path)
-    if start is None:
-        return _node_not_found_response(ctx)
-
-    depth_cap = max(0, min(int(depth or 2), MAX_TRAVERSAL_DEPTH))
+    matches = await resolve_candidates(db, ctx=ctx, node_id=node_id, query=query, name=name, path=path)
+    if len(matches) != 1:
+        return {
+            **unresolved_selection(ctx, matches, MAX_NODE_LIMIT),
+            "context_nodes": [],
+            "context_edges": [],
+            "context_files": [],
+        }
+    start = matches[0]
+    depth_cap = max(1, min(int(depth or 2), MAX_TRAVERSAL_DEPTH))
     node_cap = max(1, min(int(max_nodes or 50), MAX_NODE_LIMIT))
     traversal_direction = normalize_direction(direction)
-    visited, depth_by_node, edge_rows, truncated = await _expand_context(
+    walk, edge_rows = await walk_graph(
         db,
         ctx=ctx,
         start_id=start.id,
@@ -72,21 +76,32 @@ async def get_code_graph_context(
         direction=traversal_direction,
         relation=str(relation or "").strip(),
     )
-    nodes = await load_nodes_by_ids(db, run_id=ctx.run.id, node_ids=visited)
+    return await _context_payload(
+        db, ctx, start, walk, edge_rows, relation, query or name or path or node_id, budget_chars
+    )
+
+
+async def _context_payload(db, ctx, start, walk, edge_rows, relation, selector, budget_chars):
+    traversal_direction = walk.direction
+    depth_cap, node_cap = walk.depth, walk.max_nodes
+    # Context is a requested radius. Report deeper neighbors separately from budget cuts.
+    truncated = bool(walk.reasons - {"depth_limit"})
+    nodes = await load_nodes_by_ids(db, run_id=ctx.run.id, node_ids=set(walk.parents))
     selection = await build_budgeted_context(
         db,
         ctx=ctx,
         start=start,
         nodes=nodes,
         edges=list(edge_rows.values()),
-        depth_by_node=depth_by_node,
-        query=query or name or path or node_id,
+        depth_by_node=walk.depths,
+        query=selector,
         requested_budget_chars=int(budget_chars or 0),
     )
     return {
         "repository": _serialize_repository(ctx.repository),
         "graph": serialize_graph_context(ctx),
         "graph_backend": ctx.run.backend,
+        "limits_reached": sorted(walk.reasons),
         "status": "truncated" if truncated or selection["truncated"] else "ready",
         "start_node": serialize_node(start),
         **{key: selection[key] for key in _SELECTION_KEYS},
@@ -95,59 +110,3 @@ async def get_code_graph_context(
         "filters": {"relation": relation or "", "direction": traversal_direction},
         "limits": {"depth": depth_cap, "max_nodes": node_cap},
     }
-
-
-def _node_not_found_response(ctx: GraphContext) -> dict[str, Any]:
-    return {
-        "repository": _serialize_repository(ctx.repository),
-        "graph": serialize_graph_context(ctx),
-        "graph_backend": ctx.run.backend,
-        "status": "node_not_found",
-        "start_node": None,
-        "context_nodes": [],
-        "context_edges": [],
-        "context_files": [],
-    }
-
-
-async def _expand_context(
-    db: AsyncSession,
-    *,
-    ctx: GraphContext,
-    start_id: str,
-    depth_cap: int,
-    node_cap: int,
-    direction: str,
-    relation: str,
-) -> tuple[set[str], dict[str, int], dict[str, CodeGraphEdge], bool]:
-    visited = {start_id}
-    frontier = {start_id}
-    depth_by_node = {start_id: 0}
-    edge_rows: dict[str, CodeGraphEdge] = {}
-    truncated = False
-
-    for current_depth in range(1, depth_cap + 1):
-        if not frontier or len(visited) >= node_cap:
-            truncated = truncated or bool(frontier and len(visited) >= node_cap)
-            break
-        rows = await load_edges(
-            db,
-            ctx=ctx,
-            node_ids=frontier,
-            direction=direction,
-            relation=relation,
-        )
-        next_frontier: set[str] = set()
-        for edge in rows:
-            edge_rows[edge.id] = edge
-            for candidate in (edge.source_node_id, edge.target_node_id):
-                if candidate in visited:
-                    continue
-                if len(visited) >= node_cap:
-                    truncated = True
-                    continue
-                visited.add(candidate)
-                depth_by_node[candidate] = current_depth
-                next_frontier.add(candidate)
-        frontier = next_frontier
-    return visited, depth_by_node, edge_rows, truncated

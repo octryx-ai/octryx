@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import LLMModel
+from ...models import LLMModel, LLMProvider
 from ..model_gateway.data_policy.classification import classification_rank
 from .clearance import CLEARANCE_LEVELS
 
@@ -32,21 +32,17 @@ def _within_declared(level: str | None, entry: Any) -> str | None:
     return declared if (classification_rank(declared) or 0) < (classification_rank(level) or 0) else level
 
 
-async def clear_platform_default(db: AsyncSession, *, actor_id: str | None = None) -> LLMModel | None:
-    from ..admin.governance.admin_config_audit_service import record_admin_config_audit
-    from ..knowledge.projection.workspace_classification_values import instance_default_for
-    from ..model_selection.platform_order import order_models
+async def clear_default_model(db: AsyncSession, provider: LLMProvider, model: LLMModel, *,
+                              instance_default: str | None, actor_id: str | None) -> LLMModel | None:
+    from app.services.audit_trail.config_changes import record_admin_config_audit
+
     from .alias_mirror import alias_entries, mirror_into_alias
     from .update import AUDIT_RESOURCE
     from .views import is_gateway
 
-    ordered = await order_models(db)
-    if not ordered:
+    if not model.is_active or model.cleared_up_to or model.clearance_withdrawn:
         return None
-    _target, provider, model = ordered[0]
-    if model is None or not model.is_active or model.cleared_up_to or model.clearance_withdrawn:
-        return None
-    level = cleared_level((await instance_default_for(db))[0])
+    level = cleared_level(instance_default)
     if is_gateway(provider):
         level = _within_declared(level, alias_entries(provider).get(model.model_id))
     if level is None:
@@ -62,4 +58,4 @@ async def clear_platform_default(db: AsyncSession, *, actor_id: str | None = Non
     return model
 
 
-__all__ = ["AUDIT_ACTION", "clear_platform_default", "cleared_level"]
+__all__ = ["AUDIT_ACTION", "clear_default_model", "cleared_level"]

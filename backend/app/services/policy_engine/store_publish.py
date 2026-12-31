@@ -14,15 +14,16 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_RETIRED,
 )
 from ...time_utils import utc_now
-from ..access_control import _user_is_admin
+from ..access_control import user_is_admin
 from ..governance.four_eyes import (
     APPROVAL_MODE_FOUR_EYES,
     APPROVAL_MODE_SELF,
+    SelfApproval,
     SelfApprovalRefusedError,
     decide_four_eyes,
     record_self_approval_audit,
-    self_approve_pending,
 )
+from ..policy_evaluation.published_set import published
 from .baseline import load_baseline
 from .store import (
     AUDIT_PUBLISHED,
@@ -38,7 +39,6 @@ from .store import (
     PolicyStoreRefusalError,
     _audit,
     approval_action,
-    published,
 )
 from .test_bench import CustomText
 from .test_cases import run_cases
@@ -75,31 +75,33 @@ async def check_publish_gate(db: AsyncSession, row: PolicySetVersion, approval_i
     decision = await decide_four_eyes(db, approval.requested_by, approver, authors=(row.created_by, row.submitted_by))
     if not decision.approved:
         raise PolicyStoreRefusalError(REFUSAL_SELF_APPROVAL)
-    if not await _user_is_admin(db, approver):
+    if not await user_is_admin(db, approver):
         raise PolicyStoreRefusalError(REFUSAL_APPROVER_NOT_ADMIN)
     record_self_approval_audit(db, decision, resource_type="policy_set_version", resource_id=row.id,
                                approval_id=approval.id, project_id=None)
     return PublishGate(approval.id, str(approval.requested_by), approver, decision.self_approved)
 
 
-async def self_approve_review(db: AsyncSession, row: PolicySetVersion, *, actor_id: str) -> str:
+async def self_approve_review(
+    db: AsyncSession, row: PolicySetVersion, *, actor_id: str, self_approve: SelfApproval
+) -> str:
     approval = await db.get(Approval, row.approval_id) if row.approval_id else None
     if approval is None:
         raise PolicyStoreRefusalError(REFUSAL_APPROVAL_REQUIRED)
     try:
-        await self_approve_pending(db, approval, actor_id=actor_id)
+        return await self_approve(db, approval.id, actor_id=actor_id)
     except SelfApprovalRefusedError as error:
         raise PolicyStoreRefusalError(REFUSAL_SELF_APPROVAL, reason=error.code) from None
-    return approval.id
 
 
 async def publish_version(
-    db: AsyncSession, row: PolicySetVersion, *, approval_id: str | None, actor_id: str, self_approve: bool = False
+    db: AsyncSession, row: PolicySetVersion, *, approval_id: str | None, actor_id: str,
+    self_approve: SelfApproval | None = None,
 ) -> PublishGate:
     if row.state != REVISION_STATE_IN_REVIEW:
         raise PolicyStoreRefusalError(REFUSAL_NOT_IN_REVIEW)
     if self_approve and not approval_id:
-        approval_id = await self_approve_review(db, row, actor_id=actor_id)
+        approval_id = await self_approve_review(db, row, actor_id=actor_id, self_approve=self_approve)
     gate = await check_publish_gate(db, row, approval_id)
     # The baseline and the entities may have changed since the save: the saved cases run again, and a failure blocks.
     report = await run_cases(db, CustomText(str(row.policies_text), f"version {row.version}"))

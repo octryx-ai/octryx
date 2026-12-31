@@ -18,8 +18,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 # Revision lifecycle (contract §3). A revision is registered, then projected. Exactly one
@@ -44,10 +44,7 @@ ALL_OUTBOX_STATES = frozenset(
     {OUTBOX_STATE_PENDING, OUTBOX_STATE_CLAIMED, OUTBOX_STATE_APPLIED, OUTBOX_STATE_DEAD_LETTER}
 )
 
-# Projection operations: write one revision's spans into the Workspace database, add their
-# vectors in the Instance's embedding space once the revision is current, or remove them again
-# once the revision is superseded or tombstoned. Embedding is its own obligation, so a provider
-# outage delays vectors visibly without holding back lexical retrieval.
+# Separate embedding work keeps lexical retrieval available during a provider outage.
 OUTBOX_OPERATION_PROJECT_REVISION = "project_revision"
 OUTBOX_OPERATION_EMBED_REVISION = "embed_revision"
 OUTBOX_OPERATION_RETIRE_REVISION = "retire_revision"
@@ -83,6 +80,8 @@ PROJECTION_FAILURE_PARSER_NOT_CONFIGURED = "parser_not_configured"
 PROJECTION_FAILURE_PARSER_UNAVAILABLE = "parser_unavailable"
 PROJECTION_FAILURE_PARSER_REFUSED = "parser_refused"
 PROJECTION_FAILURE_PARSER_CONTRACT = "parser_contract"
+# Kept on an *applied* parse obligation: its spans are served, but part of the document was not converted.
+PROJECTION_FAILURE_PARSER_PARTIAL = "parser_partial"
 # Graph obligations: the graph store is not set up or did not answer, it answered outside its
 # contract, or no governed model may extract for this Workspace.
 PROJECTION_FAILURE_GRAPH_NOT_CONFIGURED = "graph_not_configured"
@@ -99,6 +98,7 @@ ALL_PROJECTION_FAILURES = frozenset(
         PROJECTION_FAILURE_PARSER_UNAVAILABLE,
         PROJECTION_FAILURE_PARSER_REFUSED,
         PROJECTION_FAILURE_PARSER_CONTRACT,
+        PROJECTION_FAILURE_PARSER_PARTIAL,
         PROJECTION_FAILURE_EMBEDDING_NOT_CONFIGURED,
         PROJECTION_FAILURE_EMBEDDING_DENIED,
         PROJECTION_FAILURE_EMBEDDING_UNAVAILABLE,

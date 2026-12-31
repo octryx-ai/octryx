@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import uuid
+from functools import partial
 
 import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, Project
-from app.services.admin.project.named_connection_service import delete_named
-from app.services.admin.project.named_connection_view import list_named
+from app.services.admin.project import named_connection_service, named_connection_view
 from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.ledger.errors import InvalidEvidenceRequestError
 from app.services.knowledge.sources.sync.config import validate_config
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
 from app.services.knowledge.sources.sync.contract import ConnectorError
 from app.services.knowledge.sources.sync.scope_connections import resolve_scope_connections
 from app.services.knowledge.sources.sync.service import configure_connector
@@ -21,6 +22,10 @@ from tests.knowledge_evidence_seed_support import fetch_user, seed_member
 from tests.support.named_connections_global_support import FAKE_A, FAKE_B, FAKE_G, _body, _no_secret, _save, _workspace
 
 pytestmark = pytest.mark.usefixtures("public_source_dns")
+
+# Wired as the admin panel's router wires them.
+list_named = partial(named_connection_view.list_named, knowledge_usage=knowledge_connector_usage)
+delete_named = partial(named_connection_service.delete_named, knowledge_usage=knowledge_connector_usage)
 
 
 async def test_usage_lists_workspaces_and_knowledge_connectors_by_the_keys_they_read(db) -> None:

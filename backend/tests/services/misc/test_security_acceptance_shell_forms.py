@@ -10,16 +10,16 @@ import pytest
 from app.services.classification_tool_policy import (  # noqa: E402
     CLASSIFICATION_TOOL_POLICY_KEY,
     builtin_tool_decision,
-    tool_reads_logs,
 )
+from app.services.data_classification.tool_facts import tool_reads_logs
 from app.services.exec_policy import DEFAULT_EXEC_POLICY_CONFIG
-from app.tools import kubernetes
 
 # --- Flag-scanning counterexamples ------------------------------------------------------------------------
 # ``--`` consumed as a flag VALUE must not end flag scanning; a standalone ``--`` is ambiguous here
 # (fail closed). Packed short flags are parsed per character like pflag (``-As…`` hides ``-s``).
 # Leading environment assignments, wrappers and path-qualified binaries on read-only paths.
-from app.tools.kubernetes_kubectl_argv import kubectl_is_read_only  # noqa: E402
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only  # noqa: E402
+from app.tools import kubernetes
 from app.tools.runtime_impl._runtime_kubectl_tool import RunKubectlCommandTool
 from tests.support.security_acceptance_support import _context, _diagnosis_report, _gateway, runtime  # noqa: F401
 
@@ -161,11 +161,11 @@ def test_log_reads_are_classified_whatever_flags_lead(args):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("args", LOG_FORMS[:5], ids=" ".join)
 async def test_masking_required_log_reads_never_reach_the_runtime(runtime, args):  # noqa: F811
-    from app.tools.registry_governance import _run_governed_tool_checks
+    from app.tools.registry_governance import run_governed_tool_checks
 
     context = _context(project_config={**_context().project_config, CLASSIFICATION_TOOL_POLICY_KEY: _MASKING})
 
-    refused = await _run_governed_tool_checks("run_kubectl", {"args": list(args)}, context)
+    refused = await run_governed_tool_checks("run_kubectl", {"args": list(args)}, context)
 
     assert refused is not None and refused.get("reason") == "log_masking_not_available"
     assert runtime.commands == []
@@ -183,7 +183,7 @@ def test_namespaced_non_log_reads_stay_admitted_under_masking(args):
 async def test_dashdash_values_and_missing_values_fail_closed_on_every_path(monkeypatch, runtime, args):  # noqa: F811
     import shlex
 
-    from app.services.classification_tool_policy import tool_writes as writes
+    from app.services.data_classification.tool_facts import tool_writes as writes
 
     assert kubectl_is_read_only(args) is False
     assert writes("run_kubectl", {"args": args}) is True

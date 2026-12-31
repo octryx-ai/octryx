@@ -18,7 +18,6 @@ export function SkillUpdateStart({ detail, back, busy, pathMissing, problem, mes
   const [path, setPath] = useState("");
   const status = detail.upstream_status;
   const open = detail.open;
-  const candidates = status?.candidates ?? [];
   const needsPath = pathMissing || status?.error === "skill_upstream_path_missing";
 
   return (
@@ -43,33 +42,7 @@ export function SkillUpdateStart({ detail, back, busy, pathMissing, problem, mes
         ) : !detail.source ? (
           <p className="admin-panel__hint">This skill has no upstream source.</p>
         ) : status?.update_available || needsPath ? (
-          <div className="admin-panel__card">
-            <div className="admin-panel__section-header">{needsPath ? "Upstream folder moved" : "Upstream update available"}</div>
-            <p className="skills__hint">
-              Creating the update draft merges the upstream changes with your local customizations. Non-overlapping changes are
-              merged; overlapping ones become conflicts you resolve here before submitting.
-              {status?.path_moved ? ` The tracked folder moved from ${status.path_moved.from} to ${status.path_moved.to}.` : ""}
-            </p>
-            {needsPath ? (
-              <div className="admin-panel__stack">
-                <div className="policies__warn">The tracked upstream folder is gone and no single new folder matches. Enter the new path.</div>
-                {candidates.length ? (
-                  <div className="policies__row">
-                    {candidates.map((candidate) => (
-                      <button key={candidate} type="button" className="admin-panel__action-btn" onClick={() => setPath(candidate)}>{candidate}</button>
-                    ))}
-                  </div>
-                ) : null}
-                <label className="admin-panel__field"><span>Upstream path</span>
-                  <input className="skills__mono" value={path} data-testid="skill-update-path" onChange={(event) => setPath(event.target.value)} /></label>
-              </div>
-            ) : null}
-            <div className="policies__row">
-              <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="skill-update-create"
-                disabled={busy || (needsPath && !path.trim())}
-                onClick={() => onCreate(needsPath ? path.trim() : undefined)}>Create update draft</button>
-            </div>
-          </div>
+          <UpdateDraftCard status={status} needsPath={needsPath} path={path} busy={busy} onPath={setPath} onCreate={onCreate} />
         ) : (
           <p className="admin-panel__hint" data-testid="skill-update-none">
             No upstream update is known{status?.checked_at ? "" : " yet"}. Check for updates on the skill page first.
@@ -77,6 +50,54 @@ export function SkillUpdateStart({ detail, back, busy, pathMissing, problem, mes
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+// What creating the update draft does, with the new upstream path when it is needed.
+function UpdateDraftCard({ status, needsPath, path, busy, onPath, onCreate }: {
+  status: SkillDetail["upstream_status"];
+  needsPath: boolean;
+  path: string;
+  busy: boolean;
+  onPath: (path: string) => void;
+  onCreate: (path?: string) => void;
+}) {
+  return (
+    <div className="admin-panel__card">
+      <div className="admin-panel__section-header">{needsPath ? "Upstream folder moved" : "Upstream update available"}</div>
+      <p className="skills__hint">
+        Creating the update draft merges the upstream changes with your local customizations. Non-overlapping changes are
+        merged; overlapping ones become conflicts you resolve here before submitting.
+        {status?.path_moved ? ` The tracked folder moved from ${status.path_moved.from} to ${status.path_moved.to}.` : ""}
+      </p>
+      {needsPath ? <UpstreamPathField candidates={status?.candidates ?? []} path={path} onPath={onPath} /> : null}
+      <div className="policies__row">
+        <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="skill-update-create"
+          disabled={busy || (needsPath && !path.trim())}
+          onClick={() => onCreate(needsPath ? path.trim() : undefined)}>Create update draft</button>
+      </div>
+    </div>
+  );
+}
+
+function UpstreamPathField({ candidates, path, onPath }: {
+  candidates: string[];
+  path: string;
+  onPath: (path: string) => void;
+}) {
+  return (
+    <div className="admin-panel__stack">
+      <div className="policies__warn">The tracked upstream folder is gone and no single new folder matches. Enter the new path.</div>
+      {candidates.length ? (
+        <div className="policies__row">
+          {candidates.map((candidate) => (
+            <button key={candidate} type="button" className="admin-panel__action-btn" onClick={() => onPath(candidate)}>{candidate}</button>
+          ))}
+        </div>
+      ) : null}
+      <label className="admin-panel__field"><span>Upstream path</span>
+        <input className="skills__mono" value={path} data-testid="skill-update-path" onChange={(event) => onPath(event.target.value)} /></label>
     </div>
   );
 }

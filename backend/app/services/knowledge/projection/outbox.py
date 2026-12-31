@@ -3,18 +3,21 @@ token of a claim."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from datetime import timedelta
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import Row, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_evidence import (
     ALL_OUTBOX_OPERATIONS,
     ALL_PROJECTION_FAILURES,
+    OUTBOX_OPERATION_PARSE_REVISION,
     OUTBOX_STATE_CLAIMED,
     OUTBOX_STATE_DEAD_LETTER,
     OUTBOX_STATE_PENDING,
+    PROJECTION_FAILURE_UNAVAILABLE,
     KnowledgeProjectionOutboxEntry,
 )
 from ....time_utils import utc_now
@@ -29,6 +32,18 @@ from .outbox_lease import (
     _owned_transition,
     logger,
 )
+
+
+def _operations() -> frozenset[str]:
+    # Partition before LIMIT so unrelated work cannot starve either consumer.
+    role = os.getenv("OCTRYX_PROJECTION_ROLE", "all")
+    if role == "all":
+        return ALL_OUTBOX_OPERATIONS
+    if role == "parse":
+        return frozenset({OUTBOX_OPERATION_PARSE_REVISION})
+    if role == "index":
+        return ALL_OUTBOX_OPERATIONS - {OUTBOX_OPERATION_PARSE_REVISION}
+    raise EvidenceLedgerContractError()
 
 
 async def claim_next(
@@ -54,10 +69,11 @@ async def claim_next(
             KnowledgeProjectionOutboxEntry.max_attempts,
             KnowledgeProjectionOutboxEntry.projected_through_ordinal,
             KnowledgeProjectionOutboxEntry.claimed_by,
+            KnowledgeProjectionOutboxEntry.claimed_at,
             KnowledgeProjectionOutboxEntry.claimed_until,
         )
         .where(
-            KnowledgeProjectionOutboxEntry.operation.in_(ALL_OUTBOX_OPERATIONS),
+            KnowledgeProjectionOutboxEntry.operation.in_(_operations()),
             KnowledgeProjectionOutboxEntry.next_attempt_at <= now,
             or_(
                 KnowledgeProjectionOutboxEntry.state == OUTBOX_STATE_PENDING,
@@ -67,76 +83,64 @@ async def claim_next(
                 & (KnowledgeProjectionOutboxEntry.claimed_until <= now),
             ),
         )
-        .order_by(KnowledgeProjectionOutboxEntry.next_attempt_at)
+        .order_by(KnowledgeProjectionOutboxEntry.next_attempt_at, KnowledgeProjectionOutboxEntry.id)
         .limit(8)
     )
     if project_id is not None:
         statement = statement.where(KnowledgeProjectionOutboxEntry.project_id == project_id)
 
     for row in (await db.execute(statement)).all():
-        claimed = await _claim(db, row, worker_id=worker_id, lease_seconds=lease_seconds, now=now)
+        claimed = await _claim(db, row, worker_id=worker_id, lease_seconds=lease_seconds)
         if claimed is not None:
             return claimed
     return None
 
 
 async def _claim(
-    db: AsyncSession, row: object, *, worker_id: str, lease_seconds: int, now: object
+    db: AsyncSession, row: Row, *, worker_id: str, lease_seconds: int
 ) -> ClaimedProjection | None:
-    (
-        entry_id,
-        project_id,
-        revision_id,
-        operation,
-        previous_state,
-        attempt_count,
-        max_attempts,
-        projected_through,
-        previous_claimed_by,
-        previous_claimed_until,
-    ) = tuple(row)  # type: ignore[misc]
-    ownership_conditions = []
-    if previous_state == OUTBOX_STATE_CLAIMED:
-        # A reclaimed row remains in ``claimed`` state. State alone is therefore
-        # not a compare-and-swap token: two workers that both observed the same
-        # expired claim could otherwise overwrite each other in sequence.
-        ownership_conditions.extend(
-            (
-                KnowledgeProjectionOutboxEntry.claimed_by == previous_claimed_by,
-                KnowledgeProjectionOutboxEntry.claimed_until == previous_claimed_until,
-                KnowledgeProjectionOutboxEntry.claimed_until <= now,
-            )
-        )
-    lease_until = now + timedelta(seconds=lease_seconds)
-    result = await db.execute(
-        update(KnowledgeProjectionOutboxEntry)
-        .where(
-            KnowledgeProjectionOutboxEntry.id == entry_id,
-            # Still the state we read: a concurrent claim invalidates this update.
-            KnowledgeProjectionOutboxEntry.state == previous_state,
-            *ownership_conditions,
-        )
-        .values(
-            state=OUTBOX_STATE_CLAIMED,
-            claimed_by=worker_id,
-            claimed_at=now,
-            claimed_until=lease_until,
-        )
+    now = utc_now()
+    entry = KnowledgeProjectionOutboxEntry
+    # A competing worker can claim, fail and return the row to pending after our candidate read.
+    statement = update(entry).where(
+        entry.id == row.id,
+        entry.operation == row.operation,
+        entry.state == row.state,
+        entry.next_attempt_at <= now,
+        entry.claimed_at == row.claimed_at,
+        entry.claimed_by == row.claimed_by,
+        entry.claimed_until == row.claimed_until,
+        entry.attempt_count == row.attempt_count,
+        entry.max_attempts == row.max_attempts,
+        entry.projected_through_ordinal == row.projected_through_ordinal,
     )
+    lease_until = now + timedelta(seconds=lease_seconds)
+    attempts = row.attempt_count
+    if row.state == OUTBOX_STATE_CLAIMED:
+        statement = statement.where(entry.claimed_until <= now)
+        if row.operation == OUTBOX_OPERATION_PARSE_REVISION:
+            # A parser worker that repeatedly dies before it can report a failure must exhaust its budget too.
+            attempts += 1
+            statement = statement.values(attempt_count=attempts, last_failure=PROJECTION_FAILURE_UNAVAILABLE)
+            if attempts >= row.max_attempts:
+                await db.execute(statement.values(state=OUTBOX_STATE_DEAD_LETTER, claimed_until=None))
+                await db.commit()
+                return None
+    result = await db.execute(statement.values(
+        state=OUTBOX_STATE_CLAIMED, claimed_by=worker_id, claimed_at=now, claimed_until=lease_until,
+    ))
     await db.commit()
     if result.rowcount != 1:
         return None
     return ClaimedProjection(
-        entry_id=entry_id,
-        project_id=project_id,
-        revision_id=revision_id,
-        operation=operation,
-        attempt_count=int(attempt_count),
-        max_attempts=int(max_attempts),
+        entry_id=row.id,
+        project_id=row.project_id,
+        revision_id=row.revision_id,
+        operation=row.operation,
+        attempt_count=attempts,
+        max_attempts=row.max_attempts,
         claimed_by=worker_id,
-        projected_through_ordinal=int(projected_through or 0),
-        # The installed deadline is handed back verbatim: it is the token every
-        # later transition of *this* claim generation is compared against.
+        projected_through_ordinal=row.projected_through_ordinal,
         lease_until=lease_until,
     )
 

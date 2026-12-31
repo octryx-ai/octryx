@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Approval
 from ...models import Session as AgentSession
-from ..approval import decide_pending_approval
 from ..approval.errors import approval_already_resolved
+from ..session_contracts.paused_turns import require_approval_decision_access
+from ..workflow_runs.approvals import decide_pending_approval
 from .approval_resume import DECISION_APPROVED, DECISION_REJECTED, resume_decided_approval
-from .turn_approval_state import require_approval_decision_access
 
 logger = logging.getLogger(__name__)
 

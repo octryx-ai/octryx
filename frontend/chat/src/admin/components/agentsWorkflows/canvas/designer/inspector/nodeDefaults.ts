@@ -12,6 +12,22 @@ export function roleTemplate(): Record<string, unknown> {
     capability_class: "change", source_steps: [], checks: [] }, tool_policy: { allowlist: [] } };
 }
 
+export const ROLE_NAME = /^[a-z][a-z0-9_-]{0,39}$/;
+
+/** A free role name: "role", "role-2", … */
+export function nextRoleName(roles: Record<string, unknown>): string {
+  if (!("role" in roles)) return "role";
+  let n = 2;
+  while (`role-${n}` in roles) n += 1;
+  return `role-${n}`;
+}
+
+/** The roles with ``from`` renamed to ``to``, in the same order; unchanged when ``to`` is taken or not a role name. */
+export function renameRole(roles: Record<string, unknown>, from: string, to: string): Record<string, unknown> {
+  if (from === to || to in roles || !ROLE_NAME.test(to)) return roles;
+  return Object.fromEntries(Object.entries(roles).map(([key, value]) => [key === from ? to : key, value]));
+}
+
 export function defaultConfig(type: NodeKind): Record<string, unknown> {
   switch (type) {
     case "phase":

@@ -10,12 +10,12 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import {
   NO_FILTERS, filterPolicies, policyStatus, readCatalog, readPickerEntities, readPolicyView, readUrlFilters, relativeTime, sentenceText,
-} from "../../src/admin/components/policyEngine/policyCatalogModel.ts";
+} from "../../src/features/policyEngine/policyCatalogModel.ts";
 import { highlightCedar } from "../../src/admin/components/policyEngine/cedarHighlight.ts";
 import { cedarThemeData } from "../../src/admin/components/policyEngine/cedarTheme.ts";
-import { ADMIN_AREA_CONFIGS, resolveAdminAreaForTab, resolveAdminSidebarTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, resolveAdminAreaForTab, resolveAdminSidebarTab } from "../../src/features/navigation/adminPanelAreas.ts";
 import { CATALOG, STATUS, act, byTestId, change, click, load, server, text, tick } from "./policyEngineHarness.mjs";
-import { ADMIN_ENTRIES, locateAdminPage } from "../../src/admin/config/adminEntries.ts";
+import { ADMIN_ENTRIES, locateAdminPage } from "../../src/features/navigation/adminEntries.ts";
 
 const seg = (value, emphasis = null) => ({ text: value, emphasis });
 const ITEM = (id, overrides = {}) => ({
@@ -168,7 +168,7 @@ test("model: read-only Cedar colouring and the editor theme from the design toke
 test("Policies is a view of Rules (N1, two tab levels); the test bench stays with it", () => {
   const rules = ADMIN_ENTRIES.find((entry) => entry.label === "Rules");
   assert.deepEqual(rules.views.map((view) => view.pages.map((page) => page.tab)),
-    [["cedarPolicies"], ["approvalRule"], ["policies"], ["commandSafety"], ["contentSecurity"], ["classificationPolicy"]]);
+    [["cedarPolicies"], ["researchPolicies"], ["approvalRule"], ["policies"], ["commandSafety"], ["contentSecurity"], ["classificationPolicy"]]);
   for (const tab of ["cedarPolicies", "policyTestBench"]) {
     assert.equal(resolveAdminAreaForTab(tab), "admin");
     assert.equal(resolveAdminSidebarTab("admin", tab), "cedarPolicies", "Rules opens on Policies");
@@ -420,7 +420,7 @@ test("page: hand-written Cedar — a draft saved meanwhile by someone else keeps
 });
 
 test("status card: the draft shadow's own latency shows only while a draft is evaluated", async () => {
-  const { readStatus } = load("admin/components/policyEngine/policyEngineStatus.ts");
+  const { readStatus } = load("features/policyEngine/policyEngineStatus.ts");
   const status = readStatus(STATUS({ draft_latency: { samples: 5, p50_ms: 0.3, p95_ms: 0.7 } }));
   assert.equal(status.draftP95Ms, 0.7);
   assert.equal(status.draftSamples, 5);

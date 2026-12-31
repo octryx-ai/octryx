@@ -40,6 +40,7 @@ async def _microsoft_graph_token(context: ToolContext, *, scope: str) -> str:
     data = await _http_form_json(
         "POST",
         f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+        reads=True,
         form_data={
             "client_id": client_id,
             "client_secret": client_secret,

@@ -1,6 +1,8 @@
 // Admin call agents tab: the Workspace's call agents, the side panel form and their server calls.
 import { useEffect, useState } from "react";
 
+import { getLocale, text, useLocale } from "../../i18n/index";
+import { callAgentTestResultText } from "./callAgentText";
 import type { CallAgentConfig, RuntimeModelsResponse } from "./callAgentTypes";
 
 const DEFAULT_THINKING_MESSAGE = "Let me check that for you, one moment please.";
@@ -138,7 +140,7 @@ async function saveCallAgent(data: CallAgentData, form: CallAgentForm) {
 }
 
 async function deleteCallAgent(data: CallAgentData, configId: string) {
-  if (!confirm("Delete this CallAgent?")) return;
+  if (!confirm(text(getLocale(), "Delete this CallAgent?", "Diesen Anruf-Agenten löschen?"))) return;
   try {
     const res = await fetch(`/api/v1/call-agents/config/${configId}`, {
       method: "DELETE",
@@ -156,7 +158,7 @@ async function deleteCallAgent(data: CallAgentData, configId: string) {
 async function testRunCallAgent(data: CallAgentData) {
   if (!data.selectedConfig) return;
   const testMessage = prompt(
-    "Enter test message:",
+    text(getLocale(), "Enter test message:", "Testnachricht eingeben:"),
     "Status von Release XYZ?",
   );
   if (!testMessage) return;
@@ -167,9 +169,7 @@ async function testRunCallAgent(data: CallAgentData) {
       { method: "POST" },
     );
     const result = await res.json();
-    alert(
-      `Response: ${result.final_response}\n\nTools used: ${result.tools_used?.join(", ") || "none"}\n\nError: ${result.error || "none"}`,
-    );
+    alert(callAgentTestResultText(getLocale(), result));
   } catch (e) {
     data.setError(e instanceof Error ? e.message : "Test failed");
   } finally {
@@ -178,6 +178,7 @@ async function testRunCallAgent(data: CallAgentData) {
 }
 
 export function useCallAgentsTab() {
+  const locale = useLocale();
   const data = useCallAgentData();
   const form = useCallAgentFormState();
   useCallAgentLoaders(data);
@@ -206,8 +207,9 @@ export function useCallAgentsTab() {
     handleDelete: (configId: string) => deleteCallAgent(data, configId),
     handleTestRun: () => testRunCallAgent(data),
     panelOpen: Boolean(data.selectedConfig) || form.isEditing,
-    channelLabel: (channelId: string | null) =>
-      channelId ? data.availableChannels.find((channel) => channel.id === channelId)?.name ?? channelId : "All calls",
+    channelLabel: (channelId: string | null) => (channelId
+      ? data.availableChannels.find((channel) => channel.id === channelId)?.name ?? channelId
+      : text(locale, "All calls", "Alle Anrufe")),
   };
 }
 

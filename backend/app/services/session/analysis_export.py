@@ -8,9 +8,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...fence_marks import unfenced_result
 from ...models import Message, ToolCall, TurnTrace, User
 from ...time_utils import utc_isoformat
-from ..content_security.knowledge_fence import unfenced_result
 from .export_bundle import (
     SessionExportBundle,
     load_session_export_bundle,

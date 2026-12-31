@@ -67,8 +67,8 @@ async def device_with_grant(
 
 
 async def gateway_login_token(db: AsyncSession, user: User, *, scopes: list[str] | None = None) -> str:
-    from app.services.agent_gateway.contract import GATEWAY_AUDIENCE
     from app.services.oauth_provider import mint_access_token
+    from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 
     client = await oauth_client(db)
     grant_scopes = scopes or GATEWAY_LOGIN_SCOPES
@@ -148,8 +148,8 @@ class FakeSocket:
 
 
 async def keyed_device(db: AsyncSession, user: User, *, name: str = "Keyed device", folders=None, profiles=None):
-    from app.services.devices.contract import DEVICE_AUDIENCE
     from app.services.oauth_provider import mint_access_token
+    from app.services.oauth_provider.audiences import DEVICE_AUDIENCE
 
     client = await oauth_client(db)
     private, public = new_key_pair()

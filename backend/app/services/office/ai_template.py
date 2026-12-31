@@ -8,12 +8,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from app.services.office_ai_template.assets import _enrich_manifest_assets
-from app.services.office_ai_template.presentation import (
-    _convert_pptx_to_potx,
-    _layout_inventory,
-    _strip_presentation_slides,
-)
+from app.services.office_ai_template.assets import build_asset_catalog
+from app.services.office_ai_template.presentation import LayoutCatalog, write_empty_decks
 
 # Placeholder type of a layout -> the content field a role fills in it.
 _PLACEHOLDER_FIELDS = {
@@ -47,22 +43,10 @@ def _inventory_roles(layout_inventory: list[dict[str, Any]]) -> list[dict[str, A
     return roles
 
 
-def _layout_role_matrix(
-    *,
-    source: Path,
-    working_pptx: Path,
-    ai_potx: Path,
-    roles: list[dict[str, Any]],
-    layout_map: dict[str, dict[str, Any]],
-) -> list[dict[str, Any]]:
+def _layout_role_matrix(roles: list[dict[str, Any]], layouts: LayoutCatalog) -> list[dict[str, Any]]:
     role_matrix: list[dict[str, Any]] = []
-    _strip_presentation_slides(source, working_pptx)
-    _convert_pptx_to_potx(working_pptx, ai_potx)
     for role in roles:
-        layout_name = str(role.get("layout_name") or "").strip()
-        layout_entry = layout_map.get(layout_name)
-        if layout_entry is None:
-            raise ValueError(f"layout not found in template: {layout_name}")
+        layout_entry = layouts.require(str(role.get("layout_name") or "").strip())
         role_matrix.append(
             {
                 **role,
@@ -71,22 +55,6 @@ def _layout_role_matrix(
             }
         )
     return role_matrix
-
-
-def _asset_catalog(
-    manifest: dict[str, Any],
-    *,
-    extracted_root: Path,
-    roles: list[dict[str, Any]],
-    source: Path,
-) -> dict[str, Any]:
-    manifest_assets = manifest.get("assets", [])
-    enriched_assets = _enrich_manifest_assets(extracted_root, manifest_assets, roles, source)
-    return {
-        "theme_colors": manifest.get("theme_colors", {}),
-        "vector_assets": [item for item in enriched_assets if item.get("category") == "vector"],
-        "raster_assets": [item for item in enriched_assets if item.get("category") == "raster"],
-    }
 
 
 def _write_catalogs(
@@ -121,7 +89,6 @@ def _readme_text(
     source: Path,
     working_pptx: Path,
     ai_potx: Path,
-    roles: list[dict[str, Any]],
     role_matrix: list[dict[str, Any]],
 ) -> str:
     return (
@@ -165,33 +132,30 @@ def build_ai_ready_presentation_template(
         raise FileNotFoundError(str(manifest_path))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
-    layout_inventory = _layout_inventory(source)
-    layout_map = {
-        str(item.get("layout_name") or "").strip(): item
-        for item in layout_inventory
-        if str(item.get("layout_name") or "").strip()
-    }
-
-    roles = role_definitions or _inventory_roles(layout_inventory)
+    layouts = LayoutCatalog.read(source)
+    roles = role_definitions or _inventory_roles(layouts.entries)
     unnamed = [str(role.get("role") or "") for role in roles if not str(role.get("layout_name") or "").strip()]
     if unnamed:
         raise ValueError(f"role definitions without a layout_name: {', '.join(unnamed)}")
 
     working_pptx = output_dir / f"{source.stem}-ai.pptx"
     ai_potx = output_dir / f"{source.stem}-ai.potx"
-    decks = {"source": source, "working_pptx": working_pptx, "ai_potx": ai_potx, "roles": roles}
-    role_matrix = _layout_role_matrix(**decks, layout_map=layout_map)
+    write_empty_decks(source, working_pptx=working_pptx, ai_potx=ai_potx)
+    role_matrix = _layout_role_matrix(roles, layouts)
 
-    asset_catalog = _asset_catalog(manifest, extracted_root=extracted_root, roles=roles, source=source)
+    asset_catalog = build_asset_catalog(manifest, extracted_root=extracted_root, roles=roles, source=source)
     role_matrix_path, asset_catalog_path, layout_inventory_path = _write_catalogs(
         output_dir=output_dir,
         extracted_root=extracted_root,
         role_matrix=role_matrix,
         asset_catalog=asset_catalog,
-        layout_inventory=layout_inventory,
+        layout_inventory=layouts.entries,
     )
     readme = output_dir / "README.md"
-    readme.write_text(_readme_text(**decks, role_matrix=role_matrix), encoding="utf-8")
+    readme.write_text(
+        _readme_text(source=source, working_pptx=working_pptx, ai_potx=ai_potx, role_matrix=role_matrix),
+        encoding="utf-8",
+    )
 
     return {
         "working_pptx": str(working_pptx),

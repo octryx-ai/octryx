@@ -9,15 +9,15 @@ from typing import Any
 from fastapi import HTTPException
 
 from ...models import WorkItemClaim
+from ..work_claims.session_claims import DEFAULT_LEASE_SECONDS, KIND_GATEWAY_SESSION
+from ..work_claims.session_claims import RELEASE_SESSION_STOPPED as RELEASE_SESSION_STOPPED
 
-KIND_GATEWAY_SESSION = "gateway_session"
 KIND_MCP_SESSION = "mcp_session"
 # A chat session of the platform (chat-client parity): the chat claims, posts and hands off as its
 # own agent, so a chat never acts as another agent's session or grant. Its lease is never renewed by presence.
 KIND_CHAT_SESSION = "chat_session"
 HOLDER_KINDS = frozenset({KIND_GATEWAY_SESSION, KIND_MCP_SESSION, KIND_CHAT_SESSION})
 
-DEFAULT_LEASE_SECONDS = 900
 MIN_LEASE_SECONDS = 60
 MAX_LEASE_SECONDS = 7200
 MAX_PATHS = 50
@@ -28,7 +28,6 @@ RELEASE_RELEASED = "released"
 RELEASE_EXPIRED = "expired"
 RELEASE_TAKEN_OVER = "taken_over"
 RELEASE_ADMIN = "admin_released"
-RELEASE_SESSION_STOPPED = "session_stopped"
 ADMIN_RELEASE_AUDIT_ACTION = "agent_board.claim.admin_released"
 
 

@@ -1,7 +1,7 @@
-import { readSeat, sumSeat, type SeatFigures } from "../cost/seatEquivalent";
-import { pauseTitle, runStatusLabel } from "../workflowRun/workflowRunStatus";
-import { WORKFLOW_RUNS_PATH } from "../workflowRun/workflowRunRequests";
-import { type RunRow } from "../workflowRun/workflowRunTypes";
+import { readSeat, sumSeat, type SeatFigures } from "../../features/cost/seatEquivalent";
+import { pauseTitle, runStatusLabel } from "../../features/workflowRun/workflowRunStatus";
+import { WORKFLOW_RUNS_PATH } from "../../features/workflowRun/workflowRunRequests";
+import { type RunRow } from "../../features/workflowRun/workflowRunTypes";
 import type { StatusTone } from "../../layout/StatusLabel";
 
 export type WorkRunStep = { title: string | null; kind: string | null; index: number | null; total: number };

@@ -21,8 +21,18 @@ async def _actor(db):
     await ensure_actor_users(db, "user-1")
 
 
+class _Reports(list):
+    async def __call__(self, _db, *, session_id: str, run_status: str, reason: str | None) -> None:
+        self.append((session_id, run_status, reason))
+
+
+@pytest.fixture
+def reports() -> _Reports:
+    return _Reports()
+
+
 @pytest.mark.asyncio
-async def test_finalize_chat_turn_after_agent_stream_marks_completed_and_builds_follow_up(db):
+async def test_finalize_chat_turn_after_agent_stream_marks_completed_and_builds_follow_up(db, reports):
     session_id = str(uuid.uuid4())
     user_message_id = str(uuid.uuid4())
     session = Session(
@@ -50,7 +60,8 @@ async def test_finalize_chat_turn_after_agent_stream_marks_completed_and_builds_
     )
     await db.flush()
 
-    result = await finalize_chat_turn_after_agent_stream(db, session_id=session_id)
+    result = await finalize_chat_turn_after_agent_stream(
+        db, session_id=session_id, on_turn_unfinished=reports)
     await db.flush()
 
     assert result.run_status == RUN_STATUS_COMPLETED
@@ -67,10 +78,11 @@ async def test_finalize_chat_turn_after_agent_stream_marks_completed_and_builds_
     assert session.status == "active"
     assert get_session_run_status(session) == RUN_STATUS_COMPLETED
     assert "current_turn_user_message_id" not in (session.metadata_ or {})
+    assert reports == []
 
 
 @pytest.mark.asyncio
-async def test_finalize_chat_turn_after_agent_stream_marks_validation_failure(db):
+async def test_finalize_chat_turn_after_agent_stream_marks_validation_failure(db, reports):
     session_id = str(uuid.uuid4())
     user_message_id = str(uuid.uuid4())
     turn_started_at = utc_now()
@@ -110,7 +122,8 @@ async def test_finalize_chat_turn_after_agent_stream_marks_validation_failure(db
     db.add(tool_call)
     await db.flush()
 
-    result = await finalize_chat_turn_after_agent_stream(db, session_id=session_id)
+    result = await finalize_chat_turn_after_agent_stream(
+        db, session_id=session_id, on_turn_unfinished=reports)
     await db.flush()
 
     assert result.run_status == RUN_STATUS_FAILED
@@ -119,10 +132,11 @@ async def test_finalize_chat_turn_after_agent_stream_marks_validation_failure(db
     assert get_session_run_status(session) == RUN_STATUS_FAILED
     assert get_session_run_completion_reason(session) == "validation_failed"
     assert (session.metadata_ or {}).get("completion_blocker", {}).get("tool_call_id") == tool_call.id
+    assert reports == [(session_id, RUN_STATUS_FAILED, "validation_failed")]
 
 
 @pytest.mark.asyncio
-async def test_finalize_chat_turn_after_agent_stream_preserves_pending_approval_state(db):
+async def test_finalize_chat_turn_after_agent_stream_preserves_pending_approval_state(db, reports):
     session_id = str(uuid.uuid4())
     session = Session(
         id=session_id,
@@ -134,7 +148,8 @@ async def test_finalize_chat_turn_after_agent_stream_preserves_pending_approval_
     db.add(session)
     await db.flush()
 
-    result = await finalize_chat_turn_after_agent_stream(db, session_id=session_id)
+    result = await finalize_chat_turn_after_agent_stream(
+        db, session_id=session_id, on_turn_unfinished=reports)
     await db.flush()
 
     assert result.session_status == "pending_approval"
@@ -146,10 +161,11 @@ async def test_finalize_chat_turn_after_agent_stream_preserves_pending_approval_
 
 
 @pytest.mark.asyncio
-async def test_finalize_chat_turn_after_agent_stream_is_noop_for_missing_session(db):
+async def test_finalize_chat_turn_after_agent_stream_is_noop_for_missing_session(db, reports):
     session_id = str(uuid.uuid4())
 
-    result = await finalize_chat_turn_after_agent_stream(db, session_id=session_id)
+    result = await finalize_chat_turn_after_agent_stream(
+        db, session_id=session_id, on_turn_unfinished=reports)
 
     assert result.session_status == "missing"
     assert result.run_status == RUN_STATUS_COMPLETED

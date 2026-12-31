@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from app.agent.providers.sampling_capabilities import gateway_temperature, sampling_temperature
+from app.agent.contracts.sampling import gateway_temperature, sampling_temperature
 from app.agent.runtime.runtime_fallback import _runtime_client_kwargs_for_turn
 from app.models import ControlPlaneRuntimeTarget, LLMModel
 from app.services.content_security.model_call_scope import session_call

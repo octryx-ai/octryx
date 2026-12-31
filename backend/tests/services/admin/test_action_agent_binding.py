@@ -11,8 +11,8 @@ from sqlalchemy import func, select
 
 from app.models import AgentDefinition, Task, User
 from app.models.project.task import TaskStep
-from app.services.admin.task import _admin_task_management as admin_tasks
-from app.services.admin.task import _admin_task_steps as admin_steps
+from app.services.admin.task import task_authoring as admin_tasks
+from app.services.admin.task import task_structure as admin_steps
 from app.services.auth.tokens import hash_password
 from tests.action_agent_binding_support import BOUND, _task
 from tests.scheduler.test_action_runtime_admission import _admin, _agent, _project, _run

@@ -8,7 +8,7 @@ import pytest
 from app.services.content_detection.custom_definitions import CustomDetectorDefinition, DetectorDefinitions
 from app.services.content_detection.custom_validation import check_detector_set
 from app.services.content_routing.tool_results import check_tool_result
-from app.services.policy_engine.runtime import set_policy_runtime
+from app.services.policy_evaluation.runtime import set_policy_runtime
 from tests.model_gateway.conftest import ALIAS, gateway_config
 from tests.policy_engine_support import use_custom_policies
 
@@ -41,7 +41,7 @@ async def _tool_result(text: str):
 async def _chat(text: str):
     from app.db import core as db_core
     from app.services.content_routing.chat import apply_chat_content
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
     from app.services.prompt_catalog import prompt_set_scope, resolve_prompt_set
     from tests.model_gateway.conftest import verified_admission
 
@@ -136,7 +136,7 @@ async def test_a_finding_on_retained_last4_input_blocks_a_tool_result(client, db
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("definitions", "mask", "text"), RETAINED_CASES)
 async def test_a_finding_on_retained_last4_input_blocks_governed_chat(client, definitions, mask, text):
-    from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
+    from app.services.gateway_contract.errors import LiteLLMGatewayError
 
     _install_retained(definitions, mask, "call_model")
     with pytest.raises(LiteLLMGatewayError) as refused:

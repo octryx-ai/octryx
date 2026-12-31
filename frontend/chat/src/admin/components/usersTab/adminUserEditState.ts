@@ -1,8 +1,11 @@
-// Form state and save handlers of the admin user edit panel.
+// Form state and save handlers of the admin user edit panel: each section saves on its own and shows its own outcome.
 import { type FormEvent, useState } from "react";
 
-import type { AdminUserEditPanelProps } from "./AdminUserEditPanel";
+import type { AdminUserEditPanelProps } from "./adminUserEditTypes";
 import type { AdminUserRow } from "./identityTypes";
+import type { SectionNoteValue } from "./userEditPanelParts";
+
+type SectionKey = "profile" | "roles" | "groups" | "password";
 
 export function useAdminUserEditState(user: AdminUserRow | null) {
   const [username, setUsername] = useState(user?.username ?? "");
@@ -17,76 +20,64 @@ export function useAdminUserEditState(user: AdminUserRow | null) {
     user?.groups.map((g) => g.id) ?? [],
   );
   const [newPassword, setNewPassword] = useState("");
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [roleSaving, setRoleSaving] = useState(false);
-  const [groupsSaving, setGroupsSaving] = useState(false);
-  const [pwSaving, setPwSaving] = useState(false);
-  const [profileOk, setProfileOk] = useState(false);
-  const [pwOk, setPwOk] = useState(false);
+  const [saving, setSaving] = useState<Partial<Record<SectionKey, boolean>>>({});
+  const [notes, setNotes] = useState<Partial<Record<SectionKey, SectionNoteValue>>>({});
   return {
     username, setUsername, email, setEmail, displayName, setDisplayName, accountType, setAccountType,
     selectedRoles, setSelectedRoles, selectedGroupIds, setSelectedGroupIds, newPassword, setNewPassword,
-    profileSaving, setProfileSaving, roleSaving, setRoleSaving, groupsSaving, setGroupsSaving,
-    pwSaving, setPwSaving, profileOk, setProfileOk, pwOk, setPwOk,
+    saving, setSaving, notes, setNotes,
   };
 }
 
 export type AdminUserEditState = ReturnType<typeof useAdminUserEditState>;
 type SaveCallbacks = Pick<AdminUserEditPanelProps, "onSaveProfile" | "onSaveRole" | "onSaveGroups" | "onResetPassword">;
 
-function createProfileAndPasswordHandlers(user: AdminUserRow, s: AdminUserEditState, props: SaveCallbacks) {
+const OK_NOTE_MS = 2500;
+
+/** Runs one section's request; a rejection, or an answer of `false`, stays in the section as its error. */
+async function runSection(s: AdminUserEditState, key: SectionKey, request: () => unknown, done: string, refused: string) {
+  const note = (value: SectionNoteValue) => s.setNotes((current) => ({ ...current, [key]: value }));
+  s.setSaving((current) => ({ ...current, [key]: true }));
+  note(null);
+  try {
+    if (await request() === false) {
+      note({ tone: "error", text: refused });
+      return false;
+    }
+    note({ tone: "ok", text: done });
+    setTimeout(() => s.setNotes((current) => (current[key]?.tone === "ok" ? { ...current, [key]: null } : current)), OK_NOTE_MS);
+    return true;
+  } catch (error) {
+    note({ tone: "error", text: error instanceof Error && error.message ? error.message : refused });
+    return false;
+  } finally {
+    s.setSaving((current) => ({ ...current, [key]: false }));
+  }
+}
+
+export function createAdminUserEditHandlers(user: AdminUserRow, s: AdminUserEditState, props: SaveCallbacks) {
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
-    s.setProfileSaving(true);
-    s.setProfileOk(false);
-    try {
-      await props.onSaveProfile(user.id, {
-        username: s.username,
-        email: s.email,
-        display_name: s.displayName,
-        account_type: s.accountType,
-      });
-      s.setProfileOk(true);
-      setTimeout(() => s.setProfileOk(false), 2500);
-    } finally {
-      s.setProfileSaving(false);
-    }
+    await runSection(s, "profile", () => props.onSaveProfile(user.id, {
+      username: s.username,
+      email: s.email,
+      display_name: s.displayName,
+      account_type: s.accountType,
+    }), "Saved", "The profile was not saved.");
   };
 
   const handleResetPassword = async (e: FormEvent) => {
     e.preventDefault();
     if (!s.newPassword) return;
-    s.setPwSaving(true);
-    s.setPwOk(false);
-    try {
-      await props.onResetPassword(user.id, s.newPassword);
-      s.setNewPassword("");
-      s.setPwOk(true);
-      setTimeout(() => s.setPwOk(false), 2500);
-    } finally {
-      s.setPwSaving(false);
-    }
-  };
-  return { handleSaveProfile, handleResetPassword };
-}
-
-export function createAdminUserEditHandlers(user: AdminUserRow, s: AdminUserEditState, props: SaveCallbacks) {
-  const handleSaveRole = async () => {
-    s.setRoleSaving(true);
-    try {
-      await props.onSaveRole(user.id, s.selectedRoles);
-    } finally {
-      s.setRoleSaving(false);
-    }
+    const reset = await runSection(s, "password", () => props.onResetPassword(user.id, s.newPassword), "Password reset", "The password was not reset.");
+    if (reset) s.setNewPassword("");
   };
 
-  const handleSaveGroups = async () => {
-    s.setGroupsSaving(true);
-    try {
-      await props.onSaveGroups(user, s.selectedGroupIds);
-    } finally {
-      s.setGroupsSaving(false);
-    }
-  };
-  return { ...createProfileAndPasswordHandlers(user, s, props), handleSaveRole, handleSaveGroups };
+  const handleSaveRole = () =>
+    runSection(s, "roles", () => props.onSaveRole(user.id, s.selectedRoles), "Saved", "The roles were not saved.");
+
+  const handleSaveGroups = () =>
+    runSection(s, "groups", () => props.onSaveGroups(user, s.selectedGroupIds), "Saved", "The groups were not saved.");
+
+  return { handleSaveProfile, handleResetPassword, handleSaveRole, handleSaveGroups };
 }

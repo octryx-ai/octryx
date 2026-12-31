@@ -1,5 +1,5 @@
 // Workspace voice settings section: load, toggle and save TTS and STT usage for one Workspace.
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
 import { ProjectVoiceToggleCard } from "./ProjectVoiceToggleCard";
 import { ProjectVoiceTtsFields } from "./ProjectVoiceTtsFields";

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...content_security.untrusted_fence import untrusted_section
+from ...content_fencing.untrusted import untrusted_section
+from ...workflow_run_contracts.invocation_input import INVOCATION_INPUT_KEY
 
-INVOCATION_INPUT_KEY = "invocation_input"
 TRIGGER_INVOCATION = "invocation"
 
 
@@ -26,4 +26,4 @@ def invocation_prompt(prompt: str, task_run: Any) -> str:
             f"{untrusted_section('invocation input', value, source='the calling application')}")
 
 
-__all__ = ["INVOCATION_INPUT_KEY", "TRIGGER_INVOCATION", "invocation_input_of", "invocation_prompt"]
+__all__ = ["TRIGGER_INVOCATION", "invocation_input_of", "invocation_prompt"]

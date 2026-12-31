@@ -9,7 +9,7 @@ from app.models import User
 from app.services.api_key.key_scopes import key_grants
 from app.services.api_key.route_scopes import ANY_KEY, PREFIX_SCOPES, _segments, required_scope
 from app.services.auth.service import get_current_user
-from app.web._helpers.route_principal import depends_on
+from app.web.route_gates.route_principal import depends_on
 from tests.services.auth.api_key_support import filled, key_headers, key_routes, request_unlimited, websocket_routes
 
 
@@ -90,3 +90,12 @@ def test_a_read_only_rule_never_admits_a_write_method():
     assert required_scope("POST", "/api/v1/reports/export") == "write"
     assert required_scope("POST", "/api/v1/feature-flags/{key}") == "no_key"
     assert required_scope("GET", "/api/v1/feature-flags/{key}") == ANY_KEY
+
+
+def test_only_the_exact_change_impact_query_is_a_read_post():
+    from app.services.api_key.route_scopes import required_scope
+
+    path = "/api/v1/workspaces/{workspace_id}/repositories/code-graph/change-impact"
+    assert required_scope("POST", path) == "source_control:read"
+    assert required_scope("DELETE", path) == "source_control:write"
+    assert required_scope("POST", path + "/other") == "source_control:write"

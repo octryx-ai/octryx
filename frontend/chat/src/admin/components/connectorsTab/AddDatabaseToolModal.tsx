@@ -1,3 +1,4 @@
+import { text as t, useLocale, type Locale } from "../../../i18n/index";
 import { SidePanel } from "../../../layout/SidePanel";
 
 type AddDatabaseToolModalProps = {
@@ -26,20 +27,25 @@ type DatabaseConnectorOption = {
 type TextField = Exclude<keyof DatabaseToolForm, "connector_id">;
 
 // The text fields after the connector choice, in order: `rows` makes a monospace text area, `full` spans the grid.
-const TOOL_FIELDS: Array<{ field: TextField; label: string; placeholder?: string; full?: boolean; rows?: number }> = [
-  { field: "tool_name", label: "Tool name", placeholder: "database_tool_customer_orders" },
-  { field: "display_name", label: "Display name", placeholder: "Customer orders" },
-  { field: "allowed_roles", label: "Allowed roles", placeholder: "admin, analyst" },
-  { field: "max_rows", label: "Max rows", placeholder: "100" },
-  { field: "timeout_seconds", label: "Timeout seconds", placeholder: "30" },
-  { field: "description", label: "Description", placeholder: "Returns approved customer order rows", full: true },
+type ToolField = { field: TextField; label: string; placeholder?: string; full?: boolean; rows?: number };
+
+const toolFields = (locale: Locale): ToolField[] => [
+  { field: "tool_name", label: t(locale, "Tool name", "Werkzeugname"), placeholder: "database_tool_customer_orders" },
+  { field: "display_name", label: t(locale, "Display name", "Anzeigename"), placeholder: t(locale, "Customer orders", "Kundenbestellungen") },
+  { field: "allowed_roles", label: t(locale, "Allowed roles", "Erlaubte Rollen"), placeholder: "admin, analyst" },
+  { field: "max_rows", label: t(locale, "Max rows", "Maximale Zeilenzahl"), placeholder: "100" },
+  { field: "timeout_seconds", label: t(locale, "Timeout seconds", "Zeitlimit in Sekunden"), placeholder: "30" },
   {
-    field: "sql_template", label: "SQL template", full: true, rows: 5,
+    field: "description", label: t(locale, "Description", "Beschreibung"), full: true,
+    placeholder: t(locale, "Returns approved customer order rows", "Liefert freigegebene Zeilen zu Kundenbestellungen"),
+  },
+  {
+    field: "sql_template", label: t(locale, "SQL template", "SQL-Vorlage"), full: true, rows: 5,
     placeholder: "select id, tenant_id, status from orders where status = :status",
   },
-  { field: "parameters_schema", label: "Parameter schema JSON", full: true, rows: 6 },
+  { field: "parameters_schema", label: t(locale, "Parameter schema JSON", "Parameterschema (JSON)"), full: true, rows: 6 },
   {
-    field: "row_level_security_rules", label: "RLS rules (one per line)", full: true, rows: 3,
+    field: "row_level_security_rules", label: t(locale, "RLS rules (one per line)", "RLS-Regeln (eine pro Zeile)"), full: true, rows: 3,
     placeholder: "tenant_id = $user.id\nteam_name in $groups\ntenantid = $group.rls.tenantid",
   },
 ];
@@ -49,7 +55,7 @@ type FormProps = {
   setForm: (update: (prev: DatabaseToolForm) => DatabaseToolForm) => void;
 };
 
-function ToolTextField({ form, setForm, field, label, placeholder, full, rows }: FormProps & (typeof TOOL_FIELDS)[number]) {
+function ToolTextField({ form, setForm, field, label, placeholder, full, rows }: FormProps & ToolField) {
   const onChange = (e: { target: { value: string } }) =>
     setForm((prev: DatabaseToolForm) => ({ ...prev, [field]: e.target.value }));
   return (
@@ -71,10 +77,11 @@ function ToolTextField({ form, setForm, field, label, placeholder, full, rows }:
 }
 
 function DatabaseToolFields({ form, setForm, connectors }: FormProps & { connectors: DatabaseConnectorOption[] }) {
+  const locale = useLocale();
   return (
     <div className="admin-form-grid">
       <label className="admin-form-field">
-        <span className="admin-form-field__label">Connector</span>
+        <span className="admin-form-field__label">{locale === "de" ? "Verbindung" : "Connector"}</span>
         <select
           className="admin-panel__form-input"
           value={form.connector_id}
@@ -85,7 +92,7 @@ function DatabaseToolFields({ form, setForm, connectors }: FormProps & { connect
             }))
           }
         >
-          <option value="">Select connector</option>
+          <option value="">{t(locale, "Select connector", "Connector auswählen")}</option>
           {connectors.map(
             (connector: DatabaseConnectorOption) => (
               <option key={connector.id} value={connector.id}>
@@ -95,7 +102,7 @@ function DatabaseToolFields({ form, setForm, connectors }: FormProps & { connect
           )}
         </select>
       </label>
-      {TOOL_FIELDS.map((entry) => (
+      {toolFields(locale).map((entry) => (
         <ToolTextField key={entry.field} form={form} setForm={setForm} {...entry} />
       ))}
     </div>
@@ -113,6 +120,8 @@ export function AddDatabaseToolModal({ ctx }: AddDatabaseToolModalProps) {
     setShowAddDatabaseTool,
     showAddDatabaseTool,
   } = ctx as Record<string, any>;
+  const locale = useLocale();
+  const addLabel = t(locale, "Add query tool", "Abfragewerkzeug hinzufügen");
 
   return (
     <>
@@ -120,7 +129,7 @@ export function AddDatabaseToolModal({ ctx }: AddDatabaseToolModalProps) {
       {showAddDatabaseTool && (
         <div className="automation-panel-layer">
         <SidePanel
-          title="Add query tool"
+          title={addLabel}
           onClose={() => setShowAddDatabaseTool(false)}
           testId="database-tool-add-panel"
           footer={(
@@ -130,7 +139,7 @@ export function AddDatabaseToolModal({ ctx }: AddDatabaseToolModalProps) {
                 className="admin-panel__action-btn"
                 onClick={() => setShowAddDatabaseTool(false)}
               >
-                Cancel
+                {t(locale, "Cancel", "Abbrechen")}
               </button>
               <button
                 type="button"
@@ -138,7 +147,7 @@ export function AddDatabaseToolModal({ ctx }: AddDatabaseToolModalProps) {
                 disabled={databaseToolSaving || !databaseToolForm.connector_id}
                 onClick={() => void handleCreateDatabaseTool()}
               >
-                {databaseToolSaving ? "Creating…" : "Add query tool"}
+                {databaseToolSaving ? t(locale, "Creating…", "Wird erstellt…") : addLabel}
               </button>
             </>
           )}

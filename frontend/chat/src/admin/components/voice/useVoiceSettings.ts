@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { getLocale, text as t, type Locale } from "../../../i18n/index";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { readStt, readTts, sttSaveBody, ttsSaveBodies } from "./voiceContract";
 import type { SttState, TtsState } from "./voiceContract";
 
@@ -27,7 +28,8 @@ export function useVoiceSettings() {
         setStt(readStt(sttConfig));
         setTypedKeys({});
       })
-      .catch(() => setMessage({ error: true, text: "Voice settings could not be loaded (platform admin role required)." }));
+      .catch(() => setMessage({ error: true, text: t(getLocale(), "Voice settings could not be loaded (platform admin role required).",
+        "Die Spracheinstellungen konnten nicht geladen werden (Rolle Plattform-Administrator erforderlich).") }));
   };
   useEffect(load, []);
 
@@ -37,7 +39,7 @@ export function useVoiceSettings() {
 type VoiceSettings = ReturnType<typeof useVoiceSettings>;
 
 // Keys first (only typed ones), then the TTS provider and config, then speech to text; reloads after success.
-export async function saveVoiceSettings({ tts, stt, typedKeys, setSaving, setMessage, load }: VoiceSettings) {
+export async function saveVoiceSettings({ tts, stt, typedKeys, setSaving, setMessage, load }: VoiceSettings, locale: Locale = "en") {
   if (!tts || !stt) return;
   setSaving(true);
   setMessage(null);
@@ -49,17 +51,18 @@ export async function saveVoiceSettings({ tts, stt, typedKeys, setSaving, setMes
     await readJson(TTS_PROVIDER, { method: "POST", body: JSON.stringify(bodies.provider) });
     await readJson(TTS_CONFIG, { method: "PUT", body: JSON.stringify(bodies.config) });
     await readJson(STT_CONFIG, { method: "PUT", body: JSON.stringify(sttSaveBody(stt)) });
-    setMessage({ error: false, text: "Saved: voice & speech only." });
+    setMessage({ error: false, text: t(locale, "Saved: voice & speech only.", "Gespeichert: nur Stimme und Sprache.") });
     load();
   } catch (failure) {
-    setMessage({ error: true, text: `Not saved: ${failure instanceof Error ? failure.message : "the change was refused"}.` });
+    const reason = failure instanceof Error ? failure.message : t(locale, "the change was refused", "Die Änderung wurde abgelehnt");
+    setMessage({ error: true, text: t(locale, `Not saved: ${reason}.`, `Nicht gespeichert: ${reason}.`) });
   } finally {
     setSaving(false);
   }
 }
 
 // Plays a test sentence with the saved provider.
-export async function playVoiceTest(setMessage: VoiceSettings["setMessage"]) {
+export async function playVoiceTest(setMessage: VoiceSettings["setMessage"], locale: Locale = "en") {
   setMessage(null);
   try {
     const response = await fetch(SYNTHESIZE, {
@@ -69,6 +72,7 @@ export async function playVoiceTest(setMessage: VoiceSettings["setMessage"]) {
     if (!response.ok) throw new Error(String(response.status));
     await new Audio(URL.createObjectURL(await response.blob())).play();
   } catch {
-    setMessage({ error: true, text: "The test sentence could not be played. Save a ready provider first." });
+    setMessage({ error: true, text: t(locale, "The test sentence could not be played. Save a ready provider first.",
+      "Der Testsatz konnte nicht abgespielt werden. Speichern Sie zuerst einen einsatzbereiten Anbieter.") });
   }
 }

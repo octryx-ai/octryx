@@ -14,13 +14,9 @@ from app.services.knowledge.retrieval.contracts import (
     RetrievalMode,
     RetrievalRequest,
 )
-from app.services.knowledge.retrieval.errors import (
-    InvalidRetrievalRequestError,
-    InvalidWorkspaceError,
-    KnowledgeStoreContractError,
-    WorkspaceRequiredError,
-)
+from app.services.knowledge.retrieval.errors import InvalidRetrievalRequestError, KnowledgeStoreContractError
 from app.services.knowledge.retrieval.facade import retrieve_bundle
+from app.services.knowledge_contracts.errors import InvalidWorkspaceError, WorkspaceRequiredError
 from tests.services.knowledge.retrieval.knowledge_retrieval_facade_support import (
     OTHER_WS,
     WS,

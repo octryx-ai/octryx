@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
+import { text as t, useLocale } from "../../i18n/index";
 import { AdminEngineeringKnowledgeExportPreviewPanel } from "./AdminEngineeringKnowledgeExportPreviewPanel";
 import {
   AdminEngineeringKnowledgeFederationFeedTable,
@@ -53,34 +54,35 @@ const reviewBody = (action: string) => JSON.stringify({
 });
 
 function ReviewActions({ item, onReview }: { item: FederationPackage; onReview: (packageId: string, action: string) => void }) {
+  const locale = useLocale();
   if (item.direction !== "imported" || item.review_status !== "pending_review") {
     return <span className="admin-panel__hint">-</span>;
   }
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
       <button type="button" className="admin-panel__action-btn" onClick={() => onReview(item.id, "accept")}>
-        Accept
+        {t(locale, "Accept", "Annehmen")}
       </button>
       <button
         type="button"
         className="admin-panel__action-btn"
         onClick={() => onReview(item.id, "accept_lower_trust")}
       >
-        Lower trust
+        {t(locale, "Lower trust", "Mit tieferem Vertrauen annehmen")}
       </button>
       <button
         type="button"
         className="admin-panel__action-btn"
         onClick={() => onReview(item.id, "quarantine")}
       >
-        Quarantine
+        {t(locale, "Quarantine", "In Quarantäne")}
       </button>
       <button
         type="button"
         className="admin-panel__action-btn admin-panel__action-btn--danger"
         onClick={() => onReview(item.id, "reject")}
       >
-        Reject
+        {t(locale, "Reject", "Ablehnen")}
       </button>
     </div>
   );
@@ -129,6 +131,7 @@ function useFederation() {
 }
 
 export function AdminEngineeringKnowledgeFederationPanel() {
+  const locale = useLocale();
   const { payload, draft, setDraft, loading, saving, setSaving, error, setError, load, canCreateFeed, createFeed } = useFederation();
 
   const reviewImportPackage = useCallback(
@@ -168,11 +171,11 @@ export function AdminEngineeringKnowledgeFederationPanel() {
     <div className="admin-panel__section">
       <div className="admin-panel__section-header">
         <div>
-          <div className="admin-panel__eyebrow">Engineering Knowledge Federation</div>
-          <h3>Publish and subscribe</h3>
+          <div className="admin-panel__eyebrow">{t(locale, "Engineering Knowledge Federation", "Föderation des technischen Wissens")}</div>
+          <h3>{t(locale, "Publish and subscribe", "Veröffentlichen und abonnieren")}</h3>
         </div>
         <button type="button" className="admin-panel__action-btn" onClick={() => void load()} disabled={loading}>
-          Reload
+          {t(locale, "Reload", "Neu laden")}
         </button>
       </div>
       {error ? <div className="admin-panel__error">{error}</div> : null}
@@ -180,7 +183,7 @@ export function AdminEngineeringKnowledgeFederationPanel() {
         <FederationOverview payload={payload} draft={draft} setDraft={setDraft} canCreateFeed={canCreateFeed} saving={saving}
           createFeed={createFeed} setError={setError} disableFeed={disableFeed} renderReviewActions={renderReviewActions} />
       ) : loading ? (
-        <div className="admin-panel__empty-state">Loading federation state...</div>
+        <div className="admin-panel__empty-state">{t(locale, "Loading federation state...", "Föderation wird geladen…")}</div>
       ) : null}
     </div>
   );
@@ -195,6 +198,7 @@ type OverviewProps = {
 function FederationOverview({
   payload, draft, setDraft, canCreateFeed, saving, createFeed, setError, disableFeed, renderReviewActions,
 }: OverviewProps) {
+  const locale = useLocale();
   return (
     <>
       <div
@@ -205,9 +209,9 @@ function FederationOverview({
         }}
       >
         <StatTile label="Feeds" value={payload.summary.feed_count} />
-        <StatTile label="Packages" value={payload.summary.package_count} />
-        <StatTile label="Pending review" value={payload.summary.pending_review_count} />
-        <StatTile label="Failed syncs" value={payload.summary.failed_sync_count} />
+        <StatTile label={t(locale, "Packages", "Pakete")} value={payload.summary.package_count} />
+        <StatTile label={t(locale, "Pending review", "Prüfung ausstehend")} value={payload.summary.pending_review_count} />
+        <StatTile label={t(locale, "Failed syncs", "Fehlgeschlagene Abgleiche")} value={payload.summary.failed_sync_count} />
       </div>
 
       <AdminEngineeringKnowledgeFederationFeedForm draft={draft} setDraft={setDraft} canCreateFeed={canCreateFeed}
@@ -223,10 +227,10 @@ function FederationOverview({
         onDisableFeed={(feedId) => void disableFeed(feedId)}
       />
 
-      <h4 style={{ marginTop: "0.9rem" }}>Packages</h4>
+      <h4 style={{ marginTop: "0.9rem" }}>{t(locale, "Packages", "Pakete")}</h4>
       <AdminEngineeringKnowledgeFederationPackagesTable packages={payload.packages} renderReviewActions={renderReviewActions} />
 
-      <h4 style={{ marginTop: "0.9rem" }}>Sync runs</h4>
+      <h4 style={{ marginTop: "0.9rem" }}>{t(locale, "Sync runs", "Abgleiche")}</h4>
       <AdminEngineeringKnowledgeFederationSyncRunsTable syncRuns={payload.sync_runs} />
     </>
   );

@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
-from ..platform_agents.catalog import RUNTIME_CODING
+from ..platform_agent_contracts.identity import RUNTIME_CODING
 from .binding import held_resolution
 from .graph import PhasedNode
 from .phase_agents import agent_refusal, phase_agent_key, phase_class, platform_agent

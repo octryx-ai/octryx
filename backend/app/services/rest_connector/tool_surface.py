@@ -7,12 +7,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.rest_tool_classes import remember_rest_tool
+
 from ...models import RestApiDefinition, RestApiOperation
-from ...tools.definitions.rest_tool_classes import remember_rest_tool
 from . import odata
 from .authorization import caller_roles, matching_grants, scope_choices
 from .common import tool_name_for, write_capability
 from .schema import build_parameters_schema
+from .sdk import allowed as sdk_allowed
 
 
 def tool_description(definition: Any, operation: Any) -> str:
@@ -31,7 +33,7 @@ async def refresh_rest_tool(db: AsyncSession, tool_name: str) -> None:
     remember_rest_tool(tool_name, write_capability(found[1]) if found is not None else None)
 
 
-async def list_rest_tool_definitions(db: AsyncSession, context: Any) -> list[dict[str, Any]]:
+async def list_rest_tool_definitions(db: AsyncSession, context: Any, *, mcp: bool = False) -> list[dict[str, Any]]:
     from ..mcp_workspace_context import workspace_id_for_context
 
     rows = (await db.execute(
@@ -46,6 +48,8 @@ async def list_rest_tool_definitions(db: AsyncSession, context: Any) -> list[dic
     roles = await caller_roles(db, context, workspace_id)
     definitions: list[dict[str, Any]] = []
     for definition, operation in rows:
+        if not sdk_allowed(definition, operation, mcp=mcp):
+            continue
         name = tool_name_for(definition.key, operation.llm_name or operation.op_key)
         remember_rest_tool(name, write_capability(operation))
         grants = matching_grants(operation, roles, workspace_id)

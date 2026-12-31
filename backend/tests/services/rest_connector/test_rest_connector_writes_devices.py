@@ -7,7 +7,7 @@ import json
 import pytest
 
 from app.models import Project
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.mcp_governed_knowledge import McpCaller
 from app.services.mcp_rest_tools import run_rest_mcp_tool
 from app.services.rest_connector.definitions import update_operation

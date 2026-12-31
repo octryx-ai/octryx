@@ -36,7 +36,27 @@ export const LINE_LISTS: Array<{ field: keyof ProfileForm; label: string; path: 
     hint: "file-name globs, e.g. *_config.properties" },
 ];
 
-const FILES_PATH = ["layers", "configuration", "files"];
+export type FindingKind = "undocumented" | "unknownSection" | "deviation" | "placeholder" | "inconsistency" | "unused";
+
+// The profile field that decides how each kind of finding is read, and what to check there.
+export const FINDING_PLACES: Record<FindingKind, { field: keyof ProfileForm; label: string; hint: string }> = {
+  undocumented: { field: "parameterHeaders", label: "Parameter name headers",
+    hint: "If the manual documents it under another table header, add that header here." },
+  unknownSection: { field: "files", label: "Configuration files",
+    hint: "Check the format of this file and whether it is judged against the manual." },
+  deviation: { field: "defaultHeaders", label: "Default value headers",
+    hint: "Check that these headers name the column with the documented default." },
+  placeholder: { field: "placeholderSources", label: "Placeholder source files",
+    hint: "Check that the file defining the placeholder is listed here." },
+  inconsistency: { field: "variantPatterns", label: "Variant file patterns",
+    hint: "If these files are variants of one another, describe them with a pattern here." },
+  unused: { field: "files", label: "Configuration files", hint: "Check that every file that can set it is listed here." },
+};
+
+// A finding opened in the profile; returnId is the element that leads back to it.
+export type ProfileTarget = { kind: FindingKind; subject: string; returnId: string };
+
+const FILES_PATH =["layers", "configuration", "files"];
 const COMMENTS_PATH = ["configuration", "comment_prefixes"];
 const TICKETS_PATH = ["operations", "ticket_patterns"];
 

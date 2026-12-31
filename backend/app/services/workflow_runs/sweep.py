@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -28,6 +29,7 @@ from .states import (
     WAITING_REPLY,
     WAITING_WATCH,
 )
+from .worker import WorkflowWorker
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +60,9 @@ async def sweep_waiting_runs(db: AsyncSession, *, now: datetime | None = None) -
     from .deferred_action import sweep_deferred_actions
 
     await sweep_deferred_actions(db, now=now)
+    from .server_recovery import recover_pending_turns
+
+    await recover_pending_turns(db)
     runs = (await db.execute(select(WorkflowRun).where(
         WorkflowRun.status == STATUS_WAITING, WorkflowRun.waiting_kind.in_(tuple(DEFAULT_TIMEOUT_HOURS))
     ))).scalars().all()
@@ -148,24 +153,11 @@ async def _due(db: AsyncSession, run: WorkflowRun | None, now: datetime) -> str 
     return None
 
 
-class WorkflowRunSweepWorker:
-    def __init__(self, session_factory, *, interval_seconds: int = SWEEP_INTERVAL_SECONDS) -> None:
-        self._session_factory = session_factory
-        self._interval_seconds = interval_seconds
-        self._task: asyncio.Task | None = None
-
-    async def start(self) -> None:
-        if self._task is None:
-            self._task = asyncio.create_task(self._run_loop())
-
-    async def stop(self) -> None:
-        if self._task is not None:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
-            self._task = None
+class WorkflowRunSweepWorker(WorkflowWorker):
+    def __init__(self, session_factory, *, purge_transcripts: Callable[[AsyncSession], Awaitable[int]],
+                 interval_seconds: int = SWEEP_INTERVAL_SECONDS) -> None:
+        super().__init__(session_factory, interval_seconds=interval_seconds)
+        self._purge_transcripts = purge_transcripts
 
     async def _run_loop(self) -> None:
         while True:
@@ -187,13 +179,19 @@ class WorkflowRunSweepWorker:
             except Exception:
                 logger.exception("Device file purge failed")
             try:
-                from ..session_transcripts.retention import purge_expired as purge_transcripts  # noqa: PLC0415
-
                 async with self._session_factory() as db:
-                    await purge_transcripts(db)
+                    await self._purge_transcripts(db)
             except Exception:
                 logger.exception("Session transcript purge failed")
             await asyncio.sleep(self._interval_seconds)
+            # Never right after a start: the devices this process cut off reconnect first.
+            try:
+                from ..devices.job_sweep import sweep_silent_devices  # noqa: PLC0415
+
+                async with self._session_factory() as db:
+                    await sweep_silent_devices(db)
+            except Exception:  # noqa: BLE001 - a failed device sweep never ends the loop; the next round retries
+                logger.exception("Silent device sweep failed")
 
 
 __all__ = ["WorkflowRunSweepWorker", "sweep_waiting_runs"]

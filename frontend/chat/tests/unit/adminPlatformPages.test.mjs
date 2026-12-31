@@ -10,19 +10,21 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 
-import { ADMIN_AREA_CONFIGS, resolveAdminAreaTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, resolveAdminAreaTab } from "../../src/features/navigation/adminPanelAreas.ts";
 import { ADMIN_PAGE_PURPOSE } from "../../src/admin/config/pagePurpose.ts";
 import {
   clientDetails,
+  debugLabel,
   forwardedTrustLabel,
+  secureCookiesLabel,
   attentionText,
   readClientVersion,
   readPlatformVersion,
   securityLabel,
   serverStateLabel,
 } from "../../src/admin/components/platform/platformVersionModel.ts";
-import { adminDeviceState, readAdminDevices } from "../../src/chat/devices/adminDevicesModel.ts";
-import { ADMIN_ENTRIES } from "../../src/admin/config/adminEntries.ts";
+import { adminDeviceState, readAdminDevices } from "../../src/features/devices/adminDevicesModel.ts";
+import { ADMIN_ENTRIES } from "../../src/features/navigation/adminEntries.ts";
 
 const require = createRequire(import.meta.url), ts = require("typescript");
 const { act } = TestRenderer;
@@ -100,6 +102,15 @@ test("the version model reads health and client, names what needs attention, col
   assert.equal(readClientVersion({ state: "denied" }), null);
 });
 
+test("debug on and unforced cookies are marked as risks, stronger on a production-like installation", () => {
+  assert.deepEqual(debugLabel({ debug: true, productionLike: false }, "de"), { label: "Ein", tone: "attention" });
+  assert.equal(debugLabel({ debug: true, productionLike: true }).tone, "problem");
+  assert.deepEqual(debugLabel({ debug: false, productionLike: true }), { label: "Off", tone: "neutral" });
+  assert.deepEqual(secureCookiesLabel({ secureCookies: false, productionLike: false }, "de"), { label: "Nicht erzwungen", tone: "attention" });
+  assert.equal(secureCookiesLabel({ secureCookies: false, productionLike: true }).tone, "problem");
+  assert.deepEqual(secureCookiesLabel({ secureCookies: true, productionLike: true }), { label: "Forced", tone: "neutral" });
+});
+
 test("rendered Version: parts table, the attention line links Operations › Health, security facts", async () => {
   const opened = [];
   const load = makeLoader({
@@ -115,6 +126,10 @@ test("rendered Version: parts table, the attention line links Operations › Hea
   // The requirement and checksum in words, in a column with a header.
   assert.match(text(table), /octryx-claude client0\.9\.3AvailablePython 3\.11 or newer · checksum abcdef012345/);
   assert.ok(table.findAll((node) => node.type === "th").some((node) => text(node) === "Details"));
+  const compact = view.root.findByProps({ className: "platform-version__compact" });
+  assert.deepEqual(compact.findAllByType("dt").map(text), ["Octryx server", "octryx-claude client"]);
+  assert.match(text(compact), /2\.4\.0.*Needs attention/);
+  assert.match(text(compact), /0\.9\.3.*Available.*checksum abcdef012345/);
   const attention = view.root.find((node) => node.props["data-testid"] === "platform-version-attention");
   assert.match(text(attention), /^2 components need attention\./);
   act(() => attention.findByType("button").props.onClick());
@@ -153,7 +168,7 @@ test("the devices model reads every field and gives one state word per device", 
 
 test("rendered Devices: a full-width table, a row opens its facts in the side panel, no folders shown", async () => {
   const load = makeLoader({ "/devicesApi": { loadAdminDevices: async () => DEVICES, adminRevokeDevice: async () => {}, loadLoginValidity: async () => ({ validity: "90d" }), saveLoginValidity: async () => ({ validity: "1d" }) } }, sandbox());
-  const { AdminDevicesList } = load("chat/devices/AdminDevicesList.tsx");
+  const { AdminDevicesList } = load("features/devices/AdminDevicesList.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AdminDevicesList), { createNodeMock: () => ({ focus() {} }) }); });
   await act(async () => {});
@@ -175,7 +190,7 @@ test("rendered Devices: a full-width table, a row opens its facts in the side pa
 
 test("rendered Devices: nothing connected is one line", async () => {
   const load = makeLoader({ "/devicesApi": { loadAdminDevices: async () => ({ items: [] }), adminRevokeDevice: async () => {}, loadLoginValidity: async () => ({ validity: "90d" }), saveLoginValidity: async () => ({ validity: "1d" }) } }, sandbox());
-  const { AdminDevicesList } = load("chat/devices/AdminDevicesList.tsx");
+  const { AdminDevicesList } = load("features/devices/AdminDevicesList.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AdminDevicesList)); });
   await act(async () => {});

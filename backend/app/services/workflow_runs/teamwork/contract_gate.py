@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from octryx_code_intelligence import read_diff
+
 CHECK_TYPE = "story_contract_complete"
 _NUMBER = r"\d+(?:\.\d+)*[a-z]?"
 _LIST = rf"§?\s*{_NUMBER}(?:\s*(?:,|/|&|and)\s*§?\s*{_NUMBER})*"
@@ -47,14 +49,12 @@ def new_story_contracts(change: Any) -> str | None:
     if not isinstance(patch, str) or not patch:
         return None
     texts: list[str] = []
-    for block in re.split(r"^(?=diff --git )", patch, flags=re.MULTILINE):
-        header = re.match(r"diff --git a/(\S+) b/(\S+)", block)
-        if not header or not re.fullmatch(r"docs/stories/[^/]+\.md", header.group(2)):
+    for file in read_diff(patch).files:
+        if not re.fullmatch(r"docs/stories/[^/]+\.md", file.path or ""):
             continue
-        if "\nnew file mode" not in block.split("@@", 1)[0]:
-            return None  # an existing contract changed: only its changed lines are here, nothing can be judged
-        texts.append("\n".join(line[1:] for line in block.splitlines()
-                               if line.startswith("+") and not line.startswith("+++")))
+        if file.status != "added" or not file.complete:
+            return None  # only a new file's whole text is here: of any other contract nothing can be judged
+        texts.append("\n".join(line.text for line in file.lines))
     return "\n".join(texts) if texts else None
 
 

@@ -1,4 +1,4 @@
-import { fieldLabel, secretRebindConfirmText, secretRebindSummary, SECRET_REBIND_REQUIRED } from "../secretRebind/secretRebindModel";
+import { fieldLabel, secretRebindConfirmText, secretRebindSummary, SECRET_REBIND_REQUIRED } from "../../features/navigation/secretRebind/secretRebindModel";
 import { rebindFieldHint, rebindFieldRole } from "../secretRebind/secretRebindFlow";
 import type { SecretRebindFlow } from "../secretRebind/secretRebindFlow";
 

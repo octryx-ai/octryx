@@ -8,8 +8,9 @@ from decimal import Decimal
 
 import pytest
 
+from app.metrics import attribution
 from app.models import UsageEvent, WorkflowRun, WorkflowRunSession, WorkItem
-from app.services.observability import agent_metrics, attribution
+from app.services.observability import agent_metrics
 from tests.observability_support import admin_user, session_for, workspace
 
 
@@ -37,7 +38,7 @@ def _usage(admin, session, provider: str, tokens_in: int, **fields) -> UsageEven
 async def test_labels_come_from_the_request_the_row_or_the_known_run_session(db):
     admin = await admin_user(db)
     project = await workspace(db, "Coffee Bench")
-    item = WorkItem(project_id=project.id, source_key="CAF-30", title="Story", epic_key="CAF-24")
+    item = WorkItem(project_id=project.id, source_type="jira", source_key="CAF-30", title="Story", epic_key="CAF-24")
     db.add(item)
     await db.flush()
     run = WorkflowRun(project_id=project.id, workflow_kind="phased", workflow_key="story-delivery", title="t",

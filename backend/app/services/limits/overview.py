@@ -11,7 +11,7 @@ from app.services.agent_gateway.policy_keys import AGENT_GATEWAY_POLICY_CONFIG_K
 
 from ...config import get_settings
 from ...models import BudgetPolicy, Project, User
-from ..budget.policy_scope import _get_limits_for_period, _load_usage_snapshot
+from ..budget.policy_scope import policy_cost_standing
 from ..budget.project_cost_limits import COST_LIMIT_KEYS, PROJECT_RUNTIME_COST_LIMITS_KEY
 
 GATEWAY_DAILY_KEY = "gateway_daily_usd_per_person"
@@ -46,8 +46,7 @@ async def _budget_rows(db: AsyncSession) -> list[dict[str, Any]]:
     users = {uid: name for uid, name in (await db.execute(select(User.id, User.username))).all()}
     rows = []
     for policy in policies:
-        _requests, _tokens, cost_limit = _get_limits_for_period(policy)
-        used = await _load_usage_snapshot(db, policy=policy) if policy.is_active else None
+        standing = await policy_cost_standing(db, policy)
         rows.append({
             "id": policy.id,
             "name": policy.name,
@@ -56,8 +55,8 @@ async def _budget_rows(db: AsyncSession) -> list[dict[str, Any]]:
             "workspace_id": policy.project_id,
             "user_id": policy.user_id,
             "period": policy.reset_period,
-            "amount_usd": str(cost_limit) if cost_limit is not None else None,
-            "used_usd": str(used.cost) if used is not None else None,
+            "amount_usd": str(standing.limit) if standing.limit is not None else None,
+            "used_usd": str(standing.used) if standing.used is not None else None,
             "warn_at_percent": policy.warn_at_percent,
             "block_at_percent": policy.block_at_percent,
             "is_active": bool(policy.is_active),

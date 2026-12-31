@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 
 from app.models import WorkflowRun
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.incremental import delta_base, effective, seed
 from app.services.pr_review_bot.render import build_post
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.convergence import Scope, previous_findings, settle_follow_up
 from app.services.workflow_runs.review.runner import run_due_reviews
 from tests.pr_review_bot_flow_support import HEADERS, REVIEW, _git, _origin, _payload, _tools, _workspace

@@ -16,22 +16,9 @@ export type ListFilters = {
   source: SourceFilter;
 };
 
-export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "", label: "Any status" },
-  { value: "published", label: "Published" },
-  { value: "draft", label: "Draft" },
-  { value: "in_review", label: "In review" },
-  { value: "update", label: "Update available" },
-  { value: "retired", label: "Retired" },
-];
-export const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
-  { value: "", label: "Any source" },
-  { value: "official", label: "Official sources only" },
-  { value: "marketplace", label: "Marketplace entry" },
-  { value: "git", label: "Upstream (Git)" },
-  { value: "upload", label: "Uploaded" },
-  { value: "custom", label: "Written here" },
-];
+// The filters in the order they are offered; skillCatalogText names them.
+export const STATUS_FILTERS: StatusFilter[] = ["", "published", "draft", "in_review", "update", "retired"];
+export const SOURCE_FILTERS: SourceFilter[] = ["", "official", "marketplace", "git", "upload", "custom"];
 
 export const EMPTY_FILTERS: ListFilters = { category: "", tag: "", query: "", status: "", surface: "", source: "" };
 

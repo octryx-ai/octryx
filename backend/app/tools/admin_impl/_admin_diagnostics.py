@@ -31,7 +31,7 @@ class AdminGetThreadDiagnosticsTool:
         if not session_id:
             return {"error": "session_id is required"}
         session = await context.db.get(Session, session_id)
-        from ...services.project.private_workspace import refuse_foreign_private  # noqa: PLC0415
+        from ...services.workspace_access.private_workspace import refuse_foreign_private  # noqa: PLC0415
 
         # Somebody else's private Workspace is not there for an admin or operator.
         if session is not None and session.project_id and await refuse_foreign_private(
@@ -259,7 +259,7 @@ class AdminListSessionsTool:
         from ...models import Session, User
 
         limit = min(int(params.get("limit") or 20), 200)
-        from ...services.project.private_workspace import hidden_private_ids  # noqa: PLC0415
+        from ...services.workspace_access.private_workspace import hidden_private_ids  # noqa: PLC0415
 
         hidden = await hidden_private_ids(context.db, str(context.user_id))
         query = select(Session).order_by(Session.last_activity_at.desc()).limit(limit)

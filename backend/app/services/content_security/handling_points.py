@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from ..content_detection.vocabulary import NER_DETECTOR_IDS
-from .handling import (
+from ..content_handling.plan import (
     ACTION_DENY,
     ACTION_MASK,
     ACTION_MASK_REROUTE,
@@ -76,7 +76,7 @@ _TOOL_RESULTS_FIXED = (
                                                     "result whose parts do not finish together is blocked"),
     FixedOutcome(FIXED_PROMPT_INJECTION, ACTION_NONE, "Checked where the result next reaches a model"),
 )
-#: ``model_gateway.inbound.service`` (the body) and ``content_routing.gateway.fixed_refusal``: the request is refused.
+#: ``gateway_requests.service`` (the body) and ``content_routing.gateway.fixed_refusal``: the request is refused.
 _GATEWAY_FIXED = (
     FixedOutcome(FIXED_UNFINISHED, ACTION_REFUSE, "A request too large or dense to check before its deadline is "
                                                   "refused"),

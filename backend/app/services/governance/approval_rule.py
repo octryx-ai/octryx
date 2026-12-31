@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, SystemConfig
-from ..system_config.values import set_system_config_value
+from ..config_store.values import set_system_config_value
 
 APPROVAL_RULE_CONFIG_KEY = "governance.approval_rule"
 APPROVAL_RULE_FOUR_EYES = "four_eyes"

@@ -19,63 +19,6 @@ UpsertFn = Callable[..., Awaitable[tuple[Any, list[str]]]]
 NormalizeFn = Callable[[dict[str, Any]], tuple[str, dict[str, Any], str]]
 
 
-def _normalize_import_package_payload(package_json: dict[str, Any]) -> tuple[str, dict[str, Any], str]:
-    return normalize_import_package_payload(package_json)
-
-
-async def _upsert_skill_from_package(
-    db: AsyncSession,
-    *,
-    current_user: User,
-    entity: dict[str, Any],
-    overwrite_existing: bool,
-    name_override: str | None,
-):
-    return await upsert_skill_from_package(
-        db,
-        current_user=current_user,
-        entity=entity,
-        overwrite_existing=overwrite_existing,
-        name_override=name_override,
-    )
-
-
-async def _upsert_agent_from_package(
-    db: AsyncSession,
-    *,
-    current_user: User,
-    entity: dict[str, Any],
-    overwrite_existing: bool,
-    name_override: str | None,
-):
-    return await upsert_agent_from_package(
-        db,
-        current_user=current_user,
-        entity=entity,
-        overwrite_existing=overwrite_existing,
-        name_override=name_override,
-    )
-
-
-async def _upsert_task_from_package(
-    db: AsyncSession,
-    *,
-    current_user: User,
-    entity: dict[str, Any],
-    overwrite_existing: bool,
-    name_override: str | None,
-    target_project_id: str | None,
-):
-    return await upsert_task_from_package(
-        db,
-        current_user=current_user,
-        entity=entity,
-        overwrite_existing=overwrite_existing,
-        name_override=name_override,
-        target_project_id=target_project_id,
-    )
-
-
 async def _target_project_id(db: AsyncSession, target_project_id: str | None) -> str | None:
     normalized_target_project_id = str(target_project_id or "").strip() or None
     if normalized_target_project_id:
@@ -160,10 +103,10 @@ async def import_package(
     overwrite_existing: bool = False,
     target_project_id: str | None = None,
     name_override: str | None = None,
-    normalize_import_package_payload_func: NormalizeFn = _normalize_import_package_payload,
-    upsert_skill_from_package_func: UpsertFn = _upsert_skill_from_package,
-    upsert_agent_from_package_func: UpsertFn = _upsert_agent_from_package,
-    upsert_task_from_package_func: UpsertFn = _upsert_task_from_package,
+    normalize_import_package_payload_func: NormalizeFn = normalize_import_package_payload,
+    upsert_skill_from_package_func: UpsertFn = upsert_skill_from_package,
+    upsert_agent_from_package_func: UpsertFn = upsert_agent_from_package,
+    upsert_task_from_package_func: UpsertFn = upsert_task_from_package,
 ) -> dict[str, Any]:
     normalized_target_project_id = await _target_project_id(db, target_project_id)
     row, normalized_type, content_json, checksum = await _package_content(

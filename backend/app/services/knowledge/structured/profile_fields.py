@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .profile_patterns import ProfilePattern, UnsafePatternError, UnsupportedPatternError, check_pattern
+from ...safe_patterns import UnsafePatternError, UnsupportedPatternError
+from .profile_patterns import ProfilePattern, check_pattern
 from .profile_types import (
     FILE_FORMATS,
     RELATIONS,

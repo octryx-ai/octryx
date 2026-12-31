@@ -29,7 +29,7 @@ class AdminListAgentsTool:
         from sqlalchemy import select
 
         from ...models import AgentDefinition
-        from ...services.project.private_workspace import hidden_private_ids  # noqa: PLC0415
+        from ...services.workspace_access.private_workspace import hidden_private_ids  # noqa: PLC0415
 
         hidden = await hidden_private_ids(context.db, str(context.user_id))
         result = await context.db.execute(select(AgentDefinition).order_by(AgentDefinition.name))
@@ -77,7 +77,7 @@ class AdminGetAgentTool:
             select(AgentDefinition).where((AgentDefinition.name == identifier) | (AgentDefinition.id == identifier))
         )
         agent = result.scalar_one_or_none()
-        from ...services.project.private_workspace import hidden_private_ids  # noqa: PLC0415
+        from ...services.workspace_access.private_workspace import hidden_private_ids  # noqa: PLC0415
 
         if not agent or agent.project_id in await hidden_private_ids(context.db, str(context.user_id)):
             return {"error": f"Agent '{identifier}' not found"}

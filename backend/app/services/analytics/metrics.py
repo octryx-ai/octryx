@@ -17,8 +17,8 @@ from ...models import (
     ToolCall,
     UsageEvent,
 )
-from ...services.session.run_state import get_session_run_status
 from ...time_utils import ensure_utc
+from ..session_contracts.run_state import get_session_run_status
 
 KNOWLEDGE_QUERY_TOOLS = {"knowledge_search", "knowledge_read", "knowledge_changes"}
 #: The governed Memory lobe is read and written through these tools.

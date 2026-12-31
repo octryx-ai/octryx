@@ -6,14 +6,12 @@ import copy
 from collections.abc import Sequence
 from typing import Any
 
+from ...tool_contracts.citation_rule import CITATION_RULE
 from .contract import REASON_PROMPT_SET_UNBOUND, PromptTemplateUnavailableError
 from .prompt_set import SOURCE_SEED, PromptSet, bound_prompt_set
-from .registry import static_prompt_key_registry
 from .tool_catalog import iter_param_descriptions, tool_description_key, tool_param_key
 
 CITATION_RULE_KEY = "evidence.citation_rule"
-# Read from the seed modules only: the tool definitions import this at module load.
-CITATION_RULE = static_prompt_key_registry()[CITATION_RULE_KEY].seed
 
 #: Tools whose description ends with the citation rule.
 CITATION_RULE_TOOLS = frozenset({"knowledge_search", "knowledge_changes"})

@@ -25,7 +25,7 @@ from app.services.named_connections.runtime_state import USE_SENTENCES
 from app.services.named_connections.tool_routing import routed_execute
 from app.services.secret import set_secret_value
 from app.services.secure_work.intake.connections import intake_connection_config
-from app.services.tool_config import merge_tool_configs_into_project_config
+from app.services.workspace_connector_config import merge_tool_configs_into_project_config
 from app.tools.context import ToolContext
 
 URL = "https://jira.example.test"
@@ -170,6 +170,7 @@ async def test_an_unauthenticated_tool_result_marks_the_connection_failing(db) -
 
 async def test_the_one_unbound_connection_is_the_default_and_its_own_credential_is_read(db) -> None:
     from app.services.named_connections.service_config import service_connection_config
+    from app.services.project.service import get_project_config
 
     entry = BuiltInToolConfig(tool_name="jira", project_id=None, is_active=True,
                               config={"jira_url": "https://global.example.test", "jira_auth_mode": "bearer_pat",
@@ -187,7 +188,7 @@ async def test_the_one_unbound_connection_is_the_default_and_its_own_credential_
     merged = await merge_tool_configs_into_project_config(db, ws, {})
     assert merged["named_connections"].default_of("jira").id == unbound
     assert merged["jira_url"] == URL and merged["jira_token"] == "fake-connection-token"
-    served = await service_connection_config(db, ws, "jira", keys=("OPS",))
+    served = await service_connection_config(db, "jira", base=await get_project_config(ws, db), keys=("OPS",))
     assert (served.connection_id, served.config["jira_url"]) == ("default", URL)
     assert served.config["jira_token"] == "fake-connection-token"
 

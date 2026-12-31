@@ -11,9 +11,15 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..content_security.refusal import ContentPolicyRefusedError
+from ..content_contract.refusal import ContentPolicyRefusedError
 from ..policy_lists.workflow_proposal_settings import read_workflow_proposal_settings
 from ..prompt_catalog import bound_prompt_set, prompt_set_scope, resolve_prompt_set
+from ..workflow_selection.resolution_states import (
+    STATUS_DISABLED,
+    STATUS_NEEDS_CONFIRMATION,
+    WORKFLOW_PROPOSAL_KEY,
+    WORKFLOW_PROPOSAL_SOURCE,
+)
 from .explicit_selection import explicit_mode_no_selection_resolution, resolve_explicit_workflow_selection
 from .proposal_contract import (
     ProposalAnswer,
@@ -26,19 +32,15 @@ from .proposal_model import ProposalModelUnavailableError, governed_proposal_mod
 from .proposal_policy import workflow_proposals_enabled
 from .proposal_states import (
     PROPOSAL_REASON_CODES,
-    STATUS_DISABLED,
-    STATUS_NEEDS_CONFIRMATION,
     STATUS_NONE,
     STATUS_OFFERED,
-    WORKFLOW_PROPOSAL_KEY,
-    WORKFLOW_PROPOSAL_SOURCE,
     WORKFLOW_PROPOSAL_VERSION,
 )
 
 logger = logging.getLogger(__name__)
 
 # A workflow that only builds what an existing item already holds -> the workflow that first creates it.
-# "Create an Epic in Jira, have the specification written, split it into 2 stories and build them" must not be
+# "Create an Epic in the tracker, have the specification written, split it into 2 stories and build them" must not be
 # proposed epic-delivery, which builds only an epic's existing stories;
 # the idea needs spec-writing, whose epic chain then starts epic-delivery itself.
 _BUILDS_EXISTING_ITEM = {"epic-delivery": "spec-writing"}
@@ -219,8 +221,15 @@ def workflow_proposal_of(resolution: Any) -> dict[str, Any] | None:
     return record if isinstance(record, dict) and record.get("version") == WORKFLOW_PROPOSAL_VERSION else None
 
 
+async def proposal_record_for_turn(db: AsyncSession, *, user_message: str,
+                                   project_id: str | None) -> dict[str, Any] | None:
+    return workflow_proposal_of(await resolve_workflow_proposal_for_turn(
+        db, user_message=user_message, project_id=project_id))
+
+
 __all__ = [
     "explicit_phased_selection_resolution",
+    "proposal_record_for_turn",
     "resolve_workflow_proposal_for_turn",
     "user_selected_no_workflow_resolution",
     "workflow_proposal_of",

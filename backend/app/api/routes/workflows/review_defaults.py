@@ -10,9 +10,10 @@ from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import AuditLog, User
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.agent_gateway.review_keys import (
     DEFAULT_MODELS,
     INSTALLATION_KEY,
@@ -47,7 +48,7 @@ async def put_review_defaults(body: dict[str, Any] = Body(...), current_user: Us
                               db: AsyncSession = Depends(get_db)):
     if not await is_global_admin(db, current_user.id):
         return _refusal("platform_admin_required", 403)
-    from ....services.system_config.values import set_system_config_value
+    from ....services.config_store.values import set_system_config_value
 
     try:
         value = normalize_installation(body or None)

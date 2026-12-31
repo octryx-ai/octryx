@@ -1,6 +1,6 @@
-import { configOf } from "./connectorConfig";
-import type { ConnectorConfig, SourceConnector } from "./connectorTypes";
-import type { ReleasesBlock } from "./jiraReleasesContract";
+import { configOf } from "../../../features/workspaceKnowledge/connectorConfig";
+import type { ConnectorConfig, SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
+import type { ReleasesBlock } from "../../../features/workspaceKnowledge/jiraReleasesContract";
 
 // The editor state of a Jira connector's `releases` block, its shape checks, and the PUT payload.
 // The client checks shape only (required, format, duplicates). Bounds and scope membership are the server's: its

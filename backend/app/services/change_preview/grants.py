@@ -1,48 +1,24 @@
-"""Request fingerprints, the central gate's per-call marks and consuming a session's approval grants."""
+"""The central gate's per-call marks and consuming a session's approval grants."""
 
 from __future__ import annotations
 
-import hashlib
-import json
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session
-
-
-def build_change_request_fingerprint(tool_name: str, payload: Any) -> str:
-    try:
-        normalized = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
-    except TypeError:
-        normalized = str(payload)
-    return hashlib.sha256(f"{tool_name}:{normalized}".encode()).hexdigest()
-
-
-def enforced_approval_mark(tool_name: str, payload: Any) -> str:
-    return "tool:" + build_change_request_fingerprint(tool_name, payload)
+from ..tool_call_approval_ref import (
+    approval_ref_for,
+    build_change_request_fingerprint,
+    enforced_approval_mark,
+    record_approval_ref,
+)
 
 
 def record_enforced_approval_mark(context: Any, tool_name: str, payload: Any) -> None:
     marks = getattr(context, "enforced_approval_fingerprints", None)
     if isinstance(marks, set):
         marks.add(enforced_approval_mark(tool_name, payload))
-
-
-def record_approval_ref(context: Any, tool_name: str, payload: Any, **ref: str | None) -> None:
-    """Remember what admitted this call (``approval_id`` or ``write_plan_id``) for the tool's own audit row."""
-    refs = getattr(context, "approval_refs", None)
-    values = {key: str(value) for key, value in ref.items() if value}
-    if isinstance(refs, dict) and values:
-        refs[enforced_approval_mark(tool_name, payload)] = values
-
-
-def approval_ref_for(context: Any, tool_name: str, payload: Any) -> dict[str, str]:
-    """What admitted this call, once (empty when nothing had to: a read, or no rule asked)."""
-    refs = getattr(context, "approval_refs", None)
-    if not isinstance(refs, dict):
-        return {}
-    return refs.pop(enforced_approval_mark(tool_name, payload), {}) or {}
 
 
 def consume_enforced_approval_mark(context: Any, tool_name: str, payload: Any) -> bool:
@@ -94,3 +70,14 @@ async def consume_change_preview_grant(
         session.metadata_ = metadata
         await db.flush()
     return matched
+
+
+__all__ = [
+    "approval_ref_for",
+    "build_change_request_fingerprint",
+    "consume_change_preview_grant",
+    "consume_enforced_approval_mark",
+    "enforced_approval_mark",
+    "record_approval_ref",
+    "record_enforced_approval_mark",
+]

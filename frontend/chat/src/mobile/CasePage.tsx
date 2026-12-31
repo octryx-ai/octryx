@@ -2,13 +2,14 @@
 // description), its change plan and comments, and its latest run as a summary that opens the run view, where the run
 // is steered and its decisions are answered. A task without a running run can start one here.
 
-import { useCallback, useEffect, useState } from "react";
-import { formatDate } from "../admin/utils/dateTime";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatDate } from "../features/format/dateTime";
 import { StatusLabel } from "../layout/StatusLabel";
-import { runPositionText } from "../chat/workflowRun/workflowRunModel";
-import { runStatusLabel } from "../chat/workflowRun/workflowRunStatus";
-import { type WorkflowRun } from "../chat/workflowRun/workflowRunTypes";
+import { runPositionText } from "../features/workflowRun/workflowRunModel";
+import { runStatusLabel } from "../features/workflowRun/workflowRunStatus";
+import { type WorkflowRun } from "../features/workflowRun/workflowRunTypes";
 import { Icon } from "./icons";
+import { LoadProblem } from "./LoadProblem";
 import { loadRun, loadTask, loadTaskPlans } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
 import { planStatusLabel, readTaskDetail, readTaskPlan, sourceLabel, stateLabel, type Case, type TaskDetail, type TaskPlan } from "./mobileTasksModel";
@@ -19,26 +20,34 @@ import { RunStart } from "./RunStart";
 
 const POLL_MS = 10000;
 const COMMENT_CHARS = 600;
+type PlanState = "loading" | "ready" | "failed";
+
 // The task's detail and change plan (read once), and its shown run (polled, and on pull to refresh).
 function useCaseData(item: Case) {
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [error, setError] = useState("");
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [plan, setPlan] = useState<TaskPlan | null>(null);
+  const [planState, setPlanState] = useState<PlanState>("loading");
+  const [detailFailed, setDetailFailed] = useState(false);
+  const asked = useRef(0);
   // The run shown: the task's newest, or the one just started here.
   const [runId, setRunId] = useState(item.run?.id ?? "");
-  useEffect(() => {
-    let alive = true;
-    void loadTask(item.id)
-      .then((raw) => alive && setDetail(readTaskDetail(raw)))
-      .catch(() => undefined);
-    void loadTaskPlans(item.id)
-      .then((raw) => alive && setPlan(readTaskPlan(raw)))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
+  const readTask = useCallback(async () => {
+    const ticket = ++asked.current;
+    const [task, plans] = await Promise.allSettled([loadTask(item.id), loadTaskPlans(item.id)]);
+    if (ticket !== asked.current) return;
+    if (task.status === "fulfilled") setDetail(readTaskDetail(task.value));
+    setDetailFailed(task.status === "rejected");
+    if (plans.status === "fulfilled") setPlan(readTaskPlan(plans.value));
+    setPlanState(plans.status === "fulfilled" ? "ready" : "failed");
   }, [item.id]);
+  useEffect(() => {
+    void readTask();
+    return () => {
+      asked.current += 1;
+    };
+  }, [readTask]);
 
   const refresh = useCallback(async () => {
     if (!runId) return;
@@ -49,13 +58,13 @@ function useCaseData(item: Case) {
       setError((reason as MobileError).status === 404 ? "The run is not there any more." : "The run could not be loaded.");
     }
   }, [runId]);
-  useRefreshEvent(refresh);
+  useRefreshEvent(() => Promise.all([refresh(), readTask()]));
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => !document.hidden && void refresh(), POLL_MS);
     return () => window.clearInterval(timer);
   }, [refresh]);
-  return { run, error, detail, plan, runId, setRunId, refresh };
+  return { run, error, detail, detailFailed, plan, planState, runId, setRunId, refresh, readTask };
 }
 
 function CaseFacts({ item, workspace, detail }: { item: Case; workspace: string; detail: TaskDetail | null }) {
@@ -116,7 +125,7 @@ function CaseRun({ run, onOpen }: { run: WorkflowRun; onOpen: () => void }) {
   );
 }
 
-function CasePlan({ plan }: { plan: TaskPlan | null }) {
+function CasePlan({ plan, state, onRetry }: { plan: TaskPlan | null; state: PlanState; onRetry: () => unknown }) {
   return (
     <section className="m-panel" aria-labelledby="m-case-plan">
       <h2 id="m-case-plan" className="m-section">
@@ -146,8 +155,10 @@ function CasePlan({ plan }: { plan: TaskPlan | null }) {
             </>
           )}
         </>
+      ) : state === "failed" ? (
+        <LoadProblem text="The change plan could not be loaded." onRetry={onRetry} />
       ) : (
-        <p className="m-muted">No change plan yet.</p>
+        <p className="m-muted">{state === "loading" ? "Loading…" : "No change plan yet."}</p>
       )}
     </section>
   );
@@ -182,7 +193,7 @@ export function CasePage({
   onBack: () => void;
   onOpenRun: (runId: string, title: string) => void;
 }) {
-  const { run, error, detail, plan, runId, setRunId } = useCaseData(item);
+  const { run, error, detail, detailFailed, plan, planState, runId, setRunId, refresh, readTask } = useCaseData(item);
   const subject = `${item.key} · ${item.title}`;
 
   return (
@@ -192,11 +203,7 @@ export function CasePage({
         <CaseFacts item={item} workspace={workspace} detail={detail} />
 
         {run && <CaseRun run={run} onOpen={() => onOpenRun(run.id, subject)} />}
-        {error && (
-          <p className="m-banner m-banner-problem" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <LoadProblem text={error} onRetry={refresh} />}
         {/* A finished run (completed, stopped, failed) never blocks the next one: the task can be started again. */}
         {(!runId || (run !== null && isFinished(run.status))) && (
           <RunStart item={item} issueType={detail?.issueType ?? ""} onStarted={(id) => {
@@ -205,14 +212,17 @@ export function CasePage({
           }} />
         )}
 
+        <CasePlan plan={plan} state={planState} onRetry={readTask} />
+
+        {detailFailed && !detail && (
+          <LoadProblem text="The description and comments could not be loaded." onRetry={readTask} />
+        )}
         {detail?.description && (
           <details className="m-panel m-fold-panel">
             <summary>Description</summary>
             <p className="m-wrap-text">{detail.description}</p>
           </details>
         )}
-
-        <CasePlan plan={plan} />
 
         {detail && detail.comments.length > 0 && <CaseComments detail={detail} />}
       </main>

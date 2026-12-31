@@ -12,12 +12,14 @@ from ....models import (
     WorkItem,
     WorkItemWorkflowDefinition,
 )
-from ...content_security.untrusted_fence import untrusted_section
+from ...content_fencing.untrusted import untrusted_section
 from ...prompt_catalog import render_prompt
-from ..jira_values import object_value, string_list
+from ..repositories.hosts import repository_connectors
+from ..work_item_values import object_value, string_list
 from .acceptance_coverage import (
     normalize_acceptance_criteria,
 )
+from .deterministic_plan_data import SOURCE_OF_TRUTH
 
 WORK_PLAN_PROMPT_VERSION = "2026-06-22.llm_work_plan.v1"
 LLM_WORK_TYPES = {
@@ -41,6 +43,7 @@ def _llm_work_plan_messages(
 ) -> list[dict[str, str]]:
     evidence = _work_item_evidence_for_prompt(item, workflow=workflow)
     clarification = f"{clarification_section}\n\n" if clarification_section else ""
+    repository_providers = "|".join((*repository_connectors(), "unknown"))
     return [
         {
             "role": "system",
@@ -49,7 +52,7 @@ def _llm_work_plan_messages(
         {
             "role": "user",
             "content": (
-                "Create a structured Octryx Work Plan from this Jira Work Item evidence.\n\n"
+                "Create a structured Octryx Work Plan from this Work Item evidence.\n\n"
                 f"Prompt version: {WORK_PLAN_PROMPT_VERSION}\n"
                 f"Operator hints: {_compact_json(object_value(payload.get('operator_hints')))}\n\n"
                 f"{clarification}"
@@ -58,14 +61,14 @@ def _llm_work_plan_messages(
                 '  "plan_type": "coding_change | configuration_change | analysis | documentation | '
                 'operations | clarification | coordination | unknown",\n'
                 '  "title": "short plan title",\n'
-                '  "understood_request": "what the work item asks for, with Jira key",\n'
+                '  "understood_request": "what the work item asks for, with its source key",\n'
                 '  "affected_repositories": [{"repository_name": "...", "repository_url": "...", '
-                '"provider": "bitbucket|github|gitlab|unknown", "scope": "...", '
+                f'"provider": "{repository_providers}", "scope": "...", '
                 '"confidence": "high|medium|low", "evidence": "..."}],\n'
                 '  "proposed_branches": [{"repository_name": "...", "branch_name": "...", "reason": "..."}],\n'
                 '  "planned_files": [{"repository_name": "...", "paths": ["..."], "confidence": "high|medium|low"}],\n'
                 '  "validation_plan": [{"command": "...", "reason": "...", '
-                '"source": "jira|repository_profile|llm_inference|manual_required"}],\n'
+                f'"source": "{item.source_type}|repository_profile|llm_inference|manual_required"}}],\n'
                 '  "acceptance_criteria": [{"id": "AC1", "text": "requirement clause quoted from the work item", '
                 '"source": "work_item", "validation_commands": ["exact command text from validation_plan"]}],\n'
                 '  "security_risks": [{"severity": "low|medium|high", "risk": "...", "evidence": "..."}],\n'
@@ -76,10 +79,10 @@ def _llm_work_plan_messages(
                 '  "open_questions": ["..."],\n'
                 '  "assumptions": ["..."],\n'
                 '  "rollback_plan": "...",\n'
-                '  "trace_refs": [{"source": "jira", "key": "...", "value": "..."}]\n'
+                f'  "trace_refs": [{{"source": "{item.source_type}", "key": "...", "value": "..."}}]\n'
                 "}\n\n"
                 f"Evidence:\n{untrusted_section('work item evidence', _compact_json(evidence, limit=12000),
-                                                source='the Jira work item')}"
+                                                source='the work item source')}"
             ),
         },
     ]
@@ -144,7 +147,7 @@ def _parse_llm_work_plan(content: str, *, item: WorkItem) -> dict[str, Any]:
         "expected_prs": _objects(raw.get("expected_prs")),
         "open_questions": string_list(raw.get("open_questions")),
         "assumptions": string_list(raw.get("assumptions")) or [
-            "Jira remains the source of truth for task status and sprint metadata.",
+            SOURCE_OF_TRUTH,
             "Execution must wait until this Work Plan is reviewed and approved.",
         ],
         "rollback_plan": str(

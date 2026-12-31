@@ -36,15 +36,9 @@ def _plain(base: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in base.items() if key != NAMED_CONNECTIONS_KEY}
 
 
-async def _base(db: AsyncSession, project_id: str | None, base: dict[str, Any] | None) -> dict[str, Any]:
-    if base is not None:
-        return base
-    from ..project.service import get_project_config
-
-    return await get_project_config(project_id, db)
-
-
 def _planned(connector: str, base: dict[str, Any], keys: Iterable[object], explicit: str | None) -> RoutePlan:
+    if descriptor_of(connector) is None:
+        raise ConnectionRefusalError(refusal("connector_not_installed", connector, "Connector is not installed."))
     plan = plan_connector(connector, base, keys=tuple(str(key) for key in keys if key),
                           explicit_connection=explicit)
     if plan.refusal is not None:
@@ -56,21 +50,19 @@ def _planned(connector: str, base: dict[str, Any], keys: Iterable[object], expli
 
 async def service_connection_config(
     db: AsyncSession,
-    project_id: str | None,
     connector: str,
     *,
+    base: dict[str, Any],  # the Workspace's merged project configuration, read by the caller
     keys: Iterable[object] = (),
     explicit_connection: str | None = None,
-    base: dict[str, Any] | None = None,
 ) -> ServiceConnection:
-    merged = await _base(db, project_id, base)
-    plan = _planned(connector, merged, keys, explicit_connection)
+    plan = _planned(connector, base, keys, explicit_connection)
     if plan.passthrough:
-        return ServiceConnection(connection_ref(None), connection_name(None), _plain(merged))
+        return ServiceConnection(connection_ref(None), connection_name(None), _plain(base))
     target = plan.targets[0]
     if target is not None:
         target = await with_secrets(db, target)
-    config = connection_config(merged, connector, routes_of(merged), target)
+    config = connection_config(base, connector, routes_of(base), target)
     if target is not None and plan.descriptor is not None and plan.descriptor.runtime_guard is not None:
         try:
             plan.descriptor.runtime_guard(config)

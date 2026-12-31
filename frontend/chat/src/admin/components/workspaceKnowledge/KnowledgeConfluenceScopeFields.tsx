@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pageTreeToAdd, readPageAddress, type PageAddress } from "./confluencePageTree";
+import { pageTreeToAdd, readPageAddress, type PageAddress } from "../../../features/providers/confluence/pageTree";
 import type { FormState } from "./connectorFormModel";
 
 const OPTION_LABEL = { display: "flex", alignItems: "center", gap: "0.35rem" } as const;

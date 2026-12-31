@@ -10,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Approval, Session
 from ..outbound_webhook import emit_outbound_webhook_event
-from ..session.run_state import RUN_STATUS_AWAITING_APPROVAL, set_session_run_state
-from ..session.turn_approval_state import hold_turn_for_approval
+from ..session_contracts.paused_turns import hold_turn_for_approval
+from ..session_contracts.run_pause import record_run_not_running
+from ..session_contracts.run_state import RUN_STATUS_AWAITING_APPROVAL
 from ..team_notification import notify_admins
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ async def _hold_session(
     session = await db.get(Session, session_id)
     if session is not None:
         session.status = "pending_approval"
-        set_session_run_state(session, RUN_STATUS_AWAITING_APPROVAL, "approval_required")
+        record_run_not_running(session, RUN_STATUS_AWAITING_APPROVAL, "approval_required")
     await notify_admins(
         db,
         notification_type="approval.requested",

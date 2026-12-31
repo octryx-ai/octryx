@@ -34,3 +34,32 @@
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+
+/* What is filtered right now, each value removable, with the reset at the end. */
+.work-filter-chips {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+.work-filter-chips__chip {
+  max-width: 100%;
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-soft);
+  color: var(--cs-ink);
+}
+
+.work-filter-chips__chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .work-area__filters--compact > input { flex-basis: 100%; }
+  .work-area__filters--compact > .work-filter-multi { flex: 1 1 calc(50% - 0.5rem); }
+  .work-area__more-filters-body { grid-template-columns: minmax(0, 1fr); }
+  /* The second list opens towards the left, so it stays on the screen. */
+  .work-area__filters--compact > .work-filter-multi + .work-filter-multi .work-filter-multi__menu { right: 0; left: auto; }
+}

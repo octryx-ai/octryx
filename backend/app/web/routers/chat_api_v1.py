@@ -1,5 +1,7 @@
 """The ``/chat/api/v1/tts`` routes: a thin delegation layer over ``app.services.tts``."""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,15 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.schemas.admin.admin_runtime_panel import RuntimeDirectionRequest
 from app.schemas.admin.admin_tts_panel import TTSConfigUpdateRequest, TTSProviderUpsertRequest, TTSSynthesizeRequest
-from app.web._context import logger
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.get("/chat/api/v1/tts/providers")
 async def tts_list_providers(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.tts import (
         has_active_tts_provider,
         list_tts_providers,
@@ -38,7 +40,7 @@ async def tts_list_providers(request: Request, db: AsyncSession = Depends(get_db
 
 @router.get("/chat/api/v1/tts/config")
 async def tts_get_config(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.tts import (
         has_active_tts_provider,
         load_tts_config,
@@ -64,7 +66,7 @@ async def tts_update_config(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.tts import has_active_tts_provider, load_tts_config, save_tts_config
 
     config = await load_tts_config(db)
@@ -88,7 +90,7 @@ async def tts_add_provider(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.tts import upsert_tts_provider
 
     try:
@@ -106,7 +108,7 @@ async def tts_add_provider(
 
 @router.delete("/chat/api/v1/tts/providers/{provider_id}")
 async def tts_remove_provider(request: Request, provider_id: str, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.tts import remove_tts_provider
 
     await remove_tts_provider(db, provider_id=provider_id)
@@ -120,7 +122,7 @@ async def tts_move_provider(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.tts import move_tts_provider, serialize_tts_provider_rows
 
     try:
@@ -138,7 +140,7 @@ async def tts_synthesize(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     from ...models import AuditLog
     from ...services.tts import load_tts_config, resolve_tts_provider
 

@@ -7,13 +7,15 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.runtime.runtime_fallback_policy import (
+from app.agent.contracts.fallback_policy import (
     RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
     RUNTIME_FALLBACK_MODE_FIRST_RUNTIME_ONLY,
 )
 
 from ...models import ControlPlaneConfig, ControlPlaneRuntimeTarget, LLMModel, LLMProvider
-from ..system_config import AGENT_RUNTIME_FALLBACK_MODE_KEY, get_system_config_value, set_system_config_value
+from ..config_store.values import get_system_config_value, set_system_config_value
+from ..model_catalog.default_clearance import clear_default_model
+from ..system_config import AGENT_RUNTIME_FALLBACK_MODE_KEY
 
 FALLBACK_NEXT = "next"
 FALLBACK_STOP = "stop"
@@ -105,7 +107,16 @@ def _keys(value: Any) -> list[str]:
     return keys
 
 
-async def save_order(db: AsyncSession, *, model_keys: Any, fallback: Any, actor_id: str) -> dict[str, Any]:
+async def clear_platform_default(db: AsyncSession, *, instance_default: str | None, actor_id: str | None) -> None:
+    ordered = await order_models(db)
+    if ordered and ordered[0][2] is not None:
+        _target, provider, model = ordered[0]
+        await clear_default_model(db, provider, model, instance_default=instance_default, actor_id=actor_id)
+
+
+async def save_order(
+    db: AsyncSession, *, model_keys: Any, fallback: Any, instance_default: str | None, actor_id: str
+) -> dict[str, Any]:
     keys = _keys(model_keys)
     if fallback not in FALLBACK_CHOICES:
         raise ModelOrderError(ERROR_FALLBACK_INVALID)
@@ -150,9 +161,7 @@ async def save_order(db: AsyncSession, *, model_keys: Any, fallback: Any, actor_
         description="What happens when a model fails: next allowed model (all_runtimes) or stop (first_runtime_only).",
     )
     await db.flush()
-    from ..model_catalog.default_clearance import clear_platform_default
-
-    await clear_platform_default(db, actor_id=actor_id)
+    await clear_platform_default(db, instance_default=instance_default, actor_id=actor_id)
     return {"before": {"order": before, "fallback": before_fallback}, "after": {"order": keys, "fallback": fallback}}
 
 
@@ -162,6 +171,7 @@ __all__ = [
     "FALLBACK_STOP",
     "ModelOrderError",
     "active_config",
+    "clear_platform_default",
     "fallback_choice",
     "load_fallback_choice",
     "order_models",

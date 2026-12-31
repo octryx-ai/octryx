@@ -10,33 +10,26 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, McpServerRegistration, PluginInstall, StoredSecret
-from ...models.runtime.plugin_install import SCOPE_PLATFORM, SCOPE_WORKSPACE, STATUS_ACTIVE
+from ...models.runtime.plugin_install import SCOPE_WORKSPACE
 from ..mcp_server_registry_config import end_runtime
-from ..secret import get_secret_entry, get_secret_value, set_secret_value
+from ..plugin_install_reads.mcp_credential import (
+    PURPOSE,
+    TOOL,
+    image_server,
+    reveal_token,
+    serving_activation,
+    token_entry,
+)
+from ..plugin_install_reads.source import from_image
+from ..secret import set_secret_value
 from ..secret.release import drop_secret_entries
-from .image import SOURCE_KIND
 
-TOOL = "plugin_mcp"
-PURPOSE = "plugin_mcp_credential"
 AUDIT_ISSUED = "plugin_install.mcp_token_issued"
-
-
-def _image(row: PluginInstall) -> bool:
-    return (row.source_json or {}).get("kind") == SOURCE_KIND
-
-
-def _serves(row: PluginInstall, registration_id: str) -> bool:
-    return any(item.get("kind") == "mcp_server" and item.get("id") == registration_id
-               for item in row.contributions_json or [])
 
 
 def declares_mcp(row: PluginInstall) -> bool:
     contributes = dict(dict(row.manifest_json or {}).get("contributes") or {})
-    return row.scope == SCOPE_WORKSPACE and _image(row) and bool(contributes.get("mcp_servers"))
-
-
-async def token_entry(db: AsyncSession, install: PluginInstall) -> StoredSecret | None:
-    return await get_secret_entry(db, tool_name=TOOL, field_name=install.id, project_id=install.workspace_id)
+    return row.scope == SCOPE_WORKSPACE and from_image(row) and bool(contributes.get("mcp_servers"))
 
 
 async def issue_token(db: AsyncSession, install: PluginInstall, actor_id: str) -> str:
@@ -60,11 +53,6 @@ async def first_token(db: AsyncSession, install: PluginInstall, actor_id: str) -
     if not declares_mcp(install) or await token_entry(db, install) is not None:
         return None
     return await issue_token(db, install, actor_id)
-
-
-async def reveal_token(db: AsyncSession, install: PluginInstall) -> str | None:
-    return await get_secret_value(db, tool_name=TOOL, field_name=install.id, project_id=install.workspace_id,
-                                  purpose=PURPOSE)
 
 
 async def sync_mcp_token(db: AsyncSession, install: PluginInstall, active: bool) -> None:
@@ -93,18 +81,6 @@ async def end_activation_runtimes(db: AsyncSession, install: PluginInstall) -> N
         registration = await db.get(McpServerRegistration, item["id"]) if item.get("kind") == "mcp_server" else None
         if registration is not None and install.workspace_id:
             await end_runtime(mcp_client_manager, runtime_name(registration, install.workspace_id))
-
-
-async def image_server(db: AsyncSession, registration_id: str) -> bool:
-    parts = (await db.execute(select(PluginInstall).where(PluginInstall.scope == SCOPE_PLATFORM))).scalars().all()
-    return any(_image(part) and _serves(part, registration_id) for part in parts)
-
-
-async def serving_activation(db: AsyncSession, registration_id: str, workspace_id: str) -> PluginInstall | None:
-    rows = (await db.execute(select(PluginInstall).where(
-        PluginInstall.workspace_id == workspace_id, PluginInstall.scope == SCOPE_WORKSPACE,
-        PluginInstall.status == STATUS_ACTIVE))).scalars().all()
-    return next((row for row in rows if _image(row) and _serves(row, registration_id)), None)
 
 
 async def secret_flags(db: AsyncSession, rows: list[PluginInstall]) -> dict[str, dict[str, Any]]:

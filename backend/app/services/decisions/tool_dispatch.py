@@ -6,7 +6,7 @@ import functools
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from ..observability.run_summary import in_app_run_key
+from ..run_records.summary import in_app_run_key
 from .recorder import (
     GATE_MCP_ACCESS,
     GATE_TOOL_POLICY,

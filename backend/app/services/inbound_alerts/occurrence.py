@@ -15,8 +15,8 @@ from ...models import TaskRun, WorkflowRun
 from ...models.integration.webhook import Webhook, WebhookEvent
 from ...models.runtime.workflow_run import WorkflowRunSession
 from ...time_utils import ensure_utc
-from . import normalize as _normalize
-from .normalize import NormalizedAlert
+from ..inbound_alert_format import NormalizedAlert, normalize_alert
+from ..inbound_alert_sources.registry import ALERT_SOURCES
 from .targets import DEFAULT_REOPEN_WINDOW_MINUTES, AlertTarget, alert_match_labels
 
 KIND_NEW = "new"
@@ -25,7 +25,7 @@ KIND_RECURRENCE = "recurrence"
 KIND_REOPEN = "reopen"
 DEDUP_KINDS = (KIND_NEW, KIND_SAME_OCCURRENCE, KIND_RECURRENCE, KIND_REOPEN)
 
-OCCURRENCE_SOURCE_TYPES = frozenset({"alertmanager", "grafana"})
+OCCURRENCE_SOURCE_TYPES = frozenset(key for key, source in ALERT_SOURCES.items() if source.occurrences)
 CANDIDATE_LIMIT = 50
 MAX_OCCURRENCES = 50
 
@@ -113,7 +113,7 @@ def _stored_alert(source_type: str, payload: Any) -> NormalizedAlert | None:
     if not isinstance(payload, dict) or payload.get("truncated") or payload.get("unreadable"):
         return None
     try:
-        return _normalize.normalize_alert(source_type, payload)
+        return normalize_alert(source_type, payload)
     except Exception:  # a stored payload is data; one that no longer reads is skipped, never a failed alert
         return None
 

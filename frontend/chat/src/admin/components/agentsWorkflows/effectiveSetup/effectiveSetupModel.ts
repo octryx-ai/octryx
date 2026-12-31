@@ -1,6 +1,6 @@
 // Effective setup (backend `services/effective_setup`, `GET /api/v1/effective-setup`): what an octryx-claude session
 // actually gets, part by part, each with its source, version and what enforces it. Pure parsing here; the page renders it.
-import type { Enforcement } from "../awBadges";
+import type { Enforcement } from "../badgeLabels";
 
 export const EFFECTIVE_SETUP_PATH = "/api/v1/effective-setup";
 
@@ -112,6 +112,19 @@ export function setupQueryString(query: SetupQuery): string {
   if (query.agentId) params.set("agent_id", query.agentId);
   if (query.workflowKey) params.set("workflow_key", query.workflowKey);
   return params.toString();
+}
+
+const labelOf = (options: SetupOption[], id: string) => options.find((item) => item.id === id)?.label ?? id;
+
+/** Whose setup is shown, in words; empty while nothing is chosen. */
+export function setupScopeText(query: SetupQuery, options: SetupOptions): string {
+  if (!query.projectId && !query.userId && !query.agentId && !query.workflowKey) return "";
+  return [
+    query.projectId ? `Workspace ${labelOf(options.projects, query.projectId)}` : "No Workspace",
+    query.userId ? `User ${labelOf(options.users, query.userId)}` : "Current user",
+    query.agentId ? `Agent ${labelOf(options.agents, query.agentId)}` : "No agent",
+    query.workflowKey === "none" ? "No workflow" : `Workflow ${query.workflowKey || "Automatic"}`,
+  ].join(" · ");
 }
 
 /** The bar widths in percent of the turn budget (or of the total when no budget applies). */

@@ -9,12 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import AuditLog
 from ....models.project.knowledge_evidence import (
     OUTBOX_OPERATION_EMBED_REVISION,
+    OUTBOX_OPERATION_EXTRACT_GRAPH,
     OUTBOX_OPERATION_PROJECT_REVISION,
     REVISION_STATE_PROJECTED,
     REVISION_STATE_REGISTERED,
     REVISION_STATE_SUPERSEDED,
     REVISION_STATE_TOMBSTONED,
     KnowledgeEvidenceSource,
+    KnowledgeEvidenceSpan,
     KnowledgeSourceHead,
     KnowledgeSourceRevision,
 )
@@ -96,6 +98,14 @@ async def settle_projection(db: AsyncSession, *, project_id: str, revision_id: s
     previous = head.current_revision_id
     await _set_state(db, project_id, revision_id, REVISION_STATE_PROJECTED)
     head.current_revision_id = revision_id
+    if previous is None:
+        # Only replacements continue numbering after the partial parse. Reopen an existing
+        # extraction request after publication, never opt a new document into model use.
+        first = await db.scalar(select(KnowledgeEvidenceSpan.span_ordinal).where(
+            KnowledgeEvidenceSpan.project_id == project_id, KnowledgeEvidenceSpan.revision_id == revision_id,
+        ).order_by(KnowledgeEvidenceSpan.span_ordinal).limit(1))
+        if first and first > 1:
+            await _reopen(db, project_id, revision_id, OUTBOX_OPERATION_EXTRACT_GRAPH)
     if embed and previous != revision_id:
         # A re-projection of the current revision (a new ACL marker) keeps its vectors:
         # the span upsert never touches them, so they are not owed again.

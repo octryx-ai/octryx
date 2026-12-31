@@ -1,11 +1,26 @@
 import { useEffect, useId } from "react";
 
-import { readJson } from "../chatApiClient";
+import { readJson } from "../../features/api/chatApiClient";
 import { useEffectiveEngine } from "../engines/useEffectiveEngine";
 import { ADVANCED_FIELDS } from "../work/workItemRunStartModel";
 import { RunModelSelect } from "../workflowRun/RunModelSelect";
-import { workItemLimitsPath } from "../workflowRun/workflowRunRequests";
+import { workItemLimitsPath } from "../../features/workflowRun/workflowRunRequests";
 import { runOnTarget, storedCost } from "./startCardChoices";
+
+// Prefills the cost field with the item's stored budget.
+function useStoredCostBudget(itemId: string | null, onCost: (cost: string) => void) {
+  useEffect(() => {
+    if (!itemId) return;
+    let cancelled = false;
+    void readJson<unknown>(workItemLimitsPath(itemId)).then((raw) => {
+      if (cancelled) return;
+      const stored = storedCost(raw);
+      onCost(stored === null ? "" : String(stored));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per item
+  }, [itemId]);
+}
 
 // The start card's "Model" (below "Run on") and "Advanced › Cost budget (USD)". The model list is the work item
 // dialog's (RunModelSelect) for the device the "Run on" key names. The cost field is prefilled with the item's stored
@@ -36,18 +51,7 @@ export function StartModelBudget({
   const engine = useEffectiveEngine(projectId);
   const modelId = useId();
   const costId = useId();
-
-  useEffect(() => {
-    if (!itemId) return;
-    let cancelled = false;
-    void readJson<unknown>(workItemLimitsPath(itemId)).then((raw) => {
-      if (cancelled) return;
-      const stored = storedCost(raw);
-      onCost(stored === null ? "" : String(stored));
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per item
-  }, [itemId]);
+  useStoredCostBudget(itemId, onCost);
 
   const field = ADVANCED_FIELDS.costBudget;
   return (

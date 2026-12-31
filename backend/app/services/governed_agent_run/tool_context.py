@@ -5,12 +5,13 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.context import ToolContext
+
 from ...models import Role, Session, UserRole
-from ...tools.context import ToolContext
 from ..access_control import get_project_role_for_user
 from ..project import get_project_config
 from ..run_capability.declared import capability_from_run_profile
-from ..session.workspace import get_session_workspace_root
+from ..session_workspace.workspace import get_session_workspace_root
 from ..workspace_root_service import resolve_app_workspace_root
 from .context import ExecutionContext
 

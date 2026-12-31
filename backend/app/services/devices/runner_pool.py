@@ -7,21 +7,34 @@ import hmac
 import secrets
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Project, Session, User
+from ...models import DeviceJob, Session, User
 from ...models.security.device import DEVICE_STATUS_ACTIVE, UserDevice
+from ...time_utils import utc_now
+from ..runner_access.eligibility import (
+    RUNNER_ACCOUNT_TYPE as RUNNER_ACCOUNT_TYPE,
+)
+from ..runner_access.eligibility import (
+    RUNNER_SERVICE_KIND as RUNNER_SERVICE_KIND,
+)
+from ..runner_access.eligibility import (
+    SWITCH_FORBIDDEN as SWITCH_FORBIDDEN,
+)
+from ..runner_access.eligibility import (
+    WORKSPACE_SWITCH as WORKSPACE_SWITCH,
+)
+from ..runner_access.eligibility import (
+    pool_allowed as pool_allowed,
+)
 
 POOL_DEVICE_ID = "pool"
-RUNNER_SERVICE_KIND = "runner"
-RUNNER_ACCOUNT_TYPE = "runner_service"
 RUNNER_USERNAME = "octryx-runner"
 RUNNER_ROOT = "/workspace"
-WORKSPACE_SWITCH = "server_runners"
-SWITCH_FORBIDDEN = "forbidden"
 REASON_POOL_EMPTY = "runner_pool_unavailable"
 REASON_POOL_NOT_SET_UP = "runner_pool_not_set_up"
 REASON_POOL_FORBIDDEN = "server_runners_forbidden"
@@ -102,17 +115,16 @@ async def is_pool_runner(db: AsyncSession, device: UserDevice | None) -> bool:
     return account is not None and device.owner_user_id == account.id
 
 
-async def pool_allowed(db: AsyncSession, workspace_id: str | None) -> bool:
-    project = await db.get(Project, workspace_id) if workspace_id else None
-    config = project.config if project is not None and isinstance(project.config, dict) else {}
-    return project is not None and config.get(WORKSPACE_SWITCH) != SWITCH_FORBIDDEN
+async def job_on_pool(db: AsyncSession, job: DeviceJob, device: UserDevice | None) -> bool:
+    # Only a turn queued for the pool is stored without a device; a device id whose row is missing is not the pool.
+    return job.device_id is None or await is_pool_runner(db, device)
 
 
 async def serves_someone_else(db: AsyncSession, device: UserDevice, *, owner_user_id: str,
                               workspace_id: str | None) -> bool:
     # All agents of a runner share one account and one disk: its active turns are one person's in one Workspace. Read
     # past the viewer filter, or another person's private turn would be missed.
-    from .runner_tenant import runner_tenants  # noqa: PLC0415
+    from ..runner_access.runner_tenant import runner_tenants  # noqa: PLC0415
 
     return any((owner, workspace) != (owner_user_id, workspace_id)
                for owner, workspace in await runner_tenants(db, device.id))
@@ -140,7 +152,7 @@ async def resolve_runner(db: AsyncSession, *, workspace_id: str | None, owner_us
     if not await pool_allowed(db, workspace_id):
         return REASON_POOL_FORBIDDEN
     if previous and previous.get("pool") and previous.get("device_id"):
-        held = await db.get(UserDevice, str(previous["device_id"]))
+        held = await db.get(UserDevice, str(previous["device_id"]), populate_existing=True)
         takes = await can_take(db, held, owner_user_id=owner_user_id, workspace_id=workspace_id)
         if await is_pool_runner(db, held) and takes:
             assert held is not None
@@ -153,7 +165,11 @@ async def resolve_runner(db: AsyncSession, *, workspace_id: str | None, owner_us
     if not free:
         return REASON_POOL_EMPTY
     loads = {device.id: await counted_job_count(db, device.id) for device in free}
-    chosen = min(free, key=lambda device: (loads[device.id], device.id))
+    # A crashed process cannot publish a disconnect. While its last heartbeat is
+    # still valid, prefer a fresher equally idle runner over an arbitrary device ID.
+    newest = max(device.last_seen_at or datetime.min for device in free)
+    chosen = min(free, key=lambda device: (loads[device.id], newest - (device.last_seen_at or datetime.min),
+                                           device.id))
     return PoolChoice(chosen, new_folder())
 
 
@@ -162,10 +178,37 @@ async def _enrolled_runners(db: AsyncSession) -> list[UserDevice]:
     account = await runner_account(db)
     if account is None:
         return []
-    runners = (await db.execute(select(UserDevice).where(
+    runners = (await db.execute(select(UserDevice).execution_options(populate_existing=True).where(
         UserDevice.owner_user_id == account.id, UserDevice.service_kind == RUNNER_SERVICE_KIND,
         UserDevice.status == DEVICE_STATUS_ACTIVE))).scalars().all()
     return [device for device in runners if on_required_runtime(device)]
+
+
+async def pause_stale_runners(db: AsyncSession, *, dry_run: bool = True) -> int:
+    # Pause abandoned server registrations. Never invalidate credentials or detach existing jobs.
+    from .hub import device_hub
+    from .registry import set_paused
+
+    account = await runner_account(db)
+    if account is None:
+        return 0
+    cutoff = utc_now() - timedelta(days=1)
+    statement = select(UserDevice).where(
+        UserDevice.owner_user_id == account.id,
+        UserDevice.service_kind == RUNNER_SERVICE_KIND,
+        UserDevice.status == DEVICE_STATUS_ACTIVE,
+        UserDevice.paused.is_(False),
+        UserDevice.created_at < cutoff,
+        or_(UserDevice.last_seen_at.is_(None), UserDevice.last_seen_at < cutoff),
+        ~exists().where(DeviceJob.device_id == UserDevice.id),
+    )
+    if not dry_run:
+        statement = statement.with_for_update(skip_locked=True)
+    candidates = (await db.scalars(statement.execution_options(populate_existing=True))).all()
+    stale = [device for device in candidates if not device_hub.reachable(device)]
+    if dry_run:
+        return len(stale)
+    return await set_paused(db, stale, paused=True, actor_id=account.id)
 
 
 async def runners_online(db: AsyncSession) -> int:
@@ -212,6 +255,7 @@ __all__ = [
     "can_take",
     "enroll_runner",
     "is_pool_runner",
+    "job_on_pool",
     "new_folder",
     "on_required_runtime",
     "person_chat_target",
@@ -219,6 +263,7 @@ __all__ = [
     "previous_pool_target",
     "resolve_runner",
     "runner_account",
+    "pause_stale_runners",
     "runners_online",
     "serves_someone_else",
 ]

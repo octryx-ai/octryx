@@ -1,6 +1,5 @@
-// Pure helpers of the prompt catalog tab: grouping, placeholder preview, diff lines, refusal text.
-import { RegistryApiError } from "../governedRegistry/registryApi";
-import { describeRefusal, type Refusal } from "../governedRegistry/registryRefusals";
+// Pure helpers of the prompt catalog tab: grouping, placeholder preview, diff lines, scopes.
+import { text as t, type Locale } from "../../../i18n/index";
 import type {
   PromptListItem,
   PromptScopeType,
@@ -49,6 +48,11 @@ export const SCOPE_LABEL: Record<PromptScopeType, string> = {
   workspace: "Workspace",
 };
 
+// The kind of scope inside a sentence: lower case in English, a noun in German.
+export function scopeInText(type: PromptScopeType, locale: Locale = "en"): string {
+  return t(locale, SCOPE_LABEL[type].toLowerCase(), SCOPE_LABEL[type]);
+}
+
 export function scopeLabel(template: Pick<PromptTemplateView, "scope_type" | "scope_id">, names?: Map<string, string>) {
   if (template.scope_type === "global" || !template.scope_id) return SCOPE_LABEL.global;
   // Names are keyed by scope key ("workspace:<id>", scopeNames) or by id.
@@ -58,55 +62,6 @@ export function scopeLabel(template: Pick<PromptTemplateView, "scope_type" | "sc
 
 export function publishedVersion(template: PromptTemplateView | undefined): PromptVersion | undefined {
   return template?.versions.find((item) => item.state === "published");
-}
-
-const TEXT: Record<string, string> = {
-  prompt_key_not_found: "This prompt key is not registered in the catalog.",
-  prompt_version_not_found: "This version does not exist.",
-  prompt_version_not_draft: "Only a draft can be submitted for review; this version is no longer a draft.",
-  prompt_version_retired: "This version is already retired.",
-  prompt_review_required: "Every System prompt text needs a four-eyes review: submit the draft before publishing.",
-  prompt_already_shipped: "This text already is the shipped text.",
-  prompt_scope_not_found: "The Workspace or agent definition of this scope does not exist.",
-  prompt_scope_forbidden: "You may not write texts for this scope: global texts need a platform admin, Workspace texts an owner or admin of that Workspace, workflow texts the workflow's creator or an admin.",
-  prompt_workflow_not_found: "No workflow with this key exists, so it cannot have its own texts.",
-  prompt_scope_invalid: "The scope is invalid: global takes no id, a workflow or Workspace needs one.",
-  governance_approval_required: "Publishing needs an approved four-eyes approval for exactly this version.",
-  self_approval_not_allowed: "The approval rule does not allow approving your own change: another person who may change this scope approves it.",
-  http_403: "You may not see or change these texts. Ask a platform admin, or an owner of your Workspace or workflow.",
-};
-
-// prompt_scope_forbidden carries the scope it refused: say who may write there.
-const FORBIDDEN_TEXT: Record<string, string> = {
-  global: "Only a platform admin may change the global text. Write it for your Workspace or workflow instead.",
-  workspace: "Only an owner or admin of this Workspace may change its texts.",
-  workflow: "Only the workflow's creator or a platform admin may change its texts.",
-};
-
-const REASON_TEXT: Record<string, string> = {
-  placeholder_unknown: "The body uses placeholders this key does not declare",
-  placeholder_unbound: "The body uses a placeholder the call site does not supply",
-  body_empty: "The body is empty",
-  body_too_long: "The body is longer than the catalog allows",
-  unknown_key: "The key is not registered",
-};
-
-export type PromptRefusal = Refusal & { names: string[] };
-
-export function describePromptRefusal(error: unknown): PromptRefusal {
-  const base = describeRefusal(error);
-  const facts = error instanceof RegistryApiError ? error.facts : {};
-  const names = Array.isArray(facts.names) ? facts.names.map(String) : [];
-  if (base.code === "prompt_template_unavailable") {
-    const reason = String(facts.reason ?? "");
-    const text = REASON_TEXT[reason] ?? `The template was refused (${reason || "no reason"})`;
-    return { code: base.code, text: names.length ? `${text}: ${names.join(", ")}.` : `${text}.`, names };
-  }
-  if (base.code === "prompt_scope_forbidden") {
-    const text = FORBIDDEN_TEXT[String(facts.scope_type ?? "")] ?? TEXT.prompt_scope_forbidden;
-    return { ...base, text, names };
-  }
-  return { ...base, text: TEXT[base.code] ?? base.text, names };
 }
 
 // A key is overridden when its published global version is not the shipped (seed) text.
@@ -161,10 +116,11 @@ export function contextOf(scope: ScopeRef): Partial<Record<PromptScopeType, stri
 }
 
 // Where the text a run gets comes from: "the shipped text", "the global text", "the text from workspace Payments".
-export function sourceLabel(scope: ScopeRef | null, names: Map<string, string>): string {
-  if (!scope) return "the shipped text";
-  if (scope.scope_type === "global" || !scope.scope_id) return "the global text";
-  return `the text from ${SCOPE_LABEL[scope.scope_type].toLowerCase()} ${names.get(scopeKey(scope)) ?? scope.scope_id}`;
+export function sourceLabel(scope: ScopeRef | null, names: Map<string, string>, locale: Locale = "en"): string {
+  if (!scope) return t(locale, "the shipped text", "den mitgelieferten Text");
+  if (scope.scope_type === "global" || !scope.scope_id) return t(locale, "the global text", "den globalen Text");
+  const where = `${scopeInText(scope.scope_type, locale)} ${names.get(scopeKey(scope)) ?? scope.scope_id}`;
+  return t(locale, `the text from ${where}`, `den Text aus ${where}`);
 }
 
 // The scopes to choose from in the drawer: what the server says the user may write, plus every scope that already

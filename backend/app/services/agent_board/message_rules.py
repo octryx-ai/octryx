@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..model_gateway.inbound.secret_scan import contains_secret
+from ..secret_scan import contains_secret
 from .envelope import KIND_DECISION_REQUEST
 
 MAX_BODY_BYTES = 8 * 1024

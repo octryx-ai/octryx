@@ -1,6 +1,8 @@
 import {
   formatRunTime,
+  type SchedulePreview,
   type SchedulePreviewState,
+  type ScheduleRun,
   type ScheduleSubmitGate,
 } from "./scheduleModel";
 
@@ -9,6 +11,52 @@ type SchedulerNextRunsPreviewProps = {
   gate: ScheduleSubmitGate;
   onRetry: () => void;
 };
+
+function NextRunItem({ run }: { run: ScheduleRun }) {
+  return (
+    <li>
+      {formatRunTime(run.local)}
+      {run.dst_gap ? (
+        <span className="admin-scheduler__run-note">
+          {" "}
+          — clocks go forward: the set time does not exist that day,
+          so it runs at this time
+        </span>
+      ) : null}
+      {run.dst_repeat ? (
+        <span className="admin-scheduler__run-note">
+          {" "}
+          — clocks go back: this time occurs twice, and it runs
+          again
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+// The answer for one expression: its runs or why it is not valid, a warning, and whose clock counts.
+function CalculatedRuns({ result }: { result: SchedulePreview }) {
+  return (
+    <>
+      {result.valid ? (
+        <ol className="admin-scheduler__runs">
+          {result.next_runs.map((run) => (
+            <NextRunItem key={run.at_utc} run={run} />
+          ))}
+        </ol>
+      ) : (
+        <div className="admin-panel__form-error">{result.error?.message}</div>
+      )}
+      {result.warning ? (
+        <div className="admin-scheduler__warning">{result.warning.message}</div>
+      ) : null}
+      <div className="admin-form-help">
+        Times use the time zone <strong>{result.timezone.name}</strong> of this
+        server process. {result.scheduling.message}
+      </div>
+    </>
+  );
+}
 
 // Calculated next fire times for the expression in the form. These are the
 // scheduler engine's own calculations, not observed runs.
@@ -44,45 +92,7 @@ export function SchedulerNextRunsPreview({
         </div>
       ) : null}
       {preview.status === "ready" ? (
-        <>
-          {preview.result.valid ? (
-            <ol className="admin-scheduler__runs">
-              {preview.result.next_runs.map((run) => (
-                <li key={run.at_utc}>
-                  {formatRunTime(run.local)}
-                  {run.dst_gap ? (
-                    <span className="admin-scheduler__run-note">
-                      {" "}
-                      — clocks go forward: the set time does not exist that day,
-                      so it runs at this time
-                    </span>
-                  ) : null}
-                  {run.dst_repeat ? (
-                    <span className="admin-scheduler__run-note">
-                      {" "}
-                      — clocks go back: this time occurs twice, and it runs
-                      again
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <div className="admin-panel__form-error">
-              {preview.result.error?.message}
-            </div>
-          )}
-          {preview.result.warning ? (
-            <div className="admin-scheduler__warning">
-              {preview.result.warning.message}
-            </div>
-          ) : null}
-          <div className="admin-form-help">
-            Times use the time zone{" "}
-            <strong>{preview.result.timezone.name}</strong> of this server
-            process. {preview.result.scheduling.message}
-          </div>
-        </>
+        <CalculatedRuns result={preview.result} />
       ) : null}
       {gate.notice ? (
         <div className="admin-scheduler__warning">{gate.notice}</div>

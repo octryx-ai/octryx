@@ -2,29 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
-from app.services.execution_profile_status import (
+from ..execution_gate_contract import (
     EXECUTION_PROFILE_STATUS_ALLOWED,
     EXECUTION_PROFILE_STATUS_DENIED,
     EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL,
     EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
     EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
+    GATE_SOURCE_UNKNOWN_STATUS,
+    GATE_STATUS_NEEDS_CONFIRMATION,
+    ExecutionGateDecision,
 )
+from ..workflow_selection.resolution_states import STATUS_NEEDS_CONFIRMATION, WORKFLOW_PROPOSAL_SOURCE
 
-from ..trace_gate_outcome import gate_outcome_marker
-from ..workflow_routing.proposal_states import STATUS_NEEDS_CONFIRMATION, WORKFLOW_PROPOSAL_SOURCE
-
+# Equal to ``execution_gate_contract`` (pinned by a unit test); spelled out because the chat
+# client's contract test reads these literals from this file.
 GATE_SOURCE_PROFILE = "execution_profile"
-# Turn-trace ``source``/gate id of a persisted execution-gate outcome.
-EXECUTION_GATE_TRACE_SOURCE = "execution_gate"
 GATE_SOURCE_MISSING_PROFILE = "missing_profile"
-GATE_SOURCE_UNKNOWN_STATUS = "unknown_execution_profile_status"
-# Equal to the proposal vocabulary (``workflow_routing/proposal_states.py``); spelled out
-# because the chat client's contract test reads these literals from this file.
 GATE_SOURCE_WORKFLOW_PROPOSAL = "workflow_proposal"
-GATE_STATUS_NEEDS_CONFIRMATION = "needs_confirmation"
 _NEEDS_CONFIRMATION_MESSAGE = (
     "A workflow was suggested for this request. It runs as a workflow run and does not start without your "
     "confirmation. Nothing was executed. Start the suggested workflow or continue without a workflow."
@@ -55,35 +51,6 @@ _MISSING_ORIGIN_MESSAGE = (
     "This message was not run: Octryx could not tell how it was started, so nothing was executed. "
     "Send it again as a new message in this chat. If this keeps happening, ask your Workspace admin to look at it."
 )
-
-
-@dataclass(frozen=True, slots=True)
-class ExecutionGateDecision:
-    allowed: bool
-    status: str
-    decision_source: str
-    reason: str
-    user_message: str
-
-    def to_metadata(self) -> dict[str, Any]:
-        return {
-            "allowed": self.allowed,
-            "status": self.status,
-            "decision_source": self.decision_source,
-            "reason": self.reason,
-        }
-
-    def trace_output(self) -> dict[str, Any]:
-        output = {
-            "source": EXECUTION_GATE_TRACE_SOURCE,
-            "profile_status": self.status,
-            "decision_source": self.decision_source,
-            "reason": self.reason,
-            **gate_outcome_marker(
-                gate=EXECUTION_GATE_TRACE_SOURCE, label="execution gate", status=self.status, reason=self.reason
-            ),
-        }
-        return output
 
 
 def _pending_workflow_proposal(profile: dict[str, Any]) -> bool:
@@ -159,12 +126,4 @@ def evaluate_execution_gate(execution_profile: Any) -> ExecutionGateDecision:
     )
 
 
-__all__ = [
-    "GATE_SOURCE_MISSING_PROFILE",
-    "GATE_SOURCE_PROFILE",
-    "GATE_SOURCE_UNKNOWN_STATUS",
-    "GATE_SOURCE_WORKFLOW_PROPOSAL",
-    "GATE_STATUS_NEEDS_CONFIRMATION",
-    "ExecutionGateDecision",
-    "evaluate_execution_gate",
-]
+__all__ = ["evaluate_execution_gate"]

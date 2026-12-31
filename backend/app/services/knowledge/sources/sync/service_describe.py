@@ -5,31 +5,17 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .....models.project.knowledge_source_sync import (
-    CONNECTOR_KIND_GIT_REPOSITORY,
-    CONNECTOR_KIND_JIRA,
-    KnowledgeSourceConnector,
-    KnowledgeSourceSyncRun,
-)
+from .....models.project.knowledge_source_sync import KnowledgeSourceConnector, KnowledgeSourceSyncRun
 from .....time_utils import utc_now
 from ...access.authorization import AuthorizedWorkspace
-from ..repository_git_token import git_token_state
-from ..repository_snapshot.labels import display_label
 from .cursor import SyncCursor
-from .git_autolink import describe_candidates, git_connection_candidates
-from .git_config import ACCESS_MODE
 from .items import served_item_count
-from .jira_release_config import release_sync_state
 from .kinds import KINDS
 from .utc import utc_iso
 
 MAX_CONNECTORS_LISTED = 50
 CURSOR_TIME_FIELDS = ("pass_started_at", "last_completed_at", "changes_since", "incremental_started_at",
                       "last_pass_closed_at")
-
-
-async def connection_candidates(db: AsyncSession, project_id: str, scope: dict | None) -> list[dict[str, str]]:
-    return describe_candidates(await git_connection_candidates(db, project_id, scope))
 
 
 def describe_run(run: KnowledgeSourceSyncRun | None, *, with_outcomes: bool = False) -> dict | None:
@@ -94,20 +80,7 @@ async def describe_connector(db: AsyncSession, row: KnowledgeSourceConnector) ->
         # The items it serves to search now, the same count for synced runs and launcher snapshots.
         "served_items": await served_item_count(db, row),
     }
-    if row.kind == CONNECTOR_KIND_GIT_REPOSITORY:
-        # "<name> (<version>, <short commit>)" for the source list.
-        described["display_label"] = display_label(dict(row.scope or {}))
-        # The linked connection (ids only) and what agents may do on the repository through it.
-        described["connection_id"] = row.connection_id
-        if not row.connection_id:
-            # The connections a picker offers for this unlinked repository (id, name, type; ``git_autolink.py``).
-            described["connection_candidates"] = await connection_candidates(db, row.project_id, row.scope)
-        described["access_mode"] = (row.scope or {}).get(ACCESS_MODE)
-        # Whether the repository has its own Git token, when and by whom; never the token.
-        described["git_token"] = await git_token_state(db, row.project_id, row.scope)
-    if row.kind == CONNECTOR_KIND_JIRA:
-        # off, active (with its project -> product mapping) or needs_configuration (no product).
-        described["release_sync"] = release_sync_state(dict(row.scope or {}))
+    # The stored record stays readable without its provider; only the provider adds what its kind can do.
     entry = KINDS.get(row.kind)
     if entry is not None and entry.describe is not None:
         described |= await entry.describe(db, row)

@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .alias_catalog import CAPABILITY_REASONING, CAPABILITY_TOOLS, AliasEntry
-from .errors import (
+from ...gateway_contract.alias_entry import CAPABILITY_REASONING, CAPABILITY_TOOLS, AliasEntry
+from ...gateway_contract.errors import (
     GATEWAY_STATE_FALLBACK_VIOLATION,
     GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
     LiteLLMGatewayError,

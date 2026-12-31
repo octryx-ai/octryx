@@ -6,15 +6,15 @@ import pytest
 
 from app.services.tool_access_policy import tool_project_policy_decision
 from app.services.tool_config import TOOL_CONFIG_PRESETS
-from app.tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
-from app.tools.connector_activation_catalog import COMPOSITE_CONNECTOR_MEMBERS, CONNECTOR_CONFIG_KEYS
-from app.tools.definitions import get_tool_definition_metadata
-from app.tools.definitions.connector_ownership import (
+from app.tool_definitions import get_tool_definition_metadata
+from app.tool_definitions.connector_ownership import (
     CONNECTOR_BY_OWNED_TOOL,
     CONNECTOR_TOOL_OWNERSHIP,
     SERVICE_ONLY_TOOL_CONNECTORS,
     SERVICE_ONLY_TOOLS,
 )
+from app.tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
+from app.tools.connector_activation_catalog import COMPOSITE_CONNECTOR_MEMBERS, CONNECTOR_CONFIG_KEYS
 from app.tools.registry import TOOL_REGISTRY_ENTRIES, execute_tool, get_tool_definitions
 from app.tools.visibility import connector_activation_decision, tool_visibility_decision
 
@@ -77,13 +77,13 @@ def test_no_tool_implemented_under_connectors_is_registered_as_built_in():
 def test_ownership_table_does_not_shadow_a_definition_module_owner():
     # ``CONNECTOR_PROVIDER_BY_TOOL`` merges the table last; a silent override of an
     # owner derived from a definition module would be a hidden ownership change.
-    from app.tools import definitions
-    from app.tools.definitions.bitbucket import get_bitbucket_definitions
-    from app.tools.definitions.classification import GENERIC_CONNECTOR_DEFINITIONS, INCIDENT_MANAGEMENT_DEFINITION_NAMES
-    from app.tools.definitions.confluence import get_confluence_definitions
-    from app.tools.definitions.github import get_github_definitions
-    from app.tools.definitions.gitlab import get_gitlab_definitions
-    from app.tools.definitions.jira import get_jira_definitions
+    from app import tool_definitions as definitions
+    from app.tool_definitions.bitbucket import get_bitbucket_definitions
+    from app.tool_definitions.classification import GENERIC_CONNECTOR_DEFINITIONS, INCIDENT_MANAGEMENT_DEFINITION_NAMES
+    from app.tool_definitions.confluence import get_confluence_definitions
+    from app.tool_definitions.github import get_github_definitions
+    from app.tool_definitions.gitlab import get_gitlab_definitions
+    from app.tool_definitions.jira import get_jira_definitions
 
     module_owned = {
         *get_bitbucket_definitions(),

@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
+from app.connector_packs.jira.records import extract as extract_jira
+from app.connector_packs.jira.records import scoped_patterns
+from app.connector_packs.kubernetes.records import extract as extract_inventory
+from app.connector_packs.servicenow.records import extract as extract_servicenow
 from app.models.project.knowledge_source_sync import KnowledgeSourceConnector
 from app.models.project.knowledge_structured import KnowledgeStructuredEdge, KnowledgeStructuredNode
 from app.services.knowledge.access.authorization import authorize_workspace
@@ -13,9 +17,7 @@ from app.services.knowledge.structured.build import claim_next_build, request_bu
 from app.services.knowledge.structured.build_slice import run_build_slice
 from app.services.knowledge.structured.build_states import TRIGGER_MANUAL
 from app.services.knowledge.structured.facts import SpanRef, node_id
-from app.services.knowledge.structured.ops_records import extract_inventory, extract_jira, extract_servicenow
 from app.services.knowledge.structured.profile import structured_profile
-from app.services.knowledge.structured.tickets import jira_pattern
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
 
@@ -86,7 +88,7 @@ Cluster: EKS demo-nonprod-eks (AWS account nonprod, eu-central-1).
 """
 
 CITE = lambda offset: SpanRef(1)  # noqa: E731 - offsets are checked in the ledger test
-JIRA = jira_pattern(("ACME",))
+JIRA = scoped_patterns([{"project_keys": ["ACME"]}])
 
 
 def _edges(extraction):
@@ -205,3 +207,25 @@ async def test_a_reader_sees_the_records_own_statement_not_a_stub_of_it(db):
     await db.commit()
     view = (await visible_nodes(db, authorized, {change}))[change]
     assert view.label == "CHG0000202 Deploy" and view.revisions == set(revisions)
+
+
+async def test_ticket_patterns_never_cross_workspaces_or_expand_an_explicit_profile(db):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from app.services.knowledge.structured.tickets import find_tickets
+    from app.services.knowledge.structured.tickets import scoped_patterns as workspace_patterns
+
+    first, second = await seed_workspace(db), await seed_workspace(db)
+    for project_id, key in [(first, "FIRST"), (second, "SECOND")]:
+        db.add(KnowledgeSourceConnector(project_id=project_id, connector_key="tracker", kind="jira",
+                                       scope={"project_keys": [key]}, products=[], cursor={}))
+    await db.commit()
+    profile = structured_profile()
+    for workspace, expected in [(first, "FIRST-1"), (second, "SECOND-1")]:
+        context = SimpleNamespace(db=db, project_id=workspace, profile=profile, memo={})
+        patterns = await workspace_patterns(context)
+        assert find_tickets("FIRST-1 SECOND-1", profile, patterns) == [("JiraIssue", expected)]
+    restricted = replace(profile, ops_connector_kinds=("kubernetes",))
+    context = SimpleNamespace(db=db, project_id=first, profile=restricted, memo={})
+    assert not await workspace_patterns(context)

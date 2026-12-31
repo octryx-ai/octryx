@@ -11,40 +11,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ProjectUserRoleAssignment, Role, User, UserProject, UserRole
 from ..models.integration.webhook import Webhook
+from ..models.security.service_identity import (
+    ACCOUNT_TYPE_WEBHOOK_SERVICE,
+    SERVICE_USER_PROJECT_ROLE,
+    SERVICE_USER_ROLE,
+    has_viewer_binding,
+    webhook_service_username,
+)
 
 STATE_WEBHOOK_SERVICE_USER_NOT_CONFIGURED = "webhook_service_user_not_configured"
-ACCOUNT_TYPE_WEBHOOK_SERVICE = "webhook_service"
-SERVICE_USER_ROLE = "viewer"
-SERVICE_USER_PROJECT_ROLE = "viewer"
 _EMAIL_DOMAIN = "webhook-service.octryx.invalid"
-
-
-async def _already_bound(db: AsyncSession, user_id: str, project_id: str) -> bool:
-    role_query = select(Role.name).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user_id)
-    roles = (await db.execute(role_query)).scalars().all()
-    memberships = (
-        await db.execute(select(UserProject.project_id, UserProject.role).where(UserProject.user_id == user_id))
-    ).all()
-    assignments = (
-        await db.execute(
-            select(ProjectUserRoleAssignment.project_id, ProjectUserRoleAssignment.role_name)
-            .where(ProjectUserRoleAssignment.user_id == user_id)
-        )
-    ).all()
-    wanted = [(project_id, SERVICE_USER_PROJECT_ROLE)]
-    return (
-        list(roles) == [SERVICE_USER_ROLE]
-        and [tuple(row) for row in memberships] == wanted
-        and [tuple(row) for row in assignments] == wanted
-    )
 
 
 class WebhookServiceUserConflictError(RuntimeError):
     pass
-
-
-def webhook_service_username(webhook_id: str) -> str:
-    return f"webhook-service-{webhook_id}"
 
 
 async def ensure_webhook_service_user(db: AsyncSession, webhook: Webhook) -> User:
@@ -68,7 +48,7 @@ async def ensure_webhook_service_user(db: AsyncSession, webhook: Webhook) -> Use
         db.add(user)
         await db.flush()
     user.is_active = True
-    if await _already_bound(db, user.id, webhook.project_id):
+    if await has_viewer_binding(db, user.id, webhook.project_id):
         # Idempotent: nothing is deleted and re-inserted when the membership already matches, so concurrent
         # alerts never collide on the membership unique indexes.
         return user

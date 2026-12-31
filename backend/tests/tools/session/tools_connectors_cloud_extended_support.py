@@ -167,7 +167,9 @@ def _gcp_response(url):
     return None
 
 
-async def _fake_http_json(method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None):
+async def _fake_http_json(
+    method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None, reads=False
+):
     if "management.azure.com" in url:
         assert headers["Authorization"].startswith("Bearer azure-token")
         response = _azure_response(url)

@@ -38,10 +38,9 @@ type ContainerControllersParams = {
   sanitizeOfficeTemplateKey: (value: string) => string;
 };
 
-export function useAdminPanelContainerControllers(
-  params: ContainerControllersParams,
-) {
-  const baseParams = {
+// The flat parameter set every controller hook reads: the container's own values, then each state slice.
+function flattenControllerParams(params: ContainerControllersParams) {
+  return {
     onApprovalStateChanged: params.onApprovalStateChanged,
     providers: params.providers,
     setProviders: params.setProviders,
@@ -69,6 +68,12 @@ export function useAdminPanelContainerControllers(
     ...params.webhookState,
     ...params.workflowState,
   };
+}
+
+export function useAdminPanelContainerControllers(
+  params: ContainerControllersParams,
+) {
+  const baseParams = flattenControllerParams(params);
 
   const loadTab = useAdminTabLoader(baseParams as any);
 

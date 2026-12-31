@@ -11,8 +11,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..system_config import get_system_config_value, set_system_config_value
+from ..config_store.values import get_system_config_value, set_system_config_value
+from .extraction import _build_ai_ready_corp_identity_template
 from .normalized_template_manifest import NORMALIZATION_MANIFEST_NAME
+from .parsing import utc_now_iso
 from .registry_templates import _build_template_map
 from .storage import describe_profile_storage_lifecycle
 from .templates import CORP_IDENTITY_TEMPLATE_SUFFIXES
@@ -90,9 +92,6 @@ async def save_registry(db: AsyncSession, profiles: list[dict[str, Any]]) -> Non
 async def ensure_ai_ready_profile_assets(
     db: AsyncSession,
     profile: dict[str, Any],
-    *,
-    build_ai_ready_template: Callable[[Path, Path], dict[str, str]],
-    utc_now_iso: Callable[[], str],
 ) -> dict[str, Any]:
     ai_template_path = Path(str(profile.get("ai_template_path") or "")).expanduser()
     if ai_template_path.exists() and ai_template_path.is_file():
@@ -103,7 +102,7 @@ async def ensure_ai_ready_profile_assets(
         return profile
     if source_path.suffix.lower() not in {".potx", ".pptx"}:
         return profile
-    ai_ready = build_ai_ready_template(source_path, profile_root)
+    ai_ready = _build_ai_ready_corp_identity_template(source_path, profile_root)
     updated_profile = {
         **profile,
         "updated_at": utc_now_iso(),
@@ -160,20 +159,12 @@ async def list_corp_identity_profiles(db: AsyncSession) -> dict[str, Any]:
 async def get_corp_identity_profile_detail(
     db: AsyncSession,
     profile_id: str,
-    *,
-    build_ai_ready_template: Callable[[Path, Path], dict[str, str]],
-    utc_now_iso: Callable[[], str],
 ) -> dict[str, Any]:
     payload = await list_corp_identity_profiles(db)
     profile = next((item for item in payload["profiles"] if item["id"] == profile_id), None)
     if profile is None:
         raise FileNotFoundError(profile_id)
-    profile = await ensure_ai_ready_profile_assets(
-        db,
-        profile,
-        build_ai_ready_template=build_ai_ready_template,
-        utc_now_iso=utc_now_iso,
-    )
+    profile = await ensure_ai_ready_profile_assets(db, profile)
     profile_root = Path(str(profile.get("profile_root") or "")).expanduser()
     return {
         **profile,

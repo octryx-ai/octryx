@@ -103,10 +103,10 @@ export function TraceRawSections({ trace }: { trace: TurnTrace }) {
   return (
     <div className="turn-trace-sections">
       {sections.map(([title, value]) => (
-        <section key={title} className="turn-trace-section">
-          <h4>{title}</h4>
+        <details key={title} className="turn-trace-section trace-raw">
+          <summary className="trace-disclosure__summary"><h4>{title}</h4></summary>
           <TraceValue value={value} />
-        </section>
+        </details>
       ))}
     </div>
   );

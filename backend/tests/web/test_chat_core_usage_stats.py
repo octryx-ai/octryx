@@ -6,8 +6,8 @@ from decimal import Decimal
 import pytest
 
 from app.models import Message, Session, ToolCall, TurnTrace, UsageEvent
-from app.web._helpers._serialization_ext import _serialize_thread_stats
-from app.web._helpers.thread_usage_stats import _load_thread_usage_stats
+from app.web.chat._thread_stats_payload import serialize_thread_stats
+from app.web.chat._thread_usage_stats import load_thread_usage_stats
 
 
 @pytest.mark.asyncio
@@ -72,8 +72,8 @@ async def test_thread_usage_stats_include_cost_and_model_breakdown(db, auth_user
     )
     await db.flush()
 
-    stats = await _load_thread_usage_stats(db, session_ids=[session.id])
-    payload = _serialize_thread_stats(stats)
+    stats = await load_thread_usage_stats(db, session_ids=[session.id])
+    payload = serialize_thread_stats(stats)
 
     assert payload is not None
     assert payload["totalCost"] == 0.0072
@@ -142,8 +142,8 @@ async def test_thread_usage_stats_keep_deterministic_steps_out_of_llm_requests(d
     )
     await db.flush()
 
-    stats = await _load_thread_usage_stats(db, session_ids=[session.id])
-    payload = _serialize_thread_stats(stats)
+    stats = await load_thread_usage_stats(db, session_ids=[session.id])
+    payload = serialize_thread_stats(stats)
 
     assert payload is not None
     assert payload["requestCount"] == 0

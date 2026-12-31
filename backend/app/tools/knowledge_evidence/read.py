@@ -6,6 +6,7 @@ from typing import Any
 
 from ...services.knowledge.ledger.errors import EvidenceLedgerError
 from ...services.knowledge.retrieval.scoped import scoped_read
+from ...services.knowledge.temporal.decision_evidence import decision_context, parse_day
 from ..context import ToolContext
 from ._scope import failure, knowledge_scope
 from .source_links import read_source_url
@@ -27,6 +28,8 @@ class KnowledgeReadTool:
             return scope
         window = params.get("window", DEFAULT_WINDOW)
         try:
+            as_of = parse_day(params.get("as_of"))
+            observed_on = parse_day(params.get("observed_on"))
             workspace_id, read = await scoped_read(
                 context.db, scope=scope, evidence_key=params.get("evidence_key"), window=window
             )
@@ -40,7 +43,9 @@ class KnowledgeReadTool:
             primary_workspace_id=scope.primary.project_id,
             evidence_key=read.evidence_key,
         )
+        decisions = decision_context(read.passages, as_of=as_of, observed_on=observed_on)
         return {
+            **({"decision_context": {**decisions, "revision_current": read.current}} if decisions else {}),
             "state": "ok",
             "workspace": scope.name_of(workspace_id),
             "evidence_key": read.evidence_key,

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { buildChatSendBody } from "../../src/chat/chatSendPayload.ts";
+import { buildChatSendBody } from "../../src/features/composer/chatSendPayload.ts";
 import {
   AUTOMATIC_LABEL,
   automaticWorkflowChip,

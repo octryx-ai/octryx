@@ -6,8 +6,8 @@ import secrets
 
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -23,6 +23,12 @@ class DeviceJob(WorkspaceBound, Base):
     __workspace_owners__ = {"session_id": "sessions"}
     __workspace_column__ = "workspace_id"
     __tablename__ = "device_jobs"
+    STATUS_WAITING = "waiting_runner"
+    STATUS_OFFERED = "offered"
+    STATUS_RUNNING = "running"
+    ACTIVE_STATUSES = (STATUS_OFFERED, STATUS_RUNNING)
+    BUSY_STATUSES = (STATUS_WAITING, *ACTIVE_STATUSES)
+    STATUS_LOST = "device_lost"
     __table_args__ = (Index("ix_device_jobs_device_status", "device_id", "status"),)
 
     id = Column(String(40), primary_key=True, default=job_pk)

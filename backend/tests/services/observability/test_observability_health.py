@@ -17,7 +17,7 @@ from app.models import (
     TurnTrace,
 )
 from app.services.observability.health_read_model import health_overview
-from app.services.observability.run_summary import run_summary_fields
+from app.services.run_records.summary import run_summary_fields
 from app.time_utils import utc_now
 from tests.observability_support import add_trace, admin_user, call_as, session_for, user_with_role, workspace
 

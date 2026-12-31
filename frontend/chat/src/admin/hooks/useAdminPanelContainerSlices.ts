@@ -15,7 +15,7 @@ import { useAdminTaskState } from "./useAdminTaskState";
 import { useAdminUsageBrandingState } from "./useAdminUsageBrandingState";
 import { useAdminWebhookState } from "./useAdminWebhookState";
 import { useAdminWorkflowState } from "./useAdminWorkflowState";
-import { sanitizeOfficeTemplateKey } from "../utils/adminPanelHelpers";
+import { sanitizeOfficeTemplateKey } from "../../features/format/adminPanelHelpers";
 import type { ReadJsonFn } from "./useAdminTabLoader.types";
 
 // `isAdmin`: only an admin loads the admin-only lists; a member's page never asks for what it may not read (no 403).

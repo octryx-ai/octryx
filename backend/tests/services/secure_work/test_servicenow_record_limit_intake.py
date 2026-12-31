@@ -25,7 +25,8 @@ async def test_the_scripted_intake_imports_only_the_connectors_groups(db, sn):  
                                incident(2, "New", assignment_group="Service Desk"),
                                incident(3, "New", assignment_group="Database")]
     project_id, admin = await workspace(db, servicenow_assignment_groups=["Network Ops", "Service Desk"])
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                           activate_new=True)
     summary = (await run_intake(db, row=row, user=admin, dry_run=False))["summary"]
     assert set(await _items(db, project_id)) == {"INC0000001", "INC0000002"}
     assert summary["assignment_groups"] == ["Network Ops", "Service Desk"]
@@ -36,7 +37,8 @@ async def test_the_table_api_intake_adds_the_condition_and_rechecks_each_record(
                            as_all(incident(2, "New", assignment_group=DESK))]
     sn.list_keys[TABLE_PATH] = "result"
     project_id, admin = await workspace(db, servicenow_api_style="table", servicenow_assignment_groups=[NET_ID])
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "sysparm_query": "priority=1"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "sysparm_query": "priority=1"}, user=admin,
+                           activate_new=True)
     await run_intake(db, row=row, user=admin, dry_run=False)
     _path, params, _auth = sn.api_requests[-1]
     assert params["sysparm_query"] == f"assignment_groupIN{NET_ID}^priority=1^ORDERBYDESCnumber"
@@ -52,7 +54,8 @@ async def test_the_intake_override_narrows_and_can_never_widen(db, sn):  # noqa:
     sn.data[INCIDENTS_PATH] = [incident(1, "New", assignment_group="Network Ops"),
                                incident(2, "New", assignment_group="Service Desk")]
     project_id, admin = await workspace(db, servicenow_assignment_groups=["Network Ops", "Service Desk"])
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "assignment_groups": ["service desk"]}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "assignment_groups": ["service desk"]}, user=admin,
+                           activate_new=True)
     await run_intake(db, row=row, user=admin, dry_run=False)
     assert set(await _items(db, project_id)) == {"INC0000002"}
     scope = await limit_scope(db, project_id, {"assignment_groups": ["service desk"]})
@@ -84,7 +87,8 @@ async def test_items_of_other_groups_are_out_of_scope_and_never_closed_as_left(d
     sn.data[INCIDENTS_PATH] = [incident(1, "New", assignment_group="Network Ops"),
                                incident(2, "New", assignment_group="Service Desk")]
     project_id, admin = await workspace(db)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                           activate_new=True)
     await run_intake(db, row=row, user=admin, dry_run=False)  # before the limit: both imported
     row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "assignment_groups": ["Network Ops"]}, user=admin)
     sn.data[INCIDENTS_PATH] = [incident(2, "New", assignment_group="Service Desk")]  # INC1 left the open set
@@ -100,7 +104,8 @@ async def test_a_listing_cut_by_the_scan_bound_is_incomplete_and_closes_nothing(
     sn.data[INCIDENTS_PATH] = [incident(1, "New", assignment_group="Network Ops")]
     project_id, admin = await workspace(db, servicenow_assignment_groups=["Network Ops"],
                                         servicenow_page_size=1)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                           activate_new=True)
     await run_intake(db, row=row, user=admin, dry_run=False)
     # INC1 is now behind three records of another group; the scan stops before it is seen again.
     sn.data[INCIDENTS_PATH] = [incident(i, "New", assignment_group="Service Desk") for i in (5, 6, 7)] + [

@@ -1,52 +1,29 @@
-"""Tracker write-back drivers: one explicit contract per source system."""
+"""Runs a transition's write-back through the item's source adapter (``source_write_back``)."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any, Protocol
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkItem
 from ...models.runtime.secure_work import WorkItemWorkflowDefinition
-from .jira.jira_state_sync import execute_jira_state_sync
+from ...models.runtime.work_persistence_compat import PREVIEW_KEY
+from .external_actions import run_tracker_action
 from .platform_items import PLATFORM_SOURCE_TYPE
-from .sync_policy import executes, load_item_intake
+from .source_write_back import adapter_preview, will_write_source, write_back_of
+from .sync_policy import SYNC_MODE_EXECUTE, effective_sync_mode, load_item_intake
 
 logger = logging.getLogger(__name__)
 
-
-class TrackerStateSyncDriver(Protocol):
-    async def __call__(
-        self,
-        db: AsyncSession,
-        *,
-        item: WorkItem,
-        workflow: WorkItemWorkflowDefinition,
-        preview: dict[str, Any],
-    ) -> dict[str, Any] | None: ...
+STATUS_NO_DRIVER = "no_driver"
+STATUS_PROPOSED = "proposed"
 
 
-async def _local_only_driver(
-    db: AsyncSession,
-    *,
-    item: WorkItem,
-    workflow: WorkItemWorkflowDefinition,
-    preview: dict[str, Any],
-) -> dict[str, Any] | None:
-    return None
-
-
-TRACKER_STATE_SYNC_DRIVERS: dict[str, TrackerStateSyncDriver] = {
-    "jira": execute_jira_state_sync,
-    PLATFORM_SOURCE_TYPE: _local_only_driver,
-}
-
-
-def _source_driver(source_type: str) -> TrackerStateSyncDriver | None:
-    from .intake.registry import source_for
-
-    return getattr(source_for(source_type), "state_sync_driver", None)
+def _no_driver(source_type: str, item: WorkItem) -> dict[str, Any]:
+    logger.warning("tracker_state_sync.no_driver source_type=%s work_item=%s", source_type, item.source_key)
+    return {"status": STATUS_NO_DRIVER, "source_type": source_type}
 
 
 async def execute_tracker_state_sync(
@@ -56,24 +33,26 @@ async def execute_tracker_state_sync(
     workflow: WorkItemWorkflowDefinition,
     preview: dict[str, Any],
 ) -> dict[str, Any] | None:
-    # An explicit ``no_driver`` marker keeps the gap visible in the preview; the transition still applies locally.
     source_type = str(item.source_type or "").strip().lower()
-    driver = TRACKER_STATE_SYNC_DRIVERS.get(source_type) or _source_driver(source_type)
-    if driver is None:
-        await load_item_intake(db, item)
-        if not executes(getattr(workflow, "sync_policy_json", None), item):
-            return None
-        logger.warning(
-            "tracker_state_sync.no_driver source_type=%s work_item=%s",
-            source_type,
-            item.source_key,
-        )
-        return {"status": "no_driver", "source_type": source_type}
-    return await driver(db, item=item, workflow=workflow, preview=preview)
+    if source_type == PLATFORM_SOURCE_TYPE:
+        return None
+    await load_item_intake(db, item)
+    adapter = write_back_of(source_type)
+    if adapter is None:
+        # The configured mode, not activation: nothing is called, and the gap must stay visible in the preview.
+        mode = effective_sync_mode(getattr(workflow, "sync_policy_json", None), item)
+        return _no_driver(source_type, item) if mode == SYNC_MODE_EXECUTE else None
+    sync = preview.get(PREVIEW_KEY) or {}
+    if not will_write_source(item, workflow, sync):
+        return None
+    actor = preview.get("applied_by") or {}
+    if not actor.get("person") and not getattr(adapter, "unattended_write_back", False):
+        return {"executed": False, "status": STATUS_PROPOSED, "reason": "awaits_person",
+                "target_status": sync.get("target_status")}
+    driver, given = adapter.state_sync_driver, adapter_preview(preview)
+    if actor.get("user_id"):
+        return await run_tracker_action(db, driver=driver, item=item, workflow=workflow, preview=given)
+    return {"executed": False, "status": STATUS_PROPOSED, "reason": "missing_actor"}
 
 
-__all__ = [
-    "TRACKER_STATE_SYNC_DRIVERS",
-    "TrackerStateSyncDriver",
-    "execute_tracker_state_sync",
-]
+__all__ = ["STATUS_NO_DRIVER", "STATUS_PROPOSED", "execute_tracker_state_sync"]

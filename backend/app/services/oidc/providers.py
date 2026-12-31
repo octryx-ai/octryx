@@ -10,8 +10,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ...models import IdentityGroup, IdentityProvider, Role
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 from ..oidc_claims import (
     default_group_ids,
     default_role_names,

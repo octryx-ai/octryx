@@ -11,17 +11,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import LLMProvider
-from ...agent_gateway.contract import STATE_DENIED, STATE_NEEDS_CONFIGURATION
+from ...gateway_contract.agent import STATE_DENIED, STATE_NEEDS_CONFIGURATION
+from ...gateway_contract.alias_entry import CAPABILITY_TOOLS, AliasEntry, gateway_config_section
+from ...gateway_contract.driver import LITELLM_GATEWAY_DRIVER
+from ...gateway_contract.errors import GATEWAY_STATE_CAPABILITY_NOT_PROVEN, LiteLLMGatewayError
+from ..client_arguments import gateway_client_kwargs
 from ..data_policy import DataPolicyDecision
 from ..dispatch_admission import resolve_workspace_admission
-from ..litellm.alias_catalog import CAPABILITY_TOOLS, AliasEntry, gateway_config_section
 from ..litellm.client import CAPABILITY_DENIAL_NOT_DECLARED
 from ..litellm.config import LiteLLMGatewayConfig, build_gateway_config
 from ..litellm.entry_admission import admitted_alias_entry
-from ..litellm.errors import GATEWAY_STATE_CAPABILITY_NOT_PROVEN, LiteLLMGatewayError
 from ..litellm.evidence import build_call_evidence
 from ..litellm.project_admission import ProjectModelAdmission
-from ..litellm.runtime_admission import LITELLM_GATEWAY_DRIVER
 from .refusals import (
     REASON_ALIAS_NOT_LISTED,
     REASON_ALIAS_PROVIDER_AMBIGUOUS,
@@ -63,14 +64,6 @@ async def _active_providers(db: AsyncSession) -> list[LLMProvider]:
 
 async def _listing_providers(db: AsyncSession, alias: str) -> list[LLMProvider]:
     return [row for row in await _active_providers(db) if alias in _aliases_of(row)]
-
-
-async def _virtual_key_kwargs(db: AsyncSession, provider: LLMProvider) -> dict[str, Any]:
-    # Imported lazily: the control-plane service imports the provider registry,
-    # which imports back into this package.
-    from ...control_plane_service import build_provider_client_kwargs_async
-
-    return await build_provider_client_kwargs_async(db, provider)
 
 
 async def workspace_project_admission(db: AsyncSession, workspace_id: str) -> ProjectModelAdmission | InboundRefusal:
@@ -140,7 +133,7 @@ async def admit_inbound_call(
 
     try:
         entry, data_decision = _admitted_entry(project_admission, alias, provider, declares_tools=declares_tools)
-        kwargs = await _virtual_key_kwargs(db, provider)
+        kwargs = await gateway_client_kwargs(db, provider)
         config = build_gateway_config(
             endpoint_url=kwargs.get("endpoint_url"),
             virtual_key=kwargs.get("api_key"),

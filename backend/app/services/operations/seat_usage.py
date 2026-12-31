@@ -9,10 +9,10 @@ from typing import Any
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.usage import seat_pseudonym
 from ...models import AgentPresence, DeviceJob, Project, Session, UsageEvent, User
 from ...models.agent.device_job import DeviceJobEvent
 from ..devices.seat_quota import turn_limit
-from ..observability.agent_metrics import seat_pseudonym
 from ..problems.model import iso
 from .costs import SEAT_COST_SOURCE, CostQueryError
 

@@ -7,22 +7,22 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .data_classification.effect_rules import REASON_MCP_SERVER_OFF, mcp_server_off
-from .model_gateway.data_policy.classification import (
-    DATA_POLICY_CONFIG_KEY,
-    declared_classification,
-    resolve_data_classification,
+from .data_classification.effect_rules import mcp_server_off
+from .data_classification.instance_default import known_instance_default
+from .data_policy_contract import DATA_POLICY_CONFIG_KEY, declared_classification
+from .mcp_denial_reasons import (
+    DENIAL_REASONS,
+    REASON_MCP_SERVER_OFF,
+    REASON_MISSING_SERVER_NAME,
+    REASON_SERVER_DEACTIVATED,
+    REASON_SERVER_NOT_ACTIVE,
 )
+from .model_gateway.data_policy.classification import resolve_data_classification
 
 MCP_POLICY_CONFIG_KEY = "mcp_policy"
 ERROR_MCP_POLICY_INVALID = "mcp_policy_invalid"
 _SERVER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
 _MAX_ITEMS = 200
-REASON_MISSING_SERVER_NAME = "missing_server_name"
-REASON_SERVER_DEACTIVATED = "explicit_server_deactivation"
-REASON_SERVER_NOT_ACTIVE = "mcp_server_not_active_for_project"
-DENIAL_REASONS = frozenset({REASON_MISSING_SERVER_NAME, REASON_MCP_SERVER_OFF, REASON_SERVER_DEACTIVATED,
-                            REASON_SERVER_NOT_ACTIVE})
 
 
 class McpPolicyError(ValueError):
@@ -88,8 +88,6 @@ def _normalized_names(value: Any) -> set[str]:
 
 
 def effective_level(config: dict[str, Any], session_data_policy: Any = None) -> str | None:
-    from app.services.knowledge.projection.workspace_classification_values import known_instance_default
-
     resolved = resolve_data_classification(
         project_data_policy=config.get(DATA_POLICY_CONFIG_KEY), session_data_policy=session_data_policy
     )

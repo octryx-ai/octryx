@@ -42,8 +42,8 @@ EXPECTED_ACTIONS = {
         f"Write:{ABSENT_BUCKET}",
     ],
     DENIED_IDENTITY: [f"Read:{UNRELATED_BUCKET}", f"Write:{UNRELATED_BUCKET}"],
-    # list and delete inside the bucket, and no Read grant at all.
-    RETENTION_IDENTITY: [f"List:{BUCKET}", f"Write:{BUCKET}"],
+    # Inventory needs only a bucket listing.
+    RETENTION_IDENTITY: [f"List:{BUCKET}"],
 }
 
 # Fixed acceptance Workspaces: two distinct partitions of the same bytes.

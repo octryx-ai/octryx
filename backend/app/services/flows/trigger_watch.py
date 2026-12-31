@@ -43,10 +43,10 @@ async def _synced_keys(db: AsyncSession, workspace_id: str) -> set[str]:
     # A system that syncs into Work items starts flows through its Work item events, never twice.
     types = (await db.execute(select(WorkItemSyncConfig.source_type).where(
         WorkItemSyncConfig.project_id == workspace_id, WorkItemSyncConfig.is_active.is_(True)))).scalars()
-    keys: set[str] = set()
-    for source_type in types:
-        keys |= {"jira", "jsm"} if source_type == "jira" else {str(source_type)}
-    return keys
+    from ..team_facts.store import SAME_ACCOUNTS
+
+    keys = {str(kind) for kind in types}
+    return keys | {alias for alias, owner in SAME_ACCOUNTS.items() if owner in keys}
 
 
 async def watchable_sources(db: AsyncSession, workspace_id: str) -> list[str]:
@@ -78,7 +78,7 @@ def _moment(value: Any) -> datetime | None:
 
 async def _wanted(db: AsyncSession) -> set[tuple[str, str, str]]:
     # (Workspace, source, author): a source is read once per author whose flow's When names it, with that access.
-    from .dispatch_guard import author_unavailable, is_flow
+    from ..flow_access.dispatch_guard import author_unavailable, is_flow
 
     wanted: set[tuple[str, str, str]] = set()
     watchable: dict[str, set[str]] = {}

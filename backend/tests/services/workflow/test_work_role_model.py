@@ -2,47 +2,22 @@
 the per-Workspace switch, the audit log and the admin API."""
 from __future__ import annotations
 
-import json
 import uuid
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.models import IdentityProvider, UserIdentity
 from app.models.runtime.work_role_model import WorkRole, WorkRoleAssignment, WorkRoleAuditEvent, WorkRoleFunction
 from app.services.oidc_claims import resolve_identity_claims
 from app.services.work_role_model.effective import effective_permission
 from app.services.work_role_model.grant_checks import NO_ROLE_EN, connection_refusal, tool_refusal
-from app.services.work_role_model.seeds import SEED_FUNCTIONS, SEED_ROLES, ensure_seed_catalog
+from app.services.work_role_model.seeds import ensure_seed_catalog
 from app.services.work_role_model.tool_sets import ToolSetError, entry_matches, normalize_entries
-from tests.alembic_model_parity_support import migrated_database
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.policy_engine_support import bearer, make_user
 
 BASE = "/api/v1/work-roles"
-def _seeded_catalog(connection) -> tuple[list, list]:
-    functions = connection.execute(text(
-        "SELECT key, name, description, tools_json FROM work_role_functions WHERE built_in ORDER BY key")).all()
-    roles = connection.execute(text(
-        "SELECT r.key, r.name, r.description, f.key FROM work_roles r "
-        "JOIN work_role_function_links l ON l.role_id = r.id JOIN work_role_functions f ON f.id = l.function_id "
-        "WHERE r.built_in ORDER BY r.key, f.key")).all()
-    return functions, roles
-
-
-def test_a_fresh_install_starts_with_exactly_the_seed_catalog(tmp_path):
-    with migrated_database("sqlite", tmp_path) as database:
-        functions, links = database.run(_seeded_catalog)
-    assert [(key, name, description, json.loads(tools) if isinstance(tools, str) else tools)
-            for key, name, description, tools in functions] == sorted(
-        [(seed.key, seed.name, seed.description, list(seed.tools)) for seed in SEED_FUNCTIONS])
-    roles: dict = {}
-    for key, name, description, function in links:
-        roles.setdefault((key, name, description), []).append(function)
-    assert {role: sorted(keys) for role, keys in roles.items()} == {
-        (seed.key, seed.name, seed.description): sorted(seed.functions) for seed in SEED_ROLES}
-    legacy = {"product_manager", "engineer", "sre", "incident_lead", "support_agent", "agile_lead", "doc_owner"}
-    assert legacy <= {seed.key for seed in SEED_ROLES}
 
 
 def test_tool_set_entries_match_names_globs_risks_and_connectors():

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import { saveSource } from "./skillCatalogApi";
 import { refusalText } from "./skillCatalogModel";
 import type { SourceRow } from "./skillDeliveryTypes";

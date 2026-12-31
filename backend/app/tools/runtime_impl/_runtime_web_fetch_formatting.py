@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..markup import html_to_markdown
+from ...services.html_markdown import html_to_markdown
 from ._runtime_cli_helpers import _truncate
 
 

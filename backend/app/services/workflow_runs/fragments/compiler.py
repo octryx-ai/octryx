@@ -46,7 +46,7 @@ def canonical_hash(value: Any) -> str:
 
 
 def _digest(definition: dict[str, Any]) -> str:
-    from ..seeding import definition_digest
+    from ...flow_seed_contract import definition_digest
 
     return definition_digest(definition)
 

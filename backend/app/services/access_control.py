@@ -10,6 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Project, Role, UserRole
+from .workspace_access import private_workspace
+from .workspace_access.access_decision import active_identity, decision, outside_binding
+from .workspace_access.memberships import get_project_access_details
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +23,7 @@ class ProjectScopeContext:
     project_admin: bool
 
 
-async def _user_is_admin(db: AsyncSession, user_id: str) -> bool:
+async def user_is_admin(db: AsyncSession, user_id: str) -> bool:
     rows = await db.execute(
         select(Role.name)
         .join(UserRole, UserRole.role_id == Role.id)
@@ -34,22 +37,24 @@ async def get_project_role_for_user(
     user_id: str,
     project_id: str,
 ) -> str | None:
-    # Admins get ``admin`` everywhere except in another's private Workspace and, on a Workspace-bound key, outside it.
-    from .data_access import current_viewer  # noqa: PLC0415
-    from .project.private_workspace import private_project, private_role  # noqa: PLC0415
-
-    viewer = current_viewer()
-    bound = getattr(viewer, "workspace_id", None)
-    if bound and project_id != bound and getattr(viewer, "user_id", None) == user_id:
+    if outside_binding(user_id, project_id):
+        decision(user_id, project_id, "workspace.read", allowed=False, refusal="outside_workspace_binding")
         return None
-    private = await private_project(db, project_id)
+    role = await _project_role(db, user_id, project_id)
+    if not await active_identity(db, user_id):
+        decision(user_id, project_id, "workspace.read", allowed=False, refusal="inactive_identity")
+        return None
+    check = decision(user_id, project_id, "workspace.read", allowed=role is not None, refusal="workspace_unavailable")
+    return role if check.allowed else None
+
+
+async def _project_role(db: AsyncSession, user_id: str, project_id: str) -> str | None:
+    # Admins get ``admin`` everywhere except in another's private Workspace and, on a Workspace-bound key, outside it.
+    private = await private_workspace.private_project(db, project_id)
     if private is not None:
-        return private_role(private, user_id)
-    if await _user_is_admin(db, user_id):
+        return private_workspace.private_role(private, user_id)
+    if await user_is_admin(db, user_id):
         return "admin"
-
-    from .project.service import get_project_access_details
-
     access = await get_project_access_details(user_id, db)
     for item in access:
         if item["id"] == project_id:
@@ -67,12 +72,10 @@ def workspace_not_found() -> HTTPException:
 
 async def require_existing_workspace(db: AsyncSession, user_id: str, project_id: str | None) -> None:
     # Somebody else's private Workspace does not exist for the caller, platform admins included.
-    from .project.private_workspace import foreign_private  # noqa: PLC0415
-
     if not project_id:
         return
     project = await db.get(Project, project_id)
-    if project is None or foreign_private(project, user_id):
+    if project is None or private_workspace.foreign_private(project, user_id):
         raise workspace_not_found()
 
 
@@ -150,6 +153,6 @@ async def assert_user_owns_resource(
 ) -> None:
     if resource_user_id == requesting_user_id:
         return
-    if await _user_is_admin(db, requesting_user_id):
+    if await user_is_admin(db, requesting_user_id):
         return
     raise HTTPException(status_code=403, detail=error_detail)

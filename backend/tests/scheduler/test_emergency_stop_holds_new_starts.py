@@ -12,6 +12,7 @@ from app.models import KillSwitchLog, Project, Task, TaskRun, User, UserProject
 from app.scheduler import TaskScheduler
 from app.services.auth import create_access_token
 from app.services.proactive_teams.reply_handler import process_proactive_reply
+from app.tools.registry import TOOL_REGISTRY
 
 ROUTE = "/api/v1/admin/operations/emergency-stop"
 
@@ -65,7 +66,7 @@ async def test_a_stop_holds_new_starts_in_its_workspace_until_an_admin_resumes(c
     assert (await _start(db, monkeypatch, other_task)).output.get("status") != "emergency_stop"
 
     reply = await process_proactive_reply(db, {"ticket_id": "BRD-7", "session_id": None, "answer": "ok",
-                                                "project_id": stopped_ws.id})
+                                                "project_id": stopped_ws.id}, reply_tool=TOOL_REGISTRY.get)
     assert "Automation is paused" in reply
 
     held = preview.json()

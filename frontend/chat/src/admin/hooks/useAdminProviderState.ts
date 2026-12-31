@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AdminModel } from "../types/adminPanelTypes.usersProviders";
+import type { AdminModel } from "../../features/governance/adminPanelTypes.usersProviders";
 import { orderKeys } from "./orderKeys";
 
 function useProviderModelState() {

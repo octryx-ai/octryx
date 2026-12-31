@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...services.office.engine import IMPORT_ROOT
 from ._office_presentation_script_template import render_presentation_script_template
 from ._office_presentation_script_text import build_presentation_text_ops_code
 
@@ -66,6 +65,8 @@ def generate_presentation_script(
     clone_order: list[int],
     slides: list[dict[str, Any]],
 ) -> str:
+    from octryx_office.engine import IMPORT_ROOT
+
     text_ops_body = build_presentation_text_ops_code(slides)
     visual_ops_body = build_presentation_visual_ops_code(slides)
     return render_presentation_script_template(

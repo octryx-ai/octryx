@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.models import KnowledgeSourceConnector, User, WorkItemSyncConfig, WorkItemSyncRun
 from app.models.project.knowledge_source_sync import KnowledgeSourceSyncRun
-from app.services.connections.error_sentences import sentence
+from app.services.named_connections.error_sentences import sentence
 from app.time_utils import utc_now
 from tests.factories import make_project
 from tests.policy_engine_support import bearer, make_user

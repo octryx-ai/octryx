@@ -7,8 +7,8 @@ import pytest
 
 import app.services.session.turn_runtime_selection as selection_module
 from app.services.model_selection.snapshot import SelectionSnapshot, scope_from_view
-from app.services.session.turn_refusals import TurnRefusalState, TurnRefusedError
 from app.services.session.turn_runtime_selection import RuntimeChoice, resolve_turn_runtime
+from app.services.session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 
 
 def _view(mode: str, *runtime_target_ids: str) -> dict[str, Any]:

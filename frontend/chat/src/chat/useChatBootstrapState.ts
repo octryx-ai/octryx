@@ -2,11 +2,21 @@ import { useEffect, useRef } from "react";
 
 import type { ChatState } from "../types";
 import type { TurnTrace } from "../chatThreadTypes";
-import { chatApiPath, readJson } from "./chatApiClient";
+import { chatApiPath, readJson } from "../features/api/chatApiClient";
+import { workspaceAreaFromSearch } from "../features/navigation/areaNavigation";
 import { applyLoadedChatState } from "./chatBootstrapApply";
 import { loadChatState } from "./chatBootstrapLoad";
 import { createStateLoadSequence, supersedeStateLoads } from "./stateLoadSequence";
 import type { ChatBootstrapStateArgs, LoadOptions } from "./chatBootstrapTypes";
+
+async function loadTurnTrace(traceId: string) {
+  if (!traceId) {
+    return null;
+  }
+  return readJson<TurnTrace>(
+    chatApiPath(`/turn-traces/${encodeURIComponent(traceId)}`),
+  );
+}
 
 export function useChatBootstrapState(args: ChatBootstrapStateArgs) {
   const loadSequence = useRef(createStateLoadSequence()).current;
@@ -14,6 +24,8 @@ export function useChatBootstrapState(args: ChatBootstrapStateArgs) {
   const listRefreshFor = useRef<string | null>(null);
   // Speech (read aloud) is admin-only on the server, its config too: only an admin asks for it, once (no 403 for others).
   const ttsRequested = useRef(false);
+  const hasState = useRef(false);
+  hasState.current = Boolean(args.chatState);
 
   const applyLoadedState = (
     nextState: ChatState,
@@ -42,18 +54,11 @@ export function useChatBootstrapState(args: ChatBootstrapStateArgs) {
     );
   }
 
-  const loadTurnTrace = async (traceId: string) => {
-    if (!traceId) {
-      return null;
-    }
-      return readJson<TurnTrace>(
-      chatApiPath(`/turn-traces/${encodeURIComponent(traceId)}`),
-    );
-  };
-
   useEffect(() => {
     void loadState(window.location.search);
     const onPopState = () => {
+      // Back to another area names no chat: loading that address would replace the open chat with a new one.
+      if (hasState.current && workspaceAreaFromSearch(window.location.search) !== "chat") return;
       void loadState(window.location.search, { preserveTrace: true });
     };
     window.addEventListener("popstate", onPopState);

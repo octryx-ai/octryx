@@ -11,13 +11,13 @@ class HostReviewer(TypedDict):
     username: str | None
     name: str | None
     approval: ReviewerApproval
-    account_id: NotRequired[str | None]  # Bitbucket Cloud only
+    account_id: NotRequired[str | None]  # only from a host that names accounts by id
 
 
 class HostAuthor(TypedDict):
     username: str | None
     name: str | None
-    account_id: NotRequired[str | None]  # Bitbucket Cloud only
+    account_id: NotRequired[str | None]  # only from a host that names accounts by id
 
 
 class NoHostAuthor(TypedDict):

@@ -9,10 +9,13 @@ from ...http_multipart_route import SelfAuthenticatedFormRoute
 from ...http_security import clear_auth_cookies, set_auth_cookies
 from ...services.auth import first_admin
 from ...services.auth.login_mode import (
+    LOGIN_NOT_PERMITTED_DETAIL,
     PASSWORD_LOGIN_DISABLED_DETAIL,
+    login_permitted,
     password_login_disabled,
     record_password_login_refused,
 )
+from ...services.auth.return_target import DEFAULT_RETURN_PATH, safe_return_path
 from ...services.auth_rate_limit import login as login_limit  # per address and per username
 from ...services.oidc import (
     list_identity_providers as admin_list_identity_providers,
@@ -20,26 +23,23 @@ from ...services.oidc import (
 from ...services.oidc import (
     serialize_identity_provider,
 )
-from .._context import templates
-from .._helpers.auth import validate_browser_origin_headers
+from ..browser_origin import validate_browser_origin_headers
+from ..context import templates
 
 router = APIRouter(route_class=SelfAuthenticatedFormRoute)
 
 
 
-def _safe_next_path(raw: str | None) -> str | None:
-    # Only same-origin relative paths are honored as post-login targets.
-    value = str(raw or "").strip()
-    if value.startswith("/") and not value.startswith("//") and "\\" not in value:
-        return value
-    return None
-
-
-@router.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request, db: AsyncSession = Depends(get_db)):
-    if await first_admin.pending_admin(db) is not None:
-        return RedirectResponse(url=first_admin.SETUP_PATH, status_code=303)
-    auth_oidc_only = await password_login_disabled(db)
+async def _login_page(
+    request: Request,
+    db: AsyncSession,
+    *,
+    next_path: str | None,
+    error: str | None = None,
+    status_code: int = 200,
+    headers: dict[str, str] | None = None,
+):
+    # A refused attempt shows the same page: the return target and the sign-in options must survive a retry.
     providers = [
         provider
         for provider in await admin_list_identity_providers(db, active_only=True)
@@ -49,11 +49,35 @@ async def login_page(request: Request, db: AsyncSession = Depends(get_db)):
         request,
         "login.html",
         {
-            "auth_oidc_only": auth_oidc_only,
+            "auth_oidc_only": await password_login_disabled(db),
             "oidc_providers": [serialize_identity_provider(provider) for provider in providers],
-            "next": _safe_next_path(request.query_params.get("next")) or "",
+            "next": safe_return_path(next_path) or "",
+            "error": error,
         },
+        status_code=status_code,
+        headers=headers,
     )
+
+
+@router.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request, db: AsyncSession = Depends(get_db)):
+    if await first_admin.pending_admin(db) is not None:
+        return RedirectResponse(url=first_admin.SETUP_PATH, status_code=303)
+    return await _login_page(request, db, next_path=request.query_params.get("next"))
+
+
+async def _login_denied(db: AsyncSession, request: Request, user_id: str, username: str, next_path: str):
+    from ...services.auth.audit import record_auth_audit_event
+
+    record_auth_audit_event(
+        db,
+        user_id=user_id,
+        action="auth.login.blocked",
+        details={"reason": "missing_auth_login_permission", "method": "password_web", "username": username},
+        request=request,
+    )
+    await db.commit()
+    return await _login_page(request, db, next_path=next_path, error=LOGIN_NOT_PERMITTED_DETAIL, status_code=403)
 
 
 @router.post("/login")
@@ -70,18 +94,16 @@ async def login_submit(
     validate_browser_origin_headers(request)
     if await password_login_disabled(db):
         await record_password_login_refused(db, username=username, method="password_web", request=request)
-        return templates.TemplateResponse(
-            request,
-            "login.html",
-            {"error": PASSWORD_LOGIN_DISABLED_DETAIL, "auth_oidc_only": True},
-            status_code=403,
+        return await _login_page(
+            request, db, next_path=next, error=PASSWORD_LOGIN_DISABLED_DETAIL, status_code=403
         )
     rate_limit_state = login_limit.state(request, username)
     if rate_limit_state.limited:
-        return templates.TemplateResponse(
+        return await _login_page(
             request,
-            "login.html",
-            {"error": f"Too many login attempts. Try again in {rate_limit_state.retry_after_seconds} seconds."},
+            db,
+            next_path=next,
+            error=f"Too many login attempts. Try again in {rate_limit_state.retry_after_seconds} seconds.",
             status_code=429,
             headers={"Retry-After": str(rate_limit_state.retry_after_seconds)},
         )
@@ -89,12 +111,10 @@ async def login_submit(
     user = await authenticate_user(db, username, password)
     if not user:
         login_limit.register_failure(request, username)
-        return templates.TemplateResponse(
-            request,
-            "login.html",
-            {"error": "Invalid credentials"},
-            status_code=401,
-        )
+        return await _login_page(request, db, next_path=next, error="Invalid credentials", status_code=401)
+
+    if not await login_permitted(db, user.id):
+        return await _login_denied(db, request, user.id, username, next)
 
     login_limit.clear(request, username)
     token = create_access_token(user.id)
@@ -107,7 +127,7 @@ async def login_submit(
         request=request,
     )
     await db.commit()
-    response = RedirectResponse(url=_safe_next_path(next) or "/chat", status_code=303)
+    response = RedirectResponse(url=safe_return_path(next) or DEFAULT_RETURN_PATH, status_code=303)
     set_auth_cookies(response, access_token=token, refresh_token=refresh_token, request=request)
     return response
 

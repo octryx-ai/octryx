@@ -25,7 +25,7 @@ import {
   workflowMode,
   workflowRefusalText,
 } from "../../src/chat/work/workflowLifecycleModel.ts";
-import { readRun, runAutomationText, runCountsText, runOutcome } from "../../src/chat/work/workIntakeRunsModel.ts";
+import { readRun, runAutomationText, runCountsText, runOutcome } from "../../src/features/work/workIntakeRunsModel.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -131,7 +131,7 @@ test("outcome: counts, a refused scope explained, the failure code with Jira's m
   assert.equal(runCountsText({ imported: 0 }), "0 imported");
   assert.equal(runCountsText({}), "");
   const run = (status, summary, error = null) => ({ id: "r", at: null, trigger: "manual", mode: "sync", status, summary, error });
-  const refused = runOutcome(run("failed", { code: "scope_not_allowed", reason: "scope_not_allowed", projects: ["BRD"] }));
+  const refused = runOutcome(run("failed", { code: "scope_not_allowed", reason: "scope_not_allowed", projects: ["BRD"] }), "Jira");
   assert.equal(refused.label, "refused");
   assert.match(refused.detail, /^The intake's Jira projects \(BRD\) are outside this Workspace's allowed Jira projects, so nothing was fetched\./);
   assert.deepEqual(json(runOutcome(run("failed", { code: "jql_invalid", message: "Error in the JQL Query: 'ORDER' is a reserved word." }))),
@@ -139,7 +139,7 @@ test("outcome: counts, a refused scope explained, the failure code with Jira's m
   assert.equal(runOutcome(run("failed", {}, "jira_sync_failed")).detail, "jira_sync_failed");
   assert.match(runOutcome(run("blocked", { blocked: true, block_reason: "jql_unbalanced" })).detail, /unbalanced parentheses or quotes, so it was not sent/);
   assert.equal(runOutcome(run("blocked", { blocked: true, block_reason: "Jira connector is not configured." })).detail, "Jira connector is not configured.");
-  assert.deepEqual(json(runOutcome(run("completed", { filtered_outside_allowlist: true }))),
+  assert.deepEqual(json(runOutcome(run("completed", { filtered_outside_allowlist: true }), "Jira")),
     { label: "completed", tone: "active", detail: "Issues outside the Workspace's allowed Jira projects were left out." });
   assert.equal(runOutcome(run("completed", {})).detail, null);
   assert.equal(runOutcome({ ...run("failed", { code: "scope_not_allowed", projects: ["OPS"] }), mode: "last run" }).label, "refused",

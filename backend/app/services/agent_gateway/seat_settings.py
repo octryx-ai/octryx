@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, Project
+from ..seat_tightening_contract import check_seat_setting
 from .policy_keys import AGENT_GATEWAY_POLICY_CONFIG_KEY, AgentGatewayPolicyError
 from .policy_normalize import normalize_agent_gateway_policy
 from .seat_policy_keys import (
@@ -22,6 +23,7 @@ from .seat_policy_keys import (
     SeatPolicyError,
     normalize_seat_policy,
 )
+from .workspace_section import write_gateway_section
 
 SEAT_MODE_AUDIT_ACTION = "admin.agent_gateway.seat_mode_updated"
 
@@ -101,24 +103,14 @@ async def set_workspace_seat_setting(
     before = stored_seat_setting(project.config, key)
     # A Workspace admin or owner may only tighten.
     if not platform_admin:
-        from ..workspace_settings.bounds import check_seat_setting
-
         check_seat_setting(key, before, normalized)
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
     if clearing:
         config = project.config if isinstance(project.config, dict) else {}
         stored = config.get(AGENT_GATEWAY_POLICY_CONFIG_KEY)
         remaining = {k: v for k, v in stored.items() if k != key} if isinstance(stored, dict) else {}
-        await apply_project_config_patch(
-            db, project=project, patch={AGENT_GATEWAY_POLICY_CONFIG_KEY: remaining}, actor_user_id=actor_id,
-            replace_keys=frozenset({AGENT_GATEWAY_POLICY_CONFIG_KEY}),
-        )
+        await write_gateway_section(db, project=project, section=remaining, actor_id=actor_id, replace=True)
     else:
-        await apply_project_config_patch(
-            db, project=project, patch={AGENT_GATEWAY_POLICY_CONFIG_KEY: {key: normalized}},
-            actor_user_id=actor_id,
-        )
+        await write_gateway_section(db, project=project, section={key: normalized}, actor_id=actor_id)
     db.add(
         AuditLog(
             user_id=actor_id,

@@ -195,8 +195,8 @@ async def test_a_runner_that_switches_person_closes_the_previous_persons_idle_jo
 
 @pytest.mark.asyncio
 async def test_a_waiting_turn_stays_queued_while_litellm_is_down(client, db, auth_headers, auth_user, monkeypatch):
-    from app.services.model_gateway import bundled_litellm
     from app.services.model_gateway.health import state as health_state
+    from app.services.provider_setup import bundled_litellm
 
     runner, project, holder = await _busy_runner(client, db)
     assert (await _pool_send(client, auth_headers, project.id)).status_code == 200
@@ -215,8 +215,8 @@ async def test_a_waiting_turn_stays_queued_while_litellm_is_down(client, db, aut
 
 @pytest.mark.asyncio
 async def test_a_waiting_seat_turn_does_not_wait_for_litellm(client, db, auth_headers, auth_user, monkeypatch):
-    from app.services.model_gateway import bundled_litellm
     from app.services.model_gateway.health import state as health_state
+    from app.services.provider_setup import bundled_litellm
 
     runner, project, holder = await _busy_runner(client, db)
     assert (await _pool_send(client, auth_headers, project.id)).status_code == 200

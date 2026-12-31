@@ -9,9 +9,10 @@ from ...db import core as db_core
 from ...models import Message
 from ...schemas.operations.session import MessageResponse
 from ...time_utils import utc_isoformat
+from ..session_contracts.turn_end import CompletedTurnHandler, UnfinishedTurnHandler
+from ..session_contracts.turn_refusals import TurnRefusal, TurnRefusedError
+from ..session_contracts.turn_request import SESSION_SCOPE_EXISTING, TurnRequest
 from .turn_handoff import held_by_gate, names_a_workflow, runner_turn_kwargs
-from .turn_refusals import TurnRefusal
-from .turn_request import SESSION_SCOPE_EXISTING, TurnRequest
 from .turn_start import prepare_turn
 
 
@@ -46,6 +47,8 @@ async def send_session_message(
     session_id: str,
     content: str,
     user_id: str,
+    on_turn_unfinished: UnfinishedTurnHandler,
+    on_turn_completed: CompletedTurnHandler,
     project_id: str | None = None,
     agent_type: str = "",
     workflow_key: str = "",
@@ -61,7 +64,6 @@ async def send_session_message(
     session_factory = session_factory or db_core.async_session_factory
     if not names_a_workflow(workflow_key, workflow_decisions):
         from .turn_project_scope import load_writable_turn_session
-        from .turn_refusals import TurnRefusedError
 
         try:
             await load_writable_turn_session(db, user_id=user_id, session_id=session_id)
@@ -90,22 +92,23 @@ async def send_session_message(
     )
     if isinstance(prepared, TurnRefusal):
         return prepared
-    if await held_by_gate(db, prepared, session_factory=session_factory):
+    if await held_by_gate(db, prepared, session_factory=session_factory, on_turn_unfinished=on_turn_unfinished,
+                          on_turn_completed=on_turn_completed):
         return await _turn_messages(db, session_id=prepared.session_id, user_message_id=prepared.user_message_id)
     handoff = await runner_turn_kwargs(db, prepared)
     return await _pool_turn(db, session_id=prepared.session_id, content=prepared.prompt, user_id=user_id,
-                            target=handoff["target"], rerun_message=handoff["rerun_message"], person_chat=person_chat)
+                            target=handoff["target"], rerun=handoff["rerun"], person_chat=person_chat)
 
 
 async def _pool_turn(db: AsyncSession, *, session_id: str, content: str, user_id: str, target: dict,
-                     rerun_message=None, person_chat: bool = False) -> list[MessageResponse]:
+                     rerun=None, person_chat: bool = False) -> list[MessageResponse]:
     from fastapi import HTTPException
 
     from ..devices.agent_runtime import run_pool_turn
     from ..devices.chat_turn import DeviceTurnRefusal
 
     turn = await run_pool_turn(db, user_id=user_id, prompt=content, session_id=session_id, target=target,
-                               rerun_message=rerun_message, person_chat=person_chat)
+                               rerun=rerun, person_chat=person_chat)
     if isinstance(turn, DeviceTurnRefusal):
         raise HTTPException(status_code=turn.status, detail=turn.detail())
     return await _turn_messages(db, session_id=turn.session_id, user_message_id=turn.user_message_id)

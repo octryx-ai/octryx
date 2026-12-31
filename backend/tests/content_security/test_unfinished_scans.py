@@ -5,18 +5,18 @@ from __future__ import annotations
 
 import asyncio
 
+from app.services.content_detection.chat_masking import mask_chat_messages
 from app.services.content_detection.examination import RequestBudget, examine, examine_text
 from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_detection.scanner import DetectorSet, Segment
+from app.services.content_detection.transport import mask_run
 from app.services.content_detection.vocabulary import SOURCE_PROMPT
 from app.services.content_routing.decision import REASON_SCAN_UNFINISHED
 from app.services.content_routing.gateway import fixed_refusal
 from app.services.content_routing.gateway_outcome import GatewayOutcome
 from app.services.content_routing.segments import chat_segments
 from app.services.content_routing.tool_results import MAX_DEPTH, _masked, _segments
-from app.services.content_security.format_chat_messages import mask_chat_messages
 from app.services.content_security.format_request_body import examine_request_body
-from app.services.content_security.transport import mask_run
 from app.services.security_analyzer.content_command import content_command_analyzer
 
 EMAIL = "jane.doe@example.org"

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { publishProvePayload, publishProveStatus } from "../../src/chat/workflowRun/publishProveView.ts";
-import { payloadView } from "../../src/chat/workflowRun/workflowRunPayloadView.ts";
-import { runActionRequest } from "../../src/chat/workflowRun/workflowRunRequests.ts";
+import { publishProvePayload, publishProveStatus } from "../../src/features/workflowRun/publishProveView.ts";
+import { payloadView } from "../../src/features/workflowRun/workflowRunPayloadView.ts";
+import { runActionRequest } from "../../src/features/workflowRun/workflowRunRequests.ts";
 
 test("functional acceptance shows observed build, blockers and late decision semantics", () => {
   const view = publishProvePayload("functional_acceptance", { statement: "I observed it on Test", build: {

@@ -220,7 +220,7 @@ async def test_an_imported_workflow_action_without_a_target_workspace_is_refused
 
 
 async def _stored_action(db) -> Task:
-    from app.services.admin.task import _admin_task_management as admin_tasks
+    from app.services.admin.task import task_authoring as admin_tasks
 
     admin = await admin_user(db)
     project = Project(name=f"ws-required-{uuid.uuid4().hex[:6]}")

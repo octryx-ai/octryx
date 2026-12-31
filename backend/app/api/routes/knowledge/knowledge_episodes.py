@@ -17,11 +17,11 @@ from ....services.knowledge.access.authorization import (
 from ....services.knowledge.episodes.policy import (
     episodes_accepted,
     platform_turn_capture_stored,
-    public_origin,
     set_episode_policy,
 )
 from ....services.knowledge.episodes.writer import MAX_EPISODE_CHARS, EpisodeProvenance, record_episode_summary
 from ....services.knowledge.ledger.errors import EvidenceLedgerError
+from ....services.platform_links import public_origin
 from ._knowledge_evidence_http import evidence_http_error
 
 router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/knowledge/episodes", tags=["workspace-knowledge"])

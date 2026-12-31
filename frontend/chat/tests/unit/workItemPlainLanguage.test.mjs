@@ -34,11 +34,11 @@ test("Jira's <null> sprint goal is no goal", () => {
 
 test("the panel uses the words, and folds the internal field names away", () => {
   const parts = fs.readFileSync(path.join(SRC, "chat/work/WorkItemDetailParts.tsx"), "utf8");
-  assert.match(parts, /value=\{automationModeText\(eligibility\.mode\)\}/);
-  assert.match(parts, /value=\{automationReasonsText\(eligibility\.review_reasons\)\}/);
-  assert.match(parts, /value=\{automationPolicySourceText\(eligibility\.policy_source\)\}/);
-  const panel = fs.readFileSync(path.join(SRC, "chat/work/WorkItemDetailPanel.tsx"), "utf8");
-  const section = panel.slice(panel.indexOf('<DetailSection title="Source Mapping">'));
+  assert.match(parts, /value=\{automationMode\(locale, eligibility\.mode\)\}/);
+  assert.match(parts, /value=\{automationReasons\(locale, eligibility\.review_reasons\)\}/);
+  assert.match(parts, /value=\{automationPolicySource\(locale, eligibility\.policy_source\)\}/);
+  const panel = fs.readFileSync(path.join(SRC, "chat/work/WorkItemSourceTab.tsx"), "utf8");
+  const section = panel.slice(panel.indexOf('<DetailSection title={text(locale, "Source Mapping"'));
   const details = section.indexOf("<details");
   assert.ok(details > 0 && details < section.indexOf("<MappingGrid"), "the field ownership is inside the disclosure");
 });

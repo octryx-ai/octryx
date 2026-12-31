@@ -4,19 +4,24 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_workflow import Halt, drive, next_round, resumable_loop, select_exit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import FlowDefinition, Session, User, WorkflowRun
 from ...models.runtime.flow_definition import FlowDefinitionVersion
 from ...models.runtime.secure_work import WorkItem
 from ...time_utils import utc_now
+from ..workflow_run_contracts.published_flows import published_phased_flow
 from . import failure
 from .check_attempts import loop_bound, loop_pause
+from .definition_pin import on_pinned_definition, with_pin
 from .engine_context import _WAIT, _set_context
 from .graph import (
     EDGE_LOOP,
     FAILED,
+    NODE_CONFIRMATION,
     NODE_PHASE,
+    STOPPED,
     PhasedEdge,
     PhasedGraph,
     PhasedNode,
@@ -27,36 +32,19 @@ from .graph_validation import validate_phased_definition
 from .limits import effective_loop_limit, initial_limits, pause_run
 from .node_activation import _activate
 from .records import WorkflowRunError, bind_session, record_event, ticket_key_of
-from .run_end import fail_run
+from .run_end import _finish, fail_run
 from .states import (
     EVENT_LOOP,
     EVENT_NODE_ENTERED,
     EVENT_STARTED,
     KIND_PHASED,
+    OUTCOME_STOPPED,
     STATUS_RUNNING,
     started_by,
 )
 
 # A guard against an engine bug only: bounded loops already make every run finite.
 MAX_TRANSITIONS_PER_STEP = 500
-
-
-async def published_phased_flow(
-    db: AsyncSession, workflow_key: str, project_id: str | None
-) -> tuple[FlowDefinition, FlowDefinitionVersion] | None:
-    from sqlalchemy import or_, select
-
-    rows = (await db.execute(
-        select(FlowDefinition, FlowDefinitionVersion)
-        .join(FlowDefinitionVersion, FlowDefinitionVersion.id == FlowDefinition.current_version_id)
-        .where(FlowDefinition.key == workflow_key, FlowDefinition.status == "published",
-               FlowDefinition.is_active.is_(True), FlowDefinitionVersion.status == "published",
-               or_(FlowDefinition.project_id.is_(None), FlowDefinition.project_id == project_id))
-    )).all()
-    for flow, version in sorted(rows, key=lambda row: 0 if row[0].project_id else 1):
-        if dict(version.definition_json or {}).get("execution_kind") == "phased":
-            return flow, version
-    return None
 
 
 async def start_phased_run(
@@ -67,8 +55,7 @@ async def start_phased_run(
     responsible: tuple[str | None, str | None] | None = None,
 ) -> WorkflowRun:
     definition = dict(version.definition_json or {})
-    report = validate_phased_definition(definition)
-    if not report["valid"]:
+    if not validate_phased_definition(definition)["valid"]:
         raise WorkflowRunError("invalid_phased_workflow", "The phased workflow version is not valid.", 422)
     from .phase_agents import phase_agent_db_errors
 
@@ -94,15 +81,14 @@ async def start_phased_run(
         work_item_id=item.id if item is not None else None,
         ticket_key=ticket_key_of(item) or ticket_key, repository=repository, branch=branch,
         pull_request={}, status=STATUS_RUNNING, current_node_id=start.id if start else None, node_state={},
-        loop_counters={}, limits={}, budget_usage={}, gate_results={}, context=dict(context or {}),
-        requested_by=user.id,
-        responsible_user_id=responsible_id, responsible_source=responsible_source,
+        loop_counters={}, limits={}, budget_usage={}, gate_results={}, context=with_pin(context, definition),
+        requested_by=user.id, responsible_user_id=responsible_id, responsible_source=responsible_source,
         parent_run_id=parent.id if parent is not None else None, parent_node_id=parent_node_id,
     )
     db.add(run)
     await db.flush()
     await initial_limits(db, run, graph, item=item)
-    from ..workspace_settings.glossary import snapshot_glossary
+    from ..workspace_glossary import snapshot_glossary
 
     await snapshot_glossary(db, run)
     record_event(db, run, EVENT_STARTED, node_id=run.current_node_id, actor_id=user.id,
@@ -155,10 +141,7 @@ def _exit_for(graph: PhasedGraph, node: PhasedNode, value: Any, run: WorkflowRun
         return rerun_edge(run, graph, node)
     if value == CI_RETURN:  # a push with nothing new after a failed CI: the CI loop back to the fix (bounded)
         return ci_return_edge(graph) or _exit_for(graph, node, FAILED)
-    exits = graph.exits(node.id)
-    if value is None:
-        return next((edge for edge in exits if edge.when is None), None)
-    return next((edge for edge in exits if edge.when == str(value)), None)
+    return select_exit(graph.edges, node.id, None if value is None else str(value))
 
 
 async def _take(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, edge: PhasedEdge,
@@ -172,7 +155,8 @@ async def _take(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, edge: Ph
 
         used = escalate_at_limit(db, run, edge.id, used, limit)  # the run's class out of rounds: escalate
         limit_now, checks_cap = await loop_bound(db, run, graph, edge, round_limit(run, edge.id, limit))
-        if used >= limit_now:
+        progress = next_round(used, limit_now)
+        if progress is None:
             if limit_now < limit:  # paused at the class's rounds: a person's "more rounds" count from there
                 counters[edge.id] = {**counter, "limit": limit_now}
                 run.loop_counters = counters
@@ -184,14 +168,14 @@ async def _take(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, edge: Ph
                             detail={**detail, "resume": {"kind": "edge", "edge_id": edge.id}})
             await failure.on_loop_limit(db, run, edge)
             return None
-        counter.update({"used": used + 1, "limit": limit, "title": edge.title or counter.get("title") or edge.id})
+        counter.update({"used": progress.used, "limit": limit, "title": edge.title or counter.get("title") or edge.id})
         counters[edge.id] = counter
         run.loop_counters = counters
-        iteration = used + 2  # the first pass was iteration 1
+        iteration = progress.iteration
         _set_context(run, "carried", edge.target, {"from": edge.source,
                                                    "result": dict(run.gate_results or {}).get(edge.source)})
         record_event(db, run, EVENT_LOOP, node_id=edge.target, actor_id=actor_id,
-                     detail={"edge_id": edge.id, "used": used + 1, "limit": limit})
+                     detail={"edge_id": edge.id, "used": progress.used, "limit": limit})
     target = graph.nodes[edge.target]
     await _enter(db, run, target, iteration=iteration, actor_id=actor_id, graph=graph)
     if edge.kind == EDGE_LOOP and await failure.on_failed_round(db, run, edge):
@@ -201,7 +185,7 @@ async def _take(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, edge: Ph
 
 async def _run_from(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, node: PhasedNode | None,
                     actor_id: str | None, *, value: Any = None, activate: bool = True) -> None:
-    from ..flows.trigger_outbox import running
+    from ...models.runtime.trigger_outbox import running
     from .handoff.lifecycle import guard_receiver
 
     with running(run.id, db):
@@ -212,21 +196,29 @@ async def _run_from(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, node
         if activate:
             await _enter(db, run, node, iteration=1, actor_id=actor_id, graph=graph)
             value = await _activate(db, run, graph, node, actor_id)
-        for _ in range(MAX_TRANSITIONS_PER_STEP):
-            if value is _WAIT or run.status not in (STATUS_RUNNING,):
-                return
-            edge = _exit_for(graph, node, value, run)
-            if edge is None:
-                await fail_run(db, run, f"Node '{node.id}' has no exit for '{value}'.")
-                return
-            target = await _take(db, run, graph, edge, actor_id)
-            if target is None:
-                return
-            node = target
-            value = await _activate(db, run, graph, node, actor_id)
-        await fail_run(db, run, "The run exceeded the engine's transition guard.")
+
+        async def activate_target(target: PhasedNode) -> object:
+            result = await _activate(db, run, graph, target, actor_id)
+            return result if run.status == STATUS_RUNNING else _WAIT
+
+        step = await drive(
+            node, value if run.status == STATUS_RUNNING else _WAIT,
+            resolve=lambda current, result: _exit_for(graph, current, result, run),
+            take=lambda edge: _take(db, run, graph, edge, actor_id),
+            activate=activate_target,
+            max_transitions=MAX_TRANSITIONS_PER_STEP,
+        )
+        if step.reason is Halt.LIMIT:
+            await fail_run(db, run, "The run exceeded the engine's transition guard.")
+        elif step.reason is Halt.NO_EXIT:
+            # An authored stop route takes precedence over the confirmation's implicit stop.
+            if step.node.kind == NODE_CONFIRMATION and step.value == STOPPED:
+                await _finish(db, run, outcome=OUTCOME_STOPPED, actor_id=actor_id)
+            else:
+                await fail_run(db, run, f"Node '{step.node.id}' has no exit for '{step.value}'.")
 
 
+@on_pinned_definition()
 async def resolve_current_node(db: AsyncSession, run: WorkflowRun, value: Any, *, actor_id: str | None) -> None:
     from .handoff.lifecycle import guard_receiver
 
@@ -248,6 +240,7 @@ async def resolve_current_node(db: AsyncSession, run: WorkflowRun, value: Any, *
     await _run_from(db, run, graph, node, actor_id, value=value, activate=False)
 
 
+@on_pinned_definition()
 async def rerun_current_node(db: AsyncSession, run: WorkflowRun, *, actor_id: str | None) -> None:
     graph = await graph_for_run(db, run)
     node = graph.nodes.get(run.current_node_id or "")
@@ -259,14 +252,15 @@ async def rerun_current_node(db: AsyncSession, run: WorkflowRun, *, actor_id: st
     await _run_from(db, run, graph, node, actor_id, value=value, activate=False)
 
 
+@on_pinned_definition("edge", "edge_id")
 async def take_pending_edge(db: AsyncSession, run: WorkflowRun, edge_id: str, *, actor_id: str | None) -> None:
     from .handoff.lifecycle import guard_receiver
 
     await guard_receiver(db, run)
     graph = await graph_for_run(db, run)
-    edge = next((item for item in graph.edges if item.id == edge_id), None)
+    edge = resumable_loop(graph.nodes, graph.edges, edge_id)
     if edge is None:
-        await fail_run(db, run, f"The paused loop edge '{edge_id}' is not in the workflow version.")
+        await fail_run(db, run, f"The paused loop edge '{edge_id}' is missing, ambiguous or invalid.")
         return
     run.status, run.pause_reason = STATUS_RUNNING, None
     target = await _take(db, run, graph, edge, actor_id)
@@ -275,6 +269,7 @@ async def take_pending_edge(db: AsyncSession, run: WorkflowRun, edge_id: str, *,
         await _run_from(db, run, graph, target, actor_id, value=value, activate=False)
 
 
+@on_pinned_definition("restart", "node_id")
 async def restart_at(db: AsyncSession, run: WorkflowRun, node_id: str, *, actor_id: str | None) -> None:
     from .handoff.lifecycle import guard_receiver
 

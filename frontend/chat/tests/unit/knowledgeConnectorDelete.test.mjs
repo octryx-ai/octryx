@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { connectorsApi } from "../../src/admin/components/workspaceKnowledge/connectorsApi.ts";
+import { connectorsApi } from "../../src/features/workspaceKnowledge/connectorsApi.ts";
 
 const originalFetch = globalThis.fetch;
 

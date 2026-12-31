@@ -6,8 +6,7 @@ import type {
   RestOperation,
   RestParameter,
 } from "./restApisApi";
-import { type OperationDraft, paginationBody, type PaginationDraft } from "./restOperationEditorModel";
-import type { ManualDraft } from "./restDefinitionDraftsModel";
+import { type OperationDraft, paginationBody, type PaginationDraft, type PresetChoice } from "./restOperationDraft";
 
 export const CSRF_HEADER = "x-csrf-token";
 export const CSRF_LABEL = "Fetch a CSRF token before writes";
@@ -21,7 +20,7 @@ export const csrfApplies = (scheme: AuthScheme, hasWrites: boolean | null, on: b
 
 export const csrfDefault = (odata: boolean, hasWrites: boolean, scheme: AuthScheme) => odata && hasWrites && scheme !== "none";
 
-export function withScheme<D extends Pick<ManualDraft, "scheme" | "csrf">>(draft: D, scheme: AuthScheme, odata: boolean, hasWrites: boolean): D {
+export function withScheme<D extends { scheme: AuthScheme; csrf: boolean }>(draft: D, scheme: AuthScheme, odata: boolean, hasWrites: boolean): D {
   if (scheme === "none") return { ...draft, scheme, csrf: false };
   if (draft.scheme === "none") return { ...draft, scheme, csrf: draft.csrf || csrfDefault(odata, hasWrites, scheme) };
   return { ...draft, scheme };
@@ -110,7 +109,7 @@ export function serverRowOfIndex(servers: string, index: number): number | null 
   return null;
 }
 
-export type PresetChoice = "inherit" | "none" | OdataTemplate | "";
+export type { PresetChoice } from "./restOperationDraft";
 
 const SINGLE_RESULT_ENDINGS = [")", "/$count", "/$value", "/$batch", "}"];
 

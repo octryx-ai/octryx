@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project
-from ..system_config.values import get_system_config_value, set_system_config_value
+from ..config_store.values import get_system_config_value, set_system_config_value
 
 DEFAULT_WORKSPACE_KEY = "workspace.default_id"
 

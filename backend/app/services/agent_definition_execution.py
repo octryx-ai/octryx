@@ -27,7 +27,7 @@ from .agent_definition_execution_states import (
 )
 from .agent_definition_revision_store import get_published_revision
 from .agent_visibility import visible_agent_clause, workspace_agent_clause
-from .system_config.values import get_system_config_value
+from .config_store.values import get_system_config_value
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +106,7 @@ async def resolve_agent_definition_for_execution(
             definition_id=definition.id, mode=mode, status=STATUS_INACTIVE
         )
 
-    from .platform_agents.catalog import is_platform_agent_key
+    from .platform_agent_contracts.identity import is_platform_agent_key
 
     # A platform agent always executes its published (four-eyes) revision; the platform mode governs
     # every other agent and never bypasses the platform publish boundary.

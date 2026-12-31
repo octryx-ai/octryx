@@ -4,6 +4,7 @@ import { EmptyLine } from "../../../layout/EmptyLine";
 import { FormSection } from "../../../layout/FormSection";
 import { SidePanel } from "../../../layout/SidePanel";
 import { AccessFields, AvailableInEditor, Field, type FieldErrors } from "./ConnectionFields";
+import { PlatformScopeNote } from "./ConnectionNotes";
 import { accessBodyOf, missingAccess, type AccessValue } from "./connectionDraft";
 import { createConnection } from "./connectionsApi";
 import { fieldOptions, findType, type ConnectionType } from "./connectionTypes";
@@ -32,16 +33,11 @@ function startingAccess(descriptor: ConnectionType | null): AccessValue {
   return { values, secrets: {} };
 }
 
-export function AddConnectionPanel({ types, workspaces, onClose, onCreated }: {
-  types: ConnectionType[]; workspaces: WorkspaceRef[]; onClose: () => void; onCreated: (detail: ConnectionDetail | null) => void;
-}) {
+/** The new connection's type, name and access, with the access fields its type shows and what is still missing. */
+function useNewConnection(types: ConnectionType[]) {
   const [type, setType] = useState("");
   const [name, setName] = useState("");
   const [access, setAccess] = useState<AccessValue>(EMPTY_ACCESS);
-  const [available, setAvailable] = useState<{ availableIn: AvailableIn; workspaceIds: string[] }>({ availableIn: "selected", workspaceIds: [] });
-  const [errors, setErrors] = useState<FieldErrors>(null);
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
 
   const descriptor = findType(types, type);
   const shown = descriptor ? visibleAccessFields(descriptor.type, descriptor.accessFields, access.values) : [];
@@ -57,6 +53,55 @@ export function AddConnectionPanel({ types, workspaces, onClose, onCreated }: {
     if (!name.trim() || name === proposed) setName(findType(types, next)?.label ?? "");
     setType(next);
     setAccess(next ? startingAccess(findType(types, next)) : EMPTY_ACCESS);
+  };
+
+  return { type, name, setName, access, setAccess, descriptor, shown, missing, chooseType };
+}
+
+function ConnectionIdentityFields({ types, type, name, errors, onType, onName }: {
+  types: ConnectionType[]; type: string; name: string; errors: FieldErrors;
+  onType: (next: string) => void; onName: (next: string) => void;
+}) {
+  return (
+    <FormSection title="Connection">
+      <Field label="Type" path="type" errors={errors}>
+        <select className="admin-panel__input" value={type} onChange={(event) => onType(event.target.value)} data-testid="connection-add-type">
+          <option value="">Choose…</option>
+          {types.map((entry) => <option key={entry.type} value={entry.type}>{entry.label}</option>)}
+        </select>
+      </Field>
+      <Field label="Name" path="name" errors={errors}>
+        <input className="admin-panel__input" value={name} placeholder="e.g. Team tracker" onChange={(event) => onName(event.target.value)}
+          data-testid="connection-add-name" />
+      </Field>
+    </FormSection>
+  );
+}
+
+function AddConnectionFooter({ hint, disabled, onCancel, onSubmit }: {
+  hint: string; disabled: boolean; onCancel: () => void; onSubmit: () => void;
+}) {
+  return (
+    <>
+      {hint ? <span role="status" className="connections__notice" data-testid="connection-add-hint">{hint}</span> : null}
+      <button type="button" className="admin-panel__action-btn" onClick={onCancel} data-testid="connection-add-cancel">Cancel</button>
+      <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={disabled}
+        onClick={onSubmit} data-testid="connection-add-submit">Add connection</button>
+    </>
+  );
+}
+
+export function AddConnectionPanel({ types, workspaces, onClose, onCreated }: {
+  types: ConnectionType[]; workspaces: WorkspaceRef[]; onClose: () => void; onCreated: (detail: ConnectionDetail | null) => void;
+}) {
+  const { type, name, setName, access, setAccess, descriptor, shown, missing, chooseType } = useNewConnection(types);
+  const [available, setAvailable] = useState<{ availableIn: AvailableIn; workspaceIds: string[] }>({ availableIn: "selected", workspaceIds: [] });
+  const [errors, setErrors] = useState<FieldErrors>(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const changeType = (next: string) => {
+    chooseType(next);
     setErrors(null);
   };
 
@@ -80,31 +125,13 @@ export function AddConnectionPanel({ types, workspaces, onClose, onCreated }: {
 
   return (
     <SidePanel title="Add connection" onClose={onClose} testId="connection-add-panel"
-      footer={(
-        <>
-          {notice || missing ? <span role="status" className="connections__notice" data-testid="connection-add-hint">{notice || missing}</span> : null}
-          <button type="button" className="admin-panel__action-btn" onClick={onClose} data-testid="connection-add-cancel">Cancel</button>
-          <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={Boolean(missing) || busy}
-            onClick={() => void submit()} data-testid="connection-add-submit">Add connection</button>
-        </>
-      )}
+      footer={<AddConnectionFooter hint={notice || missing} disabled={Boolean(missing) || busy} onCancel={onClose} onSubmit={() => void submit()} />}
     >
       {types.length === 0 ? (
         <EmptyLine text="The kinds of connection could not be loaded." testId="connection-add-no-types" />
       ) : (
         <>
-          <FormSection title="Connection">
-            <Field label="Type" path="type" errors={errors}>
-              <select className="admin-panel__input" value={type} onChange={(event) => chooseType(event.target.value)} data-testid="connection-add-type">
-                <option value="">Choose…</option>
-                {types.map((entry) => <option key={entry.type} value={entry.type}>{entry.label}</option>)}
-              </select>
-            </Field>
-            <Field label="Name" path="name" errors={errors}>
-              <input className="admin-panel__input" value={name} placeholder="e.g. Jira Cloud (team)" onChange={(event) => setName(event.target.value)}
-                data-testid="connection-add-name" />
-            </Field>
-          </FormSection>
+          <ConnectionIdentityFields types={types} type={type} name={name} errors={errors} onType={changeType} onName={setName} />
           {descriptor ? (
             <FormSection title="Access">
               <AccessFields fields={descriptor.accessFields} descriptor={descriptor} value={access} onChange={setAccess}
@@ -113,6 +140,7 @@ export function AddConnectionPanel({ types, workspaces, onClose, onCreated }: {
           ) : null}
           <FormSection title="Available in">
             <AvailableInEditor {...available} workspaces={workspaces} readOnly={false} errors={errors} onChange={setAvailable} />
+            <PlatformScopeNote availableIn={available.availableIn} />
           </FormSection>
         </>
       )}

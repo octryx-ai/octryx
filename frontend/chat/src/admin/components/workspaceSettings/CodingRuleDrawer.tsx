@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
-import { OptionCards } from "../settingsKit/SettingsKit";
-import type { RuleDraft, RuleKind, ToolRule } from "./workspaceSettingsModel";
-import { FILE_TOOLS, RULE_KINDS, ruleDraftProblems, ruleFromDraft } from "./workspaceSettingsModel";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
+import { OptionCards } from "../../../features/settingsKit/SettingsKit";
+import type { RuleDraft, RuleKind, ToolRule } from "../../../features/workspaceSettings/workspaceSettingsModel";
+import { FILE_TOOLS, RULE_KINDS, ruleDraftProblems, ruleFromDraft } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 // Add a command & file rule: a closed set of rule kinds, each with only the
 // fields it needs. The server validates the rule again when the section is saved.

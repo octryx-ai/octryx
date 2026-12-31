@@ -14,7 +14,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { graphNoise, isLiteralName, nodeNamed, withoutNoise } from "../../src/admin/components/entityGraph/entityGraphNoise.ts";
-import { safeHref, wikiBlocks, wikiInline } from "../../src/chat/work/jiraWikiMarkup.ts";
+import { safeHref, wikiBlocks, wikiInline } from "../../src/chat/providers/jira/jiraWikiMarkup.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -80,7 +80,8 @@ test("Show in graph finds its entity by the exact name only", () => {
 
 test("citations drop the internal revision and '(no link)'; the full citation stays the tooltip", () => {
   const load = loader();
-  const { KnowledgeCitation, readableCitation } = load("admin/components/workspaceKnowledge/KnowledgeCitation.tsx");
+  const { KnowledgeCitation } = load("features/workspaceKnowledge/KnowledgeCitation.tsx");
+  const { readableCitation } = load("features/workspaceKnowledge/citationText.ts");
   assert.equal(readableCitation("Admin Guide (rev 1, p. 702, § 4.4 Database)"), "Admin Guide (p. 702, § 4.4 Database)");
   assert.equal(readableCitation("Admin Guide (p. 702, rev 3)"), "Admin Guide (p. 702)");
   assert.equal(readableCitation("Admin Guide (rev 2)"), "Admin Guide");
@@ -131,7 +132,7 @@ test("Jira wiki markup: code, noformat, headings, lists, quotes, emphasis, under
 
 test("rendered Jira description: no raw markup, no HTML, code as a code block", () => {
   const load = loader();
-  const { JiraWikiText } = load("chat/work/JiraWikiText.tsx");
+  const { JiraWikiText } = load("chat/providers/jira/JiraWikiText.tsx");
   let view;
   act(() => {
     view = TestRenderer.create(createElement(JiraWikiText, {
@@ -161,7 +162,7 @@ test("empty Workspace (ux-first-run): Explore's list says what to do with one li
   let view;
   await act(async () => {
     view = TestRenderer.create(createElement(KnowledgeRelationshipsPanel, {
-      workspaceId: "ws-empty", filter: { text: "", type: "", origin: "" }, entity: "",
+      workspaceId: "ws-empty", canManageSources: true, filter: { text: "", type: "", origin: "" }, entity: "",
       onSelectEntity() {}, onFacts() {}, onBusy() {}, onOpen: (tab) => opened.push(tab),
     }));
   });
@@ -225,7 +226,7 @@ test("rendered X1: Show in graph searches the name, then loads that entity's nei
 test("The entity panel's With column keeps a readable width next to the growing Source column", () => {
   const panel = fs.readFileSync(path.join(SRC, "chat/knowledge/explore/ExploreEntityPanel.tsx"), "utf8");
   const css = fs.readFileSync(path.join(SRC, "chat/knowledge/explore/knowledge-explore.css"), "utf8");
-  assert.match(panel, /<th className="ds-table__th knowledge-explore__with" scope="col">With<\/th>/);
+  assert.match(panel, /<th className="ds-table__th knowledge-explore__with" scope="col">\{text\(locale, "With", "Mit"\)\}<\/th>/);
   assert.match(panel, /<td className="ds-table__td knowledge-explore__with">/);
   assert.match(css, /\.knowledge-explore__entity-table \.knowledge-explore__with \{ width: 12rem; min-width: 10rem; \}/);
   assert.match(css, /\.knowledge-explore__with \.knowledge-explore__link \{ overflow-wrap: break-word; \}/);

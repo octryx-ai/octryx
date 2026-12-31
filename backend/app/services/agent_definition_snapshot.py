@@ -9,6 +9,7 @@ from ..models import AgentDefinition, AgentStep
 from .agent_definition_types import DefinitionSnapshot, SnapshotStep
 from .agent_reply_contract import snapshot_reply_contract_entry
 from .agent_tool_surface_contract import snapshot_tool_surface_entry
+from .content_checksum import checksum_for_content
 
 SNAPSHOT_DEFINITION_KEY = "definition"
 SNAPSHOT_STEPS_KEY = "steps"
@@ -84,10 +85,7 @@ def _snapshot_step(step: AgentStep) -> SnapshotStep:
 
 
 def compute_snapshot_checksum(snapshot: dict[str, Any]) -> str:
-    # Imported here: ``export_package`` imports the governed write boundary, which imports this module.
-    from .export_package.core import checksum_for_content
-
-    return checksum_for_content(snapshot)
+    return checksum_for_content(content_json=snapshot)
 
 
 def snapshot_header(snapshot: dict[str, Any]) -> dict[str, Any]:

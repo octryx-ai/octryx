@@ -1,6 +1,6 @@
 // The view props of the app shell: the state, data, mode-of-work and action hook results wired to the view's names.
 
-import { THINKING_OPTIONS } from "./appHelpers";
+import { THINKING_OPTIONS } from "../features/shell/appHelpers";
 import type { useAppContainerActions } from "./useAppContainerActions";
 import type { useAppContainerData } from "./useAppContainerData";
 import type { useAppContainerState } from "./useAppContainerState";
@@ -16,7 +16,8 @@ type ViewSources = {
   actions: ReturnType<typeof useAppContainerActions>;
   // Values the app shell builds itself: area switches, the sidebar's thread list and the Workspace choice.
   shell: {
-    setWorkspaceArea: ViewArgs["setActiveArea"];
+    openAreaPage: ViewArgs["setActiveArea"];
+    openChatSession: (sessionId: string) => void;
     openSettingsTab: ViewArgs["openSettingsTab"];
     sidebarThreadGroups: ViewArgs["filteredThreadGroups"];
     threadBulk: ViewArgs["threadBulk"];
@@ -34,8 +35,10 @@ function shellAndThreadArgs({ state, data, actions, shell }: ViewSources) {
     chatSidebarCollapsed: state.chatSidebarCollapsed,
     setChatSidebarCollapsed: state.setChatSidebarCollapsed,
     activeArea: state.activeArea,
-    setActiveArea: shell.setWorkspaceArea,
+    setActiveArea: shell.openAreaPage,
+    openChatSession: shell.openChatSession,
     adminPanelInitialTab: state.adminPanelInitialTab,
+    pageVisit: state.pageVisit,
     openSettingsTab: shell.openSettingsTab,
     activeBranding: data.activeBranding,
     filteredThreadGroups: shell.sidebarThreadGroups,

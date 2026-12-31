@@ -33,6 +33,15 @@ def record_request_counter(endpoint: str, method: str, status_code: int, duratio
     _RECENT.append((time.monotonic(), int(status_code), max(0, int(duration_ms))))
 
 
+def render_request_metrics() -> list[str]:
+    return [
+        "# HELP octryx_api_requests_total Total API requests by endpoint, method and status code",
+        "# TYPE octryx_api_requests_total counter",
+        *(f'octryx_api_requests_total{{endpoint="{endpoint}",method="{method}",status_code="{status_code}"}} {count}'
+          for (endpoint, method, status_code), count in sorted(_HTTP_REQUEST_COUNTER.items())),
+    ]
+
+
 def recent_request_summary(window_seconds: int = WINDOW_SECONDS) -> dict[str, Any]:
     cutoff = time.monotonic() - window_seconds
     while _RECENT and _RECENT[0][0] < cutoff:

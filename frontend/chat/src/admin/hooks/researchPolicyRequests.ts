@@ -1,6 +1,6 @@
 // Research policy requests: load the policy list with its selection, run a saving action, create a profile.
 import type { Dispatch, SetStateAction } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type {
   ResearchPolicyListPayload,
   ResearchPolicyProfile,

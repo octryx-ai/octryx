@@ -9,8 +9,8 @@ from fastapi import HTTPException
 import app.services.connector_auth.oidc_client_credentials as oidc
 import app.services.connector_auth.oidc_token_cache as oidc_tokens
 from app.services.connector_auth.atlassian_modes import BITBUCKET_AUTH_MODES
+from app.services.git_credentials.bitbucket import required_git_environment
 from app.services.git_http_auth import bearer_header_env
-from app.tools.bitbucket_impl import _bitbucket_internal_core as core
 from app.tools.context import ToolContext
 from tests.services.connectors.bitbucket_auth_modes_support import (  # noqa: F401
     BB_URL,
@@ -43,18 +43,18 @@ def test_the_git_header_is_scoped_to_the_remote_origin_and_comes_from_the_enviro
 
 async def test_git_auth_env_per_mode():
     url = f"{BB_URL}/scm/RIVER/ledger.git"
-    pat_env = await core._bitbucket_git_auth_env_async(_context(_pat()), url)
+    pat_env = await required_git_environment(_context(_pat()), url)
     assert pat_env["GIT_CONFIG_VALUE_" + str(int(pat_env["GIT_CONFIG_COUNT"]) - 1)] == f"Authorization: Bearer {PAT}"
     assert "OCTRYX_BITBUCKET_SECRET" not in pat_env and "GIT_ASKPASS" not in pat_env
     basic = {"bitbucket_url": BB_URL, "bitbucket_auth_mode": "basic", "bitbucket_username": "svc",
              "bitbucket_password": "pw"}
-    basic_env = await core._bitbucket_git_auth_env_async(_context(basic), url)
+    basic_env = await required_git_environment(_context(basic), url)
     assert (basic_env["OCTRYX_BITBUCKET_USERNAME"], basic_env["OCTRYX_BITBUCKET_SECRET"]) == (
         "svc", "pw"), "a Basic sign-in answers through the askpass pair"
     with pytest.raises(ValueError, match="not this Bitbucket connection's host"):
-        await core._bitbucket_git_auth_env_async(_context(_pat()), "https://evil.test/scm/RIVER/ledger.git")
+        await required_git_environment(_context(_pat()), "https://evil.test/scm/RIVER/ledger.git")
     with pytest.raises(ValueError, match="credentials are required"):
-        await core._bitbucket_git_auth_env_async(_context(_pat(bitbucket_token="")), url)
+        await required_git_environment(_context(_pat(bitbucket_token="")), url)
 
 
 async def test_git_clone_sends_the_client_credentials_token_only_as_a_header(world, tmp_path, monkeypatch, db):  # noqa: F811

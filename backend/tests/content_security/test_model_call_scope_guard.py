@@ -9,7 +9,8 @@ import pytest
 
 import app.services.content_security.model_call_outcome as model_call_module
 import app.services.content_security.model_call_scope as model_call_scope_module
-from app.services.content_security.handling import PlatformScope, plan_for
+from app.services.content_contract.refusal import ContentPolicyRefusedError
+from app.services.content_handling.plan import PlatformScope, plan_for
 from app.services.content_security.model_call_scope import (
     ModelCallScopeMissingError,
     model_call_scope,
@@ -17,7 +18,6 @@ from app.services.content_security.model_call_scope import (
     session_call,
     workspace_call,
 )
-from app.services.content_security.refusal import ContentPolicyRefusedError
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 

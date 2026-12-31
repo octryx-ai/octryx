@@ -137,7 +137,7 @@ async def test_namespace_tools_reach_the_upstream_flat_and_the_call_comes_back_n
 async def test_the_alias_answer_budget_is_asked_for_when_the_client_sends_none(client, responses_setup, monkeypatch):  # noqa: F811
     from dataclasses import replace
 
-    from app.services.model_gateway.inbound import service as service_module
+    from app.services.gateway_requests import service as service_module
 
     fake, build = responses_setup
     original = service_module.admit_inbound_call
@@ -156,7 +156,7 @@ async def test_the_alias_answer_budget_is_asked_for_when_the_client_sends_none(c
 
 
 def test_an_alias_answer_budget_must_be_a_positive_int_within_the_context():
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
 
     def admitted(value):
         entry = {"model_group": "g", "context_limit": 32000, "data_policy_class": "internal",
@@ -172,7 +172,7 @@ def test_an_alias_answer_budget_must_be_a_positive_int_within_the_context():
 
 
 async def test_a_local_model_gets_at_least_8k_to_answer(client, responses_setup, monkeypatch):  # noqa: F811
-    from app.services.model_gateway.inbound import openai_service
+    from app.services.gateway_requests import openai_service
 
     fake, build = responses_setup
     monkeypatch.setattr(openai_service, "local_upstream", lambda base_url: True)

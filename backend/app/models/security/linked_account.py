@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 

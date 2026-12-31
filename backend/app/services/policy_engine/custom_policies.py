@@ -9,9 +9,9 @@ from typing import Any
 
 from app.services.content_detection.custom_definitions import DetectorDefinitions
 
-from .engine import cedar_module, text_digest, validate_policy_text
+from ..policy_evaluation.engine import cedar_module, text_digest, validate_policy_text
+from ..policy_evaluation.schema import RESERVED_ID_PREFIXES, SCHEMA_VERSION
 from .obligation_checks import obligation_issues
-from .schema import RESERVED_ID_PREFIXES, SCHEMA_VERSION
 
 MAX_POLICY_TEXT_CHARS = 200_000
 MAX_POLICIES = 500

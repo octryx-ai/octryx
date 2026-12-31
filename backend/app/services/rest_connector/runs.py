@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import RestApiCallRun
 from ...time_utils import utc_now
-from ..database_tool.query_runs import safe_database_query_audit_value, sanitize_database_query_tool_error
 from ..secret_masking import masked
+from ..tool_run_redaction import redacted_audit_value, redacted_run_error
 
 IDENTITY_TECHNICAL = "technical"
 #: Failures decided by Octryx before or instead of the API answering: the run is ``refused``, not ``failed``.
@@ -33,7 +33,7 @@ async def start_run(
         identity=IDENTITY_TECHNICAL,
         status="running",
         scope_json={},
-        arguments_json=safe_database_query_audit_value(masked(arguments or {})),
+        arguments_json=redacted_audit_value(masked(arguments or {})),
         approval_id=admitted.get("approval_id"),
         write_plan_id=admitted.get("write_plan_id"),
         started_at=utc_now(),
@@ -70,7 +70,7 @@ async def fail_run(
             text = text.replace(secret, "[redacted]")
     run.status = "refused" if category in REFUSAL_CATEGORIES else "failed"
     run.failure_category = category
-    run.error = sanitize_database_query_tool_error(text)
+    run.error = redacted_run_error(text)
     run.http_status = http_status
     _finish(run)
     await db.flush()

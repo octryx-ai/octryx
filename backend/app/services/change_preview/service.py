@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ChangePreview
 from ...time_utils import utc_now, utc_now_aware
+from .presentation import readable_plan
 
 
 def serialize_change_preview(preview: ChangePreview | None) -> dict[str, Any] | None:
@@ -19,9 +20,7 @@ def serialize_change_preview(preview: ChangePreview | None) -> dict[str, Any] | 
         payload = json.loads(preview.preview_json or "{}")
     except json.JSONDecodeError:
         payload = {"summary": preview.preview_json or ""}
-    from ..approval.presentation import readable_plan
-
-    # A write plan's single writes in words (titled when read, ``approval.presentation.readable_plan``).
+    # A write plan's single writes in words (titled when read, not when stored).
     payload = readable_plan(payload)
     return {
         "id": preview.id,

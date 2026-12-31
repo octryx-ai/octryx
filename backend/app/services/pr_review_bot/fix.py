@@ -59,8 +59,9 @@ WORKFLOWS_PAGE = "Agents › Workflows"  # the rail, then "Workflows" under "Bui
 async def switched_off(db: AsyncSession, project_id: str, mode: str) -> str:
     from sqlalchemy import or_
 
+    from app.services.workflow_run_contracts.published_flows import published_phased_flow
+
     from ...models.runtime.flow_definition import FlowDefinition
-    from ..workflow_runs.engine import published_phased_flow
 
     if await published_phased_flow(db, FIX_KEY, project_id) is not None:
         return ""
@@ -165,7 +166,7 @@ async def fix_prepare(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]
 
 
 def _event_of(facts: dict[str, Any]) -> Any:
-    from .events import PullRequestEvent
+    from ..pull_request_events import PullRequestEvent
 
     fields = PullRequestEvent.__dataclass_fields__
     return PullRequestEvent(**{key: facts[key] for key in fields if key in facts}) if facts.get("pr_id") else None

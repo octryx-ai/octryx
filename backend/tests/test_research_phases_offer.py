@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.services.devices.device_runs_keys import DEFAULTS, DeviceRunsPolicyError, normalize_device_runs
+from app.services.device_contracts.device_runs_keys import DEFAULTS, DeviceRunsPolicyError, normalize_device_runs
 from app.services.workflow_checks.library import validate_checks
 from app.services.workflow_runs.octryx.research import RESEARCH_NOTE, with_research
 from app.services.workflow_runs.octryx.stop import run_stop

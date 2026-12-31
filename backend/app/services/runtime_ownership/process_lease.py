@@ -8,8 +8,8 @@ from datetime import timedelta
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...database_time import database_now
 from ...models.runtime.process_lease import RuntimeProcessLease
-from ..knowledge.ledger.database_clock import database_now
 from .process_identity import current_process_id
 
 # The heartbeat renews well inside the lease window, so one missed heartbeat

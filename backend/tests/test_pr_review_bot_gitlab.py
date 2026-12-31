@@ -15,10 +15,10 @@ from app.services.pr_review_bot import sync as bot_sync
 from app.services.pr_review_bot import webhook as bot_webhook
 from app.services.pr_review_bot.comment_events import comment_event
 from app.services.pr_review_bot.diff_lines import CONTEXT, old_line_of, parse_diff
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.render import build_post
 from app.services.pr_review_bot.settings import BotSettings, repository_of, store_settings
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.platform import scm
 from app.services.workflow_runs.review.runner import run_due_reviews
 from app.tools.connectors.gitlab_mr_review import _head

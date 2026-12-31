@@ -1,3 +1,4 @@
+import { text as t, useLocale } from "../../i18n/index";
 import { Fragment, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
@@ -9,7 +10,7 @@ import {
 } from "./engineeringKnowledgeBuildRequest";
 import { statusBadge } from "./engineeringKnowledgeStatusBadge";
 import type { AdminKnowledgeTabProps } from "./knowledgeTypes";
-import { formatDate } from "../utils/dateTime";
+import { formatDate } from "../../features/format/dateTime";
 
 // ─── Build Runs ─────────────────────────────────────────────────────────────
 
@@ -32,6 +33,7 @@ export function BuildRunsSection({
   setAllowNetwork: (v: boolean) => void;
   error: string | null;
 }) {
+  const locale = useLocale();
   const canRun = !busy && hasEngineeringKnowledgeTargetVersion(versions);
   const setVersion = (
     coordinate: EngineeringKnowledgeCoordinate,
@@ -45,9 +47,15 @@ export function BuildRunsSection({
 
   return (
     <details className="knowledge-entry">
-      <RunsSummary runCount={runs.length} busy={busy} canRun={canRun} onCreateRun={onCreateRun} />
+      <summary className="knowledge-entry__summary">
+        <span className="knowledge-entry__toggle">{t(locale, "Builder Runs", "Erstellungsläufe")}</span>
+        <span className="knowledge-entry__preview">{runs.length}{t(locale, " run", runs.length === 1 ? " Lauf" : " Läufe")}{t(locale, runs.length !== 1 ? "s" : "", "")}</span>
+      </summary>
       <div style={{ padding: "0.75rem" }}>
-        {/* Builder form */}
+        <button type="button" onClick={() => void onCreateRun()}
+          className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={!canRun}>
+          {busy ? t(locale, "Building…", "Wird erstellt…") : t(locale, "Run Builder", "Erstellung starten")}
+        </button>
         <BuilderForm
           versions={versions}
           setVersion={setVersion}
@@ -87,6 +95,7 @@ function BuilderForm({
   setAllowNetwork: (v: boolean) => void;
   error: string | null;
 }) {
+  const locale = useLocale();
   return (
     <div
       style={{
@@ -104,8 +113,8 @@ function BuilderForm({
           value={allowNetwork ? "enabled" : "metadata-only"}
           onChange={(e) => setAllowNetwork(e.target.value === "enabled")}
         >
-          <option value="metadata-only">Metadata only</option>
-          <option value="enabled">Acquire sources</option>
+          <option value="metadata-only">{t(locale, "Metadata only", "Nur Metadaten")}</option>
+          <option value="enabled">{t(locale, "Acquire sources", "Quellen abrufen")}</option>
         </select>
       </div>
       {error && (
@@ -116,6 +125,7 @@ function BuilderForm({
 }
 
 function RunsList({ runs }: { runs: BuildRun[] }) {
+  const locale = useLocale();
   return runs.length === 0 ? (
     <div
       style={{
@@ -124,7 +134,7 @@ function RunsList({ runs }: { runs: BuildRun[] }) {
         padding: "0.5rem 0",
       }}
     >
-      No builder runs yet.
+      {t(locale, "No builder runs yet.", "Noch keine Erstellungsläufe.")}
     </div>
   ) : (
     <div
@@ -138,6 +148,7 @@ function RunsList({ runs }: { runs: BuildRun[] }) {
 }
 
 function RunRow({ run }: { run: BuildRun }) {
+  const locale = useLocale();
   return (
     <div
       style={{
@@ -150,7 +161,7 @@ function RunRow({ run }: { run: BuildRun }) {
         fontSize: "var(--ds-text-xs)",
       }}
     >
-      {statusBadge(run.status)}
+      {statusBadge(run.status, locale)}
       <span style={{ fontFamily: "monospace" }}>
         {run.stack_key ?? "—"}
       </span>
@@ -178,45 +189,8 @@ function RunRow({ run }: { run: BuildRun }) {
   );
 }
 
-function RunsSummary({
-  runCount,
-  busy,
-  canRun,
-  onCreateRun,
-}: {
-  runCount: number;
-  busy: boolean;
-  canRun: boolean;
-  onCreateRun: () => Promise<void>;
-}) {
-  return (
-    <summary className="knowledge-entry__summary">
-      <span className="knowledge-entry__toggle">Builder Runs</span>
-      <span className="knowledge-entry__preview">
-        {runCount} run{runCount !== 1 ? "s" : ""}
-      </span>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          void onCreateRun();
-        }}
-        className="admin-panel__action-btn admin-panel__action-btn--primary"
-        style={{
-          marginLeft: "auto",
-          marginRight: "0.5rem",
-          fontSize: "var(--ds-text-xs)",
-          padding: "0.2rem 0.6rem",
-        }}
-        disabled={!canRun}
-      >
-        {busy ? "Building…" : "Run Builder"}
-      </button>
-    </summary>
-  );
-}
-
 function VersionGrid({ versions, setVersion, canRun, onCreateRun }: VersionGridProps) {
+  const locale = useLocale();
   return (
     <div
       style={{
@@ -228,8 +202,8 @@ function VersionGrid({ versions, setVersion, canRun, onCreateRun }: VersionGridP
       }}
     >
       <span />
-      <span style={{ color: "var(--text-muted)" }}>From version</span>
-      <span style={{ color: "var(--text-muted)" }}>To version</span>
+      <span style={{ color: "var(--text-muted)" }}>{t(locale, "From version", "Ausgangsversion")}</span>
+      <span style={{ color: "var(--text-muted)" }}>{t(locale, "To version", "Zielversion")}</span>
       {ENGINEERING_KNOWLEDGE_COORDINATES.map(({ key, label }) => (
         <Fragment key={key}>
           <span>{label}</span>
@@ -238,8 +212,9 @@ function VersionGrid({ versions, setVersion, canRun, onCreateRun }: VersionGridP
               key={side}
               className="connector-field__input"
               style={{ fontSize: "var(--ds-text-sm)" }}
-              aria-label={`${label} ${side === "source" ? "from" : "to"} version`}
-              placeholder={side === "source" ? "e.g. 21" : "e.g. 25"}
+              aria-label={t(locale, `${label} ${side === "source" ? "from" : "to"} version`,
+                `${label}: ${side === "source" ? "Ausgangsversion" : "Zielversion"}`)}
+              placeholder={side === "source" ? t(locale, "e.g. 21", "z. B. 21") : t(locale, "e.g. 25", "z. B. 25")}
               value={versions[key][side]}
               onChange={(e) => setVersion(key, side, e.target.value)}
               onKeyDown={(e) => {

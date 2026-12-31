@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Project, User, WorkflowRun, WorkflowRunEvent, WorkflowRunSession
 from app.models import Session as ChatSession
-from app.services.runtime_ownership.interrupted_turns import TRIGGER_STARTUP, settle_interrupted_turns
+from app.services.restart_recovery.interrupted_turns import settle_interrupted_turns
+from app.services.runtime_ownership.settlement import TRIGGER_STARTUP
 from app.services.session.run_state import RUN_STATUS_IN_PROGRESS, set_session_run_state
 
 

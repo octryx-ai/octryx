@@ -1,5 +1,6 @@
+import { text as t, useLocale } from "../../../i18n/index";
 import { SidePanel } from "../../../layout/SidePanel";
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
 import { scopeText } from "./workRolesModel";
 import { ErrorLine, RoleBadges } from "./WorkRolesParts";
 import type { WorkFunction, WorkRole } from "./workRolesTypes";
@@ -21,12 +22,14 @@ export function RoleEditorPanel({ role: initial, functions, workspaces, canEdit,
   onClose: () => void;
   onSaved: (role: WorkRole | null) => void;
 }) {
+  const locale = useLocale();
   const editor = useRoleEditor(initial, defaultWorkspaceId, onClose, onSaved);
   const { creating, role } = editor;
   const readOnly = !canEdit;
   const part = { editor, readOnly };
   return (
-    <SidePanel title={creating ? "New role" : role!.name} subtitle={creating ? "A name plus the functions it may use." : scopeText(role!.workspace_id, workspaces)}
+    <SidePanel title={creating ? t(locale, "New role", "Neue Rolle") : role!.name}
+      subtitle={creating ? t(locale, "A name plus the functions it may use.", "Ein Name plus die Funktionen, die sie nutzen darf.") : scopeText(role!.workspace_id, workspaces, locale)}
       onClose={onClose} footer={<RoleEditorFooter {...part} onClose={onClose} />} testId="role-editor">
       <div className="wr-form">
         {role ? <RoleBadges role={role} /> : null}
@@ -41,9 +44,10 @@ export function RoleEditorPanel({ role: initial, functions, workspaces, canEdit,
       {editor.trustedStep && role ? <RoleTrustedDialog editor={editor} role={role} /> : null}
 
       {editor.confirmDelete && role ? (
-        <ConfirmDialog title={`Delete ${role.name}?`} confirmLabel="Delete role" busy={editor.busy} error={editor.deleteError}
+        <ConfirmDialog title={t(locale, `Delete ${role.name}?`, `${role.name} löschen?`)} confirmLabel={t(locale, "Delete role", "Rolle löschen")} busy={editor.busy} error={editor.deleteError}
           onCancel={() => editor.setConfirmDelete(false)} onConfirm={() => void editor.remove()}>
-          <p>The role disappears from every Workspace. A role that is still assigned cannot be deleted; revoke its assignments first.</p>
+          <p>{t(locale, "The role disappears from every Workspace. A role that is still assigned cannot be deleted; revoke its assignments first.",
+            "Die Rolle verschwindet aus jedem Arbeitsbereich. Eine noch zugewiesene Rolle kann nicht gelöscht werden; entziehen Sie zuerst ihre Zuweisungen.")}</p>
         </ConfirmDialog>
       ) : null}
     </SidePanel>

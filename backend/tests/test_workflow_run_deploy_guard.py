@@ -8,7 +8,7 @@ import copy
 import pytest
 
 from app.models import Approval
-from app.services.secure_work.cicd.jenkins_client import JenkinsClient, JenkinsRuntimeConfig
+from app.services.jenkins_client import JenkinsClient, JenkinsRuntimeConfig
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.platform import ci, deploy
 from app.services.workflow_runs.records import start_run

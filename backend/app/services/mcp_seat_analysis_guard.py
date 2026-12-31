@@ -12,10 +12,10 @@ from mcp.server.fastmcp import Context
 from mcp.types import CallToolResult, TextContent
 
 from ..db import async_session_factory
-from .agent_tools_deny import run_session_mcp_refusal
 from .mcp_governed_knowledge import SESSION_HEADER
 from .work_item_analysis.seat_mcp_gate import analysis_tool_refusal, pinned_analysis, record_server_evidence
 from .work_item_analysis.seat_session import READ_TOOLS
+from .workflow_runs.octryx.session_tools_deny import run_session_mcp_refusal
 
 logger = logging.getLogger(__name__)
 

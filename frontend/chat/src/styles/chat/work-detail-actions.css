@@ -1,0 +1,60 @@
+/* The next action, its provenance and the final confirmation share a compact label/value layout. */
+.work-detail__orientation,
+.work-detail__disclosure-body,
+.work-detail__confirm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.work-detail__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+
+.work-detail__facts dt {
+  color: var(--muted-strong);
+  font-size: var(--ds-text-xs);
+}
+
+.work-detail__facts dd {
+  margin: .2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.work-detail__next dd,
+.work-detail__confirm-title {
+  font-weight: var(--ds-weight-strong);
+}
+
+.work-detail__disclosure > summary {
+  cursor: pointer;
+  padding-block: .5rem;
+}
+
+.work-detail__disclosure > summary h3 { display: inline; }
+
+.work-detail__confirm {
+  padding: .875rem;
+  border: 1px solid var(--border-soft);
+  border-inline-start: .25rem solid var(--accent);
+  background: var(--surface-overlay);
+  border-radius: var(--ds-radius-md);
+}
+
+.work-detail__confirm p { margin: 0; }
+
+.work-detail__confirm-actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .work-detail__confirm-actions > button,
+  .work-detail__disclosure > summary { min-height: var(--ds-control-touch); }
+  .work-detail__confirm-actions > button { flex: 1 1 auto; white-space: normal; }
+}

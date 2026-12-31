@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Project, Task, TaskRun, User
 from app.models.runtime.process_lease import RuntimeProcessLease
 from app.scheduler import TaskScheduler
-from app.services.runtime_ownership.interrupted_turns import TRIGGER_SWEEP, settle_interrupted_turns
+from app.services.restart_recovery.interrupted_turns import settle_interrupted_turns
+from app.services.runtime_ownership.settlement import TRIGGER_SWEEP
 from app.services.runtime_ownership.task_runs import ERROR_OWNER_GONE
 from app.time_utils import utc_now
 
@@ -82,7 +83,7 @@ async def test_startup_recovery_skips_sessions_a_live_process_runs(db: AsyncSess
     of_live = SimpleNamespace(turn_owner_process_id=live, recovery_policy="auto_retry", run_status="in_progress")
     of_gone = SimpleNamespace(turn_owner_process_id=gone, recovery_policy="auto_retry", run_status="in_progress")
 
-    async def recoverable(_db, limit=100):
+    async def recoverable(_db, *, locked_ids):
         return [(of_live, object()), (of_gone, object())]
 
     monkeypatch.setattr(registration, "find_all_recoverable_sessions", recoverable)

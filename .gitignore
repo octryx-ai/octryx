@@ -107,6 +107,9 @@ findings
 !.github/
 .github/*
 !.github/ISSUE_TEMPLATE/
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/regression.yml
 !.github/PULL_REQUEST_TEMPLATE.md
 # The logo and screenshots README.md shows
 !.github/readme/
@@ -132,3 +135,5 @@ bots/teams/*.zip
 
 # Measurement results of tools/eval (local runs, not committed)
 tools/eval/cx1/results/
+
+/.env.first-run.*

@@ -6,10 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from ...services.turn_tool_history import (
-    _latest_successful_tool_result,
-    _successful_tool_results,
-)
+from ...services.turn_tool_history import TurnToolHistory
 
 _logger = logging.getLogger("uvicorn.error")
 
@@ -24,9 +21,7 @@ _PNG_RENDER_SCALE = 2
 
 
 def aws_snapshot_from_history(turn_tool_history: list[dict[str, Any]] | None) -> dict[str, Any]:
-    history = [item for item in (turn_tool_history or []) if isinstance(item, dict)]
-    snapshot = _latest_successful_tool_result(history, AWS_SNAPSHOT_TOOL)
-    return snapshot if isinstance(snapshot, dict) else {}
+    return TurnToolHistory(turn_tool_history).latest_successful_result(AWS_SNAPSHOT_TOOL)
 
 
 def externalized_snapshot_artifact_id(turn_tool_history: list[dict[str, Any]] | None) -> str:
@@ -100,10 +95,10 @@ async def load_full_diagram_xml(db: Any, *, session_id: str, diagram_id: str) ->
 
 
 def knowledge_facts_from_history(turn_tool_history: list[dict[str, Any]] | None) -> list[dict[str, str]]:
-    history = [item for item in (turn_tool_history or []) if isinstance(item, dict)]
+    history = TurnToolHistory(turn_tool_history)
     facts: list[dict[str, str]] = []
     seen: set[str] = set()
-    for result in _successful_tool_results(history, KNOWLEDGE_SEARCH_TOOL):
+    for result in history.successful_results(KNOWLEDGE_SEARCH_TOOL):
         entries = result.get("evidence")
         if not isinstance(entries, list):
             continue
@@ -138,13 +133,13 @@ async def diagram_images_from_history(
         render_diagram_png,
     )
 
-    history = [item for item in (turn_tool_history or []) if isinstance(item, dict)]
+    history = TurnToolHistory(turn_tool_history)
     images: list[dict[str, str]] = []
     warnings: list[str] = []
     seen_ids: set[str] = set()
 
     for tool_name in DIAGRAM_TOOL_NAMES:
-        for result in _successful_tool_results(history, tool_name):
+        for result in history.successful_results(tool_name):
             diagram_id = str(result.get("diagram_id") or "").strip()
             preview_xml = str(result.get("diagram_xml") or "").strip()
             title = str(result.get("title") or "").strip()

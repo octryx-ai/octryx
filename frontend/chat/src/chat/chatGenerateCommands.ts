@@ -2,7 +2,7 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { SelectedSession } from "../chatThreadTypes";
-import { readJson } from "./chatApiClient";
+import { readJson } from "../features/api/chatApiClient";
 
 export type GenerateTaskResult = {
   taskName: string;
@@ -18,6 +18,7 @@ type GenerateContext = {
   setSending: Dispatch<SetStateAction<boolean>>;
   setComposerValue: Dispatch<SetStateAction<string>>;
   setError: Dispatch<SetStateAction<string | null>>;
+  /** Writes to the chat the command started in, so a result that arrives after a switch waits there. */
   setGenerateTaskResult: Dispatch<SetStateAction<GenerateTaskResult>>;
 };
 

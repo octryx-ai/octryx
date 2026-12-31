@@ -58,7 +58,8 @@ def test_the_project_install_neither_resolves_dependencies_nor_a_build_backend(d
 def test_uv_is_installed_only_in_the_export_stage(dockerfile: str):
     stages = re.split(r"^FROM ", dockerfile, flags=re.MULTILINE)
     with_uv = [stage.split("\n", 1)[0].strip() for stage in stages if re.search(r'pip install[^\n]*"?uv==', stage)]
-    assert with_uv == ["--platform=$BUILDPLATFORM python:3.12-slim AS python-deps"], with_uv
+    assert len(with_uv) == 1
+    assert re.fullmatch(r"--platform=\$BUILDPLATFORM python:3\.12-slim@sha256:[a-f0-9]{64} AS python-deps", with_uv[0])
 
 
 def test_the_export_stage_pins_the_uv_version(dockerfile: str):

@@ -1,15 +1,16 @@
 """Canonical package surface for agent mode services."""
 
+from ...agent.mode_keys import normalize_agent_mode_key, normalize_capability_type
 from ...agent.runtime_defaults import (
     DEFAULT_AGENT_MODE_KEY,
     DEFAULT_AGENT_MODES,
     VALID_CAPABILITY_TYPES,
     get_system_agent_mode_definition,
 )
-from .normalization import normalize_agent_mode_key, normalize_capability_type
 from .requirements import (
     UNKNOWN_AGENT_MODE_CODE,
     UnknownAgentModeError,
+    publishable_agent_type_keys,
     require_agent_mode,
 )
 from .service import (
@@ -32,6 +33,7 @@ __all__ = [
     "list_agent_modes",
     "normalize_agent_mode_key",
     "normalize_capability_type",
+    "publishable_agent_type_keys",
     "require_agent_mode",
     "resolve_agent_mode",
     "serialize_agent_mode",

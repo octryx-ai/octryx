@@ -1,6 +1,14 @@
+import type { PlanGuidance } from "./planGuidance";
+export type { PlanGuidance } from "./planGuidance";
 import type { CodingSessionDetailData, CodingSessionSummary } from "./codingTypes";
 import { latestByVersion, recordValue } from "./codingSessionValues";
 import { PLAN_STATUS } from "../work/planStatus";
+import type { WorkChangePlan } from "../work/workChangePlanTypes";
+import type { Locale } from "../../i18n/index";
+import {
+  ANSWER_GUIDANCE_GERMAN, CHECKING_GERMAN, MISSING_PLAN_GERMAN, PLAN_GUIDANCE_GERMAN, blockedGerman, openPlanGerman,
+  outdatedPlanGerman,
+} from "./codingWorkActionGerman";
 
 // Guided Coding-to-Work handoff: what a person must do in Work before Coding can continue,
 // and where exactly. A plan-owned reason links the exact latest plan by `work_item_id` and
@@ -15,10 +23,7 @@ export const WORK_ACTION_STATES: ReadonlySet<string> = new Set(["blocked", "need
 // / "Reject" on a plan that is not final, "New version", and on the newest open version with
 // open questions one answer field per question plus "Generate v{n+1} from answers". There is no
 // draft editor, so the guidance never promises one.
-const PLAN_STATUS_GUIDANCE: Record<
-  string,
-  { title: (version: number) => string; message: string; action: string; startHint: (version: number) => string }
-> = {
+const PLAN_STATUS_GUIDANCE: Record<string, PlanGuidance> = {
   [PLAN_STATUS.needsClarification]: {
     title: (version) => `Plan v${version} has open questions`,
     message:
@@ -106,6 +111,7 @@ export function codingWorkAction(
   session: CodingSessionSummary,
   detail: CodingSessionDetailData | null,
   loading: boolean,
+  locale: Locale = "en",
 ): CodingWorkAction {
   const itemHref = workItemHref(session.id);
   const base = { workItemHref: itemHref, planAction: null, questions: EMPTY, blockers: EMPTY };
@@ -124,59 +130,81 @@ export function codingWorkAction(
       title: "Checking what Work needs",
       message: "Loading this session's plan and blockers.",
       startHint: "",
+      ...(locale === "de" ? CHECKING_GERMAN : {}),
     };
   }
 
   const plan = latestByVersion(detail.changePlans);
   const blockers = listEntries(recordedBlockers(session, detail));
-  const guidance = plan ? PLAN_STATUS_GUIDANCE[plan.status] : undefined;
-  if (plan && guidance) {
-    // Without recorded questions (a reviewer's clarification request) Work shows no answer field.
-    const answerable = plan.status === "needs_clarification" && Array.isArray(plan.open_questions)
-      && plan.open_questions.length > 0;
-    return {
-      ...base,
-      state: "plan",
-      title: guidance.title(plan.version),
-      message: answerable ? ANSWER_GUIDANCE.message(plan.version) : guidance.message,
-      startHint: guidance.startHint(plan.version),
-      planAction: {
-        label: `${answerable ? ANSWER_GUIDANCE.action : guidance.action} (v${plan.version})`,
-        href: exactPlanHref(session.id, plan.id),
-      },
-      questions: listEntries(plan.open_questions),
-      blockers,
-    };
-  }
-  if (!plan && (needsWork || session.state === "draft")) {
-    return {
-      ...base,
-      state: "item",
-      title: "No Change Plan yet",
-      message:
-        "Coding needs an approved Change Plan. Open the Work Item and use Generate plan in its Change Plan " +
-        "section once repository impact and reviewer setup are available.",
-      startHint: "Start agent needs an approved Change Plan; this Work Item has none yet.",
-      blockers,
-    };
-  }
+  const guidance = plan ? (locale === "de" ? PLAN_GUIDANCE_GERMAN : PLAN_STATUS_GUIDANCE)[plan.status] : undefined;
+  const recorded: ActionBase = { ...base, blockers };
+  if (plan && guidance) return planDecisionAction(recorded, session, plan, guidance, locale);
+  if (!plan && (needsWork || session.state === "draft")) return missingPlanAction(recorded, locale);
   if (!needsWork || !plan) return hidden;
+  if (plan.status === "approved" && session.state === "needs_replan") return outdatedPlanAction(recorded, session, plan, locale);
+  return blockedAction(recorded, session, plan, locale);
+}
 
-  if (plan && plan.status === "approved" && session.state === "needs_replan") {
-    return {
-      ...base,
-      state: "plan",
-      title: `Plan v${plan.version} is approved but out of date`,
-      message:
-        "The source task changed after the approval, so a new plan version is needed. Create it from the plan in " +
-        "Work with New version; a reviewer then approves it.",
-      startHint: `Start agent stays unavailable until a new plan version replaces v${plan.version} and is approved.`,
-      planAction: { label: `Open plan v${plan.version}`, href: exactPlanHref(session.id, plan.id) },
-      blockers,
-    };
-  }
+type ActionBase = Pick<CodingWorkAction, "workItemHref" | "planAction" | "questions" | "blockers">;
 
-  const startHint = "Start agent stays unavailable while this session needs work.";
+function planDecisionAction(
+  base: ActionBase, session: CodingSessionSummary, plan: WorkChangePlan, guidance: PlanGuidance, locale: Locale,
+): CodingWorkAction {
+  const answers = locale === "de" ? ANSWER_GUIDANCE_GERMAN : ANSWER_GUIDANCE;
+  // Without recorded questions (a reviewer's clarification request) Work shows no answer field.
+  const answerable = plan.status === "needs_clarification" && Array.isArray(plan.open_questions)
+    && plan.open_questions.length > 0;
+  return {
+    ...base,
+    state: "plan",
+    title: guidance.title(plan.version),
+    message: answerable ? answers.message(plan.version) : guidance.message,
+    startHint: guidance.startHint(plan.version),
+    planAction: {
+      label: `${answerable ? answers.action : guidance.action} (v${plan.version})`,
+      href: exactPlanHref(session.id, plan.id),
+    },
+    questions: listEntries(plan.open_questions),
+  };
+}
+
+function missingPlanAction(base: ActionBase, locale: Locale): CodingWorkAction {
+  return {
+    ...base,
+    state: "item",
+    title: "No Change Plan yet",
+    message:
+      "Coding needs an approved Change Plan. Open the Work Item and use Generate plan in its Change Plan " +
+      "section once repository impact and reviewer setup are available.",
+    startHint: "Start agent needs an approved Change Plan; this Work Item has none yet.",
+    ...(locale === "de" ? MISSING_PLAN_GERMAN : {}),
+  };
+}
+
+function outdatedPlanAction(
+  base: ActionBase, session: CodingSessionSummary, plan: WorkChangePlan, locale: Locale,
+): CodingWorkAction {
+  return {
+    ...base,
+    state: "plan",
+    title: `Plan v${plan.version} is approved but out of date`,
+    message:
+      "The source task changed after the approval, so a new plan version is needed. Create it from the plan in " +
+      "Work with New version; a reviewer then approves it.",
+    startHint: `Start agent stays unavailable until a new plan version replaces v${plan.version} and is approved.`,
+    planAction: {
+      label: locale === "de" ? openPlanGerman(plan.version) : `Open plan v${plan.version}`,
+      href: exactPlanHref(session.id, plan.id),
+    },
+    ...(locale === "de" ? outdatedPlanGerman(plan.version) : {}),
+  };
+}
+
+function blockedAction(
+  base: ActionBase, session: CodingSessionSummary, plan: WorkChangePlan, locale: Locale,
+): CodingWorkAction {
+  const listed = base.blockers.shown.length > 0 || base.blockers.unreadable > 0;
+  const humanReview = session.state === "needs_human_review";
   const approvedNote =
     plan.status === "approved"
       ? `Plan v${plan.version} is already approved; approving a plan or creating a new version does not clear these blockers.`
@@ -184,12 +212,12 @@ export function codingWorkAction(
   return {
     ...base,
     state: "item",
-    title: session.state === "needs_human_review" ? "Source evidence needs a human review" : "Coding is blocked",
-    message: blockers.shown.length || blockers.unreadable
+    title: humanReview ? "Source evidence needs a human review" : "Coding is blocked",
+    message: listed
       ? `${approvedNote} Inspect them on the Work Item or in the task chat.`
       : `${approvedNote} No blocker details are recorded; inspect the Work Item.`,
-    startHint,
-    blockers,
+    startHint: "Start agent stays unavailable while this session needs work.",
+    ...(locale === "de" ? blockedGerman(plan.version, { approved: plan.status === "approved", humanReview, listed }) : {}),
   };
 }
 

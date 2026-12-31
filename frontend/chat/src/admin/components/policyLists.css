@@ -1,0 +1,49 @@
+/* Policy lists: the title and its actions lead; the technical key and seed are a quiet line below. */
+.policy-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-2);
+}
+
+.policy-list + .policy-list {
+  margin-top: var(--ds-space-3);
+}
+
+.policy-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.policy-list__title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.policy-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+.policy-list__meta,
+.policy-list__pinned {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.policy-list__values {
+  margin: 0;
+  font-size: var(--ds-text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

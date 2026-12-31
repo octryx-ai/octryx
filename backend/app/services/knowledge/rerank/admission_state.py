@@ -12,6 +12,7 @@ from ..embedding.bedrock import bedrock_runtime_hold
 from ..embedding.port import EmbeddingError, EmbeddingState
 from ..embedding.selection import REMOTE_KIND_RERANKER, admit_remote
 from .catalog import reranker_spec
+from .local import artifact_directory
 from .selection import RERANKER_ENV, reranker_region
 
 STATE_OK = "ok"
@@ -29,7 +30,14 @@ def reranker_runtime_precondition(environ: Mapping[str, str] | None = None) -> d
     except KeyError:
         return {"state": EmbeddingState.NEEDS_CONFIGURATION.value, "hold_reason": "reranker_unknown",
                 "data_policy_class": None}
-    hold = bedrock_runtime_hold(reranker_region(source))
+    if spec.provider == "local":
+        try:
+            artifact_directory(source)
+            hold = None
+        except EmbeddingError as error:
+            hold = error.reason
+    else:
+        hold = bedrock_runtime_hold(reranker_region(source))
     if hold is not None:
         return {"state": EmbeddingState.NEEDS_CONFIGURATION.value, "hold_reason": hold,
                 "data_policy_class": spec.data_policy_class}

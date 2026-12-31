@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, Session, UsageEvent
-from app.services.admin.panel._admin_misc_core import channel_stats, usage_stats
+from app.services.admin.panel.usage_statistics import channel_stats, usage_stats
 
 
 def _diagnosis_session(admin, project, metadata, started_at):

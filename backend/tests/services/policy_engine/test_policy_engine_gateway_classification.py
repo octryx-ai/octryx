@@ -7,15 +7,15 @@ import uuid
 import pytest
 
 from app.models import Project, Session
+from app.services.agent_gateway.gateway_point import gateway_query
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
-from app.services.agent_gateway.tool_decision import decide_tool_check
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.model_gateway.data_policy.classification import WorkspaceDataClassification
 from app.services.policy_engine import catalog
 from app.services.policy_engine.builder import render
 from app.services.policy_engine.builder_model import model_from_json
-from app.services.policy_engine.gateway_point import gateway_query
-from app.services.policy_engine.workspace_facts import (
+from app.services.workspace_classification import (
     clear_workspace_facts_cache,
     load_workspace_classification_isolated,
 )

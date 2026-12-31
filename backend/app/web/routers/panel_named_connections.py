@@ -10,7 +10,8 @@ from app.db import get_db
 from app.services.admin.project.named_connection_service import delete_named, save_named, test_named
 from app.services.admin.project.named_connection_view import list_descriptors, list_named
 from app.services.connector_test_service import run_connector_connection_test
-from app.web._helpers.api_guards import _require_admin_api
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -28,7 +29,9 @@ async def _json_body(request: Request) -> dict:
 
 
 async def _list(db, connector_name, project_id):
-    return JSONResponse(await list_named(db, connector=connector_name, project_id=project_id))
+    return JSONResponse(await list_named(
+        db, connector=connector_name, project_id=project_id, knowledge_usage=knowledge_connector_usage
+    ))
 
 
 async def _save(request, db, user, connector_name, project_id, connection_id=None):
@@ -42,7 +45,8 @@ async def _save(request, db, user, connector_name, project_id, connection_id=Non
 async def _delete(db, user, connector_name, project_id, connection_id):
     return JSONResponse(
         await delete_named(
-            db, connector=connector_name, project_id=project_id, connection_id=connection_id, actor_id=user.id
+            db, connector=connector_name, project_id=project_id, connection_id=connection_id, actor_id=user.id,
+            knowledge_usage=knowledge_connector_usage,
         )
     )
 
@@ -60,7 +64,7 @@ async def _test(request, db, user, connector_name, project_id, connection_id):
 
 @router.get(_DESCRIPTORS)
 async def panel_list_named_connection_descriptors(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(list_descriptors())
 
 
@@ -68,7 +72,7 @@ async def panel_list_named_connection_descriptors(request: Request, db: AsyncSes
 async def panel_list_workspace_named_connections(
     project_id: str, connector_name: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return await _list(db, connector_name, project_id)
 
 
@@ -76,7 +80,7 @@ async def panel_list_workspace_named_connections(
 async def panel_create_workspace_named_connection(
     project_id: str, connector_name: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _save(request, db, user, connector_name, project_id)
 
 
@@ -84,7 +88,7 @@ async def panel_create_workspace_named_connection(
 async def panel_update_workspace_named_connection(
     project_id: str, connector_name: str, connection_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _save(request, db, user, connector_name, project_id, connection_id)
 
 
@@ -92,7 +96,7 @@ async def panel_update_workspace_named_connection(
 async def panel_delete_workspace_named_connection(
     project_id: str, connector_name: str, connection_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _delete(db, user, connector_name, project_id, connection_id)
 
 
@@ -100,7 +104,7 @@ async def panel_delete_workspace_named_connection(
 async def panel_test_workspace_named_connection(
     project_id: str, connector_name: str, connection_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _test(request, db, user, connector_name, project_id, connection_id)
 
 
@@ -108,7 +112,7 @@ async def panel_test_workspace_named_connection(
 async def panel_list_global_named_connections(
     connector_name: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return await _list(db, connector_name, None)
 
 
@@ -116,7 +120,7 @@ async def panel_list_global_named_connections(
 async def panel_create_global_named_connection(
     connector_name: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _save(request, db, user, connector_name, None)
 
 
@@ -124,7 +128,7 @@ async def panel_create_global_named_connection(
 async def panel_update_global_named_connection(
     connector_name: str, connection_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _save(request, db, user, connector_name, None, connection_id)
 
 
@@ -132,7 +136,7 @@ async def panel_update_global_named_connection(
 async def panel_delete_global_named_connection(
     connector_name: str, connection_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _delete(db, user, connector_name, None, connection_id)
 
 
@@ -140,5 +144,5 @@ async def panel_delete_global_named_connection(
 async def panel_test_global_named_connection(
     connector_name: str, connection_id: str, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return await _test(request, db, user, connector_name, None, connection_id)

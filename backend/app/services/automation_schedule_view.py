@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Scheduler, Task, TaskRun
 from ..models.integration.webhook import Webhook
+from .cron_schedules import build_cron_trigger
 
 WORK_INTAKE_TASK_PREFIX = "secure_work_"
 _DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -66,9 +67,6 @@ def schedule_in_words(expression: str | None) -> str:
 
 
 def next_run_at(expression: str | None, now: datetime | None = None) -> str | None:
-    # Imported lazily: the scheduler package imports the agent engine, which imports admin services.
-    from ..scheduler.dispatch.cron_schedule import build_cron_trigger
-
     try:
         trigger = build_cron_trigger(str(expression or ""))
     except ValueError:

@@ -1,3 +1,4 @@
+import { officeAvailable } from "../officeCapability";
 // Artifact preview kinds: file extension and media type checks, the kind classification and each kind's copy.
 import type { ToolArtifact } from "../chatThreadTypes";
 
@@ -96,7 +97,7 @@ export function classifyArtifact(artifact: ToolArtifact): ArtifactPreviewKind {
     return "pdf";
   }
   if (isOfficePreviewable(artifact)) {
-    return "office";
+    return officeAvailable ? "office" : "generic";
   }
   if (isHtmlPreviewable(artifact)) {
     return "html";

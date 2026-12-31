@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.web._helpers import api_guards
+from app.services.workspace_root_service import office_sample_root
 
 
 async def _register_and_login_user(client, admin_headers: dict[str, str], *, username: str) -> dict[str, str]:
@@ -31,7 +31,7 @@ async def _register_and_login_user(client, admin_headers: dict[str, str], *, use
 @pytest.mark.asyncio
 async def test_non_admin_cannot_access_global_office_sample_artifact(client, auth_headers):
     user_headers = await _register_and_login_user(client, auth_headers, username="artifact-user")
-    sample_path = api_guards.WORKSPACE_ROOT / "data" / "office-samples" / "project-proposal.docx"
+    sample_path = office_sample_root() / "project-proposal.docx"
 
     resp = await client.get(
         "/admin/chat/api/artifact",
@@ -81,7 +81,7 @@ async def test_session_owner_can_access_session_workspace_artifact(client, auth_
 
 @pytest.mark.asyncio
 async def test_admin_can_access_allowed_global_office_sample_artifact(client, auth_headers):
-    sample_path = api_guards.WORKSPACE_ROOT / "data" / "office-samples" / "project-proposal.docx"
+    sample_path = office_sample_root() / "project-proposal.docx"
     assert Path(sample_path).exists()
 
     resp = await client.get(

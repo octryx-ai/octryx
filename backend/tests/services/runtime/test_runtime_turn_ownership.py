@@ -13,15 +13,12 @@ from app.models import AuditLog, Project, User
 from app.models import Session as ChatSession
 from app.models.runtime.process_lease import RuntimeProcessLease
 from app.models.runtime.product_run import ProductRunAttempt, ProductRunTransition
-from app.services.knowledge.identity.workspace import WorkspaceId
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from app.services.product_run.service import GateFacts, ProductRunHandle, open_run, transition
-from app.services.runtime_ownership.interrupted_turns import (
-    AUDIT_ACTION,
-    TRIGGER_SWEEP,
-    settle_interrupted_turns,
-)
+from app.services.restart_recovery.interrupted_turns import AUDIT_ACTION, settle_interrupted_turns
 from app.services.runtime_ownership.process_identity import current_process_id
 from app.services.runtime_ownership.process_lease import renew_process_lease
+from app.services.runtime_ownership.settlement import TRIGGER_SWEEP
 from app.services.runtime_ownership.worker import RuntimeOwnershipWorker
 from app.services.session.run_state import RUN_STATUS_IN_PROGRESS, set_session_run_state
 from app.time_utils import utc_now
@@ -88,7 +85,7 @@ async def _expired_lease(db: AsyncSession) -> str:
 @pytest.mark.asyncio
 async def test_startup_settles_a_turn_whose_process_is_gone(db: AsyncSession, auth_user: User) -> None:
     session, handle = await _running_turn(db, auth_user, owner_process_id=str(uuid.uuid4()))
-    worker = RuntimeOwnershipWorker(lambda: _SharedSession(db), heartbeat_seconds=3600)
+    worker = RuntimeOwnershipWorker(lambda: _SharedSession(db), settle=settle_interrupted_turns, heartbeat_seconds=3600)
     try:
         settlement = await worker.start()
     finally:

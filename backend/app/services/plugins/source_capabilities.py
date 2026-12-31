@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_plugins.manifest import SOURCE_TOOL
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.runtime.plugin_install import PluginInstall
@@ -18,7 +19,6 @@ from ..mcp_capability_mirror_rows import (
     upsert_capability_type,
 )
 from ..mcp_governance.capability_policy import MCP_CAPABILITY_SOURCE_ENTITY_TYPE, mcp_capability_binding_key
-from .manifest import SOURCE_TOOL
 
 SOURCE_CAPABILITY = "plugin_source_contract"
 READ = "read"

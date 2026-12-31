@@ -10,15 +10,16 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project
-from ..devices.runner_pool import SWITCH_FORBIDDEN, WORKSPACE_SWITCH
-from ..session.children.limits import (
+from ..runner_access.eligibility import SWITCH_FORBIDDEN, WORKSPACE_SWITCH
+from ..session_contracts.child_limits import (
     DEFAULT_MAX_PARALLEL,
     DEFAULT_MAX_TOTAL,
     MAX_PARALLEL_CEILING,
     POLICY_KEY,
     usd,
 )
-from .rules import ERROR_INVALID, WorkspaceSettingsError, _config, _write
+from ..workspace_config.store import write_config_section
+from .rules import ERROR_INVALID, WorkspaceSettingsError, _config
 
 _KEYS = ("max_parallel", "max_total", "default_budget_usd", "max_budget_usd")
 # Sanity caps for a typo, not policy: a budget beyond them would also overflow the float it is saved as.
@@ -69,8 +70,11 @@ async def save_children(db: AsyncSession, project: Project, body: Any, *, actor_
     if default is not None and maximum is not None and default > maximum:
         raise WorkspaceSettingsError(ERROR_INVALID, "default_budget_usd", "at most the maximum budget per child")
     # Empty fields are left out: the platform defaults apply, and a budget then exists only per task.
-    await _write(db, project, {POLICY_KEY: {key: value for key, value in settings.items() if value is not None}},
-                 actor_id)
+    # ``settings`` is the checked form already; the store has nothing further to normalize.
+    await write_config_section(
+        db, project=project, key=POLICY_KEY, value={key: value for key, value in settings.items() if value is not None},
+        actor_user_id=actor_id, normalize=dict, replace=True)
+    await db.flush()
     return children_view(project)
 
 

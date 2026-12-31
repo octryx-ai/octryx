@@ -12,6 +12,7 @@ from ...project.service import get_project_config
 from ..platform.dispatch import FAILED, SUCCEEDED, ToolOutcome
 from .page import SETTINGS_KEY, documentation_settings
 from .s1_graph import CLASS_NEEDS_CONFIGURATION
+from .target import SPACE_SETTING
 
 SEMANTICS_WORKSPACE_READERS = "workspace_readers"
 SEMANTICS_SOURCE_RESTRICTED = "source_restricted"
@@ -76,7 +77,7 @@ def run_link(run: WorkflowRun) -> str:
 
 
 async def _principal_problems(db: AsyncSession, run: WorkflowRun, user_id: str, label: str) -> list[str]:
-    from ...admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     if not user_id:
         return [f"no {label} is configured (feature_documentation.audience_proof)"]
@@ -97,7 +98,8 @@ async def configuration_problems(db: AsyncSession, run: WorkflowRun) -> list[str
     config = await get_project_config(run.project_id, db)
     problems: list[str] = []
     if documentation_settings(config) is None:
-        problems.append("the Workspace names no documentation space (feature_documentation.confluence_space_key)")
+        setting = f" (feature_documentation.{SPACE_SETTING})" if SPACE_SETTING else ""
+        problems.append(f"the Workspace names no documentation space{setting}")
     audience = audience_settings(config)
     if audience is None:
         return problems + ["no audience is configured (feature_documentation.audience_proof: semantics, principal, "

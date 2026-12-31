@@ -70,7 +70,8 @@ def _immutable(refused: pytest.ExceptionInfo) -> bool:
 
 async def _servicenow_intake(db):
     project_id, admin = await workspace(db)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                           activate_new=True)
     await db.commit()
     return project_id, admin, row
 
@@ -119,6 +120,8 @@ async def test_custom_rest_an_open_record_of_another_workspace_previews_as_missi
         db, api):  # noqa: F811
     world = await _world(db)
     row = await rest_intake_row(db, world)
+    row.is_active = True  # enabled: only a preview runs without it
+    await db.commit()
     pages(api, [ticket("T-1"), ticket("T-2", "Resolved")])
     missing = _answer(await rest_intake.run_intake(db, row=row, user=world.admin, dry_run=True))
     foreign = await _foreign_item(db, source_type="custom_rest", instance=world.key, key="T-1", source_id="id-T-1")
@@ -136,6 +139,8 @@ async def test_custom_rest_an_open_record_of_another_workspace_previews_as_missi
 async def test_custom_rest_a_closed_record_of_another_workspace_answers_like_a_missing_one(db, api):  # noqa: F811
     world = await _world(db)
     row = await rest_intake_row(db, world)
+    row.is_active = True  # enabled: only a preview runs without it
+    await db.commit()
     pages(api, [ticket("T-1"), ticket("T-2", "Resolved")])
     foreign = await _foreign_item(db, source_type="custom_rest", instance=world.key, key="T-2", source_id="id-T-2",
                                   sync_config_id=row.id)

@@ -6,7 +6,7 @@ import {
   environmentFileError,
   environmentFileServerError,
 } from "../../src/admin/components/projectsTab/repositories/environmentFileModel.ts";
-import { fileStateText, pipelineAuditView } from "../../src/chat/workflowRun/pipelineAuditModel.ts";
+import { fileStateText, pipelineAuditView } from "../../src/features/workflowRun/pipelineAuditModel.ts";
 
 test("environment file path follows the server's rules", () => {
   for (const ok of ["", "  ", "coffee/web/claude/.octryx/environment.json", "env.json", `${"a".repeat(195)}.json`]) {

@@ -11,7 +11,6 @@ from app.services.knowledge.evidence_index.operations import (
     OperationKind,
     operation,
 )
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.ingestion.spans import derive_evidence_key
 from app.services.knowledge.retrieval.errors import KnowledgeStoreContractError
 from app.services.knowledge.retrieval.index_query_store import EvidenceIndexQueryStore
@@ -29,6 +28,7 @@ from app.services.knowledge.retrieval.lexical_recall import (
     pair_plan,
     ranking_terms,
 )
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.services.knowledge.retrieval.knowledge_lexical_recall_support import (
     BEST_REVISION,
     COMMON_REVISION,

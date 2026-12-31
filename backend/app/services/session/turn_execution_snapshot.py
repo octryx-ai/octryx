@@ -5,110 +5,60 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.services.agent_reply_contract_schema import (
-    KIND_JSON_OBJECT,
-    REASON_CONTRACT_INVALID,
-    REASON_NOT_JSON,
-    REASON_SCHEMA_MISMATCH,
-    STATUS_SATISFIED,
-    STATUS_VIOLATED,
-)
-from app.services.execution_profile_status import (
-    EXECUTION_PROFILE_STATUS_ALLOWED,
-    EXECUTION_PROFILE_STATUS_DENIED,
-    EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL,
-    EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
-    EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
-)
+from app.services.agent_reply_contract_schema import KIND_JSON_OBJECT, STATUS_SATISFIED, STATUS_VIOLATED
 
+from ..execution_gate_contract import (
+    GATE_SOURCES,
+    GATE_STATUSES,
+    PROFILE_STATUSES,
+    UNKNOWN_VALUE,
+    ExecutionGateDecision,
+    bounded_sequence,
+)
 from ..run_capability.classes import CAPABILITY_CLASSES
+from ..turn_execution_contract import (
+    PRODUCED_RUNTIME_OUTCOMES,
+    RUNTIME_OUTCOME_FINISHED,
+    RUNTIME_OUTCOME_KEY,
+    RUNTIME_OUTCOME_STOPPED,
+    RUNTIME_STOP_ANSWER_EVIDENCE_INVENTED_URL,
+    RUNTIME_STOP_ANSWER_EVIDENCE_UNCITED,
+    RUNTIME_STOP_REASON_KEY,
+    RUNTIME_STOP_REASONS,
+    RUNTIME_STOP_REPLY_CONTRACT_REASONS,
+    RUNTIME_STOP_STEP_STALLED,
+    RUNTIME_STOP_STEP_TOOL_REQUIRED,
+    TURN_EXECUTION_SNAPSHOT_KEY,
+    TURN_EXECUTION_SNAPSHOT_VERSION,
+    recorded_turn_execution,
+    runtime_outcome_section,
+    safe_token,
+    with_runtime_stop,
+)
 from ..workflow_routing.proposal_states import (
     PROPOSAL_CONFIDENCES,
     PROPOSAL_REASON_CODES,
     PROPOSAL_STATUSES,
-    WORKFLOW_PROPOSAL_KEY,
     WORKFLOW_PROPOSAL_VERSION,
 )
-from ..workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from ..workflow_selection.resolution_states import WORKFLOW_PROPOSAL_KEY
+from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from .agent_selection_sources import AGENT_SELECTION_SOURCE_METADATA_KEY, closed_agent_selection_source
-from .execution_gate import (
-    GATE_SOURCE_MISSING_PROFILE,
-    GATE_SOURCE_PROFILE,
-    GATE_SOURCE_UNKNOWN_STATUS,
-    GATE_SOURCE_WORKFLOW_PROPOSAL,
-    GATE_STATUS_NEEDS_CONFIRMATION,
-    ExecutionGateDecision,
-)
 from .turn_tool_surface_record import (
     TOOL_SURFACE_SET_METADATA_KEY,
     TOOL_SURFACE_SOURCE_METADATA_KEY,
     TOOL_SURFACE_SOURCES,
 )
 
-TURN_EXECUTION_SNAPSHOT_KEY = "turn_execution_snapshot"
-TURN_EXECUTION_SNAPSHOT_VERSION = "turn_execution_snapshot.v1"
-RUNTIME_OUTCOME_KEY = "runtime_outcome"
-RUNTIME_OUTCOME_FINISHED = "finished"
-RUNTIME_OUTCOME_STOPPED = "stopped"
-RUNTIME_STOP_REASON_KEY = "runtime_stop_reason"
-# Closed stop reasons: a final step that must use a tool declined after one reminder,
-# or kept answering without its required tools until the step's attempt limit; or the
-# answer-evidence guard withheld the final answer after its one reminder because it still
-# cited none of the turn's sources, or cited a link no source of the turn carries.
-RUNTIME_STOP_STEP_TOOL_REQUIRED = "step_tool_required"
-RUNTIME_STOP_STEP_STALLED = "step_stalled"
-RUNTIME_STOP_ANSWER_EVIDENCE_UNCITED = "answer_evidence_uncited"
-RUNTIME_STOP_ANSWER_EVIDENCE_INVENTED_URL = "answer_evidence_invented_url"
-# The agent's checked reply contract refused the final reply: one stop reason per
-# closed validator code (``services/agent_reply_contract.check_reply``), same spelling.
-RUNTIME_STOP_REPLY_CONTRACT_REASONS = frozenset({REASON_NOT_JSON, REASON_SCHEMA_MISMATCH, REASON_CONTRACT_INVALID})
-RUNTIME_STOP_REASONS = frozenset(
-    {
-        RUNTIME_STOP_STEP_TOOL_REQUIRED,
-        RUNTIME_STOP_STEP_STALLED,
-        RUNTIME_STOP_ANSWER_EVIDENCE_UNCITED,
-        RUNTIME_STOP_ANSWER_EVIDENCE_INVENTED_URL,
-        *RUNTIME_STOP_REPLY_CONTRACT_REASONS,
-    }
-)
 # The context-snapshot key of a checked final reply's result: exactly ``check_reply``'s closed dict.
 AGENT_REPLY_CONTRACT_KEY = "agent_reply_contract"
-# Markers a runtime producer may write. ``failed`` is read from the trace's explicit
-# ``raw_output.error`` marker instead; ``cancelled`` has no producer yet.
-PRODUCED_RUNTIME_OUTCOMES = frozenset({RUNTIME_OUTCOME_FINISHED, RUNTIME_OUTCOME_STOPPED})
-_MAX_SEQUENCE = 10**6
 
-UNKNOWN_VALUE = "unknown"
-PROFILE_STATUSES = frozenset(
-    {
-        EXECUTION_PROFILE_STATUS_ALLOWED,
-        EXECUTION_PROFILE_STATUS_DENIED,
-        EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL,
-        EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
-        EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
-    }
-)
-GATE_STATUSES = PROFILE_STATUSES | {"missing", GATE_STATUS_NEEDS_CONFIRMATION}
-GATE_SOURCES = frozenset(
-    {GATE_SOURCE_PROFILE, GATE_SOURCE_MISSING_PROFILE, GATE_SOURCE_UNKNOWN_STATUS, GATE_SOURCE_WORKFLOW_PROPOSAL}
-)
 _PROPOSAL_CONFIDENCE_VALUES = frozenset(PROPOSAL_CONFIDENCES)
 CAPABILITY_CLASS_VALUES = frozenset(CAPABILITY_CLASSES)
 _TOOL_SURFACE_SOURCE_VALUES = frozenset(TOOL_SURFACE_SOURCES)
 
-# Identifiers such as profile ids, workflow ids/keys, strategies, provider and model
-# names. Whitespace, quotes, "=" and control characters are excluded so free text,
-# key=value secrets, and headers cannot pass as a token.
-_SAFE_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:/@+\-]{0,159}$")
 # Human display names (agent names): letters, digits, and light punctuation only.
 _SAFE_DISPLAY = re.compile(r"^[\w][\w .,:()/+&'\-]{0,119}$")
-
-
-def safe_token(value: Any) -> str | None:
-    if not isinstance(value, str):
-        return None
-    candidate = value.strip()
-    return candidate if _SAFE_TOKEN.fullmatch(candidate) else None
 
 
 def safe_display_name(value: Any) -> str | None:
@@ -121,12 +71,6 @@ def safe_display_name(value: Any) -> str | None:
 def closed_value(value: Any, allowed: frozenset[str]) -> str:
     candidate = value.strip().lower() if isinstance(value, str) else ""
     return candidate if candidate in allowed else UNKNOWN_VALUE
-
-
-def bounded_sequence(value: Any) -> int | None:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0 or value > _MAX_SEQUENCE:
-        return None
-    return value
 
 
 def _turn_section(raw: Any) -> dict[str, Any]:
@@ -157,6 +101,21 @@ def _capability_section(raw: Any) -> dict[str, Any]:
         "enforced": capability.get("enforced") is True,
         "escalated": capability.get("escalated") is True,
         "agent_type_ignored": capability.get("agent_type_ignored") is True,
+    }
+
+
+def _profile_section(profile: dict[str, Any], *, present: bool, workflow_key: str | None) -> dict[str, Any]:
+    return {
+        "present": present,
+        "version": safe_token(profile.get("version")),
+        "status": closed_value(profile.get("status"), PROFILE_STATUSES),
+        "profile_id": safe_token(profile.get("profile_id")),
+        "decision_source": safe_token(profile.get("decision_source")),
+        "execution_strategy": safe_token(profile.get("execution_strategy")),
+        "effective_agent_type": safe_token(profile.get("effective_agent_type")),
+        "workflow_id": safe_token(profile.get("workflow_id")),
+        "workflow_key": workflow_key,
+        "capability": _capability_section(profile.get("capability")),
     }
 
 
@@ -201,21 +160,13 @@ def build_turn_execution_snapshot(
     profile = execution_profile if isinstance(execution_profile, dict) else {}
     metadata = session_metadata if isinstance(session_metadata, dict) else {}
     agent = agent_definition if isinstance(agent_definition, dict) else {}
-    workflow_id = safe_token(profile.get("workflow_id"))
     return {
         "version": TURN_EXECUTION_SNAPSHOT_VERSION,
-        "execution_profile": {
-            "present": isinstance(execution_profile, dict),
-            "version": safe_token(profile.get("version")),
-            "status": closed_value(profile.get("status"), PROFILE_STATUSES),
-            "profile_id": safe_token(profile.get("profile_id")),
-            "decision_source": safe_token(profile.get("decision_source")),
-            "execution_strategy": safe_token(profile.get("execution_strategy")),
-            "effective_agent_type": safe_token(profile.get("effective_agent_type")),
-            "workflow_id": workflow_id,
-            "workflow_key": _explicit_workflow_key(metadata, workflow_id),
-            "capability": _capability_section(profile.get("capability")),
-        },
+        "execution_profile": _profile_section(
+            profile,
+            present=isinstance(execution_profile, dict),
+            workflow_key=_explicit_workflow_key(metadata, safe_token(profile.get("workflow_id"))),
+        ),
         "gate": {
             "allowed": gate.allowed is True,
             "status": closed_value(gate.status, GATE_STATUSES),
@@ -235,32 +186,17 @@ def build_turn_execution_snapshot(
 
 
 def read_turn_execution_snapshot(context_snapshot: Any) -> tuple[str, dict[str, Any] | None]:
-    context = context_snapshot if isinstance(context_snapshot, dict) else {}
-    raw = context.get(TURN_EXECUTION_SNAPSHOT_KEY)
+    status, raw = recorded_turn_execution(context_snapshot)
     if raw is None:
-        return "missing", None
-    if not isinstance(raw, dict) or raw.get("version") != TURN_EXECUTION_SNAPSHOT_VERSION:
-        return "malformed", None
-    profile = raw.get("execution_profile")
-    gate = raw.get("gate")
+        return status, None
+    profile, gate = raw["execution_profile"], raw["gate"]
     agent = raw.get("agent") if isinstance(raw.get("agent"), dict) else {}
     surface = raw.get("tool_surface") if isinstance(raw.get("tool_surface"), dict) else {}
-    if not isinstance(profile, dict) or not isinstance(gate, dict) or not isinstance(gate.get("allowed"), bool):
-        return "malformed", None
-    return "ok", {
+    return status, {
         "version": TURN_EXECUTION_SNAPSHOT_VERSION,
-        "execution_profile": {
-            "present": profile.get("present") is True,
-            "version": safe_token(profile.get("version")),
-            "status": closed_value(profile.get("status"), PROFILE_STATUSES),
-            "profile_id": safe_token(profile.get("profile_id")),
-            "decision_source": safe_token(profile.get("decision_source")),
-            "execution_strategy": safe_token(profile.get("execution_strategy")),
-            "effective_agent_type": safe_token(profile.get("effective_agent_type")),
-            "workflow_id": safe_token(profile.get("workflow_id")),
-            "workflow_key": safe_token(profile.get("workflow_key")),
-            "capability": _capability_section(profile.get("capability")),
-        },
+        "execution_profile": _profile_section(
+            profile, present=profile.get("present") is True, workflow_key=safe_token(profile.get("workflow_key"))
+        ),
         "gate": {
             "allowed": gate["allowed"],
             "status": closed_value(gate.get("status"), GATE_STATUSES),
@@ -274,32 +210,8 @@ def read_turn_execution_snapshot(context_snapshot: Any) -> tuple[str, dict[str, 
         "turn": _turn_section(raw.get("turn")),
         "workflow_proposal": workflow_proposal_section(raw.get("workflow_proposal")),
         "tool_surface": tool_surface_section(surface.get("source"), surface.get("set")),
-        **_runtime_outcome_section(raw),
+        **runtime_outcome_section(raw),
     }
-
-
-def _runtime_outcome_section(raw: dict[str, Any]) -> dict[str, Any]:
-    outcome = raw.get(RUNTIME_OUTCOME_KEY)
-    stop_reason = raw.get(RUNTIME_STOP_REASON_KEY)
-    if outcome == RUNTIME_OUTCOME_STOPPED and stop_reason not in RUNTIME_STOP_REASONS:
-        outcome = None
-    return {
-        RUNTIME_OUTCOME_KEY: outcome if outcome in PRODUCED_RUNTIME_OUTCOMES else None,
-        RUNTIME_STOP_REASON_KEY: stop_reason if outcome == RUNTIME_OUTCOME_STOPPED else None,
-    }
-
-
-
-def with_runtime_stop(context_snapshot: dict[str, Any], stop_reason: str) -> dict[str, Any]:
-    copied = dict(context_snapshot or {})
-    snapshot = copied.get(TURN_EXECUTION_SNAPSHOT_KEY)
-    if stop_reason in RUNTIME_STOP_REASONS and isinstance(snapshot, dict):
-        copied[TURN_EXECUTION_SNAPSHOT_KEY] = {
-            **snapshot,
-            RUNTIME_OUTCOME_KEY: RUNTIME_OUTCOME_STOPPED,
-            RUNTIME_STOP_REASON_KEY: stop_reason,
-        }
-    return copied
 
 
 def read_agent_reply_contract(context_snapshot: Any) -> dict[str, Any] | None:
@@ -310,7 +222,7 @@ def read_agent_reply_contract(context_snapshot: Any) -> dict[str, Any] | None:
     if not isinstance(kind, str) or not isinstance(status, str) or not (reason is None or isinstance(reason, str)):
         return None
     turn = context_snapshot.get(TURN_EXECUTION_SNAPSHOT_KEY)
-    marker = _runtime_outcome_section(turn) if isinstance(turn, dict) else {}
+    marker = runtime_outcome_section(turn) if isinstance(turn, dict) else {}
     outcome, stop_reason = marker.get(RUNTIME_OUTCOME_KEY), marker.get(RUNTIME_STOP_REASON_KEY)
     if kind != KIND_JSON_OBJECT:
         return None
@@ -328,10 +240,7 @@ def read_agent_reply_contract(context_snapshot: Any) -> dict[str, Any] | None:
 
 __all__ = [
     "AGENT_REPLY_CONTRACT_KEY",
-    "GATE_SOURCES",
-    "GATE_STATUSES",
     "PRODUCED_RUNTIME_OUTCOMES",
-    "PROFILE_STATUSES",
     "RUNTIME_OUTCOME_FINISHED",
     "RUNTIME_OUTCOME_KEY",
     "RUNTIME_OUTCOME_STOPPED",
@@ -344,8 +253,6 @@ __all__ = [
     "RUNTIME_STOP_STEP_TOOL_REQUIRED",
     "TURN_EXECUTION_SNAPSHOT_KEY",
     "TURN_EXECUTION_SNAPSHOT_VERSION",
-    "UNKNOWN_VALUE",
-    "bounded_sequence",
     "build_turn_execution_snapshot",
     "closed_value",
     "read_agent_reply_contract",

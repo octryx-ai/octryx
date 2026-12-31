@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.connector_registry import classes
+from app.optional_sdks import OFFICE_AVAILABLE
 from app.tools.admin_impl._admin_agents import (
     AdminCreateAgentTool,
     AdminGetAgentTool,
@@ -30,8 +32,6 @@ from app.tools.admin_impl._admin_user_accounts import (
 from app.tools.clarification import AskClarificationTool
 from app.tools.diagram import AppendDiagramTool, CreateDiagramTool, EditDiagramTool, GetShapeLibraryTool
 from app.tools.discovery_tools import ToolSchemaGetTool, ToolSearchTool
-from app.tools.document import CreateDocumentTool
-from app.tools.jira_release_status import JiraReleaseStatusTool
 from app.tools.lsp import (
     LspDiagnosticsTool,
     LspDocumentSymbolsTool,
@@ -47,7 +47,6 @@ from app.tools.mcp_resource_bridge import (
     ListMcpServerResourcesTool,
     ReadMcpServerResourceTool,
 )
-from app.tools.presentation import CreatePresentationTool
 from app.tools.runtime_impl._runtime_bash_web import BatchTool
 from app.tools.runtime_impl._runtime_web_search_tools import CodeSearchTool
 from app.tools.worktree import (
@@ -59,6 +58,14 @@ from app.tools.worktree import (
     WorktreeMergeTool,
 )
 from app.tools.write_plan_tool import ProposeWritePlanTool
+
+if OFFICE_AVAILABLE:
+    from app.tools.document import CreateDocumentTool
+    from app.tools.presentation import CreatePresentationTool
+
+    COMPOSER_CLASSES = (CreatePresentationTool, CreateDocumentTool)
+else:
+    COMPOSER_CLASSES = ()
 
 TOOL_CLASSES_AUX = [
     # Batch + code search
@@ -116,12 +123,9 @@ TOOL_CLASSES_AUX = [
     CreateDiagramTool,
     AppendDiagramTool,
     EditDiagramTool,
-    # Presentation composer
-    CreatePresentationTool,
-    # Document composer
-    CreateDocumentTool,
-    # Live Jira release status (read-only)
-    JiraReleaseStatusTool,
+    *COMPOSER_CLASSES,
+    # Live upstream release status (read-only)
+    *classes(start=2001, end=2002),
     # Clarification
     AskClarificationTool,
     # One confirmation per chat request

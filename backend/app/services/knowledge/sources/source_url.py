@@ -1,4 +1,4 @@
-"""The origin link of a source revision, e.g. a Confluence page or a specification PDF. Untrusted input: nothing is
+"""The origin link of a source revision, e.g. a page or a specification PDF. Untrusted input: nothing is
 fetched, resolved or guessed."""
 
 from __future__ import annotations

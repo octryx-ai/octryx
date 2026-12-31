@@ -1,0 +1,4 @@
+/* The dialog itself only receives focus from code; its controls keep their focus ring. */
+.turn-trace-modal:focus {
+  outline: none;
+}

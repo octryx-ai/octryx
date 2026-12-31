@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { workspaceKnowledgeApi } from "./workspaceKnowledgeApi";
-import type { SearchResult } from "./workspaceKnowledgeTypes";
+import { workspaceKnowledgeApi } from "../../../features/workspaceKnowledge/workspaceKnowledgeApi";
+import type { SearchResult } from "../../../features/workspaceKnowledge/workspaceKnowledgeTypes";
 
 type SearchRequest = Record<string, unknown>;
 type Search = (workspaceId: string, body: SearchRequest) => Promise<SearchResult>;

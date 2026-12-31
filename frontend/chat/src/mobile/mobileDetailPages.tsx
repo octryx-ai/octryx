@@ -1,6 +1,6 @@
 // The detail pages the Mobile app opens above its tabs (a chat, a run, a Work item, a new chat, ...), one per kind.
 import type { ReactElement } from "react";
-import type { PluginSlotEntry } from "../admin/components/plugins/pluginUiModel";
+import type { PluginSlotEntry } from "../features/plugins/pluginUiModel";
 import type { ProjectOption } from "../chatOptionTypes";
 import { ApprovalPage } from "./ApprovalPage";
 import { CasePage } from "./CasePage";
@@ -20,9 +20,11 @@ import type { PhoneApproval } from "./phoneApprovals";
 import { PluginPage } from "./PluginPage";
 import { PoolPage } from "./PoolPage";
 import { RolePage } from "./RolePage";
-import { RunPage, type RunLinks } from "./RunPage";
+import type { RunLinks } from "./runLinks";
+import { RunPage } from "./RunPage";
 import { SeatPage } from "./SeatPage";
 import { TerminalPage } from "./TerminalPage";
+import type { LoadState } from "./useNewChatSheet";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 export type Detail =
@@ -56,6 +58,7 @@ type DetailPageProps = {
   replacePage: (page: Detail) => void;
   load: () => Promise<void>;
   projects: ProjectOption[];
+  workspacesState: LoadState;
   workspace: string;
   workspaceNames: Record<string, string>;
   cases: Case[];
@@ -70,7 +73,8 @@ type DetailPageProps = {
 // Each group returns its page, or undefined when the detail is of another kind.
 type DetailPage = ReactElement | null | undefined;
 
-function chatPages({ detail, back, openPage, replacePage, projects, workspace }: DetailPageProps): DetailPage {
+function chatPages(props: DetailPageProps): DetailPage {
+  const { detail, back, openPage, replacePage, projects, workspacesState, workspace, workspaceNames } = props;
   if (detail?.kind === "chat")
     return (
       <ChatPage
@@ -78,6 +82,7 @@ function chatPages({ detail, back, openPage, replacePage, projects, workspace }:
         sessionId={detail.id}
         title={detail.title}
         projectId={detail.projectId}
+        workspace={workspaceNames[detail.projectId]}
         onServer={detail.onServer}
         localSessionId={detail.localSessionId}
         forkThreadId={detail.forkThreadId}
@@ -90,6 +95,7 @@ function chatPages({ detail, back, openPage, replacePage, projects, workspace }:
       <NewChatSheet
         projects={projects}
         initialProjectId={newChatWorkspace(workspace, projects)}
+        workspacesState={workspacesState}
         onClose={back}
         onStarted={(id, projectId, title, onServer) => replacePage({ kind: "chat", id, title, projectId, onServer })}
       />
@@ -98,6 +104,7 @@ function chatPages({ detail, back, openPage, replacePage, projects, workspace }:
     const local = detail.session;
     return (
       <LocalSessionPage
+        key={local.id}
         session={local}
         onBack={back}
         onStarted={(threadId) =>
@@ -162,6 +169,7 @@ function workPages(props: DetailPageProps): DetailPage {
     const live = detail.session;
     return (
       <LivePage
+        key={`${live.deviceId}:${live.peer}`}
         session={live}
         onBack={back}
         onForked={(started) => {
@@ -181,15 +189,33 @@ function workPages(props: DetailPageProps): DetailPage {
   return undefined;
 }
 
-function workspaceSwitcherOf({ projects, chooseWorkspace }: DetailPageProps, current: string) {
+// A plugin's page runs in a sandboxed frame: the phone cannot see whether it holds unsent input.
+const PLUGIN_INPUT_LOST = "This page starts over in the other Workspace. Anything you entered and have not saved or sent is lost.";
+
+function workspaceSwitcherOf({ projects, chooseWorkspace }: DetailPageProps, current: string, confirmText?: string) {
   return projects.length > 1 ? (
-    <WorkspaceSwitcher workspace={current} workspaces={projects} onChange={chooseWorkspace} />
+    <WorkspaceSwitcher workspace={current} workspaces={projects} onChange={chooseWorkspace} confirmText={confirmText} />
   ) : undefined;
 }
 
+function pluginPage(props: DetailPageProps): ReactElement | null {
+  const { detail, back, phonePages, session, pluginWorkspace, workspaceNames } = props;
+  const entry = detail?.kind === "plugin" ? phonePages.find((page) => page.key === detail.key) : undefined;
+  if (!entry || !session) return null;
+  return (
+    <PluginPage
+      entry={entry}
+      workspaceId={pluginWorkspace}
+      workspaceName={workspaceNames[pluginWorkspace] ?? ""}
+      viewer={{ id: session.user.id, name: session.user.name, role: "member" }}
+      switcher={workspaceSwitcherOf(props, pluginWorkspace, PLUGIN_INPUT_LOST)}
+      onBack={back}
+    />
+  );
+}
+
 function accountPages(props: DetailPageProps): ReactElement | null {
-  const { detail, back, openPage, workspace, workspaceNames, liveSessions, roleWorkspace, roleWorkspaceName } = props;
-  const { phonePages, session, pluginWorkspace } = props;
+  const { detail, back, openPage, workspace, liveSessions, roleWorkspace, roleWorkspaceName } = props;
   if (detail?.kind === "terminal") return <TerminalPage session={detail.session} onBack={back} />;
   if (detail?.kind === "devices")
     return (
@@ -200,6 +226,7 @@ function accountPages(props: DetailPageProps): ReactElement | null {
     return (
       <OperationsPage
         workspace={workspace}
+        switcher={workspaceSwitcherOf(props, workspace)}
         onBack={back}
         onOpenRun={(runId, title) => openPage({ kind: "run", runId, title })}
       />
@@ -235,19 +262,7 @@ function accountPages(props: DetailPageProps): ReactElement | null {
         onBack={back}
       />
     );
-  const pluginEntry = detail?.kind === "plugin" ? phonePages.find((page) => page.key === detail.key) : undefined;
-  if (detail?.kind === "plugin" && pluginEntry && session)
-    return (
-      <PluginPage
-        entry={pluginEntry}
-        workspaceId={pluginWorkspace}
-        workspaceName={workspaceNames[pluginWorkspace] ?? ""}
-        viewer={{ id: session.user.id, name: session.user.name, role: "member" }}
-        switcher={workspaceSwitcherOf(props, pluginWorkspace)}
-        onBack={back}
-      />
-    );
-  return null;
+  return pluginPage(props);
 }
 
 /** The page for the open detail, or null when no detail is open (the tabs show). */

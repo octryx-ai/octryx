@@ -1,11 +1,13 @@
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import { SERVICENOW_OIDC_FIELDS } from "../../providers/servicenow/oidcFields";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import { text as t, type Locale } from "../../../i18n/index";
+import { missingValueText, newSecretText } from "./credentialTexts";
 import {
-  OIDC_TEXT,
-  SERVICENOW_OIDC_FIELDS,
   isLoopbackHost,
   oidcSaveFields,
   oidcSettingErrors,
   oidcSettingFields,
+  oidcText,
 } from "./oidcClientCredentialsModel";
 import type { OidcFieldError } from "./oidcClientCredentialsModel";
 
@@ -38,41 +40,52 @@ export type ServiceNowModeFields = ModeSpec & {
   secretLabel: string;
 };
 
-const CLIENT_ID: FieldSpec = { field: SERVICENOW_OIDC_FIELDS.clientId, label: OIDC_TEXT.clientIdLabel };
-const CLIENT_SECRET: FieldSpec = { field: SERVICENOW_OIDC_FIELDS.clientSecret, label: OIDC_TEXT.clientSecretLabel };
-const USERNAME: FieldSpec = { field: "servicenow_username", label: "Username" };
-const PASSWORD: FieldSpec = { field: "servicenow_password", label: "Password" };
-
-const MODES: Record<ServiceNowAuthMode, ModeSpec> = {
-  oidc_client_credentials: {
-    label: "OpenID Connect / OAuth client credentials",
-    help: "A client registered in your identity provider or in ServiceNow: token endpoint, client id and client secret. Tokens are requested and renewed by the connector.",
-    principals: [CLIENT_ID],
-    secrets: [CLIENT_SECRET],
-  },
-  oauth_password: {
-    label: "OAuth (username and password)",
-    help: "ServiceNow's own OAuth with the password grant: an OAuth client (id and secret) plus the integration user's username and password. Tokens are requested and renewed by the connector.",
-    principals: [CLIENT_ID, USERNAME],
-    secrets: [CLIENT_SECRET, PASSWORD],
-  },
-  bearer_token: {
-    label: "Bearer token",
-    help: "An access token issued for the connector; it is sent as is until it is replaced here.",
-    principals: [],
-    secrets: [{ field: "servicenow_token", label: "Bearer token" }],
-  },
-  basic: {
-    label: "Username and password",
-    help: "A ServiceNow account's username and password (Basic authentication).",
-    principals: [USERNAME],
-    secrets: [PASSWORD],
-  },
-};
+function modeSpec(mode: ServiceNowAuthMode, locale: Locale): ModeSpec {
+  const oidc = oidcText(locale);
+  const clientId: FieldSpec = { field: SERVICENOW_OIDC_FIELDS.clientId, label: oidc.clientIdLabel };
+  const clientSecret: FieldSpec = { field: SERVICENOW_OIDC_FIELDS.clientSecret, label: oidc.clientSecretLabel };
+  const username: FieldSpec = { field: "servicenow_username", label: t(locale, "Username", "Benutzername") };
+  const password: FieldSpec = { field: "servicenow_password", label: t(locale, "Password", "Passwort") };
+  if (mode === "oidc_client_credentials") {
+    return {
+      label: t(locale, "OpenID Connect / OAuth client credentials", "OpenID Connect / OAuth Client Credentials"),
+      help: t(locale, "A client registered in your identity provider or in ServiceNow: token endpoint, client id and client secret. Tokens are requested and renewed by the connector.",
+        "Ein Client in Ihrem Identitätsanbieter oder in ServiceNow: Token-Endpunkt, Client-ID und Client-Secret. Der Connector fordert Token an und erneuert sie."),
+      principals: [clientId],
+      secrets: [clientSecret],
+    };
+  }
+  if (mode === "oauth_password") {
+    return {
+      label: t(locale, "OAuth (username and password)", "OAuth (Benutzername und Passwort)"),
+      help: t(locale, "ServiceNow's own OAuth with the password grant: an OAuth client (id and secret) plus the integration user's username and password. Tokens are requested and renewed by the connector.",
+        "OAuth von ServiceNow mit Password-Grant: ein OAuth-Client (ID und Secret) sowie Benutzername und Passwort des Integrationsbenutzers. Der Connector fordert Token an und erneuert sie."),
+      principals: [clientId, username],
+      secrets: [clientSecret, password],
+    };
+  }
+  if (mode === "bearer_token") {
+    const label = t(locale, "Bearer token", "Bearer-Token");
+    return {
+      label,
+      help: t(locale, "An access token issued for the connector; it is sent as is until it is replaced here.",
+        "Ein für den Connector ausgestelltes Zugriffstoken; es wird unverändert gesendet, bis Sie es hier ersetzen."),
+      principals: [],
+      secrets: [{ field: "servicenow_token", label }],
+    };
+  }
+  return {
+    label: t(locale, "Username and password", "Benutzername und Passwort"),
+    help: t(locale, "A ServiceNow account's username and password (Basic authentication).",
+      "Benutzername und Passwort eines ServiceNow-Kontos (Basic-Authentifizierung)."),
+    principals: [username],
+    secrets: [password],
+  };
+}
 
 /** A method's fields; `principal`/`secret` name the first of each (the single-credential methods' only ones). */
-export function serviceNowModeFields(mode: ServiceNowAuthMode): ServiceNowModeFields {
-  const spec = MODES[mode];
+export function serviceNowModeFields(mode: ServiceNowAuthMode, locale: Locale = "en"): ServiceNowModeFields {
+  const spec = modeSpec(mode, locale);
   return {
     ...spec,
     principal: spec.principals[0]?.field ?? null,
@@ -123,18 +136,26 @@ export type ServiceNowAuthView = {
 };
 
 /** Why a ServiceNow instance URL cannot be used, or null. */
-export function serviceNowUrlProblem(value: string): string | null {
+export function serviceNowUrlProblem(value: string, locale: Locale = "en"): string | null {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return "Enter the full instance URL, starting with https://.";
+    return t(locale, "Enter the full instance URL, starting with https://.",
+      "Geben Sie die vollständige Instanz-URL ein, beginnend mit https://.");
   }
   if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname))) {
-    return "The ServiceNow URL must start with https:// (http only for a local test instance).";
+    return t(locale, "The ServiceNow URL must start with https:// (http only for a local test instance).",
+      "Die ServiceNow-URL muss mit https:// beginnen (http nur für eine lokale Testinstanz).");
   }
-  if (url.username || url.password) return "Remove the user name or password from the URL; enter credentials in the fields below.";
-  if (url.search || url.hash) return "Remove the query string or fragment from the ServiceNow URL.";
+  if (url.username || url.password) {
+    return t(locale, "Remove the user name or password from the URL; enter credentials in the fields below.",
+      "Entfernen Sie Benutzername und Passwort aus der URL; geben Sie Zugangsdaten in den Feldern unten ein.");
+  }
+  if (url.search || url.hash) {
+    return t(locale, "Remove the query string or fragment from the ServiceNow URL.",
+      "Entfernen Sie Abfrageparameter und Fragment aus der ServiceNow-URL.");
+  }
   return null;
 }
 
@@ -146,7 +167,20 @@ export function defaultServiceNowTokenUrl(instanceUrl: string): string | null {
   return `${value.replace(/\/+$/, "")}/oauth_token.do`;
 }
 
-export function serviceNowAuthView(connector: AdminConnector, draft: Record<string, string>): ServiceNowAuthView {
+function urlError(url: string, locale: Locale): OidcFieldError | null {
+  if (!url) return { message: t(locale, "Enter the ServiceNow instance URL.", "Geben Sie die URL der ServiceNow-Instanz ein."), live: false };
+  const problem = serviceNowUrlProblem(url, locale);
+  return problem ? { message: problem, live: true } : null;
+}
+
+function missingModeError(stored: StoredServiceNowMode, locale: Locale): OidcFieldError {
+  return stored === "unknown"
+    ? { message: t(locale, "The saved sign-in method is not recognised. Choose one before saving.",
+      "Die gespeicherte Anmeldemethode ist unbekannt. Wählen Sie vor dem Speichern eine aus."), live: true }
+    : { message: t(locale, "Choose how ServiceNow signs in.", "Wählen Sie die Anmeldemethode für ServiceNow."), live: false };
+}
+
+export function serviceNowAuthView(connector: AdminConnector, draft: Record<string, string>, locale: Locale = "en"): ServiceNowAuthView {
   const stored = storedServiceNowMode(connector);
   const chosen = text(draft[SERVICENOW_AUTH_MODE_FIELD]);
   const mode = isMode(chosen) ? chosen : null;
@@ -154,39 +188,29 @@ export function serviceNowAuthView(connector: AdminConnector, draft: Record<stri
   const errors: Record<string, OidcFieldError> = {};
   const keepable: Record<string, boolean> = {};
 
-  const url = text(draft[SERVICENOW_URL_FIELD]);
-  if (!url) errors[SERVICENOW_URL_FIELD] = { message: "Enter the ServiceNow instance URL.", live: false };
-  else {
-    const problem = serviceNowUrlProblem(url);
-    if (problem) errors[SERVICENOW_URL_FIELD] = { message: problem, live: true };
-  }
+  const urlProblem = urlError(text(draft[SERVICENOW_URL_FIELD]), locale);
+  if (urlProblem) errors[SERVICENOW_URL_FIELD] = urlProblem;
 
-  if (!mode) {
-    if (stored === "unknown") {
-      errors[SERVICENOW_AUTH_MODE_FIELD] = { message: "The saved sign-in method is not recognised. Choose one before saving.", live: true };
-    } else {
-      errors[SERVICENOW_AUTH_MODE_FIELD] = { message: "Choose how ServiceNow signs in.", live: false };
-    }
+  const spec = mode ? modeSpec(mode, locale) : null;
+  if (!spec) {
+    errors[SERVICENOW_AUTH_MODE_FIELD] = missingModeError(stored, locale);
   } else {
-    const spec = MODES[mode];
     // Both token methods validate the token URL the same way (https, loopback http for tests, no user info).
-    if (usesTokenUrl(mode)) Object.assign(errors, oidcSettingErrors(SERVICENOW_OIDC_FIELDS, draft));
+    if (usesTokenUrl(mode)) Object.assign(errors, oidcSettingErrors(SERVICENOW_OIDC_FIELDS, draft, locale));
     for (const principal of spec.principals) {
-      if (!text(draft[principal.field])) errors[principal.field] = { message: `Enter the ${principal.label.toLowerCase()}.`, live: false };
+      if (!text(draft[principal.field])) errors[principal.field] = { message: missingValueText(principal.label, locale), live: false };
     }
     for (const secret of spec.secrets) {
       keepable[secret.field] = Boolean(connector.secret_status?.[secret.field]) && !switching;
       if (!text(draft[secret.field]) && !keepable[secret.field]) {
         errors[secret.field] = {
-          message: switching
-            ? `Enter a new ${secret.label.toLowerCase()}: the sign-in method changes, so the stored secret is not reused.`
-            : `Enter the ${secret.label.toLowerCase()}.`,
+          message: switching ? newSecretText(secret.label, locale) : missingValueText(secret.label, locale),
           live: false,
         };
       }
     }
   }
-  const first = mode ? MODES[mode].secrets[0].field : "";
+  const first = spec ? spec.secrets[0].field : "";
   return { stored, mode, switching, secretKeepable: Boolean(keepable[first]), keepable, errors };
 }
 
@@ -201,7 +225,7 @@ export function serviceNowAuthSaveFields(connector: AdminConnector, draft: Recor
   if (view.mode === "oidc_client_credentials") {
     return { ...body, ...oidcSaveFields(SERVICENOW_OIDC_FIELDS, draft, connector.public_fields) };
   }
-  const spec = MODES[view.mode];
+  const spec = modeSpec(view.mode, "en");
   if (view.mode === "oauth_password") {
     const tokenUrl = text(draft[SERVICENOW_OIDC_FIELDS.tokenUrl]);
     if (tokenUrl) body[SERVICENOW_OIDC_FIELDS.tokenUrl] = tokenUrl;
@@ -215,21 +239,21 @@ export function serviceNowAuthSaveFields(connector: AdminConnector, draft: Recor
 }
 
 /** One line about what is saved; never claims the credentials work. */
-// A field label inside a sentence: only its first letter lower case ("token endpoint URL", not "token endpoint url").
-const inSentence = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
-
-export function storedServiceNowSummary(connector: AdminConnector): string {
+export function storedServiceNowSummary(connector: AdminConnector, locale: Locale = "en"): string {
   const stored = storedServiceNowMode(connector);
-  if (stored === "none") return "No sign-in method is saved yet.";
-  if (stored === "unknown") return "The saved sign-in method is not recognised.";
-  const spec = MODES[stored];
+  if (stored === "none") return t(locale, "No sign-in method is saved yet.", "Noch keine Anmeldemethode gespeichert.");
+  if (stored === "unknown") return t(locale, "The saved sign-in method is not recognised.", "Die gespeicherte Anmeldemethode ist unbekannt.");
+  // A field label inside an English sentence: only its first letter lower case ("token endpoint URL").
+  const inSentence = (label: string) => (locale === "de" ? label : label.charAt(0).toLowerCase() + label.slice(1));
+  const spec = modeSpec(stored, locale);
   const missing = [
-    usesTokenUrl(stored) && !text(connector.public_fields?.[SERVICENOW_OIDC_FIELDS.tokenUrl]) && inSentence(OIDC_TEXT.tokenUrlLabel),
+    usesTokenUrl(stored) && !text(connector.public_fields?.[SERVICENOW_OIDC_FIELDS.tokenUrl]) && inSentence(oidcText(locale).tokenUrlLabel),
     ...spec.principals.map((principal) => !text(connector.public_fields?.[principal.field]) && inSentence(principal.label)),
     ...spec.secrets.map((secret) => !connector.secret_status?.[secret.field] && inSentence(secret.label)),
   ].filter(Boolean);
   // That a save does not verify the sign-in is in the Connector settings help.
   return missing.length
-    ? `Saved: ${spec.label}, incomplete (missing ${missing.join(" and ")}).`
-    : `Saved: ${spec.label}.`;
+    ? t(locale, `Saved: ${spec.label}, incomplete (missing ${missing.join(" and ")}).`,
+      `Gespeichert: ${spec.label}, unvollständig (es fehlt: ${missing.join(" und ")}).`)
+    : t(locale, `Saved: ${spec.label}.`, `Gespeichert: ${spec.label}.`);
 }

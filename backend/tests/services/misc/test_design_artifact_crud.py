@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models import Project, User
 from app.services.admin.project.admin_project_quality_overview import list_projects_for_quality_config
-from app.services.admin.task._admin_task_management import create_task
+from app.services.admin.task.task_authoring import create_task
 from app.services.code_intelligence.repository import (
     create_code_repository,
 )
@@ -249,6 +249,7 @@ async def test_create_task_from_design_artifact_creates_trace_link(db):
         project_id=project.id,
         artifact_id=artifact["id"],
         user_id=admin_user.id,
+        create_task_func=create_task,
         payload={"dispatch_binding": "task_definition"},
     )
     assert created["task"]["name"] == "Checkout validation examples"

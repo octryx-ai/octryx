@@ -124,7 +124,7 @@ async def test_an_action_of_another_workspace_is_unknown(client, auth_headers, d
 async def _agent_start(client, auth_headers, db, monkeypatch, *, job_id: str | None, gate_status: str) -> dict:
     from app.models import Session
     from app.services.session import turn_start
-    from app.services.session.turn_request import PreparedTurn
+    from app.services.session_contracts.turn_request import PreparedTurn
     from app.services.workspace_integrations.invocations import starts
 
     workspace_id = await seed_workspace(db)

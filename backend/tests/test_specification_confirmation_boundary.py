@@ -15,10 +15,11 @@ from app.services.auth.tokens import create_access_token
 from app.services.knowledge.access.acl_keys import principal_key_for_email
 from app.services.knowledge.access.source_acl import restrict_source
 from app.services.workflow_checks.library import ToolUse, TurnEvidence
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
 from app.services.workflow_runs.binding import RUN_RESOLUTION_KEY, record_phase_turn
+from app.services.workflow_runs.definition_pin import with_pin
 from app.services.workflow_runs.review.runner import run_due_reviews
 from app.services.workflow_runs.specification.lineage import canonicalize_output, take_output_provenance
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from tests.phased_workflow_fixtures import publish_phased
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.specification_definition_support import specification_definition
@@ -58,6 +59,7 @@ async def reviewed_spec(db, *, restricted=False, verdict=PASS):
     key = await publish_phased(db, specification_definition())
     flow = (await db.execute(select(FlowDefinition).where(FlowDefinition.key == key))).scalar_one()
     run.flow_definition_version_id, run.workflow_key = flow.current_version_id, key
+    run.context = with_pin(run.context, specification_definition())  # as if the run had started from this one
     run.status, run.waiting_kind = "running", None
     await db.flush()
     marker = {"run_id": run.id, "node_id": "draft", "entry": run.node_state["entry"]}

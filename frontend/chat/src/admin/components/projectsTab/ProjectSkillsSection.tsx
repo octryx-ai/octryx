@@ -1,6 +1,7 @@
+import { useWorkspaceDraft } from "../../../features/workspace/workspaceDraft";
 import { useCallback, useEffect, useState } from "react";
 
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import { loadAssignment, saveAssignment } from "../skillCatalog/skillCatalogApi";
 import { SURFACE_LABELS } from "../skillCatalog/skillCatalogTypes";
 import { refusalText } from "../skillCatalog/skillCatalogModel";
@@ -9,7 +10,7 @@ import type { Surface } from "../skillCatalog/skillCatalogTypes";
 import { draftFrom, isConflict, isDirty, previewCount, saveBody, setSurface } from "../skillCatalog/workspaceSkillsModel";
 import { WorkspaceEffectiveSkills } from "./WorkspaceEffectiveSkills";
 import { WorkspaceSkillsPicker } from "./WorkspaceSkillsPicker";
-import "../policyEngine/policiesPage.css";
+import "../../../features/policyEngine/policiesPage.css";
 import "../skillCatalog/skillsPage.css";
 import "../skillCatalog/skillTabs.css";
 
@@ -50,6 +51,7 @@ export function ProjectSkillsSection({ ctx }: { ctx: Record<string, unknown> }) 
   const save = () => saveWorkspaceSkills({ projectId, view, draft, show, load, setBusy, setMessage });
 
   const dirty = Boolean(view && draft && isDirty(draft, view.policy));
+  useWorkspaceDraft(dirty, "settings");
 
   return (
     <section className="admin-panel__stack skills" data-testid="workspace-skills">

@@ -40,7 +40,7 @@ for _prefix, _uri in _EXTRA_NS.items():
     ET.register_namespace(_prefix, _uri)
 
 
-def _serialize_xml_with_ns(root: ET.Element, default_ns: str) -> bytes:
+def serialize_part(root: ET.Element, default_ns: str) -> bytes:
     data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     # Fix ns0: prefix issue: replace 'xmlns:ns0="URI"' with 'xmlns="URI"' and 'ns0:' with ''
     prefixed_decl = f'xmlns:ns0="{default_ns}"'.encode()
@@ -63,20 +63,6 @@ IMAGE_REL_TYPES = {
 }
 
 
-def _read_rels(zf: zipfile.ZipFile, rels_path: str) -> list[dict[str, str]]:
-    if rels_path not in zf.namelist():
-        return []
-    root = ET.fromstring(zf.read(rels_path))
-    return [
-        {
-            "Id": el.get("Id", ""),
-            "Type": el.get("Type", ""),
-            "Target": el.get("Target", ""),
-        }
-        for el in root.findall(f"{{{NS_REL}}}Relationship")
-    ]
-
-
 def _resolve_target(base_dir: str, target: str) -> str:
     if target.startswith("/"):
         return target.lstrip("/")
@@ -89,59 +75,67 @@ def _resolve_target(base_dir: str, target: str) -> str:
     return "/".join(parts)
 
 
-def _collect_media_refs(zf: zipfile.ZipFile, xml_path: str) -> set[str]:
-    base_dir = str(Path(xml_path).parent)
-    stem = Path(xml_path).name
-    rels_path = f"{base_dir}/_rels/{stem}.rels"
-    media: set[str] = set()
-    for rel in _read_rels(zf, rels_path):
-        target = rel.get("Target", "")
-        resolved = _resolve_target(base_dir, target)
+class PresentationPackage:
+    def __init__(self, archive: zipfile.ZipFile) -> None:
+        self._archive = archive
+        self.names = frozenset(archive.namelist())
+
+    def _relationships(self, part_path: str) -> list[dict[str, str]]:
+        part = Path(part_path)
+        rels_path = f"{part.parent}/_rels/{part.name}.rels"
+        if rels_path not in self.names:
+            return []
+        root = ET.fromstring(self._archive.read(rels_path))
+        return [
+            {
+                "Id": el.get("Id", ""),
+                "Type": el.get("Type", ""),
+                "Target": el.get("Target", ""),
+            }
+            for el in root.findall(f"{{{NS_REL}}}Relationship")
+        ]
+
+    def slide_relationships(self) -> list[dict[str, str]]:
+        return [rel for rel in self._relationships("ppt/presentation.xml") if rel["Type"] == SLIDE_REL_TYPE]
+
+    def media_of(self, part_path: str) -> set[str]:
+        base_dir = str(Path(part_path).parent)
+        resolved = {_resolve_target(base_dir, rel["Target"]) for rel in self._relationships(part_path)}
         # Include any file that ends up in ppt/media/
-        if "ppt/media/" in resolved or resolved.startswith("media/"):
-            media.add(resolved)
-    return media
+        return {path for path in resolved if "ppt/media/" in path or path.startswith("media/")}
+
+    def slides_in_order(self) -> list[str]:
+        pres = ET.fromstring(self._archive.read("ppt/presentation.xml"))
+        rels = {rel["Id"]: rel["Target"] for rel in self.slide_relationships()}
+        slide_id_list = pres.find(f"{{{NS_P}}}sldIdLst")
+        result = []
+        if slide_id_list is not None:
+            for sld_id in slide_id_list:
+                r_id = sld_id.get(f"{{{NS_R}}}id")
+                if r_id and r_id in rels:
+                    target = rels[r_id]
+                    if not target.startswith("/"):
+                        target = "ppt/" + target.lstrip("../")
+                    result.append(target)
+        return result
+
+    def _shape_count(self, slide_path: str) -> int:
+        try:
+            root = ET.fromstring(self._archive.read(slide_path))
+            return len(root.findall(f".//{{{NS_P}}}sp"))
+        except Exception:
+            return 999
+
+    def example_slides(self) -> set[str]:
+        slides_by_layout: dict[str, list[str]] = defaultdict(list)
+        for slide_path in self.slides_in_order():
+            for rel in self._relationships(slide_path):
+                if match := re.search(r"(slideLayout\d+)", rel["Target"]):
+                    slides_by_layout[match.group(1)].append(slide_path)
+        return {min(slides, key=self._shape_count) for slides in slides_by_layout.values()}
 
 
-def _get_slide_order(zf: zipfile.ZipFile) -> list[str]:
-    pres = ET.fromstring(zf.read("ppt/presentation.xml"))
-    rels = {
-        r["Id"]: r["Target"] for r in _read_rels(zf, "ppt/_rels/presentation.xml.rels") if r["Type"] == SLIDE_REL_TYPE
-    }
-    slide_id_list = pres.find(f"{{{NS_P}}}sldIdLst")
-    result = []
-    if slide_id_list is not None:
-        for sld_id in slide_id_list:
-            r_id = sld_id.get(f"{{{NS_R}}}id")
-            if r_id and r_id in rels:
-                target = rels[r_id]
-                if not target.startswith("/"):
-                    target = "ppt/" + target.lstrip("../")
-                result.append(target)
-    return result
-
-
-def _build_layout_to_example_slide(zf: zipfile.ZipFile) -> dict[str, int]:
-    slides_in_order = _get_slide_order(zf)
-    layout_to_slides: dict[str, list[tuple[int, int]]] = defaultdict(list)  # layout → [(slide_idx_1based, shape_count)]
-
-    for i, slide_path in enumerate(slides_in_order, start=1):
-        rels_path = f"{Path(slide_path).parent}/_rels/{Path(slide_path).name}.rels"
-        for rel in _read_rels(zf, rels_path):
-            if "slideLayout" in rel.get("Target", ""):
-                m = re.search(r"(slideLayout\d+)", rel["Target"])
-                if m:
-                    try:
-                        root = ET.fromstring(zf.read(slide_path))
-                        count = len(root.findall(f".//{{{NS_P}}}sp"))
-                    except Exception:
-                        count = 999
-                    layout_to_slides[m.group(1)].append((i, count))
-
-    return {layout: min(slides, key=lambda x: x[1])[0] for layout, slides in layout_to_slides.items() if slides}
-
-
-def _clear_text_in_xml(data: bytes) -> bytes:
+def without_text(data: bytes) -> bytes:
     try:
         root = ET.fromstring(data)
         for node in root.findall(f".//{{{NS_A}}}t"):

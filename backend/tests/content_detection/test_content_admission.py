@@ -8,8 +8,8 @@ from sqlalchemy import select
 from app.models import PolicyDecisionLog
 from app.services.content_routing.chat import apply_chat_content, chat_content_decision
 from app.services.content_routing.segments import chat_segments
-from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.gateway_contract.errors import LiteLLMGatewayError
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from tests.agent_gateway.seat_presence_support import SEAT, _body, _found_anywhere, _seat_headers, _seat_session
 from tests.agent_gateway.seat_upstream_support import anthropic  # noqa: F401 - fixture, see below
 from tests.content_detection.content_admission_support import BLOCK_IBAN, IBAN
@@ -99,7 +99,7 @@ async def test_approved_alias_is_exempt_through_resource_approved_for(client, db
     use_custom_policies(policy, mode="enforce")
     refused = await client.post(ROUTE, json=_request_body(newest_text=f"login password={ASSIGNMENT}"), headers=headers)
     assert refused.status_code == 403
-    from app.services.model_gateway.litellm import alias_catalog
+    from app.services.gateway_contract import alias_catalog
 
     original = alias_catalog._resolve_approved_categories
     monkeypatch.setattr(alias_catalog, "_resolve_approved_categories",
@@ -131,7 +131,7 @@ async def test_seat_route_asks_call_model_with_route_seat(client, db, anthropic)
 
 
 def _chat_entry():
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
     from tests.model_gateway.conftest import gateway_config
 
     return resolve_alias_admission(ALIAS, gateway_config()).entry

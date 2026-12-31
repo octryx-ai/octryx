@@ -9,7 +9,9 @@ import { useCallback, type ReactNode } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 
 import type { ReadJsonFn } from "../../../hooks/useAdminTabLoader.types";
+import { useLocale } from "../../../../i18n/index";
 import "../../flowBuilder/flowBuilder.css";
+import { say, sayMessage } from "./canvasText";
 import { DesignerEditor } from "./designer/DesignerEditor";
 import { PhasedCanvas } from "./PhasedCanvas";
 import { PhasedCanvasToolbar } from "./PhasedCanvasToolbar";
@@ -39,6 +41,7 @@ export function PhasedWorkflowEditor({
   onDirtyChange,
   onBack,
 }: PhasedWorkflowEditorProps) {
+  useLocale();
   const state = usePhasedEditorState(flowId, readJson);
   const { view, setView, openPhase, setOpenPhase, folded, setFolded, setBusy, problem, setProblem, setNotice, load } = state;
   const layoutState = usePhasedLayout(view, folded, onDirtyChange);
@@ -68,11 +71,11 @@ export function PhasedWorkflowEditor({
   if (!view) {
     return problem ? (
       <p className="admin-panel__error" role="alert">
-        {problem}
+        {sayMessage(problem)}
       </p>
     ) : (
       <p className="admin-panel__hint" role="status">
-        Loading the workflow…
+        {say("Loading the workflow…", "Der Workflow wird geladen…")}
       </p>
     );
   }
@@ -110,12 +113,12 @@ function PhasedReadOnlyView({ view, state, layoutState, actions, onBack, onFold,
         onEditAsDraft={() => void editAsDraft()} onPublish={() => void publish()} />
       {problem ? (
         <div className="admin-panel__error" role="alert">
-          {problem}
+          {sayMessage(problem)}
         </div>
       ) : null}
       {notice ? (
         <div className="admin-panel__success" role="status">
-          {notice}
+          {sayMessage(notice)}
         </div>
       ) : null}
       <PhasedIssues report={report} />
@@ -148,7 +151,7 @@ function PhasedToolbar({ view, state, layoutState, saveLayout }: ToolbarProps) {
       allFolded={allFolded}
       onToggleFold={() => setFolded(allFolded ? new Set() : new Set(graph.groups.map((group) => group.id)))}
       direction={direction}
-      onToggleDirection={() => setChosenDirection(direction === "lr" ? "tb" : "lr")}
+      onDirection={setChosenDirection}
       arranged={arranged}
       onAutoArrange={() => setPositions(new Map(layout.positions))}
     />
@@ -159,7 +162,7 @@ function PhasedIssues({ report }: { report: PhasedView["validation_report"] }) {
   return (
     <>
     {report.errors.length || report.warnings.length ? (
-      <ul className="aw-issues aw-issues--phased" aria-label="Validation">
+      <ul className="aw-issues aw-issues--phased" aria-label={say("Validation", "Validierung")}>
         {report.errors.map((issue) => (
           <li
             key={`e-${issue.code}-${issue.message}`}

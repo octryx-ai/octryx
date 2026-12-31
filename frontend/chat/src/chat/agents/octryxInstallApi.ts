@@ -1,4 +1,4 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 
 // GET /octryx-claude/version (public): the answer is parsed by octryxInstallModel.readOctryxInstall.
 export function loadOctryxInstall(workspaceId: string | null): Promise<unknown> {

@@ -11,8 +11,9 @@ from sqlalchemy import select
 from app.models import Session, ToolCall, WorkflowRun
 from app.models.security.device import UserDevice
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from tests.workflow_acceptance_support import (  # noqa: F401 - the stubbed Jira and GitHub fixture
     _phase_turn,
     _settle,

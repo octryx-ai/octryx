@@ -2,14 +2,14 @@
 
 import pytest
 
-from app.tools import discovery_impl
-from app.tools.definitions import (
+from app.tool_definitions import (
     get_all_definitions,
     get_core_tool_names,
     get_discoverable_tool_names,
     get_tool_definition_metadata,
     is_tool_definition_available_for_agent_type,
 )
+from app.tools import discovery_impl
 
 
 class TestCoreVsDiscoverable:

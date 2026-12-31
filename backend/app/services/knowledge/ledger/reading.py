@@ -12,10 +12,12 @@ from ....models.project.knowledge_evidence import (
     REVISION_STATE_PROJECTED,
     KnowledgeEvidenceSource,
     KnowledgeEvidenceSpan,
+    KnowledgeSourceHead,
     KnowledgeSourceRevision,
     KnowledgeSourceRevisionOrigin,
 )
 from ....models.project.knowledge_parsing import KnowledgeSpanLocator
+from ...workspace_access.access_decision import decision
 from ..access.authorization import AuthorizedWorkspace
 from ..access.source_acl import visible_source
 from ..retrieval.contracts import is_valid_evidence_id
@@ -48,12 +50,18 @@ async def _center(db: AsyncSession, project_id: str, evidence_key: str, principa
                 KnowledgeEvidenceSpan.span_ordinal,
                 KnowledgeEvidenceSpan.citation,
                 KnowledgeSourceRevision.revision_ordinal,
-                KnowledgeSourceRevision.state,
+                (KnowledgeSourceRevision.state == REVISION_STATE_PROJECTED)
+                & (KnowledgeSourceHead.current_revision_id == KnowledgeSourceRevision.id),
                 KnowledgeEvidenceSource.display_title,
                 KnowledgeSourceRevisionOrigin.source_url,
             )
             .join(KnowledgeSourceRevision, KnowledgeSourceRevision.id == KnowledgeEvidenceSpan.revision_id)
             .join(KnowledgeEvidenceSource, KnowledgeEvidenceSource.id == KnowledgeSourceRevision.source_id)
+            .outerjoin(
+                KnowledgeSourceHead,
+                (KnowledgeSourceHead.source_id == KnowledgeEvidenceSource.id)
+                & (KnowledgeSourceHead.project_id == project_id),
+            )
             .outerjoin(
                 KnowledgeSourceRevisionOrigin,
                 (KnowledgeSourceRevisionOrigin.revision_id == KnowledgeSourceRevision.id)
@@ -69,9 +77,6 @@ async def _center(db: AsyncSession, project_id: str, evidence_key: str, principa
             )
         )
     ).first()
-    if center is None:
-        # Unknown here, belonging to another Workspace, and restricted are the same answer.
-        raise EvidenceRecordNotFoundError()
     return center
 
 
@@ -109,7 +114,11 @@ async def read_span_window(
         raise InvalidEvidenceRequestError()
     project_id = authorized.project_id
     center = await _center(db, project_id, evidence_key, authorized.principal_keys)
-    revision_id, ordinal, citation, revision_ordinal, state, title, source_url = center
+    # Unknown and restricted evidence share a single denial, even for a bound reader.
+    if not decision(authorized.actor_id, authorized.admission_project_id, "knowledge.read", source_id=evidence_key,
+                    allowed=center is not None, refusal="source_unavailable").allowed:
+        raise EvidenceRecordNotFoundError()
+    revision_id, ordinal, citation, revision_ordinal, current, title, source_url = center
     neighbours = await _neighbours(db, project_id, revision_id, ordinal, window)
     # A code window links the lines it spans: from the first span's start to the last's end.
     starts = [row[2] for row in neighbours]
@@ -123,11 +132,28 @@ async def read_span_window(
         source_title=title,
         source_url=source_url,
         revision_ordinal=revision_ordinal,
-        current=state == REVISION_STATE_PROJECTED,
+        current=bool(current),
         first_span=neighbours[0][0],
         last_span=neighbours[-1][0],
         passages=tuple((row[4], row[1]) for row in neighbours),
     )
 
 
-__all__ = ["MAX_READ_WINDOW", "SpanWindow", "read_span_window"]
+async def tail_window_keys(
+    db: AsyncSession, *, authorized: AuthorizedWorkspace, evidence_key: str
+) -> tuple[str, str] | None:
+    owner = authorized.project_id
+    center = await _center(db, owner, evidence_key, authorized.principal_keys)
+    if not center or not center[4]:
+        return None
+    keys = await db.scalars(
+        select(KnowledgeEvidenceSpan.evidence_key)
+        .where(KnowledgeEvidenceSpan.project_id == owner, KnowledgeEvidenceSpan.revision_id == center[0])
+        .order_by(KnowledgeEvidenceSpan.span_ordinal.desc())
+        .limit(MAX_READ_WINDOW + 1)
+    )
+    tail = keys.all()
+    return (tail[-1], tail[0]) if tail else None
+
+
+__all__ = ["MAX_READ_WINDOW", "SpanWindow", "read_span_window", "tail_window_keys"]

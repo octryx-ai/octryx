@@ -1,4 +1,4 @@
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
 import { LOOKUP_FIELDS } from "./knowledgeLookupModel";
 import type { SavedKnowledgeLookupDefaults } from "./knowledgeLookupModel";

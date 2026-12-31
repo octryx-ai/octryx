@@ -10,9 +10,8 @@ from mcp.server.fastmcp import Context, FastMCP
 
 from ..db import async_session_factory
 from .mcp_governed_knowledge_tools import AuthenticatedContext, mcp_caller
+from .mcp_knowledge_descriptions import MCP_DESCRIPTIONS, WORKSPACE_NOTE
 from .mcp_parity_dispatch import run_parity_mcp_tool
-
-_WORKSPACE_NOTE = " The Workspace is this MCP connection's (grant binding or X-Octryx-Workspace header)."
 
 
 def register_parity_tools(server: FastMCP, authenticate: AuthenticatedContext) -> None:
@@ -24,13 +23,7 @@ def register_parity_tools(server: FastMCP, authenticate: AuthenticatedContext) -
             await db.commit()
             return result
 
-    @server.tool(
-        description=(
-            "Confirm a pending workflow approval (approval_id from workflow_select). The user is asked in "
-            "the permission prompt; only their acceptance approves it. Returns the selected contract."
-            + _WORKSPACE_NOTE
-        )
-    )
+    @server.tool(description=MCP_DESCRIPTIONS["workflow_confirm"])
     async def workflow_confirm(
         approval_id: str, confirmation_ticket: str | None = None, ctx: Context | None = None
     ) -> dict[str, Any]:
@@ -41,8 +34,8 @@ def register_parity_tools(server: FastMCP, authenticate: AuthenticatedContext) -
 
     from .mcp_phase_output_registration import register_change_plan_tool, register_phase_output_tools
 
-    register_phase_output_tools(server, call, workspace_note=_WORKSPACE_NOTE)
-    register_change_plan_tool(server, call, workspace_note=_WORKSPACE_NOTE)
+    register_phase_output_tools(server, call, workspace_note=WORKSPACE_NOTE)
+    register_change_plan_tool(server, call, workspace_note=WORKSPACE_NOTE)
 
     @server.resource(
         "octryx://workflow-catalog",

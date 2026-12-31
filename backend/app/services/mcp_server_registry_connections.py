@@ -30,7 +30,12 @@ from .mcp_audit_vocabulary import (
     BLOCK_RUNTIME_NAME_CONFLICT,
     connect_blocked,
 )
-from .mcp_server_registry import _audit_change, get_scoped_registration, mcp_server_readiness
+from .mcp_server_registry import (
+    RegistrationChange,
+    audit_registration_change,
+    get_scoped_registration,
+    mcp_server_readiness,
+)
 from .mcp_server_registry_config import (
     end_registration_runtimes,
     end_runtime,
@@ -89,14 +94,12 @@ async def _open(db: AsyncSession, registration: Any, readiness: Any, credential:
         config = await credentialed_config(db, config, credential)
     mcp_client_manager.register_server(config)
     connected = await mcp_client_manager.connect(runtime)
-    await _audit_change(
-        db,
-        registration=registration,
-        actor_user_id=actor_user_id,
-        action=ACTION_CONNECTED if connected else ACTION_CONNECTION_FAILED,
+    change = RegistrationChange(
+        ACTION_CONNECTED if connected else ACTION_CONNECTION_FAILED,
         event_type=AUDIT_CONNECTOR_ACCESS,
         outcome=OUTCOME_ALLOWED if connected else OUTCOME_BLOCKED,
     )
+    await audit_registration_change(db, registration, change, actor_user_id=actor_user_id)
     await db.commit()
     if not connected:
         refused = credential is not None and was_refused(mcp_client_manager, runtime)
@@ -110,8 +113,8 @@ async def _open(db: AsyncSession, registration: Any, readiness: Any, credential:
 
 
 async def _blocked(db: AsyncSession, registration: Any, actor_user_id: str | None, reason: str) -> None:
-    await _audit_change(db, registration=registration, actor_user_id=actor_user_id, action=connect_blocked(reason),
-                        event_type=AUDIT_CONNECTOR_ACCESS, outcome=OUTCOME_BLOCKED)
+    change = RegistrationChange(connect_blocked(reason), event_type=AUDIT_CONNECTOR_ACCESS, outcome=OUTCOME_BLOCKED)
+    await audit_registration_change(db, registration, change, actor_user_id=actor_user_id)
     await db.commit()
 
 
@@ -129,13 +132,8 @@ async def disconnect_mcp_server(
         if runtime_registration_id(mcp_client_manager, runtime) == registration.id:
             disconnected = await mcp_client_manager.disconnect(runtime) or disconnected
             mcp_client_manager.unregister_server(runtime)
-    await _audit_change(
-        db,
-        registration=registration,
-        actor_user_id=actor_user_id,
-        action=ACTION_DISCONNECTED,
-        event_type=AUDIT_CONNECTOR_ACCESS,
-    )
+    change = RegistrationChange(ACTION_DISCONNECTED, event_type=AUDIT_CONNECTOR_ACCESS)
+    await audit_registration_change(db, registration, change, actor_user_id=actor_user_id)
     await db.commit()
     return {"name": registration.name, "connected": False, "disconnected": disconnected}
 
@@ -150,7 +148,7 @@ async def delete_mcp_server(
 ) -> dict[str, Any]:
     registration = await get_scoped_registration(db, name=name, workspace_id=workspace_id)
     await end_registration_runtimes(mcp_client_manager, registration.id)
-    await _audit_change(db, registration=registration, actor_user_id=actor_user_id, action=ACTION_DELETED)
+    await audit_registration_change(db, registration, RegistrationChange(ACTION_DELETED), actor_user_id=actor_user_id)
     await db.delete(registration)
     await db.commit()
     return {"name": registration.name, "deleted": True}

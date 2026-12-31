@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { safeSourceUrl, collectAnswerSources } from "../../src/chat/evidence/answerSourceLinks.ts";
+import { safeSourceUrl, collectAnswerSources } from "../../src/features/evidence/answerSourceLinks.ts";
 const origin = "http://localhost:8092";
 test("source URLs preserve line/page anchors and governed evidence links", () => {
   assert.equal(safeSourceUrl("https://example.org/code#L10-L20", origin), "https://example.org/code#L10-L20");
@@ -29,7 +29,7 @@ test("empty answers and bounded overviews are explicit", () => {
 });
 
 test("the compact list names the kind of source and previews long statements", async () => {
-  const { describeSource, previewStatement } = await import("../../src/chat/evidence/answerSourceLinks.ts");
+  const { describeSource, previewStatement } = await import("../../src/features/evidence/answerSourceLinks.ts");
   assert.equal(describeSource(`${origin}/api/v1/workspaces/w/knowledge-evidence/sources/s/revisions/r/original`, origin).kind, "knowledge");
   assert.equal(describeSource("https://docs.spring.io/spring-boot/reference.html?x=1", origin).location, "docs.spring.io/spring-boot/reference.html");
   const long = "word ".repeat(80);

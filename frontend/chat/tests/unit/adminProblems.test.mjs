@@ -17,7 +17,7 @@ import {
   refusalText,
   safeFixHref,
   severityTabs,
-} from "../../src/admin/components/problems/problemsModel.ts";
+} from "../../src/features/problems/problemsModel.ts";
 import { connectorToFocus, focusedConnectorName } from "../../src/admin/components/connectorsTab/connectorFocus.ts";
 import { ADMIN_PAGE_PURPOSE } from "../../src/admin/config/pagePurpose.ts";
 
@@ -130,10 +130,10 @@ const chooseStub = { ChooseWorkspaceLine: () => createElement("p", { "data-testi
 
 async function render(handler, component = "AdminProblemsPage", props = { projects: [{ id: "ws_1", name: "Acme Orders" }], isAdmin: true }) {
   const srv = server(handler);
-  const load = makeLoader({ "/workflowSurfaces/ActionMenu": actionMenuStub, "/chat/useActiveWorkspace": activeWorkspaceStub,
+  const load = makeLoader({ "/workflowSurfaces/ActionMenu": actionMenuStub, "/features/workspace/useActiveWorkspace": activeWorkspaceStub,
     "/workspace/ChooseWorkspaceLine": chooseStub }, sandboxWith(srv.fetch));
   const module = component === "AdminProblemsPage"
-    ? load("admin/components/problems/AdminProblemsPage.tsx") : load("admin/components/problems/ProblemsView.tsx");
+    ? load("admin/components/problems/AdminProblemsPage.tsx") : load("features/problems/ProblemsView.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(module[component], props)); });
   await act(async () => {});

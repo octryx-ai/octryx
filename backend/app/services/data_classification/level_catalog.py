@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import DataClassificationLevel, PolicySetVersion, PolicyTestCase, Project
 from ...models.runtime.governed_revision import REVISION_STATE_PUBLISHED
 from ...time_utils import utc_now
+from ..data_policy_contract import DATA_POLICY_CONFIG_KEY, declared_classification
 from .candidate import candidate_policy
+from .instance_default import instance_default_for
 from .levels import (
     LevelDef,
     LevelRegistry,
@@ -42,12 +44,10 @@ def content_scope(content: Mapping[str, Any]) -> Iterator[None]:
             yield
 
 
-async def level_references(db: AsyncSession, key: str) -> list[dict[str, str]]:
-    from app.services.knowledge.projection.workspace_classification_values import instance_default_for
-
-    from ..model_gateway.data_policy.classification import DATA_POLICY_CONFIG_KEY, declared_classification
-    from ..model_gateway.data_policy.effects import gateway_aliases
-
+# ``model_levels``: every model alias with the level it declares.
+async def level_references(
+    db: AsyncSession, key: str, *, model_levels: Sequence[tuple[str, str]]
+) -> list[dict[str, str]]:
     references: list[dict[str, str]] = []
     for project_id, name, config in (await db.execute(select(Project.id, Project.name, Project.config))).all():
         section = config.get(DATA_POLICY_CONFIG_KEY) if isinstance(config, dict) else None
@@ -56,7 +56,7 @@ async def level_references(db: AsyncSession, key: str) -> list[dict[str, str]]:
     default, _state, _source = await instance_default_for(db)
     if default == key:
         references.append({"kind": "default_level", "id": key, "name": "Level for new Workspaces"})
-    for alias, data_policy_class in await gateway_aliases(db):
+    for alias, data_policy_class in model_levels:
         if data_policy_class == key:
             references.append({"kind": "model", "id": alias, "name": alias})
     literal = json.dumps(key)

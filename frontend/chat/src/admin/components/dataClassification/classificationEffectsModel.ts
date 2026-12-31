@@ -1,4 +1,5 @@
 // Added classification rules from the effect catalog: reading, sentences and generated policy text.
+import { text as t, type Locale } from "../../../i18n/index";
 import type { CatalogLevel } from "./classificationLevelCatalog";
 import { isRecord, list, text } from "./classificationValueReaders";
 
@@ -26,15 +27,40 @@ export function readEffects(payload: unknown): { catalog: EffectType[]; publishe
 
 export const effectRuleId = (rule: EffectRule) => (rule.effect === "mcp_server" ? `${rule.effect}:${rule.param}` : rule.effect);
 
-export function effectTarget(rule: EffectRule): string {
+export function effectTarget(rule: EffectRule, locale: Locale = "en"): string {
   if (rule.effect !== "mcp_server") return "";
-  return rule.param === "*" ? "every server" : rule.param;
+  return rule.param === "*" ? t(locale, "every server", "jeder Server") : rule.param;
 }
 
-export function effectRuleSentence(rule: EffectRule, catalog: EffectType[], levelLabel: (key: string) => string): string {
-  const label = catalog.find((item) => item.key === rule.effect)?.label ?? rule.effect;
-  const target = effectTarget(rule);
-  return `In Workspaces at ${levelLabel(rule.from_level)} or above, ${label}${target ? ` (${target})` : ""} is off. Below ${levelLabel(rule.from_level)} nothing changes.`;
+// The server's catalog is worded in English; German names its entries by key, anything else is shown as sent.
+type EffectWords = { label: string; description: string; enforcedAt: string };
+const PLANNED_DE = "Braucht zuerst eine Stelle, die es durchsetzt (geplant).";
+const EFFECT_DE: Record<string, EffectWords> = {
+  web_search: { label: "Websuche", description: "Agenten dürfen das öffentliche Web durchsuchen.", enforcedAt: "Websuche, vor jedem Anbieteraufruf" },
+  mcp_server: { label: "Zugriff auf MCP-Server", description: "Je Server oder für alle Server: aus.",
+    enforcedAt: "MCP-Werkzeuge, -Ressourcen und -Prompts (Auflistung und Aufrufe)" },
+  knowledge_sharing: { label: "Wissen zwischen Arbeitsbereichen teilen", description: "Andere Arbeitsbereiche dürfen diesen durchsuchen.",
+    enforcedAt: "Wissenssuche über Arbeitsbereiche hinweg" },
+  export: { label: "Export und Download", description: PLANNED_DE, enforcedAt: "" },
+  share_chat: { label: "Chats teilen", description: PLANNED_DE, enforcedAt: "" },
+};
+
+/** One word of a catalog entry in the shown language. */
+export const effectWord = (item: EffectType, field: keyof EffectWords, locale: Locale) =>
+  t(locale, item[field], EFFECT_DE[item.key]?.[field] || item[field]);
+
+export function effectLabel(rule: EffectRule, catalog: EffectType[], locale: Locale = "en"): string {
+  const type = catalog.find((item) => item.key === rule.effect);
+  return type ? effectWord(type, "label", locale) : rule.effect;
+}
+
+export function effectRuleSentence(rule: EffectRule, catalog: EffectType[], levelLabel: (key: string) => string, locale: Locale = "en"): string {
+  const label = effectLabel(rule, catalog, locale);
+  const target = effectTarget(rule, locale);
+  const subject = `${label}${target ? ` (${target})` : ""}`;
+  const from = levelLabel(rule.from_level);
+  return t(locale, `In Workspaces at ${from} or above, ${subject} is off. Below ${from} nothing changes.`,
+    `In Arbeitsbereichen ab Stufe ${from} gilt: ${subject} ist aus. Unterhalb von ${from} ändert sich nichts.`);
 }
 
 /** Whether a rule restricts a level: at and above its threshold, by rank. */

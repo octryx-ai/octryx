@@ -17,7 +17,6 @@ from app.services.data_classification.levels import (
     reset_level_registry,
     set_level_registry,
 )
-from app.services.data_classification.policy_matrix import load_classification_policy
 from app.services.data_classification.policy_rules import default_rules
 from app.services.governance.approval_rule import APPROVAL_RULE_CONFIG_KEY
 from app.services.model_gateway.data_policy.classification import (
@@ -27,6 +26,7 @@ from app.services.model_gateway.data_policy.classification import (
     classification_rank,
 )
 from app.services.model_gateway.data_policy.gate import data_policy_decision
+from app.services.model_gateway.level_policy import load_level_policy
 from app.services.policy_engine.translator import level_policies
 from app.services.system_config.values import set_system_config_value
 from tests.policy_engine_support import bearer, make_user
@@ -70,7 +70,7 @@ def test_the_builtins_keep_their_order_with_stored_gapped_ranks():
 @pytest.mark.asyncio
 async def test_an_admin_adds_a_level_between_two_levels_and_existing_ranks_do_not_move(client, db):
     admin = await make_user(db, admin=True)
-    restricted_rules = (await load_classification_policy(db)).rules_for("restricted").to_dict()
+    restricted_rules = (await load_level_policy(db)).rules_for("restricted").to_dict()
     restricted_rules.pop("allowed_model_aliases")
     body = await _publish(client, db, admin, {
         "levels": [{"level": "partner_shared", "rules": restricted_rules}], "default_level": None,

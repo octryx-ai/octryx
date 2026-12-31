@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import CapabilityType, WorkspaceCapabilityBinding
 from .mcp_capability_contract import capability_source_entity_id
-from .mcp_governance.capability_policy import (
+from .mcp_capability_identity import (
     DEFAULT_MCP_CAPABILITY_RISK,
     MCP_CAPABILITY_KIND,
     MCP_CAPABILITY_REVIEW_STATE_NEEDS_REVIEW,

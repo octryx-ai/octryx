@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import inspect
 import textwrap
-from pathlib import Path
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,35 +12,31 @@ from app.main import app
 from app.middleware.security.multipart_admission import MultipartAdmissionMiddleware
 from app.middleware.security.panel_csrf import PanelCsrfBoundaryMiddleware
 from app.middleware.security.trusted_proxy import TrustedProxyBoundaryMiddleware
-from app.web._helpers import api_guards
+from app.web import cookie_principal, route_security
 from tests.support.panel_mutation_inventory_support import APPROVED_PRINCIPAL_GUARDS, _call_names
-
-API_GUARDS_MODULE = Path(api_guards.__file__).resolve()
-
 
 #: The single owner of "this principal exists and is still active".
 ACTIVE_PRINCIPAL_OWNER = "require_active_api_principal"
 
 
 def test_every_approved_guard_reaches_the_single_active_principal_owner():
-    tree = ast.parse(API_GUARDS_MODULE.read_text(encoding="utf-8"), filename=str(API_GUARDS_MODULE))
-    calls_by_function: dict[str, set[str]] = {}
-    aliases: dict[str, str] = {}
-    for node in tree.body:
-        if isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef):
-            calls_by_function[node.name] = _call_names(node)
-        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Name):
-            target = node.targets[0]
-            if isinstance(target, ast.Name):
-                aliases[target.id] = node.value.id
+    assert route_security.require_active_api_principal is cookie_principal.require_active_api_principal
+    calls_by_function = {}
+    for name in APPROVED_PRINCIPAL_GUARDS:
+        guard = getattr(route_security, name)
+        node = ast.parse(textwrap.dedent(inspect.getsource(guard))).body[0]
+        assert node.name == name
+        calls_by_function[name] = {
+            callee for callee in _call_names(node) & APPROVED_PRINCIPAL_GUARDS
+            if guard.__globals__.get(callee) is getattr(route_security, callee)
+        }
 
     def reaches(name: str, seen: frozenset[str] = frozenset()) -> bool:
         if name in seen:
             return False
-        name = aliases.get(name, name)
-        calls = calls_by_function.get(name, set())
-        if ACTIVE_PRINCIPAL_OWNER in calls:
+        if name == ACTIVE_PRINCIPAL_OWNER:
             return True
+        calls = calls_by_function.get(name, set())
         return any(reaches(callee, seen | {name}) for callee in calls & APPROVED_PRINCIPAL_GUARDS)
 
     detached = sorted(guard for guard in APPROVED_PRINCIPAL_GUARDS if not reaches(guard))
@@ -49,9 +44,8 @@ def test_every_approved_guard_reaches_the_single_active_principal_owner():
         f"approved guards that no longer reach {ACTIVE_PRINCIPAL_OWNER}: {detached}. "
         "The inventory gate would then pass on routes with no active check."
     )
-    # The explicit name and the default guard must stay the same object, so no
-    # future edit can make one stricter than the other.
-    assert api_guards._require_active_api_user is api_guards._require_api_user
+    # The boundary hands out the owner itself, so no future edit can make one stricter than the other.
+    assert route_security.require_active_api_principal is cookie_principal.require_active_api_principal
 
 
 def test_the_csrf_boundary_is_installed_where_the_guarantee_needs_it():

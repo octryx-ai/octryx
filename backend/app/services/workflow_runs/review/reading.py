@@ -74,7 +74,7 @@ async def _answer_with_screens(model: Any, system: str, task: str, screens: list
         return await model.answer(system=system, user=task)
     import json
 
-    from ...content_security.untrusted_fence import fenced_untrusted, new_fence
+    from ...content_fencing.untrusted import fenced_untrusted, new_fence
 
     index = SCREEN_INDEX.format(count=len(screens), names=", ".join(screen.name for screen in screens))
     looking_task = f"{screens_task or task}\n\n{index}"
@@ -148,7 +148,7 @@ async def read_in_parts(model: Any, system: str, review: Any) -> tuple[str, Any]
         return review.task, None
     import json
 
-    from ...content_security.untrusted_fence import fenced_untrusted, new_fence
+    from ...content_fencing.untrusted import fenced_untrusted, new_fence
 
     names = ", ".join(review.changed)
     budget = CALL_TOKENS * CHARS_PER_TOKEN - len(system) - len(review.frame) - len(names) - 2_000
@@ -186,7 +186,7 @@ def _summed(first: Any, second: Any) -> Any:
 async def _two_stage_spec_review(model: Any, setup: Any, review: Any, system: str) -> Any:
     import json
 
-    from ...content_security.untrusted_fence import fenced_untrusted, new_fence
+    from ...content_fencing.untrusted import fenced_untrusted, new_fence
 
     audit = await model.answer(system=f"{setup.instructions}\n{SPEC_REVIEW_RULE}\n{PO_ANSWERS_RULE}\n"
                                       f"{SPEC_DECISIONS_RULE}\n{SPEC_IDENTIFIER_RULE}\n{SPEC_AUDIT_RULE}",

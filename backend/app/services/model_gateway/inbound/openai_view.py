@@ -73,7 +73,7 @@ def _shell_patch(script: str) -> str:
 
 
 def evidence_names(name: str, tool_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    from ...agent_gateway.shell_read import unwrap
+    from ...gateway_contract.shell_tools import unwrap
 
     if name.startswith(CODEX_MCP_PREFIX):  # Codex shows the server without "-"
         return PLATFORM_MCP_PREFIX + name.removeprefix(CODEX_MCP_PREFIX), tool_input

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import zlib
 
-from ..model_gateway.inbound.secret_scan import contains_secret
+from ..secret_scan import contains_secret
 
 MAX_INFLATED_BYTES = 512 * 1024 * 1024
 MAX_OBJECTS = 200_000

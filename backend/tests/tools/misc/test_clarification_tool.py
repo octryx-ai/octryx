@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import ClarificationQuestion
+from app.tool_definitions.clarification import get_clarification_definitions
 from app.tools.clarification import AskClarificationTool
-from app.tools.definitions.clarification import get_clarification_definitions
 from tests.support.actor_users import new_session
 
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.routes.sessions._sessions_turn_routes import api_refusal_http_exception
-from app.services.session.turn_refusals import REFUSAL_HTTP_STATUS, TurnRefusal, TurnRefusalState
-from app.web._helpers.chat_turn_prepare import chat_refusal_http_exception
+from app.services.session.turn_refusal_http import api_refusal_http_exception
+from app.services.session_contracts.turn_refusals import REFUSAL_HTTP_STATUS, TurnRefusal, TurnRefusalState
+from app.web.chat.turn_start import chat_refusal_http_exception
 
 PROMPT = "What time is it?"
 PATHS = ("api-v1", "chat-api")

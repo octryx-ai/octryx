@@ -21,9 +21,8 @@ from app.services.worker_pool.serialization import (
     serialize_worker_rate_limit,
 )
 from app.services.worker_pool.state import (
-    _refresh_rate_limit_usage,
     get_or_create_worker_pool_config,
-    get_or_create_worker_rate_limit,
+    load_measured_worker_rate_limit,
     mark_worker_pool_config_changed,
     update_worker_domain_expertise,
 )
@@ -73,8 +72,7 @@ async def update_pool_config(
 
 async def get_project_rate_limit(db: AsyncSession, *, project_id: str, current_user) -> dict[str, Any]:
     await _require_admin(db, current_user)
-    row = await get_or_create_worker_rate_limit(db, project_id)
-    await _refresh_rate_limit_usage(db, row)
+    row = await load_measured_worker_rate_limit(db, project_id)
     await db.commit()
     return serialize_worker_rate_limit(row)
 
@@ -83,7 +81,7 @@ async def update_project_rate_limit(
     db: AsyncSession, *, project_id: str, current_user, payload: dict[str, Any]
 ) -> dict[str, Any]:
     await _require_admin(db, current_user)
-    row = await get_or_create_worker_rate_limit(db, project_id)
+    row = await load_measured_worker_rate_limit(db, project_id)
     for field in ("max_requests_per_minute", "max_tokens_per_hour"):
         if field in payload and payload[field] is not None:
             setattr(row, field, int(payload[field]))
@@ -93,7 +91,6 @@ async def update_project_rate_limit(
     for field in ("max_cost_per_hour", "max_cost_per_day"):
         if field in payload and payload[field] is not None:
             setattr(row, field, Decimal(str(payload[field])))
-    await _refresh_rate_limit_usage(db, row)
     await db.commit()
     await db.refresh(row)
     return serialize_worker_rate_limit(row)

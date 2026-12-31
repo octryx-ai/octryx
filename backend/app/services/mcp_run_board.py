@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Session, User, WorkItem
+from .mcp_board_tool_names import ACK_TOOL, POST_TOOL, READ_TOOL
 from .mcp_work_access import WorkGrantScope
 
 RUN_BOARD_READ_SCOPE = "workflow:read"
@@ -21,8 +22,6 @@ NOT_RUN_ITEM_DETAIL = "Without work:manage the board names only this workflow ru
 
 
 def run_board_tool(tool_name: str, scopes: tuple[str, ...] | frozenset[str] | list[str]) -> bool:
-    from .mcp_agent_board_tools import ACK_TOOL, POST_TOOL, READ_TOOL
-
     if tool_name == READ_TOOL:
         return RUN_BOARD_READ_SCOPE in scopes
     return tool_name in (POST_TOOL, ACK_TOOL) and RUN_BOARD_WRITE_SCOPE in scopes
@@ -31,8 +30,9 @@ def run_board_tool(tool_name: str, scopes: tuple[str, ...] | frozenset[str] | li
 async def _run_of_header(db: AsyncSession, user: User, headers: Mapping[str, str]) -> Any:
     import uuid
 
-    from .agent_gateway.contract import EXTERNAL_AGENT_TYPE, HEADER_SESSION, SESSION_KEY_METADATA
-    from .workflow_runs.records import active_run_for_session
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
+    from .gateway_contract.agent import EXTERNAL_AGENT_TYPE, HEADER_SESSION, SESSION_KEY_METADATA
 
     try:
         key = str(uuid.UUID(str(headers.get(HEADER_SESSION) or "").strip()))
@@ -79,8 +79,6 @@ async def _run_item_id(db: AsyncSession, run: Any, value: Any) -> str:
 
 
 def run_board_handlers(handlers: Mapping[str, Any], run_of: Any) -> dict[str, Any]:
-    from .mcp_agent_board_tools import POST_TOOL, READ_TOOL
-
     def narrowed(name: str, handler: Any) -> Any:
         async def call(db: AsyncSession, *, user: Any, scope: Any, arguments: dict[str, Any]) -> dict[str, Any]:
             run = run_of()

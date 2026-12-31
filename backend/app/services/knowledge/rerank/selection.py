@@ -10,6 +10,7 @@ from ..embedding.port import EmbeddingError, EmbeddingState
 from .bedrock import BedrockReranker
 from .catalog import RerankerSpec, reranker_spec
 from .client import build_reranker_client
+from .local import LocalReranker, artifact_directory
 
 RERANKER_ENV = "OCTRYX_KNOWLEDGE_RERANKER"
 
@@ -17,7 +18,7 @@ RERANKER_ENV = "OCTRYX_KNOWLEDGE_RERANKER"
 @dataclass(frozen=True, slots=True)
 class RerankerRuntime:
     spec: RerankerSpec
-    reranker: BedrockReranker
+    reranker: BedrockReranker | LocalReranker
 
 
 def reranker_from_environment(environ: Mapping[str, str] | None = None) -> RerankerRuntime:
@@ -29,6 +30,8 @@ def reranker_from_environment(environ: Mapping[str, str] | None = None) -> Reran
         spec = reranker_spec(key)
     except KeyError:
         raise EmbeddingError(EmbeddingState.NEEDS_CONFIGURATION, "reranker_unknown") from None
+    if spec.provider == "local":
+        return RerankerRuntime(spec=spec, reranker=LocalReranker(spec, artifact_directory(source)))
     # Its own fail-fast client (client.py), not the embedding client with its long timeouts and retries.
     client = build_reranker_client(reranker_region(source))
     return RerankerRuntime(spec=spec, reranker=BedrockReranker(spec, client=client))

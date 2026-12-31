@@ -15,24 +15,25 @@ from ...models import Session as AgentSession
 from ...time_utils import utc_now
 from ..agent_definition_execution_outcomes import resolution_metadata
 from ..double_text_guard_service import DoubleTextGuardError, check_double_text_guard
-from ..workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from ..session_contracts.paused_turns import begin_chat_turn
+from ..session_contracts.run_state import RUN_STATUS_IN_PROGRESS
+from ..session_contracts.titles import TITLE_SOURCE_KEY, apply_prompt_title, title_from_prompt
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
+from ..session_workspace.workspace import ensure_session_workspace_root
+from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from .agent_selection_sources import (
     AGENT_SELECTION_SOURCE_METADATA_KEY,
     BOUND_AGENT_METADATA_KEY,
     bound_agent_after_turn,
     session_bound_agent_id,
 )
-from .run_state import RUN_STATUS_IN_PROGRESS, set_session_run_state
-from .session_title import TITLE_SOURCE_KEY, apply_prompt_title, title_from_prompt
+from .run_state import set_session_run_state
 from .turn_agent_selection import AgentChoice
-from .turn_approval_state import begin_chat_turn
 from .turn_preparation import clear_stale_workflow_metadata
-from .turn_refusals import TurnRefusalState, TurnRefusedError
 from .turn_routing_resolution import TurnRouting
 from .turn_runtime_selection import RUNTIME_SELECTION_SOURCE_METADATA_KEY, RuntimeChoice
 from .turn_selection import record_turn_selection
 from .turn_tasks import effective_session_status
-from .workspace import ensure_session_workspace_root
 
 
 @dataclass(frozen=True, slots=True)

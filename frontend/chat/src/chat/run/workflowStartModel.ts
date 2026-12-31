@@ -1,10 +1,11 @@
+import { issueField, issuePack, issueName } from "../../providers/workSources";
 // Starting a phased workflow from the chat (contract of `phased_start.py`).
 // A phased workflow selected in the chat holds the turn with one start card: the Work item it works on, where the
 // run executes and its steps. "Other workflow…" swaps the pending proposal's workflow for one from the composer's
 // catalog. Pure: no React, so the unit harness can load it.
 
 import type { WorkflowProposalView } from "../../chatDecisionTypes";
-import { workItemHref } from "../agents/agentBoardModel";
+import { workItemHref } from "../../features/agents/agentBoardModel";
 import { record, text, textOrNull } from "./workflowStartValues";
 
 export type RunOnChoice = { key: string; label: string; help: string | null; offline: boolean };
@@ -22,15 +23,15 @@ export type WorkflowStartItem = {
   id: string | null;
 };
 
-// What a start already made. `started` fills step by step (the Jira issue, the Work item, the run), so a refused
+// What a start already made. `started` fills step by step (the source issue, the Work item, the run), so a refused
 // start can show what exists before it says why the run did not start.
 export type WorkflowStartProgress = {
   // The Work item a refused start already made (a "Start again" can set its budget first).
   itemId: string | null;
   itemKey: string | null;
   itemHref: string | null;
-  jiraKey: string | null;
-  jiraProblem: string | null;
+  issueKey: string | null;
+  issueProblem: string | null;
 };
 
 export type WorkflowStartOutcome =
@@ -58,9 +59,9 @@ export type WorkflowStartView = {
   workflowTitle: string;
   summary: string;
   item: WorkflowStartItem;
-  jiraProject: string | null;
-  // The Jira issue the start also creates ("+ Jira MM: Epic 'Hello Kitchen'"); null when none.
-  jiraLabel: string | null;
+  issueProject: string | null;
+  // The issue the start also creates; null when none.
+  issueLabel: string | null;
   notes: string[];
   runOn: { options: RunOnChoice[]; selected: string };
   steps: string[];
@@ -142,18 +143,18 @@ function readRepository(raw: unknown): WorkflowStartRepository | null {
 }
 
 function readProgress(started: Record<string, unknown>, projectId: string | null): WorkflowStartProgress {
-  // The Jira issue is optional: the run starts with the platform item when it could not be created.
-  const jira = record(started.jira);
+  // The source issue is optional: the run starts with the platform item when it could not be created.
+  const issue = record(started.ticket ?? issueField(started));
   const itemId = text(started.work_item_id);
   const itemKey = textOrNull(started.work_item_key);
-  const jiraKey = textOrNull(jira?.key);
+  const issueKey = textOrNull(issue?.key);
   return {
     itemId: itemId || null,
     itemKey,
     itemHref: itemId && projectId ? `/chat${workItemHref(projectId, itemId)}` : null,
-    // A platform item created from the Jira issue carries the issue's key: show it once, not twice.
-    jiraKey: jiraKey && jiraKey !== itemKey ? jiraKey : null,
-    jiraProblem: jira && !text(jira.key) ? text(jira.error) || "no reason given" : null,
+    // A platform item created from the source issue carries the issue's key: show it once, not twice.
+    issueKey: issueKey && issueKey !== itemKey ? issueKey : null,
+    issueProblem: issue && !text(issue.key) ? text(issue.error) || "no reason given" : null,
   };
 }
 
@@ -208,8 +209,8 @@ export function workflowStartView(proposal: WorkflowProposalView | null | undefi
     workflowTitle,
     summary: text(start.summary) || `Start ${workflowTitle}`,
     item,
-    jiraProject: textOrNull(start.jira_project),
-    jiraLabel: textOrNull(record(start.jira)?.label),
+    issueProject: textOrNull(start.ticket_project ?? issueField(start, issuePack?.issue?.project)),
+    issueLabel: textOrNull(record(start.ticket ?? issueField(start))?.label),
     notes: (Array.isArray(start.notes) ? start.notes : []).map(text).filter(Boolean),
     runOn: readRunOn(start.run_on),
     steps: (Array.isArray(start.steps) ? start.steps : []).map((step) => text(record(step)?.title)).filter(Boolean),
@@ -223,9 +224,9 @@ export function runOnHelp(view: WorkflowStartView["runOn"], key: string): string
   return view.options.find((option) => option.key === key)?.help ?? null;
 }
 
-/** The quiet note after a start whose Jira issue was refused. */
-export function jiraProblemText(reason: string): string {
-  return `Jira issue could not be created: ${reason} – the run started with a platform item.`;
+/** The quiet note after a start whose source issue was refused. */
+export function issueProblemText(reason: string): string {
+  return `${issueName} issue could not be created: ${reason} – the run started with a platform item.`;
 }
 
 /** The link text after the start: "Open the run" plus the Work item key when there is one. */

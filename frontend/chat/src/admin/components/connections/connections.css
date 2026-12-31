@@ -1,6 +1,7 @@
 /* Admin › Connections: full-width table, the connection in the side panel. Design-system tokens only. */
 .connections {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ds-gap, 0.75rem);
   width: 100%;
 }

@@ -1,34 +1,18 @@
 /* Light theme surfaces for the sidebar, workspace, composer, message bubbles and approvals. */
 [data-theme="light"] .sidebar {
-  background: rgba(248, 244, 236, 0.98);
+  background: var(--cs-rail);
 }
 
 [data-theme="light"] .workspace {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(252, 249, 243, 0.98) 0%,
-      rgba(247, 242, 234, 0.99) 100%
-    ),
-    rgba(251, 248, 241, 0.98);
-}
-
-[data-theme="light"] .workspace-sidepanel {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(250, 246, 239, 0.98) 0%,
-      rgba(246, 241, 233, 0.98) 100%
-    ),
-    rgba(249, 245, 237, 0.98);
+  background: var(--cs-page);
 }
 
 [data-theme="light"] .composer-shell {
   background: linear-gradient(
     180deg,
-    rgba(245, 241, 232, 0) 0%,
-    rgba(245, 241, 232, 0.86) 18%,
-    rgba(245, 241, 232, 0.98) 100%
+    color-mix(in srgb, var(--cs-page) 0%, transparent) 0%,
+    color-mix(in srgb, var(--cs-page) 86%, transparent) 18%,
+    var(--cs-page) 100%
   );
 }
 
@@ -37,11 +21,9 @@
 }
 
 [data-theme="light"] .composer__card {
-  border-color: var(--border-strong);
-  background: #fffdf8;
-  box-shadow:
-    0 8px 24px rgba(35, 39, 38, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  border-color: var(--cs-border-strong);
+  background: var(--cs-surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--cs-ink) 8%, transparent);
 }
 
 [data-theme="light"] .composer textarea {
@@ -49,8 +31,8 @@
 }
 
 [data-theme="light"] .message-bubble--user {
-  background: var(--panel-strong);
-  border-color: var(--border);
+  background: var(--cs-surface-raised);
+  border-color: var(--cs-border);
 }
 
 [data-theme="light"] .message-markdown blockquote {
@@ -69,71 +51,47 @@
 [data-theme="light"] .stats-panel,
 [data-theme="light"] .workspace-sidepanel,
 [data-theme="light"] .thread-card__menu {
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--cs-surface);
 }
 
 [data-theme="light"] .approval-card--pending {
-  border-color: rgba(214, 169, 73, 0.28);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 245, 214, 0.96),
-      rgba(254, 248, 228, 0.92)
-    ),
-    rgba(255, 255, 255, 0.94);
+  border-color: color-mix(in srgb, var(--status-attention) 30%, transparent);
+  background: color-mix(in srgb, var(--status-attention) 6%, var(--cs-surface));
 }
 
 [data-theme="light"] .approval-inline {
-  border-color: rgba(214, 169, 73, 0.3);
-  border-left-color: rgba(201, 143, 28, 0.92);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 246, 220, 0.96),
-      rgba(255, 249, 232, 0.92)
-    ),
-    rgba(255, 255, 255, 0.94);
+  border-color: color-mix(in srgb, var(--status-attention) 30%, transparent);
+  border-left-color: var(--status-attention);
+  background: color-mix(in srgb, var(--status-attention) 6%, var(--cs-surface));
 }
 
 [data-theme="light"] .approval-inline--approved {
   border-color: color-mix(in srgb, var(--status-active) 22%, transparent);
-  border-left-color: color-mix(in srgb, var(--status-active) 92%, transparent);
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--status-active) 8%, #ffffff),
-      color-mix(in srgb, var(--status-active) 4%, #ffffff)
-    ),
-    rgba(255, 255, 255, 0.94);
+  border-left-color: var(--status-active);
+  background: color-mix(in srgb, var(--status-active) 6%, var(--cs-surface));
 }
 
 [data-theme="light"] .approval-inline--rejected {
-  border-color: rgba(213, 93, 93, 0.2);
-  border-left-color: rgba(210, 70, 70, 0.92);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 239, 239, 0.96),
-      rgba(255, 245, 245, 0.92)
-    ),
-    rgba(255, 255, 255, 0.94);
+  border-color: color-mix(in srgb, var(--status-error) 22%, transparent);
+  border-left-color: var(--status-error);
+  background: color-mix(in srgb, var(--status-error) 6%, var(--cs-surface));
 }
 
 [data-theme="light"] .approval-inline__icon {
-  background: rgba(201, 143, 28, 0.12);
-  color: #8a6312;
+  background: var(--status-attention-soft);
+  color: var(--status-attention-ink);
 }
 
 [data-theme="light"] .approval-card__preview-shell,
 [data-theme="light"] .approval-preview {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(36, 39, 35, 0.08);
+  background: var(--cs-surface);
+  border-color: var(--cs-border);
 }
 
 [data-theme="light"] .approval-preview__code,
 [data-theme="light"] .approval-card__reason {
-  background: rgba(244, 239, 229, 0.84);
-  border-color: rgba(36, 39, 35, 0.08);
+  background: var(--cs-surface-raised);
+  border-color: var(--cs-border);
   color: var(--text);
 }
 

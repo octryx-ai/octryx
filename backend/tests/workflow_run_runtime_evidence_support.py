@@ -11,9 +11,9 @@ import pytest
 from app.models import Session, ToolCall, User, WorkflowRun
 from app.models.runtime.secure_work import WorkItem
 from app.services.agent_gateway.identity import GatewayIdentity
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
 from app.services.agent_gateway.tool_execution import record_tool_execution
 from app.services.devices.contract import DEVICE_JOB_SCOPES
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
 from app.services.mcp_governed_knowledge import McpCaller
 from app.services.model_gateway.inbound.transcript_tools import upsert_gateway_tool_calls
 from app.services.model_gateway.inbound.turn_delta import newest_turn

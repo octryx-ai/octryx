@@ -1,9 +1,10 @@
 # Content security
 
-The Workspace's content handling (what to do per kind of finding) and its enforcement: a platform model call
-(`enforcement_call.enforce_call`) and a coding agent's gateway request (`enforcement_inbound.enforce_inbound`). The
-two share one detector pass, one masker (`transport.py`, the walkers in `format_chat_messages.py` and
-`format_request_body.py`) and one obligation resolution; where they differ on purpose is named in `enforcement.py`.
+The enforcement of the Workspace's content handling (the plan per kind of finding: `content_handling/plan.py`): a
+platform model call (`enforcement_call.enforce_call`) and a coding agent's gateway request
+(`enforcement_inbound.enforce_inbound`). The two share one detector pass, one masker
+(`content_detection/transport.py`, the walkers in `format_chat_messages.py` and `format_request_body.py`) and one
+obligation resolution; where they differ on purpose is named in `enforcement.py`.
 
 ## Invariants
 

@@ -6,14 +6,10 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
+from ....metrics.token_split import Split, Turn, short_tool
 from .catalog import status_tools
-from .split import Split, Turn
 
 LABEL_CHARS = 80
-
-
-def short_tool(tool: str) -> str:
-    return tool.rsplit("__", 1)[-1] if tool.startswith("mcp__") else tool
 
 
 def _label(tool: str, preview: str) -> str:

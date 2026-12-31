@@ -36,6 +36,13 @@
 }
 .corp-header__title { font-size: var(--ds-text-xs); color: var(--muted); font-weight: var(--ds-weight-strong); text-transform: uppercase; letter-spacing: 0.11em; }
 .corp-header__actions { display: flex; gap: 0.25rem; }
+/* On a phone the count has its own line; below it the actions share the row, or stack when a label needs the width. */
+@media (max-width: 42rem) {
+  .corp-header { flex-wrap: wrap; }
+  .corp-header__title { flex: 1 0 100%; }
+  .corp-header__actions { flex: 1 1 100%; flex-wrap: wrap; gap: var(--ds-space-2); min-width: 0; }
+  .corp-header__actions .admin-panel__action-btn { flex: 1 1 auto; justify-content: center; min-height: var(--ds-control-touch); white-space: nowrap; }
+}
 .corp-new-profile {
   margin-bottom: 1rem;
   padding: 0.75rem;

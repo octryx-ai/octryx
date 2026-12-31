@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.models import AuditLog
+from app.services.approval_resolution.self_approval import self_approve_review
 from app.services.governance import four_eyes
 from app.services.governance.four_eyes import (
     DEV_SELF_APPROVAL_AUDIT_ACTION,
@@ -94,12 +95,12 @@ async def test_a_self_approved_prompt_publish_succeeds_only_under_the_dev_flag(d
 
     monkeypatch.setattr(four_eyes, "get_settings", lambda: _settings(flag=False))
     with pytest.raises(prompt_lifecycle.PromptCatalogRefusal) as refused:
-        await prompt_lifecycle.publish(db, version_id=version.id, user=auth_user, approval_id=None, self_approve=True)
+        await prompt_lifecycle.publish(db, version_id=version.id, user=auth_user, approval_id=None, self_approve=self_approve_review)
     assert refused.value.code == "self_approval_not_allowed"
 
     monkeypatch.setattr(four_eyes, "get_settings", lambda: _settings(flag=True))
     published, gate = await prompt_lifecycle.publish(
-        db, version_id=version.id, user=auth_user, approval_id=None, self_approve=True
+        db, version_id=version.id, user=auth_user, approval_id=None, self_approve=self_approve_review
     )
 
     assert published.state == "published"

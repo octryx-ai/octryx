@@ -5,7 +5,7 @@ import { loadLiveMessages, loadLiveProgress } from "./mobileApi";
 import { liveStatusText, mergeProgress, readLiveProgress, type ProgressEvent } from "./mobileLiveProgress";
 import { readLiveMessages, type LiveMessage, type LiveSession } from "./mobileLiveSessions";
 import { useRefreshEvent } from "./pullToRefresh";
-import type { Picture } from "./liveSessionText";
+import { liveDraftKey, useMacSessionDraft } from "./macSessionDraft";
 import { selecting } from "./mobileChatBrowser";
 import { loadOpen, saveOpen } from "./liveTimeline";
 
@@ -14,14 +14,10 @@ const POLL_MS = 3000;
 export function useLiveSession(session: LiveSession) {
   const [messages, setMessages] = useState<LiveMessage[]>([]);
   const [running, setRunning] = useState(session.fresh);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [pictures, setPictures] = useState<Picture[]>([]);
+  const composer = useMacSessionDraft(liveDraftKey(session.deviceId, session.peer));
   // What the session is doing: its steps, caught up from the last seq seen.
   const [progress, setProgress] = useState<ProgressEvent[]>([]);
   const [status, setStatus] = useState("");
-  const [forking, setForking] = useState(false);
   const [allSteps, setAllSteps] = useState(false);
   const [openKeys, setOpenKeys] = useState<Set<string>>(() => loadOpen(session.peer));
   const toggle = (key: string) =>
@@ -70,7 +66,6 @@ export function useLiveSession(session: LiveSession) {
     return () => window.clearInterval(timer);
   }, [refresh]);
   return {
-    messages, running, draft, setDraft, busy, setBusy, error, setError, pictures, setPictures, progress, status,
-    forking, setForking, allSteps, setAllSteps, openKeys, toggle, picker, end, seen, refresh,
+    ...composer, messages, running, progress, status, allSteps, setAllSteps, openKeys, toggle, picker, end, seen, refresh,
   };
 }

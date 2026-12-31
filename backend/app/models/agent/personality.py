@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import Column, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import relationship
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 

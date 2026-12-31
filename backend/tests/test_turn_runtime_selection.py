@@ -5,19 +5,19 @@ from types import SimpleNamespace
 import pytest
 
 import app.services.session.turn_runtime_selection as selection_module
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.model_selection.gates import CatalogModel, WorkspaceScope
 from app.services.model_selection.snapshot import SelectionSnapshot
-from app.services.session.turn_refusals import TurnRefusalState, TurnRefusedError
 from app.services.session.turn_runtime_selection import (
     RuntimeChoice,
     RuntimeSelectionSource,
     resolve_turn_runtime,
 )
+from app.services.session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 from app.services.workflow_routing.platform_selection import (
     SECURE_WORK_CODING_EXECUTION,
     platform_workflow_selection_resolution,
 )
-from app.services.workflow_runs.seeding import phased_seeds
 
 SONNET = "anthropic.claude-sonnet-4-5-20250929-v1:0"
 NOVA = "amazon.nova-2-lite-v1:0"

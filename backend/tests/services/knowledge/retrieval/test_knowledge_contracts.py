@@ -7,7 +7,6 @@ import uuid
 
 import pytest
 
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.objects.source_object import SourceObjectRef
 from app.services.knowledge.retrieval.contracts import (
     MAX_LIMIT_PER_MODE,
@@ -18,12 +17,13 @@ from app.services.knowledge.retrieval.contracts import (
     RetrievalMode,
     RetrievalRequest,
 )
-from app.services.knowledge.retrieval.errors import (
-    InvalidRetrievalRequestError,
+from app.services.knowledge.retrieval.errors import InvalidRetrievalRequestError
+from app.services.knowledge_contracts.errors import (
     InvalidWorkspaceError,
     RetrievalFailureState,
     WorkspaceRequiredError,
 )
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.services.knowledge.retrieval.knowledge_contracts_support import WS, _request, _SneakyStr, _SubWorkspace
 
 OTHER_WS = "9c0d5d6f-7a8b-4e7b-8c21-3f2b8c1e9a4d"

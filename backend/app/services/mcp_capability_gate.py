@@ -5,16 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ..tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
+
 from .mcp_access_policy import blocked_mcp_server_result, mcp_access_for_context
 from .mcp_capability_decisions import (
     McpCapabilityDecision,
     blocked_mcp_capability_result,
-    decide_mcp_capability,
+    mcp_capability_decision,
     unverifiable_mcp_capability_decision,
 )
-from .mcp_governance.capability_policy import load_mcp_capability_index, mcp_capability_subject_key
-from .mcp_workspace_context import WorkspaceContextResolution, resolve_workspace_context
+from .mcp_governance.capability_policy import mcp_capability_subject_key
+from .mcp_workspace_context import resolve_workspace_context
 from .tool_approval.gate import enforce_tool_approval
 from .tool_approval.rules import ToolApprovalSubject
 
@@ -57,7 +58,7 @@ def resolve_mcp_capability_ref(tool_name: str, params: dict[str, Any] | None) ->
     return None
 
 
-def _approval_subject(ref: McpCapabilityRef, decision: McpCapabilityDecision) -> ToolApprovalSubject:
+def mcp_capability_approval_subject(ref: McpCapabilityRef, decision: McpCapabilityDecision) -> ToolApprovalSubject:
     return ToolApprovalSubject(
         subject_key=mcp_capability_subject_key(ref.server_name, ref.tool_name),
         risk=decision.risk,
@@ -71,15 +72,15 @@ def _approval_subject(ref: McpCapabilityRef, decision: McpCapabilityDecision) ->
     )
 
 
-def _unverifiable_context_decision(
-    context: ToolContext,
-    resolution: WorkspaceContextResolution,
-    *,
-    server_name: str,
-    tool_name: str,
-) -> McpCapabilityDecision:
+def governed_capability_workspace(
+    context: ToolContext, *, server_name: str, tool_name: str
+) -> str | McpCapabilityDecision:
+    # The one server-owned Workspace whose bindings decide, or the named denial dispatch and discovery both return.
     if context.db is None:
         return unverifiable_mcp_capability_decision(server_name, tool_name, matched_rule="missing_database_context")
+    resolution = resolve_workspace_context(context)
+    if resolution.resolved:
+        return resolution.workspace_id
     return unverifiable_mcp_capability_decision(
         server_name,
         tool_name,
@@ -94,11 +95,12 @@ async def _capability_decision_for_context(
     server_name: str,
     tool_name: str,
 ) -> McpCapabilityDecision:
-    resolution = resolve_workspace_context(context)
-    if context.db is None or not resolution.resolved:
-        return _unverifiable_context_decision(context, resolution, server_name=server_name, tool_name=tool_name)
-    index = await load_mcp_capability_index(context.db, workspace_id=resolution.workspace_id)
-    return decide_mcp_capability(index, server_name=server_name, tool_name=tool_name)
+    workspace = governed_capability_workspace(context, server_name=server_name, tool_name=tool_name)
+    if isinstance(workspace, McpCapabilityDecision):
+        return workspace
+    return await mcp_capability_decision(
+        context.db, workspace_id=workspace, server_name=server_name, tool_name=tool_name
+    )
 
 
 async def evaluate_mcp_capability_ref(
@@ -144,7 +146,8 @@ async def evaluate_mcp_capability_ref(
             blocked_policy=CAPABILITY_REFUSAL_POLICY,
             blocked_reason="capability_exceeded",
         )
-    return McpCapabilityGateOutcome(ref=ref, decision=decision, approval_subject=_approval_subject(ref, decision))
+    subject = mcp_capability_approval_subject(ref, decision)
+    return McpCapabilityGateOutcome(ref=ref, decision=decision, approval_subject=subject)
 
 
 async def evaluate_mcp_capability_dispatch(
@@ -177,7 +180,7 @@ async def enforce_remote_mcp_capability(
     if outcome.blocked_result is not None:
         # Imported lazily: the tool result layer imports the tool definitions,
         # which must not be pulled in while the registry is being built.
-        from ..tools.results import annotate_tool_result_payload
+        from app.tool_contracts.results import annotate_tool_result_payload
 
         return annotate_tool_result_payload(
             dispatch_tool_name,
@@ -213,6 +216,9 @@ __all__ = [
     "enforce_remote_mcp_capability",
     "evaluate_mcp_capability_dispatch",
     "evaluate_mcp_capability_ref",
+    "governed_capability_workspace",
+    "mcp_capability_approval_subject",
+    "mcp_capability_decision",
     "mcp_capability_dispatch_block",
     "resolve_mcp_capability_ref",
 ]

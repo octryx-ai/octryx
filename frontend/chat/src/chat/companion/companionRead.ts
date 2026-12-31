@@ -1,9 +1,9 @@
 // Octryx companion: reading the attention payload (GET /api/v1/attention).
-import { runName } from "./companionLabels";
+import { runName } from "../../features/companion/companionLabels";
 import { NEEDS_YOU, needsYou } from "./companionGroups";
 import type {
   Attention, AttentionAction, AttentionInput, AttentionItem, AttentionKind, AttentionRequest, RunState, RunningAgent, RuntimeTarget,
-} from "./companionTypes";
+} from "../../features/companion/companionTypes";
 import { optStr, pick, record, str } from "./companionValues";
 
 // "handover": a session (or run) handed over to the person (accept/decline); "pool": one the person can take over.
@@ -103,6 +103,7 @@ export function readAttention(payload: unknown): Attention | null {
   const running = (Array.isArray(value.running) ? value.running : []).map(readRunningAgent).filter((run): run is RunningAgent => run !== null);
   const quiet = record(value.quiet);
   return {
+    ...(value.signals_pending === true ? { signalsPending: true } : {}),
     items, running, count: typeof value.count === "number" ? value.count : needsYou(items).length,
     cursor: optStr(value.cursor), quiet: { active: quiet?.active === true, until: optStr(quiet?.until) },
   };

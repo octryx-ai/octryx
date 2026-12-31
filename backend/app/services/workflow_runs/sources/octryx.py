@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Project, User, WorkflowRun
 from ....models.runtime.secure_work import WorkItem, WorkPullRequest
+from ....models.runtime.trigger_work_items import desk_projects, item_source
 from ....time_utils import utc_now
 from ...data_access.viewer import as_viewer
 from .contract import SourceContractError, SourceRequest, minutes_ago
@@ -28,7 +29,7 @@ def _iso(moment: datetime | None) -> str | None:
 
 
 def _kinds(query: dict[str, Any]) -> list[str]:
-    from .jira import query_kinds
+    from .connector_read import query_kinds
 
     asked = query_kinds(query) or list(KINDS)
     if unknown := sorted(set(asked) - set(KINDS)):
@@ -44,7 +45,7 @@ def _run_state(run: WorkflowRun) -> str:
 
 
 async def _runs(db: AsyncSession, request: SourceRequest, since: datetime, viewer: User) -> list[dict[str, Any]]:
-    from ...project.private_workspace import outside_foreign_private
+    from ...workspace_access.private_workspace import outside_foreign_private
 
     own = request.run
     rows = (await db.execute(_titled(select(WorkflowRun).where(
@@ -72,33 +73,16 @@ def _titled(statement: Any, column: Any, request: SourceRequest) -> Any:
     return statement.where(column.icontains(str(text), autoescape=True)) if text not in (None, "") else statement
 
 
-def _desk_projects(project: Project | None) -> set[str]:
-    # The Jira projects this Workspace connected as its service desk (the jsm source).
-    from .binding import bindings
-
-    desk = bindings(project).get("jsm") or {}
-    return {str(desk["project_key"])} if desk.get("project_key") else set()
-
-
-def _customer_written(item: WorkItem, desk_projects: set[str]) -> bool:
-    # Imported from anything but the platform or the team's own Jira: a service desk, ServiceNow or another system.
-    if item.source_type == "platform":
-        return False
-    if item.source_type == "jira":
-        return str(item.source_project_key or "").upper() in desk_projects
-    return True
-
-
 def _work_item(item: WorkItem, kind: str, status: str, raw: dict[str, Any], desk: set[str]) -> dict[str, Any]:
     return {"id": item.source_key or item.id, "title": item.title or item.source_key or item.id, "kind": kind,
             "status": status, "assignee": item.assignee, "created_at": _iso(item.created_at),
             "updated_at": _iso(item.updated_at), "link": item.source_url or f"/chat?area=work&work_item_id={item.id}",
-            "external": _customer_written(item, desk), "raw": raw}
+            "external": item_source(item, desk)[1], "raw": raw}
 
 
 async def _work_items(db: AsyncSession, request: SourceRequest, since: datetime, _viewer: User
                       ) -> list[dict[str, Any]]:
-    desk = _desk_projects(await db.get(Project, request.workspace_id))
+    desk = desk_projects(await db.get(Project, request.workspace_id))
     rows = (await db.execute(_titled(select(WorkItem).where(
         WorkItem.project_id == request.workspace_id, WorkItem.updated_at >= since,
     ), WorkItem.title, request).order_by(WorkItem.updated_at.desc()).limit(MAX_SCAN))).scalars().all()
@@ -110,16 +94,17 @@ async def _work_items(db: AsyncSession, request: SourceRequest, since: datetime,
 async def _epics(db: AsyncSession, request: SourceRequest, _since: datetime, _viewer: User) -> list[dict[str, Any]]:
     from ...secure_work.epic_progress.service import epic_progress
     from ...secure_work.external_activity_values import TERMINAL_WORK_STATES
+    from ..views import run_nodes
 
     # Progress is a state, not an event: every open Epic shows, however long since it last changed.
-    desk = _desk_projects(await db.get(Project, request.workspace_id))
+    desk = desk_projects(await db.get(Project, request.workspace_id))
     rows = (await db.execute(_titled(select(WorkItem).where(
         WorkItem.project_id == request.workspace_id, WorkItem.issue_type.ilike("epic"),
         WorkItem.work_state.notin_(sorted(TERMINAL_WORK_STATES)),
     ), WorkItem.title, request).order_by(WorkItem.updated_at.desc()).limit(MAX_EPICS))).scalars().all()
     items = []
     for epic in rows:
-        summary = dict((await epic_progress(db, epic)).get("summary") or {})
+        summary = dict((await epic_progress(db, epic, run_nodes=run_nodes)).get("summary") or {})
         status = f"{summary.get('done', 0)} of {summary.get('total', 0)} stories done"
         items.append(_work_item(epic, "epic", status, summary, desk))
     return items
@@ -139,12 +124,13 @@ async def _checks(db: AsyncSession, request: SourceRequest, since: datetime, _vi
 
 async def _handovers(db: AsyncSession, request: SourceRequest, _since: datetime, viewer: User
                      ) -> list[dict[str, Any]]:
-    from ...session.handover_pool import pool_entries
+    from ....runtime_lifecycle import get_platform_runtime
 
     # Waiting work is a state too; an entry nobody took for an hour is stalled. Only entries offered to the viewer.
     stalled_before = utc_now() - timedelta(minutes=STALLED_MINUTES)
     items = []
-    for entry in await pool_entries(db, viewer, workspace_id=request.workspace_id):
+    handovers = get_platform_runtime().sessions.handovers
+    for entry in await handovers.pool_entries(db, viewer, workspace_id=request.workspace_id):
         created = datetime.fromisoformat(entry["created_at"]) if entry.get("created_at") else None
         stalled = created is not None and created <= stalled_before
         items.append({"id": entry["id"], "title": entry["title"], "kind": "handover",
@@ -190,8 +176,8 @@ def _shared(found: dict[str, list[dict[str, Any]]], limit: int) -> list[dict[str
 
 async def _viewer(db: AsyncSession, request: SourceRequest) -> User:
     # The run's requester (a scheduled run's is the flow's author) sees here what Work shows them, nothing more.
-    from ...project.private_workspace import refuse_foreign_private
     from ...secure_work.access import work_scope_project_ids
+    from ...workspace_access.private_workspace import refuse_foreign_private
 
     viewer_id = request.run.requested_by if request.run is not None else request.requester.id
     viewer = await db.get(User, viewer_id) if viewer_id else None

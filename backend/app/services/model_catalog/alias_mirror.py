@@ -6,7 +6,7 @@ import copy
 from typing import Any
 
 from ...models import LLMModel, LLMProvider
-from ..model_gateway.litellm.alias_catalog import GATEWAY_CONFIG_KEY
+from ..gateway_contract.alias_entry import GATEWAY_CONFIG_KEY
 from .contract import CAPABILITY_TOOLS, CAPABILITY_VISION, capabilities_of
 
 ALIASES_KEY = "aliases"

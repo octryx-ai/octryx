@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentPresence, Session, WorkItem, WorkItemHandoff
 from ...time_utils import utc_now
-from ..model_gateway.inbound.secret_scan import contains_secret
+from ..secret_scan import contains_secret
+from ..workflow_run_contracts.work_item_results import item_pull_requests
 from .claim_values import iso
 from .envelope import user_refs
 
@@ -45,7 +46,7 @@ def _refuse(code: str, field: str | None = None, status: int = 422) -> HTTPExcep
 
 
 def _carries_userinfo(text: str) -> bool:
-    from ..tool_config.url_userinfo import carries_userinfo as detector
+    from ..url_userinfo import carries_userinfo as detector
 
     return any(detector(word) for word in text.split())
 
@@ -126,7 +127,7 @@ async def write_handoff(
     last = (
         await db.execute(select(func.max(WorkItemHandoff.version)).where(WorkItemHandoff.work_item_id == item.id))
     ).scalar_one()
-    from ..workflow_runs.pr_links import item_plan, item_pull_requests
+    from ..workflow_runs.pr_links import item_plan
 
     document = {**sections, "linked_sessions": await _linked_sessions(db, item),
                 "pull_requests": await item_pull_requests(db, item.id), "plan": await item_plan(db, item.id)}

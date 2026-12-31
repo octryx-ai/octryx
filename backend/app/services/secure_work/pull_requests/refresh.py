@@ -11,9 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AuditLog, WorkflowRun, WorkItem, WorkPullRequest
 from ....time_utils import utc_now
-from .host_clients import HostRead, client_for, host_name
-from .host_state import HostStateError
-from .host_target import SUPPORTED_PROVIDERS, PullRequestHostError, host_error, resolve_target
+from ..repositories.hosts import pull_request_providers
+from .host_read import HostRead, PullRequestHostError, ReadPullRequestHost
 from .pull_requests import detect_mismatches, find_record, recorded_profile
 from .record_identity import in_item_workspace, stored_identity
 
@@ -25,16 +24,6 @@ SWEEP_BATCH = 25
 REFRESHABLE_OPEN_STATUSES = ("open", "opened", "active", "in_review", "review")
 SOURCE_PERIODIC, SOURCE_REQUESTED = "periodic", "requested"
 SYSTEM_ACTOR = "system:pull_request_refresh"
-
-
-async def _read(db: AsyncSession, row: WorkPullRequest) -> tuple[HostRead, str]:
-    target = await resolve_target(db, row)
-    try:
-        return await client_for(target).read(target), target.connection_id
-    except HostStateError as error:
-        raise PullRequestHostError(error.code, error.message) from None
-    except Exception as error:
-        raise host_error(error, host_name(target)) from None
 
 
 def _apply(row: WorkPullRequest, read: HostRead, connection_id: str) -> None:
@@ -61,12 +50,13 @@ def _apply(row: WorkPullRequest, read: HostRead, connection_id: str) -> None:
     row.refresh_error = error.message if error else None
 
 
-async def refresh_pull_request(db: AsyncSession, row: WorkPullRequest, *, source: str) -> dict[str, Any]:
+async def refresh_pull_request(db: AsyncSession, row: WorkPullRequest, *, source: str,
+                               read_host: ReadPullRequestHost) -> dict[str, Any]:
     previous = row.status
     row.refresh_attempted_at = utc_now()
     row.refresh_requested_at = None
     try:
-        read, connection_id = await _read(db, row)
+        read, connection_id = await read_host(db, row)
     # A failed read never touches the recorded state
     except PullRequestHostError as error:
         row.refresh_status, row.refresh_error_code, row.refresh_error = REFRESH_FAILED, error.code, error.message
@@ -94,14 +84,15 @@ def due_pull_requests_query(*, now=None, batch: int = SWEEP_BATCH):
                 & or_(WorkPullRequest.refresh_attempted_at.is_(None),
                       WorkPullRequest.refresh_attempted_at <= now - REFRESH_INTERVAL))
     return (select(WorkPullRequest.id)
-            .where(in_item_workspace(), WorkPullRequest.provider.in_(SUPPORTED_PROVIDERS),
+            .where(in_item_workspace(), WorkPullRequest.provider.in_(pull_request_providers()),
                    or_(WorkPullRequest.refresh_requested_at.is_not(None), due_open))
             .order_by(WorkPullRequest.refresh_requested_at.desc().nullslast(),
                       WorkPullRequest.refresh_attempted_at.asc().nullsfirst())
             .limit(max(1, batch)))
 
 
-async def sweep_pull_requests(db: AsyncSession, *, batch: int = SWEEP_BATCH) -> dict[str, int]:
+async def sweep_pull_requests(db: AsyncSession, *, read_host: ReadPullRequestHost,
+                              batch: int = SWEEP_BATCH) -> dict[str, int]:
     # Each row commits on its own so one slow host never holds another row's write.
     counts = {"refreshed": 0, "failed": 0}
     for row_id in list((await db.execute(due_pull_requests_query(batch=batch))).scalars().all()):
@@ -110,7 +101,7 @@ async def sweep_pull_requests(db: AsyncSession, *, batch: int = SWEEP_BATCH) -> 
             continue
         source = SOURCE_REQUESTED if row.refresh_requested_at is not None else SOURCE_PERIODIC
         try:
-            outcome = await refresh_pull_request(db, row, source=source)
+            outcome = await refresh_pull_request(db, row, source=source, read_host=read_host)
             await db.commit()
         except Exception:
             logger.warning("pull_request.refresh_failed id=%s", row_id, exc_info=True)

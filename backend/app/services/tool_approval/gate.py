@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.approval.tool_texts import gate_texts
+from app.services.outbound_message_validation import outbound_message_refusal
+from app.tool_contracts.context import ToolContext
+from app.tool_contracts.tool_texts import gate_texts, tool_approval_action
+from app.tool_contracts.write_risk import OUTBOUND_MESSAGE_DEFINITION_NAMES
 
-from ...tools.context import ToolContext
-from ...tools.definitions.write_risk import OUTBOUND_MESSAGE_DEFINITION_NAMES
-from ...tools.outbound_message_contract import outbound_message_refusal
 from ..approval import ensure_approval_request
 from ..change_preview import (
     build_change_request_fingerprint,
@@ -17,11 +17,11 @@ from ..change_preview import (
     record_enforced_approval_mark,
     upsert_change_preview,
 )
-from ..run_capability.chat_write_plan import is_chat_plan_write, plan_decision
+from ..run_capability.chat_write_plan import is_chat_plan_write
 from ..run_capability.chat_writes import chat_connector_write_permitted, chat_platform_write_needs_confirmation
 from ..standing_approvals.argument_class import standing_rule_scope
 from ..standing_approvals.tool_rules import check_standing_rule
-from .previews import _chat_write_preview, _outbound_message_details, _rest_write_preview
+from .previews import ToolPreview, _outbound_message_details, _rest_write_preview, chat_write_preview
 from .rules import (
     _PER_CALL_RULES,
     RULE_CHAT_CONNECTOR_WRITE,
@@ -38,6 +38,7 @@ from .write_kinds import (
     external_write,
     unattended_external_write,
 )
+from .write_plan_gate import plan_decision
 
 
 async def enforce_tool_approval(
@@ -46,20 +47,22 @@ async def enforce_tool_approval(
     context: ToolContext,
     *,
     subject: ToolApprovalSubject | None = None,
+    tool_preview: ToolPreview | None = None,
 ) -> dict[str, Any] | None:
-    # A granted approval is consumed for exactly this request.
+    # A granted approval is consumed for exactly this request. ``tool_preview`` shows a chat or REST write on its card;
+    # a call with an explicit subject has none.
     chat_write = subject is None and chat_connector_write_permitted(tool_name, context)
-    chat_platform_write = subject is None and chat_platform_write_needs_confirmation(tool_name, context)
+    chat_platform_write = subject is None and chat_platform_write_needs_confirmation(tool_name, context, params)
     from ..work_role_model.surfaces import trusted_writes
 
     if ((chat_write or chat_platform_write) and trusted_writes(context)
             and str(tool_name or "").strip() not in OUTBOUND_MESSAGE_DEFINITION_NAMES):
         # A trusted role (explicit, audited opt-in) writes without the per-call card; a tool with its
-        # own approval round trip (Jira in a chat) finds the mark, as after a confirmation. An outbound message stays
+        # own approval round trip (chat write) finds the mark, as after a confirmation. An outbound message stays
         # confirmed per call.
         record_enforced_approval_mark(context, tool_name, params)
         return None
-    requirement = tool_approval_requirement(tool_name, context.project_config, subject=subject,
+    requirement = tool_approval_requirement(tool_name, context.project_config, subject=subject, params=params,
                                             chat_connector_write=chat_write, chat_platform_write=chat_platform_write,
                                             unattended_external_write=unattended_external_write(
                                                 tool_name, context, subject),
@@ -72,7 +75,8 @@ async def enforce_tool_approval(
         refusal = outbound_message_refusal(tool_name, params)
         if refusal is not None:
             return {**refusal, "blocked_by": "tool_approval_gate"}
-    return await _decide_required_call(tool_name, params, context, subject=subject, requirement=requirement)
+    return await _decide_required_call(tool_name, params, context, subject=subject, requirement=requirement,
+                                       tool_preview=tool_preview)
 
 
 async def _decide_required_call(
@@ -82,6 +86,7 @@ async def _decide_required_call(
     *,
     subject: ToolApprovalSubject | None,
     requirement: ToolApprovalRequirement,
+    tool_preview: ToolPreview | None,
 ) -> dict[str, Any] | None:
     # Approval identity: the explicit subject when one was supplied, otherwise the
     # dispatched tool. Both the grant lookup and the stored preview use it, so a
@@ -108,7 +113,7 @@ async def _decide_required_call(
         payload=approval_payload,
         consumed=consumed,
     ):
-        # A tool with its own approval round trip (Jira in a chat) finds the mark: one call, one confirmation.
+        # A tool with its own approval round trip (chat write) finds the mark: one call, one confirmation.
         record_enforced_approval_mark(context, tool_name, params)
         record_approval_ref(context, tool_name, params, approval_id=consumed.get("approval_id"))
         return None
@@ -130,7 +135,8 @@ async def _decide_required_call(
         record_enforced_approval_mark(context, tool_name, params)
         return None
     return await _block_pending_approval(
-        tool_name, params, context, subject=subject, requirement=requirement, standing=standing
+        tool_name, params, context, subject=subject, requirement=requirement, standing=standing,
+        tool_preview=tool_preview,
     )
 
 
@@ -142,6 +148,7 @@ async def _block_pending_approval(
     subject: ToolApprovalSubject | None,
     requirement: ToolApprovalRequirement,
     standing: Any,
+    tool_preview: ToolPreview | None,
 ) -> dict[str, Any]:
     approval_key = requirement.subject_key or tool_name
     approval_payload = subject.payload if subject is not None and subject.payload is not None else params
@@ -150,12 +157,12 @@ async def _block_pending_approval(
         context.db,
         requested_by=context.user_id,
         session_id=context.session_id,
-        action=f"Approve tool execution for {approval_label}",
+        action=tool_approval_action(approval_label),
         reason=requirement.reason,
     )
     preview_payload = await _card_payload(
         tool_name, params, context, subject=subject, requirement=requirement, standing=standing,
-        approval_key=approval_key, approval_payload=approval_payload,
+        approval_key=approval_key, approval_payload=approval_payload, tool_preview=tool_preview,
     )
     preview = await upsert_change_preview(
         context.db,
@@ -187,8 +194,9 @@ async def _card_payload(
     standing: Any,
     approval_key: str,
     approval_payload: Any,
+    tool_preview: ToolPreview | None,
 ) -> dict[str, Any]:
-    # Readable title and reasons (``approval/presentation``); the codes stay as fields.
+    # Readable title and reasons (``tool_contracts/tool_texts``); the codes stay as fields.
     texts = gate_texts(tool_name, rule=requirement.matched_rule, risk=requirement.risk,
                        label=subject.display_name if subject is not None else "", on_device=_on_device(context))
     facts = list(subject.details if subject is not None else ())
@@ -207,12 +215,17 @@ async def _card_payload(
         "approvalSubject": approval_key,
         "standing_rule": None if requirement.matched_rule in _PER_CALL_RULES else standing.scope_payload,
     }
-    if requirement.matched_rule in {RULE_CHAT_CONNECTOR_WRITE, RULE_CHAT_PLATFORM_WRITE}:
+    chat_card = requirement.matched_rule in {RULE_CHAT_CONNECTOR_WRITE, RULE_CHAT_PLATFORM_WRITE}
+    if not chat_card and (subject is not None or not _is_rest_write(tool_name)):
+        return preview_payload
+    if tool_preview is None:
+        # Never a card that silently leaves out what the call would write.
+        raise ValueError(f"the approval card of {tool_name} needs the tool's own preview")
+    if chat_card:
         # The connector card reads every detail line as a written field: the reasons are its subtitle there.
-        preview_payload = await _chat_write_preview(tool_name, params, context, {**preview_payload, "details": facts})
-    elif subject is None and _is_rest_write(tool_name):
-        preview_payload = await _rest_write_preview(tool_name, params, context, preview_payload)
-    return preview_payload
+        return await chat_write_preview(tool_name, params, context, {**preview_payload, "details": facts},
+                                        tool_preview=tool_preview)
+    return await _rest_write_preview(tool_name, params, context, preview_payload, tool_preview)
 
 
 __all__ = [

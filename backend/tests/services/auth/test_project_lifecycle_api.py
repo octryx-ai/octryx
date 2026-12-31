@@ -12,7 +12,7 @@ async def _set_default(db, level):
     from sqlalchemy import select
 
     from app.models import User
-    from app.services.knowledge.projection.workspace_classification_default import set_instance_default
+    from app.services.data_classification.workspace_level import set_instance_default
 
     admin = (await db.execute(select(User.id).where(User.username == "admin"))).scalar_one()
     await set_instance_default(db, classification=level, actor_id=admin, apply_to_unclassified=False)

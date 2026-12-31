@@ -7,7 +7,7 @@ test("workspace areas open without runtime errors", async ({ page }) => {
   const runtimeErrors = collectRuntimeErrors(page);
   const rail = page.getByRole("navigation", { name: "Workspace areas" });
 
-  for (const area of ["Chat", "Knowledge", "Work", "Agents", "Operations", "Admin"]) {
+  for (const area of ["Chat", "Knowledge", "Work", "Agents", "Workflows", "Operations", "Admin"]) {
     await openWorkspaceArea(page, area);
     await expect(rail.getByRole("button", { name: area, exact: true })).toHaveAttribute("aria-current", "page");
     if (area === "Chat") await expect(page.getByRole("textbox", { name: /Message Octryx/i })).toBeVisible();

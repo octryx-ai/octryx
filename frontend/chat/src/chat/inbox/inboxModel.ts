@@ -1,5 +1,5 @@
-import { resolveAdminAreaForTab } from "../../admin/config/adminPanelAreas";
-import type { AdminTab } from "../../admin/types/adminPanelTypes.governance";
+import { resolveAdminAreaForTab } from "../../features/navigation/adminPanelAreas";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 
 export type InboxLink = { href?: string; tab?: AdminTab; label: string };
 export type InboxItem = {

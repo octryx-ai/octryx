@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....models import WorkflowRun
-from ...agent_gateway.tool_check import runs_shell
+from ...gateway_contract.shell_tools import runs_shell
 from ...redaction_policy import redact_secret_text
 from .store import bounded, data, remember
 

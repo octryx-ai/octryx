@@ -86,7 +86,7 @@ test("SegmentedTabs is a tablist with roving focus and arrow keys", async () => 
   const changes = [];
   let view;
   await act(async () => {
-    view = TestRenderer.create(createElement(SegmentedTabs, { tabs, value: "open", onChange: (key) => changes.push(key), label: "Pull request views", idPrefix: "pr" }),
+    view = TestRenderer.create(createElement(SegmentedTabs, { tabs, value: "open", onChange: (key) => changes.push(key), label: "Pull request views", panelId: "pr-panel-open", idPrefix: "pr" }),
       { createNodeMock: () => ({ focus() {} }) });
   });
   const list = view.root.find((node) => node.props.role === "tablist");
@@ -95,6 +95,7 @@ test("SegmentedTabs is a tablist with roving focus and arrow keys", async () => 
   assert.deepEqual(buttons.map((button) => button.props["aria-selected"]), [true, false, false]);
   assert.deepEqual(buttons.map((button) => button.props.tabIndex), [0, -1, -1]);
   assert.equal(buttons[0].props["aria-controls"], "pr-panel-open");
+  assert.equal(buttons[1].props["aria-controls"], undefined);
   assert.equal(text(buttons[0]), "Open4");
   await act(async () => list.props.onKeyDown({ key: "ArrowRight", preventDefault() {} }));
   await act(async () => buttons[1].props.onClick());
@@ -227,4 +228,25 @@ test("the stylesheet is imported once, and the tokens cover every tone in both t
   for (const tone of ["neutral", "attention", "problem", "success", "info"]) assert.match(tokens, new RegExp(`--ds-tone-${tone}-ink`));
   assert.match(tokens, /--ds-row-height: 36px/);
   assert.match(tokens, /\[data-theme="light"\]/);
+});
+
+test("a read-only table is a keyboard stop only while it scrolls", async () => {
+  let measure, disconnected = false, view;
+  const { DataTable } = load("layout/DataTable.ts", { ResizeObserver: class {
+    constructor(callback) { measure = callback; }
+    observe() {}
+    disconnect() { disconnected = true; }
+  } });
+  const box = { scrollWidth: 510, clientWidth: 350, clientHeight: 120, scrollHeight: 120 };
+  const props = { label: "Costs", columns: [{ key: "n", header: "Name", render: (r) => r.n }], rowKey: (r) => r.n, rows: [{ n: "One" }] };
+  await act(async () => {
+    view = TestRenderer.create(createElement(DataTable, props), { createNodeMock: () => box });
+  });
+  const wrap = () => view.root.findByProps({ className: "ds-table-wrap" }).props;
+  assert.equal(wrap().tabIndex, 0);
+  assert.equal(wrap()["aria-label"], "Costs");
+  await act(async () => { box.clientWidth = 540; measure(); });
+  assert.equal(wrap().tabIndex, undefined);
+  await act(async () => view.unmount());
+  assert.equal(disconnected, true);
 });

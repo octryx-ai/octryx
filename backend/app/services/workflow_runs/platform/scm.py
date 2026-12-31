@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
 from ....models.runtime.secure_work import WorkItem
+from ...repository_identity import RepoRef, parse_repository
 from .. import safe_git
 from . import branch_adoption
 from .dispatch import (
@@ -33,16 +34,15 @@ from .pr_details import (
 from .repo_ref import (
     REPOSITORY_EMPTY_KEY,
     TOOLS,
-    RepoRef,
-    _no_repository,
     _not_found,
     ai_trailers,
     branch_name,
-    parse_repository,
+    repository_refusal,
     reviewers_for,
     run_models,
     work_key,
 )
+from .scm_provider import scm_provider
 from .working_copy_git import (
     _already_pushed,
     _head_commit,
@@ -57,8 +57,8 @@ from .working_copy_git import (
 
 async def create_branch(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> ToolOutcome:
     ref = parse_repository(run.repository)
-    if ref is None:
-        return _no_repository(run)
+    if refused := repository_refusal(run, ref):
+        return refused
     if not work_key(run, await db.get(WorkItem, run.work_item_id) if run.work_item_id else None):
         return ToolOutcome(FAILED, reason="a branch is named from the ticket key; the run has no ticket")
     if run.branch and dict(run.context or {}).get("local_path"):
@@ -104,8 +104,8 @@ async def create_branch(db: AsyncSession, run: WorkflowRun, params: dict[str, An
 
 async def checkout(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> ToolOutcome:
     ref = parse_repository(run.repository)
-    if ref is None:
-        return _no_repository(run)
+    if refused := repository_refusal(run, ref):
+        return refused
     if not run.branch:
         return ToolOutcome(FAILED, reason="a review needs the branch to review (the run's branch)")
     # ``review_only`` (the PR review bot): the copy is only read, so the repository's ``read`` operation suffices; the
@@ -135,8 +135,8 @@ async def push(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> To
     del params
     ref = parse_repository(run.repository)
     local_path = str(dict(run.context or {}).get("local_path") or "")
-    if ref is None:
-        return _no_repository(run)
+    if refused := repository_refusal(run, ref):
+        return refused
     if not run.branch or not local_path:
         return ToolOutcome(FAILED, reason="push needs the run's branch and working copy (create the branch first)")
     from ..spec_studio.hooks import before_push
@@ -183,25 +183,16 @@ async def push(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> To
     return outcome
 
 
-async def _existing_github_pr(db: AsyncSession, run: WorkflowRun, ref: RepoRef) -> ToolOutcome | None:
-    # A restart between the create call and the commit makes the retry create again, and GitHub then answers 422.
-    owner = ref.path.split("/", 1)[0]
-    listed = await dispatch_tool(db, run, "list_github_pull_requests", {
-        **ref.args(), "state": "open", "head": f"{owner}:{run.branch}"}, capability_class="read_only")
-    if not listed.ok:
-        return None
-    found = [item for item in listed.result.get("pull_requests") or []
-             if isinstance(item, dict) and item.get("head_ref") in (run.branch, None) and item.get("number")]
-    if len(found) != 1:
-        return None
-    return ToolOutcome(SUCCEEDED, {"status": "adopted", "number": found[0]["number"],
-                                   "html_url": found[0].get("html_url") or ""})
+async def _opened_before(db: AsyncSession, run: WorkflowRun, ref: RepoRef, refused: ToolOutcome) -> ToolOutcome:
+    find = getattr(scm_provider(ref.provider), "opened_before", None)
+    found = await find(dispatch_tool, db, run, ref, refused) if find is not None else None
+    return ToolOutcome(SUCCEEDED, found) if found else refused
 
 
 async def open_pr(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> ToolOutcome:
     ref = parse_repository(run.repository)
-    if ref is None:
-        return _no_repository(run)
+    if refused := repository_refusal(run, ref):
+        return refused
     if not run.branch:
         return ToolOutcome(FAILED, reason="a pull request needs the run's branch")
     existing = dict(run.pull_request or {})
@@ -244,8 +235,8 @@ async def open_pr(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) ->
     outcome = await dispatch_tool(db, run, TOOLS[ref.provider]["pr"], arguments, capability_class="deliver")
     if not outcome.ok and outcome.state == FAILED and dict(run.context or {}).get(REPOSITORY_EMPTY_KEY):
         return _no_pr_target(run, outcome)
-    if not outcome.ok and ref.provider == "github" and "already exists" in f"{outcome.reason} {outcome.result}".lower():
-        outcome = await _existing_github_pr(db, run, ref) or outcome
+    if not outcome.ok:
+        outcome = await _opened_before(db, run, ref, outcome)
     if not outcome.ok:
         return outcome
     await _record_opened(db, run, ref, chosen, outcome, item, title)

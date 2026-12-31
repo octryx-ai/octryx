@@ -8,13 +8,16 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.agent_definition_revision_store import insert_revision, load_definition_steps
+from app.services.agent_definition_revision_store import (
+    insert_revision,
+    load_definition_steps,
+    next_revision_number,
+)
 
 from ...models import AgentDefinition, AgentDefinitionRevision, User
 from ...models.agent.agent_definition_revision import REVISION_STATUS_DRAFT
 from ...time_utils import utc_now
 from ..agent_definition_authoring import governs_agent_definition_write
-from ..agent_definition_revisions import next_revision_number
 from ..agent_definition_snapshot import build_definition_snapshot, compute_snapshot_checksum
 from ..agent_definition_writers import AgentDefinitionWriter
 from .seeds import PLATFORM_AGENT_SEEDS, SHIPPED_SEED_CHECKSUMS, PlatformAgentSeed

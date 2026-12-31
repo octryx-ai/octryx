@@ -17,10 +17,10 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { applyToUnclassifiedLabel, canSaveDraft, classificationLoadErrorText, classificationSaveErrorText, defaultSavedText, defaultSourceText, draftPreview, effectLines, rerankerStatus, readAppliedCount, readInstanceDefault, readLevels, readSeatMode, readWorkspaceClassification, sourceText } from "../../src/admin/components/dataClassification/dataClassificationModel.ts";
-import { seatClassificationRefusal, seatSwitchDisabled, seatSwitchNote, seatToggleBlock } from "../../src/admin/components/dataClassification/dataClassificationSeat.ts";
-import { resolveProjectSettingsTab } from "../../src/admin/components/projectsTab/projectSettingsSections.ts";
-import { ADMIN_AREA_CONFIGS, resolveAdminAreaForTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { applyToUnclassifiedLabel, canSaveDraft, classificationLoadErrorText, classificationSaveErrorText, defaultSavedText, defaultSourceText, draftPreview, effectLines, rerankerStatus, readAppliedCount, readInstanceDefault, readLevels, readSeatMode, readWorkspaceClassification, sourceText } from "../../src/features/dataClassification/dataClassificationModel.ts";
+import { seatClassificationRefusal, seatSwitchDisabled, seatSwitchNote, seatToggleBlock } from "../../src/features/dataClassification/dataClassificationSeat.ts";
+import { resolveProjectSettingsTab } from "../../src/features/projectsTab/projectSettingsSections.ts";
+import { ADMIN_AREA_CONFIGS, resolveAdminAreaForTab } from "../../src/features/navigation/adminPanelAreas.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -60,10 +60,10 @@ test("the card lives in Workspace → Rules and the default is a Settings → Go
 
 test("no level name of the platform is written into the classification UI", () => {
   const files = [
-    "admin/components/dataClassification/dataClassificationModel.ts",
-    "admin/components/dataClassification/dataClassificationTypes.ts",
-    "admin/components/dataClassification/dataClassificationSeat.ts",
-    "admin/components/dataClassification/WorkspaceDataClassificationCard.tsx",
+    "features/dataClassification/dataClassificationModel.ts",
+    "features/dataClassification/dataClassificationTypes.ts",
+    "features/dataClassification/dataClassificationSeat.ts",
+    "features/dataClassification/WorkspaceDataClassificationCard.tsx",
     "admin/components/dataClassification/ClassificationHeader.tsx",
     "chat/agents/AgentsSeatRefusal.tsx",
   ];
@@ -273,7 +273,7 @@ function workspaceServer(initial, seat = "forbidden", canLoosen = false) {
 }
 
 async function renderCard(srv) {
-  const { WorkspaceDataClassificationCard } = load("admin/components/dataClassification/WorkspaceDataClassificationCard.tsx", { fetch: srv.fetch, window: windowStub() });
+  const { WorkspaceDataClassificationCard } = load("features/dataClassification/WorkspaceDataClassificationCard.tsx", { fetch: srv.fetch, window: windowStub() });
   let view;
   await act(async () => { view = TestRenderer.create(createElement(WorkspaceDataClassificationCard, { projectId: "ws 1" })); });
   await tick();

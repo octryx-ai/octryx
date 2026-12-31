@@ -7,8 +7,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.review_bot_metrics import count_review
 from ...models import WorkflowRun
-from ..observability.review_bot_metrics import count_review
 from ..workflow_runs import safe_git
 from ..workflow_runs.platform.dispatch import FAILED, SUCCEEDED, ToolOutcome, dispatch_tool
 from .diff_lines import parse_diff
@@ -30,8 +30,9 @@ ACTION_KEYS = (PREPARE, PUBLISH, REPORT_FAILURE, EXPLAIN, FIX_PREPARE, FIX_SCOPE
 
 
 async def _run_url(db: AsyncSession, run: WorkflowRun) -> str:
+    from app.services.workflow_run_contracts.session_runs import main_session_id
+
     from ..workflow_runs.octryx.contract import run_link
-    from ..workflow_runs.records import main_session_id
 
     link = run_link(run, await main_session_id(db, run)) or ""
     return link if link.startswith("https://") else str(_facts(run).get("url") or "")
@@ -41,7 +42,7 @@ async def _post(db: AsyncSession, run: WorkflowRun, commit: str, *, context: str
                 **post: Any) -> ToolOutcome:
     target = _target(run)
     if target is None:
-        return ToolOutcome(FAILED, reason="the run names no pull request of a GitHub, GitLab or Bitbucket repository")
+        return ToolOutcome(FAILED, reason="the run names no pull request of an installed provider")
     provider, args = target
     status = post.pop("status", None)
     if status is not None:
@@ -135,7 +136,16 @@ async def _diff(run: WorkflowRun) -> str:
 
 
 async def publish(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> ToolOutcome:
+    from ..workflow_runs.review.checks import withheld_reason
+
     review, facts = dict(dict(run.context or {}).get("review") or {}), _facts(run)
+    if withheld := withheld_reason(review):  # before an ignore applies; the failure report names the reason
+        return ToolOutcome(FAILED, reason=withheld)
+    if facts.get("ignored"):
+        from .ignore import standing_ignores
+
+        _set_facts(run, ignored=await standing_ignores(db, run, list(facts["ignored"])))
+        facts = _facts(run)
     passed = incremental_pass(review, facts)
     if passed is not None:
         review = passed.review
@@ -182,7 +192,7 @@ async def publish(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) ->
 
 
 async def _agent_checks(db: AsyncSession, run: WorkflowRun, commit: str) -> None:
-    from ..check_proposals.agent_checks.report import report_checks
+    from .agent_checks import report_checks
 
     async def post(status: dict[str, Any]) -> ToolOutcome:
         context = str(status.pop("context"))
@@ -235,16 +245,4 @@ async def _explain(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -
 HANDLERS = {PREPARE: prepare, PUBLISH: publish, REPORT_FAILURE: report_failure, EXPLAIN: _explain,
             **FIX_HANDLERS}  # ``pr-fix`` (``fix``)
 
-
-def is_pr_review_action(key: str) -> bool:
-    return key in HANDLERS
-
-
-async def run_pr_review_action(db: AsyncSession, run: WorkflowRun, key: str,
-                               params: dict[str, Any]) -> tuple[ToolOutcome, str]:
-    outcome = await HANDLERS[key](db, run, params)
-    return outcome, SUCCEEDED if outcome.ok else FAILED
-
-
-__all__ = ["ACTION_KEYS", "EXPLAIN", "HANDLERS", "PREPARE", "PUBLISH", "REPORT_FAILURE", "is_pr_review_action",
-           "run_pr_review_action"]
+__all__ = ["ACTION_KEYS", "EXPLAIN", "HANDLERS", "PREPARE", "PUBLISH", "REPORT_FAILURE"]

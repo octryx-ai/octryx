@@ -8,11 +8,11 @@ import zipfile
 from pathlib import Path
 
 from docx import Document
+from octryx_office.engine import api
 from openpyxl import load_workbook
 from pptx import Presentation
 from pptx.util import Pt
 
-from app.services.office.engine import api
 from tests.support.office_template_support import write_excel_template, write_word_template
 
 REPO_ROOT = Path(__file__).resolve().parents[4]

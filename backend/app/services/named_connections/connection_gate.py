@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from ...tool_contracts.connection_write_access import is_write_tool
 from .contract import DEFAULT_CONNECTION_NAME
 from .descriptors import descriptor_for_tool
 from .grants import LEVEL_OFF, LEVEL_READ
@@ -14,19 +15,12 @@ from .routes_model import REASON_CONNECTION_DISABLED, NamedConnectionRoutes, Res
 REASON_AGENT_TOOLS_OFF = "connection_agent_tools_off"
 REASON_AGENT_TOOLS_READ_ONLY = "connection_agent_tools_read_only"
 STATE_NEEDS_CONFIGURATION = "needs_configuration"
-READ_RISK = "read"
 
 MESSAGES = {
     REASON_CONNECTION_DISABLED: "The connection is disabled; nothing ran.",
     REASON_AGENT_TOOLS_OFF: "Agent tools are off for this connection; nothing ran.",
     REASON_AGENT_TOOLS_READ_ONLY: "Agent tools may only read with this connection; this tool writes, nothing ran.",
 }
-
-
-def is_write_tool(tool_name: str) -> bool:
-    from ...tools.definitions import get_tool_definition_metadata
-
-    return str(get_tool_definition_metadata(tool_name).risk or "").strip().lower() != READ_RISK
 
 
 def use_refusal(routes: NamedConnectionRoutes, tool: str, target: ResolvedNamedConnection | None) -> str | None:

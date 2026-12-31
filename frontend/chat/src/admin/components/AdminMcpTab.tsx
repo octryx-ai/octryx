@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { AdminHeaderActions } from "./AdminHeaderSlot";
-import { useActiveWorkspace } from "../../chat/useActiveWorkspace";
+import { text as t, useLocale, type Locale } from "../../i18n/index";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
+import { useActiveWorkspace } from "../../features/workspace/useActiveWorkspace";
 import { AdminMcpServerList } from "./AdminMcpServerList";
 import { AdminMcpServerPanel } from "./AdminMcpServerPanel";
 import { AdminMcpTabModals } from "./AdminMcpTabModals";
 import {
   AdminMcpWorkspaceNotice,
 } from "./AdminMcpWorkspaceSelect";
-import { ActionMenu } from "./workflowSurfaces/ActionMenu";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
 import { McpAllowDrawer } from "./mcpAllow/McpAllowDrawer";
 import { useMcpAllowStatus } from "./mcpAllow/useMcpAllowStatus";
 import { createMcpServerActions } from "./mcpServerActions";
@@ -19,6 +20,8 @@ type AdminMcpTabWrapperProps = {
 };
 
 type WorkspaceOptions = ReturnType<typeof mcpWorkspaceOptions>;
+
+const NO_SERVERS: MCPServer[] = [];
 
 // The tab follows the shared active workspace (never the first project). A
 // change clears the previous Workspace's rows so no action targets them while
@@ -51,6 +54,11 @@ function useMcpServerPanel(ctx: AdminMcpTabProps, workspaceName: string) {
   // The server whose side panel is open (by name, the registry key). It closes on its own when the server is gone.
   const [openName, setOpenName] = useState<string | null>(null);
   const openServer = mcpServers.find((server) => server.name === openName) ?? null;
+  // Another Workspace may have a server of the same name; nothing opened for the previous one stays open.
+  useEffect(() => {
+    setOpenName(null);
+    setAllowing(null);
+  }, [mcpWorkspaceId]);
 
   const actions = createMcpServerActions({
     readJson,
@@ -75,7 +83,7 @@ function useMcpServerPanel(ctx: AdminMcpTabProps, workspaceName: string) {
 type ServerPanel = ReturnType<typeof useMcpServerPanel>;
 
 // The "⋯" menu of a row and of the side panel; Remove (danger, confirmed) comes last.
-function mcpServerMenu(panel: ServerPanel, server: MCPServer, inPanel = false) {
+function mcpServerMenu(panel: ServerPanel, server: MCPServer, locale: Locale, inPanel = false) {
   const { editServer, disconnectServer, connectServer, allowServer, removeServer } = panel;
   return (
     <ActionMenu
@@ -84,19 +92,19 @@ function mcpServerMenu(panel: ServerPanel, server: MCPServer, inPanel = false) {
         ...(inPanel
           ? []
           : [
-              { label: "Edit", onSelect: () => editServer(server) },
+              { label: t(locale, "Edit", "Bearbeiten"), onSelect: () => editServer(server) },
               server.connected
-                ? { label: "Disconnect", onSelect: () => void disconnectServer(server.name) }
-                : { label: "Connect", onSelect: () => void connectServer(server.name) },
-              ...(server.id ? [{ label: "Allow in Workspaces", onSelect: () => allowServer(server) }] : []),
+                ? { label: t(locale, "Disconnect", "Trennen"), onSelect: () => void disconnectServer(server.name) }
+                : { label: t(locale, "Connect", "Verbinden"), onSelect: () => void connectServer(server.name) },
+              ...(server.id ? [{ label: t(locale, "Allow in Workspaces", "In Arbeitsbereichen erlauben"), onSelect: () => allowServer(server) }] : []),
             ]),
         ...(server.source_url
           ? [{
-              label: "Open source",
+              label: t(locale, "Open source", "Quelle öffnen"),
               onSelect: () => window.open(server.source_url ?? "", "_blank", "noopener,noreferrer"),
             }]
           : []),
-        { label: "Remove…", danger: true, onSelect: () => void removeServer(server.name) },
+        { label: t(locale, "Remove…", "Entfernen…"), danger: true, onSelect: () => void removeServer(server.name) },
       ]}
     />
   );
@@ -105,6 +113,7 @@ function mcpServerMenu(panel: ServerPanel, server: MCPServer, inPanel = false) {
 // Both create flows (each opens a side panel); the catalog is the primary way. The Workspace is the global
 // switch's (no own selector on this page).
 function McpHeaderButtons({ hasWorkspace, onCustom, onCatalog }: { hasWorkspace: boolean; onCustom: () => void; onCatalog: () => void }) {
+  const locale = useLocale();
   return (
       <AdminHeaderActions>
         <button
@@ -114,7 +123,7 @@ function McpHeaderButtons({ hasWorkspace, onCustom, onCatalog }: { hasWorkspace:
           disabled={!hasWorkspace}
           data-testid="mcp-add-custom"
         >
-          Add custom MCP
+          {t(locale, "Add custom MCP", "Eigenen MCP-Server hinzufügen")}
         </button>
         <button
           type="button"
@@ -123,7 +132,7 @@ function McpHeaderButtons({ hasWorkspace, onCustom, onCatalog }: { hasWorkspace:
           disabled={!hasWorkspace}
           data-testid="mcp-install"
         >
-          Install from catalog
+          {t(locale, "Install from catalog", "Aus Katalog installieren")}
         </button>
       </AdminHeaderActions>
   );
@@ -131,6 +140,7 @@ function McpHeaderButtons({ hasWorkspace, onCustom, onCatalog }: { hasWorkspace:
 
 // The open server's side panel and, on top of it, "Allow in Workspaces".
 function McpServerSurfaces({ panel, workspaceId }: { panel: ServerPanel; workspaceId: string }) {
+  const locale = useLocale();
   const { openServer, allowing, allow, setOpenName, setAllowing } = panel;
   return (
     <>
@@ -145,7 +155,7 @@ function McpServerSurfaces({ panel, workspaceId }: { panel: ServerPanel; workspa
           onConnect={(name) => void panel.connectServer(name)}
           onDisconnect={(name) => void panel.disconnectServer(name)}
           onAllow={panel.allowServer}
-          menu={mcpServerMenu(panel, openServer, true)}
+          menu={mcpServerMenu(panel, openServer, locale, true)}
         />
       ) : null}
       {allowing ? (
@@ -156,31 +166,41 @@ function McpServerSurfaces({ panel, workspaceId }: { panel: ServerPanel; workspa
   );
 }
 
-export function AdminMcpTab({ ctx: rawCtx }: AdminMcpTabWrapperProps) {
-  const ctx = rawCtx as AdminMcpTabProps;
-  const { adminProjects, mcpWorkspaceId, mcpServers, setShowMcpCatalog, setMcpCatalogSearch, openMcpCatalogInstall } = ctx;
-
-  const workspaceOptions = mcpWorkspaceOptions(adminProjects);
-  const workspaceName =
-    workspaceOptions.find((option) => option.id === mcpWorkspaceId)?.name ??
-    mcpWorkspaceId;
-  const hasWorkspace = Boolean(mcpWorkspaceId);
-  const activeWorkspaceId = useFollowActiveWorkspace(workspaceOptions, ctx);
-  const panel = useMcpServerPanel(ctx, workspaceName);
-
+// Opens and closes the preset catalog; choosing a preset closes it and opens the install form. Every opening starts
+// with an empty search.
+function mcpCatalogActions({ setShowMcpCatalog, setMcpCatalogSearch, openMcpCatalogInstall }: AdminMcpTabProps) {
   const openCatalog = () => {
     setMcpCatalogSearch("");
     setShowMcpCatalog(true);
   };
   const closeCatalog = () => setShowMcpCatalog(false);
-  const handleSelectCatalogPreset = (
-    preset: (typeof ctx.filteredMcpCatalog)[number],
-  ) => {
+  const selectCatalogPreset = (preset: AdminMcpTabProps["filteredMcpCatalog"][number]) => {
     setShowMcpCatalog(false);
     setMcpCatalogSearch("");
     openMcpCatalogInstall(preset);
   };
+  return { openCatalog, closeCatalog, selectCatalogPreset };
+}
 
+export function AdminMcpTab({ ctx: rawCtx }: AdminMcpTabWrapperProps) {
+  const locale = useLocale();
+  const loadedCtx = rawCtx as AdminMcpTabProps;
+  const { adminProjects, mcpWorkspaceId } = loadedCtx;
+
+  const workspaceOptions = mcpWorkspaceOptions(adminProjects);
+  const activeWorkspaceId = useFollowActiveWorkspace(workspaceOptions, loadedCtx);
+  // Until the switch has reached the registry, the rows still belong to the previous Workspace: none is shown and
+  // nothing can be created, opened or changed there.
+  const switching = Boolean(activeWorkspaceId) && activeWorkspaceId !== mcpWorkspaceId;
+  const mcpServers = switching ? NO_SERVERS : loadedCtx.mcpServers;
+  const ctx: AdminMcpTabProps = { ...loadedCtx, mcpServers };
+  const workspaceName =
+    workspaceOptions.find((option) => option.id === mcpWorkspaceId)?.name ??
+    mcpWorkspaceId;
+  const hasWorkspace = Boolean(mcpWorkspaceId) && !switching;
+  const panel = useMcpServerPanel(ctx, workspaceName);
+
+  const { openCatalog, closeCatalog, selectCatalogPreset } = mcpCatalogActions(ctx);
   const showTable = workspaceOptions.length > 0 && Boolean(activeWorkspaceId);
 
   return (
@@ -197,10 +217,12 @@ export function AdminMcpTab({ ctx: rawCtx }: AdminMcpTabWrapperProps) {
           allowStatus={panel.allow.status}
           selectedName={panel.openName}
           onOpen={(server) => panel.setOpenName(server.name)}
-          rowMenu={(server) => mcpServerMenu(panel, server)}
+          rowMenu={(server) => mcpServerMenu(panel, server, locale)}
+          // The page header already offers "Install from catalog"; the empty line does not repeat it.
           empty={{
-            text: "No MCP servers in this Workspace yet.",
-            action: hasWorkspace ? { label: "Install from catalog", onClick: openCatalog } : undefined,
+            text: switching
+              ? t(locale, "Loading the MCP servers of this Workspace…", "MCP-Server dieses Arbeitsbereichs werden geladen …")
+              : t(locale, "No MCP servers in this Workspace yet.", "Noch keine MCP-Server in diesem Arbeitsbereich."),
             testId: "mcp-empty",
           }}
         />
@@ -209,7 +231,7 @@ export function AdminMcpTab({ ctx: rawCtx }: AdminMcpTabWrapperProps) {
       <McpServerSurfaces panel={panel} workspaceId={mcpWorkspaceId} />
 
       <AdminMcpTabModals ctx={ctx} workspaceName={workspaceName} closeCatalog={closeCatalog}
-        onSelectPreset={handleSelectCatalogPreset} />
+        onSelectPreset={selectCatalogPreset} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.models import Project, Session
 from app.services.coordinator_contract import load_coordinator_state_contract
-from app.services.session.children.limits import (
+from app.services.session_contracts.child_limits import (
     CHILD_TASK_KEY,
     ORIGIN_CHILD,
     STATE_FAILED,
@@ -55,3 +55,17 @@ async def test_running_and_queued_children_are_in_progress(db, auth_user):
     assert (payload.progress_counts["running_children"], payload.progress_counts["queued_children"]) == (1, 1)
     assert payload.progress_ratio == pytest.approx(1 / 3)
     assert payload.synthesis_ready is False and payload.can_stop is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("metadata", "mode"), [({}, "direct"), ({"workflow_id": "wf-1"}, "deterministic_workflow")])
+async def test_a_root_without_children_reports_its_own_run(db, auth_user, metadata, mode):
+    root, _children = await _root_with(db, auth_user)
+    root.metadata_ = {**root.metadata_, **metadata}
+    root.status = "running"
+    await db.commit()
+
+    payload = await load_coordinator_state_contract(db, session_id=root.id)
+
+    assert (payload.coordinator_mode, payload.aggregate_status) == (mode, "in_progress")
+    assert payload.child_session_ids == [] and payload.can_stop is True

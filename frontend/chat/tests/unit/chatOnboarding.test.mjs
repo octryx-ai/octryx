@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHAT_STARTERS, knowledgeDocumentsHref, shortRuntimeLabel, workspaceHint } from "../../src/chat/chatOnboarding.ts";
+import { knowledgeDocumentsHref, shortRuntimeLabel, workspaceHint } from "../../src/chat/chatOnboarding.ts";
 
-test("first use is customer-facing English, not an internal runtime test", () => {
-  assert.ok(CHAT_STARTERS.length >= 3);
-  for (const starter of CHAT_STARTERS) assert.doesNotMatch(starter.prompt + starter.label, /Runtime-Fallback|testen|Kubernetes/);
+test("a selected workspace needs no introductory copy", () => {
   assert.match(workspaceHint("Global"), /No workspace is selected/);
-  assert.match(workspaceHint("Petclinic"), /Petclinic/);
-  // Copy is conditional: it never claims that sources exist or were retrieved.
-  assert.match(workspaceHint("Petclinic"), /where they exist/);
+  assert.equal(workspaceHint("Petclinic"), "");
 });
 
 test("the model identifier moves into run details", () => {

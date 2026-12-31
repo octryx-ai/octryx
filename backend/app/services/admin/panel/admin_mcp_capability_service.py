@@ -8,6 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.mcp_server_catalog import server_catalog
+
 from ....models import Project
 from ...mcp_capability_catalog import mirror_mcp_server_capabilities
 
@@ -42,15 +44,13 @@ async def mirror_mcp_server_capabilities_for_workspace(
         mcp_client_manager=mcp_client_manager,
     )
     if runtime is None and auto_connect:
-        from app.web._helpers.context_runtime import _MCP_CATALOG
-
         from ...mcp_server_registry_connections import connect_mcp_server
 
         connected = await connect_mcp_server(
             db,
             name=normalized_server,
             workspace_id=normalized_workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=actor_user_id,
             mcp_client_manager=mcp_client_manager,
         )

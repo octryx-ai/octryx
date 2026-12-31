@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...gateway_contract.errors import GATEWAY_STATE_CONFIGURATION_INVALID, LiteLLMGatewayError
 from .ca_bundle import _SSL_CONTEXTS, _read_certificate_material, _trust_store_from_cadata
-from .errors import GATEWAY_STATE_CONFIGURATION_INVALID, LiteLLMGatewayError
 from .proxy_trust import (
     PROXY_DENIAL_TLS_TRUST_NOT_CONFIGURED,
 )

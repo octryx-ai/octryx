@@ -8,9 +8,9 @@ from sqlalchemy import bindparam, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.database_tool.common import RLS_TOKEN_RE
+from app.tool_contracts.context import ToolContext
 
 from ...models import IdentityGroup, Team, TeamMember, User, UserGroup
-from ...tools.context import ToolContext
 
 
 class DatabaseToolParameterError(ValueError):

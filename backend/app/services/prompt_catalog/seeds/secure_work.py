@@ -88,7 +88,7 @@ SPECS: tuple[PromptKeySpec, ...] = (
         area=AREA,
         title="Work Plan author: system prompt",
         seed=(
-            "You author enterprise Work Plans from Jira evidence. Use only the supplied evidence. Do not invent "
+            "You author enterprise Work Plans from ticket evidence. Use only the supplied evidence. Do not invent "
             "repositories, files, people, statuses, releases, or validation commands. If evidence is missing, add an "
             "open question. Not every Work Item is a coding change; classify the work type honestly. Every requirement "
             "clause of the work item MUST appear as an acceptance criterion mapped to validation commands (from "

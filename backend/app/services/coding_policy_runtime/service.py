@@ -9,14 +9,14 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog
+from ..agent_gateway.gateway_point import POINT_GATEWAY_TOOL_CHECK, gateway_query
 from ..agent_gateway.policy import load_workspace_policy
 from ..agent_gateway.tool_check import DECISION_DENY, evaluate_tool_check
-from ..policy_engine.gateway_point import gateway_query
-from ..policy_engine.points import POINT_GATEWAY_TOOL_CHECK
-from ..policy_engine.principals import load_principal_isolated
-from ..policy_engine.runtime import MODE_OFF, current_runtime, maintain_policy_runtime
-from ..policy_engine.shadow import LegacyDecision, enforced_denial, shadow_decision
-from ..policy_engine.workspace_facts import load_workspace_classification_isolated
+from ..policy_evaluation.principals import load_principal_isolated
+from ..policy_evaluation.runtime import current_runtime, maintain_policy_runtime
+from ..policy_evaluation.runtime_state import MODE_OFF
+from ..policy_evaluation.shadow import LegacyDecision, enforced_denial, shadow_decision
+from ..workspace_classification import load_workspace_classification_isolated
 
 logger = logging.getLogger(__name__)
 

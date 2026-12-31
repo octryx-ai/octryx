@@ -4,9 +4,7 @@
 // review queue is the backend's `queue=review`; a row opens and decides its exact plan id, never
 // the newest version by accident; an unknown plan id is an explicit error with no decision.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import vm from "node:vm";
-import { createRequire } from "node:module";
+import { workModules } from "./workLocaleSupport.mjs";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
@@ -20,8 +18,6 @@ import * as detailLink from "../../src/chat/work/workDetailLink.ts";
 import { useWorkItemSelection } from "../../src/chat/work/useWorkItemSelection.ts";
 import * as loadingState from "../../src/layout/LoadingState.ts";
 
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
 const { act } = TestRenderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,20 +27,8 @@ const flush = () => act(async () => { await new Promise((resolve) => setTimeout(
 const Badge = ({ value }) => createElement("span", { className: "work-badge" }, String(value).replaceAll("_", " "));
 
 function loadComponent(path, exportName, stubs) {
-  const source = fs.readFileSync(new URL(`../../src/chat/work/${path}`, import.meta.url), "utf8");
-  const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  const exports = {};
-  vm.runInNewContext(output, {
-    exports,
-    window: globalThis.window,
-    require: (name) => {
-      if (name.endsWith(".css")) return {};
-      if (name.endsWith("/layout/LoadingState")) return loadingState;
-      const stub = Object.entries(stubs).find(([suffix]) => name.endsWith(suffix));
-      return stub ? stub[1] : require(name);
-    },
-  });
-  return exports[exportName];
+  const { load } = workModules({ window: globalThis.window }, { "/layout/LoadingState": loadingState, ...stubs });
+  return load(`chat/work/${path}`)[exportName];
 }
 
 function summary(id, version, status, extra = {}) {
@@ -191,7 +175,7 @@ function fullPlan(id, version, status) {
     id, work_item_id: "item-1", workflow_id: null, supersedes_plan_id: null, version, status, title: `Plan ${id}`,
     understood_request: `Request of ${id}`, assumptions: [], open_questions: [], affected_repositories: [], change_units: [],
     proposed_branches: [], planned_files: [], validation_plan: [], security_risks: [], reviewer_recommendations: [],
-    required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, jira_sync_preview: {},
+    required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, source_sync_preview: {},
     created_by: "u1", created_at: "2026-10-01T12:00:00", updated_at: "2026-10-01T12:00:00",
   };
 }

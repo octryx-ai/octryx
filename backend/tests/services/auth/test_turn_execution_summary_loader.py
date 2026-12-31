@@ -137,8 +137,11 @@ async def test_execution_summary_route_is_owner_scoped(client, db, prefix):
         display_name="Outsider",
         is_active=True,
     )
+    from tests.policy_engine_support import grant_role
+
     db.add(outsider)
-    await db.commit()
+    await db.flush()
+    await grant_role(db, outsider.id, "viewer")
 
     url = f"{prefix}/chat/api/turn-traces/{trace.id}/execution-summary"
     unauthenticated = await client.get(url)

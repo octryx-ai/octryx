@@ -3,8 +3,8 @@ in the chat and on the session MCP endpoint."""
 
 from __future__ import annotations
 
-from app.tools.definitions import get_all_definitions
-from app.tools.definitions.surfaces import BOTH, CHAT_ONLY, ENGINE_NATIVE, TOOL_SURFACES, served_over_mcp, tool_surface
+from app.tool_definitions import get_all_definitions
+from app.tool_definitions.surfaces import BOTH, CHAT_ONLY, ENGINE_NATIVE, TOOL_SURFACES, served_over_mcp, tool_surface
 
 
 def test_every_surface_entry_is_a_registry_tool_with_its_reason():

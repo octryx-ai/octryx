@@ -1,9 +1,9 @@
 // The cards of Workspace → Models: which models (with the model table), the defaults and the Claude Code seats.
 import type { Dispatch, SetStateAction } from "react";
 
-import { agentsViewHref } from "../../../chat/agents/agentsFocus";
-import type { AdminNavigation } from "../../adminNavigation";
-import { Checks, LevelTag, OptionCards } from "../settingsKit/SettingsKit";
+import { agentsViewHref } from "../../../features/agents/agentsFocus";
+import type { AdminNavigation } from "../../../features/navigation/adminNavigation";
+import { Checks, LevelTag, OptionCards } from "../../../features/settingsKit/SettingsKit";
 import type { Contract, WorkspaceModels } from "./workspaceModelsModel";
 import {
   SEAT_CARD_LINK_TEXT,

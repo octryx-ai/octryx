@@ -18,8 +18,8 @@ import TestRenderer from "react-test-renderer";
 import { byVersionDesc, expiryText, mayDecideTakeover, partyLabel, sectionLines } from "../../src/chat/agents/agentHandoffView.ts";
 import { readHandoff, readHandoffs, readSections, readTakeover, readTakeovers } from "../../src/chat/agents/agentHandoffModel.ts";
 import { actionFocus, actionTitle, readActionNeeded } from "../../src/chat/agents/actionNeededModel.ts";
-import { boardActionErrorText } from "../../src/chat/agents/agentBoardModel.ts";
-import { readUrlAgentsFocus } from "../../src/chat/agents/agentsFocus.ts";
+import { boardActionErrorText } from "../../src/features/agents/agentBoardModel.ts";
+import { readUrlAgentsFocus } from "../../src/features/agents/agentsFocus.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -301,7 +301,7 @@ test("deep links: a takeover link focuses its card; an available handoff opens t
   const win = windowStub("?area=agents&workspace_id=ws-1&takeover_id=t1");
   const load = loader({ fetch: srv.fetch, window: win, document: documentStub(), focus: () => {} });
   const { AgentsAreaWorkspace } = load("chat/agents/AgentsAreaWorkspace.tsx");
-  const { requestAgentsFocus } = load("chat/agents/agentsFocus.ts");
+  const { requestAgentsFocus } = load("features/agents/agentsFocus.ts");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AgentsAreaWorkspace, {
     projects: [{ id: "ws-1", name: "BRD team" }], fallbackWorkspaceId: "ws-1", pollMs: 60_000, boardPollMs: 60_000 })); });
@@ -513,8 +513,8 @@ test("freeze 3b: decided_by is {kind, user} or {kind: system}; policy_mode is re
 });
 
 // ---- judge-s4: offers, cancellations, interactive confirm ----------------------------------------
-import { authorLabel, addresseeLabel, offeredToLabel } from "../../src/chat/agents/agentBoardLabels.ts";
-import { readBoardMessage } from "../../src/chat/agents/agentBoardModel.ts";
+import { authorLabel, addresseeLabel, offeredToLabel } from "../../src/features/agents/agentBoardLabels.ts";
+import { readBoardMessage } from "../../src/features/agents/agentBoardModel.ts";
 import { decisionLabel } from "../../src/chat/agents/agentHandoffView.ts";
 import * as loadingState from "../../src/layout/LoadingState.ts";
 

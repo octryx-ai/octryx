@@ -8,6 +8,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import provider_policy
+
 from ...models import AuditLog, Skill, SkillCategory, SkillVersion, SystemConfig, WorkspaceCapabilityBinding
 from ...models.runtime.governed_revision import REVISION_STATE_DRAFT, REVISION_STATE_IN_REVIEW
 from ...time_utils import utc_now
@@ -31,7 +33,7 @@ STARTER_TREE: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
     ("iac", "Infrastructure as code", (("terraform", "Terraform"), ("packer", "Packer"))),
     ("kubernetes", "Kubernetes", (("helm", "Helm"), ("manifests", "Manifests"), ("operations", "Operations"))),
     ("cloud", "Cloud", (("aws", "AWS"),)),
-    ("ticketing", "Ticketing", (("servicenow", "ServiceNow"), ("service-desk", "Service desk"))),
+    ("ticketing", "Ticketing", (*provider_policy.entries("SKILL_TAGS"), ("service-desk", "Service desk"))),
     ("engineering", "Engineering", (("documentation", "Documentation"), ("code-review", "Code review"))),
     ("operations", "Operations", (("monitoring", "Monitoring"), ("incident-response", "Incident response"))),
 )

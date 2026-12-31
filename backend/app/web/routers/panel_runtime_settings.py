@@ -16,8 +16,8 @@ from app.services.admin.provider.admin_runtime_service import (
 from app.services.control_plane_service import (
     get_or_create_control_plane_config,
 )
-from app.services.session.workspace import cleanup_expired_session_workspaces
-from app.web._helpers.api_guards import _require_admin_api
+from app.services.session_workspace.workspace import cleanup_expired_session_workspaces
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -28,7 +28,7 @@ async def panel_get_runtime_settings(
     project_id: str = "",
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_get_runtime_settings(
             db,
@@ -45,7 +45,7 @@ async def panel_update_runtime_settings(
     project_id: str = "",
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await admin_update_runtime_settings(
@@ -60,5 +60,5 @@ async def panel_update_runtime_settings(
 
 @router.post("/chat/api/panel/runtime-workspace/cleanup")
 async def panel_cleanup_runtime_workspaces(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await cleanup_expired_session_workspaces(db))

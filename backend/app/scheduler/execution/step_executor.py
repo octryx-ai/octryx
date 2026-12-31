@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from ...services.agent_definition_execution_outcomes import (
     AgentDefinitionExecutionError,
 )
+from ..dispatch.completion import SupersededAttemptError
 from ._step_action_summary import _render_action_summary_message
 from ._step_agent_kinds import AgentStepKinds
 from ._step_agent_loader import load_agent_for_step
@@ -90,9 +91,11 @@ class StepExecutor(AgentStepKinds, CheckStepKinds, DataStepKinds):
             context["steps"][str(step.position)] = step_result
 
             steps_log.append(step_result.to_dict())
-            task_run.steps_log = steps_log
-            await self._record_action_summary_message(db, task_run, step_result)
-            await db.commit()
+            current_pos = self._next_position(step, steps, step_result)
+            if not await self._log_steps(db, task_run, steps_log, step_result):
+                if current_pos in position_map:
+                    context["interrupted_after"] = step.position
+                break
 
             if step_result.status == "error":
                 logger.warning(
@@ -101,14 +104,23 @@ class StepExecutor(AgentStepKinds, CheckStepKinds, DataStepKinds):
                     step_result.error,
                 )
 
-            # Determine next position
-            if step.step_type == "condition":
-                current_pos = step_result.output.get("next_position")
-            else:
-                future = [s for s in steps if s.position > current_pos]
-                current_pos = min((s.position for s in future), default=None)
-
         return context
+
+    @staticmethod
+    def _next_position(step: TaskStep, steps: list[TaskStep], step_result: StepResult) -> int | None:
+        if step.step_type == "condition":
+            return step_result.output.get("next_position")
+        return min((s.position for s in steps if s.position > step.position), default=None)
+
+    async def _log_steps(self, db: Any, task_run: TaskRun, steps_log: list[dict], step_result: StepResult) -> bool:
+        task_run.steps_log = steps_log
+        await self._record_action_summary_message(db, task_run, step_result)
+        try:
+            await db.flush()
+        except SupersededAttemptError:
+            return False  # the refused flush left the values on ``task_run``; settlement decides whether they count
+        await db.commit()
+        return True
 
     async def _record_action_summary_message(self, db: Any, task_run: TaskRun, step_result: StepResult) -> None:
         summary = step_result.output.get("action_summary") if isinstance(step_result.output, dict) else None

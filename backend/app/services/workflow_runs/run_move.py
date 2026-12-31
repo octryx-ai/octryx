@@ -13,7 +13,8 @@ from .states import ACTIVE_STATUSES
 
 
 async def check_handover_request(db: AsyncSession, run: WorkflowRun, *, user: User, receiver: User | None) -> None:
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
+
     from .access import run_access
 
     if run.status not in ACTIVE_STATUSES:

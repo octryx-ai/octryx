@@ -18,7 +18,7 @@ regexes = ['''^[0-9a-f]{40}$''', '''^[0-9a-f]{64}$''', '''^[a-z0-9_]{8,64}$''']
 [[allowlists]]
 description = "Knowledge fence: the placeholder that stands for a fence's random token in a prompt; a fixed 16-digit hex string, not a credential."
 condition = "AND"
-paths = ['''backend/app/services/content_security/knowledge_fence\.py$''']
+paths = ['''backend/app/fence_marks\.py$''']
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{16}$''']
 
@@ -32,6 +32,6 @@ regexes = ['''^count_[a-z0-9_]+$''']
 [[allowlists]]
 description = "Redaction policy: the private-key header is a detection marker the redactor looks for, not a key."
 condition = "AND"
-paths = ['''backend/app/services/redaction_policy\.py$''']
+paths = ['''backend/app/secret_text\.py$''']
 regexTarget = "match"
 regexes = ['''(?i)-----begin (rsa )?private key-----''']

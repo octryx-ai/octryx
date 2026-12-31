@@ -1,12 +1,13 @@
+import { text, useLocale } from "../i18n/index";
 import { DeviceJobPanel } from "./devices/DeviceJobPanel";
-import { RemedyWorkspaceContext } from "./devices/RemedyAction";
+import { RemedyWorkspaceContext } from "./devices/remedyWorkspace";
 import { ChatErrorBoundary } from "./ChatErrorBoundary";
 import { EmptyState } from "./EmptyState";
 import { chatNotFoundNotice } from "./chatNotFound";
 import { TEXT_ONLY_AGENT_HINT } from "./chatOnboarding";
 import { WorkflowRunBanner } from "./workflowRun/WorkflowRunBanner";
 import { ChildSessionsPanel } from "./children/ChildSessionsPanel";
-import { runRefreshKey } from "./workflowRun/workflowRunModel";
+import { runRefreshKey } from "../features/workflowRun/workflowRunModel";
 import { renderWorkspaceComposer } from "./workspaceComposer";
 import { renderWorkspaceTimelineItem } from "./workspaceTimelineItem";
 import { ResumeNotice } from "./ResumeNotice";
@@ -14,7 +15,7 @@ import { MessageTimeline } from "./MessageTimeline";
 import { unusedLaunchAgentNotice } from "./chatOnboarding";
 import { repeatedTurnMessageIds } from "./run/workflowTurnContext";
 import { intermediateToolMessageIds } from "./evidence/intermediateToolMessages";
-import { AGENTS_PAGE_HREF, agentPageHref } from "../admin/agentLinks";
+import { AGENTS_PAGE_HREF, agentPageHref } from "../features/navigation/agentLinks";
 import {
   currentChatAgentGuidance,
   deriveChatAgentPresentation,
@@ -86,13 +87,15 @@ function WorkspaceTimeline({ props, agentPresentation, repeatedTurnMessages, int
   intermediateToolMessages: ReturnType<typeof intermediateToolMessageIds>;
 }) {
   const { selectedSession, chatState, handleLoadOlderMessages, loadingOlderMessages, displayTimeline, timelineFollowKey,
-    projectPillLabel, setComposerValue, textareaRef, selectedProjectId } = props;
+    projectPillLabel, selectedProjectId } = props;
+  const locale = useLocale();
   const shownAgent = agentPresentation.identity;
   return (
     <ChatErrorBoundary fallbackTitle="Timeline error">
       {/* A refused tool call's "Allow in this Workspace" applies to the thread's Workspace. */}
       <RemedyWorkspaceContext.Provider value={selectedSession?.projectId ?? null}>
       <MessageTimeline
+        key={selectedSession?.id ?? "new"}
         items={displayTimeline}
         followKey={timelineFollowKey}
         footer={<DeviceJobPanel sessionId={selectedSession?.id} projectId={selectedSession?.projectId} messages={chatState?.selectedMessages} />}
@@ -106,7 +109,9 @@ function WorkspaceTimeline({ props, agentPresentation, repeatedTurnMessages, int
         emptyState={selectedSession?.id ? (
           // An existing chat without messages is not a new chat: one line, the composer below.
           <p className="workspace__empty-session" data-testid="chat-no-messages">
-            No messages yet.{agentPresentation.toolSurface === "none" ? ` ${TEXT_ONLY_AGENT_HINT}` : ""}
+            {text(locale, "No messages yet.", "Noch keine Nachrichten.")}{agentPresentation.toolSurface === "none"
+              ? " " + text(locale, TEXT_ONLY_AGENT_HINT, "Dieser Agent kann nur mit dem Chattext arbeiten. Er hat keinen Zugriff auf Dokumente, Repositorys oder verbundene Werkzeuge. Füge den Text hier ein.")
+              : ""}
           </p>
         ) : (
           <EmptyState
@@ -119,10 +124,6 @@ function WorkspaceTimeline({ props, agentPresentation, repeatedTurnMessages, int
             }
             agentAvailability={shownAgent?.availability ?? "unknown"}
             toolSurface={agentPresentation.toolSurface}
-            onUseStarter={(prompt: string) => {
-              setComposerValue(prompt);
-              textareaRef.current?.focus();
-            }}
           />
         )}
         renderItem={(item: any) =>

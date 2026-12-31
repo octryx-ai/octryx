@@ -8,6 +8,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
+from app import provider_policy
+
 from .ai_marking import MarkingFacts, marking_facts, with_marker, with_storage_marker
 
 
@@ -23,6 +25,8 @@ _PR_CREATE = Marked(("description",), always=True)
 _DESCRIPTION = Marked(("description",))
 _REVIEW = Marked(("summary", "comment"))
 MARKED_TOOLS: dict[str, Marked] = {
+    **{key: Marked(fields, always, normalizer is not None)
+       for key, (fields, always, normalizer) in provider_policy.mapping("MARKING").items()},
     "create_github_pull_request": _PR_CREATE,
     "create_gitlab_merge_request": _PR_CREATE,
     "create_bitbucket_pull_request": _PR_CREATE,
@@ -35,12 +39,6 @@ MARKED_TOOLS: dict[str, Marked] = {
     "post_bitbucket_pull_request_review": _REVIEW,
     "create_github_issue": Marked(("body",), always=True),
     "update_github_issue": Marked(("body",)),
-    "add_jira_comment": Marked(("body",)),
-    "create_jira_ticket": Marked(("description",), always=True),
-    "update_jira_ticket": _DESCRIPTION,
-    "add_confluence_comment": Marked(("body",), storage=True),
-    "create_confluence_page": Marked(("content",), always=True, storage=True),
-    "update_confluence_page": Marked(("content",), storage=True),
     "ask_reporter_via_teams": Marked(("question",)),
     "create_issue": Marked(("description",), always=True),
     "update_issue": _DESCRIPTION,
@@ -67,9 +65,13 @@ def platform_text() -> Iterator[None]:
         _PLATFORM_TEXT.reset(token)
 
 
-def _marked_text(text: str, facts: MarkingFacts, *, storage: bool) -> str:
+def is_platform_text() -> bool:
+    return _PLATFORM_TEXT.get()
+
+
+def _marked_text(text: str, facts: MarkingFacts, *, storage: bool, tool: str) -> str:
     if storage:
-        from ..tools._confluence_storage import normalize_storage_content
+        normalize_storage_content = provider_policy.mapping("MARKING")[tool][2]
 
         # Normalised here so the line is its own paragraph, never run into a plain-text page's one paragraph.
         return with_storage_marker(normalize_storage_content(text), facts)
@@ -85,15 +87,11 @@ def mark_fields(tool_name: str, params: dict[str, Any], facts: MarkingFacts | No
     if not sent and marked.always:
         sent = [marked.fields[0]]
     for name in sent:
-        changed[name] = _marked_text(str(params.get(name) or ""), facts, storage=marked.storage)
+        changed[name] = _marked_text(str(params.get(name) or ""), facts, storage=marked.storage, tool=tool_name)
     return changed
 
 
 async def marked_arguments(tool_name: str, params: Any, context: Any) -> Any:
-    if tool_name not in MARKED_TOOLS or not isinstance(params, dict) or _PLATFORM_TEXT.get():
+    if tool_name not in MARKED_TOOLS or not isinstance(params, dict) or is_platform_text():
         return params
-    if MARKED_TOOLS[tool_name] is _PR_CREATE:
-        from .workflow_runs.pr_links import with_session_links
-
-        params = await with_session_links(params, context)
     return mark_fields(tool_name, params, await marking_facts(context))

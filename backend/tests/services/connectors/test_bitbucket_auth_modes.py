@@ -10,6 +10,7 @@ import app.services.connector_auth.oidc_client_credentials as oidc
 from app.services.connector_auth.atlassian import auth_headers, resolve_credential
 from app.services.connector_auth.atlassian_modes import BITBUCKET, SCHEME_BEARER, SCHEME_OIDC, AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import validate_auth_config
+from app.services.git_credentials.bitbucket import bitbucket_credential
 from app.services.tool_config.validation import validate_tool_config
 from app.tools.bitbucket_impl import _bitbucket_internal_core as core
 from app.tools.bitbucket_impl import _bitbucket_internal_network as network
@@ -155,5 +156,5 @@ async def test_the_client_secret_resolves_from_its_secret_ref_inside_the_connect
                                     project_id=None, value=SECRET)
     await db.commit()
     config = {**_oidc(), "bitbucket_oidc_client_secret": None, "bitbucket_oidc_client_secret_secret_ref": secret.id}
-    credential = await core._bitbucket_credential(_context(config, db=db))
+    credential = await bitbucket_credential(_context(config, db=db))
     assert credential is not None and credential.oidc.client_secret == SECRET

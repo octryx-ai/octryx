@@ -58,10 +58,10 @@ class _Capturing(BaseLLMProvider):
 @pytest.fixture
 def platform_model(monkeypatch):
     import app.agent.providers as providers
-    import app.services.workflow_routing.proposal_model as proposal_model
     from app.services.model_gateway import dispatch_admission
+    from app.services.workspace_composition import runtime_choice
 
-    async def runtimes(_db, _project_id):
+    async def runtimes(_db, _project_id, **_kwargs):
         return [{"model": "company-default", "provider_name": "test", "driver": "litellm_gateway",
                  "use_case_tags": []}]
 
@@ -71,7 +71,7 @@ def platform_model(monkeypatch):
             "evidence": staticmethod(lambda **_kwargs: {})})()
 
     _Capturing.sent = []
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", runtimes)
+    monkeypatch.setattr(runtime_choice, "configured_runtimes", runtimes)
     monkeypatch.setattr(dispatch_admission, "resolve_workspace_admission", workspace_admission)
     monkeypatch.setattr(providers, "get_provider", lambda **runtime: _Capturing(**runtime))
     return _Capturing.sent

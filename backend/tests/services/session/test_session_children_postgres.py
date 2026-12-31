@@ -14,7 +14,7 @@ from app.services.devices import chat_turn
 from app.services.devices.chat_turn import EXECUTION_TARGET_METADATA_KEY, DeviceTurnStarted
 from app.services.devices.job_state import STATUS_IDLE, STATUS_WAITING
 from app.services.session.children.ended import child_turn_ended
-from app.services.session.children.limits import (
+from app.services.session_contracts.child_limits import (
     CHILD_TASK_KEY,
     ORIGIN_CHILD,
     STATE_FINISHED,

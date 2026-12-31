@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._runtime import RuntimeCreateRequest, RuntimeUpdateRequest
+from app.schemas.admin.admin_panel import RuntimeCreateRequest, RuntimeUpdateRequest
 from app.schemas.admin.admin_runtime_panel import (
     RuntimeDirectionRequest,
 )
@@ -34,20 +34,20 @@ from app.services.control_plane_service import (
     toggle_runtime_target,
     upsert_runtime_target,
 )
-from app.web._helpers.api_guards import _require_admin_api
-from app.web._helpers.panel_serializers import _serialize_runtime_target
+from app.web.panel_payloads import serialize_runtime_target
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
 
 @router.get("/chat/api/panel/runtimes")
 async def panel_list_runtimes(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_list_runtimes(
             db,
             get_runtime_targets_func=get_runtime_targets,
-            serialize_runtime_target=_serialize_runtime_target,
+            serialize_runtime_target=serialize_runtime_target,
         )
     )
 
@@ -58,13 +58,13 @@ async def panel_add_runtime(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_add_runtime(
             db,
             payload=payload.model_dump(exclude_none=True),
             upsert_runtime_target_func=upsert_runtime_target,
-            serialize_runtime_target=_serialize_runtime_target,
+            serialize_runtime_target=serialize_runtime_target,
             actor_user_id=admin.id,
         )
     )
@@ -77,7 +77,7 @@ async def panel_move_runtime(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_move_runtime(
             db,
@@ -85,7 +85,7 @@ async def panel_move_runtime(
             direction=payload.direction,
             move_runtime_target_func=move_runtime_target,
             get_runtime_targets_func=get_runtime_targets,
-            serialize_runtime_target=_serialize_runtime_target,
+            serialize_runtime_target=serialize_runtime_target,
             actor_user_id=admin.id,
         )
     )
@@ -97,13 +97,13 @@ async def panel_toggle_runtime(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_toggle_runtime(
             db,
             target_id=target_id,
             toggle_runtime_target_func=toggle_runtime_target,
-            serialize_runtime_target=_serialize_runtime_target,
+            serialize_runtime_target=serialize_runtime_target,
             actor_user_id=admin.id,
         )
     )
@@ -116,13 +116,13 @@ async def panel_update_runtime(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_runtime(
             db,
             target_id=target_id,
             payload=payload.model_dump(exclude_none=True),
-            serialize_runtime_target=_serialize_runtime_target,
+            serialize_runtime_target=serialize_runtime_target,
             actor_user_id=admin.id,
         )
     )
@@ -134,7 +134,7 @@ async def panel_delete_runtime(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_delete_runtime(
             db,

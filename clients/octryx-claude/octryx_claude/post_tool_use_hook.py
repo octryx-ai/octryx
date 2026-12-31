@@ -7,7 +7,7 @@ import httpx
 
 from octryx_claude import contract_notices, local_tests_screens
 
-from . import codex_hook_input, hook_timings, local_decisions, local_tests, pipeline, run_contract
+from . import answer_quality, codex_hook_input, hook_timings, local_decisions, local_tests, pipeline, run_contract
 from .content_hooks import content_output
 from .handoff_hooks import auto_handoff, with_notice
 from .hook_evidence import MAX_TEST_BRIEF, _remember, _route_notice, _with_test_report, launcher_texts
@@ -34,6 +34,7 @@ def run_post_tool_use(state: LocalState, http: httpx.Client) -> int:
             note = pipeline.text(texts, "run.launcher.compound_tool", tool=tool) if tool else ""
         if context is None or str(hook_input.get("hook_event_name") or "") not in _TOOL_EXECUTED_EVENTS:
             return 0
+        answer_quality.on_hook(state, context, hook_input)
         folder = state.session_dir(context.session_key)
         parts = codex_hook_input.split_apply_patch(hook_input)  # a Codex patch: the evidence of every file it changed
         if local_decisions.load_policy(folder) is not None and not str(parts[0].get("tool_name") or "").startswith(

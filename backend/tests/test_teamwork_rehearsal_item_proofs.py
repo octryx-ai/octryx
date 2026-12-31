@@ -56,7 +56,7 @@ async def test_merged_items_survive_the_coordinators_turns_the_work_plan_commits
         (main / "docs" / "stories").mkdir(parents=True, exist_ok=True)
         (main / "docs" / "stories" / "OCX-91.md").write_text(note)  # the coordinator's own file
         await coordinator_plans(db, admin, project, thread, run, plan=plan)
-        assert push_run_wip(str(main), run.id)["state"] == "pushed"  # its turn's end (``device_jobs``)
+        assert push_run_wip(str(main), run.id, permitted=lambda: True)["state"] == "pushed"  # its turn's end (``device_jobs``)
 
     def assert_merged_everywhere(*folders: Path) -> None:
         for folder in folders:

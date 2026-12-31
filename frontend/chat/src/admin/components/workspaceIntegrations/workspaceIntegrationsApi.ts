@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/integrations`;
 const one = (workspaceId: string, integrationId: string) => `${base(workspaceId)}/${encodeURIComponent(integrationId)}`;

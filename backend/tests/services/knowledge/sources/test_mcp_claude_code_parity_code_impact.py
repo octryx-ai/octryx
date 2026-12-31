@@ -22,7 +22,7 @@ from app.services.knowledge.sources.repository_snapshot.upload import open_snaps
 from app.services.knowledge.temporal.change_types import ACTION_REQUIRED_TYPES
 from app.services.knowledge.temporal.changes import STATE_OK
 from app.services.knowledge.temporal.changes_facts import ChangeFact, ChangesResult
-from app.services.mcp_governed_knowledge import run_governed_mcp_tool
+from app.services.mcp_governed_dispatch import run_governed_mcp_tool
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.knowledge_evidence_text_support import unfenced

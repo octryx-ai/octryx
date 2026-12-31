@@ -9,6 +9,7 @@ import { act, byTestId, load, server, text, tick } from "./settingsRenderHarness
 
 const noop = () => {};
 const ok = (body) => ({ status: 200, body });
+const githubInstalled = () => ok({ native: [{ key: "github", label: "GitHub", knowledge: false, tools: 1 }] });
 
 async function mount(relative, exportName, props, answer = () => ok({})) {
   const srv = server(answer);
@@ -66,7 +67,7 @@ test("repository bootstrap form: GitHub fields, both toggles and both actions", 
     setProjectRepoBootstrapBitbucketProjectKey: set, projectRepoBootstrapEnabled: true, setProjectRepoBootstrapEnabled: set,
     projectRepoBootstrapAutoOnSessionStart: false, setProjectRepoBootstrapAutoOnSessionStart: set, projectQualityLoading: false,
     onSubmit: noop, onUseImplicitLocalFallback: noop,
-  });
+  }, githubInstalled);
   assert.deepEqual(labels(view), ["Provider", "Default branch", "Default repo name", "Project checkout subdir", "Remote visibility",
     "GitHub owner", "GitHub owner type"]);
   const all = text(view.toJSON());
@@ -138,7 +139,7 @@ test("code repository form: nine fields, the activity toggle and the edit action
     projectCodeRepositoryGraphBackend: "disabled", setProjectCodeRepositoryGraphBackend: set, projectCodeRepositoryActive: true,
     setProjectCodeRepositoryActive: set, projectCodeRepositoryLoading: false, editingProjectCodeRepositoryId: "r-1",
     resetProjectCodeRepositoryForm: noop,
-  });
+  }, githubInstalled);
   assert.deepEqual(labels(view), ["Repository name", "Repo root", "Provider", "Default branch", "Remote URL", "Description",
     "Search backend", "Semantic backend", "Structure backend", "Graph backend"]);
   assert.equal(ofType(view, "select").length, 5);

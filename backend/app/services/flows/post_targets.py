@@ -6,19 +6,21 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import AuditLog, FlowPostTarget, Project, User
+from ...models import AuditLog, FlowPostTarget, User
 from ...time_utils import utc_now
-from ..model_gateway.data_policy.classification import (
-    DATA_POLICY_CONFIG_KEY,
-    classification_rank,
-    normalized_classification,
-    resolve_data_classification,
+from ..data_classification.levels import level_registry
+from ..data_policy_contract import normalized_classification
+from ..flow_access.authoring import ADMIN_ROLES, workspace_role
+from ..flow_post_channels import release_channel
+from ..workflow_runs.sources.post_targets import (
+    definition_post_errors,
+    own_post_targets,
+    post_nodes,
+    post_target_refusal,
 )
-from ..workflow_runs.platform.catalog import CHANNEL_POST
-from .authoring import ADMIN_ROLES, workspace_role
 
 DEFAULT_CEILING = "internal"
 NOT_FOUND = {"code": "post_target_not_found", "message": "No such place to post."}
@@ -40,70 +42,9 @@ async def bind_channel(db: AsyncSession, *, project_id: str, channel_config_id: 
     return target, True
 
 
-async def release_channel(db: AsyncSession, channel_config_id: int) -> None:
-    # The bot behind these places is gone: they take no more posts, and nothing holds the removed config.
-    await db.execute(update(FlowPostTarget).where(FlowPostTarget.channel_config_id == channel_config_id,
-                                                  FlowPostTarget.deleted_at.is_(None)).values(deleted_at=utc_now()))
-    await db.execute(update(FlowPostTarget).where(FlowPostTarget.channel_config_id == channel_config_id)
-                     .values(channel_config_id=None))
-
-
 def _audit(user_id: str, target: FlowPostTarget, action: str, **details: Any) -> AuditLog:
     return AuditLog(user_id=user_id, action=f"flow_post_target.{action}", resource_type="flow_post_target",
                     resource_id=target.id, project_id=target.project_id, details={"name": target.name, **details})
-
-
-async def _live(db: AsyncSession, target_id: str, workspace_id: str | None) -> FlowPostTarget | None:
-    target = await db.get(FlowPostTarget, str(target_id or ""))
-    if target is None or target.deleted_at is not None or target.project_id != workspace_id:
-        return None
-    return target
-
-
-async def own_post_targets(db: AsyncSession, user_id: str, workspace_id: str | None) -> frozenset[str]:
-    rows = await db.execute(select(FlowPostTarget.id).where(
-        FlowPostTarget.project_id == workspace_id, FlowPostTarget.owner_user_id == user_id,
-        FlowPostTarget.deleted_at.is_(None)))
-    return frozenset(rows.scalars())
-
-
-def _workspace_classification(project: Project | None) -> str:
-    policy = dict(project.config or {}).get(DATA_POLICY_CONFIG_KEY) if project is not None else None
-    return resolve_data_classification(project_data_policy=policy).classification
-
-
-async def post_target_refusal(db: AsyncSession, target_id: Any, workspace_id: str | None) -> dict[str, str] | None:
-    target = await _live(db, str(target_id or ""), workspace_id)
-    if target is None:
-        return {"code": "post_target_unknown",
-                "message": "The place to post is not bound to this Workspace (or was removed)."}
-    level = _workspace_classification(await db.get(Project, workspace_id))
-    if not level:
-        return {"code": "workspace_classification_missing",
-                "message": "The Workspace has no data classification, so nothing is posted from it. A Workspace "
-                           "admin sets it in the Workspace's settings."}
-    rank, ceiling = classification_rank(level), classification_rank(target.classification_ceiling)
-    if rank is None or ceiling is None or rank > ceiling:
-        return {"code": "post_target_above_ceiling",
-                "message": f"The Workspace's data is {level or 'not classified'}; {target.name} takes data up to "
-                           f"{target.classification_ceiling} only."}
-    return None
-
-
-def post_nodes(definition: Any) -> list[dict[str, Any]]:
-    nodes = definition.get("nodes") if isinstance(definition, dict) else None
-    return [node for node in nodes or [] if isinstance(node, dict) and node.get("type") == "platform_action"
-            and dict(node.get("config") or {}).get("action") == CHANNEL_POST]
-
-
-async def definition_post_errors(db: AsyncSession, definition: Any, workspace_id: str | None) -> list[dict[str, str]]:
-    errors = []
-    for node in post_nodes(definition):
-        target = dict(dict(node.get("config") or {}).get("params") or {}).get("target")
-        if refusal := await post_target_refusal(db, target, workspace_id):
-            errors.append({"code": refusal["code"], "node_id": str(node.get("id") or ""),
-                           "message": f"Post step '{node.get('id')}': {refusal['message']}"})
-    return errors
 
 
 def _view(target: FlowPostTarget, user: User, role: str) -> dict[str, Any]:
@@ -150,7 +91,7 @@ async def set_post_target_ceiling(db: AsyncSession, *, user: User, target_id: st
         raise HTTPException(status_code=403, detail={"code": "workspace_admin_required",
                                                      "message": "Only an admin of the Workspace sets this."})
     level = normalized_classification(ceiling)
-    if classification_rank(level) is None:
+    if level_registry().rank(level) is None:
         raise HTTPException(status_code=422, detail={"code": "classification_unknown",
                                                      "message": "Name a classification level of this platform."})
     db.add(_audit(user.id, target, "ceiling_changed", previous=target.classification_ceiling, ceiling=level))

@@ -1,11 +1,56 @@
 // State of one sidebar thread group: open parents, group open, row menu, inline rename, long press and paging.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import type { ThreadGroup, ThreadSummary } from "../chatThreadTypes";
 import { sectionThreads } from "./threadTime";
 import { countThreadTree, threadTreeContainsSelected, type ThreadActionHandler } from "./threadGroupRowHandlers";
 
-export function useThreadGroupSectionState(group: ThreadGroup, onDraftSelect: (() => void) | undefined) {
+/** The ids from the top-level chat down to the selected one; empty when none is selected. */
+function pathToSelected(threads: ThreadSummary[]): string[] {
+  for (const thread of threads) {
+    if (thread.isSelected) {
+      return [thread.id];
+    }
+    const below = pathToSelected(thread.subThreads ?? []);
+    if (below.length) {
+      return [thread.id, ...below];
+    }
+  }
+  return [];
+}
+
+/** Reveals a chat once when it becomes the selected one; a refresh keeps what the user folded since. */
+function useRevealSelected(
+  sessions: ThreadSummary[],
+  searching: boolean,
+  setGroupOpen: Dispatch<SetStateAction<boolean>>,
+  setExpandedParents: Dispatch<SetStateAction<Record<string, boolean>>>,
+) {
+  const revealedId = useRef<string | null>(null);
+  useEffect(() => {
+    const path = pathToSelected(sessions);
+    const selectedId = path.at(-1) ?? null;
+    // A search can leave the selected chat out: that is no selection change.
+    if (selectedId === revealedId.current || (!selectedId && searching)) {
+      return;
+    }
+    revealedId.current = selectedId;
+    if (!selectedId) {
+      return;
+    }
+    setGroupOpen(true);
+    const parents = path.slice(0, -1).map((id) => [id, true] as const);
+    if (parents.length) {
+      setExpandedParents((current) => ({ ...current, ...Object.fromEntries(parents) }));
+    }
+  }, [sessions, searching, setGroupOpen, setExpandedParents]);
+}
+
+export function useThreadGroupSectionState(
+  group: ThreadGroup,
+  onDraftSelect: (() => void) | undefined,
+  searching = false,
+) {
   const [expandedParents, setExpandedParents] = useState<
     Record<string, boolean>
   >({});
@@ -26,22 +71,7 @@ export function useThreadGroupSectionState(group: ThreadGroup, onDraftSelect: ((
   );
   const sections = useMemo(() => sectionThreads(group.sessions), [group.sessions]);
 
-  useEffect(() => {
-    let hasSelectedThread = false;
-    setExpandedParents((current) => {
-      const next = { ...current };
-      for (const thread of group.sessions) {
-        if (threadTreeContainsSelected(thread)) {
-          next[thread.id] = true;
-          hasSelectedThread = true;
-        }
-      }
-      return next;
-    });
-    if (hasSelectedThread) {
-      setGroupOpen(true);
-    }
-  }, [group.sessions]);
+  useRevealSelected(group.sessions, searching, setGroupOpen, setExpandedParents);
 
   const hasDraft = Boolean(onDraftSelect);
   useEffect(() => {
@@ -71,11 +101,8 @@ type GroupState = ReturnType<typeof useThreadGroupSectionState>;
 // Opening a parent row, running a row menu action, and loading the next page of the group.
 export function createThreadGroupActions(state: GroupState, onLoadMore: (() => void | Promise<void>) | undefined) {
   const { setExpandedParents, setOpenMenuThreadId, loadingMore, setLoadingMore } = state;
-  const toggleParent = (threadId: string) => {
-    setExpandedParents((current) => ({
-      ...current,
-      [threadId]: !current[threadId],
-    }));
+  const toggleParent = (threadId: string, expanded: boolean) => {
+    setExpandedParents((current) => ({ ...current, [threadId]: !expanded }));
   };
 
   const runAction = async (

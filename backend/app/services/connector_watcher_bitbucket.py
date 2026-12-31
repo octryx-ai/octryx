@@ -3,22 +3,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .connector_watcher_bitbucket_payload import (
-    _actor,
-    _build,
-    _comment,
-    _commit,
-    _commits,
-    _drop_empty,
-    _first_ref_change,
-    _payload_repository,
-    _pull_request,
-    _reviewer,
-    _short_ref,
-)
-from .secure_work.jira_values import blank_to_none, parse_datetime
+from .connector_watcher_bitbucket_payload import BitbucketEvent, read_bitbucket_event
+from .connector_watcher_values import without_empty_values
+from .secure_work.work_item_values import blank_to_none, parse_datetime
 
-JIRA_KEY_RE = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
+ISSUE_KEY_RE = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
 ZERO_HASHES = {
     "0000000000000000000000000000000000000000",
     "00000000000000000000000000000000000000000000",
@@ -27,57 +16,58 @@ ZERO_HASHES = {
 
 def normalize_bitbucket_event(payload: dict[str, Any], *, watcher_scope: dict[str, Any]) -> dict[str, Any]:
     event_key = str(payload.get("eventKey") or payload.get("event_key") or payload.get("event_type") or "").strip()
-    repository = _payload_repository(payload)
-    pull_request = _pull_request(payload)
-    ref_change = _first_ref_change(payload)
-    commit = _commit(payload, ref_change=ref_change)
-    build = _build(payload)
-    comment = _comment(payload)
-    reviewer = _reviewer(payload)
-    actor = _actor(payload)
-    action = _action(event_key, payload, pull_request=pull_request, ref_change=ref_change, build=build)
+    event = read_bitbucket_event(payload)
+    pull_request = event.pull_request
+    action = _action(
+        event_key, payload, pull_request=pull_request, ref_change=event.ref_change, build=event.build
+    )
     event_type = f"bitbucket.{action}"
-    branch = _branch(payload, pull_request=pull_request, ref_change=ref_change)
-    force_push = _is_force_push(payload, ref_change=ref_change, action=action)
+    branch = _branch(payload, event)
+    force_push = _is_force_push(payload, ref_change=event.ref_change, action=action)
+    human_actor = _human_actor(payload, event.actor)
     external_id = _external_id(
         payload,
         action=action,
         pull_request=pull_request,
         branch=branch,
-        commit=commit,
-        build=build,
+        commit=event.commit,
+        build=event.build,
     )
     occurred_at = parse_datetime(payload.get("occurred_at") or payload.get("date") or payload.get("timestamp"))
-    work_item_keys = _work_item_keys(payload, pull_request=pull_request, branch=branch, commit=commit, comment=comment)
+    work_item_keys = _work_item_keys(
+        payload, pull_request=pull_request, branch=branch, commit=event.commit, comment=event.comment
+    )
     scope = _event_scope(
         watcher_scope,
-        repository=repository,
+        repository=event.repository,
         branch=branch,
         pull_request=pull_request,
         work_item_keys=work_item_keys,
     )
-    normalized = _drop_empty(
+    normalized = without_empty_values(
         {
             "bitbucket_action": action,
-            "repository": repository,
+            "repository": event.repository,
             "branch": branch,
             "target_branch": pull_request.get("target_branch"),
             "pull_request": pull_request,
-            "commit": commit,
-            "commits": _commits(payload),
-            "comment": comment,
-            "reviewer": reviewer,
-            "build": build,
+            "commit": event.commit,
+            "commits": event.commits,
+            "comment": event.comment,
+            "reviewer": event.reviewer,
+            "build": event.build,
             "force_push": force_push,
             "work_item_keys": work_item_keys,
-            "requires_replan": _requires_replan(payload, force_push=force_push, branch=branch, action=action),
-            "human_actor": _human_actor(payload, actor),
+            "requires_replan": _requires_replan(
+                payload, force_push=force_push, branch=branch, action=action, human_actor=human_actor
+            ),
+            "human_actor": human_actor,
         }
     )
     return {
         "event_type": event_type,
         "external_id": external_id,
-        "actor": actor,
+        "actor": event.actor,
         "occurred_at": occurred_at,
         "scope": scope,
         "normalized": normalized,
@@ -145,7 +135,7 @@ def _event_scope(
 ) -> dict[str, Any]:
     return {
         **watcher_scope,
-        **_drop_empty(
+        **without_empty_values(
             {
                 "bitbucket_project_key": repository.get("project_key"),
                 "repository_slug": repository.get("slug"),
@@ -160,11 +150,9 @@ def _event_scope(
     }
 
 
-def _branch(payload: dict[str, Any], *, pull_request: dict[str, Any], ref_change: dict[str, Any]) -> str | None:
+def _branch(payload: dict[str, Any], event: BitbucketEvent) -> str | None:
     return blank_to_none(
-        payload.get("branch")
-        or pull_request.get("source_branch")
-        or _short_ref(ref_change.get("refId") or ref_change.get("ref_id"))
+        payload.get("branch") or event.pull_request.get("source_branch") or event.changed_branch
     )
 
 
@@ -202,7 +190,9 @@ def _is_force_push(payload: dict[str, Any], *, ref_change: dict[str, Any], actio
     )
 
 
-def _requires_replan(payload: dict[str, Any], *, force_push: bool, branch: str | None, action: str) -> bool:
+def _requires_replan(
+    payload: dict[str, Any], *, force_push: bool, branch: str | None, action: str, human_actor: bool
+) -> bool:
     if payload.get("requires_replan") is not None:
         return bool(payload.get("requires_replan"))
     replan_actions = {
@@ -212,7 +202,7 @@ def _requires_replan(payload: dict[str, Any], *, force_push: bool, branch: str |
         "branch.created",
         "branch.deleted",
     }
-    return bool(branch and action in replan_actions and (force_push or _human_actor(payload, _actor(payload))))
+    return bool(branch and action in replan_actions and (force_push or human_actor))
 
 
 def _human_actor(payload: dict[str, Any], actor: str | None) -> bool:
@@ -242,7 +232,7 @@ def _work_item_keys(
     for value in text_parts:
         if not value:
             continue
-        for match in JIRA_KEY_RE.findall(str(value)):
+        for match in ISSUE_KEY_RE.findall(str(value)):
             if match not in keys:
                 keys.append(match)
     return keys[:20]

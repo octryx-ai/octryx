@@ -2,7 +2,6 @@
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 
 import {
-  bulkResultMessage,
   performThreadBulkAction,
   restoreThreads,
   type ThreadBulkResult,
@@ -22,10 +21,12 @@ type ResultArgs = Omit<ThreadBulkArgs, "canDeleteThreads" | "threadSearchQuery">
 };
 
 export function useThreadBulkResults(args: ResultArgs) {
-  const { readJson, loadState, selectedSessionId, newThreadSearch, forgetThreads, dialog, setDialog, toast, setToast, exit } = args;
+  const { readJson, loadState, refreshThreadList, selectedSessionId, newThreadSearch, forgetThreads } = args;
+  const { dialog, setDialog, setToast, exit } = args;
   const showResult = useCallback((action: ThreadBulkAction, result: ThreadBulkResult) => {
     setToast({
-      text: bulkResultMessage(action, result),
+      action,
+      result,
       undoIds: action === "archive" ? result.affectedIds : [],
       secondsLeft: UNDO_SECONDS,
     });
@@ -40,6 +41,7 @@ export function useThreadBulkResults(args: ResultArgs) {
       const result = await performThreadBulkAction({
         readJson,
         loadState,
+        refreshThreadList,
         selection: dialog.selection,
         action: dialog.action,
         selectedSessionId,
@@ -49,16 +51,17 @@ export function useThreadBulkResults(args: ResultArgs) {
       exit();
       showResult(dialog.action, result);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "The action failed";
+      const message = error instanceof Error ? error.message : "";
       setDialog((current) => (current ? { ...current, running: false, error: message } : current));
     }
-  }, [dialog, exit, forgetThreads, loadState, newThreadSearch, readJson, selectedSessionId, setDialog, showResult]);
+  }, [dialog, exit, forgetThreads, loadState, newThreadSearch, readJson, refreshThreadList, selectedSessionId, setDialog, showResult]);
 
   const archiveOne = useCallback(
     async (thread: ThreadRef) => {
       const result = await performThreadBulkAction({
         readJson,
         loadState,
+        refreshThreadList,
         selection: toggleThread(EMPTY_THREAD_SELECTION, thread),
         action: "archive",
         selectedSessionId,
@@ -67,18 +70,15 @@ export function useThreadBulkResults(args: ResultArgs) {
       });
       showResult("archive", result);
     },
-    [forgetThreads, loadState, newThreadSearch, readJson, selectedSessionId, showResult],
+    [forgetThreads, loadState, newThreadSearch, readJson, refreshThreadList, selectedSessionId, showResult],
   );
 
-  const { undo, restore, dismissToast } = useThreadBulkRestore(readJson, loadState, toast, setToast, showResult);
+  const { undo, restore, dismissToast } = useThreadBulkRestore(args, showResult);
   return { confirmDialog, archiveOne, undo, restore, dismissToast };
 }
 
 function useThreadBulkRestore(
-  readJson: ThreadBulkArgs["readJson"],
-  loadState: ThreadBulkArgs["loadState"],
-  toast: ThreadBulkToast | null,
-  setToast: Setter<ThreadBulkToast | null>,
+  { readJson, loadState, refreshThreadList, selectedSessionId, toast, setToast }: ResultArgs,
   showResult: (action: ThreadBulkAction, result: ThreadBulkResult) => void,
 ) {
   const undo = useCallback(async () => {
@@ -87,18 +87,18 @@ function useThreadBulkRestore(
     if (!ids.length) {
       return;
     }
-    const result = await restoreThreads({ readJson, loadState, ids });
+    const result = await restoreThreads({ readJson, loadState, refreshThreadList, selectedSessionId, ids });
     showResult("restore", result);
-  }, [loadState, readJson, setToast, showResult, toast]);
+  }, [loadState, readJson, refreshThreadList, selectedSessionId, setToast, showResult, toast]);
 
   /** Restore from the archived view: one request, the list reloads once, the result is reported. */
   const restore = useCallback(
     async (ids: string[]) => {
-      const result = await restoreThreads({ readJson, loadState, ids });
+      const result = await restoreThreads({ readJson, loadState, refreshThreadList, selectedSessionId, ids });
       showResult("restore", result);
       return result;
     },
-    [loadState, readJson, showResult],
+    [loadState, readJson, refreshThreadList, selectedSessionId, showResult],
   );
 
   const dismissToast = useCallback(() => setToast(null), [setToast]);

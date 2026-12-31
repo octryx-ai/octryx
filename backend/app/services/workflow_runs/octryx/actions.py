@@ -1,4 +1,4 @@
-"""``workflow_action_request``: Jira, pull request and CI on the server for an octryx-claude session."""
+"""``workflow_action_request``: ticket, pull request and CI on the server for an octryx-claude session."""
 
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
+from ..platform.availability import action_available
 from ..platform.catalog import ACTIONS, validate_action_config
+from ..platform.external_writes import UNCERTAIN_CODE
 from ..records import lock_run, record_event
 from ..states import EVENT_ACTION, STATUS_RUNNING
 from .contract import contract_summary, run_contract
@@ -27,6 +29,11 @@ def _bounded(result: dict[str, Any]) -> dict[str, Any]:
     return keep
 
 
+def is_final(answer: dict[str, Any]) -> bool:
+    # An uncertain write is looked up when the session asks again; its stored answer would hide what is found.
+    return dict(answer.get("result") or {}).get("code") != UNCERTAIN_CODE
+
+
 async def request_action(db: AsyncSession, run: WorkflowRun, *, action: str, params: Any,
                          principal: Any = None, session: Any = None) -> dict[str, Any]:
     from ..platform.dispatch import APPROVAL_PENDING
@@ -34,9 +41,9 @@ async def request_action(db: AsyncSession, run: WorkflowRun, *, action: str, par
 
     params = dict(params) if isinstance(params, dict) else {}
     spec = ACTIONS.get(str(action or "").strip())
-    if spec is None or not spec.requestable:
+    if spec is None or not spec.requestable or not action_available(spec.key):
         return {"state": "invalid_request", "reason": "unknown_action",
-                "actions": sorted(key for key, item in ACTIONS.items() if item.requestable)}
+                "actions": sorted(key for key, item in ACTIONS.items() if item.requestable and action_available(key))}
     errors = validate_action_config("request", {"action": spec.key, "params": params})
     if errors:
         return {"state": "invalid_request", "reason": errors[0]["code"], "message": errors[0]["message"]}
@@ -52,17 +59,18 @@ async def request_action(db: AsyncSession, run: WorkflowRun, *, action: str, par
     digest = sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()[:16]
     key = f"request:{run.current_node_id}#{dict(run.node_state or {}).get('entry')}:{spec.key}:{digest}"
     ledger = dict(dict(run.context or {}).get("action_ledger") or {})
-    if key in ledger:
+    if key in ledger and is_final(ledger[key]):
         return {**ledger[key], "replayed": True}
     outcome, route = await typed_action(db, run, spec.key, params)
     if outcome.state == APPROVAL_PENDING:
         return {"state": "approval_pending", "approval_id": outcome.approval_id, "decide_in": contract.get("link"),
                 "message": "The platform holds this action for your approval; allow it there, then ask again."}
     answer = {"state": route, "reason": outcome.reason or None, "result": _bounded(dict(outcome.result or {}))}
-    run.context = {**dict(run.context or {}), "action_ledger": {**ledger, key: answer}}
+    if is_final(answer):
+        run.context = {**dict(run.context or {}), "action_ledger": {**ledger, key: answer}}
     record_event(db, run, EVENT_ACTION, node_id=run.current_node_id,
                  detail={"action": spec.key, "result": route, "requested_by": "octryx_claude"})
     return answer
 
 
-__all__ = ["request_action"]
+__all__ = ["is_final", "request_action"]

@@ -20,13 +20,13 @@ def shown_value(raw: Any) -> bool:
 
 
 async def seat_generation_allowed(db: AsyncSession) -> bool:
-    from ..system_config.values import get_system_config_value
+    from ..config_store.values import get_system_config_value
 
     return shown_value(await get_system_config_value(db, CONFIG_KEY))
 
 
 async def apply_allow_seat_generation_setting(db: AsyncSession, *, payload: dict[str, Any]) -> None:
-    from ..system_config.values import set_system_config_value
+    from ..config_store.values import set_system_config_value
 
     if SETTING_KEY not in payload:
         return

@@ -8,14 +8,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .agent_mode import DEFAULT_AGENT_MODE_KEY
-from .execution_strategy_intent import (
-    _effective_agent_type,
-    _Routing,
-    _routing_for_turn,
-)
+from .execution_strategy_intent import TurnRouting, resolve_turn_routing
 from .request_analysis import build_request_analysis
 from .workflow_contracts.selected_contract import build_selected_workflow_contract
-from .workflow_routing.workflow_selection import (
+from .workflow_selection.selection import (
     SELECTION_NONE,
     SELECTION_SELECTED,
     WorkflowSelection,
@@ -57,27 +53,22 @@ def resolve_execution_strategy(
     # Inputs of this turn only: no stored routing hint carries into this turn, and no keyword classifier decides.
     clean_prompt = str(prompt or "").strip()
     normalized_agent_type = str(requested_agent_type or DEFAULT_AGENT_MODE_KEY).strip() or DEFAULT_AGENT_MODE_KEY
-    routing = _routing_for_turn(
-        clean_prompt=clean_prompt, normalized_agent_type_key=normalized_agent_type.lower(),
+    routing = resolve_turn_routing(
+        clean_prompt=clean_prompt, normalized_agent_type=normalized_agent_type, agent_id=agent_id,
         agent_type_explicit=agent_type_explicit, routing_intent_override=routing_intent_override,
         routing_reason_override=routing_reason_override, support_request_signature=support_request_signature,
         workflow_routing_policy_resolution=workflow_routing_policy_resolution,
-    )
-    explicit_target_selected = bool(str(agent_id or "").strip())
-    effective_agent_type, routing = _effective_agent_type(
-        routing, clean_prompt=clean_prompt, normalized_agent_type=normalized_agent_type, agent_id=agent_id,
-        agent_type_explicit=agent_type_explicit, explicit_target_selected=explicit_target_selected,
     )
     selection = workflow_selection_from_resolution(workflow_routing_policy_resolution)
     workflow_contract = _selected_workflow_contract(
         selection, clean_prompt=clean_prompt, routing_reason=routing.reason,
         workflow_routing_policy_resolution=workflow_routing_policy_resolution, project_id=project_id,
-        capability_type=_capability_type_for_agent_type(effective_agent_type),
+        capability_type=_capability_type_for_agent_type(routing.effective_agent_type),
         workflow_decisions=workflow_decisions,
     )
     return _strategy_decision(
         selection, routing, workflow_contract=workflow_contract, allow_workflow_contracts=allow_workflow_contracts,
-        explicit_target_selected=explicit_target_selected, effective_agent_type=effective_agent_type,
+        explicit_target_selected=bool(str(agent_id or "").strip()),
     )
 
 
@@ -111,12 +102,11 @@ def _selected_workflow_contract(
 
 def _strategy_decision(
     selection: WorkflowSelection,
-    routing: _Routing,
+    routing: TurnRouting,
     *,
     workflow_contract: dict[str, Any],
     allow_workflow_contracts: bool,
     explicit_target_selected: bool,
-    effective_agent_type: str,
 ) -> ExecutionStrategyDecision:
     # A disabled workflow contract falls back to direct.
     workflow_id = str(workflow_contract.get("workflow_id") or "").strip()
@@ -125,7 +115,7 @@ def _strategy_decision(
         "routing_reason": routing.reason,
         "routing_intent_confidence": routing.confidence,
         "routing_intent_source": routing.source,
-        "effective_agent_type": effective_agent_type,
+        "effective_agent_type": routing.effective_agent_type,
         "workflow_selection": selection.to_metadata(),
     }
     if workflow_id and not allow_workflow_contracts:
@@ -144,7 +134,7 @@ def _strategy_decision(
             # An unresolved selection (unknown key, pending proposal, inactive Workspace) is
             # its own reason; the execution profile and the gate decide whether the turn runs.
             reason = f"strategy:workflow_selection_{selection.state}"
-        elif effective_agent_type == "coding":
+        elif routing.effective_agent_type == "coding":
             reason = "strategy:direct_coding"
         elif routing.intent == "operations":
             reason = "strategy:direct_operations"

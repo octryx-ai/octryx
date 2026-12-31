@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_plugins.events_version import stored_version
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from ...models import TriggerEvent
 
 
 async def emit(db: AsyncSession, event: dict[str, Any]) -> str | None:
@@ -16,4 +20,10 @@ async def emit(db: AsyncSession, event: dict[str, Any]) -> str | None:
                             verified=event["verified"], occurred_at=event["occurred_at"])
 
 
-__all__ = ["emit"]
+async def already_taken(db: AsyncSession, *, workspace_id: str, type: str, dedupe_key: str, version: int) -> bool:
+    row = (await db.execute(select(TriggerEvent.type, TriggerEvent.data).where(
+        TriggerEvent.project_id == workspace_id, TriggerEvent.dedupe_key == dedupe_key))).first()
+    return row is not None and row.type == type and stored_version(row.data) == version
+
+
+__all__ = ["already_taken", "emit"]

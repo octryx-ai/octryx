@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
+from app.services.gateway_contract.errors import GATEWAY_STATE_REQUEST_REJECTED
+from app.services.gateway_contract.upstream_detail import upstream_error_detail
 from app.services.model_gateway.litellm import LiteLLMGatewayError
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_REQUEST_REJECTED
-from app.services.model_gateway.litellm.upstream_detail import upstream_error_detail
 from app.services.work_item_analysis.auto_start import auto_candidates
 from app.services.work_item_analysis.runner import analyze_work_item
 from tests.agent_gateway.seat_presence_support import _bearer

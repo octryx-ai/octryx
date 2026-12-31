@@ -44,6 +44,7 @@ async def test_git_file_intelligence_and_coupling_map_on_real_repo(tmp_path: Pat
     coupling = await git_coupling_map(cwd=repo, changed_files=["service.py"], threshold=0.5)
 
     assert intelligence["stats"]["total_commits"] >= 2
+    assert intelligence["tickets"] == intelligence["jira_tickets"]
     assert "PROJ-100" in intelligence["jira_tickets"] or "PROJ-101" in intelligence["jira_tickets"]
     assert any(item["file"] == "test_service.py" for item in intelligence["co_changed_files"])
     assert any(item["file"] == "test_service.py" for item in coupling["coupled_files"])
@@ -98,10 +99,12 @@ async def test_git_function_blame_conflict_predictor_and_pr_context_on_real_repo
 
     assert blame["symbol"] == "handle_refresh"
     assert blame["primary_author"] == "Dev"
+    assert blame["tickets"] == blame["jira_tickets"]
     assert "PROJ-401" in blame["jira_tickets"] or "PROJ-402" in blame["jira_tickets"]
     assert predictor["risk"] == "high"
     assert predictor["overlapping_pull_requests"][0]["id"] == "PR-9"
     assert pr_context["pull_request"]["id"] == "PR-9"
+    assert pr_context["related_tickets"] == pr_context["related_jira"]
     assert pr_context["related_jira"]
 
 

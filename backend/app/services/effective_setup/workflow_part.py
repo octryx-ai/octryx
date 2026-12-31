@@ -6,10 +6,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.visibility import normalized_tool_policy
+
 from ..run_capability.definition_contract import declared_workflow_capability
 from ..workflow_checks.library import workflow_checks
-from ..workflow_routing.tool_policy import normalized_tool_policy
-from ..workflow_routing.workflow_selection import SELECTION_UNKNOWN_KEY, workflow_selection_from_resolution
+from ..workflow_selection.selection import SELECTION_UNKNOWN_KEY, workflow_selection_from_resolution
 from .parts import PART_WORKFLOW, SetupPart, tokens_of
 
 WORKFLOWS_TAB = "workflowList"

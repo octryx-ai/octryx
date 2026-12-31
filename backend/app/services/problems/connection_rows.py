@@ -5,6 +5,8 @@ from __future__ import annotations
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import provider_policy
+
 from ...models import ConnectorNamedConnection, WorkItemSyncConfig
 from ...models.project.knowledge_source_sync import KnowledgeSourceConnector
 from ..named_connections.contract import DEFAULT_CONNECTION_NAME
@@ -16,9 +18,9 @@ from .model import KIND_CONNECTION, SEVERITY_ATTENTION, SEVERITY_PROBLEM, Collec
 STATE_FAILING = "failing"
 REASON_FAILING = "connection_failing"
 REASON_UNLINKED = "connection_unlinked"
-KNOWLEDGE_KINDS = ("confluence", "jira", "servicenow", "kubernetes")
-PER_SPACE_KIND = "confluence"  # reads each scope item with its own connection
-INTAKE_TYPES = ("jira", "servicenow")
+KNOWLEDGE_KINDS = provider_policy.selected("CHECK_KNOWLEDGE_CONNECTION")
+PER_SCOPE = provider_policy.selected("PER_SCOPE_CONNECTION")
+INTAKE_TYPES = provider_policy.selected("WORK_INTAKE")
 
 
 async def _failing(db: AsyncSession, ctx: CollectContext) -> list[Problem]:
@@ -44,13 +46,13 @@ async def _spanning(db: AsyncSession, sources: list[KnowledgeSourceConnector]) -
     routes: dict[str, NamedConnectionRoutes] = {}
     spanning: set[str] = set()
     for source in sources:
-        if source.kind != PER_SPACE_KIND:
+        if source.kind not in PER_SCOPE:
             continue
         if source.project_id not in routes:
-            routes[source.project_id] = await workspace_routes(db, source.project_id, (PER_SPACE_KIND,),
+            routes[source.project_id] = await workspace_routes(db, source.project_id, PER_SCOPE,
                                                                secrets=False)
-        keys = scope_items(PER_SPACE_KIND, dict(source.scope or {}))
-        if len(routes[source.project_id].served_by(PER_SPACE_KIND, keys)) > 1:
+        keys = scope_items(source.kind, dict(source.scope or {}))
+        if len(routes[source.project_id].served_by(source.kind, keys)) > 1:
             spanning.add(source.id)
     return spanning
 

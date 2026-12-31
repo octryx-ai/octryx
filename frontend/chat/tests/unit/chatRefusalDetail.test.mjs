@@ -4,7 +4,7 @@
 // its operator text, never "[object Object]". Plain-text details are unchanged.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readJson, responseDetailText } from "../../src/chat/chatApiClient.ts";
+import { readJson, responseDetailText } from "../../src/features/api/chatApiClient.ts";
 
 const INACTIVE = {
   code: "agent_definition_inactive",

@@ -102,7 +102,7 @@ test("a bound Action keeps its dependencies but offers no step editing, even for
   assert.ok(ui.all.includes("Its instructions and steps belong to that agent and are edited on the agent's page."));
   const link = ui.view.root.find((node) => node.type === "a" && text(node) === "Open agent ↗");
   assert.deepEqual([link.props.href, link.props.target, link.props.rel],
-    ["/chat?area=workflows&tab=agents&agent_id=agent-1", "_blank", "noopener noreferrer"], "the canonical agent page");
+    ["/chat?area=agents&tab=agents&agent_id=agent-1", "_blank", "noopener noreferrer"], "the canonical agent page");
   // The saved disabled step stays visible, read-only, and is not presented as having run.
   const saved = ui.view.root.find((node) => node.props["data-testid"] === "bound-action-saved-steps");
   assert.ok(text(saved).includes("Step s2") && text(saved).includes("disabled"));

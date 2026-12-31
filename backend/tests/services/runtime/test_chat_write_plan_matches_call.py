@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.services.run_capability.chat_write_plan import confirmed_plan_note
-from app.services.run_capability.chat_write_plan_match import match_plan_write
+from app.services.tool_approval.write_plan_match import match_plan_write
 from app.tools.registry import execute_tool
 from tests.chat_write_plan_support import chat, writes  # noqa: F401 - fixtures
 from tests.services.runtime.test_chat_write_plan import _confirm, _propose

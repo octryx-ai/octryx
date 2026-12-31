@@ -150,5 +150,9 @@ async def test_a_review_call_above_the_haiku_price_tier_is_priced_at_the_step(db
     monkeypatch.setattr("app.services.budget.compute_usage_event_cost_attribution", attribution)
     monkeypatch.setattr("app.services.workflow_runs.records.main_session_id", main_session)
     added = []
-    await attempts._record_usage(SimpleNamespace(add=added.append), SimpleNamespace(requested_by=admin.id), both, "a1")
+    session_like, run = SimpleNamespace(add=added.append), SimpleNamespace(requested_by=admin.id)
+    await attempts.record_review_usage(session_like, run, both, "a1")
     assert added[0].cost == Decimal("0.241") + Decimal("0.151") * 4
+    for _ in range(2):  # an answer outside the review node has no attempt: each call keeps its own id
+        await attempts.record_review_usage(session_like, run, both)
+    assert added[0].request_id.endswith(":a1") and len({event.request_id for event in added}) == 3

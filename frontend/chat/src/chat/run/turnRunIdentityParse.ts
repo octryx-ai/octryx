@@ -7,7 +7,7 @@
 // `unresolved` kind. The reserved `verifying` state is deliberately absent
 // and parses as unrecognized.
 
-import type { ClosedValue } from "./turnExecutionSummary.types";
+import type { ClosedValue } from "./closedValue";
 
 export const TURN_RUN_IDENTITY_KINDS = [
   "product_run",

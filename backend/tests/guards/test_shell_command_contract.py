@@ -7,9 +7,9 @@ ROOT = Path(__file__).resolve().parents[3]
 NAME_READ = re.compile(r'(?:==|!=)\s*"(?:Bash|Monitor)"|"(?:Bash|Monitor)"\s*(?:==|!=)|\{\s*"(?:Bash|Monitor)"'
                        r'|"(?:Bash|Monitor)"\s*\}|in\s*\(\s*"(?:Bash|Monitor)"|\bBASH_TOOL\w*\b|\bSHELL(?:_LIKE)?_TOOLS\b'
                        r'|\bSHELL_LIKE\b|^\s*\w+\s*(?::[^=]+)?=\s*"(?:Bash|Monitor)"\s*(?:#.*)?$')
-OWNERS = {"backend/app/services/agent_gateway/tool_check.py", "clients/octryx-claude/octryx_claude/shell_tools.py"}
+OWNERS = {"backend/app/services/gateway_contract/shell_tools.py", "clients/octryx-claude/octryx_claude/shell_tools.py"}
 # Only names, no command read: a client permission's text and a skill's allowed tools turned into policy.
-NAME_ONLY = {"backend/app/services/policy_engine/translator.py", "backend/app/services/skill_catalog/readiness.py"}
+NAME_ONLY = {"backend/app/services/agent_gateway/cedar_rules.py", "backend/app/services/skill_catalog/readiness.py"}
 
 def _sources() -> list[Path]:
     return [*sorted((ROOT / "backend/app").rglob("*.py")),

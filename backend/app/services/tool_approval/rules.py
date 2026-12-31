@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ...tools.definitions import get_tool_definition_metadata
-from ...tools.definitions.write_risk import OUTBOUND_MESSAGE_DEFINITION_NAMES
-from .policy import effective_policy
+from app.tool_contracts.call_metadata import get_tool_call_metadata
+from app.tool_contracts.write_risk import OUTBOUND_MESSAGE_DEFINITION_NAMES
+
+from ..tool_approval_policy import effective_policy
 
 RULE_OUTBOUND_MESSAGE = "outbound_message"
 RULE_CHAT_CONNECTOR_WRITE = "chat_connector_write"
@@ -75,6 +76,7 @@ def tool_approval_requirement(
     chat_platform_write: bool = False,
     unattended_external_write: bool = False,
     device_external_write: bool = False,
+    params: dict[str, Any] | None = None,
 ) -> ToolApprovalRequirement:
     # A chat write is confirmed by the person, whatever the policy says.
     normalized_name = str(tool_name or "").strip()
@@ -83,7 +85,7 @@ def tool_approval_requirement(
     policy = effective_policy(project_config if isinstance(project_config, dict) else {})
     # The dispatched tool's own risk stays a floor: an explicit subject may only
     # add a governed risk, never lower an existing project rule's reach.
-    definition_risk = str(get_tool_definition_metadata(normalized_name).risk or "").strip().lower()
+    definition_risk = str(get_tool_call_metadata(normalized_name, params).risk or "").strip().lower()
     subject_risk = str(subject.risk or "").strip().lower() if subject is not None else ""
     risk = subject_risk or definition_risk
     forced = _per_call_requirement(

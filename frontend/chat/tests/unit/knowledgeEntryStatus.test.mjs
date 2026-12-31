@@ -2,7 +2,7 @@
 // waiting (5966 indexing jobs done)" and "About these numbers"; the indexing backlog only while there is one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { statusItems } from "../../src/chat/knowledge/knowledgeEntryStatus.ts";
+import { statusItems } from "../../src/features/knowledge/knowledgeEntryStatus.ts";
 
 const NOW = Date.parse("2026-11-06T21:00:00Z");
 const document = (id) => ({ source_id: id, source_key: id, display_title: id, revision_count: 1, latest_revision_ordinal: 1 });

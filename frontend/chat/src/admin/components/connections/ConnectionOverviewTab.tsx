@@ -1,10 +1,11 @@
 // The Overview tab of one connection: the last test's checks, its name and facts, access, where it is available and,
 // for a bound type, the keys it serves.
-import { TimeText } from "../../utils/TimeText";
+import { TimeText } from "../../../features/format/TimeText";
 import { FormSection } from "../../../layout/FormSection";
 import { StatusLabel } from "../../../layout/StatusLabel";
 import { BoundScopesEditor } from "./BoundScopesEditor";
 import { AccessFields, AvailableInEditor, Field, type FieldErrors } from "./ConnectionFields";
+import { ConnectionFailure, PlatformScopeNote } from "./ConnectionNotes";
 import type { UnboundToday } from "./boundScopes";
 import type { ConnectionDraft } from "./connectionDraft";
 import { authLabel, findType, typeLabel, type accessFieldsOf, type Binding, type ConnectionType } from "./connectionTypes";
@@ -44,6 +45,7 @@ export function ConnectionOverviewTab({
 }: Props) {
   return (
     <div className="connections__tab" data-testid="connection-tab-overview">
+      <ConnectionFailure detail={detail} testResult={testResult} />
       {testResult ? <TestChecks testResult={testResult} /> : null}
       {readOnly ? <p className="connections__fact" data-testid="connection-read-only">Managed by the platform; you can read it.</p> : null}
       <FormSection title="Connection">
@@ -62,6 +64,7 @@ export function ConnectionOverviewTab({
       <FormSection title="Available in">
         <AvailableInEditor availableIn={draft.availableIn} workspaceIds={draft.workspaceIds} workspaces={workspaces}
           readOnly={readOnly} errors={errors} onChange={(next) => setDraft(next)} />
+        {readOnly ? null : <PlatformScopeNote availableIn={draft.availableIn} />}
       </FormSection>
       {binding ? (
         <FormSection title={binding.plural}>

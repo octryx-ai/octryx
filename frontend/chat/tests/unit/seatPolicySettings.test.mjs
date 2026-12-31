@@ -12,7 +12,7 @@ import {
   allowsGovernedBody, canRemoveSeatModel, readSeatPolicySettings, requiresGovernedBody, seatFlagValueText,
   seatModelProblem, seatModelsBody, seatModelsValueText, seatSettingErrorText, seatSettingsDisabled, withSeatModel,
   withoutSeatModel, seatBoundLocks, invalidSettingWarnings, seatFieldOfError,
-} from "../../src/admin/components/dataClassification/seatPolicyModel.ts";
+} from "../../src/features/dataClassification/seatPolicyModel.ts";
 import { auditChangeLabel, auditDiffLines } from "../../src/admin/components/observability/auditModel.ts";
 
 const ANSWER = {

@@ -14,11 +14,11 @@ def _runtime_write_roots() -> dict[str, Path]:
     request_audit = importlib.import_module("app.middleware.audit.request_audit")
     from app.services import corp_identity_service
     from app.services.analytics import service as analytics_service
-    from app.web._helpers import workspace_artifacts
+    from app.services.workspace_root_service import office_template_upload_root
 
     return {
         "corporate identities": corp_identity_service.CORP_IDENTITY_ROOT,
-        "office templates": workspace_artifacts._workspace_root() / "uploads" / "office-templates",
+        "office templates": office_template_upload_root(),
         "audit fallback": request_audit.AUDIT_FALLBACK_DEFAULT_FILE.parent,
         "report exports": analytics_service.REPORT_EXPORT_DIR,
     }

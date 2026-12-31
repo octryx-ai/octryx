@@ -21,6 +21,7 @@ from . import (
     engine_choice,
     handoff_cli,
     hooks,
+    knowledge_cli,
     mobile_cli,
     profiles_cli,
     seat_hooks,
@@ -52,6 +53,8 @@ def _hook(args: argparse.Namespace, state: LocalState) -> int:
 
 
 def _subcommand(args: argparse.Namespace, state: LocalState) -> int:
+    if args.command == "knowledge":
+        return knowledge_cli.upload(args)
     if args.command == "login":
         return cli_account.login_command(args, state)
     if args.command == "seat-login":

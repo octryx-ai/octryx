@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { SidePanel } from "../../../layout/SidePanel";
 import { AvailablePluginList, type RowState } from "./AvailablePluginList";
 import {
   listAvailable, loadImageReport, switchPlugin,
   type AvailablePlugin, type AvailableViewer, type ImageReport,
-} from "./pluginsApi";
+} from "../../../features/plugins/pluginsApi";
 import { afterSwitch, emptyText, pluginErrorView } from "./pluginsModel";
 import { PluginDetailPanel } from "./PluginDetailPanel";
 import { PluginImageReport } from "./PluginImageReport";
 import { PluginSettingsForm } from "./PluginSettingsForm";
-import "./plugins.css";
+import "../../../features/plugins/plugins.css";
 
 type Workspace = { id: string; name: string };
 
@@ -36,9 +37,11 @@ function useImageReport(enabled: boolean): ImageReport | null {
 // The page's state: the image's plugins, the rows being switched, the open plugin
 // and the one whose settings are asked for, and the optimistic switch.
 function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
+  const locale = useLocale();
   const [plugins, setPlugins] = useState<AvailablePlugin[] | null>(null);
   const [viewer, setViewer] = useState<AvailableViewer | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ cause: unknown } | null>(null);
+  const error = failed ? pluginErrorView(failed.cause, locale).text : null;
   const [states, setStates] = useState<Record<string, RowState>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<AvailablePlugin | null>(null);
@@ -50,10 +53,10 @@ function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
       const available = await listAvailable(workspaceId);
       setPlugins(available.plugins);
       setViewer(available.viewer);
-      setError(null);
+      setFailed(null);
     } catch (failure) {
-      setPlugins([]);
-      setError(pluginErrorView(failure).text);
+      setPlugins((current) => current ?? []);
+      setFailed({ cause: failure });
     }
   }, [workspaceId]);
   useEffect(() => { void load(); }, [load]);
@@ -77,7 +80,7 @@ function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
       else if (on && next.active && next.needs_settings) setSettingsFor(next);
     } catch (failure) {
       replace(item);
-      setState(item.plugin, { error: pluginErrorView(failure).text });
+      setState(item.plugin, { error: pluginErrorView(failure, locale).text });
     }
   };
 
@@ -88,6 +91,7 @@ function usePluginsPage(workspaceId: string | null, isPlatformAdmin: boolean) {
 // Workspace an admin switches each on or off, in Admin › Plugins a platform admin sees where they are and what the
 // last start did with the folder.
 export function PluginsPage(props: PluginsPageProps) {
+  const locale = useLocale();
   const workspaceId = props.mode === "workspace" ? props.workspace.id : null;
   const {
     plugins, viewer, error, states, open, setOpen, settingsFor, setSettingsFor, report, load, toggle, issued, setIssued,
@@ -95,17 +99,24 @@ export function PluginsPage(props: PluginsPageProps) {
   const closeSettings = () => { setSettingsFor(null); void load(); };
   const folder = report?.folder ?? null;
   const intro = props.mode === "workspace"
-    ? "Plugins come with the Octryx image. Switching one on brings its skills, workflows, roles and pages into this Workspace; switching it off keeps everything for later."
-    : "Plugins come with the Octryx image. A Workspace admin switches each on where it is needed.";
+    ? t(locale, "Plugins come with the Octryx image. Switching one on brings its skills, workflows, roles and pages into this Workspace; switching it off keeps everything for later.",
+      "Plugins werden mit dem Octryx-Image geliefert. Beim Einschalten kommen Skills, Workflows, Rollen und Seiten in diesen Workspace; beim Ausschalten bleibt alles für später erhalten.")
+    : t(locale, "Plugins come with the Octryx image. A Workspace admin switches each on where it is needed.",
+      "Plugins werden mit dem Octryx-Image geliefert. Die Workspace-Administration schaltet jedes dort ein, wo es gebraucht wird.");
 
   return (
     <div className="plg-page" data-testid={`plugins-${props.mode}`}>
       <p className="plg-muted plg-intro">{intro}</p>
-      {error ? <p className="plg-error" role="alert">{error}</p> : null}
-      {plugins === null ? <p className="plg-muted">Loading plugins…</p> : plugins.length ? (
+      {error ? (
+        <div>
+          <p className="plg-error" role="alert">{error}</p>
+          <button type="button" className="ds-btn" onClick={() => void load()}>{t(locale, "Try again", "Erneut versuchen")}</button>
+        </div>
+      ) : null}
+      {plugins === null ? <p className="plg-muted">{t(locale, "Loading plugins…", "Plugins werden geladen…")}</p> : plugins.length ? (
         <AvailablePluginList plugins={plugins} viewer={viewer} states={states} workspaces={props.mode === "platform"}
           onToggle={(item) => void toggle(item)} onOpen={(item) => setOpen(item.install_id)} onSettings={setSettingsFor} />
-      ) : error ? null : <EmptyLine text={emptyText(folder)} testId="plugins-empty" />}
+      ) : error ? null : <EmptyLine text={emptyText(folder, locale)} testId="plugins-empty" />}
       {props.mode === "platform" && props.isPlatformAdmin ? <PluginImageReport report={report} /> : null}
       {open ? (
         <PluginDetailPanel installId={open} canEdit={Boolean(viewer?.can_activate)} onClose={() => { setOpen(null); void load(); }} />
@@ -126,12 +137,15 @@ export function PluginsPage(props: PluginsPageProps) {
 function PluginSettingsPanel({ name, installId, canEdit, onClose }: {
   name: string; installId: string; canEdit: boolean; onClose: () => void;
 }) {
+  const locale = useLocale();
   return (
-    <SidePanel title={`Settings for ${name}`} subtitle="Needed before the plugin can work" onClose={onClose}
+    <SidePanel title={t(locale, `Settings for ${name}`, `Einstellungen für ${name}`)}
+      subtitle={t(locale, "Needed before the plugin can work", "Nötig, bevor das Plugin arbeiten kann")} onClose={onClose}
       size="narrow" testId="plugin-settings-panel"
-      footer={<button type="button" className="ds-btn" onClick={onClose}>Done</button>}>
+      footer={<button type="button" className="ds-btn" onClick={onClose}>{t(locale, "Done", "Fertig")}</button>}>
       <div className="plg-stack">
-        <p className="plg-muted">{name} is on. Fill in its settings and save them; until then the list shows “Needs settings”.</p>
+        <p className="plg-muted">{t(locale, `${name} is on. Fill in its settings and save them; until then the list shows “Needs settings”.`,
+          `${name} ist eingeschaltet. Füllen Sie die Einstellungen aus und speichern Sie sie; bis dahin zeigt die Liste „Einstellungen nötig“.`)}</p>
         <PluginSettingsForm installId={installId} canEdit={canEdit} />
       </div>
     </SidePanel>

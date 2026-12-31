@@ -153,4 +153,3 @@ def test_with_the_facts_off_a_merge_reports_only_its_change(device_state, tmp_pa
     main, base = _main(tmp_path, monkeypatch)
     report = _merge_job(device_state, main, base, [])
     assert "search.py" in report["change"]["patch"] and "code_map_delta" not in report
-

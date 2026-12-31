@@ -27,7 +27,9 @@ from ...models import (
     WorkerDomainExpertise,
     WorkerPoolConfig,
     WorkerRateLimit,
+    WorkerRuntimeState,
 )
+from ...models.worker.capacity import return_slot
 from ...time_utils import utc_now
 
 # Bumped whenever this process changes a pool's queue settings, so a reader that caches them (the queue
@@ -129,80 +131,52 @@ async def _refresh_rate_limit_usage(db: AsyncSession, row: WorkerRateLimit) -> N
     row.reset_day_at = (now + timedelta(days=1)).date()
 
 
-async def claim_worker_assignment(
-    db: AsyncSession,
-    *,
-    worker: AgentWorker,
-    queue_entry: TaskQueueEntry,
-    task_run: TaskRun,
-) -> None:
+async def load_measured_worker_rate_limit(db: AsyncSession, project_id: str) -> WorkerRateLimit:
+    # The stored counters are only the last reading.
+    row = await get_or_create_worker_rate_limit(db, project_id)
+    await _refresh_rate_limit_usage(db, row)
+    return row
+
+
+def require_worker_slot(worker: AgentWorker) -> None:
     runtime = worker.runtime_state
     if runtime is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Worker runtime state missing")
-    if queue_entry.assigned_to == worker.id and queue_entry.status == "in_progress":
-        _sync_runtime_slots(runtime)
-        return
-    max_parallel_tasks = _runtime_max_parallel_tasks(runtime)
-    active_tasks_count = _runtime_active_tasks_count(runtime)
-    if active_tasks_count >= max_parallel_tasks:
+    if _runtime_active_tasks_count(runtime) >= _runtime_max_parallel_tasks(runtime):
         _sync_runtime_slots(runtime)
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Worker has no available task slots")
-    runtime.active_tasks_count = active_tasks_count + 1
+
+
+async def reserve_worker_slot(db: AsyncSession, worker_id: str, priority: int) -> bool:
+    runtime = await db.get(WorkerRuntimeState, worker_id, with_for_update=True, populate_existing=True)
+    if runtime is None or runtime.active_tasks_count >= runtime.max_parallel_tasks:
+        return False
+    runtime.active_tasks_count += 1
     _sync_runtime_slots(runtime)
-    runtime.current_priority = _priority_label(int(queue_entry.priority or 5))
+    runtime.current_priority = _priority_label(priority)
     runtime.last_heartbeat = utc_now()
-
-    queue_entry.assigned_to = worker.id
-    queue_entry.assigned_at = utc_now()
-    queue_entry.started_at = utc_now()
-    queue_entry.last_heartbeat = utc_now()
-    queue_entry.status = "in_progress"
-    queue_entry.attempt_count = int(queue_entry.attempt_count or 0) + 1
-    task_run.status = "running"
-    task_run.started_at = task_run.started_at or utc_now()
+    return True
 
 
-async def release_worker_assignment(
-    db: AsyncSession,
-    *,
-    worker_id: str | None,
-    queue_entry: TaskQueueEntry | None,
-    task_run: TaskRun,
-    success: bool,
-    required_domain: str,
+async def release_worker_slot(
+    db: AsyncSession, worker_id: str, *, priority: int, success: bool, required_domain: str, task_run: TaskRun,
 ) -> None:
-    should_release_runtime = queue_entry is None or queue_entry.assigned_to == worker_id
-    if worker_id:
-        worker = (
-            await db.execute(
-                select(AgentWorker).options(selectinload(AgentWorker.runtime_state)).where(AgentWorker.id == worker_id)
-            )
-        ).scalar_one_or_none()
-        if worker and worker.runtime_state and should_release_runtime:
-            runtime = worker.runtime_state
-            runtime.active_tasks_count = max(0, _runtime_active_tasks_count(runtime) - 1)
-            _sync_runtime_slots(runtime)
-            runtime.tasks_completed_today = int(runtime.tasks_completed_today or 0) + (1 if success else 0)
-            if success and int(queue_entry.priority if queue_entry else 5) >= 8:
-                runtime.incidents_resolved_today = int(runtime.incidents_resolved_today or 0) + 1
-            runtime.current_priority = "idle" if runtime.active_tasks_count == 0 else runtime.current_priority
-            runtime.last_heartbeat = utc_now()
-            await record_capacity_snapshot(db, worker_id=worker.id)
-            await update_worker_domain_expertise(
-                db,
-                worker_id=worker.id,
-                domain=required_domain,
-                success=success,
-                duration_minutes=_run_duration_minutes(task_run),
-            )
-
-    if queue_entry:
-        queue_entry.completed_at = task_run.completed_at or utc_now()
-        queue_entry.status = "completed" if success else "failed"
-        queue_entry.last_error = task_run.error
-        queue_entry.result_session_id = task_run.session_id
-        queue_entry.last_heartbeat = utc_now()
-        queue_entry.assigned_to = None
+    runtime = await db.get(WorkerRuntimeState, worker_id, with_for_update=True, populate_existing=True)
+    if runtime is None:
+        return
+    return_slot(runtime)
+    if success:
+        runtime.tasks_completed_today += 1
+        if priority >= 8:
+            runtime.incidents_resolved_today += 1
+    runtime.last_heartbeat = utc_now()
+    await record_capacity_snapshot(db, worker_id=worker_id)
+    if task_run.status in {"skipped", "queued"}:
+        return
+    await update_worker_domain_expertise(
+        db, worker_id=worker_id, domain=required_domain, success=success,
+        duration_minutes=_run_duration_minutes(task_run),
+    )
 
 
 async def record_capacity_snapshot(db: AsyncSession, *, worker_id: str) -> None:
@@ -234,9 +208,12 @@ async def record_capacity_snapshot(db: AsyncSession, *, worker_id: str) -> None:
             )
         )
     ).scalar() or 0
+    minutes = (func.extract("epoch", TaskRun.completed_at - TaskRun.started_at) / 60
+               if db.get_bind().dialect.name == "postgresql"
+               else (func.julianday(TaskRun.completed_at) - func.julianday(TaskRun.started_at)) * 1440)
     avg_duration = (
         await db.execute(
-            select(func.avg(func.julianday(TaskRun.completed_at) - func.julianday(TaskRun.started_at))).where(
+            select(func.avg(minutes)).where(
                 TaskRun.task_id.is_not(None),
                 TaskRun.completed_at.is_not(None),
                 TaskRun.started_at.is_not(None),
@@ -254,7 +231,7 @@ async def record_capacity_snapshot(db: AsyncSession, *, worker_id: str) -> None:
             worker_id=worker.id,
             queue_depth=int(queue_depth or 0),
             active_tasks=int(worker.runtime_state.active_tasks_count or 0),
-            avg_task_duration_minutes=(float(avg_duration or 0) * 24 * 60) if avg_duration else None,
+            avg_task_duration_minutes=float(avg_duration) if avg_duration is not None else None,
             llm_cost_last_hour=Decimal(str(hourly_cost or 0)),
             cpu_pressure=cpu_pressure,
         )

@@ -1,4 +1,4 @@
-"""A Workspace's sensitive-content handling (``content_security.handling``)."""
+"""A Workspace's sensitive-content handling (``content_handling.plan``)."""
 
 from __future__ import annotations
 

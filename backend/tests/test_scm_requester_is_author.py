@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-import app.services.secure_work.coding.coding_pr_delivery as pr_delivery
+import app.services.bitbucket_pr_delivery as pr_delivery
 import app.tools.bitbucket_impl._bitbucket_pull_requests as bitbucket_prs
 import app.tools.connectors.github_pull_requests as github_prs
 import app.tools.connectors.gitlab_merge_requests as gitlab_mrs

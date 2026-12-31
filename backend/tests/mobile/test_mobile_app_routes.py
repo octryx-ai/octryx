@@ -14,7 +14,7 @@ async def test_the_app_page_loads_without_a_login_and_is_never_cached(client, pa
     page = tmp_path / "m" / "index.html"
     page.parent.mkdir()
     page.write_text("<!doctype html><title>Octryx</title>", encoding="utf-8")
-    monkeypatch.setattr(mobile_app, "_chat_app_dir", lambda: tmp_path)
+    monkeypatch.setattr(mobile_app, "chat_app_dir", lambda: tmp_path)
     client.cookies.clear()
     response = await client.get(path)
     assert response.status_code == 200 and "<title>Octryx</title>" in response.text
@@ -23,7 +23,7 @@ async def test_the_app_page_loads_without_a_login_and_is_never_cached(client, pa
 
 @pytest.mark.asyncio
 async def test_a_missing_build_is_a_plain_503(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(mobile_app, "_chat_app_dir", lambda: tmp_path)
+    monkeypatch.setattr(mobile_app, "chat_app_dir", lambda: tmp_path)
     assert (await client.get("/m")).status_code == 503
 
 

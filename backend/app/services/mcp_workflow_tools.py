@@ -9,32 +9,19 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Approval, Session, User
-from .agent_gateway.confirmation import CONFIRMATION_ACTION_PREFIX, CONFIRMATION_PURPOSE, redeem_confirmation_ticket
+from .agent_gateway.confirmation import CONFIRMATION_ACTION_PREFIX, redeem_confirmation_ticket
 from .approval.access import require_approval_visible
-from .knowledge.episodes.policy import public_origin, session_link
-from .knowledge.sources.repository_snapshot.session_target import bound_gateway_session
-from .mcp_extra_tools import EXTRA_MCP_EVIDENCE_TOOLS
-from .mcp_governed_knowledge import McpCaller
-from .mcp_workflow_confirmation import _confirmation_scope
+from .mcp_governed_caller import McpCaller
+from .mcp_workflow_confirmation import confirms_connection
+from .platform_links import public_origin, session_link
 from .run_admission.denials import WORKFLOW_ARCHIVED
 from .session.approval_decision import decide_session_approval
+from .session_contracts.gateway_session import bound_gateway_session
 from .workflow_routing.explicit_selection import (
     list_published_workflow_definitions,
     resolve_explicit_workflow_selection,
 )
 
-# The evidence tools an MCP client can call (same names as the chat tools).
-MCP_EVIDENCE_TOOLS = frozenset(
-    {
-        "knowledge_search",
-        "knowledge_read",
-        "knowledge_changes",
-        "knowledge_code_impact",
-        "jira_release_status",
-        "memory_recall",
-        *EXTRA_MCP_EVIDENCE_TOOLS,
-    }
-)
 _MAX_KEY_CHARS = 120
 
 
@@ -88,9 +75,7 @@ async def mcp_workflow_confirm(
         not action.startswith(CONFIRMATION_ACTION_PREFIX)
         or approval.requested_by != user.id
         or session is None
-        or session.project_id != workspace_id
-        or metadata.get("purpose") != CONFIRMATION_PURPOSE
-        or metadata.get("confirmation_scope") != _confirmation_scope(caller)
+        or not confirms_connection(session, caller=caller, workspace_id=workspace_id)
     ):
         # Not a confirmation of this connection: indistinguishable from an unknown id.
         return {"state": "not_found", "reason": "approval_not_found"}
@@ -133,7 +118,6 @@ async def mcp_workflow_confirm(
 
 
 __all__ = [
-    "MCP_EVIDENCE_TOOLS",
     "mcp_workflow_catalog",
     "mcp_workflow_confirm",
     "mcp_workflow_select",

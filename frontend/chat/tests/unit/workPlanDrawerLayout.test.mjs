@@ -55,7 +55,7 @@ test("the answer form, retained answers and approval preview sit inside these wr
   assert.match(answers, /className="work-change-plan__delta" data-testid="clarification-retained"/);
   const plans = ["WorkChangePlans.tsx", "WorkChangePlanView.tsx", "WorkChangePlanBlocks.tsx"]
     .map((file) => fs.readFileSync(new URL(`../../src/chat/work/${file}`, import.meta.url), "utf8")).join("\n");
-  assert.match(plans, /<PlanBlock title="Open questions">\s*<WorkPlanClarificationAnswers/);
-  assert.match(plans, /<PlanBlock title="Jira approval comment">\s*<pre>/);
+  assert.match(plans, /<PlanBlock title=\{text\(locale, "Open questions", "[^"]+"\)\}>\s*<WorkPlanClarificationAnswers/);
+  assert.match(plans, /<PlanBlock title=\{text\(locale, `\$\{issueName\} approval comment`, `\$\{issueName\}-Kommentar zur Freigabe`\)\}>\s*<pre>/);
   assert.match(plans, /className="work-change-plan__block"/);
 });

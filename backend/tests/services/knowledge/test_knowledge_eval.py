@@ -25,6 +25,7 @@ def test_the_summary_reports_rank_metrics_per_language() -> None:
     ]
     summary = report.summary()
     assert summary["hit@1"] == 0.333 and summary["recall@5"] == 0.667
+    assert summary["hit@5"] == summary["recall@5"]
     assert summary["mrr@10"] == round((1 + 1 / 3) / 3, 3)
     assert summary["en_hit@1"] == 1.0 and summary["de_hit@1"] == 0.0 and summary["misses"] == ["c"]
 

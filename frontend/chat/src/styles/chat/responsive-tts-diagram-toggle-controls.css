@@ -4,13 +4,20 @@
   width: 2.2rem;
   height: 1.2rem;
   border-radius: var(--ds-radius-pill);
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg);
+  border: 1px solid var(--muted);
   cursor: pointer;
   transition:
     background 200ms,
     border-color 200ms;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.toggle-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .toggle-switch::after {
@@ -21,7 +28,7 @@
   width: calc(1.2rem - 6px);
   height: calc(1.2rem - 6px);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--muted-strong);
   transition:
     transform 200ms,
     background 200ms;

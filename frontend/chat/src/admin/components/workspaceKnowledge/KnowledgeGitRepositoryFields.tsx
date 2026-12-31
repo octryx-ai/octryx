@@ -1,5 +1,5 @@
 import type { FormState } from "./connectorFormModel";
-import { MAX_FILE_BYTES, MAX_FILES, bytesText } from "./gitRepositoryScope";
+import { MAX_FILE_BYTES, MAX_FILES, bytesText } from "../../../features/workspaceKnowledge/gitRepositoryScope";
 import { KnowledgeFormField } from "./KnowledgeFormField";
 
 const PAIR = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "0.5rem" } as const;
@@ -21,7 +21,7 @@ export function KnowledgeGitRepositoryFields({ form, set, lockedUrl = false, url
       <div style={PAIR}>
         <KnowledgeFormField label="Repository URL">
           <input className="admin-panel__input" aria-label="Repository URL" value={form.repositoryUrl}
-            placeholder="https://github.com/<owner>/<repo>" readOnly={lockedUrl}
+            placeholder="https://<git-host>/<owner>/<repo>" readOnly={lockedUrl}
             onChange={(event) => set({ repositoryUrl: event.target.value })} />
           {urlProblem ? <span className="admin-panel__hint" role="alert" data-testid="repository-url-problem">{urlProblem}</span> : null}
         </KnowledgeFormField>

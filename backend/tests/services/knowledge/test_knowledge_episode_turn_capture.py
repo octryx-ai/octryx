@@ -14,16 +14,17 @@ from app.models.project.knowledge_evidence import (
     KnowledgeProjectionOutboxEntry,
     KnowledgeSourceRevision,
 )
+from app.services.knowledge import turn_captures
 from app.services.knowledge.episodes import turn_capture
 from app.services.knowledge.episodes.policy import POLICY_AUDIT_ACTION, set_episode_policy
 from app.services.knowledge.episodes.turn_capture import capture_turn_episode, run_turn_episode_capture
 from app.services.knowledge.memory.capture_model import CaptureModelUnavailableError
-from app.services.model_gateway.dispatch_owners import DISPATCH_OWNERS
+from app.services.model_dispatch.owners import DISPATCH_OWNERS
 from app.services.session import turn_follow_up
 from app.time_utils import utc_now
+from app.tool_definitions import get_tool_definition_metadata
+from app.tool_definitions.write_risk import BUILT_IN_INTERNAL_WRITE_DEFINITION_NAMES
 from app.tools.capability_requirements import tool_required_capability
-from app.tools.definitions import get_tool_definition_metadata
-from app.tools.definitions.write_risk import BUILT_IN_INTERNAL_WRITE_DEFINITION_NAMES
 from app.tools.knowledge_evidence.episode_summary import KnowledgeEpisodeSummaryTool
 from app.tools.registry import TOOL_REGISTRY
 from tests.knowledge_evidence_runtime_support import build_runtime
@@ -198,8 +199,8 @@ async def test_turn_capture_never_raises_and_is_hooked_after_the_memory_capture(
     async def episode(**kwargs):
         calls.append("episode")
 
-    monkeypatch.setattr(turn_follow_up, "run_turn_memory_capture", memory)
-    monkeypatch.setattr(turn_follow_up, "run_turn_episode_capture", episode)
+    monkeypatch.setattr(turn_captures, "run_turn_memory_capture", memory)
+    monkeypatch.setattr(turn_captures, "run_turn_episode_capture", episode)
     await turn_follow_up.run_completion_follow_up(
         session_factory=SessionFactory(),
         session_id="00000000-0000-0000-0000-000000000000",
@@ -212,6 +213,7 @@ async def test_turn_capture_never_raises_and_is_hooked_after_the_memory_capture(
             "latest_assistant_message_id": None,
             "latest_assistant_content": "",
         },
+        on_turn_completed=turn_captures.capture_completed_turn,
     )
     assert calls == ["memory", "episode"]
 

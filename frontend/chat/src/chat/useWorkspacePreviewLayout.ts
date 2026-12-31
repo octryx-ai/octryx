@@ -29,6 +29,39 @@ function readInitialPreviewRatio() {
     : DEFAULT_WORKSPACE_PREVIEW_RATIO;
 }
 
+// Follows the pointer until it is released, then restores the page's cursor and text selection.
+function trackPreviewResize(
+  container: HTMLElement,
+  onRatioChange: (ratio: number) => void,
+) {
+  const previousCursor = document.body.style.cursor;
+  const previousUserSelect = document.body.style.userSelect;
+
+  document.body.style.cursor = "col-resize";
+  document.body.style.userSelect = "none";
+
+  const handlePointerMove = (moveEvent: MouseEvent) => {
+    const bounds = container.getBoundingClientRect();
+    if (!bounds.width) {
+      return;
+    }
+    const nextRatio = clampPreviewRatio(
+      (moveEvent.clientX - bounds.left) / bounds.width,
+    );
+    onRatioChange(nextRatio);
+  };
+
+  const handlePointerUp = () => {
+    document.body.style.cursor = previousCursor;
+    document.body.style.userSelect = previousUserSelect;
+    window.removeEventListener("mousemove", handlePointerMove);
+    window.removeEventListener("mouseup", handlePointerUp);
+  };
+
+  window.addEventListener("mousemove", handlePointerMove);
+  window.addEventListener("mouseup", handlePointerUp);
+}
+
 export function useWorkspacePreviewLayout({ enabled }: { enabled: boolean }): {
   containerRef: RefObject<HTMLDivElement>;
   layoutStyle: CSSProperties | undefined;
@@ -66,32 +99,7 @@ export function useWorkspacePreviewLayout({ enabled }: { enabled: boolean }): {
       return;
     }
     event.preventDefault();
-    const previousCursor = document.body.style.cursor;
-    const previousUserSelect = document.body.style.userSelect;
-
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-
-    const handlePointerMove = (moveEvent: MouseEvent) => {
-      const bounds = container.getBoundingClientRect();
-      if (!bounds.width) {
-        return;
-      }
-      const nextRatio = clampPreviewRatio(
-        (moveEvent.clientX - bounds.left) / bounds.width,
-      );
-      setPreviewRatio(nextRatio);
-    };
-
-    const handlePointerUp = () => {
-      document.body.style.cursor = previousCursor;
-      document.body.style.userSelect = previousUserSelect;
-      window.removeEventListener("mousemove", handlePointerMove);
-      window.removeEventListener("mouseup", handlePointerUp);
-    };
-
-    window.addEventListener("mousemove", handlePointerMove);
-    window.addEventListener("mouseup", handlePointerUp);
+    trackPreviewResize(container, setPreviewRatio);
   };
 
   return {

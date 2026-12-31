@@ -38,8 +38,9 @@ def run_state(run: WorkflowRun) -> str:
 
 
 async def running_runs(db: AsyncSession, user: User) -> list[dict[str, Any]]:
+    from app.services.workflow_run_contracts.session_runs import main_session_id
+
     from ..workflow_runs.graph import graph_for_run
-    from ..workflow_runs.records import main_session_id
     from ..workflow_runs.runtime_target.target import target_view
     from .run_items import run_context
 

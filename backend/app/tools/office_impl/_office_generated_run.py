@@ -6,17 +6,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app.services.office.engine.package import is_template
 from app.tools.context import ToolContext
 
 from ._office_core_helpers import (
-    _artifact_for_path,
-    _resolve_path,
     _resolve_template_for_output,
     _template_path_refusal,
-    _workspace_root,
 )
 from ._office_generated_base import _GeneratedOfficeScriptToolBase
+from .workspace_files import artifact_for_path, resolve_path, workspace_root
 
 
 @dataclass(frozen=True)
@@ -37,7 +34,7 @@ async def prepare_generated_output(
     refusal = _template_path_refusal(context, template_path)
     if refusal:
         return refusal, None
-    resolved = _resolve_path(context, file_path)
+    resolved = resolve_path(context, file_path)
     resolved.parent.mkdir(parents=True, exist_ok=True)
 
     template_resolved: Path | None = None
@@ -63,6 +60,8 @@ async def run_generated_script(
     script_content: str,
     details: dict[str, Any],
 ) -> dict[str, Any]:
+    from octryx_office.engine.package import is_template
+
     resolved = output.resolved
     template_resolved = output.template_resolved
     script_path = tool._write_script(resolved, script_content)
@@ -78,9 +77,9 @@ async def run_generated_script(
     result: dict[str, Any] = {
         "success": True,
         "file_path": str(resolved),
-        "relative_path": str(resolved.relative_to(_workspace_root(context))),
+        "relative_path": str(resolved.relative_to(workspace_root(context))),
         "script_path": str(script_path),
-        "script_relative_path": str(script_path.relative_to(_workspace_root(context))),
+        "script_relative_path": str(script_path.relative_to(workspace_root(context))),
         "template_path": str(template_resolved) if template_resolved else "",
         **details,
         "validation": validation,
@@ -94,7 +93,7 @@ async def run_generated_script(
         # Build script stderr is diagnostic text: only its size is kept.
         result["stderr_chars"] = len(stderr_text)
     if resolved.exists():
-        result["artifacts"] = [_artifact_for_path(context, resolved)]
+        result["artifacts"] = [artifact_for_path(context, resolved)]
     return result
 
 

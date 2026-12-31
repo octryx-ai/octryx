@@ -10,12 +10,12 @@ from mcp.server.fastmcp import Context, FastMCP
 
 from ..db import async_session_factory
 from .mcp_auto_session import mcp_client_name
-from .mcp_governed_knowledge import SESSION_HEADER, WORKSPACE_HEADER, McpCaller, run_governed_mcp_tool
+from .mcp_governed_caller import SESSION_HEADER, WORKSPACE_HEADER, GovernedMcpToolRunner, McpCaller
+from .mcp_knowledge_descriptions import MCP_DESCRIPTIONS
 
 AuthenticatedContext = Callable[[Context | None], tuple[str, list[str] | None, str | None, tuple[str, ...]]]
 
 CLIENT_TOOL_USE_ID_META = "claudecode/toolUseId"
-_WORKSPACE_NOTE = " The Workspace is this MCP connection's (grant binding or X-Octryx-Workspace header)."
 
 
 def mcp_caller(ctx: Context | None, authenticate: AuthenticatedContext) -> McpCaller:
@@ -52,25 +52,20 @@ def _client_tool_use_id(ctx: Context | None) -> str | None:
     return value if isinstance(value, str) and 0 < len(value) <= 64 and value.isprintable() else None
 
 
-def register_governed_knowledge_tools(server: FastMCP, authenticate: AuthenticatedContext) -> None:
+def register_governed_knowledge_tools(
+    server: FastMCP, authenticate: AuthenticatedContext, *, run_tool: GovernedMcpToolRunner
+) -> None:
+    # ``run_tool`` is the governed chain (scope, rate limit, policy, audit), passed by the server that composes both.
     async def call(ctx: Context | None, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         caller = mcp_caller(ctx, authenticate)
         # Unset optional arguments stay absent, so the tool applies its own defaults and bounds.
         present = {key: value for key, value in arguments.items() if value is not None}
         async with async_session_factory() as db:
-            result = await run_governed_mcp_tool(db, caller=caller, tool_name=tool_name, arguments=present)
+            result = await run_tool(db, caller=caller, tool_name=tool_name, arguments=present)
             await db.commit()
             return result
 
-    @server.tool(
-        description=(
-            "Where a product version change (e.g. spring-boot 3.5 to 4.0) applies in THIS codebase: every "
-            "cited change fact with the exact file:line and an openable link per location. The codebase is "
-            "the session's checkout bound by octryx-claude, or pass files=[{path, content}] (build files, "
-            "application config, sources) to ask about files you have locally; repository picks one of "
-            "the candidates when asked. Read-only." + _WORKSPACE_NOTE
-        )
-    )
+    @server.tool(description=MCP_DESCRIPTIONS["knowledge_code_impact"])
     async def knowledge_code_impact(
         product: str,
         to_version: str,

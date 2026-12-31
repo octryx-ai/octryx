@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
+import * as i18n from "../../src/i18n/index.ts";
 
 const require = createRequire(import.meta.url), ts = require("typescript");
 const { act } = TestRenderer;
@@ -18,7 +19,7 @@ function load(windowStub) {
   const exports = {};
   const source = fs.readFileSync(new URL("../../src/layout/LoadingState.ts", import.meta.url), "utf8");
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-    exports, setTimeout: windowStub.setTimeout, clearTimeout: windowStub.clearTimeout, globalThis: { location: windowStub.location }, require: (name) => (name.endsWith(".css") ? {} : require(name)),
+    exports, setTimeout: windowStub.setTimeout, clearTimeout: windowStub.clearTimeout, globalThis: { location: windowStub.location }, require: (name) => (name.endsWith(".css") ? {} : name.endsWith("/i18n/index") ? i18n : require(name)),
   });
   return exports;
 }
@@ -58,6 +59,20 @@ test("singular labels read 'is'", () => {
   act(() => time.timers[0].fn());
   assert.match(text(view.root), /^The delivery pipeline is taking longer than usual\./);
   act(() => view.unmount());
+});
+
+test("the frame around the caller's label follows the chosen language", () => {
+  const time = clock();
+  const { LoadingState } = load(time.window);
+  let view;
+  try {
+    act(() => { i18n.setLocale("de"); view = TestRenderer.create(createElement(LoadingState, { label: "Repositorys" })); });
+    assert.equal(text(view.root.findByProps({ "data-testid": "loading-state" })), "Wird geladen: Repositorys…");
+    act(() => time.timers[0].fn());
+    assert.match(text(view.root), /Das Laden dauert länger als üblich\.Erneut versuchen$/);
+  } finally {
+    act(() => { view?.unmount(); i18n.setLocale("en"); });
+  }
 });
 
 test("the old loading texts may only go down", () => {

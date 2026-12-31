@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentBoardAck, AgentBoardMessage, AuditLog, WorkItem
 from ...time_utils import utc_now
-from ..access_control import _user_is_admin, get_project_role_for_user
+from ..access_control import get_project_role_for_user, user_is_admin
+from ..work_claims.handoff_policy import ADMIN_ROLES
 from .envelope import KIND_DECISION, KIND_DECISION_REQUEST
 from .message_rules import _optional_text, _refuse, body_from, options_from, refuse_secrets
 
@@ -26,7 +27,6 @@ AGENT_KINDS = KINDS - {KIND_DECISION}
 AUTHOR_AGENT = "agent"
 AUTHOR_HUMAN = "human"
 ROLE_ADMINS = "admins"
-ADMIN_ROLES = frozenset({"admin", "owner"})
 MAX_ACK_IDS = 100
 _AGENT_HASH = re.compile(r"^[0-9a-f]{24}$")
 
@@ -148,7 +148,7 @@ def _unaddressed(message: AgentBoardMessage) -> bool:
 
 
 async def may_decide(db: AsyncSession, message: AgentBoardMessage, user_id: str) -> bool:
-    if message.to_user_id == user_id or await _user_is_admin(db, user_id):
+    if message.to_user_id == user_id or await user_is_admin(db, user_id):
         return True
     if message.to_role == ROLE_ADMINS or _unaddressed(message):
         return await is_workspace_admin(db, user_id, message.project_id)

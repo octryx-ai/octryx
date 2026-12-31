@@ -68,6 +68,20 @@ function hasFallbackBackend(provenance: Record<string, unknown>) {
   );
 }
 
+function readRepositoryBackends(
+  provenance: Record<string, unknown>,
+): Record<string, string> | null {
+  const backends = provenance.repository_effective_backends;
+  if (!backends || typeof backends !== "object" || Array.isArray(backends)) {
+    return null;
+  }
+  return Object.fromEntries(
+    Object.entries(backends as Record<string, unknown>)
+      .map(([key, value]) => [key, String(value || "").trim()])
+      .filter((entry) => entry[0] && entry[1]),
+  );
+}
+
 export function extractCodeIntelligenceSummary(
   toolEvents: ToolEvent[],
 ): CodeIntelligenceAggregate {
@@ -94,20 +108,7 @@ export function extractCodeIntelligenceSummary(
     if (hasFallbackBackend(provenance)) {
       fallbackToolCalls += 1;
     }
-    if (
-      !repositoryBackends &&
-      provenance.repository_effective_backends &&
-      typeof provenance.repository_effective_backends === "object" &&
-      !Array.isArray(provenance.repository_effective_backends)
-    ) {
-      repositoryBackends = Object.fromEntries(
-        Object.entries(
-          provenance.repository_effective_backends as Record<string, unknown>,
-        )
-          .map(([key, value]) => [key, String(value || "").trim()])
-          .filter((entry) => entry[0] && entry[1]),
-      );
-    }
+    repositoryBackends ??= readRepositoryBackends(provenance);
   }
 
   const rows = [

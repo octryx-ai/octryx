@@ -2,69 +2,28 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import sys
+from collections.abc import Mapping
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import fetch as _delivery_fetch_module
-from .fetch import (
-    fetch_bitbucket_checkpoints,
-    fetch_bitbucket_releases,
-    fetch_github_checkpoints,
-    fetch_github_releases,
-    fetch_gitlab_checkpoints,
-    fetch_gitlab_releases,
-)
 from .project_workflow import load_project_workflow
 from .runners import (
     sync_checkpoint_traceability_impl,
     sync_release_traceability_impl,
 )
-from .workflows import ALLOWED_PROVIDERS
-
-FetchFn = Callable[..., Awaitable[list[dict[str, Any]]]]
+from .sources import FetchFn, delivery_sources, source_attribute
 
 
 def _normalize_text(value: Any) -> str:
     return " ".join(str(value or "").lower().replace("-", " ").replace("_", " ").split())
 
 
-def _bind_fetch_overrides(
-    *,
-    fetch_github_releases_fn: FetchFn | None = None,
-    fetch_github_checkpoints_fn: FetchFn | None = None,
-    fetch_gitlab_releases_fn: FetchFn | None = None,
-    fetch_gitlab_checkpoints_fn: FetchFn | None = None,
-    fetch_bitbucket_releases_fn: FetchFn | None = None,
-    fetch_bitbucket_checkpoints_fn: FetchFn | None = None,
-) -> None:
-    _delivery_fetch_module.fetch_github_releases = fetch_github_releases_fn
-    _delivery_fetch_module.fetch_github_checkpoints = fetch_github_checkpoints_fn
-    _delivery_fetch_module.fetch_gitlab_releases = fetch_gitlab_releases_fn
-    _delivery_fetch_module.fetch_gitlab_checkpoints = fetch_gitlab_checkpoints_fn
-    _delivery_fetch_module.fetch_bitbucket_releases = fetch_bitbucket_releases_fn
-    _delivery_fetch_module.fetch_bitbucket_checkpoints = fetch_bitbucket_checkpoints_fn
-
-
-def _resolved_fetchers(
-    *,
-    fetch_github_releases_fn: FetchFn | None = None,
-    fetch_github_checkpoints_fn: FetchFn | None = None,
-    fetch_gitlab_releases_fn: FetchFn | None = None,
-    fetch_gitlab_checkpoints_fn: FetchFn | None = None,
-    fetch_bitbucket_releases_fn: FetchFn | None = None,
-    fetch_bitbucket_checkpoints_fn: FetchFn | None = None,
-) -> dict[str, FetchFn]:
+def _resolved_fetchers(fetchers: Mapping[str, FetchFn] | None) -> dict[str, FetchFn]:
     # Resolve at call time so monkeypatched module attributes take effect.
-    return {
-        "fetch_github_releases_fn": fetch_github_releases_fn or fetch_github_releases,
-        "fetch_github_checkpoints_fn": fetch_github_checkpoints_fn or fetch_github_checkpoints,
-        "fetch_gitlab_releases_fn": fetch_gitlab_releases_fn or fetch_gitlab_releases,
-        "fetch_gitlab_checkpoints_fn": fetch_gitlab_checkpoints_fn or fetch_gitlab_checkpoints,
-        "fetch_bitbucket_releases_fn": fetch_bitbucket_releases_fn or fetch_bitbucket_releases,
-        "fetch_bitbucket_checkpoints_fn": fetch_bitbucket_checkpoints_fn or fetch_bitbucket_checkpoints,
-    }
+    names = [fetch.__name__ for source in delivery_sources().values() for fetch in source.fetchers.values()]
+    return {name: (fetchers or {}).get(name) or getattr(sys.modules[__name__], name) for name in names}
 
 
 async def sync_release_traceability(
@@ -72,25 +31,14 @@ async def sync_release_traceability(
     *,
     project_id: str,
     limit_per_repository: int = 30,
-    fetch_github_releases_fn: FetchFn | None = None,
-    fetch_github_checkpoints_fn: FetchFn | None = None,
-    fetch_gitlab_releases_fn: FetchFn | None = None,
-    fetch_gitlab_checkpoints_fn: FetchFn | None = None,
-    fetch_bitbucket_releases_fn: FetchFn | None = None,
-    fetch_bitbucket_checkpoints_fn: FetchFn | None = None,
+    fetchers: Mapping[str, FetchFn] | None = None,
 ) -> dict[str, Any]:
-    # The workflow runner resolves unset fetchers at call time, so monkeypatched module attributes take effect.
     result = await run_design_trace_sync_workflow(
         db,
         project_id=project_id,
         workflow_id="releases",
         limit_per_repository=limit_per_repository,
-        fetch_github_releases_fn=fetch_github_releases_fn,
-        fetch_github_checkpoints_fn=fetch_github_checkpoints_fn,
-        fetch_gitlab_releases_fn=fetch_gitlab_releases_fn,
-        fetch_gitlab_checkpoints_fn=fetch_gitlab_checkpoints_fn,
-        fetch_bitbucket_releases_fn=fetch_bitbucket_releases_fn,
-        fetch_bitbucket_checkpoints_fn=fetch_bitbucket_checkpoints_fn,
+        fetchers=fetchers,
     )
     result["release_candidates"] = result.get("candidate_count", 0)
     return result
@@ -101,25 +49,14 @@ async def sync_checkpoint_traceability(
     *,
     project_id: str,
     limit_per_repository: int = 30,
-    fetch_github_releases_fn: FetchFn | None = None,
-    fetch_github_checkpoints_fn: FetchFn | None = None,
-    fetch_gitlab_releases_fn: FetchFn | None = None,
-    fetch_gitlab_checkpoints_fn: FetchFn | None = None,
-    fetch_bitbucket_releases_fn: FetchFn | None = None,
-    fetch_bitbucket_checkpoints_fn: FetchFn | None = None,
+    fetchers: Mapping[str, FetchFn] | None = None,
 ) -> dict[str, Any]:
-    # The workflow runner resolves unset fetchers at call time, so monkeypatched module attributes take effect.
     result = await run_design_trace_sync_workflow(
         db,
         project_id=project_id,
         workflow_id="checkpoints",
         limit_per_repository=limit_per_repository,
-        fetch_github_releases_fn=fetch_github_releases_fn,
-        fetch_github_checkpoints_fn=fetch_github_checkpoints_fn,
-        fetch_gitlab_releases_fn=fetch_gitlab_releases_fn,
-        fetch_gitlab_checkpoints_fn=fetch_gitlab_checkpoints_fn,
-        fetch_bitbucket_releases_fn=fetch_bitbucket_releases_fn,
-        fetch_bitbucket_checkpoints_fn=fetch_bitbucket_checkpoints_fn,
+        fetchers=fetchers,
     )
     result["checkpoint_candidates"] = result.get("candidate_count", 0)
     return result
@@ -131,39 +68,20 @@ async def run_design_trace_sync_workflow(
     project_id: str,
     workflow_id: str,
     limit_per_repository: int | None = None,
-    fetch_github_releases_fn: FetchFn | None = None,
-    fetch_github_checkpoints_fn: FetchFn | None = None,
-    fetch_gitlab_releases_fn: FetchFn | None = None,
-    fetch_gitlab_checkpoints_fn: FetchFn | None = None,
-    fetch_bitbucket_releases_fn: FetchFn | None = None,
-    fetch_bitbucket_checkpoints_fn: FetchFn | None = None,
+    fetchers: Mapping[str, FetchFn] | None = None,
 ) -> dict[str, Any]:
-    fetchers = _resolved_fetchers(
-        fetch_github_releases_fn=fetch_github_releases_fn,
-        fetch_github_checkpoints_fn=fetch_github_checkpoints_fn,
-        fetch_gitlab_releases_fn=fetch_gitlab_releases_fn,
-        fetch_gitlab_checkpoints_fn=fetch_gitlab_checkpoints_fn,
-        fetch_bitbucket_releases_fn=fetch_bitbucket_releases_fn,
-        fetch_bitbucket_checkpoints_fn=fetch_bitbucket_checkpoints_fn,
-    )
-    _bind_fetch_overrides(**fetchers)
+    """Run one workflow. ``fetchers`` replaces installed fetch functions by name, for this call only."""
     workflow = await load_project_workflow(db, project_id=project_id, workflow_id=workflow_id)
     effective_limit = max(1, min(int(limit_per_repository or workflow.get("limit_per_repository") or 30), 100))
-    source_kind = str(workflow.get("source_kind") or "")
-    providers = [
-        str(value).strip().lower()
-        for value in (workflow.get("providers") if isinstance(workflow.get("providers"), list) else [])
-        if str(value).strip().lower() in ALLOWED_PROVIDERS
-    ] or ["github", "bitbucket"]
     mode = str(workflow.get("mode") or "auto_link").strip().lower()
     result = await _run_source_kind(
         db,
-        source_kind,
+        str(workflow.get("source_kind") or ""),
         project_id=project_id,
         limit_per_repository=effective_limit,
-        providers=providers,
         mode=mode,
         workflow=workflow,
+        fetchers=_resolved_fetchers(fetchers),
     )
     result["workflow"] = workflow
     result["workflow_id"] = workflow_id
@@ -178,9 +96,9 @@ async def _run_source_kind(
     *,
     project_id: str,
     limit_per_repository: int,
-    providers: list[str],
     mode: str,
     workflow: dict[str, Any],
+    fetchers: Mapping[str, FetchFn],
 ) -> dict[str, Any]:
     runners = {
         "release": sync_release_traceability_impl,
@@ -193,15 +111,18 @@ async def _run_source_kind(
         db,
         project_id=project_id,
         limit_per_repository=limit_per_repository,
-        providers=providers,
+        providers=list(workflow["providers"]),
         mode=mode,
         match_rules=list(workflow.get("match_rules") or []),
         normalize_text=_normalize_text,
+        fetchers=fetchers,
     )
 
 
+__getattr__ = source_attribute
+
+
 __all__ = [
-    "_bind_fetch_overrides",
     "_normalize_text",
     "run_design_trace_sync_workflow",
     "sync_checkpoint_traceability",

@@ -1,6 +1,6 @@
 from sqlalchemy import Column, DateTime, String, Text
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 

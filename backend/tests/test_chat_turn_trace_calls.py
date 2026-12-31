@@ -11,7 +11,6 @@ from sqlalchemy import select
 
 from app.models import DeviceJob, Message, OAuthGrant, TurnTrace, UserDevice
 from app.models import Session as AgentSession
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
 from app.services.devices.run_trace import (
     GATEWAY_JOB_KEY,
     GATEWAY_TURN_KEY,
@@ -19,10 +18,12 @@ from app.services.devices.run_trace import (
     record_device_turn,
     stamp_gateway_session,
 )
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.model_gateway.inbound.anthropic_stream import Observation
 from app.services.model_gateway.inbound.seat_transcript import SeatCallRecord
 from app.services.model_gateway.inbound.seat_transcript import _write as write_seat_call
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from app.time_utils import utc_now
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.observability_support import admin_user

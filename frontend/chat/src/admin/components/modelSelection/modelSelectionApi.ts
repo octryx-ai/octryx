@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import type { FallbackChoice } from "./modelSelectionContract";
 
 // The Default & fallback routes (backend api/routes/model_selection.py); parsed by modelSelectionContract.

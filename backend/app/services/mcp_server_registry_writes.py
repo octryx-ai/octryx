@@ -12,11 +12,11 @@ from ..models import McpServerRegistration
 from .mcp_audit_vocabulary import ACTION_ACTIVATION_CHANGED, ACTION_CONFIGURATION_UPDATED, ACTION_CREATED
 from .mcp_governance.capability_policy import normalized_mcp_server_name
 from .mcp_server_registry import (
-    _audit_change,
-    _normalize_owner,
-    _require_workspace,
+    RegistrationChange,
+    audit_registration_change,
     get_registration_by_id,
     get_scoped_registration,
+    resolve_registration_owner,
 )
 from .mcp_server_registry_config import (
     catalog_transport_metadata,
@@ -48,9 +48,8 @@ async def create_remote_mcp_server(
     commit: bool = True,
 ) -> McpServerRegistration:
     # ``commit=False`` never rolls back the caller's work.
-    owner_scope, workspace_id = _normalize_owner(body.get("owner_scope"), body.get("workspace_id"))
-    if workspace_id:
-        await _require_workspace(db, workspace_id)
+    owner = await resolve_registration_owner(db, owner_scope=body.get("owner_scope"),
+                                             workspace_id=body.get("workspace_id"))
     name = _server_name(body.get("name"))
     transport = str(body.get("transport") or "streamable-http").strip()
     if transport not in _REMOTE_TRANSPORTS:
@@ -58,8 +57,8 @@ async def create_remote_mcp_server(
     registration = McpServerRegistration(
         name=name,
         canonical_name=normalized_mcp_server_name(name),
-        owner_scope=owner_scope,
-        workspace_id=workspace_id,
+        owner_scope=owner.scope,
+        workspace_id=owner.workspace_id,
         transport=transport,
         command="",
         args_json=[],
@@ -79,7 +78,7 @@ async def create_remote_mcp_server(
             await db.rollback()
         raise HTTPException(status_code=409, detail=f"MCP server '{name}' already exists") from exc
     await db.refresh(registration, ["secret_bindings"])  # the audit counts them; never a lazy load in async
-    await _audit_change(db, registration=registration, actor_user_id=actor_user_id, action=ACTION_CREATED)
+    await audit_registration_change(db, registration, RegistrationChange(ACTION_CREATED), actor_user_id=actor_user_id)
     if commit:
         await db.commit()
     return await get_registration_by_id(db, registration.id)
@@ -96,9 +95,8 @@ async def install_catalog_mcp_server(
     preset = catalog.get(slug)
     if preset is None:
         raise HTTPException(status_code=404, detail="Unknown MCP catalog preset")
-    owner_scope, workspace_id = _normalize_owner(body.get("owner_scope"), body.get("workspace_id"))
-    if workspace_id:
-        await _require_workspace(db, workspace_id)
+    owner = await resolve_registration_owner(db, owner_scope=body.get("owner_scope"),
+                                             workspace_id=body.get("workspace_id"))
     name = _server_name(body.get("name") or preset.get("default_name") or slug)
     settings, refs = normalize_catalog_values(
         preset,
@@ -109,8 +107,8 @@ async def install_catalog_mcp_server(
     registration = McpServerRegistration(
         name=name,
         canonical_name=normalized_mcp_server_name(name),
-        owner_scope=owner_scope,
-        workspace_id=workspace_id,
+        owner_scope=owner.scope,
+        workspace_id=owner.workspace_id,
         transport=transport,
         command=command,
         args_json=args,
@@ -126,7 +124,7 @@ async def install_catalog_mcp_server(
     registration.secret_bindings = await validate_secret_bindings(
         db,
         server_name=name,
-        project_id=workspace_id,
+        project_id=owner.workspace_id,
         preset=preset,
         secret_refs=refs,
     )
@@ -136,7 +134,7 @@ async def install_catalog_mcp_server(
     except IntegrityError as exc:
         await db.rollback()
         raise HTTPException(status_code=409, detail=f"MCP server '{name}' already exists") from exc
-    await _audit_change(db, registration=registration, actor_user_id=actor_user_id, action=ACTION_CREATED)
+    await audit_registration_change(db, registration, RegistrationChange(ACTION_CREATED), actor_user_id=actor_user_id)
     await db.commit()
     return await get_registration_by_id(db, registration.id)
 
@@ -192,6 +190,6 @@ async def update_mcp_server(
     await end_registration_runtimes(mcp_client_manager, registration.id)
     changed = previous_active != bool(registration.is_active)
     action = ACTION_ACTIVATION_CHANGED if changed else ACTION_CONFIGURATION_UPDATED
-    await _audit_change(db, registration=registration, actor_user_id=actor_user_id, action=action)
+    await audit_registration_change(db, registration, RegistrationChange(action), actor_user_id=actor_user_id)
     await db.commit()
     return await get_registration_by_id(db, registration.id)

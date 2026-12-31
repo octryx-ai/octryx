@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { decisionSentence } from "../../src/admin/components/policyEngine/policyEngineDecisions.ts";
+import { decisionSentence } from "../../src/features/policyEngine/policyEngineDecisions.ts";
 import { policyIdLabel, workspaceLabel } from "../../src/admin/components/policyEngine/policyIdLabels.ts";
 import { act, byTestId, load, text } from "./policyEngineHarness.mjs";
 

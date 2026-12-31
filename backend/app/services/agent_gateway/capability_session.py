@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.tools.capability_requirements import CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
+from app.tool_contracts.capability_requirements import CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
 
 from ...models import Session
 
@@ -40,6 +40,7 @@ def _bound_root(session: Session) -> str | None:
 
 SESSION_ROOT_METADATA = "session_root"
 PERMISSION_MODE_METADATA = "permission_modes_seen"
+CURRENT_PERMISSION_MODE_METADATA = "current_permission_mode"
 PERMISSION_MODES = frozenset({"default", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "auto"})
 # Never a working root, so a session started there only reads (home, volumes, temp, system).
 _NOT_PROJECT_ROOTS = ("/", "/Users", "/home", "/Volumes", "/tmp", "/private", "/private/tmp", "/private/var", "/var",
@@ -92,10 +93,31 @@ def _session_root(session: Session, hook_input: dict[str, Any] | None) -> str | 
     return project_folder(str((hook_input or {}).get("cwd") or ""), hook_input)
 
 
+def record_permission_mode(session: Session, hook_input: dict[str, Any] | None) -> str:
+    # The mode the launcher's hook reports for the session itself, inside a workflow run too; never a tool's argument.
+    mode = _mode(hook_input)
+    metadata = dict(session.metadata_ or {})
+    seen = list(metadata.get(PERMISSION_MODE_METADATA) or [])
+    if mode in seen and metadata.get(CURRENT_PERMISSION_MODE_METADATA) == mode:
+        return mode
+    if mode not in seen:  # which modes a session ran in, for a later incident
+        metadata[PERMISSION_MODE_METADATA] = [*seen, mode][:6]
+    metadata[CURRENT_PERMISSION_MODE_METADATA] = mode
+    session.metadata_ = metadata
+    flag_modified(session, "metadata_")
+    return mode
+
+
+def recorded_permission_mode(session: Session) -> str | None:
+    # The mode of the session's latest tool check; ``None`` before the first one.
+    mode = dict(session.metadata_ or {}).get(CURRENT_PERMISSION_MODE_METADATA)
+    return mode if isinstance(mode, str) and mode in PERMISSION_MODES else None
+
+
 async def effective_capability(db: AsyncSession, *, session: Session, session_key: str,
                                hook_input: dict[str, Any] | None = None,
                                free_sessions: str = "follow_permission_mode") -> EffectiveCapability:
-    mode = _mode(hook_input)
+    mode = record_permission_mode(session, hook_input)
     root = _session_root(session, hook_input)
     if free_sessions == "read_only" or mode == "plan" or root is None:
         # No project folder (started in home, temp, ...): the session reads until it works in a project.
@@ -103,11 +125,6 @@ async def effective_capability(db: AsyncSession, *, session: Session, session_ke
     else:
         best = EffectiveCapability(CAPABILITY_DELIVER, root=root)
     metadata = dict(session.metadata_ or {})
-    seen = list(metadata.get(PERMISSION_MODE_METADATA) or [])
-    if mode not in seen:  # which modes a session ran in, for a later incident
-        metadata[PERMISSION_MODE_METADATA] = [*seen, mode][:6]
-        session.metadata_ = metadata
-        flag_modified(session, "metadata_")
     if root is not None and not _bound_root(session) and metadata.get(SESSION_ROOT_METADATA) != root:
         metadata[SESSION_ROOT_METADATA] = root
         session.metadata_ = metadata
@@ -120,4 +137,5 @@ async def effective_capability(db: AsyncSession, *, session: Session, session_ke
     return best
 
 
-__all__ = ["EFFECTIVE_CAPABILITY_METADATA", "EffectiveCapability", "effective_capability", "project_folder"]
+__all__ = ["EFFECTIVE_CAPABILITY_METADATA", "EffectiveCapability", "effective_capability", "project_folder",
+           "record_permission_mode", "recorded_permission_mode"]

@@ -1,22 +1,7 @@
-// Shared presentational parts of the user edit panel: close, check and chevron icons and the section label.
+// Shared presentational parts of the identity edit panels: check and chevron icons, section label and section outcome.
 import type { ReactNode } from "react";
 
-export function CloseIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      aria-hidden="true"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <path d="M5 5 15 15M15 5 5 15" />
-    </svg>
-  );
-}
+export type SectionNoteValue = { tone: "ok" | "error"; text: string } | null;
 
 export function CheckIcon() {
   return (
@@ -53,8 +38,16 @@ export function ChevronIcon() {
   );
 }
 
-/* ── Section header ─────────────────────────────────────────── */
-
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <p className="user-edit-panel__section-label">{children}</p>;
+}
+
+/** The outcome of the last request of a section or panel, announced where the change was made. */
+export function SectionNote({ note }: { note?: SectionNoteValue }) {
+  if (!note) return null;
+  return (
+    <p className={`user-edit-panel__note user-edit-panel__note--${note.tone}`} role={note.tone === "error" ? "alert" : "status"}>
+      {note.text}
+    </p>
+  );
 }

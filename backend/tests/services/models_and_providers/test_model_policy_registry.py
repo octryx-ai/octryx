@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Approval, AuditLog
+from app.services.approval_resolution.self_approval import self_approve_review
 from app.services.governance import four_eyes
 from app.services.governance.approval_rule import set_approval_rule
 from app.services.governance.four_eyes import SELF_APPROVAL_AUDIT_ACTION
@@ -99,7 +100,7 @@ async def test_publication_needs_a_distinct_approver(db, admitted):
     seeded, policy, revision = await _policy_in_review(db)
     with pytest.raises(RegistryRefusalError):
         await policies.publish_policy_revision(db, policy=policy, revision=revision, approval_id=None,
-                                               user=seeded.author, self_approve=True)
+                                               user=seeded.author, self_approve=self_approve_review)
     assert (await db.get(Approval, revision.approval_id)).status == "pending"
 
     await decide_approval(db, revision.approval_id, seeded.reviewer)
@@ -114,7 +115,7 @@ async def test_self_approval_only_under_the_single_admin_rule(db, admitted):
     seeded, policy, revision = await _policy_in_review(db)
     await set_approval_rule(db, rule="single_admin", actor_id=seeded.author.id)
     gate = await policies.publish_policy_revision(
-        db, policy=policy, revision=revision, approval_id=None, user=seeded.author, self_approve=True
+        db, policy=policy, revision=revision, approval_id=None, user=seeded.author, self_approve=self_approve_review
     )
     assert (revision.state, gate["status"], gate["approval_mode"]) == ("published", "approved_self_approval", "self")
     audits = (await db.execute(select(AuditLog).where(AuditLog.action == SELF_APPROVAL_AUDIT_ACTION))).scalars()

@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx
 
-from .. import upstream_retry
-from ..health import state as health_state
-from ..litellm.config import LiteLLMGatewayConfig
-from ..litellm.errors import (
+from ...gateway_contract.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_CONTEXT_PRESSURE,
     GATEWAY_STATE_TIMEOUT,
@@ -20,6 +17,10 @@ from ..litellm.errors import (
     GATEWAY_STATE_UNREACHABLE,
     gateway_state_for_status,
 )
+from ...gateway_contract.refusals import InboundRefusal
+from .. import upstream_retry
+from ..health import state as health_state
+from ..litellm.config import LiteLLMGatewayConfig
 from ..upstream_retry import (
     DOWN_RETRY_AFTER_SECONDS,
     DOWN_RETRY_WINDOW_SECONDS,
@@ -28,7 +29,7 @@ from ..upstream_retry import (
     inbound_budget,
     retryable_status,
 )
-from .refusals import InboundRefusal
+from .charge_state import ChargeState
 
 MESSAGES_PATH = "/v1/messages"
 COUNT_TOKENS_PATH = "/v1/messages/count_tokens"
@@ -94,7 +95,7 @@ def relayed_response_headers(headers: httpx.Headers) -> dict[str, str]:
 # ``received`` hears the status the moment the headers arrive, before any error body is read: the body crossed the
 # transport, so the content record says sent. The client's Authorization and x-api-key never leave the platform.
 # A call that served nothing is retried within a small budget (``upstream_retry``); while LiteLLM is down it is tried
-# once and the engine is told when to come back.
+# once and the engine is told when to come back. ``charge`` tells a caller whose call is cancelled what it may owe.
 async def send_upstream(
     client: httpx.AsyncClient,
     *,
@@ -102,17 +103,22 @@ async def send_upstream(
     body: bytes,
     headers: Mapping[str, str],
     received: Callable[[int], Awaitable[None]],
+    charge: ChargeState | None = None,
 ) -> httpx.Response | InboundRefusal:
+    charge = charge or ChargeState()
     origin = health_state.origin_of(str(client.base_url))
     budget = inbound_budget() if not health_state.is_down(origin) else RetryBudget(0, 0.0)
     seen_status = 0
     while True:
         request = client.build_request(
-            "POST", upstream_path_for(client, path), content=body, headers=forwarded_request_headers(headers)
+            "POST", upstream_path_for(client, path), content=body, headers=forwarded_request_headers(headers),
+            extensions={"trace": charge.trace},
         )
+        charge.begin()
         try:
             response = await client.send(request, stream=True)
         except httpx.TransportError as exc:
+            charge.failed(exc)
             timed_out = isinstance(exc, httpx.TimeoutException)
             state = GATEWAY_STATE_TIMEOUT if timed_out else GATEWAY_STATE_UNREACHABLE
             reason = REASON_UPSTREAM_TIMEOUT if timed_out else REASON_UPSTREAM_UNREACHABLE
@@ -121,7 +127,8 @@ async def send_upstream(
                 continue
             if seen_status:
                 await received(seen_status)
-            return _not_reached(origin, state, reason)
+            return replace(_not_reached(origin, state, reason), possible_charge=charge.possible)
+        charge.answered(response)
         status = response.status_code
         seen_status = status
         if retryable_status(status):
@@ -131,7 +138,7 @@ async def send_upstream(
                 continue
         elif 200 <= status < 300:
             health_state.record_success(origin)
-        return await _answer(response, received)
+        return await _answer(response, received, charge)
 
 
 async def _retry_after_status(response: httpx.Response, budget: RetryBudget) -> bool:
@@ -144,7 +151,7 @@ async def _retry_after_status(response: httpx.Response, budget: RetryBudget) -> 
 
 
 async def _answer(
-    response: httpx.Response, received: Callable[[int], Awaitable[None]]
+    response: httpx.Response, received: Callable[[int], Awaitable[None]], charge: ChargeState
 ) -> httpx.Response | UpstreamAnswer:
     relayed = False
     try:
@@ -152,7 +159,7 @@ async def _answer(
         if response.status_code < 300:
             relayed = True
             return response
-        return await _refusal_for_status(response)
+        return replace(await _refusal_for_status(response), possible_charge=charge.possible)
     finally:
         if not relayed:
             await response.aclose()
@@ -184,10 +191,13 @@ def upstream_path_for(client: httpx.AsyncClient, path: str) -> str:
 
 async def _compared_error_code(response: httpx.Response) -> str:
     raw = b""
-    async for chunk in response.aiter_bytes():
-        raw += chunk
-        if len(raw) > MAX_ERROR_BODY_BYTES:
-            return ""
+    try:
+        async for chunk in response.aiter_bytes():
+            raw += chunk
+            if len(raw) > MAX_ERROR_BODY_BYTES:
+                return ""
+    except httpx.HTTPError:
+        return ""  # the status alone already decides the refusal
     try:
         body = json.loads(raw)
     except ValueError:
@@ -248,6 +258,6 @@ __all__ = [
 
 
 def no_seat_route() -> InboundRefusal:
-    from ...agent_gateway.contract import STATE_NEEDS_CONFIGURATION
+    from ...gateway_contract.agent import STATE_NEEDS_CONFIGURATION
 
     return InboundRefusal(STATE_NEEDS_CONFIGURATION, REASON_SEAT_UPSTREAM_UNREACHABLE, 503)

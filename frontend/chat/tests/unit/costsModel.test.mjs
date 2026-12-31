@@ -12,7 +12,7 @@ import {
   readCosts,
   rowLink,
   workflowWords,
-} from "../../src/admin/components/operations/costsModel.ts";
+} from "../../src/features/operations/costsModel.ts";
 
 const PAYLOAD = {
   window: { from: "2026-10-14T00:00:00+00:00", to: "2026-11-13T00:00:00+00:00", days: 30 },

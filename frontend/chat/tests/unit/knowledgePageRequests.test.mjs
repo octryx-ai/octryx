@@ -78,6 +78,7 @@ const BODIES = [
   [/\/knowledge\/bindings$/, { may_author: true, bindings: [], source_options: [] }],
   [/\/knowledge\/sources$/, { sources: [], next_cursor: null, total: 0 }],
   [/\/knowledge\/connectors$/, { connectors: [] }],
+  [/\/installed-connectors$/, { native: [] }],
   [/\/web-search\/sources$/, { mode: "open", sources: [] }],
   [/\/knowledge\/settings$/, {}],
 ];
@@ -141,11 +142,11 @@ async function renderTab(tab) {
   return { calls, counts: tally(calls), loadingRenders };
 }
 
-test("Knowledge → Search reads each fact once: 5 workspace calls, bindings shared by the page and its status line", async () => {
+test("Knowledge → Search reads each fact once: 5 workspace calls and one installation lookup, bindings shared by the page and its status line", async () => {
   const { calls, counts, loadingRenders } = await renderTab("knowledgeLibrary");
   assert.deepEqual(counts, {
     "/knowledge/bindings": 1, "/knowledge/sources": 1, "/knowledge/connectors": 1, "/web-search/sources": 1,
-    "/knowledge/settings": 1,
+    "/knowledge/settings": 1, "/admin/chat/api/panel/installed-connectors": 1,
   }, `calls: ${calls.join(", ")}`);
   assert.equal(loadingRenders, 0, "the shell never replaces a self-loading panel with Loading…");
 });
@@ -175,7 +176,7 @@ test("a tab whose data the shell loads still shows Loading… until that data is
 test("two simultaneous bindings reads of one workspace share one request; a later visit reads again", async () => {
   const { calls, fetch } = countingFetch();
   const load = loader({ fetch });
-  const { sharedBindingsRead } = load("chat/knowledge/useKnowledgePermissions.ts");
+  const { sharedBindingsRead } = load("features/knowledge/useKnowledgePermissions.ts");
   const [first, second] = await Promise.all([sharedBindingsRead("w1"), sharedBindingsRead("w1")]);
   assert.equal(first, second);
   assert.equal(calls.length, 1);

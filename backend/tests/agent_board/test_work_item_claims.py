@@ -11,9 +11,9 @@ from sqlalchemy import select
 
 from app.models import AgentPresence, User, WorkItemClaim
 from app.services.agent_board import claims as claims_module
+from app.services.agent_board.claim_actions import work_claim_tool_handlers
 from app.services.agent_board.claim_values import paths_from
 from app.services.agent_gateway.presence import session_key_hash, touch_presence
-from app.services.mcp_work_claim_tools import work_claim_tool_handlers
 from app.time_utils import utc_now
 from tests.agent_board.support import agent, scope_for, seed_item, seed_presence
 from tests.agent_board.work_item_claims_support import _claim, _code, _two_members

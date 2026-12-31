@@ -3,20 +3,16 @@
 from __future__ import annotations
 
 import copy
-import json
-from pathlib import Path
 
+from app.services.flow_definitions.seeding import phased_seeds
 from tests.phased_workflow_fixtures import PHASE
-
-SEEDS = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
-
 
 SOURCES = ["https://www.coffee.example/research/protocols", "https://wiki.example.org/wiki/Coffee_roasting",
            "https://www.coffee-prices.example.org/prices/po-production.pdf"]
 
 
 def _seed(key: str) -> dict:
-    return next(item for item in json.loads(SEEDS.read_text(encoding="utf-8")) if item["key"] == key)["definition"]
+    return next(item for item in phased_seeds() if item["key"] == key)["definition"]
 
 
 def _draft_definition() -> dict:

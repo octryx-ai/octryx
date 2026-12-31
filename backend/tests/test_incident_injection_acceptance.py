@@ -7,7 +7,7 @@ import copy
 
 import pytest
 
-from app.services.inbound_alerts.normalize import normalize_alert
+from app.services.inbound_alert_format import normalize_alert
 from tests.s5_injection_acceptance_support import (
     FORGED_END,
     REFERENCE,

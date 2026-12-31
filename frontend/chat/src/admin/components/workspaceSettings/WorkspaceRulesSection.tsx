@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
-import { useAdminNavigation } from "../../adminNavigation";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import { CommandSafetyWorkspaceDrawer } from "../commandSafety/CommandSafetyPage";
 import { ClassificationOverrideDrawer } from "../dataClassification/ClassificationOverrideDrawer";
 import { levelLabelOf, matrixRows } from "../dataClassification/classificationMatrixRows";
 import { overrideChips } from "../dataClassification/classificationOverridesModel";
-import type { Rules } from "../dataClassification/classificationPolicyModel";
-import { saveWorkspaceOverrides } from "../dataClassification/dataClassificationApi";
-import { LevelTag } from "../settingsKit/SettingsKit";
-import "../settingsKit/settingsKit.css";
+import type { Rules } from "../../../features/dataClassification/classificationPolicyModel";
+import { saveWorkspaceOverrides } from "../../../features/dataClassification/dataClassificationApi";
+import { LevelTag } from "../../../features/settingsKit/SettingsKit";
+import "../../../features/settingsKit/settingsKit.css";
 import { ApprovalPolicyDrawer } from "../toolApprovals/ApprovalPolicyDrawer";
 import { workspaceApprovalBody, type ApprovalPolicy } from "../toolApprovals/toolApprovalsModel";
 import { workspaceSummary } from "../toolApprovals/toolApprovalsModel";
@@ -17,7 +17,7 @@ import { WorkspaceBudgetInputs } from "./WorkspaceBudgetInputs";
 import { WorkspaceChildrenInputs } from "./WorkspaceChildrenInputs";
 import type { WorkspaceRules } from "./workspaceRulesData";
 import { loadWorkspaceRules } from "./workspaceRulesData";
-import { settingsErrorText, toolVisibilityText } from "./workspaceSettingsModel";
+import { settingsErrorText, toolVisibilityText } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 type Drawer = "classification" | "approvals" | "command" | null;
 

@@ -1,3 +1,4 @@
+import { text as t, type Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
 import { humanize, scheduleText } from "./connectionTypes";
 
@@ -141,16 +142,23 @@ const STATE_WORDS: Record<ConnectionState, { label: string; tone: StatusTone }> 
   untested: { label: "Not tested", tone: "attention" },
   disabled: { label: "Off", tone: "neutral" },
 };
-export const stateWord = (value: ConnectionState) => STATE_WORDS[value];
+const STATE_LABELS_DE: Record<ConnectionState, string> = {
+  ok: "Funktioniert", failing: "Fehlerhaft", untested: "Nicht getestet", disabled: "Aus",
+};
+export const stateWord = (value: ConnectionState, locale: Locale = "en") =>
+  ({ ...STATE_WORDS[value], label: t(locale, STATE_WORDS[value].label, STATE_LABELS_DE[value]) });
 
-export function availableInText(availableIn: AvailableIn, refs: WorkspaceRef[]): string {
-  if (availableIn === "all") return "All workspaces";
-  if (refs.length === 0) return "No workspace";
-  return refs.length <= 2 ? refs.map((ref) => ref.name).join(", ") : `${refs.length} workspaces`;
+export function availableInText(availableIn: AvailableIn, refs: WorkspaceRef[], locale: Locale = "en"): string {
+  if (availableIn === "all") return t(locale, "All workspaces", "Alle Arbeitsbereiche");
+  if (refs.length === 0) return t(locale, "No workspace", "Kein Arbeitsbereich");
+  return refs.length <= 2 ? refs.map((ref) => ref.name).join(", ") : `${refs.length} ${t(locale, "workspaces", "Arbeitsbereiche")}`;
 }
 
-export function usesText(uses: ConnectionRow["uses"]): string {
-  const parts = [uses.knowledge ? "Knowledge" : "", uses.tickets ? "Tickets" : "", uses.agentTools !== "off" ? `Tools: ${uses.agentTools}` : ""];
+const TOOL_LEVELS_DE: Record<ToolLevel, string> = { off: "aus", read: "lesen", write: "schreiben" };
+
+export function usesText(uses: ConnectionRow["uses"], locale: Locale = "en"): string {
+  const parts = [uses.knowledge ? t(locale, "Knowledge", "Wissen") : "", uses.tickets ? "Tickets" : "",
+    uses.agentTools !== "off" ? t(locale, `Tools: ${uses.agentTools}`, `Werkzeuge: ${TOOL_LEVELS_DE[uses.agentTools]}`) : ""];
   return parts.filter(Boolean).join(" · ") || "—";
 }
 

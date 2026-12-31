@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import ToolCall, WorkflowRun
-from ...agent_gateway.tool_check import shell_command
+from ...gateway_contract.shell_tools import shell_command
 
 CODE_AGENT_LOOP = "agent_loop"
 REASON_AGENT_LOOP = "workflow_run_agent_loop"

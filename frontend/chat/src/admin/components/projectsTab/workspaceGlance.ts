@@ -42,7 +42,7 @@ export function sourcesText(sources: Source[] | null): string {
   return [plural(sources.length, "source"), `${synced} synced`, ...(paused ? [`${paused} paused`] : [])].join(" · ");
 }
 
-/** "2 available: Jira Cloud, Bitbucket Shop" (names, at most five); null → "—". */
+/** "2 available: Issue tracker, Code hosting" (names, at most five); null → "—". */
 export function connectionsText(connections: Connection[] | null): string {
   if (!connections) return "—";
   if (!connections.length) return "None available";

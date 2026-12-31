@@ -71,10 +71,15 @@ fi
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
+# A value goes into a JSON string through sed: escape it for JSON first, then for sed's replacement text.
+escaped() {
+    printf '%s' "$1" | sed -e 's/[\\"]/\\&/g' -e 's/[\\&/]/\\&/g'
+}
+
 sed \
-    -e "s/{{AZURE_APP_ID}}/$AZURE_APP_ID/g" \
-    -e "s/{{OCTRYX_HOSTNAME}}/$OCTRYX_HOSTNAME/g" \
-    -e "s/{{BOT_NAME}}/$BOT_NAME/g" \
+    -e "s/{{AZURE_APP_ID}}/$(escaped "$AZURE_APP_ID")/g" \
+    -e "s/{{OCTRYX_HOSTNAME}}/$(escaped "$OCTRYX_HOSTNAME")/g" \
+    -e "s/{{BOT_NAME}}/$(escaped "$BOT_NAME")/g" \
     "$MANIFEST_DIR/manifest.json" > "$WORK_DIR/manifest.json"
 
 cp "$MANIFEST_DIR/color.png"   "$WORK_DIR/"

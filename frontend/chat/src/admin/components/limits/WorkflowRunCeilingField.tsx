@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { text, useLocale } from "../../../i18n/index";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 
 const PATH = "/api/v1/workflow-runs/limits";
 type Ceiling = {
@@ -9,13 +10,11 @@ type Ceiling = {
   editable: boolean;
 };
 
-// On Runtime → Limits & budgets: the highest iteration limit any workflow run
-// loop may have. A workflow version sets each loop's n, a Work item may override it; this ceiling caps both, and
-// "continue with more iterations" on a paused run stays under it. Only a platform admin changes it.
-export function WorkflowRunCeilingField() {
+// The stored ceiling, the number being edited and the outcome of the last load or save.
+function useWorkflowRunCeiling() {
   const [ceiling, setCeiling] = useState<Ceiling | null>(null);
   const [draft, setDraft] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<[english: string, german: string] | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -25,7 +24,7 @@ export function WorkflowRunCeilingField() {
         setCeiling(payload);
         setDraft(String(payload.loop_ceiling));
       })
-      .catch(() => active && setMessage("The setting could not be loaded."));
+      .catch(() => active && setMessage(["The setting could not be loaded.", "Die Einstellung konnte nicht geladen werden."]));
     return () => {
       active = false;
     };
@@ -39,15 +38,25 @@ export function WorkflowRunCeilingField() {
       });
       setCeiling(saved);
       setDraft(String(saved.loop_ceiling));
-      setMessage("Saved.");
+      setMessage(["Saved.", "Gespeichert."]);
     } catch (error) {
       setMessage(
         error instanceof Error
-          ? error.message
-          : "The setting could not be saved.",
+          ? [error.message, error.message]
+          : ["The setting could not be saved.", "Die Einstellung konnte nicht gespeichert werden."],
       );
     }
   };
+
+  return { ceiling, draft, setDraft, message, save };
+}
+
+// On Runtime → Limits & budgets: the highest iteration limit any workflow run
+// loop may have. A workflow version sets each loop's n, a Work item may override it; this ceiling caps both, and
+// "continue with more iterations" on a paused run stays under it. Only a platform admin changes it.
+export function WorkflowRunCeilingField() {
+  const locale = useLocale();
+  const { ceiling, draft, setDraft, message, save } = useWorkflowRunCeiling();
 
   return (
     <fieldset
@@ -56,10 +65,10 @@ export function WorkflowRunCeilingField() {
       data-testid="workflow-run-ceiling"
     >
       <legend className="admin-panel__section-header">
-        Workflow run loops
+        {text(locale, "Workflow run loops", "Schleifen in Workflow-Ausführungen")}
       </legend>
       <label className="admin-panel__field">
-        <span>Platform ceiling (iterations per loop)</span>
+        <span>{text(locale, "Platform ceiling (iterations per loop)", "Obergrenze der Plattform (Durchläufe pro Schleife)")}</span>
         <input
           className="admin-panel__input"
           type="number"
@@ -74,11 +83,11 @@ export function WorkflowRunCeilingField() {
         className="admin-panel__action-btn"
         onClick={() => void save()}
       >
-        Save ceiling
+        {text(locale, "Save ceiling", "Obergrenze speichern")}
       </button>
       {message ? (
         <p className="admin-panel__hint" role="status">
-          {message}
+          {text(locale, ...message)}
         </p>
       ) : null}
     </fieldset>

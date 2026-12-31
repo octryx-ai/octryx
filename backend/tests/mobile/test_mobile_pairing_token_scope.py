@@ -107,8 +107,8 @@ async def test_only_callers_that_check_the_phone_accept_its_token(client, db):
         await verify_ws_token(token)
     from starlette.requests import Request
 
-    from app.web._helpers.auth import _get_user_from_cookie
+    from app.web.cookie_principal import principal_id_from_request
 
     request = Request({"type": "http", "method": "GET", "path": "/oauth/authorize", "headers": [
         (b"cookie", f"access_token={token}".encode())], "query_string": b""})
-    assert _get_user_from_cookie(request) is None
+    assert principal_id_from_request(request) is None

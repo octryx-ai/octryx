@@ -8,15 +8,15 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Approval, ChangePreview, MobileDevice, MobilePushSubscription, Project, UserProject
-from app.services.approval.presentation import approval_texts
-from app.services.approval.tool_texts import rule_text, tool_title
 from app.services.attention.service import attention
+from app.services.change_preview.presentation import approval_texts
 from app.services.change_preview.service import serialize_change_preview
 from app.services.mobile import push
 from app.services.mobile.webpush import SENT
 from app.services.tool_approval.gate import enforce_tool_approval
+from app.tool_contracts.tool_texts import rule_text, tool_title
 from app.tools.context import ToolContext
-from app.web._helpers.approval_serialization import _serialize_approval
+from app.web.chat.approvals import serialize_approval
 from tests.mobile.mobile_pairing_support import _paired_phone
 from tests.mobile.mobile_push_support import configured  # noqa: F401 - fixture
 from tests.mobile.test_mobile_push import APPLE, _receiver
@@ -134,7 +134,7 @@ async def test_the_gate_card_detail_and_decidable_list_carry_readable_texts_and_
         "run_cli_command", "run_cli_command", "require_for_tools", "write")
 
     approval = await db.get(Approval, blocked["approval_id"])
-    card = _serialize_approval(approval, change_preview=stored)
+    card = serialize_approval(approval, change_preview=stored)
     assert (card["title"], card["subtitle"]) == (SERVER_TITLE, TOOL_RULE)
     detail = (await client.get(f"/api/v1/approvals/{approval.id}", headers=bearer(owner.id))).json()
     assert (detail["title"], detail["subtitle"], detail["details"][0]) == (SERVER_TITLE, TOOL_RULE, "It changes data")

@@ -11,8 +11,8 @@ from app.tools.context import ToolContext
 
 from ...services.execution_runtime.server_env import with_git_hardening
 from ._runtime_cli_helpers import _workspace_root
-from ._runtime_cwd_resolution import _resolve_cwd
 from ._runtime_readme_helpers import _parse_build_file_metadata
+from .cwd_resolution import resolve_cwd
 
 _SKIP_DIR_NAMES = {".git", ".idea", "target", "node_modules", "dist", "build", ".gradle"}
 _SOURCE_SUFFIXES = {".java", ".kt", ".kts", ".groovy", ".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs"}
@@ -195,7 +195,7 @@ class AnalyzeWorkspaceRepositoryTool:
         build_limit = max(1, min(int(params.get("build_file_limit") or 40), 100))
 
         try:
-            repo_path = _resolve_cwd(
+            repo_path = resolve_cwd(
                 context.workspace_root,
                 path_value,
                 context=context,

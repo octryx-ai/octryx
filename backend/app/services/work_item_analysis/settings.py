@@ -7,9 +7,13 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compatibility.work import INCIDENT_FLAG, TICKET_LABEL
+
 from ...models import AuditLog, Project
+from ..workspace_config.store import write_config_section
 
 CONFIG_KEY = "work_item_analysis"
 AUDIT_ACTION = "work_item_analysis.settings_updated"
@@ -25,7 +29,7 @@ MIN_MAX_OUTPUT_TOKENS, MAX_MAX_OUTPUT_TOKENS = 1024, 32000
 _POLICY_REF = re.compile(r"^[A-Za-z0-9._-]{1,160}@[1-9][0-9]{0,8}$")
 _LABEL = re.compile(r"^[^\s,]+$")
 _TOP_KEYS = frozenset({"model_policy", "cost_cap_usd", "auto_analyze", "ask_reporter", "runner", "max_output_tokens"})
-_AUTO_KEYS = frozenset({"servicenow_new_incidents", "jira_label"})
+_AUTO_KEYS = frozenset({INCIDENT_FLAG, TICKET_LABEL})
 
 
 class AnalysisSettingsError(ValueError):
@@ -39,8 +43,8 @@ class AnalysisSettingsError(ValueError):
 class AnalysisSettings:
     model_policy: str | None = None
     cost_cap_usd: Decimal = DEFAULT_COST_CAP_USD
-    servicenow_new_incidents: bool = False
-    jira_label: str | None = None
+    new_incidents: bool = False
+    ticket_label: str | None = None
     ask_reporter: bool = False
     runner: str = RUNNER_GOVERNED
     max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS
@@ -51,8 +55,8 @@ class AnalysisSettings:
             "model_policy": values["model_policy"],
             "cost_cap_usd": float(self.cost_cap_usd),
             "auto_analyze": {
-                "servicenow_new_incidents": self.servicenow_new_incidents,
-                "jira_label": self.jira_label,
+                INCIDENT_FLAG: self.new_incidents,
+                TICKET_LABEL: self.ticket_label,
             },
             "ask_reporter": self.ask_reporter,
             "runner": self.runner,
@@ -94,7 +98,7 @@ def _max_output_tokens(value: Any) -> int:
 
 
 def _label(value: Any) -> str | None:
-    field = f"{CONFIG_KEY}.auto_analyze.jira_label"
+    field = f"{CONFIG_KEY}.auto_analyze.{TICKET_LABEL}"
     if value is None:
         return None
     if not isinstance(value, str) or not value.strip():
@@ -123,9 +127,9 @@ def normalize_settings(value: Any) -> dict[str, Any]:
     settings = AnalysisSettings(
         model_policy=policy.strip() if isinstance(policy, str) else None,
         cost_cap_usd=_cost(value["cost_cap_usd"]) if "cost_cap_usd" in value else DEFAULT_COST_CAP_USD,
-        servicenow_new_incidents=_bool(auto.get("servicenow_new_incidents", False),
-                                       f"{CONFIG_KEY}.auto_analyze.servicenow_new_incidents"),
-        jira_label=_label(auto.get("jira_label")),
+        new_incidents=_bool(auto.get(INCIDENT_FLAG, False),
+                            f"{CONFIG_KEY}.auto_analyze.{INCIDENT_FLAG}"),
+        ticket_label=_label(auto.get(TICKET_LABEL)),
         ask_reporter=_bool(value.get("ask_reporter", False), f"{CONFIG_KEY}.ask_reporter"),
         runner=_runner(value.get("runner", RUNNER_GOVERNED)),
         max_output_tokens=_max_output_tokens(value.get("max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS)),
@@ -145,8 +149,8 @@ def settings_from_config(config: Any) -> tuple[AnalysisSettings, str]:
     return AnalysisSettings(
         model_policy=value["model_policy"],
         cost_cap_usd=Decimal(str(value["cost_cap_usd"])),
-        servicenow_new_incidents=auto["servicenow_new_incidents"],
-        jira_label=auto["jira_label"],
+        new_incidents=auto[INCIDENT_FLAG],
+        ticket_label=auto[TICKET_LABEL],
         ask_reporter=value["ask_reporter"],
         runner=value["runner"],
         max_output_tokens=value["max_output_tokens"],
@@ -169,10 +173,9 @@ async def set_analysis_settings(db: AsyncSession, *, project: Project, value: An
     config = project.config if isinstance(project.config, dict) else {}
     section = merged_settings(settings_from_config(config)[0], value)
     before = config.get(CONFIG_KEY)
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
     # The normalized section carries every key, so the one-level merge replaces each stored value.
-    await apply_project_config_patch(db, project=project, patch={CONFIG_KEY: section}, actor_user_id=actor_id)
+    await write_config_section(db, project=project, key=CONFIG_KEY, value=section, actor_user_id=actor_id,
+                               normalize=normalize_analysis_section)
     db.add(AuditLog(user_id=actor_id, action=AUDIT_ACTION, resource_type="workspace", resource_id=project.id,
                     details={"before": before, "after": section}))
     await db.flush()
@@ -181,6 +184,16 @@ async def set_analysis_settings(db: AsyncSession, *, project: Project, value: An
 
 def normalize_config_value(value: Any) -> Any:
     return None if value is None else normalize_settings(value)
+
+
+def normalize_analysis_section(value: Any) -> Any:
+    # The section as every config write stores it, refused with the coded 400.
+    try:
+        return normalize_config_value(value)
+    except AnalysisSettingsError as error:
+        raise HTTPException(
+            status_code=400, detail={"errors": [{"code": error.code, "field": error.field}]}
+        ) from None
 
 
 __all__ = [
@@ -192,6 +205,7 @@ __all__ = [
     "AnalysisSettings",
     "AnalysisSettingsError",
     "merged_settings",
+    "normalize_analysis_section",
     "normalize_config_value",
     "normalize_settings",
     "set_analysis_settings",

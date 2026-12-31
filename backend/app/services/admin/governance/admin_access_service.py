@@ -4,10 +4,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import IdentityGroup, Permission, Role, User, UserGroup, UserRole
-from ...project import get_project_access_details
+from ...authorization.authority import (
+    ADMIN_PANEL_PERMISSIONS,
+    ADMIN_ROLE,
+    PROJECT_ADMIN_ROLES,
+    has_permission,
+    holds_platform_admin_access,
+    is_global_admin,
+)
+from ...workspace_access.memberships import get_project_access_details
 
 __all__ = [
     "ADMIN_PANEL_PERMISSIONS",
+    "ADMIN_ROLE",
     "PROJECT_ADMIN_ROLES",
     "has_permission",
     "holds_platform_admin_access",
@@ -15,53 +24,6 @@ __all__ = [
     "is_global_admin",
     "list_effective_access_diagnostics",
 ]
-
-PROJECT_ADMIN_ROLES = frozenset({"admin", "owner"})
-#: The permissions the admin-panel routes delegate to (``_require_admin_permission_api``). A holder of one of them may
-#: reach the admin surface (``web/_helpers/admin_surface_gate``); the route still checks the exact one.
-ADMIN_PANEL_PERMISSIONS = frozenset(
-    {
-        ("api_keys", "read"),
-        ("api_keys", "write"),
-        ("audit", "read"),
-        ("identity_providers", "read"),
-        ("identity_providers", "write"),
-        ("projects", "read"),
-        ("projects", "write"),
-        ("roles", "read"),
-        ("roles", "write"),
-        ("users", "read"),
-        ("users", "write"),
-    }
-)
-
-
-async def is_global_admin(db: AsyncSession, user_id: str) -> bool:
-    rows = await db.execute(
-        select(Role.name).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user_id)
-    )
-    return "admin" in {row[0] for row in rows.all()}
-
-
-async def has_permission(db: AsyncSession, user_id: str, *, resource: str, action: str) -> bool:
-    from ...security_permissions import user_has_permission
-
-    user = await db.get(User, user_id)
-    if user is None or not user.is_active:
-        return False
-    return await user_has_permission(db, user_id, resource=resource, action=action)
-
-
-async def holds_platform_admin_access(db: AsyncSession, user_id: str) -> bool:
-    if await is_global_admin(db, user_id):
-        return True
-    rows = await db.execute(
-        select(Permission.resource, Permission.action)
-        .join(Role, Role.id == Permission.role_id)
-        .join(UserRole, UserRole.role_id == Role.id)
-        .where(UserRole.user_id == user_id)
-    )
-    return any((resource, action) in ADMIN_PANEL_PERMISSIONS for resource, action in rows.all())
 
 
 async def is_admin_capable(db: AsyncSession, user_id: str) -> bool:

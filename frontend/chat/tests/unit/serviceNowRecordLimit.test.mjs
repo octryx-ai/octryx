@@ -24,9 +24,6 @@ import {
   suggestionsFor,
 } from "../../src/admin/components/connectorsTab/serviceNowGroupsModel.ts";
 import { buildConnectorSaveBody } from "../../src/admin/hooks/connectorSaveBody.ts";
-import {
-  intakeErrorText,
-} from "../../src/chat/work/incident/incidentSettingsModel.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");

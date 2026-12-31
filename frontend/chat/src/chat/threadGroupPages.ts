@@ -71,3 +71,12 @@ export function appendThreadGroupPage(groups: ThreadGroup[], page: ThreadGroup):
     return withLoaded({ ...group, ...page, sessions }, sessions);
   });
 }
+
+// The answer marks the chat that was open when it was asked for; the user may have opened another one since.
+export function markOpen(threads: ThreadSummary[], openId: string | null): ThreadSummary[] {
+  return threads.map((thread) => ({
+    ...thread,
+    isSelected: thread.id === openId,
+    ...(thread.subThreads ? { subThreads: markOpen(thread.subThreads, openId) } : {}),
+  }));
+}

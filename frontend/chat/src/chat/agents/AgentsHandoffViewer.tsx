@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { formatRelativeTime } from "../../admin/utils/formatters";
+import { formatRelativeTime } from "../../features/format/formatters";
 import { handoffBundleHref, loadHandoffs } from "./agentBoardApi";
-import { boardLoadErrorText } from "./agentBoardModel";
-import type { BoardWorkItem } from "./agentBoardTypes";
+import { boardLoadErrorText } from "../../features/agents/agentBoardModel";
+import type { BoardWorkItem } from "../../features/agents/agentBoardTypes";
 import { SECTION_ORDER, byVersionDesc, sectionLines } from "./agentHandoffView";
 import { readHandoffs } from "./agentHandoffModel";
 import type { Handoff } from "./agentHandoffTypes";
@@ -39,10 +39,6 @@ export function AgentsHandoffViewer({ projectId, workItem, version = null, onClo
   }, [projectId, workItem.id]);
 
   const shown = versions?.find((entry) => entry.version === chosen) ?? versions?.[0] ?? null;
-  const author = (entry: Handoff) => {
-    if (!entry.author) return entry.authorType === "system" ? "Octryx" : "unknown author";
-    return entry.authorType === "human" ? entry.author.name : `Agent of ${entry.author.name}`;
-  };
 
   return (
     <section className="admin-panel__subcard agents-handoff" aria-label={`Handoff of ${workItem.key || workItem.title}`}
@@ -57,33 +53,55 @@ export function AgentsHandoffViewer({ projectId, workItem, version = null, onClo
           : !shown ? <p className="admin-panel__empty-state" data-testid="agents-handoff-none">No handoff has been written for this item yet.</p>
             : (
               <>
-                <div className="agents-board__actions" role="group" aria-label="Versions" data-testid="agents-handoff-versions">
-                  {versions.map((entry) => (
-                    <button key={entry.id} type="button" aria-pressed={entry.id === shown.id}
-                      className={`admin-panel__action-btn${entry.id === shown.id ? " admin-panel__action-btn--active" : ""}`}
-                      onClick={() => setChosen(entry.version)}>
-                      v{entry.version ?? "?"} · {author(entry)} · {formatRelativeTime(entry.createdAt) || "time not reported"}
-                    </button>
-                  ))}
-                </div>
-                {(() => {
-                  const state = workState(shown.sections);
-                  return state ? <AgentsHandoffWorkState state={state} bundleHref={state.bundleId ? handoffBundleHref(state.bundleId) : null} /> : null;
-                })()}
-                <dl className="agents-handoff__sections" data-testid="agents-handoff-sections">
-                  {SECTION_ORDER.map(({ key, label }) => {
-                    const lines = sectionLines(shown.sections, key);
-                    if (!lines.length) return null;
-                    return (
-                      <div key={key} className="agents-handoff__section" data-section={key}>
-                        <dt>{label}</dt>
-                        {lines.map((line, index) => <dd key={`${key}-${index}`} className="agents-board__body">{line}</dd>)}
-                      </div>
-                    );
-                  })}
-                </dl>
+                <HandoffVersions versions={versions} shown={shown} onChoose={setChosen} />
+                <HandoffSections sections={shown.sections} />
               </>
             )}
     </section>
+  );
+}
+
+function authorLabel(entry: Handoff): string {
+  if (!entry.author) return entry.authorType === "system" ? "Octryx" : "unknown author";
+  return entry.authorType === "human" ? entry.author.name : `Agent of ${entry.author.name}`;
+}
+
+function HandoffVersions({ versions, shown, onChoose }: {
+  versions: Handoff[];
+  shown: Handoff;
+  onChoose: (version: Handoff["version"]) => void;
+}) {
+  return (
+    <div className="agents-board__actions" role="group" aria-label="Versions" data-testid="agents-handoff-versions">
+      {versions.map((entry) => (
+        <button key={entry.id} type="button" aria-pressed={entry.id === shown.id}
+          className={`admin-panel__action-btn${entry.id === shown.id ? " admin-panel__action-btn--active" : ""}`}
+          onClick={() => onChoose(entry.version)}>
+          v{entry.version ?? "?"} · {authorLabel(entry)} · {formatRelativeTime(entry.createdAt) || "time not reported"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// The state of the work first, then every section that has lines.
+function HandoffSections({ sections }: { sections: Handoff["sections"] }) {
+  const state = workState(sections);
+  return (
+    <>
+      {state ? <AgentsHandoffWorkState state={state} bundleHref={state.bundleId ? handoffBundleHref(state.bundleId) : null} /> : null}
+      <dl className="agents-handoff__sections" data-testid="agents-handoff-sections">
+        {SECTION_ORDER.map(({ key, label }) => {
+          const lines = sectionLines(sections, key);
+          if (!lines.length) return null;
+          return (
+            <div key={key} className="agents-handoff__section" data-section={key}>
+              <dt>{label}</dt>
+              {lines.map((line, index) => <dd key={`${key}-${index}`} className="agents-board__body">{line}</dd>)}
+            </div>
+          );
+        })}
+      </dl>
+    </>
   );
 }

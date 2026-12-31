@@ -17,7 +17,7 @@ from ..knowledge_embedding import (
     resolve_knowledge_embedding_runtime,
 )
 from ..knowledge_embedding.scoring import compute_semantic_similarity
-from ..knowledge_graph.retrieval import keyword_signal
+from ..knowledge_search_ranking import RowFilter, keyword_signal, visible_scored
 from .chunker import chunk_document
 
 logger = logging.getLogger(__name__)
@@ -160,6 +160,7 @@ async def search_knowledge_chunks(
     query: str,
     project_ids: list[str] | None = None,
     limit: int = 10,
+    visible: RowFilter | None = None,
 ) -> list[dict[str, Any]]:
     query_text = str(query or "").strip()
     if not query_text:
@@ -210,7 +211,7 @@ async def search_knowledge_chunks(
             "text": row.text,
             "score": round(score, 6),
         }
-        for row, score in scored[:safe_limit]
+        for row, score in await visible_scored(scored, safe_limit, visible)
     ]
 
 

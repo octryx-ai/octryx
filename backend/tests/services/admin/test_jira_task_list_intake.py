@@ -94,7 +94,8 @@ async def test_b1_b7_a_narrowed_allowlist_refuses_the_run_and_records_it(client,
     assert refused.value.status_code == 409
     await db.rollback()
     owner = (await db.execute(select(User).where(User.username == "admin"))).scalar_one()
-    task = SimpleNamespace(config={"sync_config_id": config_id}, owner_id=owner.id)
+    task = SimpleNamespace(config={"sync_config_id": config_id}, owner_id=owner.id, project_id=project_id,
+                           task_type="secure_work_jira_sync")
     try:
         await run_scheduled_jira_work_item_sync(db, task=task, task_run=SimpleNamespace(output=None))
         raise AssertionError("the scheduled run must be refused too")

@@ -10,6 +10,23 @@ from ....models import WorkflowRun
 from ..states import STATUS_PAUSED, STATUS_WAITING
 from .phase_view import _text, how_to_run_tests
 
+#: The named tools a failed phase (no runnable agent, no visible source) keeps back: in its deny, yet denied by nobody.
+WITHHELD_TOOLS = "withheld_tools"
+
+
+def phase_denied_tools(phase: dict[str, Any] | None, *, running: bool) -> frozenset[str]:
+    # A paused run retains explicit bans but releases tools withheld only because the phase could not start.
+    phase = phase or {}
+    denied = frozenset(str(name) for name in dict(phase.get("tools") or {}).get("deny") or [])
+    return denied if running else denied.difference(phase.get(WITHHELD_TOOLS) or [])
+
+
+def _withhold_tools(phase: dict[str, Any]) -> None:
+    tools = phase["tools"]
+    phase[WITHHELD_TOOLS] = sorted({*phase.get(WITHHELD_TOOLS, []), *set(tools["allow"]).difference(tools["deny"])})
+    tools["deny"] = sorted({*tools["deny"], *tools["allow"]})
+    tools["allow"] = []
+
 
 async def with_phase_details(db: AsyncSession, run: WorkflowRun, graph: Any, node: Any, contract: dict[str, Any], *,
                              item: Any, principal: Any) -> None:
@@ -19,9 +36,7 @@ async def with_phase_details(db: AsyncSession, run: WorkflowRun, graph: Any, nod
         projected = await projected_phase_facts(db, run, node, principal=principal)
         contract["phase"].update(projected)
         if projected.get("source_status"):
-            tools = contract["phase"]["tools"]
-            tools["deny"] = sorted({*tools["deny"], *tools["allow"]})
-            tools["allow"] = []
+            _withhold_tools(contract["phase"])
     await _with_code_style(db, run, contract)
     _with_system_tests(run, graph, node, contract, item=item)
     await _with_phase_agent(db, node, contract)
@@ -77,21 +92,25 @@ async def _with_phase_agent(db: AsyncSession, node: Any, contract: dict[str, Any
 
     agent, refused = await phase_agent_view(db, node)
     contract["phase"]["agent"] = plain_agent(agent) if plain_brief(node) else agent
+    denied = set((agent or {}).get("tools_deny") or [])
     if refused:
         # A named agent without a runnable published revision is an explicit state, and the device gets
         # no tools for the phase (fail closed), never the phase without its agent.
-        from ..phase_agents import phase_agent_key
+        from ..phase_agents import phase_agent_key, platform_agent
         from .agent_view import agent_refusal_state
 
-        contract["phase"]["agent_refusal"] = agent_refusal_state(phase_agent_key(node.config), refused)
-        contract["phase"]["tools"] = {"allow": [], "deny": sorted({*contract["phase"]["tools"]["allow"],
-                                                                  *contract["phase"]["tools"]["deny"]})}
-    denied = set((agent or {}).get("tools_deny") or [])
+        key = phase_agent_key(node.config)
+        contract["phase"]["agent_refusal"] = agent_refusal_state(key, refused)
+        _withhold_tools(contract["phase"])
+        published = await platform_agent(db, key)  # an agent that may not run still denies what it published
+        denied = set(published.tools_deny) if published is not None else set()
     if denied:
         # The published agent's tools deny narrows the device's phase tools too (PreToolUse reads these lists).
         tools = contract["phase"]["tools"]
         tools["allow"] = [tool for tool in tools["allow"] if tool not in denied]
         tools["deny"] = sorted({*tools["deny"], *denied})
+        if WITHHELD_TOOLS in contract["phase"]:
+            contract["phase"][WITHHELD_TOOLS] = sorted(set(contract["phase"][WITHHELD_TOOLS]) - denied)
 
 
 async def with_test_runs(db: AsyncSession, run: WorkflowRun, contract: dict[str, Any]) -> None:

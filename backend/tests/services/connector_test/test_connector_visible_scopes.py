@@ -5,8 +5,10 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from app.connector_packs.confluence import health as confluence_health
+from app.connector_packs.jira import health as jira_health
+from app.connector_packs.servicenow import health as servicenow_health
 from app.models import BuiltInToolConfig
-from app.services.connector_test import collab, servicenow, visible_scopes
 from app.services.connector_test_service import run_connector_connection_test
 
 WIKI = "https://wiki.example.test/wiki"
@@ -41,7 +43,7 @@ def fake(monkeypatch):
     def install(routes: dict[str, object]) -> _Fake:
         holder["fake"] = _Fake(routes)
         transport = lambda _connection: httpx.MockTransport(holder["fake"].handler)  # noqa: E731
-        for module in (collab, servicenow, visible_scopes):
+        for module in (confluence_health, jira_health, servicenow_health):
             monkeypatch.setattr(module, "egress_transport", transport)
         return holder["fake"]
 
@@ -78,8 +80,8 @@ async def test_a_visible_configured_space_is_no_warning(fake) -> None:
 
 
 async def test_a_cut_listing_asks_for_each_configured_space_directly(fake, monkeypatch) -> None:
-    monkeypatch.setattr(visible_scopes, "PAGE_SIZE", 2)
-    monkeypatch.setattr(visible_scopes, "MAX_PAGES", 1)
+    monkeypatch.setattr(confluence_health, "PAGE_SIZE", 2)
+    monkeypatch.setattr(confluence_health, "MAX_PAGES", 1)
     config = {**CONFLUENCE, "confluence_allowed_spaces": ["SPACE1", "SPACE9", "SPACE8"]}
     wiki = fake({
         "/wiki/rest/api/space": _spaces("SPACE1", "SPACE2", more=True),
@@ -126,8 +128,7 @@ async def test_an_answer_that_is_not_json_keeps_the_passed_test(monkeypatch) -> 
             return httpx.Response(200, json=_spaces())
         return httpx.Response(200, text="<html>login page</html>")
 
-    for module in (collab, visible_scopes):
-        monkeypatch.setattr(module, "egress_transport", lambda _connection: httpx.MockTransport(handler))
+    monkeypatch.setattr(confluence_health, "egress_transport", lambda _connection: httpx.MockTransport(handler))
     result = await run_connector_connection_test("confluence", CONFLUENCE, scope_check=True)
     assert result["ok"] is True and "scope_warning" not in result
     assert result["scope_check"]["error"] == "visible_scopes_unavailable"

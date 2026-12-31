@@ -6,16 +6,8 @@ import type { MergeReport, SkillVersion } from "./skillCatalogTypes";
 import { SkillMarkdown } from "./SkillMarkdown";
 import { fileStatus, previewPaths } from "./skillUpdateModel";
 
-// The side column of the update review (mock `renderUpdate` aside): the merge status per file with its local
-// and upstream hunk counts, rendered previews of the merged SKILL.md and of files upstream added, and what happens
-// on submit. Previews reload whenever the draft digest changes (a saved resolution rewrites the merged files).
-export function SkillUpdateFiles({ skillId, draft, report, publishedVersion }: {
-  skillId: string;
-  draft: SkillVersion;
-  report: MergeReport;
-  publishedVersion: number | null;
-}) {
-  const paths = previewPaths(report, draft.files.map((file) => file.path));
+/** The text of each previewed draft file; reloaded whenever the draft digest changes. */
+function useDraftPreviews(skillId: string, draft: SkillVersion, paths: string[]) {
   const pathKey = paths.join("\n");
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,6 +24,21 @@ export function SkillUpdateFiles({ skillId, draft, report, publishedVersion }: {
       .catch((error) => { if (alive) setProblem(refusalText(error)); });
     return () => { alive = false; };
   }, [skillId, draft.version, draft.digest, pathKey]);
+
+  return { texts, problem };
+}
+
+// The side column of the update review (mock `renderUpdate` aside): the merge status per file with its local
+// and upstream hunk counts, rendered previews of the merged SKILL.md and of files upstream added, and what happens
+// on submit. Previews reload whenever the draft digest changes (a saved resolution rewrites the merged files).
+export function SkillUpdateFiles({ skillId, draft, report, publishedVersion }: {
+  skillId: string;
+  draft: SkillVersion;
+  report: MergeReport;
+  publishedVersion: number | null;
+}) {
+  const paths = previewPaths(report, draft.files.map((file) => file.path));
+  const { texts, problem } = useDraftPreviews(skillId, draft, paths);
 
   return (
     <aside className="admin-panel__stack" data-testid="skill-update-files">

@@ -5,6 +5,8 @@ from __future__ import annotations
 from functools import cache
 from typing import Any
 
+from app.connector_registry import provider_modules
+
 from ..secret import secret_ref_field_name
 from .presets import TOOL_CONFIG_PRESETS
 
@@ -63,9 +65,10 @@ def oidc_option_fields(tool_name: str) -> tuple[str, ...]:
 
 
 def client_id_fields(tool_name: str) -> tuple[str, ...]:
+    policy = provider_modules("policy", point="tools.policy").get(str(tool_name).strip().lower())
     return tuple(
         field for field in principal_fields(tool_name)
-        if field.endswith("_oidc_client_id") or field in ("servicenow_client_id", "servicenow_username")
+        if field.endswith("_oidc_client_id") or field in getattr(policy, "CLIENT_ID_FIELDS", ())
     )
 
 

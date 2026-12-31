@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.models import AuditLog, User
 from app.services.auth import get_current_user
-from app.services.check_proposals import store
-from app.services.check_proposals.rules import CheckProposalRefusedError, approver_missing, reason_refusal
+from app.services.check_proposal_store import store
+from app.services.check_proposal_store.rules import CheckProposalRefusedError, approver_missing, reason_refusal
 from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.ledger.errors import EvidenceLedgerError
 

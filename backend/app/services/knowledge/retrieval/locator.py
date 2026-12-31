@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ...citation_format import markdown_citation
 from .evidence import CitedEvidence
 
 SECTION_SEPARATOR = " > "
@@ -15,6 +16,7 @@ def evidence_locator(item: CitedEvidence) -> dict[str, object]:
     return {
         "cite_as": markdown_citation(item.source_title, item.source_url, item.section_path, line_range(item)),
         "kind": item.kind,
+        **({"repository": item.repository} if item.repository else {}),
         "pages": pages,
         "lines": lines,
         "section": SECTION_SEPARATOR.join(item.section_path) if item.section_path else None,
@@ -26,16 +28,6 @@ def line_range(citation: object) -> tuple[int, int] | None:
     if type(start) is not int:
         return None
     return start, end if type(end) is int else start
-
-
-def markdown_citation(
-    title: str, url: str | None, section_path: tuple[str, ...], lines: tuple[int, int] | None = None
-) -> str:
-    label = f"{title} § {section_path[-1]}" if section_path else title
-    if lines is not None:
-        label = f"{label} L{lines[0]}" if lines[0] == lines[1] else f"{label} L{lines[0]}-{lines[1]}"
-    label = label.replace("[", "(").replace("]", ")")
-    return f"[{label}]({url})" if url else f"{label} (no link)"
 
 
 def citation_link(citation) -> str:

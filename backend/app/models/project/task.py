@@ -4,8 +4,8 @@ import uuid
 from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 from ..json_text import safe_json_dict, safe_json_list
 
@@ -15,7 +15,7 @@ def uuid_pk():
 
 
 # The closed ``tasks.dispatch_binding`` values, required on every Action
-# (runtime seams: scheduler/dispatch/agent_definition_binding.py; save rules: services/admin/task/_dispatch_binding.py).
+# (runtime seams: scheduler/dispatch/agent_definition_binding.py; save rules: services/admin/task/dispatch_binding.py).
 TASK_DEFINITION_BINDING = "task_definition"  # runs its own steps, Work intake type or prompt (Worker or local)
 AGENT_DEFINITION_BINDING = "agent_definition"  # runs its selected AgentDefinition directly
 WORKFLOW_RUN_BINDING = "workflow_run"  # starts a phased workflow run

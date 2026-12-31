@@ -71,7 +71,7 @@ async def test_registration_refuses_a_run_the_device_owner_may_not_follow(client
 @pytest.mark.asyncio
 async def test_a_terminal_session_with_another_repository_cannot_attach_to_the_run(client, auth_headers, db, systems):  # noqa: F811
     from app.services.agent_gateway.identity import GatewayIdentity
-    from app.services.agent_gateway.sessions import get_or_create_gateway_session
+    from app.services.gateway_actions.sessions import get_or_create_gateway_session
     from app.services.workflow_runs.octryx.attach import attach
     from app.services.workflow_runs.records import WorkflowRunError
 

@@ -1,4 +1,4 @@
-import { knowledgeBase, request } from "./workspaceKnowledgeRequest";
+import { knowledgeBase, request } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 // One memory item of the Memory lobe: experience from a session, never a cited source.
 export type MemoryItem = {

@@ -2,19 +2,29 @@
 // fill the blocks' fields, move and remove blocks and add one of the kinds the server lists.
 import { type ReactNode, useEffect, useState } from "react";
 
-import { readJson } from "../../chatApiClient";
+import { readJson } from "../../../features/api/chatApiClient";
 import {
   addBlock, type Block, type BlockField, type BlockKind, canAdd, missingInputs, moveBlock, optionsUrl, type Option,
   queryFor, readOptions, removeBlock, shownOptions, takesQuery, WINDOWS,
 } from "./flowEditorModel";
+import { localKinds, localSourceTitle } from "./flowLabels";
+import { say, useFlowText } from "./flowText";
+import type { Locale } from "../../../i18n/index";
 
-const shownValue = (value: unknown) =>
-  value && typeof value === "object" ? Object.entries(value).map(([key, item]) => `${key} ${String(item)}`).join(", ") : String(value ?? "");
+// A known time window reads as words; any other value shows as it is stored.
+const shownValue = (value: unknown, locale: Locale) => {
+  if (!value || typeof value !== "object") return String(value ?? "");
+  return Object.entries(value).map(([key, item]) => {
+    const known = key === "since" ? WINDOWS.find((window) => window.value === item) : undefined;
+    return known ? say(locale, known.label) : `${key} ${String(item)}`;
+  }).join(", ");
+};
 
 function ChoiceField({ field, value, workspaceId, startsOnChange, onChange, onOptions }: {
   field: BlockField; value: string; workspaceId: string; startsOnChange: boolean; onChange: (next: string) => void;
   onOptions: (options: Option[]) => void;
 }) {
+  const { locale, t } = useFlowText();
   const [options, setOptions] = useState<Option[]>([]);
   useEffect(() => {
     if (!field.optionsPath) return;
@@ -26,9 +36,11 @@ function ChoiceField({ field, value, workspaceId, startsOnChange, onChange, onOp
   }, [field.optionsPath, workspaceId, onOptions]);
   return (
     <select className="admin-users__toolbar-select" aria-label={field.label} value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Choose…</option>
+      <option value="">{t("Choose…", "Auswählen…")}</option>
       {shownOptions(options, startsOnChange, value).map((option) => (
-        <option key={option.value} value={option.value}>{option.label}</option>
+        <option key={option.value} value={option.value}>
+          {field.name === "source" ? localSourceTitle(option.value, option.label, locale) : option.label}
+        </option>
       ))}
     </select>
   );
@@ -38,19 +50,24 @@ function QueryField({ field, value, takes, onChange }: {
   field: BlockField; value: Record<string, unknown>; takes: string[] | null | undefined;
   onChange: (next: Record<string, unknown>) => void;
 }) {
+  const { locale, t } = useFlowText();
   if (!takesQuery(takes, "since") && !takesQuery(takes, "text")) {
-    return <span className="work-flows__hint" data-testid="flow-editor-query-none">Reads exactly what started the run</span>;
+    return (
+      <span className="work-flows__hint" data-testid="flow-editor-query-none">
+        {t("Reads exactly what started the run", "Liest genau das, was den Lauf gestartet hat")}
+      </span>
+    );
   }
   return (
     <span className="work-flows__picker">
       {takesQuery(takes, "since") ? (
-        <select className="admin-users__toolbar-select" aria-label={`${field.label}: when`} value={String(value.since ?? "-24h")}
+        <select className="admin-users__toolbar-select" aria-label={`${field.label}: ${t("when", "Zeitraum")}`} value={String(value.since ?? "-24h")}
           onChange={(event) => onChange({ ...value, since: event.target.value })}>
-          {WINDOWS.map((window) => <option key={window.value} value={window.value}>{window.label}</option>)}
+          {WINDOWS.map((window) => <option key={window.value} value={window.value}>{say(locale, window.label)}</option>)}
         </select>
       ) : null}
       {takesQuery(takes, "text") ? (
-        <input className="admin-panel__input" aria-label={`${field.label}: containing`} placeholder="Containing (optional)"
+        <input className="admin-panel__input" aria-label={`${field.label}: ${t("containing", "enthält")}`} placeholder={t("Containing (optional)", "Enthält (optional)")}
           value={String(value.text ?? "")} onChange={(event) => onChange({ ...value, text: event.target.value || undefined })} />
       ) : null}
     </span>
@@ -62,6 +79,7 @@ function BlockCard({ block, spec, index, count, missing, workspaceId, startsOnCh
   workspaceId: string; startsOnChange: boolean; mayChange: boolean; onChange: (next: Block) => void;
   onMove: (delta: -1 | 1) => void; onRemove: () => void;
 }) {
+  const { locale, t } = useFlowText();
   const [sources, setSources] = useState<Option[]>([]);
   const takes = sources.find((option) => option.value === block.source)?.queryFields;
   const query = (block.query as Record<string, unknown> | undefined) ?? undefined;
@@ -93,26 +111,33 @@ function BlockCard({ block, spec, index, count, missing, workspaceId, startsOnCh
           )}
         </label>
       )) : spec?.fields.map((field) => (
-        <span key={field.name} className="work-flows__hint">{field.label}: {shownValue(block[field.name])}</span>
+        <span key={field.name} className="work-flows__hint">{field.label}: {shownValue(block[field.name], locale)}</span>
       ))}
-      {missing ? <p className="work-flows__problem">Needs {missing.join(" and ")} before it.</p> : null}
+      {missing ? (
+        <p className="work-flows__problem">
+          {t(`Needs ${missing.join(" and ")} before it.`, `Benötigt davor ${missing.join(" und ")}.`)}
+        </p>
+      ) : null}
       {mayChange ? (
         <div className="work-flows__actions">
-          <button type="button" className="work-area__button" disabled={index === 0} onClick={() => onMove(-1)}>Move up</button>
-          <button type="button" className="work-area__button" disabled={index === count - 1} onClick={() => onMove(1)}>Move down</button>
-          <button type="button" className="work-area__button" onClick={onRemove}>Remove block</button>
+          <button type="button" className="work-area__button" disabled={index === 0} onClick={() => onMove(-1)}>{t("Move up", "Nach oben")}</button>
+          <button type="button" className="work-area__button" disabled={index === count - 1} onClick={() => onMove(1)}>{t("Move down", "Nach unten")}</button>
+          <button type="button" className="work-area__button" onClick={onRemove}>{t("Remove block", "Block entfernen")}</button>
         </div>
       ) : null}
     </li>
   );
 }
 
-export function BlockLine({ kinds, blocks, onChange, mayChange, workspaceId, start, startsOnChange = false }: {
+export function BlockLine({ kinds: listed, blocks, onChange, mayChange, workspaceId, start, startsOnChange = false }: {
   kinds: BlockKind[]; blocks: Block[]; onChange: (next: Block[]) => void; mayChange: boolean; workspaceId: string;
   start?: ReactNode; startsOnChange?: boolean;
 }) {
+  const { locale, t } = useFlowText();
   const [adding, setAdding] = useState("");
-  const missing = missingInputs(kinds, blocks);
+  const kinds = localKinds(listed, locale);
+  const missing = missingInputs(kinds, blocks, locale);
+  const addLabel = t("Add a block", "Block hinzufügen");
   return (
     <>
       <ol className="flow-editor__line">
@@ -124,15 +149,15 @@ export function BlockLine({ kinds, blocks, onChange, mayChange, workspaceId, sta
             onChange={(next) => onChange(blocks.map((item, at) => (at === index ? next : item)))}
             onMove={(delta) => onChange(moveBlock(blocks, index, delta))} onRemove={() => onChange(removeBlock(blocks, index))} />
         ))}
-        <li className="flow-editor__end">Done</li>
+        <li className="flow-editor__end">{t("Done", "Fertig")}</li>
       </ol>
       {mayChange ? (
         <div className="work-flows__actions">
-          <select className="admin-users__toolbar-select" aria-label="Add a block" value={adding} onChange={(event) => setAdding(event.target.value)}>
-            <option value="">Add a block…</option>
+          <select className="admin-users__toolbar-select" aria-label={addLabel} value={adding} onChange={(event) => setAdding(event.target.value)}>
+            <option value="">{`${addLabel}…`}</option>
             {kinds.filter((kind) => canAdd(kinds, blocks, kind.kind)).map((kind) => <option key={kind.kind} value={kind.kind}>{kind.title}</option>)}
           </select>
-          <button type="button" className="work-area__button" disabled={!adding} onClick={() => { onChange(addBlock(kinds, blocks, adding)); setAdding(""); }}>Add</button>
+          <button type="button" className="work-area__button" disabled={!adding} onClick={() => { onChange(addBlock(kinds, blocks, adding)); setAdding(""); }}>{t("Add", "Hinzufügen")}</button>
         </div>
       ) : null}
     </>

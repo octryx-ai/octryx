@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from ....models import Session, User
-from ...content_security.untrusted_fence import untrusted_section
+from ...content_fencing.untrusted import untrusted_section
 from ..records import WorkflowRunError, active_run_for_session
 from .attach import active_run_of_item, attach, take_over, work_item_in_workspace
 from .contract import run_contract, session_principal
@@ -18,6 +19,8 @@ MAX_PROMPT_CHARS = 4000
 MAX_ITEM_TEXT_CHARS = 2000
 STATE_PROPOSED = "proposed"
 STATE_NONE = "none"
+# (db, *, user_message, project_id) -> the proposal record; the route names the routing that answers it.
+ProposalSource = Callable[..., Awaitable[dict[str, Any] | None]]
 
 
 async def launch_answer(db: AsyncSession, *, session: Session, user: User, workspace_id: str,
@@ -75,20 +78,17 @@ async def _followed_elsewhere(db: AsyncSession, run: Any, session: Session) -> b
 
 def _item_text(item: Any, prompt: str) -> str:
     description = str(getattr(item, "description", "") or "")[:MAX_ITEM_TEXT_CHARS]
-    # The item is written in its source (Jira, ServiceNow): an untrusted block before the user's own prompt.
+    # The item is written in its external source: an untrusted block before the user's own prompt.
     item_block = untrusted_section("work item", f"{item.source_key}: {item.title or ''}\n{description}",
                                    source="the work item source")
     return f"{item_block}\n\n{prompt[:MAX_PROMPT_CHARS]}".strip()
 
 
-async def _propose(db: AsyncSession, *, session: Session, workspace_id: str, item: Any,
-                   prompt: str) -> dict[str, Any]:
-    from ...workflow_routing.proposal import resolve_workflow_proposal_for_turn, workflow_proposal_of
+async def _proposal(db: AsyncSession, *, workspace_id: str, item: Any, prompt: str,
+                    propose: ProposalSource) -> dict[str, Any]:
     from ..engine import published_phased_flow
 
-    resolution = await resolve_workflow_proposal_for_turn(db, user_message=_item_text(item, prompt),
-                                                          project_id=workspace_id)
-    record = workflow_proposal_of(resolution) or {}
+    record = await propose(db, user_message=_item_text(item, prompt), project_id=workspace_id) or {}
     key = str(record.get("workflow_key") or "")
     proposal = {"workflow_key": key or None, "workflow_title": record.get("workflow_title"),
                 "confidence": record.get("confidence"), "reason": record.get("reason"),
@@ -102,11 +102,11 @@ async def _propose(db: AsyncSession, *, session: Session, workspace_id: str, ite
 
 
 async def prompt_answer(db: AsyncSession, *, session: Session, workspace_id: str, work_item_key: str,
-                        prompt: str) -> dict[str, Any]:
+                        prompt: str, propose: ProposalSource) -> dict[str, Any]:
     run = await active_run_for_session(db, session.id)
     if run is not None:
         return {"workflow_run": await run_contract(db, run, principal=await session_principal(db, session))}
-    from ...work_item_analysis.seat_session import pinned_item_id
+    from ...work_item_lookup import pinned_item_id
 
     metadata = dict(session.metadata_ or {})
     if not work_item_key or pinned_item_id(session) is not None or PROPOSAL_METADATA in metadata:
@@ -114,7 +114,7 @@ async def prompt_answer(db: AsyncSession, *, session: Session, workspace_id: str
     item = await work_item_in_workspace(db, work_item_key, workspace_id)
     if item is None or not str(prompt or "").strip():
         return {}
-    proposal = await _propose(db, session=session, workspace_id=workspace_id, item=item, prompt=str(prompt))
+    proposal = await _proposal(db, workspace_id=workspace_id, item=item, prompt=str(prompt), propose=propose)
     session.metadata_ = {**dict(session.metadata_ or {}), PROPOSAL_METADATA: proposal}
     flag_modified(session, "metadata_")
     await db.flush()

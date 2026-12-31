@@ -2,12 +2,15 @@
 import type { MutableRefObject } from "react";
 
 import type { ChatState } from "../types";
-import { chatApiPath, readJson } from "./chatApiClient";
+import { chatApiPath, readJson } from "../features/api/chatApiClient";
 import { bootstrapFailureText } from "./bootstrapFailure";
 import { readSessionView, threadListed } from "./chatBootstrapReads";
 import type { ChatBootstrapStateArgs, LoadOptions } from "./chatBootstrapTypes";
+import { openChatId } from "./sendOwnership";
 import { sessionSwitchTarget, viewToState } from "./sessionView";
-import { beginStateLoad, isLatestStateLoad, type StateLoadSequence } from "./stateLoadSequence";
+import {
+  beginStateLoad, endStateLoad, isLatestStateLoad, isOpeningChat, type StateLoadSequence,
+} from "./stateLoadSequence";
 
 export type LoadContext = Pick<ChatBootstrapStateArgs, "chatState" | "setLoading" | "setSending" | "setPendingPrompt" | "setError"> & {
   loadSequence: StateLoadSequence;
@@ -71,7 +74,10 @@ function showLoadError({ ctx, options }: Step, loadError: unknown) {
 }
 
 export async function loadChatState(ctx: LoadContext, search: string, options?: LoadOptions) {
-  const ticket = beginStateLoad(ctx.loadSequence);
+  // The stream of the chat being left must not cancel the load of the next one; a running chat is polled again.
+  const refreshed = options?.sessionOnly ? sessionSwitchTarget(search) : null;
+  if (refreshed && isOpeningChat(ctx.loadSequence) && openChatId(refreshed) !== refreshed) return;
+  const ticket = beginStateLoad(ctx.loadSequence, !options?.silent);
   const step: Step = { ctx, ticket, search, options };
   if (!options?.silent) {
     ctx.setLoading(true);
@@ -90,5 +96,7 @@ export async function loadChatState(ctx: LoadContext, search: string, options?: 
       return;
     }
     showLoadError(step, loadError);
+  } finally {
+    endStateLoad(ctx.loadSequence, ticket);
   }
 }

@@ -16,6 +16,7 @@ from ...models import Task
 from ..agent_definition_execution import resolve_agent_definition_for_execution
 from ..agent_definition_execution_outcomes import execution_refusal_detail
 from ..agent_mode import DEFAULT_AGENT_MODE_KEY
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 from ..workspace_composition.assignment_policy import (
     AGENT_NOT_ALLOWED_DETAIL,
     default_agent_binding,
@@ -23,7 +24,6 @@ from ..workspace_composition.assignment_policy import (
 )
 from .agent_selection_sources import AgentSelectionSource, session_bound_agent_id
 from .turn_agent_mention import resolve_mentioned_agent_id
-from .turn_refusals import TurnRefusalState, TurnRefusedError
 from .turn_routing_resolution import TurnRouting
 
 # A workflow definition routing to one of these intents is a read-only investigation...

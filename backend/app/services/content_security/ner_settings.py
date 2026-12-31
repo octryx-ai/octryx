@@ -12,8 +12,8 @@ from ...models import AuditLog, WorkspaceContentNer
 from ...time_utils import utc_now
 from ..content_detection.ner import installed_languages
 from ..content_detection.vocabulary import NER_DETECTOR_IDS
-from .handling import ACTION_NONE, AUDIT_ACTION, AUDIT_RESOURCE
-from .handling_store import ner_languages, parse_languages, workspace_settings
+from ..content_handling.plan import ACTION_NONE, AUDIT_ACTION, AUDIT_RESOURCE
+from ..content_handling.store import ner_languages, parse_languages, workspace_settings
 
 NER_LANGUAGES = "ner_languages"
 CODE_LANGUAGE_UNAVAILABLE = "content_handling_ner_language_unavailable"

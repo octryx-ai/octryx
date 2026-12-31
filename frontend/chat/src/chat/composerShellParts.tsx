@@ -5,32 +5,35 @@ import type { buildGroupedAgentOptions } from "./composerShellHelpers";
 import type { ComposerShellProps } from "./composerShellTypes";
 import type { ComposerAgentIdentity } from "./chatAgentGuidance";
 import type { ChatLayoutMode } from "./responsive/chatLayoutBreakpoints";
+import { useLocale } from "../i18n/index";
+import { composerCopy, type ComposerCopy } from "./composer/composerCopy";
 
-const AGENT_ROLE_TITLES = {
-  selected: "Sent with your next message",
-  bound: "This chat's agent for the next message",
-  latest_turn: "Agent of the latest turn in this chat",
-} as const;
+function agentRoleTitle(role: ComposerAgentIdentity["role"], copy: ComposerCopy) {
+  if (role === "selected") return copy.agentSelected;
+  return role === "bound" ? copy.agentBound : copy.agentLatest;
+}
 
 export function ComposerAgentChip({ shownAgent, onClear }: { shownAgent: ComposerAgentIdentity; onClear: () => void }) {
+  const copy = composerCopy(useLocale());
   return (
     <div className="composer-selected-agents" aria-live="polite">
       <span
         className="composer-agent-chip"
-        title={AGENT_ROLE_TITLES[shownAgent.role]}
+        title={agentRoleTitle(shownAgent.role, copy)}
       >
         <span className="composer-agent-chip__mark">@</span>
         {shownAgent.role === "latest_turn" ? (
           <span className="composer-agent-chip__qualifier">
-            Latest turn
+            {copy.latestTurn}
           </span>
         ) : null}
         <span className="composer-agent-chip__label">
-          {shownAgent.label}
+          {/* An unavailable agent has no name to show, only the platform's words. */}
+          {shownAgent.availability === "unavailable" ? copy.agentUnavailable : shownAgent.label}
         </span>
         {shownAgent.availability === "inactive" ? (
           <span className="composer-agent-chip__qualifier">
-            inactive
+            {copy.inactive}
           </span>
         ) : null}
         {shownAgent.clearable ? (
@@ -38,7 +41,7 @@ export function ComposerAgentChip({ shownAgent, onClear }: { shownAgent: Compose
             type="button"
             className="composer-agent-chip__remove"
             onClick={onClear}
-            aria-label="Clear selected agent"
+            aria-label={copy.clearAgent}
           >
             x
           </button>
@@ -46,7 +49,7 @@ export function ComposerAgentChip({ shownAgent, onClear }: { shownAgent: Compose
       </span>
       {shownAgent.latestTurnNote ? (
         <span className="composer-agent-chip__note">
-          {shownAgent.latestTurnNote}
+          {shownAgent.latestTurnNote.replace(/^Latest turn(?=:)/, copy.latestTurn)}
         </span>
       ) : null}
     </div>

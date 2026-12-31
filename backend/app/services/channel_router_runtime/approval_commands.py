@@ -9,9 +9,10 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from ...models.agent.approval import Approval
-from ..approval.access import decide_sessionless_approval, require_sessionless_approval_access
+from ..approval.access import require_sessionless_approval_access
+from ..approval_resolution.resolution_service import decide_sessionless_approval
 from ..session.approval_decision import decide_session_approval
-from ..session.turn_approval_state import require_approval_decision_access
+from ..session_contracts.paused_turns import require_approval_decision_access
 from .sender_identity import STATE_SENDER_UNRESOLVED
 
 logger = logging.getLogger(__name__)

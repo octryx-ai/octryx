@@ -9,9 +9,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ProjectUserRoleAssignment, Role, User, UserProject, UserRole
-from ..webhook_service_user import SERVICE_USER_PROJECT_ROLE, SERVICE_USER_ROLE, _already_bound
+from ...models.security.service_identity import SERVICE_USER_PROJECT_ROLE, SERVICE_USER_ROLE, has_viewer_binding
+from ..review_bot_contracts import ACCOUNT_TYPE_REVIEW_BOT
 
-ACCOUNT_TYPE_REVIEW_BOT = "review_bot_service"
 DISPLAY_NAME = "Octryx review bot"
 _EMAIL_DOMAIN = "review-bot.octryx.invalid"
 
@@ -38,7 +38,7 @@ async def ensure_review_bot_user(db: AsyncSession, project_id: str) -> User:
         db.add(user)
         await db.flush()
     user.is_active = True
-    if await _already_bound(db, user.id, project_id):
+    if await has_viewer_binding(db, user.id, project_id):
         return user
     viewer = (await db.execute(select(Role).where(Role.name == SERVICE_USER_ROLE))).scalar_one_or_none()
     if viewer is None:

@@ -75,7 +75,7 @@ async def test_the_mcp_submit_hands_the_actual_user_to_the_phase_output(db, monk
     async def lock(_db, locked):
         return locked
 
-    monkeypatch.setattr(mcp, "_gateway", gateway)
+    monkeypatch.setattr(mcp, "calling_session", gateway)
     monkeypatch.setattr(mcp, "active_run_for_session", active_run, raising=False)
     monkeypatch.setattr(records, "active_run_for_session", active_run)
     monkeypatch.setattr(mcp_session, "run_contract", contract, raising=False)

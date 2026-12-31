@@ -7,10 +7,8 @@ from sqlalchemy import select
 
 from app.models import Project
 from app.services.secure_work.platform_items import create_platform_work_item
-from app.services.secure_work.tracker_drivers import (
-    TRACKER_STATE_SYNC_DRIVERS,
-    execute_tracker_state_sync,
-)
+from app.services.secure_work.source_write_back import write_back_of
+from app.services.secure_work.tracker_drivers import execute_tracker_state_sync
 
 
 class _ExecuteWorkflow:
@@ -37,5 +35,6 @@ async def test_unknown_source_type_is_an_explicit_no_driver_result(db, auth_user
     assert result == {"status": "no_driver", "source_type": "servicenow"}
 
 
-def test_driver_registry_covers_known_source_types():
-    assert set(TRACKER_STATE_SYNC_DRIVERS) == {"jira", "platform"}
+def test_only_sources_with_the_capability_write_back():
+    kinds = ("jira", "custom_rest", "servicenow", "platform")
+    assert [kind for kind in kinds if write_back_of(kind)] == ["jira", "custom_rest"]

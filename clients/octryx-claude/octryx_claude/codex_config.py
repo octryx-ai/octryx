@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import json
 import os
 import shlex
@@ -13,7 +14,11 @@ from typing import Any
 from octryx_claude import launch_settings
 
 from . import codex_hook_guard
+from .codex_environment import SHELL_ENVIRONMENT, agent_mode, hook_env, runner_git
+from .codex_environment import environment as environment
+from .codex_environment import shell_environment as shell_environment
 from .codex_hook_input import CODEX_MCP_SERVER
+from .codex_readiness import MCP_STARTUP_SECONDS
 from .codex_sandbox import container_boundary, permission_profile, read_only_turn, restricted_turn, sandbox_mode
 from .codex_trust import HookDeclaration, pin_hooks
 from .device_sdk import DriverStartError
@@ -53,29 +58,6 @@ def _toml(value: Any) -> str:
 def _inline(table: dict[str, str]) -> str:
     return "{ " + ", ".join(f"{json.dumps(key)} = {_toml(value)}" for key, value in table.items()) + " }"
 
-def hook_env(prepared: Any) -> dict[str, str]:
-    from .codex_hook_input import CODEX, ENGINE_ENV, PLAN_MODE, RESTRICTED_MODE, TURN_MODE_ENV  # noqa: PLC0415
-
-    env = {key: value for key, value in prepared.env.items()
-           if key in SESSION_METADATA or key.startswith("GIT_CONFIG_")}  # the job folder as safe git directory
-    env[ENGINE_ENV] = CODEX  # the hooks know they answer Codex (no ``ask``)
-    if restricted_turn(prepared):
-        env[TURN_MODE_ENV] = PLAN_MODE if read_only_turn(prepared) else RESTRICTED_MODE
-    return {**env, **agent_env(prepared)}
-
-
-def agent_env(prepared: Any) -> dict[str, str]:
-    # Under an agent account: its own HOME and the launcher's token broker instead of the credential file.
-    if not agent_mode():
-        return {}
-    from .runner import AGENT_HOME, broker_socket  # noqa: PLC0415
-    from .state import LocalState  # noqa: PLC0415
-    from .token_broker import SOCKET_ENV  # noqa: PLC0415
-
-    root = prepared.env.get("OCTRYX_CLAUDE_HOME") or ""
-    return {SOCKET_ENV: str(broker_socket(LocalState(Path(root) if root else None))), "HOME": AGENT_HOME}
-
-
 # Started by the wrapper with ``python -I``: nothing from the session's PATH, PYTHONPATH or work folder is imported.
 _BOOT = "import sys; sys.path.insert(0, sys.argv.pop(1)); from octryx_claude.entry import main; sys.exit(main())"
 
@@ -112,18 +94,29 @@ def write_env_wrapper(home: Path, prepared: Any) -> Path:
 GUARD_MARGIN_SECONDS = 5
 
 
-def guard_command(wrapper: str) -> list[str]:
+def _wrapper_argv(wrapper: str, interactive: bool) -> list[str]:
+    # A fresh per-session script can stall during OS image loading before its first instruction.
+    # Use the declared interpreter with a separate filename argument, never a shell expression.
+    return ["/bin/sh", wrapper] if interactive else [wrapper]
+
+
+def guard_command(wrapper: str, *, interactive: bool = False) -> list[str]:
     return [sys.executable, "-I", str(Path(codex_hook_guard.__file__).resolve()),
-            str(launch_settings.PRE_TOOL_USE_HOOK_TIMEOUT - GUARD_MARGIN_SECONDS), wrapper, "hook", "pre-tool-use"]
+            str(launch_settings.PRE_TOOL_USE_HOOK_TIMEOUT - GUARD_MARGIN_SECONDS),
+            *_wrapper_argv(wrapper, interactive), "hook", "pre-tool-use"]
 
 
-def hook_declarations(wrapper: str, *, guarded: bool = False) -> list[HookDeclaration]:
-    hook = f"{shlex.quote(wrapper)} hook"
+def hook_declarations(wrapper: str, *, guarded: bool = False, knowledge_only: bool = False,
+                      interactive: bool = False) -> list[HookDeclaration]:
+    hook = shlex.join([*_wrapper_argv(wrapper, interactive), "hook"])
     # A device turn's PreToolUse is the guard itself (exec, no shell around it): Codex lets a call run when the
     # hook's runner fails, so nothing but the guard may stand between them.
     pre_tool_use = (f"exec {shlex.join(guard_command(wrapper))}" if guarded else
                     f"{hook} pre-tool-use || "
                     "{ echo 'Octryx hook failed; tool call denied (fail closed).' >&2; exit 2; }")
+    if knowledge_only:
+        pre_tool_use = "exec " + shlex.join([*guard_command(wrapper, interactive=interactive),
+                                         codex_hook_guard.KNOWLEDGE_ONLY])
     return [HookDeclaration("PreToolUse", pre_tool_use, launch_settings.PRE_TOOL_USE_HOOK_TIMEOUT),
             HookDeclaration("PostToolUse", f"{hook} post-tool-use", launch_settings.POST_TOOL_USE_HOOK_TIMEOUT),
             HookDeclaration("Stop", f"{hook} stop", launch_settings.STOP_HOOK_TIMEOUT)]
@@ -132,21 +125,6 @@ def _hook_block(hook: HookDeclaration) -> list[str]:
     return [f"[[hooks.{hook.event}]]", f"[[hooks.{hook.event}.hooks]]", 'type = "command"',
             f"command = {_toml(hook.command)}", f"timeout = {hook.timeout}", ""]
 
-# Tool shells get none of the launcher's variables and no platform credential (Codex passes the whole environment
-# on by default, *TOKEN* included); the few that tools read come back by value (:func:`shell_environment`).
-SHELL_ENVIRONMENT = {"inherit": "all", "ignore_default_excludes": False,
-                     "exclude": ["OCTRYX_*", "ANTHROPIC_*", "CLAUDE_CODE_*"]}
-SHELL_PASSTHROUGH = ("OCTRYX_TURN_MARK", "OCTRYX_BROWSER_CHANNEL", "OCTRYX_BROWSER_MISSING", "OCTRYX_NO_BUILD_CACHE")
-# What the hook wrapper may carry: the session's facts, never a credential (the wrapper is a file).
-SESSION_METADATA = frozenset({
-    "OCTRYX_BASE_URL", "OCTRYX_BROWSER_CHANNEL", "OCTRYX_BROWSER_EXTERNAL", "OCTRYX_BROWSER_MISSING",
-    "OCTRYX_CLAUDE_EXECUTABLE", "OCTRYX_CLAUDE_HOME", "OCTRYX_CODEX_CONTAINER_BOUNDARY", "OCTRYX_CODEX_PATH",
-    "OCTRYX_CONTEXT_MANAGER", "OCTRYX_CREDENTIAL_SET", "OCTRYX_DEFER_SESSION_END", "OCTRYX_NO_BUILD_CACHE",
-    "OCTRYX_PROFILE", "OCTRYX_SANDBOX_BRANCH", "OCTRYX_SANDBOX_RUN_ID", "OCTRYX_SESSION_KEY",
-    "OCTRYX_SESSION_MODE", "OCTRYX_TEST_RUN_SHIM", "OCTRYX_TURN_MARK",
-    "OCTRYX_WORKFLOW_RUN", "OCTRYX_WORKSPACE", "OCTRYX_WORKSPACE_ID", "OCTRYX_WORK_ITEM", "OCTRYX_TOKEN_SOCKET",
-    "OCTRYX_SHARED_STATE"})
-LOGIN_CREDENTIALS = ("OCTRYX_USERNAME", "OCTRYX_PASSWORD")
 SYSTEM_PATH = ("/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
 # Variables that steer an interpreter or a shell started below the wrapper.
 STEERING_ENV = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "PYTHONINSPECT", "PYTHONEXECUTABLE",
@@ -154,16 +132,13 @@ STEERING_ENV = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "
                 "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH")
 
 
-def shell_environment(prepared: Any) -> dict[str, Any]:
-    kept = {name: prepared.env[name] for name in SHELL_PASSTHROUGH if prepared.env.get(name)}
-    if read_only_turn(prepared):  # no pager a plan turn could steer through stdin past its hooks (``!cmd``)
-        kept.update(PAGER="cat", GIT_PAGER="cat")
-    return {**SHELL_ENVIRONMENT, **({"set": kept} if kept else {})}
+def _shell_environment(git: dict[str, str] | None) -> list[str]:
+    entries = [f"{key} = {_toml(value)}" for key, value in SHELL_ENVIRONMENT.items()]
+    if git:
+        entries.append(f"set = {_inline(git)}")
+    return ["[shell_environment_policy]", *entries, ""]
 
-def _shell_environment() -> list[str]:
-    return ["[shell_environment_policy]", *(f"{key} = {_toml(value)}" for key, value in SHELL_ENVIRONMENT.items()), ""]
-
-def _provider(*, base_url: str, headers: dict[str, str], wrapper: str, seat: bool) -> list[str]:
+def _provider(*, base_url: str, headers: dict[str, str], wrapper: str, seat: bool, interactive: bool) -> list[str]:
     from .codex_seat import SEAT_CREDENTIAL_ENV, SEAT_CREDENTIAL_HEADER, SEAT_PROVIDER_ID, SEAT_ROUTE  # noqa: PLC0415
 
     if seat:
@@ -171,10 +146,12 @@ def _provider(*, base_url: str, headers: dict[str, str], wrapper: str, seat: boo
                 f"base_url = {_toml(base_url + SEAT_ROUTE)}", 'wire_api = "responses"',
                 "requires_openai_auth = true", f"http_headers = {_inline(headers)}",
                 f"env_http_headers = {_inline({SEAT_CREDENTIAL_HEADER: SEAT_CREDENTIAL_ENV})}", ""]
+    command, *args = _wrapper_argv(wrapper, interactive)
     return [f"[model_providers.{PROVIDER_ID}]", 'name = "Octryx"',
             f"base_url = {_toml(base_url + OPENAI_GATEWAY_PATH)}", 'wire_api = "responses"',
             f"http_headers = {_inline(headers)}", "",
-            f"[model_providers.{PROVIDER_ID}.auth]", f"command = {_toml(wrapper)}", 'args = ["api-key-helper"]',
+            f"[model_providers.{PROVIDER_ID}.auth]", f"command = {_toml(command)}",
+            f'args = {_toml([*args, "api-key-helper"])}',
             f"refresh_interval_ms = {TOKEN_REFRESH_MS}", ""]
 
 # No ``-`` in the server name, so Codex names the tools ``mcp__playwright__browser_*`` like Claude Code.
@@ -194,7 +171,8 @@ def _browser_server(spec: dict[str, Any] | None) -> list[str]:
 def config_toml(*, base_url: str, headers: dict[str, str], model: str, wrapper: str, sandboxed: bool,
                 interactive: bool = False, story: bool = False, seat: bool = False,
                 browser: dict[str, Any] | None = None, container_boundary: bool = False, device_turn: bool = False,
-                context_window: int = 0, read_only: bool = False, restricted: bool = False) -> str:
+                runner_git: dict[str, str] | None = None, context_window: int = 0,
+                read_only: bool = False, restricted: bool = False, knowledge_only: bool = False) -> str:
     from .codex_seat import SEAT_PROVIDER_ID  # noqa: PLC0415
 
     lines = [
@@ -221,18 +199,24 @@ def config_toml(*, base_url: str, headers: dict[str, str], model: str, wrapper: 
         "",
         "[features]",
         "hooks = true",
-        "multi_agent = true", *(["unified_exec_tty = false"] if restricted else []),  # 0.169 keeps unified_exec on
+        *(["shell_tool = false", "unified_exec = false", "[agents]", "enabled = false"] if knowledge_only
+          else ["multi_agent = true", *(["unified_exec_tty = false"] if restricted else [])]),
         "",
-        *_provider(base_url=base_url, headers=headers, wrapper=wrapper, seat=seat),
+        *_provider(base_url=base_url, headers=headers, wrapper=wrapper, seat=seat, interactive=interactive),
         f"[mcp_servers.{CODEX_MCP_SERVER}]",
+        *(["required = true"] if interactive else []),
+        f"startup_timeout_sec = {MCP_STARTUP_SECONDS}",
+        *([f"enabled_tools = {_toml(codex_hook_guard.KNOWLEDGE_TOOLS)}"] if knowledge_only else []),
         f"url = {_toml(base_url + launch_settings.KNOWLEDGE_MCP_PATH)}",
-        f"http_headers_helper = {_toml(f'{shlex.quote(wrapper)} mcp-headers')}",
+        f'http_headers_helper = {_toml(shlex.join([*_wrapper_argv(wrapper, interactive), "mcp-headers"]))}',
         # The PreToolUse hook decides every platform tool call; Codex must not ask a second time.
         'default_tools_approval_mode = "approve"',
         "",
         *_browser_server(browser),
-        *_shell_environment(),
-        *(line for hook in hook_declarations(wrapper, guarded=device_turn) for line in _hook_block(hook)),
+        *_shell_environment(runner_git),
+        *(line for hook in hook_declarations(wrapper, guarded=device_turn, knowledge_only=knowledge_only,
+                                 interactive=interactive)
+          for line in _hook_block(hook)),
     ]
     return "\n".join(lines) + "\n"
 
@@ -251,33 +235,37 @@ def prepare_home(prepared: Any, *, sandboxed: bool, interactive: bool = False, d
     if not shim or not gateway.get("base_url"):
         raise DriverStartError("codex_session_incomplete")
     home = codex_home(prepared)
-    share_threads(home, prepared)
-    seat = bool(prepared.extra.get("codex_seat"))
-    if seat:
-        from .codex_seat import link_login  # noqa: PLC0415
+    # Hook trust entries are appended after the config is written. Serialize writers for this home only.
+    fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        share_threads(home, prepared)
+        seat = bool(prepared.extra.get("codex_seat"))
+        if seat:
+            from .codex_seat import link_login  # noqa: PLC0415
 
-        link_login(home, prepared.extra.get("state_root") or Path(prepared.settings_path).parents[2])
-    wrapper = write_env_wrapper(home, prepared)
-    top, tables = permission_profile(prepared, sandboxed, wrapper)
-    (home / "config.toml").write_text(top + config_toml(
-        base_url=str(gateway["base_url"]), headers=session_headers(prepared),
-        # A seat session uses Codex's own default model unless one is named; a governed one the device's alias.
-        model=prepared.model or ("" if seat else str(prepared.extra.get("default_model") or "")),
-        wrapper=str(wrapper), sandboxed=sandboxed, interactive=interactive,
-        story=bool(prepared.extra.get("plain")), seat=seat, restricted=restricted_turn(prepared),
-        # A run phase that opted in to a browser (``browser_mcp``); never the terminal session or a chat turn.
-        browser=prepared.extra.get("browser_mcp") if not interactive else None,
-        container_boundary=container_boundary(prepared), device_turn=device_turn, read_only=read_only_turn(prepared),
-        context_window=int(prepared.extra.get("model_context_window") or 0)) + tables, encoding="utf-8")
-    pin_hooks(home / "config.toml", hook_declarations(str(wrapper), guarded=device_turn))
-    (home / "config.toml").chmod(0o644 if agent_mode() else 0o600)
+            link_login(home, prepared.extra.get("state_root") or Path(prepared.settings_path).parents[2])
+        knowledge_only = bool(prepared.extra.get("knowledge_only"))
+        wrapper = write_env_wrapper(home, prepared)
+        top, tables = permission_profile(prepared, sandboxed, wrapper)
+        (home / "config.toml").write_text(top + config_toml(
+            base_url=str(gateway["base_url"]), headers=session_headers(prepared),
+            # A seat session uses Codex's own default model unless one is named; a governed one the device's alias.
+            model=prepared.model, runner_git=runner_git(prepared),
+            wrapper=str(wrapper), sandboxed=sandboxed, interactive=interactive,
+            story=bool(prepared.extra.get("plain")), seat=seat, restricted=restricted_turn(prepared),
+            # A run phase that opted in to a browser (``browser_mcp``); never the terminal session or a chat turn.
+            browser=prepared.extra.get("browser_mcp") if not interactive else None,
+            container_boundary=container_boundary(prepared), device_turn=device_turn,
+            read_only=read_only_turn(prepared), knowledge_only=knowledge_only,
+            context_window=int(prepared.extra.get("model_context_window") or 0)) + tables, encoding="utf-8")
+        hooks = hook_declarations(str(wrapper), guarded=device_turn, knowledge_only=knowledge_only,
+                                 interactive=interactive)
+        pin_hooks(home / "config.toml", hooks)
+        (home / "config.toml").chmod(0o644 if agent_mode() else 0o600)
+    finally:
+        os.close(fd)
     return home
-
-
-def agent_mode() -> bool:
-    from .runner import agent_uid  # noqa: PLC0415
-
-    return agent_uid() is not None
 
 
 def codex_home(prepared: Any) -> Path:
@@ -309,19 +297,3 @@ def share_threads(home: Path, prepared: Any) -> None:
         with contextlib.suppress(FileNotFoundError):
             link.unlink()
         link.symlink_to(shared, target_is_directory=True)
-
-
-def environment(prepared: Any, home: Path) -> dict[str, str]:
-    env = {key: value for key, value in prepared.env.items() if not key.startswith(("ANTHROPIC_", "CLAUDE_CODE_"))}
-    for name in ("OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_BASE_URL", *LOGIN_CREDENTIALS):
-        env.pop(name, None)  # the session's provider is the platform, never a key of the person's shell
-    env["CODEX_HOME"] = str(home)
-    env.update(agent_env(prepared))
-    from .codex_hook_input import CODEX, ENGINE_ENV  # noqa: PLC0415
-    from .codex_seat import SEAT_CREDENTIAL_ENV  # noqa: PLC0415
-
-    env[ENGINE_ENV] = CODEX
-    credential = str(prepared.extra.get("seat_credential") or "")
-    if prepared.extra.get("codex_seat") and credential:
-        env[SEAT_CREDENTIAL_ENV] = credential  # the seat route's session credential, in the process env only
-    return env

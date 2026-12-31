@@ -11,7 +11,7 @@ import time
 from collections import deque
 from typing import Any
 
-from .metric_types import Counter, Histogram, _escape, _number
+from ...metrics.metric_types import Counter, Histogram, escape, number
 
 API_SECONDS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30)
 LAG_TICK_SECONDS = 0.5
@@ -113,10 +113,10 @@ def render(engine: Any, *, app_version: str) -> list[str]:
     lag = event_loop_lag()
     if lag is not None:
         lines += ["# HELP octryx_event_loop_lag_seconds Worst event loop lag of the last minute in seconds",
-                  "# TYPE octryx_event_loop_lag_seconds gauge", f"octryx_event_loop_lag_seconds {_number(lag)}"]
+                  "# TYPE octryx_event_loop_lag_seconds gauge", f"octryx_event_loop_lag_seconds {number(lag)}"]
     for name, value in _process().items():
         kind, help_text = _PROCESS_HELP[name]
-        lines += [f"# HELP {name} {help_text}", f"# TYPE {name} {kind}", f"{name} {_number(value)}"]
+        lines += [f"# HELP {name} {help_text}", f"# TYPE {name} {kind}", f"{name} {number(value)}"]
     lines += ["# HELP octryx_build_info The running Octryx version (always 1)", "# TYPE octryx_build_info gauge",
-              f'octryx_build_info{{version="{_escape(app_version)}"}} 1']
+              f'octryx_build_info{{version="{escape(app_version)}"}} 1']
     return lines

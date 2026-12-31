@@ -64,7 +64,7 @@ const plan = (overrides = {}) => ({
   id: "plan-1", work_item_id: "ops-7", version: 1, status: "approved", title: "Plan v1", understood_request: "", assumptions: [],
   open_questions: [], affected_repositories: [], change_units: [], proposed_branches: [], planned_files: [{ path: "a.py" }, { path: "b.py" }],
   validation_plan: [], security_risks: [], reviewer_recommendations: [], required_approvals: [], expected_prs: [], rollback_plan: "",
-  trace_refs: [], evidence: {}, jira_sync_preview: {}, created_by: "u1", approved_at: "2026-11-05T09:00:00Z", ...overrides,
+  trace_refs: [], evidence: {}, source_sync_preview: {}, created_by: "u1", approved_at: "2026-11-05T09:00:00Z", ...overrides,
 });
 const UNIT = { id: "unit-a", work_item_id: "ops-7", repository_name: "ops-repo", branch_name: "feature/ops-7", scope: "",
   expected_paths: [], validation_commands: [], reviewer_policy: {}, dependency_order: 0, status: "planned" };

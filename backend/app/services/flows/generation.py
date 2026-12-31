@@ -179,10 +179,10 @@ async def _edited_flow_starts_on_change(db: AsyncSession, user: User, workspace_
 
 
 async def generate_flow(db: AsyncSession, *, user: User, payload: dict[str, Any]) -> dict[str, Any]:
+    from ..flow_access.authoring import require_flow_author
     from ..workflow_runs.records import ORIGIN_FLOW, new_machine_session
     from ..workflow_runs.review.model import ReviewContentRefusedError, ReviewModelUnavailableError
     from ..workspace_settings.glossary import checked_entries
-    from .authoring import require_flow_author
     from .generation_refusals import FlowGenerationRefusedError
     from .sources import offered_sources, sources_view
 

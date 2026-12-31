@@ -8,7 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, User, WorkItem, WorkItemStateEvent, WorkItemWorkflowDefinition
-from .jira_values import string_list
+from ...models.runtime.work_persistence_compat import PREVIEW_KEY, stored_preview
+from .work_item_values import string_list
 
 SOURCE_REFUSED = "transition_refused"
 AUDIT_REFUSED = "secure_work.transition_refused"
@@ -25,6 +26,56 @@ def record_write_back(item: WorkItem, result: dict[str, Any] | None) -> None:
     if applied:
         current = list(item.labels_json or [])
         item.labels_json = current + [label for label in applied if label not in current]
+
+
+def create_state_event(
+    *,
+    item: WorkItem,
+    workflow: WorkItemWorkflowDefinition,
+    current_user: User,
+    payload: dict[str, Any],
+    preview: dict[str, Any],
+    dry_run: bool,
+) -> WorkItemStateEvent:
+    return WorkItemStateEvent(
+        work_item_id=item.id,
+        workflow_id=workflow.id,
+        from_state=item.work_state,
+        to_state=preview["to_state"],
+        actor_id=current_user.id,
+        reason=str(payload.get("reason") or "").strip() or None,
+        source=str(payload.get("source") or "manual").strip()[:80] or "manual",
+        dry_run=dry_run,
+        source_sync_preview_json=preview[PREVIEW_KEY],
+        conflict_json=preview["conflict"],
+    )
+
+
+def transition_audit(
+    current_user: User,
+    item: WorkItem,
+    workflow: WorkItemWorkflowDefinition,
+    preview: dict[str, Any],
+    *,
+    action: str,
+) -> AuditLog:
+    return AuditLog(
+        user_id=current_user.id,
+        action=action,
+        resource_type="work_item",
+        resource_id=item.id,
+        project_id=item.project_id,
+        details={
+            "source_key": item.source_key,
+            "workflow_id": workflow.id,
+            "workflow_name": workflow.name,
+            "from_state": preview["from_state"],
+            "to_state": preview["to_state"],
+            "reason": preview["reason"],
+            "conflict": preview["conflict"],
+            PREVIEW_KEY: preview[PREVIEW_KEY],
+        },
+    )
 
 
 def _detail(refusal: HTTPException) -> dict[str, Any]:
@@ -56,7 +107,7 @@ async def record_refused_transition(
         reason=reason or None,
         source=SOURCE_REFUSED,
         dry_run=False,
-        jira_sync_preview_json={"mode": "refused", "will_mutate_jira": False, "refusal": detail},
+        source_sync_preview_json=stored_preview("refused", refusal=detail),
         conflict_json={},
     ))
     db.add(AuditLog(
@@ -72,4 +123,5 @@ async def record_refused_transition(
     await db.commit()
 
 
-__all__ = ["AUDIT_REFUSED", "SOURCE_REFUSED", "record_refused_transition", "record_write_back"]
+__all__ = ["AUDIT_REFUSED", "SOURCE_REFUSED", "create_state_event", "record_refused_transition", "record_write_back",
+           "transition_audit"]

@@ -1,3 +1,4 @@
+import { SpreadsheetTextRow } from "./artifactPreviewSpreadsheetRow";
 import {
   formatOfficeValue,
   titleFromKey,
@@ -35,29 +36,12 @@ export function SpreadsheetTextPanel({
               <div className="artifact-preview__list">
                 {rows.map((row, rowIndex) => {
                   const rowRecord = row as Record<string, unknown>;
-                  const cells =
-                    rowRecord.cells && typeof rowRecord.cells === "object"
-                      ? Object.entries(
-                          rowRecord.cells as Record<string, unknown>,
-                        )
-                      : [];
                   return (
-                    <div
+                    <SpreadsheetTextRow
                       key={`${String(rowRecord.row || rowIndex)}-${rowIndex}`}
-                      className="artifact-preview__list-item"
-                    >
-                      <div className="artifact-preview__list-meta">
-                        <span>{`Row ${String(rowRecord.row || rowIndex + 1)}`}</span>
-                      </div>
-                      <div className="artifact-preview__list-copy">
-                        {cells
-                          .map(
-                            ([cell, value]) =>
-                              `${cell}: ${formatOfficeValue(value)}`,
-                          )
-                          .join(" | ")}
-                      </div>
-                    </div>
+                      record={rowRecord}
+                      index={rowIndex}
+                    />
                   );
                 })}
               </div>

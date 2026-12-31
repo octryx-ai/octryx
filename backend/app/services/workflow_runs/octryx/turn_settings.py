@@ -19,7 +19,7 @@ async def _run_turn_mode(db: AsyncSession, run: WorkflowRun, node: PhasedNode | 
     # Bypass skips only Claude Code's own prompts; the platform's PreToolUse hook, deny rules and sandbox still decide.
     from ...agent_gateway.policy import load_workspace_policy
     from ...agent_gateway.role_modes import CEILING_BYPASS, session_ceiling
-    from ...devices.device_runs_keys import device_runs_section
+    from ...device_contracts.device_runs_keys import device_runs_section
 
     if not run.project_id:
         return ""
@@ -43,26 +43,34 @@ def turn_phase_model(run: WorkflowRun, node: PhasedNode) -> str:
 
 async def _with_run_settings(db: AsyncSession, run: WorkflowRun, node: PhasedNode,
                              target: dict[str, Any], user_id: str | None = None) -> dict[str, Any]:
+    from ...devices.model_origin import DEFAULT, PHASE, model_fields, model_origin
+
     target = {**target, "permission_mode": await _run_turn_mode(db, run, node, user_id)}
     if target.get("profile") == "seat":
         # The seat's model by the phase's model class (``seat_models``): node > run start > workflow > Workspace >
         # installation > device default, one event per change.
         from .seat_models import note_choice, seat_choice
 
-        choice = await seat_choice(db, run, node, str(target.get("model") or ""))
+        choice = await seat_choice(db, run, node, target)
         note_choice(db, run, node.id, choice)
-        return {**target, "model": choice.model} if choice.model else target
+        if choice.model or model_origin(target) == DEFAULT:
+            return {**target, **model_fields(choice.model, origin=choice.origin)}
+        return target
     decided = turn_phase_model(run, node)
     if decided:
-        return {**target, "model": decided}
+        return {**target, **model_fields(decided, origin=PHASE)}
     if target.get("profile") != "seat" and not str(target.get("model") or ""):
-        return {**target, "model": await _run_turn_model(db, run, node)}
+        from .model_provenance import note_governed_default
+
+        default = await _run_turn_model(db, run, node)
+        note_governed_default(run, default)
+        return {**target, **model_fields(default, origin=DEFAULT)}
     return target
 
 
 async def _run_turn_model(db: AsyncSession, run: WorkflowRun, node: PhasedNode) -> str:
     from ...agent_gateway.policy import load_workspace_policy
-    from ...devices.device_runs_keys import DEFAULTS, device_runs_section
+    from ...device_contracts.device_runs_keys import DEFAULTS, device_runs_section
     from ..phase_contract import phase_definition
 
     definition = phase_definition(run, node) if node.kind == NODE_PHASE else {}

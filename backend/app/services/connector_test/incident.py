@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -12,10 +11,10 @@ from app.services.outbound_egress import (
     CONNECTION_STATUSPAGE,
     egress_transport,
 )
-from app.tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
 
-from ...tools.kubernetes import _run_kubectl, _should_use_kubectl
-from ...tools.kubernetes_transport import kubernetes_tls_verify
+from ...tools.kubernetes import kubectl_server_version
+from ..kubernetes_tls import kubernetes_tls_verify
 from ..run_capability.worker_profiles import worker_tool_context_state
 from .failure import command_failure, connection_success, http_status_failure
 
@@ -37,15 +36,11 @@ async def test_kubernetes_connection(
     config: dict[str, Any], *, httpx_module: Any, db: Any = None
 ) -> dict[str, Any]:
     context = _build_health_context(config, db)
-    if _should_use_kubectl(context):
-        returncode, stdout, _stderr = await _run_kubectl(context, ["version", "-o", "json"], timeout_sec=10)
+    kubectl = await kubectl_server_version(context)
+    if kubectl is not None:
+        returncode, server_version = kubectl
         if returncode != 0:
             return command_failure("kubectl", returncode)
-        try:
-            payload = json.loads(stdout or "{}")
-        except json.JSONDecodeError:
-            payload = {}
-        server_version = (payload.get("serverVersion") or {}).get("gitVersion") if isinstance(payload, dict) else None
         return connection_success("kubectl connection succeeded.", version=server_version)
 
     k8s_api_url = str(config.get("k8s_api_url") or "").strip().rstrip("/")

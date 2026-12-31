@@ -88,7 +88,8 @@ async def test_the_layout_round_trips_through_a_draft_and_survives_a_phase_edit(
 
 @pytest.mark.asyncio
 async def test_moved_boxes_keep_a_shipped_seed_upgradable_and_move_along(db):
-    from app.services.workflow_runs.seeding import definition_digest, phased_seeds, seed_phased_workflows
+    from app.services.flow_definitions.seeding import phased_seeds, seed_phased_workflows
+    from app.services.flow_seed_contract import definition_digest
     from tests.phased_workflow_fixtures import admin_user
 
     seed = next(item for item in phased_seeds() if item["key"] == "bug-fix-reproduction")
@@ -110,7 +111,8 @@ async def test_moved_boxes_keep_a_shipped_seed_upgradable_and_move_along(db):
 
 @pytest.mark.asyncio
 async def test_a_seed_that_ships_its_own_layout_stays_upgradable_and_its_seed_draft_is_published(db):
-    from app.services.workflow_runs.seeding import definition_digest, phased_seeds, seed_phased_workflows
+    from app.services.flow_definitions.seeding import phased_seeds, seed_phased_workflows
+    from app.services.flow_seed_contract import definition_digest
     from tests.phased_workflow_fixtures import admin_user
 
     seed = next(item for item in phased_seeds() if item["key"] == "team-delivery")
@@ -138,7 +140,8 @@ async def test_a_seed_that_ships_its_own_layout_stays_upgradable_and_its_seed_dr
 async def test_changed_seeds_replace_the_seeded_versions_as_new_published_versions(db):
     import copy
 
-    from app.services.workflow_runs.seeding import definition_digest, phased_seeds, seed_phased_workflows
+    from app.services.flow_definitions.seeding import phased_seeds, seed_phased_workflows
+    from app.services.flow_seed_contract import definition_digest
     from tests.phased_workflow_fixtures import admin_user
 
     seeds = {item["key"]: item for item in phased_seeds() if item["key"] in ("team-delivery", "spec-writing")}

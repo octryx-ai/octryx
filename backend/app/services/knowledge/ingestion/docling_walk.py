@@ -28,7 +28,7 @@ from .docling_items import (
     _admonition_pattern,
     _clean,
     _contract,
-    _page,
+    _page_range,
     _table_text,
     _top,
     _vocabulary,
@@ -63,7 +63,8 @@ class _Walker:
     def _emit(self, kind: str, text: str, item: dict[str, Any]) -> None:
         if text:
             top = _top(item, self._document.get("pages"))
-            self.blocks.append(Block(kind=kind, text=text, page=_page(item), section_path=self._path(), top=top))
+            first, last = _page_range(item)
+            self.blocks.append(Block(kind, text, first, self._path(), top, page_end=last))
 
     def _heading(self, level: int, item: dict[str, Any]) -> None:
         text = _clean(item.get("text"))[:MAX_HEADING_CHARS].rstrip()
@@ -110,7 +111,7 @@ class _Walker:
                 if self._resolve(ref).get("label") == "inline"
             )
             self._emit(SPAN_KIND_LIST, f"{marker} {text}" if text else "", item)
-            # HTML wraps an item's text in its own paragraph (Confluence: <li><p>text</p></li>); that child
+            # HTML wraps an item's text in its own paragraph (<li><p>text</p></li>); that child
             # says what the item already said, so it is not emitted a second time.
             for child in item.get("children") or ():
                 node = self._resolve(child)
@@ -120,8 +121,11 @@ class _Walker:
             self._emit(SPAN_KIND_CODE, _clean(item.get("text"), keep_lines=True), item)
         elif label == "table":
             self._captions(item, depth)
-            self._emit(SPAN_KIND_TABLE, _table_text(item, self._vocabulary), item)
-            return  # a table's children are its captions, already emitted
+            table = _table_text(item, self._vocabulary)
+            if table:
+                self._emit(SPAN_KIND_TABLE, table, item)
+                return
+            # After structure rejection, Docling may only retain text children. Captions are already visited.
         elif label in ("picture", "chart"):
             self._captions(item, depth)
             return  # diagram labels inside a picture are noise, its captions are not

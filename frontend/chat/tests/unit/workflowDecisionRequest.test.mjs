@@ -8,14 +8,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { parseTurnExecutionSummary } from "../../src/chat/run/turnExecutionSummaryParse.ts";
-import {
-  buildWorkflowDecisionSend,
-  workflowDecisionsBody,
-} from "../../src/chat/run/workflowDecisionSend.ts";
+import { buildWorkflowDecisionSend } from "../../src/chat/run/workflowDecisionSend.ts";
+import { workflowDecisionsBody } from "../../src/features/composer/chatSendPayload.ts";
 import { buildSummaryFixture } from "../e2e/turnExecutionSummaryFixtures.mjs";
 
 const DECISIONS_SOURCE = readFileSync(
-  new URL("../../../../backend/app/services/workflow_contracts/decisions.py", import.meta.url),
+  new URL("../../../../backend/app/services/workflow_selection/decisions.py", import.meta.url),
   "utf8",
 ).replace(/\r\n/g, "\n");
 

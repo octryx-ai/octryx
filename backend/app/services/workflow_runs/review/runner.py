@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
@@ -13,7 +14,9 @@ from ....models import WorkflowRun
 from ....time_utils import utc_now
 from ..records import WorkflowRunError, lock_run, record_event
 from ..states import EVENT_WAITING, PAUSE_REVIEW_NO_DECISION, STATUS_WAITING, WAITING_REVIEW
-from .attempts import _claim_attempt, _due, _record_usage, _retryable, _waiting, kept_findings, shallow_review
+from ..worker import WorkflowWorker
+from .attempts import _claim_attempt, _due, _retryable, _waiting, kept_findings, record_review_usage, shallow_review
+from .checks import CHECKS_KEY, ReviewChecksFactory
 from .model import governed_review_model
 from .review_call import ModelFactory, _ask
 
@@ -35,14 +38,15 @@ RETRY_WAIT_MINUTES = (1, 3, 6)
 EVENT_REVIEW_RETRY = "review_retry_scheduled"
 
 
-async def review_one(db: AsyncSession, run_id: str, *, model_factory: ModelFactory = governed_review_model) -> bool:
+async def review_one(db: AsyncSession, run_id: str, *, model_factory: ModelFactory = governed_review_model,
+                     review_checks: ReviewChecksFactory | None = None) -> bool:
     run = await db.get(WorkflowRun, run_id)
     if run is None or not _due(run, utc_now()):
         return False
     attempt = await _claim_attempt(db, run)
     if attempt is None:
         return False
-    verdict, usage, reason, tree, facts = await _ask(db, run, model_factory)
+    verdict, usage, reason, tree, facts = await _ask(db, run, model_factory, review_checks)
     run = await db.get(WorkflowRun, run_id)
     try:
         run = await lock_run(db, run)
@@ -61,16 +65,17 @@ async def review_one(db: AsyncSession, run_id: str, *, model_factory: ModelFacto
         if not await still_current(db, run, snapshot):
             await db.rollback()
             return False
-    await _record_usage(db, run, usage, attempt)
+    await record_review_usage(db, run, usage, attempt)
     node_id = run.current_node_id
     if verdict is None:
-        return await _no_verdict(db, run, reason, attempt)
+        return await _no_verdict(db, run, reason, attempt, checks=facts.get(CHECKS_KEY))
     await _record_verdict(db, run, verdict, usage, tree, facts, record=record, attempt=attempt, node_id=node_id,
                           snapshot=snapshot, diff_lines=diff_lines, decisions=decisions)
     return True
 
 
-async def _no_verdict(db: AsyncSession, run: WorkflowRun, reason: str, attempt: str) -> bool:
+async def _no_verdict(db: AsyncSession, run: WorkflowRun, reason: str, attempt: str, *,
+                      checks: dict[str, Any] | None = None) -> bool:
     from ..limits import pause_run
 
     if _retryable(reason) and _schedule_retry(db, run, reason, attempt):
@@ -79,7 +84,8 @@ async def _no_verdict(db: AsyncSession, run: WorkflowRun, reason: str, attempt: 
     pause_reason = "needs_configuration" if reason.startswith("needs_configuration:") else PAUSE_REVIEW_NO_DECISION
     await pause_run(db, run, reason=pause_reason,
                     actor_id=None, detail={
-        "message": f"the independent review gave no verdict ({reason})", "resume": {"kind": "rerun"}})
+        "message": f"the independent review gave no verdict ({reason})", "resume": {"kind": "rerun"},
+        **({CHECKS_KEY: checks} if checks else {})})
     await db.commit()
     return True
 
@@ -141,41 +147,27 @@ def _schedule_retry(db: AsyncSession, run: WorkflowRun, reason: str, attempt: st
     return True
 
 
-async def run_due_reviews(db: AsyncSession, *, model_factory: ModelFactory = governed_review_model) -> int:
+async def run_due_reviews(db: AsyncSession, *, model_factory: ModelFactory = governed_review_model,
+                          review_checks: ReviewChecksFactory | None = None) -> int:
     ids = list((await db.execute(select(WorkflowRun.id).where(
         WorkflowRun.status == STATUS_WAITING, WorkflowRun.waiting_kind == WAITING_REVIEW))).scalars().all())
     done = 0
     for run_id in ids:
         try:
-            done += int(await review_one(db, run_id, model_factory=model_factory))
+            done += int(await review_one(db, run_id, model_factory=model_factory, review_checks=review_checks))
         except Exception:
             logger.exception("workflow_run.review_failed run_id=%s", run_id)
             await db.rollback()
     return done
 
 
-class ReviewWorker:
-    def __init__(self, session_factory, *, interval_seconds: int = 15) -> None:
-        self._session_factory = session_factory
-        self._interval_seconds = interval_seconds
-        self._task = None
-
-    async def start(self) -> None:
-        import asyncio
-
-        if self._task is None:
-            self._task = asyncio.create_task(self._run_loop())
-
-    async def stop(self) -> None:
-        import asyncio
-
-        if self._task is not None:
-            self._task.cancel()
-            try:
-                await self._task
-            except asyncio.CancelledError:
-                pass
-            self._task = None
+class ReviewWorker(WorkflowWorker):
+    def __init__(self, session_factory, *, proposal_steps: tuple[Callable[[AsyncSession], Awaitable[int]], ...],
+                 interval_seconds: int = 15,
+                 review_checks: ReviewChecksFactory | None = None) -> None:
+        super().__init__(session_factory, interval_seconds=interval_seconds)
+        self._review_checks = review_checks
+        self._proposal_steps = proposal_steps
 
     async def _run_loop(self) -> None:
         import asyncio
@@ -183,19 +175,14 @@ class ReviewWorker:
         while True:
             try:
                 async with self._session_factory() as db:
-                    await run_due_reviews(db)
+                    await run_due_reviews(db, review_checks=self._review_checks)
                 async with self._session_factory() as db:
                     from ..hands_on.step import generate_due
 
                     await generate_due(db)
-                async with self._session_factory() as db:
-                    from ...check_proposals.worker import draft_due
-
-                    await draft_due(db)
-                async with self._session_factory() as db:
-                    from ...check_proposals.proof import prove_due
-
-                    await prove_due(db)
+                for step in self._proposal_steps:
+                    async with self._session_factory() as db:
+                        await step(db)
             except Exception:
                 logger.exception("Workflow run review worker failed")
             await asyncio.sleep(self._interval_seconds)

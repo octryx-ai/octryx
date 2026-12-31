@@ -182,3 +182,13 @@ async def _write_facts(
 __all__ = [
     "extract_batch",
 ]
+
+
+async def detach_edge_episodes(db: AsyncSession, project_id: str, ids: list[str]) -> None:
+    # A fact may cite other revisions. Remove only this revision's references.
+    await db.execute(text("""
+        UPDATE kg_edge AS e
+           SET episodes = ARRAY(SELECT id FROM unnest(e.episodes) AS id
+                                 WHERE id <> ALL(CAST(:ids AS text[])))
+         WHERE e.project_id = :project AND e.episodes && CAST(:ids AS text[])
+    """), {"ids": ids, "project": project_id})

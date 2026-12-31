@@ -12,13 +12,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .extraction import _build_ai_ready_corp_identity_template, _extract_corp_identity_profile
 from .guide import generate_llm_guide
-from .parsing import write_json
+from .parsing import profile_root as resolve_profile_root
+from .parsing import safe_upload_name, utc_now_iso, write_json
 from .profile_cleanup import _activate_profile, _prune_unreferenced_corp_identity_roots
 from .profile_extraction import _extract_office_template, _extraction_fields, _normalization_fields
 from .profile_merge import _merge_template_into_profile
 from .registry import (
     build_source_content_identity,
     find_profile_by_source_content_identity,
+    load_registry,
+    save_registry,
 )
 from .templates import CORP_IDENTITY_TEMPLATE_SUFFIXES
 
@@ -28,10 +31,9 @@ async def save_uploaded_corp_identity_profile(
     *,
     file_name: str,
     file_bytes: bytes,
+    corp_identity_root: Path,
     merge_into_profile_id: str | None = None,
 ) -> dict[str, Any]:
-    from .. import corp_identity_service as svc
-
     suffix, uploaded_doc_type = _upload_suffix(file_name)
     # Merge mode: add this template to an existing profile
     if merge_into_profile_id:
@@ -45,11 +47,11 @@ async def save_uploaded_corp_identity_profile(
     if existing_profile is not None:
         existing_profile_id = str(existing_profile.get("id") or "").strip()
         if existing_profile_id:
-            return await _activate_profile(db, svc, existing_profile_id)
-    svc.CORP_IDENTITY_ROOT.mkdir(parents=True, exist_ok=True)
-    await _prune_unreferenced_corp_identity_roots(db, corp_identity_root=svc.CORP_IDENTITY_ROOT)
+            return await _activate_profile(db, existing_profile_id, corp_identity_root=corp_identity_root)
+    corp_identity_root.mkdir(parents=True, exist_ok=True)
+    await _prune_unreferenced_corp_identity_roots(db, corp_identity_root=corp_identity_root)
     profile_id = uuid_mod.uuid4().hex
-    profile_root, source_path, safe_name = _write_upload_source(svc, profile_id, file_name, file_bytes)
+    profile_root, source_path, safe_name = _write_upload_source(corp_identity_root, profile_id, file_name, file_bytes)
     profile_name = Path(safe_name).stem.replace("-", " ").replace("_", " ").strip() or "Corporate Identity"
     if suffix not in {".potx", ".pptx"}:
         return await _save_non_presentation_profile(
@@ -61,10 +63,11 @@ async def save_uploaded_corp_identity_profile(
             source_content_identity=source_content_identity,
             safe_name=safe_name,
             suffix=suffix,
+            corp_identity_root=corp_identity_root,
         )
-    extraction, ai_ready = _extract_presentation(svc, source_path, profile_root, profile_id, profile_name)
-    registry = await svc._load_registry(db)
-    created_at = svc._utc_now_iso()
+    extraction, ai_ready = _extract_presentation(source_path, profile_root, profile_id, profile_name)
+    registry = await load_registry(db)
+    created_at = utc_now_iso()
     record = {
         "id": profile_id,
         "name": profile_name,
@@ -77,8 +80,8 @@ async def save_uploaded_corp_identity_profile(
         **_normalization_fields(source_path, profile_root),
     }
     registry.insert(0, record)
-    await svc._save_registry(db, registry)
-    return await _activate_profile(db, svc, profile_id)
+    await save_registry(db, registry)
+    return await _activate_profile(db, profile_id, corp_identity_root=corp_identity_root)
 
 
 def _upload_suffix(file_name: str) -> tuple[str, str]:
@@ -96,18 +99,20 @@ def _upload_suffix(file_name: str) -> tuple[str, str]:
     return suffix, uploaded_doc_type
 
 
-def _write_upload_source(svc: Any, profile_id: str, file_name: str, file_bytes: bytes) -> tuple[Path, Path, str]:
-    profile_root = svc._profile_root(profile_id)
+def _write_upload_source(
+    corp_identity_root: Path, profile_id: str, file_name: str, file_bytes: bytes
+) -> tuple[Path, Path, str]:
+    profile_root = resolve_profile_root(corp_identity_root, profile_id)
     source_dir = profile_root / "source"
     source_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = svc._safe_upload_name(file_name)
+    safe_name = safe_upload_name(file_name)
     source_path = source_dir / safe_name
     source_path.write_bytes(file_bytes)
     return profile_root, source_path, safe_name
 
 
 def _extract_presentation(
-    svc: Any, source_path: Path, profile_root: Path, profile_id: str, profile_name: str
+    source_path: Path,profile_root: Path, profile_id: str, profile_name: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     try:
         extraction = _extract_corp_identity_profile(
@@ -141,9 +146,8 @@ async def _save_non_presentation_profile(
     source_content_identity: str,
     safe_name: str,
     suffix: str,
+    corp_identity_root: Path,
 ) -> dict[str, Any]:
-    from .. import corp_identity_service as svc
-
     doc_type = "docx" if suffix in CORP_IDENTITY_TEMPLATE_SUFFIXES["docx"] else "xlsx"
     template_key = f"{doc_type}_template_path"
 
@@ -152,17 +156,17 @@ async def _save_non_presentation_profile(
         profile_root=profile_root, source_path=source_path, profile_id=profile_id, profile_name=profile_name,
         safe_name=safe_name, doc_type=doc_type,
     )
-    _write_office_profile_files(svc, profile_root, doc_type=doc_type, guide=guide, brand_profile={
+    _write_office_profile_files(profile_root, doc_type=doc_type, guide=guide, brand_profile={
         "profile_id": profile_id,
         "name": profile_name,
         "source_file_name": safe_name,
-        "created_at": svc._utc_now_iso(),
+        "created_at": utc_now_iso(),
         "summary": summary,
         "brand": brand,
         "layout_catalog": {"summary": {}},
         "icon_catalog": {"total_icons": 0, "categories": {}},
     })
-    created_at = svc._utc_now_iso()
+    created_at = utc_now_iso()
     record = {
         "id": profile_id,
         "name": profile_name,
@@ -184,14 +188,14 @@ async def _save_non_presentation_profile(
         "ai_size_mb": 0,
         template_key: str(source_path.resolve()),
     }
-    registry = await svc._load_registry(db)
+    registry = await load_registry(db)
     registry.insert(0, record)
-    await svc._save_registry(db, registry)
-    return await _activate_profile(db, svc, profile_id)
+    await save_registry(db, registry)
+    return await _activate_profile(db, profile_id, corp_identity_root=corp_identity_root)
 
 
 def _write_office_profile_files(
-    svc: Any, profile_root: Path, *, doc_type: str, guide: str, brand_profile: dict[str, Any]
+    profile_root: Path,*, doc_type: str, guide: str, brand_profile: dict[str, Any]
 ) -> None:
     write_json(profile_root / "brand-profile.json", brand_profile)
     write_json(

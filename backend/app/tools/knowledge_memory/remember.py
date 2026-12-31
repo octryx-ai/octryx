@@ -8,7 +8,7 @@ from ...services.knowledge.memory.capture import MemoryProvenance, remember
 from ...services.knowledge.memory.errors import MemoryRefusedError
 from ...services.knowledge.memory.presentation import present_as
 from ..context import ToolContext
-from ..knowledge_evidence._scope import authorized_workspace
+from ..knowledge_evidence import authorized_workspace
 from . import refused
 
 
@@ -52,6 +52,7 @@ class MemoryRememberTool:
             "author_class": item.author_class,
             "memory_state": item.state,
             "present_as": present_as(item),
+            "expires_at": item.expires_at.isoformat() if item.expires_at else None,
         }
 
 

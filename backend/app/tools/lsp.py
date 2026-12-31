@@ -17,18 +17,16 @@ def _resolve_path(raw: str, workspace_root: str | None) -> str:
 
 
 async def _get_client(path: str, context: ToolContext):
-    from ..services.lsp import _detect_language, lsp_manager
+    from ..services.lsp import lsp_manager
 
-    lang = _detect_language(path)
-    if not lang:
-        return None, f"Unsupported file type: {Path(path).suffix}"
-    workspace = str(context.workspace_root or Path.cwd())
-    client = await lsp_manager.get_or_create(
-        lang,
-        workspace,
+    lang, client = await lsp_manager.client_for_file(
+        path,
+        str(context.workspace_root or Path.cwd()),
         db=context.db,
         project_config=context.project_config,
     )
+    if not lang:
+        return None, f"Unsupported file type: {Path(path).suffix}"
     if not client:
         return None, f"Could not start LSP server for language '{lang}'. Is it installed?"
     return client, None

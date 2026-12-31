@@ -9,9 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.metrics import attribution
+from app.metrics.knowledge_metrics import ERROR, HIT, MISS, phase_usage, query_outcome
 from app.models import ToolCall, UsageEvent
-from app.services.observability import agent_metrics, attribution
-from app.services.observability.knowledge_metrics import ERROR, HIT, MISS, phase_usage, query_outcome
+from app.services.observability import agent_metrics
 from app.time_utils import utc_now
 from tests.observability_support import admin_user, session_for, workspace
 
@@ -105,3 +106,76 @@ def test_a_phase_reports_its_lookups_since_it_was_entered():
             SimpleNamespace(tool_name="Bash", status="success", result={}, created_at=now)]
     assert phase_usage(rows, now - timedelta(minutes=1)) == {
         "knowledge_hits": 1, "knowledge_misses": 1, "knowledge_errors": 0, "web_calls": 3, "web_hits": 1}
+
+
+@pytest.mark.parametrize(("payload", "expected"), [
+    ({"decision_context": {"state": "original_found"}, "state": "ok", "result_count": 4}, HIT),
+    ({"decision_context": {"state": "ok", "result_count": 4}, "state": "ok", "result_count": 0}, MISS),
+    ({"evidence": [{"state": "ok", "result_count": 2}], "state": "unavailable"}, ERROR),
+    ({"state": "ok", "result_count": True}, ERROR),
+    ({"state": "ok", "result_count": -2}, ERROR),
+    ({"state": "ok", "evidence": [{"result_count": 3}]}, ERROR),
+])
+def test_search_counts_only_the_root_envelope(payload, expected):
+    from app.metrics.knowledge_metrics import knowledge_hits
+
+    for raw in (json.dumps(payload), "Wall time: 2.5 seconds\nOutput:\n" + json.dumps(payload),
+                json.dumps({"content": [{"type": "text", "text": json.dumps(payload)}]})):
+        assert query_outcome("knowledge_search", "success", _result(raw)) == expected
+        assert knowledge_hits(_result(raw)) == (expected == HIT)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("prefix", [PREFIX, "mcp__octryx_knowledge__"])
+async def test_gateway_keeps_count_when_the_excerpt_loses_the_search_envelope(db, prefix):
+    from sqlalchemy import select
+
+    from app.metrics.knowledge_metrics import knowledge_hits
+    from app.services.model_gateway.inbound.transcript_tools import upsert_gateway_tool_calls
+    from app.services.model_gateway.inbound.turn_delta import ToolResultBlock, ToolUseBlock, TurnDelta
+
+    admin = await admin_user(db)
+    session = await session_for(db, admin, project=await workspace(db, "Search"))
+    key = str(uuid.uuid4())
+    payload = {"decision_context": {"state": "original_found", "excerpt": "a" * 5000},
+               "state": "ok", "result_count": 8, "evidence": ["b" * 5000]}
+    text = json.dumps(payload)
+    if prefix != PREFIX:
+        text = "Wall time: 1.5 seconds\nOutput:\n" + text
+    delta = TurnDelta((), (ToolResultBlock(key, False, text),), (ToolUseBlock(key, prefix + "knowledge_search", 0, {}),))
+    await upsert_gateway_tool_calls(db, session.id, delta)
+    await db.flush()
+    row = (await db.scalars(select(ToolCall).where(ToolCall.request_id == key))).one()
+    assert "result_count" not in row.result["excerpt"]
+    assert row.result["knowledge_result_count"] == 8
+    assert knowledge_hits(row.result)
+    usage = phase_usage([row])
+    assert (usage["knowledge_hits"], usage["knowledge_errors"]) == (1, 0)
+
+
+def test_legacy_excerpt_does_not_infer_hits_from_evidence_or_the_tail():
+    from app.services.model_gateway.inbound.transcript_tools import result_excerpt
+
+    good = {"decision_context": {"state": "original_found"}, "state": "ok", "result_count": 2, "text": "a" * 8000}
+    assert query_outcome("knowledge_search", "success", _result(result_excerpt(json.dumps(good)))) == HIT
+    bad = {"text": "a" * 8000, "evidence": [{"state": "ok", "result_count": 5}]}
+    assert query_outcome("knowledge_search", "success", _result(result_excerpt(json.dumps(bad)))) == ERROR
+
+
+@pytest.mark.asyncio
+async def test_a_requested_search_counts_once_when_its_result_arrives(db):
+    admin = await admin_user(db)
+    session = await session_for(db, admin, project=await workspace(db, "Search"))
+    row = ToolCall(id=str(uuid.uuid4()), session_id=session.id, tool_name=PREFIX + "knowledge_search",
+                   status="requested", result=None)
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    assert phase_usage([row])["knowledge_errors"] == 0
+    row.status = "success"
+    row.result = _result({"state": "ok", "result_count": 1})
+    await db.commit()
+    row.duration_ms = 52
+    await db.commit()
+    lines = [line for line in agent_metrics.render() if line.startswith("octryx_knowledge_queries_total{")]
+    assert len(lines) == 1 and 'outcome="hit"' in lines[0] and float(lines[0].split()[-1]) == 1

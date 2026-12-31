@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { listAdminAreaTabRefs } from "../../src/admin/config/adminPanelAreas.ts";
+import { listAdminAreaTabRefs } from "../../src/features/navigation/adminPanelAreas.ts";
 import { inboxHref, readInbox } from "../../src/chat/inbox/inboxModel.ts";
 import { readDecisionParams } from "../../src/admin/components/observability/decisionsModel.ts";
 
@@ -14,7 +14,7 @@ test("the removed Approvals and Clarifications pages have no address", () => {
 test("an inbox item opens its owning screen", () => {
   assert.equal(inboxHref({ href: "/chat?session_id=s-1", label: "x" }), "/chat?session_id=s-1");
   assert.equal(inboxHref({ tab: "cedarPolicies", label: "x" }), "/chat?area=admin&tab=cedarPolicies");
-  assert.equal(inboxHref({ tab: "skills", label: "x" }), "/chat?area=workflows&tab=skills");
+  assert.equal(inboxHref({ tab: "skills", label: "x" }), "/chat?area=agents&tab=skills");
 });
 
 test("a malformed answer is not shown as an empty inbox", () => {

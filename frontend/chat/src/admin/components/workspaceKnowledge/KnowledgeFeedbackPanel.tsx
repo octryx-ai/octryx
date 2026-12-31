@@ -1,53 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocale } from "../../../i18n/index";
+import { EmptyLine } from "../../../layout/EmptyLine";
 import { FEEDBACK_ASPECTS, feedbackApi } from "./feedbackApi";
 import type { AnswerFeedbackItem, AnswerFeedbackSummary, FeedbackAspect, FeedbackFilters, FeedbackRating } from "./feedbackApi";
+import { feedbackCopy } from "./KnowledgeFeedbackCopy";
+import { FeedbackSummary, FeedbackTable } from "./KnowledgeFeedbackTables";
+import { KnowledgeNotice } from "./KnowledgeNotice";
+import { VerificationSection } from "./verification/VerificationQueue";
+import "./knowledge-packages.css";
 
-const ASPECT_LABEL: Record<FeedbackAspect, string> = {
-  correctness: "Correctness",
-  sources: "Sources",
-  completeness: "Completeness",
-  clarity: "Clarity",
-  tool_use: "Tool use",
-  speed: "Speed",
-};
-const NO_WORKFLOW = "(no workflow)";
-
-function AspectMarks({ item }: { item: AnswerFeedbackItem }) {
-  const entries = Object.entries(item.aspects) as Array<[FeedbackAspect, "liked" | "disliked"]>;
-  if (!entries.length) return <span className="admin-panel__muted">–</span>;
-  return (
-    <>
-      {entries.map(([aspect, verdict]) => (
-        <span key={aspect} style={{ marginRight: "0.3rem" }}
-          className={`admin-panel__badge ${verdict === "liked" ? "admin-panel__badge--active" : "admin-panel__badge--danger"}`}>
-          {verdict === "liked" ? "+" : "−"} {ASPECT_LABEL[aspect] ?? aspect}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function FeedbackText({ item }: { item: AnswerFeedbackItem }) {
-  if (item.memory_state === "forgotten") {
-    return <span className="admin-panel__muted">Forgotten: the texts were erased.</span>;
-  }
-  return (
-    <>
-      {item.liked ? <div style={{ whiteSpace: "pre-wrap" }}><strong>Good:</strong> {item.liked}</div> : null}
-      {item.disliked ? <div style={{ whiteSpace: "pre-wrap" }}><strong>Not good:</strong> {item.disliked}</div> : null}
-      {!item.liked && !item.disliked ? <span className="admin-panel__muted">No text</span> : null}
-    </>
-  );
-}
+const NO_FILTERS: FeedbackFilters = { rating: "", aspect: "", workflowKey: "" };
+const hasFilter = (filters: FeedbackFilters) => Boolean(filters.rating || filters.aspect || filters.workflowKey);
 
 // The learning surface of answer feedback (admin or owner only): whether answers were good or bad,
 // what people liked and did not like, per workflow and aspect. Each row links to its session.
 export function KnowledgeFeedbackPanel({ workspaceId }: { workspaceId: string }) {
-  const [filters, setFilters] = useState<FeedbackFilters>({ rating: "", aspect: "", workflowKey: "" });
+  const copy = feedbackCopy(useLocale());
+  const [filters, setFilters] = useState<FeedbackFilters>(NO_FILTERS);
   const [items, setItems] = useState<AnswerFeedbackItem[] | null>(null);
   const [summary, setSummary] = useState<AnswerFeedbackSummary | null>(null);
   const [workflows, setWorkflows] = useState<string[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const [itemsFiltered, setItemsFiltered] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -56,14 +30,15 @@ export function KnowledgeFeedbackPanel({ workspaceId }: { workspaceId: string })
         feedbackApi.summary(workspaceId, filters),
       ]);
       setItems(list.items);
+      setItemsFiltered(hasFilter(filters));
       setSummary(counts);
       setWorkflows((known) => Array.from(new Set([
         ...known,
         ...counts.by_workflow.map((entry) => entry.workflow_key).filter((key): key is string => Boolean(key)),
       ])).sort());
-      setMessage(null);
+      setProblem(null);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
+      setProblem(err instanceof Error ? err.message : String(err));
     }
   }, [workspaceId, filters]);
 
@@ -71,22 +46,24 @@ export function KnowledgeFeedbackPanel({ workspaceId }: { workspaceId: string })
     void load();
   }, [load]);
 
+  // Until the unfiltered answer arrives the filter bar stays, so a cleared select keeps the focus.
+  const filtered = itemsFiltered || hasFilter(filters);
+  const untouched = items?.length === 0 && !filtered;
+  const refresh = () => void load();
   return (
-    <div className="admin-panel__stack">
-      <div className="admin-panel__hint" style={{ margin: 0 }}>
-        Answer feedback: people rate answers good or bad and say what was good and what was not. It is kept in this
-        Workspace's memory, never injected into prompts; the agent recalls it only when asked for answer feedback.
-      </div>
-      <FeedbackFilterBar filters={filters} workflows={workflows} onFilters={setFilters} onRefresh={() => void load()} />
-      {message ? <div className="admin-panel__hint" role="status">{message}</div> : null}
+    <div className="admin-panel__stack knowledge-page">
+      <p className="knowledge-page__text">{copy.intro}</p>
+      <VerificationSection key={workspaceId} workspaceId={workspaceId} />
+      {untouched ? null : <FeedbackFilterBar filters={filters} workflows={workflows} onFilters={setFilters} onRefresh={refresh} />}
+      {problem ? <KnowledgeNotice notice={{ error: true, text: problem }} /> : null}
+      {!items && !problem ? <p className="admin-panel__hint" role="status">{copy.loading}</p> : null}
 
-      {summary ? <FeedbackSummary summary={summary} /> : null}
-
-      {items === null ? null : items.length ? (
-        <FeedbackTable items={items} />
-      ) : (
-        <div className="admin-panel__hint" style={{ margin: 0 }}>No answer feedback matches these filters yet.</div>
-      )}
+      {summary && items?.length ? <FeedbackSummary summary={summary} /> : null}
+      {items?.length ? <FeedbackTable items={items} /> : null}
+      {items?.length === 0 ? (
+        <EmptyLine text={filtered ? copy.emptyFiltered : copy.empty} testId="feedback-empty"
+          action={filtered ? { label: copy.clear, onClick: () => setFilters(NO_FILTERS) } : { label: copy.refresh, onClick: refresh }} />
+      ) : null}
     </div>
   );
 }
@@ -97,92 +74,32 @@ function FeedbackFilterBar({ filters, workflows, onFilters, onRefresh }: {
   onFilters: (next: FeedbackFilters) => void;
   onRefresh: () => void;
 }) {
+  const copy = feedbackCopy(useLocale());
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-      <select className="admin-panel__input" style={{ maxWidth: "10rem" }} aria-label="Rating" value={filters.rating}
-        onChange={(event) => onFilters({ ...filters, rating: event.target.value as FeedbackRating | "" })}>
-        <option value="">All ratings</option>
-        <option value="good">Good</option>
-        <option value="bad">Bad</option>
-      </select>
-      <select className="admin-panel__input" style={{ maxWidth: "12rem" }} aria-label="Aspect" value={filters.aspect}
-        onChange={(event) => onFilters({ ...filters, aspect: event.target.value as FeedbackAspect | "" })}>
-        <option value="">All aspects</option>
-        {FEEDBACK_ASPECTS.map((aspect) => <option key={aspect} value={aspect}>{ASPECT_LABEL[aspect]}</option>)}
-      </select>
-      <select className="admin-panel__input" style={{ maxWidth: "16rem" }} aria-label="Workflow"
-        value={filters.workflowKey} onChange={(event) => onFilters({ ...filters, workflowKey: event.target.value })}>
-        <option value="">All workflows</option>
-        {workflows.map((key) => <option key={key} value={key}>{key}</option>)}
-      </select>
-      <button type="button" className="admin-panel__action-btn" onClick={onRefresh}>Refresh</button>
-    </div>
-  );
-}
-
-function FeedbackSummary({ summary }: { summary: AnswerFeedbackSummary }) {
-  return (
-    <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-      <div className="admin-panel__table-wrap" style={{ flex: "1 1 18rem" }}>
-        <table className="admin-panel__table" style={{ border: "none", borderRadius: 0 }}>
-          <thead><tr><th>Workflow</th><th>Good</th><th>Bad</th></tr></thead>
-          <tbody>
-            <tr><td><strong>All ({summary.total})</strong></td><td>{summary.good}</td><td>{summary.bad}</td></tr>
-            {summary.by_workflow.map((entry) => (
-              <tr key={entry.workflow_key ?? NO_WORKFLOW}>
-                <td>{entry.workflow_key ?? <span className="admin-panel__muted">{NO_WORKFLOW}</span>}</td>
-                <td>{entry.good}</td><td>{entry.bad}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="admin-panel__table-wrap" style={{ flex: "1 1 18rem" }}>
-        <table className="admin-panel__table" style={{ border: "none", borderRadius: 0 }}>
-          <thead><tr><th>Aspect</th><th>Liked</th><th>Not liked</th></tr></thead>
-          <tbody>
-            {summary.by_aspect.map((entry) => (
-              <tr key={entry.aspect}>
-                <td>{ASPECT_LABEL[entry.aspect] ?? entry.aspect}</td><td>{entry.liked}</td><td>{entry.disliked}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function FeedbackTable({ items }: { items: AnswerFeedbackItem[] }) {
-  return (
-    <div className="admin-panel__table-wrap">
-      <table className="admin-panel__table" style={{ border: "none", borderRadius: 0 }}>
-        <thead><tr><th>Rating</th><th>Feedback</th><th>Aspects</th><th>Workflow</th><th>Answer</th></tr></thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id}>
-              <td>
-                <span className={`admin-panel__badge ${item.rating === "good" ? "admin-panel__badge--active" : "admin-panel__badge--danger"}`}>
-                  {item.rating}
-                </span>
-              </td>
-              <td style={{ minWidth: "16rem" }}><FeedbackText item={item} /></td>
-              <td><AspectMarks item={item} /></td>
-              <td className="admin-panel__muted">
-                {item.workflow_key ?? NO_WORKFLOW}
-                {item.execution_profile_id ? <div>{item.execution_profile_id}</div> : null}
-              </td>
-              <td className="admin-panel__muted">
-                {item.session_link ? (
-                  <a href={item.session_link} title={`Message ${item.message_id}`}>Open session</a>
-                ) : null}
-                <div>{[item.provider, item.model].filter(Boolean).join(" · ")}</div>
-                <div>{[item.recorded_by, item.updated_at?.slice(0, 10)].filter(Boolean).join(" · ")}</div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="knowledge-page__filters">
+      <label className="admin-panel__field"><span>{copy.rating}</span>
+        <select className="admin-panel__input" value={filters.rating}
+          onChange={(event) => onFilters({ ...filters, rating: event.target.value as FeedbackRating | "" })}>
+          <option value="">{copy.allRatings}</option>
+          <option value="good">{copy.good}</option>
+          <option value="bad">{copy.bad}</option>
+        </select>
+      </label>
+      <label className="admin-panel__field"><span>{copy.aspectLabel}</span>
+        <select className="admin-panel__input" value={filters.aspect}
+          onChange={(event) => onFilters({ ...filters, aspect: event.target.value as FeedbackAspect | "" })}>
+          <option value="">{copy.allAspects}</option>
+          {FEEDBACK_ASPECTS.map((aspect) => <option key={aspect} value={aspect}>{copy.aspect(aspect)}</option>)}
+        </select>
+      </label>
+      <label className="admin-panel__field"><span>{copy.workflow}</span>
+        <select className="admin-panel__input" value={filters.workflowKey}
+          onChange={(event) => onFilters({ ...filters, workflowKey: event.target.value })}>
+          <option value="">{copy.allWorkflows}</option>
+          {workflows.map((key) => <option key={key} value={key}>{key}</option>)}
+        </select>
+      </label>
+      <button type="button" className="admin-panel__action-btn" onClick={onRefresh}>{copy.refresh}</button>
     </div>
   );
 }

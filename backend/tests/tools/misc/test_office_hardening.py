@@ -8,9 +8,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from octryx_office.engine import api, package
 from openpyxl import Workbook, load_workbook
 
-from app.services.office.engine import api, package
 from app.tools.context import ToolContext
 from app.tools.office_impl._office_basic import CreateOfficeDocumentTool, FillOfficeTemplateTool
 from app.tools.office_impl._office_generated_base import office_script_command, office_script_env

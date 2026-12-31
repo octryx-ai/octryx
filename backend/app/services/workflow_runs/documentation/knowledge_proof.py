@@ -1,4 +1,4 @@
-"""Knowledge proves the **same** Confluence page the run published, not just the same id and version."""
+"""Knowledge proves the **same** source page the run published, not just the same id and version."""
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ from ....models.project.knowledge_source_sync import (
     KnowledgeSourceSyncItem,
 )
 from ....models.runtime.documentation_publication import DOCUMENTATION_SLOT, INTENT_SENT_CONFIRMED
-from ....tools._confluence_instance import confluence_instance
 
 REASON_SOURCE_INSTANCE = "source_instance_mismatch"
 REASON_SOURCE_CONNECTION = "source_connection_mismatch"
@@ -157,21 +156,14 @@ def serving_connection_ref(scoped: Any, space_key: str) -> str:
 
 
 def publication_pin(page: dict[str, Any]) -> Callable[[Any], str]:
-    # Same serving connection and instance, never endpoint equality alone.
-    from ...knowledge.sources.sync.provenance import scope_connection
+    # Without the provider no source can match the published page.
+    from .target import provider_installed
 
-    instance, space = str(page.get("instance") or ""), str(page.get("space_key") or "")
-    expected = str(page.get("connection_id") or "")
+    if not provider_installed():
+        return lambda _scoped: REASON_SOURCE_INSTANCE
+    from .publication_source import publication_pin as provider_pin
 
-    def pin(scoped: Any) -> str:
-        connection = scope_connection(scoped, space)
-        serving = confluence_instance(getattr(connection, "base_url", "")) if connection is not None else ""
-        if not instance or serving != instance:
-            return REASON_SOURCE_INSTANCE
-        actual = serving_connection_ref(scoped, space)
-        return "" if expected and actual == expected else REASON_SOURCE_CONNECTION
-
-    return pin
+    return provider_pin(page)
 
 
 async def publication_source_refusal(db: AsyncSession, page: dict[str, Any], row: KnowledgeSourceConnector) -> str:

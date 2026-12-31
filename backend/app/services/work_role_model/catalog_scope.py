@@ -11,7 +11,7 @@ from ...models.runtime.named_connection import ConnectorNamedConnection
 from ...models.runtime.work_role_model import WorkRole, WorkRoleAssignment, WorkRoleFunction, WorkRoleFunctionLink
 from ..access_control import workspace_visible
 from ..config_effective import AVAILABLE_ALL, available
-from ..named_connections.grants import connection_workspace_ids, subject_of
+from ..connection_availability import connection_workspace_ids, subject_of
 
 
 class CallerScope:

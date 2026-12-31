@@ -7,11 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
+from ....metrics.run_friction_metrics import intervention
 from ....models import AuditLog, User, WorkflowRun
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
-from ....services.observability.run_quality_metrics import intervention
 from ....services.workflow_runs.access import run_access
 from ....services.workflow_runs.records import WorkflowRunError
 

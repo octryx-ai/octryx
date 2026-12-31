@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ...models import Project, WorkspaceCapabilityBinding, WorkspacePolicy
 from ...services.agent_mode import DEFAULT_AGENT_MODE_KEY
-from .service import (
-    seed_workspace_bundle_foundation,
-    sync_workspace_runtime_catalog_bindings,
-)
+from .first_load import ensure_runtime_bindings, ensure_workspace_foundation
 
 
 def _normalize_mapping(value: Any) -> dict[str, Any]:
@@ -89,22 +84,12 @@ def normalize_workspace_execution_view(value: Any) -> dict[str, Any] | None:
     }
 
 
-async def _written_once(db: AsyncSession, write: Callable[[], Awaitable[Any]]) -> Any:
-    try:
-        async with db.begin_nested():
-            result = await write()
-            await db.flush()
-            return result
-    except IntegrityError:
-        return None
-
-
 async def _load_workspace_with_composition(
     db: AsyncSession,
     *,
     workspace_id: str,
     ensure_foundation: bool = True,
-    retry: bool = True,
+    ensure_bindings: bool = True,
 ) -> Project | None:
     normalized_workspace_id = str(workspace_id or "").strip()
     if not normalized_workspace_id:
@@ -125,20 +110,18 @@ async def _load_workspace_with_composition(
     if workspace is None:
         return None
     if ensure_foundation and workspace.workspace_policy is None:
-        await _written_once(db, lambda: seed_workspace_bundle_foundation(db, workspace_id=normalized_workspace_id))
+        await ensure_workspace_foundation(db, workspace_id=normalized_workspace_id)
         return await _load_workspace_with_composition(
             db,
             workspace_id=normalized_workspace_id,
             ensure_foundation=False,
         )
-    created_runtime_bindings = await _written_once(
-        db, lambda: sync_workspace_runtime_catalog_bindings(db, workspace_id=normalized_workspace_id))
-    if created_runtime_bindings or (created_runtime_bindings is None and retry):
+    if ensure_bindings and await ensure_runtime_bindings(db, workspace_id=normalized_workspace_id):
         return await _load_workspace_with_composition(
             db,
             workspace_id=normalized_workspace_id,
             ensure_foundation=False,
-            retry=created_runtime_bindings is not None,
+            ensure_bindings=False,
         )
     return workspace
 

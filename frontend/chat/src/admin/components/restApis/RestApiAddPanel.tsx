@@ -8,7 +8,7 @@ import { ALIAS_NOTE, BATCH_LABEL, CSRF_LABEL, DEFAULT_PRESET_HINT, DEFAULT_PRESE
 import { IMPORTED_OFF } from "./restOperationsModel";
 import { emptyManualDraft, importBody, manualBody, type ImportDraft, type ManualDraft } from "./restDefinitionDraftsModel";
 import { fieldError, restErrorView, type RestErrorView } from "./restErrorsModel";
-import { Field, FormError, Mono, Warnings } from "./restApisParts";
+import { Field, FormError, Mono, Warnings } from "../../../features/restApis/restApisParts";
 
 type Mode = "import" | "manual";
 

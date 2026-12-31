@@ -25,6 +25,7 @@ from ...named_connections.contract import (
 from ...named_connections.descriptor import UnitIncompleteError
 from ...named_connections.grants import named_connection_columns
 from ...named_connections.store import list_rows, resolved_config, scope_key_of, to_value
+from ...named_connections.usage import KnowledgeUsage
 from ...secret import secret_ref_field_name, set_secret_value
 from ...secret.release import ExcludedHolder, config_secret_refs, release_unreferenced_secrets
 from ..connector.connection_test_recording import RunConnectionTest
@@ -138,14 +139,15 @@ async def _store_typed_secrets(
 
 
 async def delete_named(
-    db: AsyncSession, *, connector: str, project_id: str | None, connection_id: str, actor_id: str | None
+    db: AsyncSession, *, connector: str, project_id: str | None, connection_id: str, actor_id: str | None,
+    knowledge_usage: KnowledgeUsage,
 ) -> dict[str, Any]:
     tool = await require_scope(db, connector, project_id)
     row = await _row(db, tool, project_id, connection_id)
     config = dict(row.config or {})
     before = _audit_state(tool, row.name, list(row.bound_scopes or []), config)
     # Who used it at deletion (ids, names, keys): the confirm showed it, the audit keeps it.
-    used_by = await usage_of_row(db, row)
+    used_by = await usage_of_row(db, row, knowledge_usage=knowledge_usage)
     released = await release_unreferenced_secrets(
         db, config_secret_refs(config), excluded=ExcludedHolder(table="connector_named_connections", row_id=row.id)
     )

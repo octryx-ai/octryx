@@ -7,7 +7,7 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ...services import code_quality_service
-from ._runtime_cwd_resolution import _resolve_cwd
+from .cwd_resolution import resolve_cwd
 
 
 class LintAndFormatWorkspaceTool:
@@ -16,12 +16,15 @@ class LintAndFormatWorkspaceTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
+        auto_fix = params.get("auto_fix")
+        if auto_fix is not None and not isinstance(auto_fix, bool):
+            return {"error": "auto_fix must be true or false; nothing was run."}
         return await _resolve_code_quality_service("lint_and_format_workspace")(
             cwd=cwd,
-            auto_fix=bool(params.get("auto_fix", False)),
+            auto_fix=auto_fix is True,
             include_sast=bool(params.get("include_sast", True)),
             timeout_sec=int(params.get("timeout_sec") or 120),
             project_config=context.project_config,
@@ -35,7 +38,7 @@ class RunSastSuiteTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         raw_runners = params.get("runners")
@@ -57,7 +60,7 @@ class RunOpenRewriteRecipeTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         raw_recipes = params.get("recipes")
@@ -88,7 +91,7 @@ class AnalyzeCodebasePatternsTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         patterns = _resolve_code_quality_service("analyze_codebase_patterns")(
@@ -105,7 +108,7 @@ class GetRepoCodeQualityConfigTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         return _resolve_code_quality_service("load_repo_code_quality_config")(

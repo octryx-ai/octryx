@@ -10,6 +10,7 @@ from ....models.project.knowledge_answer_feedback import (
     FeedbackAspect,
     FeedbackRating,
 )
+from ....services.workflow_selection.decisions import validate_workflow_decisions
 
 
 class ChatExecutionTarget(BaseModel):
@@ -23,6 +24,8 @@ class ChatExecutionTarget(BaseModel):
     profile: str = Field(default="", max_length=20)
     # The model the device job runs with; empty: the device's default.
     model: str = Field(default="", max_length=200)
+    # The person picked ``model`` for this chat, also when it equals the thread's; false: the client only repeats it.
+    model_chosen: bool = Field(default=False, strict=True)
     # Claude Code's permission mode and effort for this turn; empty: the device's default.
     permission_mode: Literal["", "default", "acceptEdits", "plan", "bypassPermissions"] = ""
     effort: Literal["", "low", "medium", "high", "xhigh", "max"] = ""
@@ -45,8 +48,6 @@ class ChatSendRequest(BaseModel):
     @field_validator("workflow_decisions")
     @classmethod
     def _closed_workflow_decisions(cls, value: dict[str, str]) -> dict[str, str]:
-        from app.services.workflow_contracts.decisions import validate_workflow_decisions
-
         return validate_workflow_decisions(value)
 
 
@@ -64,14 +65,15 @@ class ChatRenameRequest(BaseModel):
     title: str = ""
 
 
+_FEEDBACK_DESCRIPTION = (
+    "Answer feedback: good or bad (required), what was good, what was not good, and marked aspects.\n\n"
+    "Closed values only; an unknown field, rating, aspect or verdict is refused (422), never coerced.\n"
+    "The service re-validates and applies the Memory lobe's text guard (``feedback_contract``)."
+)
+
+
 class MessageFeedbackRequest(BaseModel):
-    """Answer feedback: good or bad (required), what was good, what was not good, and marked aspects.
-
-    Closed values only; an unknown field, rating, aspect or verdict is refused (422), never coerced.
-    The service re-validates and applies the Memory lobe's text guard (``feedback_contract``).
-    """
-
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"description": _FEEDBACK_DESCRIPTION})
 
     rating: FeedbackRating
     liked: str | None = Field(default=None, max_length=MAX_FEEDBACK_TEXT_CHARS)

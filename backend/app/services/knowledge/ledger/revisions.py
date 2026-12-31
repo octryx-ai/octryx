@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.knowledge.projection.recovery_vocabulary import RECOVERY_OPERATION_REQUEUE_ON_REUPLOAD
+from app.services.projection_recovery_vocabulary import RECOVERY_OPERATION_REQUEUE_ON_REUPLOAD
 
 from ....models.project.knowledge_evidence import OUTBOX_OPERATION_PARSE_REVISION, OUTBOX_OPERATION_PROJECT_REVISION
 from ..access.authorization import AuthorizedWorkspace

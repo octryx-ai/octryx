@@ -3,7 +3,7 @@
 import pytest
 
 from app.config import get_settings
-from app.services.knowledge.projection.workspace_classification_values import PRESET_CLASSIFICATION
+from app.services.data_classification.instance_default import PRESET_CLASSIFICATION
 
 
 @pytest.fixture(autouse=True)

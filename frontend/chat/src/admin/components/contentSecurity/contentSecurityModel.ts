@@ -1,7 +1,7 @@
 // Settings → Security → Content security. Pure: reads
 // `/api/v1/admin/content-security` (backend services/content_security/).
 
-import type { EditTarget } from "../policyEngine/policyCatalogModel";
+import type { EditTarget } from "../../../features/policyEngine/policyCatalogModel";
 
 export type CoverageCell = { category: string; outcome: string; text: string; tone: string };
 export type CoverageRow = { key: string; label: string; sub: string; cells: CoverageCell[] };

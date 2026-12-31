@@ -1,8 +1,9 @@
 // The confirm dialog of a bulk Archive or Delete: the breakdown per Workspace, the notes that matter and the buttons.
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 
+import { useLocale } from "../i18n/index";
 import type { ThreadBulkResult } from "./threadBulkActions";
-import { plural } from "./threadBulkText";
+import { bulkDialogText, bulkNoteText } from "./threadBulkText";
 import type { ThreadBulkDialog } from "./threadBulkTypes";
 import { InfoIcon, UndoIcon, WarnIcon } from "./threadSidebarIcons";
 import type { ThreadBulkController } from "./useThreadBulk";
@@ -39,42 +40,19 @@ function trapFocus(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 function PreviewNotes({ dialog, preview, isDelete }: { dialog: ThreadBulkDialog; preview: ThreadBulkResult; isDelete: boolean }) {
+  const notes = bulkNoteText(isDelete, useLocale());
   return (
     <>
-      {dialog.notLoaded ? (
-        <Note icon={<InfoIcon />}>
-          {dialog.notLoaded} of them are not loaded in the list. The server resolves the selection as
-          of the moment you chose “Select all”; chats created later are not included.
-        </Note>
-      ) : null}
-      {preview.subChats ? (
-        <Note icon={<InfoIcon />}>
-          Includes {plural(preview.subChats, "sub-chat", "sub-chats")};{" "}
-          {preview.subChats === 1 ? "it goes with its" : "they go with their"} parent.
-        </Note>
-      ) : null}
-      {preview.running ? (
-        <Note tone="warn" icon={<WarnIcon />}>
-          {plural(preview.running, "running chat is", "running chats are")}{" "}
-          {isDelete
-            ? "stopped before deletion."
-            : `skipped. Stop ${preview.running === 1 ? "it" : "them"} first to archive.`}
-        </Note>
-      ) : null}
-      {isDelete ? (
-        <Note tone="danger" icon={<WarnIcon />}>
-          Deleting removes messages, files and traces. This cannot be undone. Audit records stay.
-        </Note>
-      ) : (
-        <Note icon={<UndoIcon />}>
-          You can undo right after, and restore archived chats any time from “Archived chats”.
-        </Note>
-      )}
+      {dialog.notLoaded ? <Note icon={<InfoIcon />}>{notes.notLoaded(dialog.notLoaded)}</Note> : null}
+      {preview.subChats ? <Note icon={<InfoIcon />}>{notes.subChats(preview.subChats)}</Note> : null}
+      {preview.running ? <Note tone="warn" icon={<WarnIcon />}>{notes.running(preview.running)}</Note> : null}
+      <Note tone={isDelete ? "danger" : undefined} icon={isDelete ? <WarnIcon /> : <UndoIcon />}>{notes.outcome}</Note>
     </>
   );
 }
 
 function DialogBody({ dialog, isDelete, total }: { dialog: ThreadBulkDialog; isDelete: boolean; total: number }) {
+  const words = bulkDialogText(isDelete, useLocale());
   const preview = dialog.preview;
   return (
     <div className="thread-bulk-dialog__body" id="thread-bulk-dialog-body">
@@ -88,33 +66,33 @@ function DialogBody({ dialog, isDelete, total }: { dialog: ThreadBulkDialog; isD
               </div>
             ))}
             <div>
-              <span>Total</span>
+              <span>{words.total}</span>
               <span>{total}</span>
             </div>
           </div>
           <PreviewNotes dialog={dialog} preview={preview} isDelete={isDelete} />
         </>
-      ) : dialog.error ? null : (
-        <p className="thread-bulk-dialog__pending">Checking the selection…</p>
+      ) : dialog.error !== null ? null : (
+        <p className="thread-bulk-dialog__pending">{words.checking}</p>
       )}
-      {dialog.error ? (
+      {dialog.error !== null ? (
         <Note tone="danger" icon={<WarnIcon />}>
-          {dialog.error}
+          {dialog.error || (preview ? words.actionFailed : words.checkFailed)}
         </Note>
       ) : null}
     </div>
   );
 }
 
-function DialogFooter({ threadBulk, dialog, verb, affected, isDelete, cancelRef, confirmRef }: {
+function DialogFooter({ threadBulk, dialog, affected, isDelete, cancelRef, confirmRef }: {
   threadBulk: ThreadBulkController;
   dialog: ThreadBulkDialog;
-  verb: string;
   affected: number;
   isDelete: boolean;
   cancelRef: RefObject<HTMLButtonElement>;
   confirmRef: RefObject<HTMLButtonElement>;
 }) {
+  const words = bulkDialogText(isDelete, useLocale());
   return (
     <footer>
       <button
@@ -124,7 +102,7 @@ function DialogFooter({ threadBulk, dialog, verb, affected, isDelete, cancelRef,
         disabled={dialog.running}
         onClick={threadBulk.closeDialog}
       >
-        Cancel
+        {words.cancel}
       </button>
       <button
         ref={confirmRef}
@@ -133,13 +111,14 @@ function DialogFooter({ threadBulk, dialog, verb, affected, isDelete, cancelRef,
         disabled={!dialog.preview || !affected || dialog.running}
         onClick={() => void threadBulk.confirmDialog()}
       >
-        {dialog.running ? `${verb === "Delete" ? "Deleting" : "Archiving"}…` : `${verb} ${plural(affected, "chat", "chats")}`}
+        {dialog.running ? words.running : words.confirm(affected)}
       </button>
     </footer>
   );
 }
 
 export function ThreadBulkDialogView({ threadBulk }: { threadBulk: ThreadBulkController }) {
+  const locale = useLocale();
   const dialog = threadBulk.dialog;
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -155,7 +134,6 @@ export function ThreadBulkDialogView({ threadBulk }: { threadBulk: ThreadBulkCon
     return null;
   }
   const preview = dialog.preview;
-  const verb = isDelete ? "Delete" : "Archive";
   const total = preview ? preview.byProject.reduce((sum, row) => sum + row.count, 0) : 0;
   const affected = preview?.affectedIds.length ?? 0;
   return (
@@ -177,11 +155,11 @@ export function ThreadBulkDialogView({ threadBulk }: { threadBulk: ThreadBulkCon
       >
         <header>
           <h2 id="thread-bulk-dialog-title">
-            {preview ? `${verb} ${plural(total, "chat", "chats")}?` : `${verb} chats?`}
+            {bulkDialogText(isDelete, locale).title(preview ? total : null)}
           </h2>
         </header>
         <DialogBody dialog={dialog} isDelete={isDelete} total={total} />
-        <DialogFooter threadBulk={threadBulk} dialog={dialog} verb={verb} affected={affected} isDelete={isDelete}
+        <DialogFooter threadBulk={threadBulk} dialog={dialog} affected={affected} isDelete={isDelete}
           cancelRef={cancelRef} confirmRef={confirmRef} />
       </div>
     </div>

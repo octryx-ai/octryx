@@ -4,20 +4,20 @@ import json
 
 import pytest
 
-from app.agent.runtime.retry_policy import (
-    RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
-    build_runtime_retry_policy,
-)
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.fallback_policy import RUNTIME_FALLBACK_MODE_FIRST_RUNTIME_ONLY
+from app.agent.contracts.runtime_errors import (
     CLASSIFICATION_SOURCE_DEFAULT,
     CLASSIFICATION_SOURCE_EXCEPTION_TYPE,
     CLASSIFICATION_SOURCE_EXPLICIT,
     CLASSIFICATION_SOURCE_MESSAGE_PATTERN,
     ProviderRuntimeError,
-    classify_runtime_error,
 )
-from app.agent.runtime.runtime_fallback import _chat_with_runtime_fallback
-from app.agent.runtime.runtime_fallback_policy import RUNTIME_FALLBACK_MODE_FIRST_RUNTIME_ONLY
+from app.agent.runtime.retry_policy import (
+    RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
+    build_runtime_retry_policy,
+)
+from app.agent.runtime.runtime_chat import chat_with_runtime_fallback
 
 
 def test_explicit_provider_error_class_wins_over_message() -> None:
@@ -146,7 +146,7 @@ def _factory(calls: list[str]):
 @pytest.mark.asyncio
 async def test_fallback_all_runtimes_reaches_second_runtime() -> None:
     calls: list[str] = []
-    response, runtime, attempts = await _chat_with_runtime_fallback(
+    response, runtime, attempts = await chat_with_runtime_fallback(
         _runtimes(),
         messages=[{"role": "user", "content": "hi"}],
         tools=None,
@@ -165,7 +165,7 @@ async def test_fallback_all_runtimes_reaches_second_runtime() -> None:
 async def test_first_runtime_only_policy_denies_fallback() -> None:
     calls: list[str] = []
     with pytest.raises(RuntimeError) as excinfo:
-        await _chat_with_runtime_fallback(
+        await chat_with_runtime_fallback(
             _runtimes(),
             messages=[{"role": "user", "content": "hi"}],
             tools=None,

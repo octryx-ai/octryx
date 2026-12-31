@@ -133,3 +133,31 @@ async def test_a_bound_read_applies_the_calling_users_acl_in_the_source_workspac
     ] == library["alice"].project_id
     with pytest.raises(EvidenceRecordNotFoundError):
         await scoped_read(db, scope=await resolve_scope(db, bob_reader), evidence_key=key, window=0)
+
+
+async def test_code_decisions_recheck_source_visibility_in_the_ledger(db, monkeypatch):
+    from app.services import code_decisions
+    from app.services.knowledge.access.bindings import KnowledgeScope
+
+    world = await _workspace(db)
+    source = FakeSource()
+    source.put("2", "OPS-2: Storage", "We decided to cache because reads are slow.", _restricted("level:Team"))
+    source.members = {"level:Team": (world["emails"]["alice"],)}
+    await _sync(db, world, source)
+    node = {"id": "node", "name": "cache", "path": "src/cache.py"}
+
+    async def history(*args):
+        return {"commits": [{"references": ["OPS-2"], "basis": "file_history", "date": "2025-01-01",
+                             "commit": "a" * 40}], "warnings": []}
+
+    monkeypatch.setattr(code_decisions, "_history", history)
+    monkeypatch.setattr(code_decisions, "get_evidence_runtime", lambda: world["runtime"])
+    for actor in ("alice", "bob"):
+        scope = KnowledgeScope(world[actor], "")
+        report = await code_decisions._explain(db, scope, Project(id="sample"), node, {}, {})
+        if actor == "alice":
+            assert report["status"] == "rationale_candidates"
+            assert report["records"][0]["link"]["reference"] == "OPS-2"
+        else:
+            assert report["records"] == []
+            assert "Storage" not in str(report)

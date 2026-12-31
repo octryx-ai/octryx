@@ -7,8 +7,8 @@ from sqlalchemy import delete, select
 
 from app.models import AuditLog, FlowDefinition, FlowDefinitionVersion, WorkflowRun
 from app.services.flow_activation import AUDIT_ACTION
+from app.services.flow_definitions.seeding import seed_phased_workflows
 from app.services.workflow_runs.run_start import startable_workflows_for
-from app.services.workflow_runs.seeding import seed_phased_workflows
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.phased_workflow_fixtures import admin_user
 from tests.policy_engine_support import bearer

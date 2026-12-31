@@ -7,7 +7,7 @@ from typing import Any
 
 
 def seed_definitions() -> list[dict[str, Any]]:
-    from app.services.workflow_runs.seeding import phased_seeds
+    from app.services.flow_definitions.seeding import phased_seeds
     from tests.specification_engineering_graph_support import base_seed
 
     return [*phased_seeds(), base_seed()]

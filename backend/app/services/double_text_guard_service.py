@@ -7,7 +7,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Session
-from ..services.session.run_state import RUN_STATUS_IN_PROGRESS, get_session_run_status, set_session_run_state
+from .session_contracts.run_state import RUN_STATUS_IN_PROGRESS, get_session_run_status
 
 logger = logging.getLogger(__name__)
 
@@ -45,36 +45,3 @@ async def check_double_text_guard(
             session.id,
             session.run_status,
         )
-
-
-async def mark_session_running(
-    db: AsyncSession,
-    session: Session,
-) -> None:
-    session.run_status = RUN_STATUS_IN_PROGRESS
-    set_session_run_state(session, RUN_STATUS_IN_PROGRESS)
-    await db.flush()
-
-
-async def mark_session_complete(
-    db: AsyncSession,
-    session: Session,
-    final_status: str = "completed",
-) -> None:
-    session.run_status = final_status
-    set_session_run_state(session, final_status)
-    await db.flush()
-
-
-async def mark_session_failed(
-    db: AsyncSession,
-    session: Session,
-    error: str | None = None,
-) -> None:
-    session.run_status = "error"
-    set_session_run_state(session, "error")
-    if error:
-        metadata = dict(session.metadata_ or {})
-        metadata["last_error"] = error
-        session.metadata_ = metadata
-    await db.flush()

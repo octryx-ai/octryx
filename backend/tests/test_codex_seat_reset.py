@@ -59,8 +59,8 @@ def _server_pipeline(monkeypatch):
 
 
 def test_the_seat_allowance_is_a_gauge_per_engine_and_window_without_empty_series():
+    from app.metrics import seat_allowance_metrics as gauges
     from app.services.agent_gateway.allowance import Allowance
-    from app.services.observability import seat_allowance_metrics as gauges
 
     gauges.reset()
     assert gauges.seat_allowance_lines() == []

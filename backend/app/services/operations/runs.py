@@ -9,12 +9,13 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.workflow_run_contracts.lifecycle import ROLE_MAIN, STATUS_PAUSED, STATUS_RUNNING, STATUS_WAITING
+
 from ...models import DeviceJob, Project, User, WorkflowRun, WorkflowRunEvent, WorkflowRunSession
 from ...models.runtime.secure_work import WorkItem
 from ..attention.running import run_state
 from ..problems.activity import LOOP_WINDOW
 from ..problems.model import SEVERITY_PROBLEM, Problem, iso
-from ..workflow_runs.states import ROLE_MAIN, STATUS_PAUSED, STATUS_RUNNING, STATUS_WAITING
 from ..workflow_runs.teamwork import work_of
 from .costs import RunCost, run_cost_split
 from .emergency_stop import REASON as EMERGENCY_STOP

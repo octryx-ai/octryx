@@ -12,7 +12,7 @@ from ...models import WorkflowRun
 
 
 def _attributed(run: WorkflowRun, role: str, row: Any) -> Any:
-    from ..observability import attribution, live_state
+    from ...metrics import attribution, live_state
 
     def field(name: str) -> Any:
         return getattr(run, name, None)
@@ -43,7 +43,7 @@ async def record_model_usage(db: AsyncSession, *, session_id: str | None, user_i
         # The person's own subscription (``review.seat``): no platform cost; the run's budget still counts it at list
         # price (``octryx.model_guard.run_spend`` reads the model and tokens of this event).
         from ..budget.api_equivalent import api_equivalent_usd, stored
-        from ..model_gateway.inbound.seat_transcript import SEAT_COST_SOURCE, SEAT_COST_STATUS
+        from ..model_cost.contract import SEAT_COST_SOURCE, SEAT_COST_STATUS
 
         equivalent = api_equivalent_usd(model, {"input_tokens": usage.tokens_in, "output_tokens": usage.tokens_out})
         db.add(attach(UsageEvent(

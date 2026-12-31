@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AuditLog, ToolCall, TurnTrace, UsageEvent, WorkCodingAuditEvent, WorkItem
-from ..jira_values import iso
+from ..work_item_values import iso
 from .coding_agent_sessions import list_work_item_agent_sessions
 from .observability_rows import _audit_logs, _coding_events, _tool_calls, _turn_traces, _usage_events
 from .observability_timeline import (

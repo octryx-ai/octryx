@@ -5,8 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from app.services.lsp import _detect_language as _detect_lsp_language
-
 from .storage_constants import _LANGUAGE_TO_LSP_LANGUAGE
 from .storage_search import (
     _iter_source_files,
@@ -93,11 +91,10 @@ async def _lsp_references_for_definition(
     path = repo_root / str(definition.get("path") or "")
     if not path.exists() or not path.is_file():
         return []
-    language = _detect_lsp_language(str(path))
-    if not language:
-        return []
     try:
-        client = await _get_lsp_manager().get_or_create(language, str(repo_root), project_config=project_config or {})
+        _language, client = await _get_lsp_manager().client_for_file(
+            str(path), str(repo_root), project_config=project_config or {}
+        )
     except Exception:
         return []
     if client is None:

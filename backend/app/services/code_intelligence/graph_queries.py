@@ -6,7 +6,6 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import CodeGraphEdge
 from app.services.code_intelligence.graph_query_engine import build_node_detail, search_graph_nodes
 from app.services.code_intelligence.graph_query_serializers import (
     missing_graph_response,
@@ -14,16 +13,17 @@ from app.services.code_intelligence.graph_query_serializers import (
     serialize_edge,
     serialize_graph_context,
     serialize_node,
+    unresolved_selection,
 )
 from app.services.code_intelligence.graph_query_support import (
     MAX_NODE_LIMIT,
     MAX_TRAVERSAL_DEPTH,
-    find_nodes,
-    load_edges,
     load_graph_context,
     load_nodes_by_ids,
-    resolve_node,
+    resolve_candidates,
 )
+from app.services.code_intelligence.graph_walk import walk_graph
+from app.services.code_intelligence.resource_diagnostics import run_resource_diagnostics
 from app.services.code_intelligence.storage_repository import _serialize_repository
 
 
@@ -41,24 +41,15 @@ async def get_code_graph_node(
     include_source: bool = False,
 ) -> dict[str, Any]:
     del cwd
-    ctx = await load_graph_context(
-        db=db,
-        repository_id=repository_id,
-        project_id=project_id,
-    )
+    ctx = await load_graph_context(db=db, repository_id=repository_id, project_id=project_id)
     if ctx is None:
         return missing_graph_response(repository_id=repository_id)
-    nodes = await find_nodes(
-        db,
-        ctx=ctx,
-        node_id=node_id,
-        query=query,
-        name=name,
-        path=path,
-        limit=limit,
-    )
-    node = nodes[0] if nodes else None
+    matches = await resolve_candidates(db, ctx=ctx, node_id=node_id, query=query, name=name, path=path)
+    nodes = matches[: max(1, min(limit, MAX_NODE_LIMIT))]
+    node = matches[0] if len(matches) == 1 else None
     return {
+        "status": "ready" if node else "needs_clarification" if matches else "node_not_found",
+        "truncated": len(nodes) < len(matches),
         "repository": _serialize_repository(ctx.repository),
         "graph": serialize_graph_context(ctx),
         "graph_backend": ctx.run.backend,
@@ -95,11 +86,7 @@ async def get_code_graph_search(
     limit: int = 20,
 ) -> dict[str, Any]:
     del cwd
-    ctx = await load_graph_context(
-        db=db,
-        repository_id=repository_id,
-        project_id=project_id,
-    )
+    ctx = await load_graph_context(db=db, repository_id=repository_id, project_id=project_id)
     if ctx is None:
         return missing_graph_response(repository_id=repository_id)
     matches = await search_graph_nodes(
@@ -131,11 +118,7 @@ async def get_code_graph_status(
     project_id: str | None = None,
 ) -> dict[str, Any]:
     del cwd
-    ctx = await load_graph_context(
-        db=db,
-        repository_id=repository_id,
-        project_id=project_id,
-    )
+    ctx = await load_graph_context(db=db, repository_id=repository_id, project_id=project_id)
     if ctx is None:
         return missing_graph_response(repository_id=repository_id)
     graph = serialize_graph_context(ctx)
@@ -154,6 +137,7 @@ async def get_code_graph_status(
             "node_count": int(ctx.run.node_count or 0),
             "edge_count": int(ctx.run.edge_count or 0),
             "unresolved_reference_count": int(ctx.run.unresolved_reference_count or 0),
+            "resource_diagnostics": run_resource_diagnostics(ctx.run),
             "duration_ms": ctx.run.duration_ms,
             "is_stale": bool(ctx.run.is_stale),
             "staleness_reason": ctx.run.staleness_reason,
@@ -181,28 +165,16 @@ async def get_code_graph_neighbors(
     max_nodes: int = 25,
 ) -> dict[str, Any]:
     del cwd
-    ctx = await load_graph_context(
-        db=db,
-        repository_id=repository_id,
-        project_id=project_id,
-    )
+    ctx = await load_graph_context(db=db, repository_id=repository_id, project_id=project_id)
     if ctx is None:
         return missing_graph_response(repository_id=repository_id)
-    start = await resolve_node(db, ctx=ctx, node_id=node_id, query=query, name=name, path=path)
-    if start is None:
-        return {
-            "repository": _serialize_repository(ctx.repository),
-            "graph": serialize_graph_context(ctx),
-            "graph_backend": ctx.run.backend,
-            "start_node": None,
-            "nodes": [],
-            "edges": [],
-            "status": "node_not_found",
-        }
-
-    depth_cap = max(0, min(int(depth or 1), MAX_TRAVERSAL_DEPTH))
+    matches = await resolve_candidates(db, ctx=ctx, node_id=node_id, query=query, name=name, path=path)
+    if len(matches) != 1:
+        return {**unresolved_selection(ctx, matches, MAX_NODE_LIMIT)}
+    start = matches[0]
+    depth_cap = max(1, min(int(depth or 1), MAX_TRAVERSAL_DEPTH))
     node_cap = max(1, min(int(max_nodes or 25), MAX_NODE_LIMIT))
-    visited, edge_rows, truncated = await _expand_neighbors(
+    walk, edge_rows = await walk_graph(
         db,
         ctx=ctx,
         start_id=start.id,
@@ -211,58 +183,27 @@ async def get_code_graph_neighbors(
         direction=normalize_direction(direction),
         relation=str(relation or "").strip(),
     )
-    nodes = await load_nodes_by_ids(db, run_id=ctx.run.id, node_ids=visited)
+    nodes = await load_nodes_by_ids(db, run_id=ctx.run.id, node_ids=set(walk.parents))
+    available = {node.id for node in nodes}
+    if len(available) != len(walk.parents):
+        walk.reasons.add("missing_endpoint")
+    truncated = bool(walk.reasons)
     return {
         "repository": _serialize_repository(ctx.repository),
         "graph": serialize_graph_context(ctx),
         "graph_backend": ctx.run.backend,
         "start_node": serialize_node(start),
         "nodes": [serialize_node(node) for node in nodes],
-        "edges": [serialize_edge(edge) for edge in edge_rows.values()],
+        "edges": [
+            serialize_edge(edge)
+            for edge in edge_rows.values()
+            if edge.source_node_id in available and edge.target_node_id in available
+        ],
+        "limits_reached": sorted(walk.reasons),
         "status": "truncated" if truncated else "ready",
         "truncated": truncated,
         "limits": {"depth": depth_cap, "max_nodes": node_cap},
     }
-
-
-async def _expand_neighbors(
-    db: AsyncSession | None,
-    *,
-    ctx: Any,
-    start_id: str,
-    depth_cap: int,
-    node_cap: int,
-    direction: str,
-    relation: str,
-) -> tuple[set[str], dict[str, CodeGraphEdge], bool]:
-    visited = {start_id}
-    frontier = {start_id}
-    edge_rows: dict[str, CodeGraphEdge] = {}
-    truncated = False
-    for _ in range(depth_cap):
-        if not frontier or len(visited) >= node_cap:
-            truncated = truncated or bool(frontier and len(visited) >= node_cap)
-            break
-        rows = await load_edges(
-            db,
-            ctx=ctx,
-            node_ids=frontier,
-            direction=direction,
-            relation=relation,
-        )
-        next_frontier: set[str] = set()
-        for edge in rows:
-            edge_rows[edge.id] = edge
-            for candidate in (edge.source_node_id, edge.target_node_id):
-                if candidate in visited:
-                    continue
-                if len(visited) >= node_cap:
-                    truncated = True
-                    continue
-                visited.add(candidate)
-                next_frontier.add(candidate)
-        frontier = next_frontier
-    return visited, edge_rows, truncated
 
 
 async def get_code_graph_callees(
@@ -295,4 +236,3 @@ async def get_code_graph_callees(
     result["callees"] = [node for node in result.get("nodes", []) if node.get("id") != start_id]
     result["semantics"] = "direct_static_callees_from_start_node"
     return result
-

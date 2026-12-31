@@ -1,10 +1,16 @@
 [project]
 name = "octryx"
-version = "0.0.3-alpha"
+version = "0.0.4-alpha"
 description = "Octryx AI, the layer above your coding agents"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
+    "octryx-knowledge==0.1.0a1",
+    "octryx-code-intelligence==0.1.0a1",
+    "octryx-workflow==0.1.0a1",
+    "octryx-review==0.1.0a1",
+    "octryx-plugins==0.1.0a1",
+    "octryx-connectors==0.1.0a1",
     "apscheduler>=3.10.4",
     # Imported directly by the cron schedule (the scheduler's local time zone); apscheduler 3.x requires it too.
     "tzlocal>=5.3.1",
@@ -39,22 +45,7 @@ dependencies = [
     # pillow 13.0.0: the fixed release for CVE-2026-112393 (critical), CVE-2026-112398 and the high findings
     # the CI Trivy scan reports over 12.3.0.
     "pillow>=13.0.0",
-    # Office identity composer. Both are imported directly by
-    # app/services/office_identity, so both are declared directly even though
-    # python-pptx already requires lxml.
-    # lxml floor 6.1: the tested line, and XXE-safe XMLParser defaults
-    # (resolve_entities="internal", no_network=True, huge_tree=False) only exist
-    # from lxml 5.0 onwards; layout_authoring parses uploaded template XML.
     "lxml>=6.1",
-    # python-pptx capped below 2: icon_embedding uses OPC and private internals
-    # (Part, PackURI, slide.shapes._spTree), which are version-sensitive.
-    "python-pptx>=1.0.2,<2",
-    # Word composer: office_identity/document_composer.py and document_snapshot.py import
-    # docx directly. 1.2.0 is the tested line; capped below 2 like python-pptx.
-    "python-docx>=1.2.0,<2",
-    # Excel engine of the Office tools and generated workbook scripts (services/office/engine/sheets.py).
-    # 3.1 is the tested line; capped below 4 like the other Office libraries.
-    "openpyxl>=3.1.5,<4",
     "typer>=0.12.0",
     "prompt-toolkit>=3.0.43",
     "rich>=13.0.0",
@@ -77,9 +68,8 @@ dependencies = [
     "tree-sitter-java>=0.23.0",
     "playwright>=1.52.0",
     "boto3>=1.35.0",
-    # mcp 1.28.1: the highest fixed release among PYSEC-2026-3481, -3482 and -3483 (fixes 1.27.2 and 1.28.1),
-    # so this one floor clears all three.
-    "mcp>=1.28.1",
+    # The Knowledge transport uses the body limiter in the locked MCP 1.x session manager.
+    "mcp>=1.30.0,<2",
     # msgpack 1.2.3: the fixed release for CVE-2026-114613 (high, CI Trivy scan over 1.2.1).
     "msgpack>=1.2.3",
     "redis>=5.0.0",
@@ -108,7 +98,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+office = ["octryx-office==0.1.0a1", "python-docx>=1.2.0,<2", "python-pptx>=1.0.2,<2"]
 dev = [
+    "octryx-office==0.1.0a1",
     "mypy>=1.11.2",
     "pip-audit>=2.10.0",
     "pytest>=9.0.3",
@@ -121,6 +113,8 @@ dev = [
 # Bedrock embeddings use boto3, already a base dependency.
 knowledge = [
     "fastembed>=0.4.0",
+    "onnxruntime",
+    "tokenizers",
 ]
 
 [project.scripts]
@@ -135,6 +129,10 @@ select = ["E", "F", "I", "N", "W", "UP"]
 # PEP 695 rewrites (type statements, class C[T]) change runtime behaviour; not part of the 3.12 floor.
 ignore = ["UP040", "UP046", "UP047"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+
+
 [tool.ruff.lint.per-file-ignores]
 "app/agent/**/*.py" = ["E501"]
 "app/models/*/__init__.py" = ["E402"]
@@ -146,13 +144,14 @@ ignore = ["UP040", "UP046", "UP047"]
 "app/services/corp_identity/*.py" = ["E501"]
 "app/services/database_tool_service.py" = ["E501"]
 "app/services/office/*.py" = ["E501"]
+"office-sdk/src/octryx_office/engine/*.py" = ["E501"]
 "app/services/request_analysis/*.py" = ["E501"]
 "app/services/tool_artifact/*.py" = ["E501"]
 "app/services/tool_config/presets_*.py" = ["E501"]
 "app/tools/admin_impl/*.py" = ["E501"]
 "app/tools/bitbucket_impl/*.py" = ["E501"]
 "app/tools/connectors/*.py" = ["E501"]
-"app/tools/definitions/*.py" = ["E501"]
+"app/tool_definitions/*.py" = ["E501"]
 "app/tools/jira_impl/*.py" = ["E501"]
 "app/tools/knowledge_impl/*.py" = ["E501"]
 "app/tools/office_impl/*.py" = ["E501"]
@@ -178,6 +177,15 @@ module = [
 ]
 check_untyped_defs = true
 
+[tool.uv.sources]
+octryx-office = { path = "office-sdk", editable = true }
+octryx-knowledge = { path = "knowledge-sdk", editable = true }
+octryx-code-intelligence = { path = "code-intelligence-sdk", editable = true }
+octryx-workflow = { path = "workflow-sdk", editable = true }
+octryx-review = { path = "review-sdk", editable = true }
+octryx-plugins = { path = "plugins-sdk", editable = true }
+octryx-connectors = { path = "connector-sdk", editable = true }
+
 [build-system]
 # Floor 70.1: the release from which setuptools provides bdist_wheel itself, so building this project needs no
 # separate `wheel` distribution. That is what lets the image build with `pip install --no-build-isolation`
@@ -186,6 +194,7 @@ requires = ["setuptools>=70.1"]
 build-backend = "setuptools.build_meta"
 
 [dependency-groups]
+review-tests = ["pytest>=9.0.3"]
 # The build backend of [build-system] above, as a locked group so `uv export --only-group build` emits it with
 # artifact hashes. The image installs that export before it installs the project, which is why the project
 # install can be `--no-build-isolation`: PEP 517 build isolation would otherwise resolve and download a build

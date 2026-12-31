@@ -9,8 +9,8 @@ from sqlalchemy import func, select
 from app.models import AgentBoardAck, AgentBoardMessage
 from app.services.agent_board.envelope import CONTENT_IS_DATA
 from app.services.agent_board.reading import unread_for_agent
+from app.services.agent_board.tool_handlers import board_tool_handlers
 from app.services.agent_gateway.presence import session_key_hash
-from app.services.mcp_agent_board_tools import board_tool_handlers
 from tests.agent_board.support import scope_for, seed_item, seed_presence
 from tests.agent_gateway.seat_presence_support import _gateway_headers, _register, _workspace
 from tests.knowledge_evidence_seed_support import seed_member

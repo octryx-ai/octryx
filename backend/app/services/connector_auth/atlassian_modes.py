@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from app.connector_registry import provider_modules, providers
+
 from .oidc_client_credentials import CODE_CONNECTOR_UNAUTHORIZED, MESSAGES
 
-CONFLUENCE = "confluence"
-JIRA = "jira"
 BITBUCKET = "bitbucket"
 
 MODE_CLOUD_API_TOKEN = "cloud_api_token"
@@ -24,44 +24,15 @@ SCHEME_BASIC = "basic"
 SCHEME_BEARER = "bearer"
 SCHEME_OIDC = "oidc"
 
-MODE_FIELDS = {CONFLUENCE: "confluence_auth_mode", JIRA: "jira_auth_mode", BITBUCKET: "bitbucket_auth_mode"}
-
-# (principal field or None, secret field) per connector and explicit mode.
-_MODE_FIELDS: dict[str, dict[str, tuple[str | None, str]]] = {
-    CONFLUENCE: {
-        MODE_CLOUD_API_TOKEN: ("confluence_username", "confluence_token"),
-        MODE_BASIC: ("confluence_username", "confluence_password"),
-        MODE_BEARER_PAT: (None, "confluence_token"),
-        MODE_OIDC_CLIENT_CREDENTIALS: ("confluence_oidc_client_id", "confluence_oidc_client_secret"),
-    },
-    JIRA: {
-        MODE_CLOUD_API_TOKEN: ("jira_email", "jira_token"),
-        MODE_BASIC: ("jira_username", "jira_password"),
-        MODE_BEARER_PAT: (None, "jira_token"),
-        MODE_OIDC_CLIENT_CREDENTIALS: ("jira_oidc_client_id", "jira_oidc_client_secret"),
-    },
-    BITBUCKET: {
-        MODE_CLOUD_API_TOKEN: ("bitbucket_username", "bitbucket_token"),
-        MODE_BASIC: ("bitbucket_username", "bitbucket_password"),
-        MODE_BEARER_PAT: (None, "bitbucket_token"),
-        MODE_OIDC_CLIENT_CREDENTIALS: ("bitbucket_oidc_client_id", "bitbucket_oidc_client_secret"),
-    },
-}
-_LABELS = {CONFLUENCE: "Confluence", JIRA: "Jira", BITBUCKET: "Bitbucket"}
+SIGNINS = provider_modules(point="connections.signin")
+MODE_FIELDS = {key: f"{key}_auth_mode" for key in SIGNINS}
+_MODE_FIELDS = {key: module.MODES for key, module in SIGNINS.items()}
+_LABELS = {key: providers()[key].label for key in SIGNINS}
 _FIELD_LABELS = {
-    "confluence_username": "Confluence username (the account email for Atlassian Cloud)",
-    "confluence_password": "Confluence password",
-    "confluence_token": "Confluence API token or personal access token",
-    "jira_email": "Jira account email",
-    "jira_username": "Jira username",
-    "jira_password": "Jira password",
-    "jira_token": "Jira API token or personal access token",
-    "bitbucket_username": "Bitbucket username",
-    "bitbucket_password": "Bitbucket password",
-    "bitbucket_token": "Bitbucket HTTP access token or API token",
+    **{name: title for module in SIGNINS.values() for name, title in module.LABELS.items()},
     **{
         f"{product}_oidc_{key}": f"{label} OpenID Connect {name}"
-        for product, label in (("confluence", "Confluence"), ("jira", "Jira"), ("bitbucket", "Bitbucket"))
+        for product, label in _LABELS.items()
         for key, name in (("token_url", "token endpoint URL"), ("client_id", "client id"),
                           ("client_secret", "client secret"))
     },
@@ -86,8 +57,6 @@ AUTH_FAILURE_HINTS = {
 
 
 CODE_AUTH_INVALID = "atlassian_auth_invalid"
-CODE_JIRA_CLOUD_URL_WITH_PATH = "jira_cloud_url_with_path"
-CODE_CLOUD_URL_WITHOUT_WIKI = "confluence_cloud_url_without_wiki"
 BITBUCKET_DEPLOYMENT_FIELD = "bitbucket_deployment"
 
 
@@ -109,6 +78,8 @@ def _text(config: Mapping[str, Any], key: str) -> str:
 
 
 def declared_mode(connector: str, config: Mapping[str, Any]) -> str | None:
+    if connector not in MODE_FIELDS:
+        return None
     raw = config.get(MODE_FIELDS[connector])
     if raw is None or (isinstance(raw, str) and not raw.strip()):
         return None

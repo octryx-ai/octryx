@@ -1,4 +1,4 @@
-import { readUrlWorkspaceId, storedWorkspacePreferenceOf } from "./activeWorkspace";
+import { readUrlWorkspaceId, storedWorkspacePreferenceOf } from "../features/workspace/activeWorkspace";
 import { prefetchAttention } from "./companion/companionApi";
 import { prefetchSetupStatus } from "./setup/setupGuideApi";
 import { readSetupViewer } from "./setup/useSetupProgress";

@@ -1,18 +1,23 @@
 """Contract tests for the execution gate at the runtime boundary."""
 
-from app.services.execution_profile_status import (
+from app.services import execution_gate_contract
+from app.services.execution_gate_contract import (
     EXECUTION_PROFILE_STATUS_ALLOWED,
     EXECUTION_PROFILE_STATUS_DENIED,
     EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL,
     EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
     EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
-)
-from app.services.session.execution_gate import (
     GATE_SOURCE_MISSING_PROFILE,
     GATE_SOURCE_PROFILE,
     GATE_SOURCE_UNKNOWN_STATUS,
-    evaluate_execution_gate,
 )
+from app.services.session import execution_gate
+from app.services.session.execution_gate import evaluate_execution_gate
+
+
+def test_the_literals_the_chat_client_reads_equal_the_contract() -> None:
+    for name in ("GATE_SOURCE_PROFILE", "GATE_SOURCE_MISSING_PROFILE", "GATE_SOURCE_WORKFLOW_PROPOSAL"):
+        assert getattr(execution_gate, name) == getattr(execution_gate_contract, name)
 
 
 def _profile(status: str, reason: str = "") -> dict:

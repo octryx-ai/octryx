@@ -9,9 +9,9 @@ from dataclasses import dataclass
 from typing import Any
 
 import yaml
+from octryx_plugins.manifest import Manifest, issue
 
 from ..skill_catalog.spec import SKILL_FILE, SkillSpecError, parse_skill_md, validate_skill
-from .manifest import Manifest, issue
 
 ROLE_KEY = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 WORKFLOW_KEY = re.compile(r"^[a-z0-9][a-z0-9-]{1,79}$")
@@ -101,12 +101,18 @@ def _document(files: dict[str, bytes], path: str, issues: list[dict[str, str]]) 
 
 
 def workflow_writes(definition: dict[str, Any]) -> list[str]:
+    from app.compatibility.work import HISTORIC_WRITE_PREFIXES
+    from app.connector_registry import providers
+
+    prefixes = HISTORIC_WRITE_PREFIXES | {"scm"} | {
+        key for key, spec in providers().items() if spec.workflow_actions or spec.extension("workflow.documentation")
+    }
     found = set()
     for node in definition.get("nodes") or []:
         if isinstance(node, dict) and node.get("type") == "platform_action":
             action = str((node.get("config") or {}).get("action") or "")
             prefix = action.split(".", 1)[0]
-            if prefix in ("jira", "confluence", "scm"):
+            if prefix in prefixes:
                 found.add(prefix)
     return sorted(found)
 

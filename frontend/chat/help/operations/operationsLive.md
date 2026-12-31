@@ -11,7 +11,7 @@ Every run going on right now: its state, where it works, its last sign of life a
 - Stop a job on your own device; admins acknowledge a problem until it happens again.
 
 ### Next steps
-- [See every problem of the platform](/chat?area=admin&tab=adminProblems)
+- [See every problem of the platform](/chat?area=operations&tab=adminProblems)
 - [Inspect finished runs](/chat?area=operations&tab=observabilityRuns)
 
 ### Good to know

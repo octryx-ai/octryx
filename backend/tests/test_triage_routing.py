@@ -201,3 +201,20 @@ async def test_a_refused_follow_up_is_recorded_once_and_leaves_the_triage_comple
     runs = (await db.execute(select(func.count()).select_from(WorkflowRun).where(
         WorkflowRun.workflow_key == "not-published-anywhere"))).scalar_one()
     assert runs == 0
+
+
+@pytest.mark.asyncio
+async def test_question_answers_and_selected_repository_reach_the_next_agent_turn(db, monkeypatch):
+    from app.services.workflow_runs.octryx.contract import run_contract
+
+    run, _, admin = await _at_ready(db, monkeypatch, {**FEATURE, "open_questions": ["Which currency?"]})
+    assert run.current_node_id == "confirm_questions"
+    run.repository = FEATURE["repository"]
+    await db.flush()
+    await perform_action(db, run, user=admin, body={"action": "change", "reason": "Use CHF."})
+    contract = await run_contract(db, run)
+    assert contract["run"]["repository"] == FEATURE["repository"]
+    assert contract["phase"]["product_owner_answers"] == ["Use CHF."]
+    assert run.current_node_id == "understand"
+    run.repository = "github:https://example.org/team/project"
+    assert (await run_contract(db, run))["run"]["repository"] is None

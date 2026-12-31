@@ -5,22 +5,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...services.tts import get_tts_provider
 from ..person_log_ref import person_log_ref
+from ..teams_call_state.call_audio import begin_playback, end_playback, publish_temp_audio
 from .audio_pipeline import estimate_wav_duration, restart_recording
-from .call_session_state import _playback_locks, _temp_audio
 
 logger = logging.getLogger(__name__)
-
-
-def is_enrollment_active(call_id: str) -> bool:
-    from ...services.speaker.voice_enrollment import get_enrollment_session
-
-    return get_enrollment_session(call_id) is not None
 
 
 async def start_enrollment_flow(
@@ -42,10 +35,8 @@ async def start_enrollment_flow(
 
     print(f"[CALL DEBUG] Starting enrollment flow for {person_log_ref(speaker_name)} on call {call_id}", file=_sys.stderr, flush=True)
 
-    # Register the enrollment session
     start_enrollment(call_id, speaker_name, project_id)
 
-    # Build the instruction + beep audio
     instruction_text = get_enrollment_instruction_text(speaker_name)
 
     provider = await get_tts_provider(db, project_id=project_id or None)
@@ -53,25 +44,19 @@ async def start_enrollment_flow(
 
     if provider and plugin and hasattr(plugin, "_play_prompt"):
         try:
-            # Synthesize instruction
             instruction_audio = await provider.synthesize(instruction_text, voice="alloy", speed=1.0)
 
-            # Generate beep tone
             beep_audio = generate_beep(frequency=880, duration_sec=0.5)
 
             # Concatenate: instruction + short pause + beep
             # Both should be WAV — we'll play them sequentially via two playPrompt calls
             # First: play instruction
-            instr_file_id = str(uuid.uuid4())
-            _temp_audio[instr_file_id] = instruction_audio
-            instr_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{instr_file_id}"
+            instr_url = publish_temp_audio(https_base, call_id, instruction_audio)
             await plugin._play_prompt(call_id, instr_url)
 
             # Brief pause then beep
             await asyncio.sleep(1.5)
-            beep_file_id = str(uuid.uuid4())
-            _temp_audio[beep_file_id] = beep_audio
-            beep_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{beep_file_id}"
+            beep_url = publish_temp_audio(https_base, call_id, beep_audio)
             await plugin._play_prompt(call_id, beep_url)
 
             print(f"[CALL DEBUG] Enrollment instruction + beep played for {call_id}", file=_sys.stderr, flush=True)
@@ -139,14 +124,12 @@ async def handle_enrollment_sample(
     provider = await get_tts_provider(db, project_id=project_id or None)
 
     # Set playback lock to suppress recording during enrollment TTS
-    _playback_locks[call_id] = asyncio.Event()
+    begin_playback(call_id)
 
     # Play end beep
     if plugin and hasattr(plugin, "_play_prompt"):
         beep_audio = generate_beep(frequency=660, duration_sec=0.3)
-        beep_file_id = str(uuid.uuid4())
-        _temp_audio[beep_file_id] = beep_audio
-        beep_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{beep_file_id}"
+        beep_url = publish_temp_audio(https_base, call_id, beep_audio)
         try:
             await plugin._play_prompt(call_id, beep_url)
         except Exception:
@@ -171,9 +154,7 @@ async def handle_enrollment_sample(
         if provider and plugin and hasattr(plugin, "_play_prompt"):
             try:
                 success_audio = await provider.synthesize(success_text, voice="alloy", speed=1.0)
-                file_id = str(uuid.uuid4())
-                _temp_audio[file_id] = success_audio
-                audio_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{file_id}"
+                audio_url = publish_temp_audio(https_base, call_id, success_audio)
                 # Wait for beep to finish, then play success
                 await asyncio.sleep(0.5)
                 await plugin._play_prompt(call_id, audio_url)
@@ -206,9 +187,7 @@ async def handle_enrollment_sample(
         if provider and plugin and hasattr(plugin, "_play_prompt"):
             try:
                 failure_audio = await provider.synthesize(failure_text, voice="alloy", speed=1.0)
-                file_id = str(uuid.uuid4())
-                _temp_audio[file_id] = failure_audio
-                audio_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{file_id}"
+                audio_url = publish_temp_audio(https_base, call_id, failure_audio)
                 await asyncio.sleep(0.5)
                 await plugin._play_prompt(call_id, audio_url)
                 # Wait for failure message to finish too
@@ -218,5 +197,5 @@ async def handle_enrollment_sample(
                 pass
 
     # Release playback lock and resume normal recording
-    _playback_locks.pop(call_id, None)
+    end_playback(call_id)
     await restart_recording(call_id, channel_id)

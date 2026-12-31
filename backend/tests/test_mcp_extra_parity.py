@@ -19,14 +19,15 @@ from app.models.project.knowledge_evidence import (
 )
 from app.services.mcp_connector_tools import CONNECTOR_MCP_TOOLS
 from app.services.mcp_extra_registration import register_extra_tools
-from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS, EXTRA_HANDLER_MCP_TOOLS
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS, McpCaller, run_governed_mcp_tool
+from app.services.mcp_extra_tools import EXTRA_HANDLER_MCP_TOOLS
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS, GOVERNED_MCP_TOOLS, run_governed_mcp_tool
 from app.services.mcp_parity_dispatch import PARITY_MCP_TOOLS, run_parity_mcp_tool
 from app.services.web_search import health
 from app.services.web_search import service as web_search_service
 from app.services.web_search.providers import SearchHit
 from app.services.web_search.registry import put_source
-from app.tools.definitions.surfaces import served_over_mcp
+from app.tool_definitions.surfaces import served_over_mcp
 from app.tools.diagram import CreateDiagramTool
 from tests.fresh_interpreter_support import run_python_probe
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace

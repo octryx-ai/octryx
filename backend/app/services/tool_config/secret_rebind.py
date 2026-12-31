@@ -9,7 +9,8 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ..secret import secret_ref_field_name
 from .connection_fields import client_id_fields, secret_fields, target_fields
 

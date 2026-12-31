@@ -144,7 +144,7 @@ test("A box where a person decides stays a box on the error path, its arrows thi
   assert.ok(into.every((item) => item.aside && item.tone === "failure"));
   assert.ok(drawnArrows(GRAPH).filter((item) => item.target !== "action_failed").every((item) => !item.aside));
   // "Waiting for clarification" ends the triage after the questions were posted: a box with its arrow, not a badge.
-  const triage = buildPhasedGraph(viewOf("jira-intake-triage"));
+  const triage = buildPhasedGraph(viewOf("ticket-intake-triage"));
   const clarification = triage.boxes.find((item) => item.id === "clarification");
   assert.deepEqual([clarification.offPath, clarification.aside, clarification.errorPath], [false, false, false]);
   assert.deepEqual(triage.boxes.find((item) => item.id === "to_clarification").badges, []);
@@ -238,7 +238,7 @@ test("the layout of every seed, both directions and folded, stays exactly as it 
   }
   assert.ok(lines.length >= 8);
   const digest = crypto.createHash("sha256").update(lines.join("\n")).digest("hex");
-  assert.equal(digest, "b18558ad785d7322d8205d0f059d94bd35aec57b9c339bd7f79ffcb93007ed41");
+  assert.equal(digest, "50e24996f799d158144d96ecd037dad80508538a9717481ab26045ed65ab4b2a");
 });
 
 test("arrows: a failure branch leaves sideways, a loop goes back up the side, the error path draws no line", () => {
@@ -320,7 +320,7 @@ test("A phase and its checks form a group that folds into one box without moving
   assert.deepEqual(positionsToSave(placed, positions).green, { x: 500, y: green.y });
   assert.deepEqual(groupFrame(["fix", "green"], placed, heights).width, 500 + BOX_WIDTH - fix.x + 2 * GROUP_PAD);
   // Only checks and confirmations right after a phase join it; a branch point ends the group.
-  const triage = buildPhasedGraph(viewOf("jira-intake-triage"));
+  const triage = buildPhasedGraph(viewOf("ticket-intake-triage"));
   assert.deepEqual(triage.groups.filter((group) => group.kind === "phase").map((group) => group.members), [["understand", "ready_gate"]]);
 });
 
@@ -334,7 +334,7 @@ test("Platform steps one after the other form a group; a step with its own branc
   const folded = foldGraph(GRAPH, new Set(GRAPH.groups.map((group) => group.id)));
   const drawn = folded.boxes.filter((item) => !item.offPath && !item.aside);
   assert.ok(drawn.length <= 10, `${drawn.length} boxes when folded`);
-  const triage = buildPhasedGraph(viewOf("jira-intake-triage"));
+  const triage = buildPhasedGraph(viewOf("ticket-intake-triage"));
   assert.deepEqual(triage.groups.filter((group) => group.kind === "steps").map((group) => group.members), [["ask", "to_clarification"]]);
 });
 

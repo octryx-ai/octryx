@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.tools.context import ToolContext
-from app.tools.runtime_impl._runtime_cwd_resolution import _resolve_cwd
+from app.tools.runtime_impl.cwd_resolution import resolve_cwd
 
 from ...services.repository_bootstrap import ensure_workspace_repository
 
@@ -22,7 +22,7 @@ def _resolve_workspace_path(
     allow_repo_fallback: bool = False,
     allow_missing: bool = False,
 ) -> Path:
-    return _resolve_cwd(
+    return resolve_cwd(
         workspace_root,
         raw,
         context=context,

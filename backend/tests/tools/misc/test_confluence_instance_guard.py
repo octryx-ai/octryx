@@ -1,4 +1,4 @@
-"""The Confluence tools stay on the confirmed instance and connection (``tools/_confluence_instance``)."""
+"""The Confluence tools stay on the confirmed instance and connection (``confluence_connector/instance``)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 import app.tools._confluence_access as confluence_access
-from app.tools._confluence_instance import (
+from app.services.confluence_connector.instance import (
     EXPECTED_CONNECTION_PARAM,
     EXPECTED_INSTANCE_PARAM,
     confluence_instance,

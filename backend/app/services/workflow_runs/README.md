@@ -28,3 +28,20 @@ fails with a pool timeout.
 `max_concurrent` is a resource rule tied to the connection pool, not a throttle: deferred steps hold at most a third
 of the pool (`POOL_SHARE`), the rest stays for requests, waiting steps hold no connection, and a step's writes stay
 one transaction. Each run clones into its own session workspace, so there is no shared clone lock to wait on.
+
+## Resuming a workflow phase
+
+A newly started run records the digest of its published definition, excluding canvas positions.
+Publishing a new version leaves existing runs on their original version. A missing or edited definition
+holds the run for configuration repair. Restore the original definition before continuing, or abort and
+start a new run. An older run without a digest retains its version binding only.
+
+A server continuation records the phase entry, claiming process and attempt. The dispatch marker and
+the runner job commit together. A sweep can retry an unsent claim after its owner loses its process
+lease. A third interrupted claim pauses the run. For turns already marked started without a claim token, check
+the runner and job history before intervening. The absence of a marker on those turns cannot prove
+that nothing ran.
+
+On reconnect, the device channel takes ownership in the database. The previous connection cannot
+acknowledge sequenced events once ownership is lost. Offers can arrive more than once, so a client
+must continue to deduplicate by turn ID. This guarantee concerns turn dispatch, not external tool effects.

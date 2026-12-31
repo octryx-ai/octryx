@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 import zipfile
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from xml.etree import ElementTree as ET
 
-from docx import Document
+if TYPE_CHECKING:
+    from docx import Document
 
 _NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 #: Theme colour slots, in the order the palette is read; the accents are the

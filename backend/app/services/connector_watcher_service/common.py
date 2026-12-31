@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, ConnectorWatcher, ConnectorWatcherEvent, User
 from ..connector_watcher_scope import WatcherScope, require_record
-from ..secure_work.jira_values import object_value, parse_datetime
+from ..secure_work.work_item_values import object_value, parse_datetime
 
 WATCHER_MODES = {"webhook", "polling", "hybrid"}
 EVENT_STATUSES = {"received", "processed", "duplicate", "failed", "dead_letter", "rate_limited"}

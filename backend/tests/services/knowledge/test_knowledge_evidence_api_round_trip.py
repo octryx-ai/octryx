@@ -72,6 +72,9 @@ async def test_upload_projection_search_and_citation_over_http(client, db, as_us
     assert projected.status_code == 200
     assert projected.json()["applied"] is True and projected.json()["spans_projected"] == 2
 
+    duplicate = await client.post(f"{BASE}/{workspace_id}/knowledge/sources", **_upload(TEXT))
+    assert duplicate.json()["created"] is False and duplicate.json()["projection"] == "projected"
+
     drained = await client.post(f"{BASE}/{workspace_id}/knowledge/projection/run")
     assert drained.json()["claimed"] is False
 

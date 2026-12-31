@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createContext, createElement } from "react";
 import { act, box, load, noop, render, text } from "./renderGuardHarness.mjs";
-import { runOnLabel, runsOnOwnDevice } from "../../src/chat/devices/executionTarget.ts";
+import { runOnLabel, runsOnOwnDevice } from "../../src/features/devices/executionTarget.ts";
 
 const byClass = (root, name) => root.findAll((node) => typeof node.type === "string"
   && typeof node.props?.className === "string" && node.props.className.split(" ").includes(name));
@@ -43,7 +43,7 @@ const runStubs = () => ({
   RunActionControls: { RunActionControls: (p) => createElement("div", { "data-testid": "actions" },
     `${p.actions.map((action) => action.key).join(",")}|${p.primary?.key ?? "-"}`) },
   RunHistory: { RunHistory: box("history") }, RunTokens: { RunTokens: box("tokens") }, ParallelWorkBoard: { ParallelWorkBoard: box("board") },
-  RemedyAction: { RemedyWorkspaceContext: createContext(null) }, useRunResource: { useRunResource: () => ({ events: [], decisions: [] }) },
+  remedyWorkspace: { RemedyWorkspaceContext: createContext(null) }, useRunResource: { useRunResourceState: () => ({ value: { events: [], decisions: [] }, failed: false }) },
   TranscriptButton: { TranscriptLink: box("transcript") },
 });
 

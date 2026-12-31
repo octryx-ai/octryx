@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import CodeRepository, User, WorkRepositoryProfile
 from ....models.project.knowledge_source_sync import KnowledgeSourceConnector
+from ...repository_identity import record_path
+from ...workflow_run_contracts.workspace_environment import validate_environment, validate_environment_file
 from ..config_visibility import unmasked, visible_rows
 from ..plans.repository_planning import COMMAND_PROFILE_FIELDS, normalized_profile_payload
 from ..serializers import serialize_repository_profile
@@ -93,8 +95,6 @@ async def workspace_repositories(db: AsyncSession, project_id: str) -> list[dict
 
 
 async def _source_branches(db: AsyncSession, project_id: str, repos: list[CodeRepository]) -> dict[str, str]:
-    from ...workflow_runs.platform.repo_ref import record_path
-
     missing = [repo for repo in repos if not repo.default_branch]
     if not missing:
         return {}
@@ -159,8 +159,6 @@ async def read_setup(db: AsyncSession, repo: CodeRepository, *, scope: set[str] 
 
 
 def _environment(payload: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any] | None:
-    from ...workflow_runs.workspace.spec import validate_environment
-
     if ENVIRONMENT_KEY not in payload:
         return previous.get(ENVIRONMENT_KEY) if isinstance(previous.get(ENVIRONMENT_KEY), dict) else None
     environment, errors = validate_environment(payload[ENVIRONMENT_KEY])
@@ -170,8 +168,6 @@ def _environment(payload: dict[str, Any], previous: dict[str, Any]) -> dict[str,
 
 
 def _environment_file(payload: dict[str, Any], previous: dict[str, Any]) -> str | None:
-    from ...workflow_runs.workspace.spec import validate_environment_file
-
     if ENVIRONMENT_FILE_KEY not in payload:
         kept = previous.get(ENVIRONMENT_FILE_KEY)
         return kept if isinstance(kept, str) and kept else None
@@ -204,7 +200,7 @@ async def save_setup(db: AsyncSession, *, user: User, repo: CodeRepository, payl
         db.add(projection)
     for key, value in normalized.items():
         setattr(projection, key, value)
-    projection.jira_project_keys_json = []  # the link runs through work items
+    projection.source_project_keys_json = []  # the link runs through work items
     projection.technology_baseline_id = None  # repository projections carry no technology baseline
     projection.updated_by = user.id
     await db.flush()

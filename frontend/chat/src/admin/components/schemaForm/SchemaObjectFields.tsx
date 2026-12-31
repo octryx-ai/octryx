@@ -1,4 +1,4 @@
-import { SchemaField, type WidgetProps } from "./SchemaField";
+import type { NestedField, WidgetProps } from "./schemaFieldTypes";
 import { defaultValueFor } from "./schemaDefaults";
 import { useSchemaFormContext } from "./schemaFormContext";
 import type { JsonSchema } from "./schemaFormTypes";
@@ -7,7 +7,7 @@ import { fieldOrder, humanizeKey, isRecord, requiredSet } from "./schemaResolve"
 import { controlClass, inlineLabel } from "./schemaWidgets";
 import { discriminatorProperty, pickOneOfBranch, switchUnionVariant, unionVariantList } from "./schemaUnion";
 
-interface ObjectBodyProps {
+interface ObjectBodyProps extends NestedField {
   pointer: string;
   schema: JsonSchema;
   value: Record<string, unknown>;
@@ -16,7 +16,7 @@ interface ObjectBodyProps {
 }
 
 /** The property fields of an object schema, required first. Unknown keys are shown, never dropped. */
-export function SchemaObjectBody({ pointer, schema, value, onChange, hidden = [] }: ObjectBodyProps) {
+export function SchemaObjectBody({ Field, pointer, schema, value, onChange, hidden = [] }: ObjectBodyProps) {
   const properties = isRecord(schema.properties) ? schema.properties : {};
   const required = requiredSet(schema);
   const keys = fieldOrder(schema).filter((key) => !hidden.includes(key));
@@ -24,7 +24,7 @@ export function SchemaObjectBody({ pointer, schema, value, onChange, hidden = []
   return (
     <div className="schema-form__fields">
       {keys.map((key) => (
-        <SchemaField
+        <Field
           key={key}
           pointer={joinPointer(pointer, key)}
           name={key}
@@ -44,7 +44,7 @@ export function SchemaObjectBody({ pointer, schema, value, onChange, hidden = []
   );
 }
 
-export function SchemaObjectWidget({ model, value, onChange }: WidgetProps) {
+export function SchemaObjectWidget({ Field, model, value, onChange }: WidgetProps & NestedField) {
   const { root, disabled } = useSchemaFormContext();
   const optional = model.nullable || !model.required;
   if (!isRecord(value) && optional) {
@@ -59,7 +59,7 @@ export function SchemaObjectWidget({ model, value, onChange }: WidgetProps) {
   const current = isRecord(value) ? value : {};
   return (
     <>
-      <SchemaObjectBody pointer={model.pointer} schema={model.schema} value={current} onChange={onChange} />
+      <SchemaObjectBody Field={Field} pointer={model.pointer} schema={model.schema} value={current} onChange={onChange} />
       {optional && !disabled ? (
         <div className="schema-form__actions">
           <button type="button" className="admin-panel__action-btn" onClick={() => onChange(undefined)}>
@@ -71,7 +71,8 @@ export function SchemaObjectWidget({ model, value, onChange }: WidgetProps) {
   );
 }
 
-export function SchemaUnionWidget(props: WidgetProps) {
+export function SchemaUnionWidget(props: WidgetProps & NestedField) {
+  const { Field } = props;
   const { root, disabled } = useSchemaFormContext();
   const { model, value, onChange, id } = props;
   const variants = unionVariantList(root, model.schema);
@@ -116,7 +117,7 @@ export function SchemaUnionWidget(props: WidgetProps) {
         </select>
       </div>
       {branch && isRecord(branch.properties) ? (
-        <SchemaObjectBody
+        <SchemaObjectBody Field={Field}
           pointer={model.pointer}
           schema={branch}
           value={isRecord(value) ? value : {}}
@@ -124,7 +125,7 @@ export function SchemaUnionWidget(props: WidgetProps) {
           hidden={hidden}
         />
       ) : picked && !("const" in picked.branch) ? (
-        <SchemaField pointer={model.pointer} name={model.key} label={variants[picked.index].label} schema={picked.branch} required={model.required} value={value} onChange={onChange} />
+        <Field pointer={model.pointer} name={model.key} label={variants[picked.index].label} schema={picked.branch} required={model.required} value={value} onChange={onChange} />
       ) : null}
     </>
   );

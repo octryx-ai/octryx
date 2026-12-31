@@ -5,12 +5,14 @@ from sqlalchemy import select
 
 import app.services.design_delivery_sync.service as sync_service
 from app.models import Project, Scheduler, TaskStep, User
+from app.services.admin.project.admin_project_quality_design import (
+    create_project_design_trace_sync_workflow_task_instance,
+)
 from app.services.code_intelligence.repository import (
     create_code_repository,
 )
 from app.services.design_artifact.crud import create_design_artifact
 from app.services.design_delivery_sync import (
-    create_design_trace_sync_workflow_task,
     delete_project_design_trace_sync_template,
     list_project_design_trace_sync_templates,
     run_design_trace_sync_workflow,
@@ -105,7 +107,7 @@ async def test_create_design_trace_sync_workflow_task_creates_task_steps_and_sch
     project = (await db.execute(select(Project).where(Project.name == "demo"))).scalar_one()
     admin_user = (await db.execute(select(User).where(User.username == "admin"))).scalar_one()
 
-    created = await create_design_trace_sync_workflow_task(
+    created = await create_project_design_trace_sync_workflow_task_instance(
         db,
         project_id=project.id,
         workflow_id="releases",

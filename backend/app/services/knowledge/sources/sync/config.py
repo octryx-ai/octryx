@@ -7,15 +7,14 @@ import re
 from dataclasses import dataclass
 
 from .....models.project.knowledge_source_sync import (
-    CONNECTOR_KIND_GIT_REPOSITORY,
-    CONNECTOR_KINDS,
     CONNECTOR_STATE_ACTIVE,
     CONNECTOR_STATE_PAUSED,
     DEFAULT_SCHEDULE_INTERVAL_MINUTES,
+    storable_kind,
 )
 from ...ledger.errors import InvalidEvidenceRequestError
 from ..scope import normalize_products, normalize_version
-from .config_fields import BuiltInFields, built_in_scope, check_field_kinds, connection_pin, git_connection
+from .config_fields import BuiltInFields, built_in_scope
 from .kinds import KINDS
 
 MAX_ITEMS_PER_RUN = 500
@@ -47,72 +46,32 @@ def validate_config(
     *,
     connector_key: object,
     kind: object,
-    spaces: object = None,
-    page_trees: object = None,
-    project_keys: object = None,
-    jql: object = None,
     products: object = None,
     version: object = None,
     max_items_per_run: object = None,
     state: object = None,
-    knowledge_bases: object = None,
-    tables: object = None,
-    article_query: object = None,
-    record_query: object = None,
     schedule_enabled: object = None,
     schedule_interval_minutes: object = None,
-    releases: object = None,
-    fetch_mode: object = None,
-    repository_url: object = None,
-    ref: object = None,
-    include_globs: object = None,
-    exclude_globs: object = None,
-    max_files: object = None,
-    max_file_bytes: object = None,
     connection_id: object = None,
-    cluster: object = None,
-    namespaces: object = None,
-    access_mode: object = None,
-    scope: object = None,
-    mapping: object = None,
+    **own_fields: object,
 ) -> ConnectorConfig:
+    # ``own_fields`` are the kind's own (``ConnectorKind.fields``); any other name with a value is refused.
     if type(connector_key) is not str or not _CONNECTOR_KEY.fullmatch(connector_key):
         raise InvalidEvidenceRequestError()
-    if kind not in CONNECTOR_KINDS or kind not in KINDS:
+    entry = KINDS.get(kind) if storable_kind(kind) else None
+    if entry is None or entry.kind != kind:
         raise InvalidEvidenceRequestError()
-    entry = KINDS[kind]
     shared = {"products": products, "version": version, "max_items_per_run": max_items_per_run, "state": state,
               "schedule_enabled": schedule_enabled, "schedule_interval_minutes": schedule_interval_minutes}
-    fields = BuiltInFields(
-        spaces=spaces, page_trees=page_trees, project_keys=project_keys, jql=jql, knowledge_bases=knowledge_bases,
-        tables=tables, article_query=article_query, record_query=record_query, releases=releases,
-        fetch_mode=fetch_mode, repository_url=repository_url, ref=ref, include_globs=include_globs,
-        exclude_globs=exclude_globs, max_files=max_files, max_file_bytes=max_file_bytes, connection_id=connection_id,
-        cluster=cluster, namespaces=namespaces, access_mode=access_mode,
-    )
+    fields = BuiltInFields(own_fields, connection_id)
     if entry.validate is not None:
         # A kind configured through the generic objects (``custom_rest``): no other kind's field applies to it.
-        if fields.any_set():
+        if connection_id is not None or fields.names() - entry.fields.keys():
             raise InvalidEvidenceRequestError()
-        return _finish(connector_key, kind, entry.validate(scope, mapping), **shared)
-    if scope is not None or mapping is not None:
-        raise InvalidEvidenceRequestError()  # the built-in kinds keep their own fields
-    return _built_in(connector_key, kind, fields, shared)
-
-
-def _built_in(connector_key: str, kind: str, fields: BuiltInFields, shared: dict[str, object]) -> ConnectorConfig:
-    check_field_kinds(kind, fields)
-    scope, git_fields = built_in_scope(kind, fields)
-    if fields.access_mode is not None and kind != CONNECTOR_KIND_GIT_REPOSITORY:
-        raise InvalidEvidenceRequestError()
-    pin = None if kind == CONNECTOR_KIND_GIT_REPOSITORY else connection_pin(kind, fields.connection_id)
-    if pin is not None:
-        scope["connection_id"] = pin
-    return _finish(
-        connector_key, kind, scope, **shared,
-        connection_id=git_connection(fields.connection_id) if kind == CONNECTOR_KIND_GIT_REPOSITORY else None,
-        git_fields=git_fields if kind == CONNECTOR_KIND_GIT_REPOSITORY and not scope else None,
-    )
+        return _finish(connector_key, entry.kind, entry.validate(fields.get("scope"), fields.get("mapping")), **shared)
+    configured = built_in_scope(kind, fields)
+    return _finish(connector_key, entry.kind, configured.scope, **shared, connection_id=configured.connection_id,
+                   git_fields=configured.linked)
 
 
 def _finish(

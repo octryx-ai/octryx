@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..model_gateway.dispatch_admission import DispatchAdmissionDeniedError
 
 # The registered provider-dispatch owner key
-# (``services/model_gateway/dispatch_owners.py``).
+# (``services/model_dispatch/owners.py``).
 DISPATCH_OWNER = "call_agent"
 
 DEFAULT_MODEL = "claude-sonnet-4-6"

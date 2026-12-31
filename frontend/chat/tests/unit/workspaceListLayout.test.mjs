@@ -12,6 +12,7 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import * as listModel from "../../src/admin/components/projectsTab/workspaceListModel.ts";
 import * as listRow from "../../src/admin/components/projectsTab/workspaceListRow.ts";
+import * as i18n from "../../src/i18n/index.ts";
 import * as dataTable from "../../src/layout/DataTable.ts";
 import * as statusLabel from "../../src/layout/StatusLabel.ts";
 
@@ -46,7 +47,8 @@ function loadSection() {
       if (name.endsWith("/workspaceListRow")) return listRow;
       if (name.endsWith("/layout/DataTable")) return dataTable;
       if (name.endsWith("/layout/StatusLabel")) return statusLabel;
-      if (name.endsWith("/utils/TimeText")) return { TimeText };
+      if (name.endsWith("/TimeText")) return { TimeText };
+      if (name.endsWith("/i18n/index")) return i18n;
       return require(name);
     },
   });
@@ -187,7 +189,7 @@ test("rendered: no dash in the Class column; Set class opens the Workspace's cla
 });
 
 test("Set class opens Rules with the classification card first", async () => {
-  const link = await import("../../src/admin/components/projectsTab/workspaceSettingsLink.ts");
+  const link = await import("../../src/features/projectsTab/workspaceSettingsLink.ts");
   link.requestWorkspaceSettings("p-0", "rules", "classification");
   assert.equal(link.takeWorkspaceSettingsRequest("p-1"), null, "another Workspace does not take it");
   assert.deepEqual(link.takeWorkspaceSettingsRequest("p-0"), { section: "rules", focus: "classification" });

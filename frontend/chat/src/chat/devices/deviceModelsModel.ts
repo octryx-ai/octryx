@@ -1,26 +1,10 @@
-// The Model pill of a device job (model picker, backend services/devices/device_models.py): the rows
-// octryx-claude's `/model` offers for the chosen profile in this Workspace, read defensively. The rows carry the
-// catalog's display name; a bare id is never shown (`readableModelName`). An empty choice is the device's default.
+// The Model pill of a device job: an empty choice is the device's default, and a bare model id is never shown.
 
-import { readableModelName } from "./modelNames";
+import type { DeviceModels } from "../../features/devices/deviceModelRows";
+import { readableModelName } from "../../features/engines/modelNames";
+import { text, type Locale } from "../../i18n/index";
 
-export type DeviceModelOption = { id: string; label: string; source: string; description: string };
-export type DeviceModels = { profile: string; models: DeviceModelOption[]; reason: string | null };
-
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-
-export function readDeviceModels(raw: unknown): DeviceModels | null {
-  if (!raw || typeof raw !== "object") return null;
-  const item = raw as Record<string, unknown>;
-  if (!text(item.profile) || !Array.isArray(item.models)) return null;
-  const models = item.models.flatMap((row): DeviceModelOption[] => {
-    const value = row && typeof row === "object" ? (row as Record<string, unknown>) : {};
-    const id = text(value.id);
-    const name = text(value.display_name);
-    return id ? [{ id, label: name && name !== id ? name : readableModelName(id), source: text(value.source), description: text(value.description) }] : [];
-  });
-  return { profile: text(item.profile), models, reason: text(item.reason) || null };
-}
+export { readDeviceModels, type DeviceModels } from "../../features/devices/deviceModelRows";
 
 /** The choice to keep when the rows change: the current one while it is still offered, else the device default. */
 export function keptModel(current: string | undefined, rows: DeviceModels | null): string {
@@ -29,7 +13,20 @@ export function keptModel(current: string | undefined, rows: DeviceModels | null
   return rows.models.some((model) => model.id === current) ? current : "";
 }
 
-export function modelPillText(current: string | undefined, rows: DeviceModels | null): string {
-  if (!current) return "Model: device default";
-  return `Model: ${rows?.models.find((model) => model.id === current)?.label ?? readableModelName(current)}`;
+// A row of its own: a select reports no change for its current row, yet picking the running model is a choice.
+export const REPEATED_MODEL = "__repeated__";
+
+export function modelSelectValue(model: string | undefined, chosen: boolean): string {
+  return model && !chosen ? REPEATED_MODEL : model ?? "";
+}
+
+export function repeatedModelLabel(model: string, rows: DeviceModels | null, locale: Locale = "en"): string {
+  const name = rows?.models.find((row) => row.id === model)?.label ?? readableModelName(model);
+  return `${name} ${text(locale, "(current)", "(aktuell)")}`;
+}
+
+export function modelPillText(current: string | undefined, rows: DeviceModels | null, locale: Locale = "en"): string {
+  if (!current) return text(locale, "Model: device default", "Modell: Gerätestandard");
+  const name = rows?.models.find((model) => model.id === current)?.label ?? readableModelName(current);
+  return `${text(locale, "Model", "Modell")}: ${name}`;
 }

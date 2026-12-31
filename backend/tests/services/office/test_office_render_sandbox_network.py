@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 import socket
-import stat
 import tempfile
 import threading
 from pathlib import Path
@@ -86,19 +85,18 @@ async def test_the_wrapper_itself_takes_the_network_away(tmp_path):
     listener.listen(4)
     port = listener.getsockname()[1]
     outcome = Path(tempfile.mkdtemp(prefix="octryx-net-", dir="/tmp")) / "outcome"
-    probe = tmp_path / "probe"
+    probe = tmp_path / "probe.py"
     probe.write_text(
-        f"#!{sys.executable}\nimport socket\n"
+        "import socket\n"
         f"try:\n    socket.create_connection(('127.0.0.1', {port}), timeout=3).close(); result = 'connected'\n"
         f"except OSError:\n    result = 'blocked'\nopen({str(outcome)!r}, 'w').write(result)\n",
         encoding="utf-8",
     )
-    probe.chmod(probe.stat().st_mode | stat.S_IEXEC)
     try:
         for prefix, expected in ((render_sandbox.isolation_prefix(), "blocked"), ([], "connected")):
             outcome.unlink(missing_ok=True)
-            with pytest.raises(RenderError):
-                await render_sandbox.convert(b"PK", ".docx", binary=str(probe), prefix=prefix, timeout_sec=20)
+            with pytest.raises(RenderError, match="exit_code=0$"):
+                await render_sandbox.convert(b"PK", ".docx", binary=str(probe), prefix=[*prefix, sys.executable, "-I"], timeout_sec=20)
             assert outcome.read_text() == expected
     finally:
         listener.close()

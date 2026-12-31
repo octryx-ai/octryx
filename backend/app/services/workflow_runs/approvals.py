@@ -6,9 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Approval, WorkflowRun
+from .definition_pin import hold_unpinned
+from .execution_authority import hold_revoked
 from .limits import pause_run
 from .records import lock_run
-from .states import PAUSE_APPROVAL_TIMEOUT, STATUS_RUNNING, STATUS_WAITING, WAITING_TOOL_APPROVAL
+from .states import PAUSE_APPROVAL_TIMEOUT, STATUS_RUNNING, STATUS_WAITING, WAITING_APPROVAL, WAITING_TOOL_APPROVAL
 
 
 async def _waiting_tool_run(db: AsyncSession, approval: Approval) -> WorkflowRun | None:
@@ -17,6 +19,15 @@ async def _waiting_tool_run(db: AsyncSession, approval: Approval) -> WorkflowRun
     ))).scalars().all()
     return next((run for run in runs
                  if dict(dict(run.node_state or {}).get("waiting") or {}).get("approval_id") == approval.id), None)
+
+
+async def claim_waiting_run(db: AsyncSession, approval_id: str) -> None:
+    run_id = await db.scalar(select(WorkflowRun.id).where(
+        WorkflowRun.status == STATUS_WAITING, WorkflowRun.waiting_kind.in_((WAITING_APPROVAL, WAITING_TOOL_APPROVAL)),
+        WorkflowRun.node_state["waiting"]["approval_id"].as_string() == approval_id).limit(1))
+    run = await db.get(WorkflowRun, run_id) if run_id else None
+    if run is not None:
+        await lock_run(db, run)
 
 
 async def on_approval_decided(db: AsyncSession, approval: Approval) -> None:
@@ -37,6 +48,10 @@ async def on_approval_decided(db: AsyncSession, approval: Approval) -> None:
     if (run.status != STATUS_WAITING or run.waiting_kind != WAITING_TOOL_APPROVAL
             or waiting.get("approval_id") != approval.id):
         return  # decided twice, or the run moved on meanwhile: the action never runs twice
+    if await hold_unpinned(db, run, actor_id=approval.approved_by):
+        return  # the granted step belongs to another definition: neither it nor its side effect runs
+    if await hold_revoked(db, run, actor_id=approval.approved_by):
+        return  # the step would act as a requester without access
     if waiting.get("side_effect"):
         from .failure import resume_side_effect
 
@@ -61,4 +76,19 @@ async def on_approval_decided(db: AsyncSession, approval: Approval) -> None:
         await resolve_current_node(db, run, "failed", actor_id=approval.approved_by)
 
 
-__all__ = ["on_approval_decided"]
+def approval_ports():
+    from ..approval.ports import ApprovalPorts
+
+    return ApprovalPorts(claim_waiting_run, on_approval_decided)
+
+
+async def decide_pending_approval(
+    db: AsyncSession, *, approval_id: str, resolved_by: str | None, status: str, reason: str | None = None,
+) -> Approval | None:
+    from ..approval.resolution_service import apply_decision
+
+    return await apply_decision(db, ports=approval_ports(), approval_id=approval_id,
+                                resolved_by=resolved_by, status=status, reason=reason)
+
+
+__all__ = ["claim_waiting_run", "on_approval_decided", "decide_pending_approval"]

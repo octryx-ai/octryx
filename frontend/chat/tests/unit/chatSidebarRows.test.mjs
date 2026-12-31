@@ -2,18 +2,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  getThreadSignalKind,
-  THREAD_MARKERS,
-  threadMarkerKind,
-  threadSignalLabel,
-  UNMARKED_THREAD_SIGNALS,
-} from "../../src/chat/threadSignalKind.ts";
+import { threadSignalLabel } from "../../src/chat/threadSignalKind.ts";
+import { THREAD_STATUS_KINDS, threadStatusKind } from "../../src/chat/threadStatus.ts";
+import { threadStatusHint, threadStatusLabel } from "../../src/chat/threadStatusText.ts";
 import { threadTimeLabel, threadTimeSection } from "../../src/chat/threadTime.ts";
 
 // One thread per branch of getThreadSignalKind.
 const SIGNAL_INPUTS = [
   { runStatus: "in_progress" },
+  { runStatus: "awaiting_subagents" },
+  { status: "waiting_children" },
   { runStatus: "awaiting_approval" },
   { runCompletionReason: "human_input_required" },
   { runStatus: "failed" },
@@ -28,26 +26,24 @@ const SIGNAL_INPUTS = [
   {},
 ];
 
-test("the legend lists every marker the code can emit; the rest carries no marker", () => {
-  const emitted = new Set(SIGNAL_INPUTS.map((input) => getThreadSignalKind({ status: "active", ...input })));
-  const legendKinds = new Set(THREAD_MARKERS.map((marker) => marker.kind));
-
-  for (const kind of emitted) {
-    assert.ok(legendKinds.has(kind) || UNMARKED_THREAD_SIGNALS.includes(kind), `unexplained kind ${kind}`);
-  }
-  for (const kind of legendKinds) {
-    assert.ok(emitted.has(kind), `legend entry ${kind} is never emitted`);
+test("the legend explains exactly the statuses the code can emit, in both languages", () => {
+  const emitted = new Set(SIGNAL_INPUTS.map((input) => threadStatusKind({ status: "active", ...input })));
+  assert.deepEqual([...emitted].sort(), [...THREAD_STATUS_KINDS].sort());
+  for (const locale of ["en", "de"]) {
+    const labels = THREAD_STATUS_KINDS.map((kind) => threadStatusLabel(kind, locale));
+    assert.equal(new Set(labels).size, THREAD_STATUS_KINDS.length, "each status has its own name");
+    for (const kind of THREAD_STATUS_KINDS) assert.ok(threadStatusHint(kind, locale));
   }
 });
 
-test("markers have text labels; done and stopped show nothing (no green dot)", () => {
+test("a status that needs a look has a signal label; quiet ones have a plain name only", () => {
   assert.equal(threadSignalLabel("running"), "Running");
+  assert.equal(threadSignalLabel("approval"), "Needs approval");
   assert.equal(threadSignalLabel("attention"), "Needs you");
   assert.equal(threadSignalLabel("error"), "Failed");
   assert.equal(threadSignalLabel("turn-stopped"), "Last turn stopped by a safety or quality check");
-  assert.equal(threadMarkerKind("done"), null);
-  assert.equal(threadMarkerKind("stopped"), null);
-  assert.equal(threadSignalLabel("stopped"), null);
+  for (const quiet of ["done", "stopped", "idle"]) assert.equal(threadSignalLabel(quiet), null);
+  assert.equal(threadStatusLabel("done", "en"), "Done");
 });
 
 test("last activity reads as a time today, Yesterday, a weekday, then a date", () => {

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...work_item_values import TERMINAL_WORK_STATES as TERMINAL_WORK_STATES
+
 MAX_CANDIDATE_ITEMS = 500
 MAX_EXTERNAL_ACTIVITY = 50
-TERMINAL_WORK_STATES = {"done", "completed", "cancelled", "canceled", "rejected", "superseded"}
 EVENT_REVIEW_STATES = {"needs_replan", "needs_human_review", "needs_remediation"}
 
 

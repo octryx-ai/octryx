@@ -7,7 +7,7 @@
 // Confluence page address is refused with the space key it belongs to, never rewritten silently.
 import assert from "node:assert/strict";
 
-import { formatDateTime } from "../../src/admin/utils/dateTime.ts";
+import { formatDateTime } from "../../src/features/format/dateTime.ts";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -22,7 +22,7 @@ import {
   pageCountsText,
   runPageCounts,
   withheldText,
-} from "../../src/admin/components/workspaceKnowledge/connectorFreshness.ts";
+} from "../../src/features/workspaceKnowledge/connectorFreshness.ts";
 import {
   initialForm,
   schedulePresetOf,
@@ -169,7 +169,8 @@ test("rendered panel: the instance switch comes from the listing, and the form's
     [true, "on", null],
     [undefined, "unknown", null],
   ]) {
-    const listing = { connectors: [connector()], may_author: true, ...(listed === undefined ? {} : { instance_scheduler_enabled: listed }) };
+    const native = [{ key: "confluence", label: "Confluence", knowledge: true, tools: 1 }];
+    const listing = { connectors: [connector()], may_author: true, native, ...(listed === undefined ? {} : { instance_scheduler_enabled: listed }) };
     const { view } = await mountPanel(listing);
     // A source opens on demand in its side panel; the freshness is its own tab there.
     const row = view.root.find((node) => node.type === "tr" && node.props["data-row-key"] === "demo");

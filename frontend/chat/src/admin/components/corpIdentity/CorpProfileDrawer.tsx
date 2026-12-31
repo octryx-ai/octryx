@@ -1,5 +1,6 @@
 // Side drawer for one corporate identity profile: brand summary, templates per type, brand sheet, example deck, actions.
 import type { RefObject } from "react";
+import { text as t, useLocale } from "../../../i18n/index";
 import type { useAdminCorpIdentity } from "../../hooks/useAdminCorpIdentity";
 import type { AdminCorpIdentityProfile, OfficeTemplateType } from "../../types/adminPanelTypes.runtimeCorp";
 import { CorpIdentityBrandSheet } from "./CorpIdentityBrandSheet";
@@ -24,6 +25,7 @@ type CorpProfileDrawerProps = {
 export function CorpProfileDrawer({
   profile, state, addingTemplateTo, setAddingTemplateTo, mergeInputRef, onClose,
 }: CorpProfileDrawerProps) {
+  const locale = useLocale();
   const summary = state.corpIdentityDetail?.summary;
   return (
     <div
@@ -35,7 +37,7 @@ export function CorpProfileDrawer({
       <aside className="user-edit-panel">
         <div className="user-edit-panel__header">
           <div>
-            <p className="user-edit-panel__header-label">Profile</p>
+            <p className="user-edit-panel__header-label">{t(locale, "Profile", "Profil")}</p>
             <h2 className="user-edit-panel__header-name">
               {state.corpIdentityDetail?.name || profile.name}
             </h2>
@@ -44,7 +46,7 @@ export function CorpProfileDrawer({
             type="button"
             className="user-edit-panel__close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t(locale, "Close", "Schließen")}
           >
             <CloseIcon />
           </button>
@@ -81,18 +83,19 @@ type Summary = NonNullable<CorpIdentityState["corpIdentityDetail"]>["summary"];
 type PartProps = { profile: AdminCorpIdentityProfile; state: CorpIdentityState };
 
 function CorpBrandSummary({ summary }: { summary: Summary | undefined }) {
+  const locale = useLocale();
   return (
     <section className="user-edit-panel__section">
-      <p className="user-edit-panel__section-label">Brand</p>
+      <p className="user-edit-panel__section-label">{t(locale, "Brand", "Marke")}</p>
       <div className="corp-brand-facts">
         <div className="corp-panel">
-          <span className="corp-brand-facts__label">Theme</span>
+          <span className="corp-brand-facts__label">{t(locale, "Theme", "Design")}</span>
           <strong className="corp-brand-facts__value">
             {summary?.theme_name || "—"}
           </strong>
         </div>
         <div className="corp-panel">
-          <span className="corp-brand-facts__label">Font</span>
+          <span className="corp-brand-facts__label">{t(locale, "Font", "Schrift")}</span>
           <strong className="corp-brand-facts__value">
             {summary?.font_family || "—"}
           </strong>
@@ -114,17 +117,18 @@ function CorpBrandSummary({ summary }: { summary: Summary | undefined }) {
 }
 
 function CorpExampleDeck({ profile, state }: PartProps) {
+  const locale = useLocale();
   return (
     <section className="user-edit-panel__section">
       <p className="user-edit-panel__section-label">
-        Example deck (Slot 2 — teaches layout usage)
+        {t(locale, "Example deck (Slot 2 — teaches layout usage)", "Beispielpräsentation (Slot 2 – zeigt die Nutzung der Layouts)")}
       </p>
       {profile.example_deck_file ? (
         <div className="user-edit-panel__row-end corp-example-row">
           <span className="task-item__badge task-item__badge--secondary">
             {profile.example_deck_file}
             {typeof profile.example_deck_layouts_learned === "number"
-              ? ` · ${profile.example_deck_layouts_learned} layouts learned`
+              ? t(locale, ` · ${profile.example_deck_layouts_learned} layouts learned`, ` · ${profile.example_deck_layouts_learned} Layouts gelernt`)
               : ""}
           </span>
           <button
@@ -135,22 +139,22 @@ function CorpExampleDeck({ profile, state }: PartProps) {
             }
             onClick={() => void state.handleClearExampleDeck(profile.id)}
           >
-            Remove
+            {t(locale, "Remove", "Entfernen")}
           </button>
         </div>
       ) : (
         <p className="admin-panel__hint">
-          No example deck. The profile learns dramaturgy from its own
-          sample slides — upload a real deck built on this brand to
-          teach it how each layout is used.
+          {t(locale,
+            "No example deck. The profile learns dramaturgy from its own sample slides — upload a real deck built on this brand to teach it how each layout is used.",
+            "Keine Beispielpräsentation. Das Profil lernt den Aufbau aus seinen eigenen Musterfolien. Laden Sie eine echte Präsentation dieser Marke hoch, damit es lernt, wie jedes Layout verwendet wird.")}
         </p>
       )}
       <label className="admin-panel__action-btn corp-upload-label">
         {state.corpIdentityActionBusy === `example:${profile.id}`
-          ? "Learning…"
+          ? t(locale, "Learning…", "Wird gelernt…")
           : profile.example_deck_file
-            ? "Replace example deck"
-            : "Upload example deck"}
+            ? t(locale, "Replace example deck", "Beispielpräsentation ersetzen")
+            : t(locale, "Upload example deck", "Beispielpräsentation hochladen")}
         <input
           type="file"
           accept=".pptx,.potx"
@@ -169,9 +173,10 @@ function CorpExampleDeck({ profile, state }: PartProps) {
 }
 
 function CorpProfileActions({ profile, state }: PartProps) {
+  const locale = useLocale();
   return (
     <section className="user-edit-panel__section">
-      <p className="user-edit-panel__section-label">Profile</p>
+      <p className="user-edit-panel__section-label">{t(locale, "Profile", "Profil")}</p>
       <div className="user-edit-panel__row-end">
         {!profile.is_default && (
           <button
@@ -187,7 +192,7 @@ function CorpProfileActions({ profile, state }: PartProps) {
               )
             }
           >
-            Set as Default
+            {t(locale, "Set as Default", "Als Standard festlegen")}
           </button>
         )}
         <button
@@ -205,8 +210,8 @@ function CorpProfileActions({ profile, state }: PartProps) {
         >
           {state.corpIdentityActionBusy ===
           `reextract:${state.corpIdentitySelectedId}`
-            ? "Re-extracting…"
-            : "Re-extract Brand"}
+            ? t(locale, "Re-extracting…", "Wird neu ausgelesen…")
+            : t(locale, "Re-extract Brand", "Marke neu auslesen")}
         </button>
       </div>
     </section>

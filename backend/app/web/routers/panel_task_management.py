@@ -32,22 +32,22 @@ from app.services.admin.provider.admin_scheduler_service import (
 from app.services.admin.provider.admin_scheduler_service import (
     update_scheduler as admin_update_scheduler,
 )
-from app.services.admin.task._admin_task_dependencies import delete_task_dependency as admin_delete_task_dependency
-from app.services.admin.task._admin_task_dependencies import list_task_dependencies as admin_list_task_dependencies
-from app.services.admin.task._admin_task_dependencies import upsert_task_dependency as admin_upsert_task_dependency
-from app.services.admin.task._admin_task_management import cancel_task_run as admin_cancel_task_run
-from app.services.admin.task._admin_task_management import create_task as admin_create_task
-from app.services.admin.task._admin_task_management import delete_task as admin_delete_task
-from app.services.admin.task._admin_task_management import list_task_runs as admin_list_task_runs
-from app.services.admin.task._admin_task_management import trigger_task as admin_trigger_task
-from app.services.admin.task._admin_task_management import update_task as admin_update_task
-from app.services.admin.task._admin_task_steps import create_task_step as admin_create_task_step
-from app.services.admin.task._admin_task_steps import delete_task_step as admin_delete_task_step
-from app.services.admin.task._admin_task_steps import list_task_steps as admin_list_task_steps
-from app.services.admin.task._admin_task_steps import reorder_task_steps as admin_reorder_task_steps
-from app.services.admin.task._admin_task_steps import update_task_step as admin_update_task_step
+from app.services.admin.task.task_authoring import create_task as admin_create_task
+from app.services.admin.task.task_authoring import delete_task as admin_delete_task
+from app.services.admin.task.task_authoring import update_task as admin_update_task
+from app.services.admin.task.task_run_control import cancel_task_run as admin_cancel_task_run
+from app.services.admin.task.task_run_control import list_task_runs as admin_list_task_runs
+from app.services.admin.task.task_run_control import trigger_task as admin_trigger_task
+from app.services.admin.task.task_structure import create_task_step as admin_create_task_step
+from app.services.admin.task.task_structure import delete_task_dependency as admin_delete_task_dependency
+from app.services.admin.task.task_structure import delete_task_step as admin_delete_task_step
+from app.services.admin.task.task_structure import list_task_dependencies as admin_list_task_dependencies
+from app.services.admin.task.task_structure import list_task_steps as admin_list_task_steps
+from app.services.admin.task.task_structure import reorder_task_steps as admin_reorder_task_steps
+from app.services.admin.task.task_structure import update_task_step as admin_update_task_step
+from app.services.admin.task.task_structure import upsert_task_dependency as admin_upsert_task_dependency
 from app.services.run_admission.denials import workspace_required_detail
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 
@@ -60,7 +60,7 @@ async def panel_create_task(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     await require_existing_workspace(db, user.id, payload.project_id)
     return JSONResponse(await admin_create_task(db, user_id=user.id, payload=payload.model_dump()))
 
@@ -72,7 +72,7 @@ async def panel_update_task(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     changes = payload.model_dump(exclude_none=True)
     # An explicit `"schedule": null` clears the schedule (the task form sends it); other nulls stay ignored.
     if "schedule" in payload.model_fields_set and payload.schedule is None:
@@ -82,7 +82,7 @@ async def panel_update_task(
 
 @router.delete("/chat/api/panel/tasks/{task_id}")
 async def panel_delete_task(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_delete_task(db, task_id=task_id))
 
 
@@ -92,7 +92,7 @@ ACTION_PAUSED_MESSAGE = "This Action is paused. Resume it before running it."
 
 @router.post("/chat/api/panel/tasks/{task_id}/run")
 async def panel_trigger_task(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     try:
         return JSONResponse(await admin_trigger_task(task_id=task_id, db=db))
     except TaskNotRunnableError as exc:
@@ -108,19 +108,19 @@ async def panel_trigger_task(task_id: str, request: Request, db: AsyncSession = 
 
 @router.get("/chat/api/panel/tasks/{task_id}/runs")
 async def panel_list_task_runs(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_task_runs(db, task_id=task_id))
 
 
 @router.post("/chat/api/panel/tasks/{task_id}/runs/{run_id}/cancel")
 async def panel_cancel_task_run(task_id: str, run_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_cancel_task_run(db, task_id=task_id, run_id=run_id))
 
 
 @router.get("/chat/api/panel/schedulers")
 async def panel_list_schedulers(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_schedulers(db))
 
 
@@ -130,7 +130,7 @@ async def panel_create_scheduler(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_create_scheduler(db, user_id=user.id, payload=payload.model_dump()))
 
 
@@ -140,7 +140,7 @@ async def panel_preview_scheduler(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_preview_scheduler(payload.model_dump()))
 
 
@@ -151,7 +151,7 @@ async def panel_update_scheduler(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_scheduler(db, scheduler_id=scheduler_id, payload=payload.model_dump(exclude_none=True))
     )
@@ -159,19 +159,19 @@ async def panel_update_scheduler(
 
 @router.delete("/chat/api/panel/schedulers/{scheduler_id}")
 async def panel_delete_scheduler(scheduler_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_delete_scheduler(db, scheduler_id=scheduler_id))
 
 
 @router.get("/chat/api/panel/tasks/{task_id}/steps")
 async def panel_list_task_steps(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_task_steps(db, task_id=task_id))
 
 
 @router.get("/chat/api/panel/tasks/{task_id}/dependencies")
 async def panel_list_task_dependencies(task_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_task_dependencies(db, task_id=task_id))
 
 
@@ -182,7 +182,7 @@ async def panel_upsert_task_dependency(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_upsert_task_dependency(
             db,
@@ -200,7 +200,7 @@ async def panel_delete_task_dependency(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_delete_task_dependency(db, task_id=task_id, dependency_id=dependency_id))
 
 
@@ -211,7 +211,7 @@ async def panel_create_task_step(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_create_task_step(db, task_id=task_id, payload=payload.model_dump()))
 
 
@@ -223,7 +223,7 @@ async def panel_update_task_step(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_task_step(
             db,
@@ -236,7 +236,7 @@ async def panel_update_task_step(
 
 @router.delete("/chat/api/panel/tasks/{task_id}/steps/{step_id}")
 async def panel_delete_task_step(task_id: str, step_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_delete_task_step(db, task_id=task_id, step_id=step_id))
 
 
@@ -248,5 +248,5 @@ async def panel_reorder_task_steps(
     db: AsyncSession = Depends(get_db),
 ):
     """Reorder steps. body = {"order": ["step_id1", "step_id2", ...]}"""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_reorder_task_steps(db, task_id=task_id, order=payload.order))

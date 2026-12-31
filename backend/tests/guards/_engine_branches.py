@@ -10,7 +10,7 @@ from tests.guards._import_graph import ModuleIndex, call_name
 ENGINE_AND_VENDOR_NAMES = frozenset({
     "anthropic", "claude", "claude_code", "codex", "gemini", "openai", "opencode",
 })
-PROVIDER_REGISTRY = "app.agent.providers.provider_registry"
+PROVIDER_REGISTRY = "app.agent.contracts.provider_drivers"
 _PREFIX = re.compile(r"^[a-z_]+")
 
 

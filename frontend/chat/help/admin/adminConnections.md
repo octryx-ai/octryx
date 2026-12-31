@@ -12,6 +12,8 @@ Each system Octryx AI connects to is set up once here and made available to all 
 - Open **Connector settings** (page header, or a connection's ⋯ menu for its type) for the guided setup of built-in connectors, their health and tools, and private hosts for on-premises systems.
 
 ### Next steps
-- [Open Problems](/chat?area=admin&tab=adminProblems)
+- [Schedule automated work](/chat?area=workflows&tab=schedulers)
+- [Define reusable actions](/chat?area=workflows&tab=tasks)
+- [Open Problems](/chat?area=operations&tab=adminProblems)
 - [Set approval rules](/chat?area=admin&tab=policies)
 - [Manage Workspaces](/chat?area=admin&tab=projects)

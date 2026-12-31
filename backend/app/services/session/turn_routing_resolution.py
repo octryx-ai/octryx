@@ -16,10 +16,10 @@ from app.services.execution_strategy_intent import (
 from ...models import Session as AgentSession
 from ..agent_mode import resolve_agent_mode
 from ..execution_strategy_service import ExecutionStrategyDecision, resolve_execution_strategy
-from ..workflow_contracts.decisions import recorded_workflow_decisions
 from ..workflow_routing.explicit_selection import resolve_workflow_selection_for_turn
-from ..workflow_routing.workflow_selection import workflow_selection_from_resolution
 from ..workflow_runs.binding import run_turn_resolution
+from ..workflow_selection.decisions import recorded_workflow_decisions
+from ..workflow_selection.selection import workflow_selection_from_resolution
 from .turn_preparation import preserve_waiting_session_contract
 
 

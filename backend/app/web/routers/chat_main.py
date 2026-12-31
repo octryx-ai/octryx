@@ -4,7 +4,7 @@ import logging
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,16 +16,17 @@ from ...models import Session as AgentSession
 from ...services.access_control import require_project_access
 from ...services.observability.run_owner_view import run_details_for_user
 from ...services.session.artifact_visibility import load_user_turn_trace
-from ...services.session.run_state import RUN_STATUS_AWAITING_SUBAGENTS, RUN_STATUS_IN_PROGRESS
 from ...services.session.turn_calls import turn_calls
+from ...services.session_contracts.run_state import RUN_STATUS_AWAITING_SUBAGENTS, RUN_STATUS_IN_PROGRESS
 from ...services.workflow_routing.explicit_selection import list_published_workflow_definitions
 from ...services.workflow_routing.proposal_policy import workflow_proposals_enabled
-from .._helpers._chat_state_builder import _build_chat_state
-from .._helpers.api_guards import _chat_app_index_path, _chat_app_missing_response, _require_api_user
-from .._helpers.auth import _require_user
-from .._helpers.chat_turn_ack_state import _build_chat_turn_ack_state
-from .._helpers.serialization import _effective_session_run_status
-from .._helpers.workspace import _serialize_turn_trace
+from ..chat.run_status import effective_session_run_status
+from ..chat.state import build_chat_state
+from ..chat.turn_ack import build_chat_turn_ack_state
+from ..chat.turn_trace import serialize_turn_trace
+from ..cookie_principal import require_active_page_principal
+from ..login_redirect import login_redirect
+from ..route_security import chat_app_index_path, chat_app_missing_response, chat_shell, require_active_api_principal
 from .chat_artifacts import router as chat_artifacts_router
 
 router = APIRouter()
@@ -71,16 +72,13 @@ def _should_use_running_ack_state(session: AgentSession) -> bool:
     session_status = _effective_session_status(session)
     if session_status in {"running", "awaiting_subagents"}:
         return True
-    run_status = _effective_session_run_status(session)
+    run_status = effective_session_run_status(session)
     return run_status in {RUN_STATUS_IN_PROGRESS, RUN_STATUS_AWAITING_SUBAGENTS}
 
 
 async def _ensure_own_private_workspace(db: AsyncSession, user) -> None:
-    from ...services.project.private_workspace import (
-        ensure_private_workspace,
-        owned_private_workspace,
-        sync_template_policy,
-    )
+    from ...services.project.private_workspace import ensure_private_workspace, sync_template_policy
+    from ...services.workspace_access.private_workspace import owned_private_workspace
 
     own = await owned_private_workspace(db, str(user.id))
     if own is None:  # everybody gets theirs on first use
@@ -90,7 +88,7 @@ async def _ensure_own_private_workspace(db: AsyncSession, user) -> None:
         await db.commit()
 
 
-@router.api_route("/chat", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@router.api_route("/chat", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
 async def chat_page(
     request: Request,
     session_id: str | None = None,
@@ -105,14 +103,14 @@ async def chat_page(
         query = request.url.query
         return RedirectResponse(url=f"/chat{f'?{query}' if query else ''}", status_code=307)
     try:
-        await _require_user(request, db)
+        await require_active_page_principal(request, db)
     except HTTPException:
-        return RedirectResponse(url="/chat/login", status_code=303)
-    index_path = _chat_app_index_path()
+        return login_redirect(request)
+    index_path = chat_app_index_path()
     if not index_path.exists():
-        return _chat_app_missing_response()
-    return FileResponse(
-        index_path,
+        return chat_app_missing_response()
+    return HTMLResponse(
+        chat_shell(index_path),
         headers={
             "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
             "Pragma": "no-cache",
@@ -133,7 +131,7 @@ async def chat_bootstrap_api(
     db: AsyncSession = Depends(get_db),
 ):
     started_at = time.perf_counter()
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     await _ensure_own_private_workspace(db, user)
     if session_id and not new:
         selected_session = (
@@ -141,8 +139,7 @@ async def chat_bootstrap_api(
         ).scalar_one_or_none()
         if selected_session and _should_use_running_ack_state(selected_session):
             metadata = dict(selected_session.metadata_ or {})
-            state = await _build_chat_turn_ack_state(
-                request,
+            state = await build_chat_turn_ack_state(
                 db,
                 user=user,
                 session=selected_session,
@@ -157,8 +154,7 @@ async def chat_bootstrap_api(
                 started_at=started_at,
                 session_id=session_id,
             )
-    state = await _build_chat_state(
-        request,
+    state = await build_chat_state(
         db,
         user=user,
         session_id=session_id,
@@ -184,11 +180,11 @@ async def chat_workflows_api(
     db: AsyncSession = Depends(get_db),
 ):
     """Published workflows selectable via ChatSendRequest.workflow_key (the published phased workflows)."""
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     scope = project_id.strip() or None
     await require_project_access(db, user.id, scope)
     if include_hidden:
-        from ...services.admin.governance.admin_access_service import is_global_admin
+        from app.services.authorization.authority import is_global_admin
 
         if not await is_global_admin(db, user.id):
             raise HTTPException(status_code=403, detail="include_hidden is for admins only")
@@ -204,11 +200,11 @@ async def chat_workflows_api(
 
 @router.get("/chat/api/turn-traces/{trace_id}")
 async def chat_turn_trace_api(request: Request, trace_id: str, db: AsyncSession = Depends(get_db)):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     trace = await load_user_turn_trace(db, user_id=user.id, trace_id=trace_id)
     if trace is None:
         raise HTTPException(status_code=404, detail="Turn trace not found")
-    payload = await run_details_for_user(db, user.id, _serialize_turn_trace(trace))
+    payload = await run_details_for_user(db, user.id, serialize_turn_trace(trace))
     # An answer's trace lists the turn's model calls; each call's content loads from this route when opened.
     return JSONResponse({**(payload or {}), **await turn_calls(db, trace, user_id=user.id)})
 

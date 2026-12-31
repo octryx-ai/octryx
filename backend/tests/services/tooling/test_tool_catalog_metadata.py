@@ -1,4 +1,11 @@
-from app.services.tool_config import get_tool_catalog
+import pytest
+
+from app.services.admin.connector.tool_catalog_entries import (
+    connector_preset_tools,
+    get_tool_catalog,
+    resolve_connector_tools,
+)
+from app.tool_definitions.connectors import get_connectors_definitions
 
 
 def test_tool_catalog_exposes_derived_metadata() -> None:
@@ -25,3 +32,18 @@ def test_tool_catalog_exposes_derived_metadata() -> None:
     assert github_entry["enabled"] is True
     assert github_entry["domain_label"] == "github"
     assert github_entry["source_label"] == "connector:github"
+
+
+@pytest.mark.parametrize("connector", ["aws", "azure", "gcp"])
+def test_cloud_preset_tools_are_the_sorted_definitions_with_their_descriptions(connector: str) -> None:
+    expected = [{"name": name, "description": definition["function"]["description"]}
+                for name, definition in sorted(get_connectors_definitions().items()) if connector in name]
+    assert expected and connector_preset_tools(connector) == expected
+
+
+def test_a_policy_adds_registered_tools_and_removes_disabled_ones() -> None:
+    offered = [tool["name"] for tool in resolve_connector_tools("azure")]
+    changed = resolve_connector_tools(
+        "azure", {"extra_tools": ["bash", "no_such_tool"], "disabled_tools": [offered[0]]})
+    assert [tool["name"] for tool in changed] == [*offered[1:], "bash"]
+    assert all(tool["description"] for tool in changed)

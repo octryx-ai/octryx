@@ -1,6 +1,19 @@
 // Status labels for a chat session: run status, resume notice and thread lifecycle.
 import type { SelectedSession } from "../chatThreadTypes";
 
+function runningLabel(session: SelectedSession) {
+  const resumeState = String(session.resumeState || "")
+    .trim()
+    .toLowerCase();
+  if (resumeState === "approval_approved") {
+    return "Resuming after approval";
+  }
+  if (resumeState === "approval_rejected") {
+    return "Resuming after rejection";
+  }
+  return "Running";
+}
+
 export function getSessionStatusLabel(
   session: SelectedSession | null,
   isRunning: boolean,
@@ -11,30 +24,15 @@ export function getSessionStatusLabel(
   const runReason = String(session?.runCompletionReason || "")
     .trim()
     .toLowerCase();
-  const resumeState = String(session?.resumeState || "")
-    .trim()
-    .toLowerCase();
   if (!session) {
     return "Ready";
-  }
-  if (
-    resumeState === "approval_approved" &&
-    (isRunning || runStatus === "in_progress" || session.status === "running")
-  ) {
-    return "Resuming after approval";
-  }
-  if (
-    resumeState === "approval_rejected" &&
-    (isRunning || runStatus === "in_progress" || session.status === "running")
-  ) {
-    return "Resuming after rejection";
   }
   if (
     isRunning ||
     runStatus === "in_progress" ||
     session.status === "running"
   ) {
-    return "Running";
+    return runningLabel(session);
   }
   if (
     runStatus === "awaiting_approval" ||
@@ -103,11 +101,20 @@ export function getThreadLifecycleLabel(session: SelectedSession | null) {
   if (status === "error") {
     return "Error";
   }
+  if (status === "failed") {
+    return "Failed";
+  }
   if (status === "stopped" || session.stopReason === "user_cancelled") {
     return "Stopped";
   }
   if (status === "completed") {
     return "Completed";
+  }
+  if (status === "cancelled") {
+    return "Cancelled";
+  }
+  if (status === "unconfirmed") {
+    return "Ended (outcome unconfirmed)";
   }
   return "Active";
 }

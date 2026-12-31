@@ -8,10 +8,10 @@ import math
 
 import pytest
 
-from app.services.model_gateway.cost_contract import parse_reported_cost
+from app.services.gateway_contract.errors import GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION
+from app.services.model_cost.contract import parse_reported_cost
 from app.services.model_gateway.litellm import LiteLLMGatewayError, resolve_alias_admission
 from app.services.model_gateway.litellm.client import GatewayChatResult
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION
 from app.services.model_gateway.litellm.numeric_contract import finite_number
 from app.services.model_gateway.litellm.qualification_alias_checks import _usage_checks
 from app.services.model_gateway.litellm.qualification_codes import CHECK_COST_CONTRACT, REASON_COST_NOT_FINITE

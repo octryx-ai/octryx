@@ -10,13 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import Session, User
 from app.services.chat_turn_background import drain_chat_turn_background_tasks
+from app.services.knowledge.turn_captures import capture_completed_turn
+from app.services.secure_work.coding.coding_pipeline_session_sync import fail_pipeline_runs_for_session
 from app.services.session.message_dispatch import send_session_message
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
 
 async def _dispatch(db, **kwargs: Any) -> None:
     session_factory = async_sessionmaker(db.bind, class_=AsyncSession, expire_on_commit=False)
-    await send_session_message(db, session_factory=session_factory, **kwargs)
+    await send_session_message(
+        db, session_factory=session_factory, on_turn_unfinished=fail_pipeline_runs_for_session,
+        on_turn_completed=capture_completed_turn, **kwargs)
     await drain_chat_turn_background_tasks(kwargs["session_id"])
 
 

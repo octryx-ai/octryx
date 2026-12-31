@@ -1,5 +1,7 @@
+import { presentation } from "../../../providers/presentation";
 // A Workspace's flows (GET /api/v1/team-flows): each is one workflow with its schedule, shown as one row. The
 // schedule picker writes a cron line with its own zone; a cron line the picker cannot show stays as written.
+import { formatLocaleNumber, text as inLocale, type Locale } from "../../../i18n/index";
 import { type MonthTrends, readMonthTrends } from "../trendViewModel";
 import { type LastTrigger, readLastTrigger, readWhen, type When } from "./whenModel";
 
@@ -86,10 +88,8 @@ export const readSources = (payload: unknown): FlowSources => ({
 export const readMayAuthor = (payload: unknown) => record(payload).may_author !== false;
 
 // The one setting a built-in source asks for when it is connected; a source not named here needs none.
-export const SOURCE_SETTING: Record<string, { field: string; label: string; placeholder: string }> = {
-  jira: { field: "project_key", label: "Jira project key", placeholder: "OPS" },
-  jsm: { field: "project_key", label: "Service desk project key", placeholder: "HELP" },
-  servicenow: { field: "table", label: "ServiceNow table", placeholder: "incident" },
+export const SOURCE_SETTING: Record<string, { field: string; label: string; labelDe: string; placeholder: string }> = {
+  ...presentation("sourceSettings"),
 };
 
 export const settingText = (source: FlowSource) => {
@@ -117,32 +117,53 @@ export function pickedFromCron(schedule: FlowSchedule | null): Picked | null {
   return { days: match[3] === "mon-fri" ? "weekdays" : "every_day", time, timezone: schedule?.timezone ?? "" };
 }
 
-export function scheduleText(schedule: FlowSchedule | null): string {
-  if (!schedule) return "Not scheduled: runs only when started";
+export function scheduleText(schedule: FlowSchedule | null, locale: Locale = "en"): string {
+  if (!schedule) return inLocale(locale, "Not scheduled: runs only when started", "Kein Zeitplan: läuft nur, wenn er gestartet wird");
   const picked = pickedFromCron(schedule);
-  const zone = schedule.timezone ? ` (${schedule.timezone})` : " (server time)";
-  if (!picked) return `On the schedule "${schedule.cron}"${zone}`;
-  return `${picked.days === "weekdays" ? "Mon–Fri" : "Every day"} at ${picked.time}${zone}`;
+  const zone = schedule.timezone ? ` (${schedule.timezone})` : inLocale(locale, " (server time)", " (Serverzeit)");
+  if (!picked) return inLocale(locale, `On the schedule "${schedule.cron}"${zone}`, `Nach dem Zeitplan „${schedule.cron}“${zone}`);
+  return picked.days === "weekdays"
+    ? inLocale(locale, `Mon–Fri at ${picked.time}${zone}`, `Mo–Fr um ${picked.time}${zone}`)
+    : inLocale(locale, `Every day at ${picked.time}${zone}`, `Jeden Tag um ${picked.time}${zone}`);
 }
 
-export function costLine(flow: Pick<Flow, "monthCost" | "cap">): string {
+const MONEY = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
+export function costLine(flow: Pick<Flow, "monthCost" | "cap">, locale: Locale = "en"): string {
+  if (locale === "de") {
+    const [spent, cap] = [flow.monthCost, flow.cap].map((value) => formatLocaleNumber(locale, value, MONEY));
+    return flow.cap === null ? `${spent} USD in diesem Monat` : `${spent} von ${cap} USD in diesem Monat`;
+  }
   const spent = `${flow.monthCost.toFixed(2)} USD this month`;
   return flow.cap === null ? spent : `${spent} of ${flow.cap.toFixed(2)} USD`;
 }
 
-const PAUSED: Record<string, string> = {
-  author_left: "Paused: its author is no longer in this Workspace",
-  author_role_lost: "Paused: its author may no longer make flows here",
-  possible_trigger_loop: "Paused: it kept starting on the same item (it may change what starts it)",
+const PAUSED: Record<string, [string, string]> = {
+  author_left: ["Paused: its author is no longer in this Workspace", "Pausiert: Wer ihn erstellt hat, ist nicht mehr in diesem Workspace"],
+  author_role_lost: ["Paused: its author may no longer make flows here", "Pausiert: Wer ihn erstellt hat, darf hier keine Flows mehr erstellen"],
+  possible_trigger_loop: ["Paused: it kept starting on the same item (it may change what starts it)",
+    "Pausiert: Er startete immer wieder für denselben Eintrag (möglicherweise ändert er, was ihn startet)"],
 };
 
-export const pausedText = (flow: Pick<Flow, "pausedReason">) =>
-  flow.pausedReason ? PAUSED[flow.pausedReason] ?? `Paused: ${flow.pausedReason.replaceAll("_", " ")}` : "Paused";
+export function pausedText(flow: Pick<Flow, "pausedReason">, locale: Locale = "en"): string {
+  const paused = inLocale(locale, "Paused", "Pausiert");
+  if (!flow.pausedReason) return paused;
+  const known = PAUSED[flow.pausedReason];
+  return known ? inLocale(locale, ...known) : `${paused}: ${flow.pausedReason.replaceAll("_", " ")}`;
+}
 
-export function runWord(run: Pick<FlowRun, "status" | "outcome">): string {
-  if (run.status === "waiting") return "Waiting for you";
-  if (run.status === "completed") return run.outcome === "blocked" ? "Stopped" : "Done";
-  return run.status.replaceAll("_", " ") || "Unknown";
+const RUN_STATUS_DE: Record<string, string> = {
+  running: "Läuft", queued: "In der Warteschlange", pending: "Ausstehend", paused: "Pausiert", failed: "Fehlgeschlagen",
+  cancelled: "Abgebrochen",
+};
+
+export function runWord(run: Pick<FlowRun, "status" | "outcome">, locale: Locale = "en"): string {
+  if (run.status === "waiting") return inLocale(locale, "Waiting for you", "Wartet auf dich");
+  if (run.status === "completed") {
+    return run.outcome === "blocked" ? inLocale(locale, "Stopped", "Gestoppt") : inLocale(locale, "Done", "Erledigt");
+  }
+  const word = run.status.replaceAll("_", " ") || inLocale(locale, "Unknown", "Unbekannt");
+  return inLocale(locale, word, RUN_STATUS_DE[run.status] ?? word);
 }
 
 export const browserZone = () => {
@@ -152,8 +173,9 @@ export const browserZone = () => {
     return "";
   }
 };
+export const newPicked = (): Picked => ({ days: "weekdays", time: "08:00", timezone: browserZone() });
 
-// Where a flow may post (GET /api/v1/team-flows/post-targets): Teams channels bound by "@Octryx post briefs here".
+// Where a flow may post (GET /api/v1/team-flows/post-targets): chat channels bound by "@Octryx post briefs here".
 export const postTargetsPath = (workspaceId: string) =>
   `${FLOWS_PATH}/post-targets?workspace_id=${encodeURIComponent(workspaceId)}`;
 export const postTargetPath = (id: string) => `${FLOWS_PATH}/post-targets/${encodeURIComponent(id)}`;
@@ -162,7 +184,7 @@ export type PostTarget = { id: string; name: string; ceiling: string; own: boole
 export const readPostTargets = (payload: unknown): PostTarget[] =>
   (Array.isArray(record(payload).targets) ? (record(payload).targets as unknown[]) : []).map((raw) => {
     const item = record(raw);
-    return { id: text(item.id), name: text(item.name) || "Teams channel", ceiling: text(item.classification_ceiling),
+    return { id: text(item.id), name: text(item.name) || "Channel", ceiling: text(item.classification_ceiling),
       own: item.own === true, mayRemove: item.may_remove === true };
   }).filter((target) => target.id);
 
@@ -232,6 +254,6 @@ export function readBrief(payload: unknown): Brief {
     team: readTeam(body.team),
     trends: readMonthTrends(body.trends),
     approval: body.approval && text(record(body.approval).at)
-      ? { name: text(record(body.approval).name) || "a person", at: text(record(body.approval).at) } : null,
+      ? { name: text(record(body.approval).name), at: text(record(body.approval).at) } : null,
   };
 }

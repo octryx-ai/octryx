@@ -1,7 +1,7 @@
 import { usageSplit } from "./skillCatalogModel";
 import type { SkillRow } from "./skillCatalogTypes";
 import type { SourceRow, UsageSummary } from "./skillDeliveryTypes";
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 
 // Pure helpers of the Categories, Sources & updates and Usage tabs: resulting category keys, source rows
 // joined with the catalog rows, check intervals and the usage KPIs.

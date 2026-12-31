@@ -25,12 +25,38 @@ class ParserError(Exception):
         self.reason = reason
 
 
+class ParserResultUnusableError(ParserError):
+    pass
+
+
+class ParserResultLostError(ParserResultUnusableError):
+    def __init__(self) -> None:
+        super().__init__(ParserState.UNAVAILABLE, "result_gone")
+
+
 class TaskStatus(StrEnum):
     PENDING = "pending"
     SUCCESS = "success"
     FAILURE = "failure"
     # The sandbox does not know the task (it restarted, or dropped the result): submit again.
     LOST = "lost"
+
+
+class ConversionStatus(StrEnum):
+    COMPLETE = "complete"
+    # Some of the document could not be converted; the rest is usable and located.
+    PARTIAL = "partial"
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedDocument:
+
+    content: dict[str, Any]
+    conversion: ConversionStatus
+
+    def __post_init__(self) -> None:
+        if type(self.content) is not dict or type(self.conversion) is not ConversionStatus:
+            raise ParserError(ParserState.CONTRACT_VIOLATION, "document")
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,8 +83,18 @@ class DocumentParser(Protocol):
     async def poll(self, task_ref: str) -> TaskStatus:
         pass
 
-    async def result(self, task_ref: str) -> dict[str, Any]:
+    async def result(self, task_ref: str) -> ParsedDocument:
         pass
 
 
-__all__ = ["DocumentParser", "ParserError", "ParserIdentity", "ParserState", "TaskStatus"]
+__all__ = [
+    "ConversionStatus",
+    "DocumentParser",
+    "ParsedDocument",
+    "ParserError",
+    "ParserIdentity",
+    "ParserResultLostError",
+    "ParserResultUnusableError",
+    "ParserState",
+    "TaskStatus",
+]

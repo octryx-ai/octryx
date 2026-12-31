@@ -60,17 +60,16 @@ async def communicate_within_deadline(
 ) -> BoundedOutput:
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout_sec)
-    except TimeoutError:
+    except (TimeoutError, asyncio.CancelledError) as exc:
         kill_process_tree(process)
-        if on_kill is not None:
-            await on_kill()
-        await _await_exit(process, grace_sec=grace_sec)
+        try:
+            if on_kill is not None:
+                await on_kill()
+        finally:
+            await _await_exit(process, grace_sec=grace_sec)
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         return BoundedOutput(stdout=b"", stderr=b"", timed_out=True)
-    except asyncio.CancelledError:
-        kill_process_tree(process)
-        if on_kill is not None:
-            await on_kill()
-        raise
     return BoundedOutput(stdout=stdout or b"", stderr=stderr or b"", timed_out=False)
 
 

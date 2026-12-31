@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { transpileModule, ModuleKind, JsxEmit } from "typescript";
-import { payloadView } from "../../src/chat/workflowRun/workflowRunPayloadView.ts";
+import { payloadView } from "../../src/features/workflowRun/workflowRunPayloadView.ts";
 
 const loader = registerHooks({ load(url, context, nextLoad) {
   if (url.endsWith(".tsx")) return { format: "module", shortCircuit: true,

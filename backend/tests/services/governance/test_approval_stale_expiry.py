@@ -7,7 +7,7 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.models import Approval, AuditLog
-from app.services.approval.stale_expiry import EXPIRED_AUDIT_ACTION, expire_stale_approvals
+from app.services.approval_resolution.stale_expiry import EXPIRED_AUDIT_ACTION, expire_stale_approvals
 from app.time_utils import utc_now
 
 

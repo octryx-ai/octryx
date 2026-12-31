@@ -2,6 +2,8 @@
 // through the platform and shows it here (pictures, text) or offers it as a download.
 
 import { useEffect, useRef, useState } from "react";
+import { text, useLocale } from "../i18n/index";
+import { KnownText } from "./KnownText";
 import { macFileState, macFileUrl, requestMacFile } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
 import { fileSize, macFileKind, type MacFile } from "./mobileFilesArtifacts";
@@ -30,6 +32,55 @@ type Opened = {
   text?: string;
 };
 
+/** Asks the Mac for the file and waits for it; null when the row is gone before the Mac answered. */
+async function fetchMacFile(file: MacFile, alive: { readonly current: boolean }): Promise<Opened | null> {
+  const kind = macFileKind(file.name);
+  try {
+    const { file: asked } = await requestMacFile(file.jobId, file.path);
+    let current = asked;
+    for (let poll = 0; poll < MAX_POLLS && alive.current; poll += 1) {
+      if (current.state === "ready" || current.state === "failed") break;
+      await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
+      current = (await macFileState(file.jobId, asked.id)).file;
+    }
+    if (!alive.current) return null;
+    let text: string | undefined;
+    if (current.state === "ready" && (kind === "text" || kind === "page")) {
+      const response = await fetch(macFileUrl(file.jobId, asked.id), {
+        credentials: "same-origin",
+      });
+      text = (await response.text()).slice(0, kind === "page" ? MAX_PAGE : MAX_TEXT);
+    }
+    return { fileId: asked.id, state: current.state, reason: current.reason, text };
+  } catch (error) {
+    return { fileId: "", state: "failed", reason: (error as MobileError).code ?? "" };
+  }
+}
+
+function FetchedFile({ file, opened }: { file: MacFile; opened: Opened }) {
+  const kind = macFileKind(file.name);
+  return (
+    <>
+      {kind === "image" && (
+        <img
+          className="m-file-image"
+          src={macFileUrl(file.jobId, opened.fileId)}
+          alt={file.name}
+        />
+      )}
+      {kind === "text" && <pre>{opened.text}</pre>}
+      {kind === "page" && <SandboxedPage html={opened.text ?? ""} title={file.name} />}
+      <a
+        className="m-copy"
+        href={macFileUrl(file.jobId, opened.fileId, true)}
+        download={file.name}
+      >
+        <KnownText value="Download" />
+      </a>
+    </>
+  );
+}
+
 function FileRow({ file }: { file: MacFile }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const alive = useRef(true);
@@ -39,39 +90,11 @@ function FileRow({ file }: { file: MacFile }) {
     },
     [],
   );
-  const kind = macFileKind(file.name);
 
   const open = async () => {
     setOpened({ fileId: "", state: "pending", reason: "" });
-    try {
-      const { file: asked } = await requestMacFile(file.jobId, file.path);
-      let current = asked;
-      for (let poll = 0; poll < MAX_POLLS && alive.current; poll += 1) {
-        if (current.state === "ready" || current.state === "failed") break;
-        await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
-        current = (await macFileState(file.jobId, asked.id)).file;
-      }
-      if (!alive.current) return;
-      let text: string | undefined;
-      if (current.state === "ready" && (kind === "text" || kind === "page")) {
-        const response = await fetch(macFileUrl(file.jobId, asked.id), {
-          credentials: "same-origin",
-        });
-        text = (await response.text()).slice(0, kind === "page" ? MAX_PAGE : MAX_TEXT);
-      }
-      setOpened({
-        fileId: asked.id,
-        state: current.state,
-        reason: current.reason,
-        text,
-      });
-    } catch (error) {
-      setOpened({
-        fileId: "",
-        state: "failed",
-        reason: (error as MobileError).code ?? "",
-      });
-    }
+    const fetched = await fetchMacFile(file, alive);
+    if (fetched) setOpened(fetched);
   };
 
   const ready = opened?.state === "ready" && opened.fileId;
@@ -86,43 +109,27 @@ function FileRow({ file }: { file: MacFile }) {
         <span className="m-muted"> · {fileSize(file.size)}</span>
       </summary>
       {opened && !ready && opened.state !== "failed" && (
-        <p className="m-muted">Fetching from your Mac…</p>
+        <p className="m-muted"><KnownText value="Fetching from your Mac…" /></p>
       )}
       {opened?.state === "failed" && (
         <p className="m-error">
-          {REASONS[opened.reason] ?? "The file could not be fetched."}{" "}
+          <KnownText value={REASONS[opened.reason] ?? "The file could not be fetched."} />{" "}
           <button type="button" className="m-copy" onClick={() => void open()}>
-            Retry
+            <KnownText value="Retry" />
           </button>
         </p>
       )}
-      {ready && kind === "image" && (
-        <img
-          className="m-file-image"
-          src={macFileUrl(file.jobId, opened.fileId)}
-          alt={file.name}
-        />
-      )}
-      {ready && kind === "text" && <pre>{opened.text}</pre>}
-      {ready && kind === "page" && <SandboxedPage html={opened.text ?? ""} title={file.name} />}
-      {ready && (
-        <a
-          className="m-copy"
-          href={macFileUrl(file.jobId, opened.fileId, true)}
-          download={file.name}
-        >
-          Download
-        </a>
-      )}
+      {ready && <FetchedFile file={file} opened={opened} />}
     </details>
   );
 }
 
 export function MacFiles({ files }: { files: MacFile[] }) {
+  const title = text(useLocale(), "Files on your Mac", "Dateien auf deinem Mac");
   if (files.length === 0) return null;
   return (
-    <section className="m-changes" aria-label="Files on your Mac">
-      <span className="m-eyebrow">Files on your Mac · {files.length}</span>
+    <section className="m-changes" aria-label={title}>
+      <span className="m-eyebrow">{title} · {files.length}</span>
       {files.map((file) => (
         <FileRow key={file.key} file={file} />
       ))}

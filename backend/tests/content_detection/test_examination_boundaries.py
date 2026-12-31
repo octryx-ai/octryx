@@ -10,8 +10,8 @@ from app.services.content_detection import scanner
 from app.services.content_detection.builtin import CandidateLimitError
 from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_routing.tool_results import check_tool_result
-from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+from app.services.gateway_contract.errors import LiteLLMGatewayError
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 from tests.agent_gateway.test_tool_execution_evidence import _post_tool_use
 from tests.content_detection.content_obligations_support import DATA_TEXT, EMAIL, ROUTED
 from tests.content_detection.test_tool_results import MASK_RESULTS, PHONE
@@ -45,7 +45,7 @@ def _mode(mode: str) -> None:
 async def _chat(messages, *, admits=None):
     from app.db import core as db_core
     from app.services.content_routing.chat import apply_chat_content
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
     from app.services.prompt_catalog import prompt_set_scope, resolve_prompt_set
     from tests.model_gateway.conftest import verified_admission
 

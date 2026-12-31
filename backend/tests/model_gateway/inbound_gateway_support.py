@@ -12,8 +12,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models import OAuthGrant, Project, User, UserProject
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.model_gateway.inbound import upstream as inbound_upstream
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from app.services.oauth_provider.tokens import mint_access_token
 from app.services.secret import set_secret_value
 from tests.model_gateway.conftest import (

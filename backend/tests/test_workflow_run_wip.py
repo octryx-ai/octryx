@@ -172,3 +172,26 @@ async def test_a_failed_device_push_is_replaced_by_the_servers_push(db, tmp_path
     assert events == [("wip_pushed", "server")]
     assert run.context["wip"]["by"] == "server"
     assert _git(remote, "rev-parse", f"octryx-wip/{run.id}") == run.context["wip"]["sha"]
+
+
+@pytest.mark.asyncio
+async def test_wip_checks_the_remote_after_a_lost_push_response(tmp_path, monkeypatch):
+    from app.services.workflow_runs import server_wip
+
+    remote, server, base = _repos(tmp_path, monkeypatch)
+    git = server_wip.remote_git
+    pushes = []
+
+    async def lost(root, command, *args, **kwargs):
+        result = await git(root, command, *args, **kwargs)
+        if command == "push":
+            pushes.append(result[0])
+            return 1, "", "connection lost"
+        return result
+
+    monkeypatch.setattr(server_wip, "remote_git", lost)
+    first = await server_wip.build_and_push(server, "run-1", base, PATCH_V2, None)
+    assert first["state"] == "pushed"
+    assert first["sha"] == _git(remote, "rev-parse", "octryx-wip/run-1")
+    again = await server_wip.build_and_push(server, "run-1", base, PATCH_V2, None)
+    assert again["state"] == "unchanged" and pushes == [0]

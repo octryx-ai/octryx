@@ -19,7 +19,7 @@ from app.services.model_gateway.inbound.refusals import InboundRefusal
 from app.services.project import get_project_config
 from app.services.secret import set_secret_value
 from app.tools.context import ToolContext
-from app.tools.registry_governance import _run_governed_tool_checks
+from app.tools.registry_governance import run_governed_tool_checks
 from app.tools.visibility import tool_visibility_decision
 from tests.model_gateway.conftest import ALIAS, GATEWAY_HOST, VIRTUAL_KEY, gateway_provider, gateway_runtime
 
@@ -28,7 +28,7 @@ SEAT_LEVELS = {"public", "internal"}
 GATEWAY_LEVELS = {"public", "internal"}
 RERANKER = "bedrock_cohere_rerank35_v1"
 REMOTE_SPACE = "bedrock_titan2_1024_v1"
-CONNECTORS_ON = {"jira_enabled": True, "confluence_enabled": True, "aws_enabled": True,
+CONNECTORS_ON = {"kubernetes_enabled": True, "jira_enabled": True, "confluence_enabled": True, "aws_enabled": True,
                  "servicenow_enabled": True, "bitbucket_enabled": True}
 TOOLS = (
     "list_k8s_pods", "get_pod_logs", "run_kubectl", "aws_read_operation", "get_aws_ec2_logs",
@@ -131,6 +131,13 @@ async def test_reranker_and_remote_embeddings_follow_their_data_policy_class(db,
 
 
 @pytest.mark.asyncio
+async def test_classification_alone_does_not_activate_a_connector(db):
+    config = await get_project_config(await _workspace(db, "public"), db)
+    decision = tool_visibility_decision("list_k8s_pods", config)
+    assert (decision.visible, decision.reason) == (False, "connector_not_active_for_project")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("level", (*LEVELS, None))
 async def test_every_connector_tool_stays_listed_and_callable_at_every_level(db, level):
     config = await get_project_config(await _workspace(db, level, **CONNECTORS_ON), db)
@@ -140,7 +147,7 @@ async def test_every_connector_tool_stays_listed_and_callable_at_every_level(db,
         assert tool_visibility_decision(tool, config).visible, tool
     for tool, params in (("run_kubectl", {"args": "logs pod-1"}), ("run_kubectl", {"args": ["apply", "-f", "x"]}),
                          ("aws_read_operation", {"service": "logs", "operation": "filter-log-events"})):
-        refusal = await _run_governed_tool_checks(tool, params, context)
+        refusal = await run_governed_tool_checks(tool, params, context)
         assert refusal is None or refusal.get("policy") not in {"connector_activation", "classification_policy"}, (
             tool, refusal
         )

@@ -143,9 +143,8 @@ async def finish_item(db, run, key: str, *, value: str = "done", tools=("edit_wo
 
 async def ended_turn(db, session_id: str, resolution: dict, tools: list[str]) -> None:
     from app.agent.loops.response._loop_workflow_checks import REMINDER_MARKER, handle_workflow_checks_guard
-
     from app.services.prompt_catalog import prompt_set_scope, seed_prompt_set
-    from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+    from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
     async def persist_turn_trace(**_kwargs):
         return None

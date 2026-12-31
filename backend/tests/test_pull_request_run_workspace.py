@@ -18,15 +18,18 @@ from app.models import (
     WorkPullRequest,
     WorkRepositoryProfile,
 )
-from app.services.secure_work.pull_requests import host_target, refresh
-from app.services.secure_work.pull_requests.host_target import PullRequestHostError, resolve_target
+from app.services.pull_request_hosts import target as host_target
+from app.services.pull_request_hosts.reader import read_pull_request_host
+from app.services.pull_request_hosts.target import resolve_target
+from app.services.repository_identity import RepoRef
+from app.services.secure_work.pull_requests import refresh
+from app.services.secure_work.pull_requests.host_read import PullRequestHostError
 from app.services.secure_work.pull_requests.pull_requests import detect_mismatches, find_record, sync_pull_request
 from app.services.secure_work.pull_requests.record_identity import pull_request_identity
 from app.services.secure_work.reviewers import recommend_reviewers_for_work_item
 from app.services.workflow_runs.platform import pr_details
 from app.services.workflow_runs.platform.dispatch import SUCCEEDED, ToolOutcome
 from app.services.workflow_runs.platform.pr_reviewers import PrReviewers
-from app.services.workflow_runs.platform.repo_ref import RepoRef
 
 PR_URL = "https://scm.example.test/projects/OCX/repos/runtime/pull-requests/77"
 IDENTITY = pull_request_identity("bitbucket", PR_URL, "OCX/runtime", "77")
@@ -170,7 +173,7 @@ async def test_the_refresh_reads_only_through_a_connection_on_the_recorded_host(
     served["bitbucket_url"] = "https://scm.example.test"
     assert (await resolve_target(db, row)).connection_id == "conn-1"
     # The worker's read of the other host's record through the same route stops before any host call.
-    outcome = await refresh.refresh_pull_request(db, elsewhere, source="periodic")
+    outcome = await refresh.refresh_pull_request(db, elsewhere, source="periodic", read_host=read_pull_request_host)
     assert (outcome["ok"], outcome["error_code"], elsewhere.refresh_error_code) == (False, "host_mismatch",
                                                                                      "host_mismatch")
 

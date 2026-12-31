@@ -135,7 +135,7 @@ test("corporate identity page: header, table, drawer and the new-profile panel; 
   digests.push(digest(view));
   await act(async () => { findPart(view, "CorpProfileDrawer").props.setAddingTemplateTo("cp-1"); });
   digests.push(digest(view));
-  assert.equal(digests.join(","), "a3500cf3fe8c361e614393dedb1b0f276ad67095b0d358600e9c3606cc5b0fc0,99405f3b59ec2b195c1e12e3fa265cc73a05db82ba4fdb40366ffe32712867e9,290e3b49d15e120594ad19f206ed598d96f9ea1d0dbe2e2946b7dd952f85b1c1");
+  assert.equal(digests.join(","), "a3500cf3fe8c361e614393dedb1b0f276ad67095b0d358600e9c3606cc5b0fc0,3e6ff06fd1cd8d00babdc37ade9ccbbcccb576e7c074edde78c693e6aef1c179,0b51ebd758c422d598fb757a21729bfe5e9c7c90866088b079ee1f6b68490bed");
   const empty = await mount(path, "AdminCorpIdentityTab", { projects: [] },
     { stubs: corpStubs(corpIdentityState({ corpIdentityProfiles: [], corpIdentitySelectedId: null, corpIdentityError: null })) });
   assert.equal(byId(empty.root, "corp-empty").length > 0, true);

@@ -7,9 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import AuditLog, User
 from ....services.auth import get_current_user
-from ....services.observability.outcome_view import DEFAULT_DAYS, MAX_DAYS, workspace_outcomes
 from ....services.observability.team_facts_erasure import erase_person_facts
-from ....services.observability.trend_view import DEFAULT_WEEKS, MAX_WEEKS, workspace_trends
 from ....services.secure_work import (
     get_work_item_coding_observability,
     get_work_item_lifecycle,
@@ -21,6 +19,9 @@ from ....services.secure_work import (
 from ....services.secure_work.access import get_scoped_work_item, work_scope_project_ids
 from ....services.secure_work.epic_progress import epic_progress
 from ....services.secure_work.work_item_listing import LIST_DEFAULT_LIMIT, LIST_MAX_LIMIT
+from ....services.team_facts.outcomes import DEFAULT_DAYS, MAX_DAYS, workspace_outcomes
+from ....services.team_facts.trends import DEFAULT_WEEKS, MAX_WEEKS, workspace_trends
+from ....services.workflow_runs.views import run_nodes
 from ..workspaces.workspace_models import require_workspace_admin
 from ._secure_work_scope import require_secure_work_scope
 from .secure_work_coding_evidence import router as coding_evidence_router
@@ -119,7 +120,7 @@ async def get_work_item_progress_route(
 ):
     """An Epic's stories and sub-tasks, each in the lane its own events put it in."""
     await require_work_reader(db, current_user)
-    return await epic_progress(db, await get_scoped_work_item(db, current_user, work_item_id))
+    return await epic_progress(db, await get_scoped_work_item(db, current_user, work_item_id), run_nodes=run_nodes)
 
 
 @router.get("/outcomes")
@@ -153,7 +154,7 @@ async def get_workspace_trends_route(
 class ForgetPersonRequest(BaseModel):
     project_id: str
     identifier: str = Field(min_length=1, max_length=320, description=(
-        "The person as their source keeps them: for Jira Cloud the accountId, for ServiceNow the e-mail or user "
+        "The identifier used by the source, such as an account ID, email address or user "
         "name, for a requester what the source shows as the reporter."))
 
 

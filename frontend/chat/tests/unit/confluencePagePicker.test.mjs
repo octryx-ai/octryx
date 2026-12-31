@@ -308,7 +308,7 @@ test("rendered: the second connection's space is in the picker and is read throu
 });
 
 test("rendered: a Workspace chooses pages of its named connections through its own tree endpoint", async () => {
-  const { WorkspaceConfluencePages } = load("admin/components/projectsTab/WorkspaceConfluencePages.tsx");
+  const { WorkspaceConfluencePages } = load("admin/providers/confluence/WorkspaceConfluencePages.tsx");
   const list = { ...NAMED_LIST, connections: [named("ws-a", ["WS1"], { scope: "workspace" })],
     inherited: [named("client-b", ["SPACE2"], { served_here: ["SPACE2"] })] };
   const urls = [];

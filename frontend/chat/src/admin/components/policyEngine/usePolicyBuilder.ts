@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
 import { loadContentDetectors } from "./builderContentApi";
-import { EMPTY_DETECTORS, contentAction, effectBadge, readDetectorCatalog, routeTargetWarning } from "./builderContentModel";
-import type { DetectorCatalog } from "./builderContentModel";
+import { EMPTY_DETECTORS, contentAction, effectBadge, readDetectorCatalog, routeTargetWarning } from "../../../features/policyEngine/builderContentModel";
+import type { DetectorCatalog } from "../../../features/policyEngine/builderContentModel";
 import { renderPolicyModel } from "./policyEngineApi";
-import { refusalText } from "./policyEngineVersions";
-import { missingPlaceholders, startStep, visibleSteps } from "./policyBuilderModel";
-import type { BuilderModel, StepId } from "./policyBuilderModel";
-import { readSegments } from "./policyCatalogModel";
-import type { Catalog, PolicyView, Segment } from "./policyCatalogModel";
+import { refusalText } from "../../../features/policyEngine/policyEngineVersions";
+import { missingPlaceholders, startStep, visibleSteps } from "../../../features/policyEngine/policyBuilderModel";
+import type { BuilderModel, StepId } from "../../../features/policyEngine/policyBuilderModel";
+import { readSegments } from "../../../features/policyEngine/policyCatalogModel";
+import type { Catalog, EditTarget, PolicyView, Segment } from "../../../features/policyEngine/policyCatalogModel";
+import { policyText } from "../../../features/policyEngine/policyGerman";
+import { text as t, type Locale } from "../../../i18n/index";
 
 export type Preview = { valid: boolean; issues: { path: string; code: string; message: string }[]; text: string; sentence: Segment[]; scope: string; warnings: { code: string; message: string }[] };
 const EMPTY_PREVIEW: Preview = { valid: false, issues: [], text: "", sentence: [], scope: "", warnings: [] };
@@ -66,24 +68,32 @@ export function usePolicyBuilder(session: BuilderSession, catalog: Catalog, prev
   return { model, setModel, step, setStep, idLocked, setIdLocked, preview, busy, setBusy, problem, setProblem, confirmCedar, setConfirmCedar, detectors, content };
 }
 
+/** Where a save goes: a new draft, the open one, or nowhere while it is in review. */
+export function draftTargetText(target: EditTarget | null, locale: Locale): string {
+  if (!target) return policyText(locale, "Draft in review (frozen)");
+  return target.createsDraft ? policyText(locale, "Creates a new draft")
+    : t(locale, `Saves into draft v${target.version}`, `Speichert in Entwurf v${target.version}`);
+}
+
 // What the builder shows around the step: the steps, the required inputs, the warnings and why saving is blocked.
-export function builderStatus(model: BuilderModel, step: StepId, preview: Preview, catalog: Catalog, view: PolicyView) {
+export function builderStatus(model: BuilderModel, step: StepId, preview: Preview, catalog: Catalog, view: PolicyView, locale: Locale = "en") {
+  const say = (english: string) => policyText(locale, english);
   const missing = missingPlaceholders(model, catalog);
   // A missing template input is shown once, as "Required" with its hint, not again as a server issue.
   const issues = preview.issues.filter((issue) => issue.code !== "builder_template_placeholder_missing");
   const required = missing.map((item) => item.field);
   const target = view.editTarget;
-  const steps = visibleSteps(model);
+  const steps = visibleSteps(model).map((item) => ({ ...item, label: say(item.label), hint: say(item.hint) }));
   const current: StepId = steps.some((item) => item.id === step) ? step : "what";
   const index = steps.findIndex((item) => item.id === current);
-  const badge = effectBadge(model);
+  const badge = effectBadge(model, locale);
   const routeWarning = routeTargetWarning(model, steps.findIndex((item) => item.id === "outcome") + 1,
-    missing.length === 1 && missing[0].field === "outcome.reroute_to");
+    missing.length === 1 && missing[0].field === "outcome.reroute_to", locale);
   // The route target is asked for once, by the route warning, not again as a "Required" line.
   const requiredShown = routeWarning ? missing.filter((item) => item.field !== "outcome.reroute_to") : missing;
-  const blocked = !target ? "The draft is in review and frozen." : !model.actions.length ? "Pick at least one action."
-    : !model.id ? "Give the policy a name." : missing.length ? `Fill in: ${missing.map((item) => item.label).join(", ")}.`
-      : !preview.valid ? "Fix the problems below." : null;
-  const draftLabel = !target ? "Draft in review (frozen)" : target.createsDraft ? "Creates a new draft" : `Saves into draft v${target.version}`;
+  const blocked = !target ? say("The draft is in review and frozen.") : !model.actions.length ? say("Pick at least one action.")
+    : !model.id ? say("Give the policy a name.") : missing.length ? `${t(locale, "Fill in", "Ausfüllen")}: ${missing.map((item) => item.label).join(", ")}.`
+      : !preview.valid ? say("Fix the problems below.") : null;
+  const draftLabel = draftTargetText(target, locale);
   return { issues, required, target, steps, current, index, badge, routeWarning, requiredShown, blocked, draftLabel };
 }

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.services.budget import compute_usage_event_cost_attribution
-from app.services.model_gateway.cost_contract import GOVERNED_COST_SOURCE_DRIVER
+from app.services.model_cost.contract import GOVERNED_COST_SOURCE_DRIVER
 from tests.model_gateway.conftest import (
     ALIAS,
     CATALOG_TURN_COST,

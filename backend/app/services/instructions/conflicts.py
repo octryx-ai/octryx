@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentDefinition, Skill, SkillVersion
 from ...models.runtime.instruction import INSTRUCTION_SCOPE_WORKSPACE, Instruction, InstructionVersion
+from ...tool_contracts.catalog import BUILT_IN_TOOL_NAMES
 from .contract import LAYER_BUDGETS, layer_of, token_estimate
 from .policy_check import forbidden_tool_findings
 
@@ -33,15 +34,13 @@ def overlap(body: str, other: str) -> float:
 
 
 def named_tools(body: str) -> list[str]:
-    from ...tools.definitions import get_all_definitions
-
-    known = set(get_all_definitions())
-    return sorted({word for word in _WORD.findall(str(body or "")) if word in known})
+    return sorted({word for word in _WORD.findall(str(body or "")) if word in BUILT_IN_TOOL_NAMES})
 
 
 def _phase_tools(config: dict[str, Any]) -> set[str]:
+    from app.tool_contracts.visibility import normalized_tool_policy
+
     from ..workflow_checks.steps import workflow_steps
-    from ..workflow_routing.tool_policy import normalized_tool_policy
 
     contract = dict(config.get("workflow_contract") or {})
     return {
@@ -52,8 +51,9 @@ def _phase_tools(config: dict[str, Any]) -> set[str]:
 
 
 async def _workflow(db: AsyncSession, key: str, project_id: str | None) -> dict[str, Any] | None:
+    from app.services.workflow_run_contracts.published_flows import published_phased_flow
+
     from ..run_admission.phased_catalog import highest_class
-    from ..workflow_runs.engine import published_phased_flow
 
     found = await published_phased_flow(db, key, project_id)
     if found is None:

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import CodeGraphEdge, CodeGraphNode
@@ -58,7 +59,9 @@ async def _native_graph_matches(
 ) -> tuple[Any | None, list[CodeGraphNode]]:
     try:
         ctx = await load_graph_context(db=db, repository_id=repository_id, project_id=project_id)
-    except Exception:
+    except HTTPException as exc:
+        if exc.status_code != 400 or repository_id:
+            raise
         return None, []
     if ctx is None:
         return None, []
@@ -89,19 +92,23 @@ async def _native_graph_references(
         return ctx, []
     target_ids = {node.id for node in targets}
     rows = (
-        await db.execute(
-            select(CodeGraphNode)
-            .join(CodeGraphEdge, CodeGraphEdge.source_node_id == CodeGraphNode.id)
-            .where(
-                CodeGraphEdge.run_id == ctx.run.id,
-                CodeGraphEdge.target_node_id.in_(target_ids),
-                CodeGraphEdge.relation.in_(relations),
-                CodeGraphEdge.is_current.is_(True),
-                CodeGraphNode.is_current.is_(True),
+        (
+            await db.execute(
+                select(CodeGraphNode)
+                .join(CodeGraphEdge, CodeGraphEdge.source_node_id == CodeGraphNode.id)
+                .where(
+                    CodeGraphEdge.run_id == ctx.run.id,
+                    CodeGraphEdge.target_node_id.in_(target_ids),
+                    CodeGraphEdge.relation.in_(relations),
+                    CodeGraphEdge.is_current.is_(True),
+                    CodeGraphNode.is_current.is_(True),
+                )
+                .limit(max(1, min(int(limit or 50), 200)))
             )
-            .limit(max(1, min(int(limit or 50), 200)))
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return ctx, list(rows)
 
 
@@ -115,27 +122,15 @@ async def _native_graph_impact(
 ) -> dict[str, Any]:
     if not repository_id:
         return {}
-    try:
-        impact = await get_code_graph_affected(
-            db=db,
-            repository_id=repository_id,
-            project_id=project_id,
-            query=symbol,
-            depth=2,
-            max_nodes=max(1, min(int(limit or 50), 50)),
-        )
-    except Exception:
-        return {}
-    if impact.get("status") not in {"ready", "truncated"}:
-        return {}
-    return {
-        "status": impact.get("status"),
-        "graph": impact.get("graph", {}),
-        "affected_files": impact.get("affected_files", []),
-        "affected_nodes": impact.get("affected_nodes", []),
-        "edges": impact.get("edges", []),
-        "semantics": impact.get("semantics", ""),
-    }
+    impact = await get_code_graph_affected(
+        db=db,
+        repository_id=repository_id,
+        project_id=project_id,
+        query=symbol,
+        depth=2,
+        max_nodes=max(1, min(int(limit or 50), 50)),
+    )
+    return {k: v for k, v in impact.items() if k != "repository"}
 
 
 def _legacy_nodes(nodes: list[CodeGraphNode]) -> list[dict[str, Any]]:
@@ -152,6 +147,7 @@ def _legacy_nodes(nodes: list[CodeGraphNode]) -> list[dict[str, Any]]:
             "confidence": node.confidence,
             "graph_node_id": node.id,
             "graph_external_id": node.external_id,
+            **({"external_schema": True} if (node.node_metadata or {}).get("external_schema") else {}),
             "is_stale": bool(node.is_stale),
         }
         for node in nodes

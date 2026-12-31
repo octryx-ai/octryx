@@ -8,6 +8,7 @@ import random
 
 import pytest
 
+from app.services.agent_gateway.gateway_point import gateway_query
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
@@ -23,16 +24,15 @@ from app.services.model_gateway.data_policy.classification import (
 )
 from app.services.model_gateway.data_policy.gate import data_policy_decision
 from app.services.model_gateway.litellm.project_admission import build_project_model_admission
-from app.services.policy_engine.entities import principal_entities
-from app.services.policy_engine.gateway_point import gateway_query
 from app.services.policy_engine.points import (
     POINT_GATEWAY_TOOL_CHECK,
     POINT_REMOTE_MODEL,
     model_query,
     remote_query,
 )
-from app.services.policy_engine.shadow import OUTCOME_MATCH, LegacyDecision, decision_counters, shadow_decision
-from app.tools.definitions import get_all_definitions
+from app.services.policy_evaluation.entities import principal_entities
+from app.services.policy_evaluation.shadow import OUTCOME_MATCH, LegacyDecision, decision_counters, shadow_decision
+from app.tool_definitions import get_all_definitions
 
 UNRESOLVED = WorkspaceDataClassification("", CLASSIFICATION_SOURCE_UNRESOLVED, "workspace_data_classification_missing")
 

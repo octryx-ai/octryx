@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from app.services.confluence_pages.rules import normalize_page_rules, page_decision
+from app.services.confluence_connector.rules import normalize_page_rules, page_decision
 from app.tools import _confluence_access
 from app.tools.context import ToolContext
 from app.tools.registry import execute_tool

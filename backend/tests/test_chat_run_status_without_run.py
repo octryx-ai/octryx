@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.services.mcp_parity_dispatch import SESSION_RUN_TOOLS
 from app.tools.context import ToolContext
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 
@@ -17,7 +18,7 @@ def _chat_context(user_id: str, chat_id: str, workspace_id: str, *, all_workspac
     # As ``prepare_agent_run`` builds it: every Workspace of the person, the chat's own in ``project_config``.
     return ToolContext(user_id=user_id, project_ids=all_workspaces, roles=["admin"], session_id=chat_id,
                        project_config={"project_id": workspace_id}, db=db, agent_mode_key="diagnosis",
-                       capability_type="diagnosis", run_capability=dict(CHAT_STATE))
+                       capability_type="diagnosis", run_capability=dict(CHAT_STATE), run_tools=SESSION_RUN_TOOLS)
 
 
 @pytest.mark.asyncio

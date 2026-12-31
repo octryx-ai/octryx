@@ -15,9 +15,10 @@ RESOURCE = "user_linked_account"
 
 
 def identifier_of(row: UserLinkedAccount | None) -> str:
-    if row is None:
+    spec = PLATFORMS.get(row.platform) if row is not None else None
+    if spec is None:  # none stored, or stored for a platform no installed pack offers
         return ""
-    value = row.account_id if PLATFORMS[row.platform].identifier == ACCOUNT_ID else row.username
+    value = row.account_id if spec.identifier == ACCOUNT_ID else row.username
     return str(value or "").strip()
 
 
@@ -93,17 +94,19 @@ async def save_account(
     if verified is not None:
         mark_verification(db, row, status=verified["status"], detail=verified.get("detail", ""),
                           via=verified.get("via", ""), project_id=verified.get("project_id"), actor_id=actor_id,
-                          display_name=verified.get("display_name"))
+                          display_name=verified.get("display_name"), connections=verified.get("connections"))
     return row
 
 
 def mark_verification(
     db: AsyncSession, row: UserLinkedAccount, *, status: str, detail: str, via: str, project_id: str | None,
-    actor_id: str, display_name: str | None = None,
+    actor_id: str, display_name: str | None = None, connections: list[str] | None = None,
 ) -> None:
     row.verification_status = status
     row.verified_at = utc_now() if status == STATUS_VERIFIED else None
     row.verification_json = {"detail": detail, "via": via, "project_id": project_id}
+    if status == STATUS_VERIFIED and connections:
+        row.verification_json["connections"] = sorted(set(connections))
     if display_name and status == STATUS_VERIFIED:
         row.display_name = str(display_name)[:255]
     row.updated_by = actor_id
@@ -122,13 +125,40 @@ async def remove_account(db: AsyncSession, *, user_id: str, platform_key: str, a
     return True
 
 
+async def dormant_rows(db: AsyncSession, user_id: str) -> list[UserLinkedAccount]:
+    # The user's accounts on platforms no installed pack offers: unusable, but still theirs to remove.
+    return list((await db.execute(select(UserLinkedAccount).where(
+        UserLinkedAccount.user_id == user_id, UserLinkedAccount.platform.not_in(list(PLATFORMS)),
+    ).order_by(UserLinkedAccount.created_at, UserLinkedAccount.id))).scalars())
+
+
+def serialize_dormant(row: UserLinkedAccount, *, viewer_id: str) -> dict[str, str]:
+    # An opaque reference that never names the platform; only the owner also reads which account it is.
+    owned = viewer_id == row.user_id
+    return {"id": row.id, "identifier": str(row.account_id or row.username or "").strip() if owned else ""}
+
+
+async def remove_dormant_account(db: AsyncSession, *, user_id: str, account_id: str, actor_id: str) -> bool:
+    # Remove one dormant account by its row id; False for any id that is not a dormant account of this user.
+    row = next((row for row in await dormant_rows(db, user_id) if row.id == account_id), None)
+    if row is None:
+        return False
+    audit(db, actor_id=actor_id, user_id=user_id, action="removed", row=row, details={"dormant": True})
+    await db.delete(row)
+    await db.flush()
+    return True
+
+
 __all__ = [
     "account_row",
     "account_rows",
+    "dormant_rows",
     "identifier_of",
     "mark_verification",
     "platform_catalog",
     "remove_account",
+    "remove_dormant_account",
     "save_account",
     "serialize_account",
+    "serialize_dormant",
 ]

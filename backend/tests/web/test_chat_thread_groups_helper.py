@@ -1,4 +1,4 @@
-from app.web._helpers._chat_thread_groups import build_chat_thread_groups
+from app.web.chat._thread_groups import build_chat_thread_groups
 
 
 def test_build_chat_thread_groups_nests_rows_and_preserves_numbering():

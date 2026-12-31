@@ -6,10 +6,10 @@ from sqlalchemy import select
 
 import app.services.worker.service as worker_service_module
 from app.models import ChannelConfig, Project, TaskQueueEntry, TaskRun, User
+from app.scheduler.dispatch.claims import claim_worker_assignment
+from app.scheduler.dispatch.completion import finish_attempt
 from app.services.tool_config import upsert_tool_config
 from app.services.worker.policy import DEFAULT_WORKER_KNOWLEDGE_CATEGORIES
-from app.services.worker_pool.state import claim_worker_assignment, release_worker_assignment
-from app.time_utils import utc_now
 from tests.services.workers.worker_local_acceptance_support import (
     acceptance_worker_payload,
     load_worker_with_runtime,
@@ -113,13 +113,14 @@ async def test_worker_local_acceptance_happy_path_create_dispatch_report_and_vis
     worker = await load_worker_with_runtime(db, worker_payload["id"])
     runtime_state = worker.runtime_state
     assert runtime_state is not None
-    assert dispatched_calls == [(worker.id, "kubernetes")]
+    [(assigned, domain, claim)] = dispatched_calls
+    assert (assigned, domain) == (worker.id, "kubernetes")
     assert queue_entry.status == "in_progress"
     assert queue_entry.assigned_to == worker.id
     assert runtime_state.active_tasks_count == 1
     assert runtime_state.available_slots == 1
 
-    await _complete_and_release(db, worker, queue_entry, runtime_state)
+    await _complete_and_release(db, claim, queue_entry, runtime_state)
     assert queue_entry.status == "completed"
     assert runtime_state.active_tasks_count == 0
     assert runtime_state.available_slots == 2
@@ -128,19 +129,11 @@ async def test_worker_local_acceptance_happy_path_create_dispatch_report_and_vis
     await _assert_report_health_and_metrics(client, auth_headers, worker.id)
 
 
-async def _complete_and_release(db, worker, queue_entry, runtime_state):
+async def _complete_and_release(db, claim, queue_entry, runtime_state):
     task_run = await db.get(TaskRun, queue_entry.task_run_id)
     assert task_run is not None
-    task_run.status = "completed"
-    task_run.completed_at = utc_now()
-    await release_worker_assignment(
-        db,
-        worker_id=worker.id,
-        queue_entry=queue_entry,
-        task_run=task_run,
-        success=True,
-        required_domain="kubernetes",
-    )
+    task_run.status = "success"
+    await finish_attempt(db, claim, task_run, "kubernetes")
     await db.commit()
     await db.refresh(queue_entry)
     await db.refresh(runtime_state)

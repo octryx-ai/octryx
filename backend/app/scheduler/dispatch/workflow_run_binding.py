@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...services.action_run_contracts.admission import ActionAdmissionError
 from ...services.run_admission import denials
 from ...services.run_admission.denials import STATE_NEEDS_CONFIGURATION, WORKSPACE_REQUIRED
-from ..execution.action_admission import ActionAdmissionError
 
 MESSAGES = {
     "dispatch_binding_type_unsupported": "A workflow-bound Action must be an agent run.",
@@ -33,9 +33,10 @@ def _refuse(code: str) -> None:
 
 
 async def require_workflow_bound_state(db: Any, task: Any, *, has_steps: bool) -> None:
+    from app.services.workflow_run_contracts.published_flows import published_phased_flow
+
     from ...models import Project, User
     from ...services.workflow_runs.access import require_start_scope
-    from ...services.workflow_runs.engine import published_phased_flow
     from ...services.workflow_runs.records import WorkflowRunError
 
     if task.task_type != "agent_run":

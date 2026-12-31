@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from app.models import BuiltInToolConfig, WorkItem, WorkItemSyncConfig
+from app.models import BuiltInToolConfig, WorkItem, WorkItemSyncConfig, WorkItemWorkflowDefinition
 from app.services.admin.project.named_connection_service import save_named
 from app.services.project.service import get_project_config
 from tests.agent_definition_revision_fixtures import make_user
@@ -20,7 +20,7 @@ async def _jira_item(db, workspace_id: str, key: str, *, intake_connection: str 
     if intake_connection is not None:
         owner = await make_user(db, label="intake")
         row = WorkItemSyncConfig(project_id=workspace_id, source_type="jira", source_instance="jira",
-                                 connection_id=intake_connection, name="intake", created_by=owner.id)
+                                 connection_id=intake_connection, name="intake", created_by=owner.id, is_active=True)
         db.add(row)
         await db.flush()
         sync_id = row.id
@@ -62,6 +62,13 @@ async def test_reporter_questions_comment_through_the_items_connection(db, monke
     from app.services.work_item_analysis import reporter_questions
 
     workspace_id = await _jira_workspace(db, ("Jira-Cloud-octryx", OCTRYX, ["BRD"]))
+    owner = await make_user(db, label="workflow")
+    db.add(WorkItemWorkflowDefinition(
+        name="Standard", project_id=workspace_id, is_default=True, is_active=True, created_by=owner.id,
+        states_json=["intake", "done"], mappings_json={"intake": {"source_status": "To Do", "sync_back": True}},
+        sync_policy_json={"sync_mode": "execute"}))
+    # An intake that names no connection: the item's project routes to the serving one.
+    bound = await _jira_item(db, workspace_id, "BRD-7", intake_connection="")
     seen: list[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -69,7 +76,7 @@ async def test_reporter_questions_comment_through_the_items_connection(db, monke
         return httpx.Response(201, json={"id": "10001"})
 
     monkeypatch.setattr(reporter_questions, "egress_transport", lambda *_a, **_k: httpx.MockTransport(handle))
-    posted = await reporter_questions._post(db, await _jira_item(db, workspace_id, "BRD-7"), ["Which browser?"])
+    posted = await reporter_questions._post(db, bound, ["Which browser?"])
     assert posted["state"] == reporter_questions.STATE_POSTED
     [request] = seen
     assert str(request.url) == f"{OCTRYX}/rest/api/3/issue/BRD-7/comment"
@@ -84,6 +91,7 @@ async def test_a_servicenow_work_note_uses_the_connection_of_the_records_table(d
     from app.models import User
     from app.services.secure_work.item_connection import work_item_connection_config
     from app.services.secure_work.servicenow import worknote
+    from tests.work_binding_support import bind_to_intake
 
     workspace_id = await seed_workspace(db)
     db.add(BuiltInToolConfig(tool_name="servicenow", project_id=workspace_id, is_active=True, config={}))
@@ -96,8 +104,8 @@ async def test_a_servicenow_work_note_uses_the_connection_of_the_records_table(d
     change = WorkItem(project_id=workspace_id, source_type="servicenow", source_instance="sn", source_key="CHG1",
                       title="t", issue_type="change_request",
                       source_fields_json={"servicenow": {"table": "change_request"}})
-    db.add_all([incident, change])
-    await db.flush()
+    await bind_to_intake(db, incident)
+    await bind_to_intake(db, change)
     config, refused = await work_item_connection_config(db, incident, "servicenow")
     assert (config["servicenow_url"], config["servicenow_password"], refused) == ("https://sn.example.test", "pw", None)
     with pytest.raises(HTTPException) as unserved:

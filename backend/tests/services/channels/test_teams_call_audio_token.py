@@ -9,8 +9,8 @@ from starlette.websockets import WebSocketDisconnect
 
 from app.api.routes.channels.teams_calling import call_audio_ws
 from app.models import ChannelConfig, Project
-from app.services.teams_calling import audio_ws_token
-from app.services.teams_calling.audio_ws_token import issue_call_audio_token
+from app.services.teams_call_state import audio_ws_token
+from app.services.teams_call_state.audio_ws_token import issue_call_audio_token
 
 
 class _AudioSocket:

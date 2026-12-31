@@ -6,9 +6,9 @@ import copy
 from collections.abc import Mapping
 from typing import Any
 
-from ..devices.device_runs_keys import DEVICE_RUNS_KEY
+from ..device_contracts.device_runs_keys import DEVICE_RUNS_KEY
+from ..work_claims.handoff_policy import HANDOFF_POLICY_KEY
 from .engine_keys import ENGINES_KEY
-from .handoff_policy_keys import HANDOFF_POLICY_KEY
 from .review_keys import REVIEW_KEY
 from .seat_policy_keys import SEAT_POLICY_KEYS
 from .transcript_policy_keys import SESSION_TRANSCRIPTS_KEY

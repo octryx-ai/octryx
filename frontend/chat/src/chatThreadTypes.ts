@@ -22,6 +22,8 @@ export type ThreadSummary = {
     engine?: string | null;
     profile?: string | null;
     model?: string | null;
+    /** The model asked for, only when the Workspace's nearest-model setting replaced it. */
+    modelRequested?: string | null;
   } | null;
   isSelected: boolean;
   status: string;

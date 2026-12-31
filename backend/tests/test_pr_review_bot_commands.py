@@ -11,8 +11,8 @@ from app.services.pr_review_bot import bot_state, comment_poll
 from app.services.pr_review_bot import sync as bot_sync
 from app.services.pr_review_bot.commands import HELP, PAUSE, REVIEW_FULL, parse_command
 from app.services.pr_review_bot.comment_events import comment_event, listed_comment
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.starter import admit
+from app.services.pull_request_events import pull_request_event
 from app.tools.bitbucket_impl import _bitbucket_pr_comments as bb_comments
 from app.tools.connectors import github_pr_comments
 from tests.knowledge_evidence_seed_support import seed_member

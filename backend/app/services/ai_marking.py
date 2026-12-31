@@ -9,12 +9,15 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from ..ai_marker_lines import MARKER_PREFIX
+from ..ai_marker_lines import with_markers as with_markers
+from ..ai_marker_lines import without_markers as without_markers
+
 logger = logging.getLogger(__name__)
 
-CONFLUENCE_LABEL = "ai-generated"
+GENERATED_LABEL = "ai-generated"
 COMMIT_TRAILER = "AI-Generated-By-octryx"
 RUN_TRAILER = "Octryx-Run"
-MARKER_PREFIX = "Written by an agent"
 
 _TRAILER_LINE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*: \S")
 
@@ -37,8 +40,9 @@ async def _run_key(db: Any, run: Any) -> str | None:
 async def _last_model(db: Any, run: Any) -> str | None:
     from sqlalchemy import select
 
+    from app.services.workflow_run_contracts.session_runs import main_session_id
+
     from ..models.session.session import Message
-    from .workflow_runs.records import main_session_id
 
     session_id = await main_session_id(db, run)
     if not session_id:
@@ -57,8 +61,9 @@ async def _last_model(db: Any, run: Any) -> str | None:
 
 # A tool's outgoing text names the run's responsible person, else the calling user.
 async def marking_facts(context: Any) -> MarkingFacts | None:
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
     from .ai_marking_responsible import responsible_name
-    from .workflow_runs.records import active_run_for_session
 
     db = getattr(context, "db", None) if context is not None else None
     if db is None:  # a commit still names the model (trailers); the text line needs a person
@@ -143,24 +148,3 @@ def with_storage_marker(storage_html: str, facts: MarkingFacts | None) -> str:
     if facts is None or not facts.responsible or MARKER_PREFIX in (storage_html or ""):
         return storage_html
     return f"{storage_html or ''}{storage_marker(facts)}"
-
-
-# The arguments without their marker lines, and each field's line, for checks against what a person confirmed.
-def without_markers(params: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
-    clean, lines = dict(params), {}
-    for key, value in params.items():
-        at = value.rfind(f"— {MARKER_PREFIX}") if isinstance(value, str) else -1
-        if at >= 0:
-            lines[key] = value[at:]
-            clean[key] = value[:at].rstrip()
-            if not clean[key]:  # the line alone: the agent sent no text of its own here
-                del clean[key]
-    return clean, lines
-
-
-def with_markers(params: dict[str, Any], lines: dict[str, str]) -> dict[str, Any]:
-    marked = dict(params)
-    for key, line in lines.items():
-        body = str(marked.get(key) or "").rstrip()
-        marked[key] = f"{body}\n\n{line}" if body else line
-    return marked

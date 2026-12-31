@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
 from app.services.connector_auth.atlassian_modes import BITBUCKET, is_bitbucket_cloud
 
 from .....models import AuditLog, ConnectorNamedConnection
@@ -12,11 +13,12 @@ from ....named_connections.contract import scope_key
 from ....named_connections.descriptors import descriptor_of
 from ....named_connections.grants import available_rows, has_credentials
 from ....named_connections.linked_use import USE_KNOWLEDGE, deviation_refusal
+from ....repository_hosts import BITBUCKET_CLOUD, GITHUB, HOST_BITBUCKET_DATACENTER, datacenter_base
 from ...ledger.errors import InvalidEvidenceRequestError
 from .contract import REASON_CONNECTION_CHOICE_REQUIRED, ConnectorError
 from .git_bitbucket import GITHUB_CONNECTOR, repository_key
 from .git_config import FETCH_REMOTE_GIT, HOST_BASE, HOST_KIND
-from .git_hosts import BITBUCKET_CLOUD, GITHUB, HOST_BITBUCKET_DATACENTER, datacenter_base, parse_repository_url
+from .git_hosts import parse_repository_url
 
 AUTO_LINK_AUDIT_ACTION = "knowledge_source.connection_auto_linked"
 _FIELDS = ("fetch_mode", "ref", "include_globs", "exclude_globs", "max_files", "max_file_bytes")
@@ -68,6 +70,8 @@ async def git_connection_candidates(db: AsyncSession, project_id: str,
     if target is None:
         return []
     tool, path, base = target
+    if tool not in providers():
+        return []  # a stored connection whose provider is not installed is never offered or linked
     return [row for row, grant in await available_rows(db, (tool,), project_id)
             if grant.is_active and deviation_refusal(grant, USE_KNOWLEDGE, tool, (path,)) is None
             and _binds(row, tool, path) and has_credentials(tool, row.config)

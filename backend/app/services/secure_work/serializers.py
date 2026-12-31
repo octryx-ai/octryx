@@ -12,9 +12,11 @@ from ...models import (
     WorkRepositoryProfile,
     WorkReviewerOverride,
 )
+from ...models.runtime.work_persistence_compat import PREVIEW_KEY
 from .automation_eligibility import work_item_automation_eligibility
-from .jira.jira_item_details import work_item_detail_fields
-from .jira_values import iso, optional_int
+from .public_aliases import aliased
+from .work_item_details import conflict_fields, preview_fields, work_item_detail_fields
+from .work_item_values import iso, optional_int
 
 
 def serialize_sync_config(row: WorkItemSyncConfig) -> dict[str, Any]:
@@ -129,8 +131,8 @@ def serialize_state_event(row: WorkItemStateEvent) -> dict[str, Any]:
         "reason": row.reason or "",
         "source": row.source,
         "dry_run": bool(row.dry_run),
-        "jira_sync_preview": dict(row.jira_sync_preview_json or {}),
-        "conflict": dict(row.conflict_json or {}),
+        **preview_fields(row.source_sync_preview_json),
+        "conflict": conflict_fields(row.conflict_json),
         "created_at": iso(row.created_at),
     }
 
@@ -145,8 +147,8 @@ def serialize_transition_preview(preview: dict[str, Any]) -> dict[str, Any]:
         "from_state": preview.get("from_state"),
         "to_state": preview.get("to_state"),
         "reason": preview.get("reason") or "",
-        "jira_sync_preview": dict(preview.get("jira_sync_preview") or {}),
-        "conflict": dict(preview.get("conflict") or {}),
+        **preview_fields(preview.get(PREVIEW_KEY)),
+        "conflict": conflict_fields(preview.get("conflict")),
     }
 
 
@@ -161,7 +163,8 @@ def serialize_repository_profile(row: WorkRepositoryProfile) -> dict[str, Any]:
         "repository_url": row.repository_url,
         "default_branch": row.default_branch,
         "protected_branches": list(row.protected_branches_json or []),
-        "jira_project_keys": list(row.jira_project_keys_json or []),
+        "source_project_keys": list(row.source_project_keys_json or []),
+        **aliased("PROJECT_KEYS_ALIAS", list(row.source_project_keys_json or [])),
         "service_description": row.service_description or "",
         "owners": list(row.owners_json or []),
         "default_reviewers": list(row.default_reviewers_json or []),
@@ -222,7 +225,8 @@ def serialize_pull_request(row: WorkPullRequest) -> dict[str, Any]:
         "approvals": list(row.approvals_json or []),
         "build_status": row.build_status,
         "mergeability": row.mergeability,
-        "linked_jira_keys": list(row.linked_jira_keys_json or []),
+        "linked_item_keys": list(row.linked_item_keys_json or []),
+        **aliased("LINKED_ITEMS_ALIAS", list(row.linked_item_keys_json or [])),
         "session_id": row.session_id,
         "run_id": row.run_id,
         "mismatches": list(row.mismatch_json or []),

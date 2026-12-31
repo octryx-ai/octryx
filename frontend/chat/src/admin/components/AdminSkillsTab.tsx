@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { SegmentedTabs } from "../../layout/SegmentedTabs";
 
-import { useAdminNavigation } from "../adminNavigation";
-import { AdminHeaderActions } from "./AdminHeaderSlot";
+import { useAdminNavigation } from "../../features/navigation/adminNavigation";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
+import { useLocale } from "../../i18n/index";
 import { ApprovalRuleBadge } from "./approvalRule/ApprovalRuleBadge";
 import { useApprovalRule } from "./approvalRule/approvalRule";
-import { SettingsDrawer } from "./projectsTab/SettingsDrawer";
 import { SkillCatalogList } from "./skillCatalog/SkillCatalogList";
 import { SkillCategoriesTab } from "./skillCatalog/SkillCategoriesTab";
 import { SkillDetailPage } from "./skillCatalog/SkillDetailPage";
@@ -13,24 +13,20 @@ import { type DetailTab } from "./skillCatalog/useSkillDetail";
 import { SkillEditorPage } from "./skillCatalog/SkillEditorPage";
 import { SkillImportDrawer } from "./skillCatalog/SkillImportDrawer";
 import { SkillReviewDrawer } from "./skillCatalog/SkillReviewDrawer";
+import { SkillsHelpDrawer } from "./skillCatalog/SkillsHelpDrawer";
 import { SkillSourcesTab } from "./skillCatalog/SkillSourcesTab";
 import { SkillUpdateReview } from "./skillCatalog/SkillUpdateReview";
 import { SkillUsageTab } from "./skillCatalog/SkillUsageTab";
-import { loadCategories, loadSkills } from "./skillCatalog/skillCatalogApi";
-import { refusalText } from "./skillCatalog/skillCatalogModel";
+import { skillCatalogWords } from "./skillCatalog/skillCatalogText";
 import type { CategoryCatalog, SkillList } from "./skillCatalog/skillCatalogTypes";
-import "./adminChannels.css";
-import "./policyEngine/policiesPage.css";
+import { useSkillCatalog } from "./skillCatalog/useSkillCatalog";
+import "../../features/settingsKit/adminChannels.css";
+import "../../features/policyEngine/policiesPage.css";
 import "./policyEngine/policyDrawers.css";
 import "./skillCatalog/skillsPage.css";
 
 type PageTab = "catalog" | "categories" | "sources" | "usage";
-const TABS: { id: PageTab; label: string }[] = [
-  { id: "catalog", label: "Catalog" },
-  { id: "categories", label: "Categories" },
-  { id: "sources", label: "Sources & updates" },
-  { id: "usage", label: "Usage" },
-];
+const TABS: PageTab[] = ["catalog", "categories", "sources", "usage"];
 type View =
   | { kind: "tabs" }
   | { kind: "detail"; skillId: string; sub?: DetailTab }
@@ -42,33 +38,29 @@ type Drawer = { kind: "help" } | { kind: "import" } | { kind: "review"; skillId:
 // status in the header, the tabs Catalog / Categories / Sources & updates / Usage, and the full-page detail, editor
 // and update review. Every write goes through the governed lifecycle (draft → four-eyes review → published).
 export function AdminSkillsTab(_props: { ctx?: Record<string, unknown> }) {
-  const { openAdminTab } = useAdminNavigation();
+  const { openAdminTab, visit } = useAdminNavigation();
+  const words = skillCatalogWords(useLocale());
+  const shownVisit = useRef(visit);
   const [tab, setTab] = useState<PageTab>("catalog");
   const [view, setView] = useState<View>({ kind: "tabs" });
   const [drawer, setDrawer] = useState<Drawer>(null);
   // Bumped by a review decision (publish, approve, reject) so an open detail page reloads its own state.
   const [detailRevision, setDetailRevision] = useState(0);
-  const [list, setList] = useState<SkillList | null>(null);
-  const [categories, setCategories] = useState<CategoryCatalog | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
   const approvalRule = useApprovalRule();
+  const { list, categories, problem, load } = useSkillCatalog();
 
-  const load = useCallback(async () => {
-    try {
-      const [skills, tree] = await Promise.all([loadSkills(), loadCategories()]);
-      setList(skills as SkillList);
-      setCategories(tree as CategoryCatalog);
-      setProblem(null);
-    } catch (error) {
-      setProblem(refusalText(error));
-    }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
+  // Opening Skills again shows the catalog; an open editor stays, it may hold text that is not saved.
+  useEffect(() => {
+    if (shownVisit.current === visit) return;
+    shownVisit.current = visit;
+    setTab("catalog");
+    setView((current) => (current.kind === "editor" ? current : { kind: "tabs" }));
+    setDrawer((current) => (current?.kind === "review" ? null : current));
+  }, [visit]);
 
   if (problem && !list) return <p className="workspace-classification__message" role="alert" data-testid="skills-error">{problem}</p>;
-  if (!list || !categories) return <p className="admin-panel__hint" role="status">Loading the skill catalog…</p>;
+  if (!list || !categories) return <p className="admin-panel__hint" role="status">{words.loading}</p>;
 
   const openSkill = (skillId: string, sub?: DetailTab) => { setDrawer(null); setView({ kind: "detail", skillId, sub }); };
   const showTab = (next: PageTab) => { setView({ kind: "tabs" }); setTab(next); };
@@ -106,25 +98,51 @@ function SkillsHeader({ counts, approvalRule, onStatus, onHelp }: {
   onStatus: () => void;
   onHelp: () => void;
 }) {
+  const locale = useLocale();
+  const words = skillCatalogWords(locale);
   return (
     <AdminHeaderActions>
-      <button type="button" className="policies__status-card" title="Catalog status" data-testid="skills-status-card"
+      <button type="button" className="policies__status-card" title={words.statusTitle} data-testid="skills-status-card"
         onClick={onStatus}>
         <span className="policies__status-dot policies__status-dot--enforce" />
-        <span>{counts.published} published</span>
-        <span className="policies__status-sep" />
-        <span>{counts.drafts} draft{counts.drafts === 1 ? "" : "s"} · {counts.in_review} in review</span>
-        {counts.updates ? (
-          <>
-            <span className="policies__status-sep" />
-            <span className="skills__wa">{counts.updates} update{counts.updates === 1 ? "" : "s"} available</span>
-          </>
-        ) : null}
+        {locale === "de" ? <GermanCounts counts={counts} /> : <EnglishCounts counts={counts} />}
       </button>
       <ApprovalRuleBadge rule={approvalRule} />
-      <button type="button" className="admin-panel__action-btn" title="Help for this page" data-testid="skills-help"
-        onClick={onHelp}>? Help</button>
+      <button type="button" className="admin-panel__action-btn" title={words.helpTitle} data-testid="skills-help"
+        onClick={onHelp}>{words.help}</button>
     </AdminHeaderActions>
+  );
+}
+
+function EnglishCounts({ counts }: { counts: SkillList["counts"] }) {
+  return (
+    <>
+      <span>{counts.published} published</span>
+      <span className="policies__status-sep" />
+      <span>{counts.drafts} draft{counts.drafts === 1 ? "" : "s"} · {counts.in_review} in review</span>
+      {counts.updates ? (
+        <>
+          <span className="policies__status-sep" />
+          <span className="skills__wa">{counts.updates} update{counts.updates === 1 ? "" : "s"} available</span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function GermanCounts({ counts }: { counts: SkillList["counts"] }) {
+  return (
+    <>
+      <span>{counts.published} veröffentlicht</span>
+      <span className="policies__status-sep" />
+      <span>{counts.drafts} {counts.drafts === 1 ? "Entwurf" : "Entwürfe"} · {counts.in_review} in Prüfung</span>
+      {counts.updates ? (
+        <>
+          <span className="policies__status-sep" />
+          <span className="skills__wa">{counts.updates} {counts.updates === 1 ? "Update" : "Updates"} verfügbar</span>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -176,11 +194,12 @@ function SkillTabsView({ tab, showTab, list, categories, categoryFilter, setCate
   setDrawer: SetDrawer;
   load: () => Promise<void>;
 }) {
+  const words = skillCatalogWords(useLocale());
   return (
     <>
-      <SegmentedTabs label="Skills views" idPrefix="skills" value={tab} testId="skills-tabs"
+      <SegmentedTabs label={words.viewsLabel} idPrefix="skills" value={tab} testId="skills-tabs"
         onChange={(key) => showTab(key as PageTab)}
-        tabs={TABS.map((item) => ({ key: item.id, label: item.label, testId: `skills-tab-${item.id}` }))} />
+        tabs={TABS.map((id) => ({ key: id, label: words.tabs[id], testId: `skills-tab-${id}` }))} />
       {tab === "catalog" ? (
         <SkillCatalogList list={list} categories={categories} categoryFilter={categoryFilter}
           onCategoryFilter={setCategoryFilter}
@@ -222,55 +241,4 @@ function SkillsDrawerSlot({ drawer, categories, setDrawer, showTab, openSkill, l
     <SkillReviewDrawer skillId={drawer.skillId} onClose={() => setDrawer(null)}
       onChanged={() => { void load(); setDetailRevision((value) => value + 1); }} />
   ) : null;
-}
-
-function SkillsHelpDrawer({ onClose, onSources, onWorkspaces }: { onClose: () => void; onSources: () => void; onWorkspaces: () => void }) {
-  return (
-    <SettingsDrawer eyebrow="Help" title="Skills" size="detail" onClose={onClose}>
-      <div className="skills__help" data-testid="skills-help-drawer">
-        <section className="work-detail__section">
-          <h3>What a skill is</h3>
-          <p>A folder in the open <b>Agent Skills</b> format: a <span className="admin-policy-inline-code">SKILL.md</span> with a
-            name and a description, plus optional reference files. The agent sees only the name and description until a task
-            matches; then it loads the instructions, and reference files only when it needs them.</p>
-        </section>
-        <section className="work-detail__section">
-          <h3>Where skills appear</h3>
-          <ul>
-            <li><b>Platform chat</b>: agents find assigned skills with <span className="admin-policy-inline-code">skill_search</span> and
-              load them with <span className="admin-policy-inline-code">skill_get</span>.</li>
-            <li><b>octryx-claude</b>: the launcher delivers the Workspace&apos;s assigned skills as the <span className="admin-policy-inline-code">octryx</span> plugin
-              at every session start; they are invoked as <span className="admin-policy-inline-code">/octryx:&lt;skill&gt;</span> or by the model.</li>
-          </ul>
-        </section>
-        <section className="work-detail__section">
-          <h3>Plugins that are not skills</h3>
-          <p>A Claude Code plugin can bring skills, commands, agents, hooks and MCP servers. The catalog imports the <b>skills</b>;
-            an <b>MCP server</b> becomes a reviewed MCP server entry that only runs where the Workspace MCP policy allows it.
-            Commands, agents and hooks are listed and never imported.</p>
-        </section>
-        <section className="work-detail__section">
-          <h3>Publishing</h3>
-          <p>Edits and upstream updates always create a draft. A draft is published only after a second platform admin approves
-            it (four-eyes). Published versions are immutable; rollback creates a new draft from an earlier version.</p>
-        </section>
-        <section className="work-detail__section">
-          <h3>Skills never widen permissions</h3>
-          <p><span className="admin-policy-inline-code">allowed-tools</span>, <span className="admin-policy-inline-code">hooks</span> and
-            shell blocks in a SKILL.md are not delivered. Scripts are withheld unless a platform admin allows them for that version.
-            Every tool call still goes through the Workspace tool policy and the platform policies.</p>
-        </section>
-        <section className="work-detail__section">
-          <h3>Updates from upstream</h3>
-          <p>&quot;Check for updates&quot; reads the source. &quot;Review update&quot; shows the upstream changes and your local
-            customizations side by side; non-overlapping changes are merged, overlapping ones are conflicts you resolve before
-            submitting.</p>
-        </section>
-        <div className="policies__row">
-          <button type="button" className="admin-panel__action-btn" onClick={onSources}>Sources &amp; updates</button>
-          <button type="button" className="admin-panel__action-btn" onClick={onWorkspaces}>Assign skills to a Workspace</button>
-        </div>
-      </div>
-    </SettingsDrawer>
-  );
 }

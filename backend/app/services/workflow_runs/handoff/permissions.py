@@ -66,7 +66,7 @@ def _repository_matches(repository: CodeRepository, path: str) -> bool:
 async def _repository(db: AsyncSession, scope: dict) -> None:
     if scope["repository"] is None:
         return
-    from ..platform.repo_ref import parse_repository
+    from ...repository_identity import parse_repository
 
     ref = parse_repository(scope["repository"])
     if ref is None:

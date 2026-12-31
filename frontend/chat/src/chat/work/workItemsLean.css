@@ -139,7 +139,43 @@
   color: var(--muted-strong);
 }
 
-/* "Who are you in Jira?" sits in the centred empty block: its field and buttons are centred with it. */
+.work-table__issue > .work-source-link { align-self: center; }
+
+/* Phone: each row reads as a card, the item first; the header row stays for assistive technology. */
+@media (max-width: 760px) {
+  .work-table-view .ds-table { position: relative; display: block; min-width: 0; }
+  .work-table-view .ds-table tbody { display: block; }
+  .work-table-view .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .work-table-view .ds-table .ds-table__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-1) var(--ds-space-3);
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-bottom: 1px solid var(--cs-border);
+  }
+
+  .work-table-view .ds-table .ds-table__row:last-child { border-bottom: 0; }
+
+  /* The column's inline minimum width would push the cell out of the card. */
+  .work-table-view .ds-table .ds-table__row .ds-table__td {
+    width: auto;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .work-table-view .ds-table .ds-table__row .ds-table__td.is-grow { flex: 1 1 100%; }
+  .work-table-view .ds-table .ds-table__row .ds-table__td:empty { display: none; }
+  .work-table__issue { align-items: center; }
+  .work-table__issue > span { flex: 1 1 auto; overflow-wrap: anywhere; white-space: normal; }
+}
+
+/* "Who are you in source?" sits in the centred empty block: its field and buttons are centred with it. */
 .work-empty .work-run-start { justify-items: center; width: min(100%, 22rem); text-align: left; }
 .work-empty .work-run-start .admin-panel__field { width: 100%; }
 .work-empty .work-run-start__actions { justify-content: center; }

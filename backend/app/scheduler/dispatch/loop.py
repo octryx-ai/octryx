@@ -8,13 +8,12 @@ from typing import Any
 
 from app.services.worker_pool.dispatch import select_dispatch_worker
 from app.services.worker_pool.helpers import infer_required_domain
-from app.services.worker_pool.state import claim_worker_assignment
 
 from ...models.project.task import WORKFLOW_RUN_BINDING
 from ...services.redis_queue import service as redis_queue_service
-from ...services.runtime_ownership.process_identity import current_process_id
 from ...time_utils import utc_now
 from .agent_definition_binding import is_agent_definition_bound
+from .claims import QueueClaim, claim_run, claim_worker_assignment
 
 logger = logging.getLogger(__name__)
 
@@ -60,18 +59,22 @@ async def _can_execute_locally_without_worker(db: Any, task: Any) -> bool:
     return True
 
 
-def _claim_local_scheduler_assignment(queue_entry: Any, task_run: Any) -> None:
-    now = utc_now()
-    queue_entry.assigned_to = None
-    queue_entry.assigned_at = now
-    queue_entry.started_at = now
-    queue_entry.last_heartbeat = now
-    queue_entry.status = "in_progress"
-    queue_entry.attempt_count = int(queue_entry.attempt_count or 0) + 1
-    queue_entry.last_error = None
-    task_run.status = "running"
-    task_run.started_at = task_run.started_at or now
-    task_run.owner_process_id = current_process_id()
+async def _try_assignment(db, task, queue_entry, task_run) -> tuple[QueueClaim | None, bool]:
+    worker, reason = await select_dispatch_worker(db, task=task, queue_entry=queue_entry)
+    if worker is not None:
+        claim = await claim_worker_assignment(db, worker=worker, queue_entry=queue_entry, task_run=task_run)
+        if claim is None and queue_entry.queue_backend == "redis":
+            await db.refresh(queue_entry)
+            return None, queue_entry.status == "pending"
+        return claim, False
+    if reason == "no_available_workers" and await _can_execute_locally_without_worker(db, task):
+        claim = await claim_run(db, task_run.id, entry=queue_entry)
+        if claim is not None:
+            await db.refresh(queue_entry)
+            await db.refresh(task_run)
+        return claim, False
+    queue_entry.last_error = reason
+    return None, True
 
 
 class SchedulerDispatchLoopMixin:
@@ -90,7 +93,7 @@ class SchedulerDispatchLoopMixin:
         session_factory = self._get_session_factory()
         async with session_factory() as db:
             active_task_ids = set(self._active_task_ids)
-            selected: list[tuple[Any, Any, Any, Any | None, str]] = []
+            selected: list[tuple[Any, QueueClaim, str]] = []
             deferred_redis_entries: list[dict[str, Any]] = []
             now = utc_now()
 
@@ -140,23 +143,14 @@ class SchedulerDispatchLoopMixin:
                     remove_entry = redis_queue_service.remove_task_queue_entry
                     await remove_entry(entry_id, redis_url=entry_redis_url)
                     continue
-                worker, reason = await select_dispatch_worker(db, task=task, queue_entry=queue_entry)
-                if worker is None:
-                    if reason == "no_available_workers" and await _can_execute_locally_without_worker(db, task):
-                        _claim_local_scheduler_assignment(queue_entry, task_run)
-                        remove_entry = redis_queue_service.remove_task_queue_entry
-                        await remove_entry(entry_id, redis_url=entry_redis_url)
-                        selected.append((queue_entry, task_run, task, None, infer_required_domain(task, queue_entry)))
-                        active_task_ids.add(task_run.task_id)
-                        continue
-                    queue_entry.last_error = reason
+                claim, deferred = await _try_assignment(db, task, queue_entry, task_run)
+                if deferred:
                     deferred_redis_entries.append(redis_payload)
                     continue
-                await claim_worker_assignment(db, worker=worker, queue_entry=queue_entry, task_run=task_run)
-                remove_entry = redis_queue_service.remove_task_queue_entry
-                await remove_entry(entry_id, redis_url=entry_redis_url)
-                selected.append((queue_entry, task_run, task, worker, infer_required_domain(task, queue_entry)))
-                active_task_ids.add(task_run.task_id)
+                await redis_queue_service.remove_task_queue_entry(entry_id, redis_url=entry_redis_url)
+                if claim is not None:
+                    selected.append((task_run, claim, infer_required_domain(task, queue_entry)))
+                    active_task_ids.add(task_run.task_id)
 
             result = await db.execute(
                 select(TaskQueueEntry, TaskRun, Task)
@@ -189,18 +183,10 @@ class SchedulerDispatchLoopMixin:
                     task_run.error = "queue entry expired before assignment"
                     task_run.completed_at = now
                     continue
-                worker, reason = await select_dispatch_worker(db, task=task, queue_entry=queue_entry)
-                if worker is None:
-                    if reason == "no_available_workers" and await _can_execute_locally_without_worker(db, task):
-                        _claim_local_scheduler_assignment(queue_entry, task_run)
-                        selected.append((queue_entry, task_run, task, None, infer_required_domain(task, queue_entry)))
-                        active_task_ids.add(task_run.task_id)
-                        continue
-                    queue_entry.last_error = reason
-                    continue
-                await claim_worker_assignment(db, worker=worker, queue_entry=queue_entry, task_run=task_run)
-                selected.append((queue_entry, task_run, task, worker, infer_required_domain(task, queue_entry)))
-                active_task_ids.add(task_run.task_id)
+                claim, _ = await _try_assignment(db, task, queue_entry, task_run)
+                if claim is not None:
+                    selected.append((task_run, claim, infer_required_domain(task, queue_entry)))
+                    active_task_ids.add(task_run.task_id)
 
             deferred_by_url: dict[str, list[dict[str, Any]]] = {}
             for entry in deferred_redis_entries:
@@ -217,14 +203,14 @@ class SchedulerDispatchLoopMixin:
             await self._refresh_queue_wait_estimates(db)
             await db.commit()
 
-        for _queue_entry, task_run, _task, worker, required_domain in selected:
+        for task_run, claim, required_domain in selected:
             self._spawn_execution(
                 self._execute_task(
                     task_run.task_id,
                     trigger_type=task_run.trigger_type or "manual",
                     trigger_id=task_run.trigger_id,
                     task_run_id=task_run.id,
-                    assigned_worker_id=worker.id if worker else None,
+                    assigned_worker_id=claim.worker_id, claim=claim,
                     queue_domain=required_domain,
                 )
             )
@@ -273,6 +259,7 @@ class SchedulerDispatchLoopMixin:
                 await self._cancel_runs_cancelled_elsewhere()
             except Exception:
                 logger.exception("[scheduler] Cancelled-run check failed")
+            await self._sync_redis_if_due(asyncio.get_running_loop().time())
             try:
                 await self._dispatch_queued_runs_once()
             except Exception:

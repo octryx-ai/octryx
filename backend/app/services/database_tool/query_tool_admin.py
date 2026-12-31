@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
 from app.services.database_tool.admin_rules import (
     MAX_DATABASE_TOOL_ROWS,
     MAX_DATABASE_TOOL_TIMEOUT_SECONDS,
@@ -29,7 +30,6 @@ from app.services.database_tool.common import (
 
 from ...models import DatabaseQueryTool
 from ...models.runtime.database_connector import DatabaseQueryToolRun
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 
 
 async def list_database_query_tools(db: AsyncSession) -> list[dict[str, Any]]:

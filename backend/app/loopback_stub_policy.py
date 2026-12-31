@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ipaddress
 
+from app.compatibility.security import LOCAL_TEST_PRODUCTS
+
 from .four_eyes_dev_policy import dev_self_approval_environment_permitted
 from .settings_validation_policy import SettingsFieldError
 
@@ -13,7 +15,7 @@ from .settings_validation_policy import SettingsFieldError
 # ``custom_rest`` is included as well: a REST API under development on the Mac's loopback is reachable from Custom
 # REST only through this same switch; on shared deployments and prod the switch cannot be set
 # (startup refusal), so loopback, link-local and metadata addresses stay refused there.
-LOOPBACK_STUB_CONNECTIONS = frozenset({"bitbucket", "confluence", "custom_rest", "github", "jira"})
+LOOPBACK_STUB_CONNECTIONS = frozenset({"bitbucket", "custom_rest", "github", *LOCAL_TEST_PRODUCTS})
 
 
 class LoopbackAllowlistError(ValueError):
@@ -84,22 +86,9 @@ def effective_loopback_allowlist(settings: object) -> frozenset[str]:
         return frozenset()
 
 
-def _settings() -> object:
-    from .config import get_settings
-
-    return get_settings()
-
-
-def loopback_stub_exemption(connection: str) -> frozenset[str]:
-    if connection not in LOOPBACK_STUB_CONNECTIONS:
-        return frozenset()
-    return effective_loopback_allowlist(_settings())
-
-
 __all__ = [
     "LOOPBACK_STUB_CONNECTIONS",
     "LoopbackAllowlistError",
-    "loopback_stub_exemption",
     "effective_loopback_allowlist",
     "loopback_allowlist_environment_permitted",
     "parse_loopback_allowlist",

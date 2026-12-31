@@ -67,7 +67,7 @@ def stub_queue_scheduler(monkeypatch, db):
 
     scheduler = TaskScheduler()
     scheduler._max_parallel_queue_tasks = 1
-    dispatched_calls: list[tuple[str | None, str | None]] = []
+    dispatched_calls = []
 
     async def fake_execute_task(
         task_id: str,
@@ -76,8 +76,9 @@ def stub_queue_scheduler(monkeypatch, db):
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
-        dispatched_calls.append((assigned_worker_id, queue_domain))
+        dispatched_calls.append((assigned_worker_id, queue_domain, claim))
 
     monkeypatch.setattr(database_module, "async_session_factory", fake_session_factory)
     monkeypatch.setattr(scheduler, "_execute_task", fake_execute_task)

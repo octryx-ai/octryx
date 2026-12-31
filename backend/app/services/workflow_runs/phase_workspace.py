@@ -7,11 +7,15 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..workflow_run_contracts.working_copy import (
+    RUN_BASE_SHA_KEY,
+    RUN_WORKING_COPY_KEY,
+    code_index_repository_id,
+    run_copy_trace_fields,
+)
 from .states import RUN_RESOLUTION_KEY
 
 READ_ONLY_CLASS = "read_only"
-RUN_WORKING_COPY_KEY = "run_working_copy"
-RUN_BASE_SHA_KEY = "run_base_sha"
 # The one action that re-creates a server copy (``workspace/recovery``): it is offered on the run card, also while a
 # phase is held.
 RECREATE_ACTION = "On the run card choose 'Change where the run executes' → Server"
@@ -25,13 +29,6 @@ LOST_WORKING_COPY_REASON = (
     f"{RECREATE_ACTION}: the platform re-creates it from the run's repository and branch, checks it against the "
     "run's base, and the phase continues."
 )
-
-
-def run_copy_trace_fields(project_config: dict[str, Any] | None) -> dict[str, Any]:
-    config = project_config if isinstance(project_config, dict) else {}
-    if not config.get(RUN_WORKING_COPY_KEY):
-        return {}
-    return {RUN_WORKING_COPY_KEY: config[RUN_WORKING_COPY_KEY], RUN_BASE_SHA_KEY: config.get(RUN_BASE_SHA_KEY)}
 
 
 def run_working_copy(run: Any) -> Path | None:
@@ -51,7 +48,7 @@ async def _on_server(db: AsyncSession, run: Any) -> bool:
 
 async def phase_working_copy(db: AsyncSession, session_metadata: dict[str, Any]) -> tuple[Path, str] | None:
     # A declared copy whose folder is gone stays the root with no base, so nothing falls back to the session folder.
-    from ..workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+    from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
     resolution = session_metadata.get(ROUTING_RESOLUTION_KEY)
     if not isinstance(resolution, dict):
@@ -69,13 +66,6 @@ async def phase_working_copy(db: AsyncSession, session_metadata: dict[str, Any])
     if root is None:
         return Path(declared).expanduser().resolve(), ""
     return root, str(dict(run.context or {}).get("base_sha") or "")
-
-
-def code_index_repository_id(params: dict[str, Any], project_config: dict[str, Any] | None) -> str | None:
-    # A stored index is built at another commit than the run's base, so a run's working copy never reads it.
-    if (project_config or {}).get(RUN_WORKING_COPY_KEY):
-        return None
-    return str(params.get("repository_id") or "").strip() or None
 
 
 async def phase_copy_refusal(db: AsyncSession, run: Any, phase_capability_class: str) -> str | None:

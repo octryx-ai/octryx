@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..office_identity.corporate_identity import corporate_identity_from_templates
+from .ci_assets import extract_ci_assets
+from .registry import get_corp_identity_profile_detail, load_registry, save_registry
+from .registry_templates import _build_template_map
+
 
 async def get_corp_identity_brief(db: AsyncSession, profile_id: str) -> dict[str, Any]:
-    from pathlib import Path
-
-    from .. import corp_identity_service as svc
-    from ..office_identity import corporate_identity_from_templates
-    from .ci_assets import extract_ci_assets
-
-    profile = await svc.get_corp_identity_profile_detail(db, profile_id)
+    profile = await get_corp_identity_profile_detail(db, profile_id)
     templates = profile.get("templates") if isinstance(profile.get("templates"), dict) else {}
     presentation_paths = [
         str(entry.get("source_path"))
@@ -48,11 +48,6 @@ async def update_corp_identity_template(
     template_id: str,
     updates: dict[str, Any],
 ) -> dict[str, Any]:
-    from pathlib import Path
-
-    from .. import corp_identity_service as svc
-    from .registry import _build_template_map, load_registry, save_registry
-
     registry = await load_registry(db)
     index = next((idx for idx, item in enumerate(registry) if item.get("id") == profile_id), None)
     if index is None:
@@ -81,4 +76,4 @@ async def update_corp_identity_template(
     template_meta[source_file_name] = current
     registry[index] = {**profile, "template_meta": template_meta}
     await save_registry(db, registry)
-    return await svc.get_corp_identity_profile_detail(db, profile_id)
+    return await get_corp_identity_profile_detail(db, profile_id)

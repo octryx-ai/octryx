@@ -169,7 +169,7 @@ async def test_a_diagram_made_for_a_runner_turn_lands_whole_in_its_answer(client
 
     monkeypatch.setattr(device_turn_results, "caller_device_job", the_job)
     xml = "<mxCell id='a' value='Order'/>" * 400  # far above the launcher's 4 KB clip
-    await device_turn_results.keep_turn_diagram(db, caller=None, user=None, workspace=project.id,
+    await device_turn_results.keep_turn_diagram(db, gateway=None, user=None, workspace=project.id,
                                                 tool_name="create_diagram", result={"diagram_xml": xml, "title": "Flow"})
     await apply_event(db, job, "turn_finished", {"turn_id": job.turn_id, "status": "success",
                                                   "result_text": "Here is the flow."}, limits={})
@@ -185,7 +185,7 @@ async def test_a_diagram_made_for_a_runner_turn_lands_whole_in_its_answer(client
 async def test_a_thread_that_follows_a_workflow_run_runs_where_its_run_runs(db, pool, monkeypatch):
     from types import SimpleNamespace
 
-    from app.services.workflow_runs import records
+    from app.services.workflow_run_contracts import session_runs
 
     device = {"kind": "device", "device_id": "laptop-1", "folder": "/src/shop", "profile": "governed"}
 
@@ -195,9 +195,9 @@ async def test_a_thread_that_follows_a_workflow_run_runs_where_its_run_runs(db, 
     async def a_run(_db, _session_id):
         return SimpleNamespace(context={"runtime_target": {**device, "chosen_by": "u", "at": "now"}})
 
-    monkeypatch.setattr(records, "active_run_for_session", no_run)
+    monkeypatch.setattr(session_runs, "active_run_for_session", no_run)
     assert await chat_target_for(db, "thread-1") == POOL_TARGET
-    monkeypatch.setattr(records, "active_run_for_session", a_run)
+    monkeypatch.setattr(session_runs, "active_run_for_session", a_run)
     assert await chat_target_for(db, "thread-1") == device, "the run's own target, never the pool's default"
     assert await chat_target_for(db, "") == POOL_TARGET, "a new chat follows no run"
 

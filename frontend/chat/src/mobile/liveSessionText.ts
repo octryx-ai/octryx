@@ -16,19 +16,21 @@ export const REFUSALS: Record<string, string> = {
 export type Picture = { key: string; preview: string; data: string };
 
 // The fork bar always says why its button is greyed out (it must never look usable while
-// the session works).
-export const forkBlocked = (running: boolean, status: string, draft: string, forking: boolean) =>
-  !running || status === "Working…" || !draft.trim() || forking;
-export const forkReason = (running: boolean, status: string, draft: string, forking: boolean) =>
+// the session works). The fork request carries text only, so attached pictures block it.
+export const forkBlocked = (running: boolean, status: string, draft: string, forking: boolean, pictures: number) =>
+  !running || status === "Working…" || pictures > 0 || !draft.trim() || forking;
+export const forkReason = (running: boolean, status: string, draft: string, forking: boolean, pictures: number) =>
   forking
     ? "Starting the copy…"
     : !running
       ? "The session is not reporting right now; a copy can start once it does."
       : status === "Working…"
         ? "Greyed out while the session works: a copy can start once it is idle."
-        : !draft.trim()
-          ? "Write the copy's first message below, then fork. The terminal session stays untouched."
-          : "Continue a copy here as a Mac chat: the terminal session stays untouched, every write step asks you first.";
+        : pictures > 0
+          ? "A copy cannot take pictures. Remove them to fork, or send them to this session."
+          : !draft.trim()
+            ? "Write the copy's first message below, then fork. The terminal session stays untouched."
+            : "Continue a copy here as a Mac chat: the terminal session stays untouched, every write step asks you first.";
 
 export const FORK_REFUSALS: Record<string, string> = {
   session_busy: "The session is working. Fork it once it is idle.",

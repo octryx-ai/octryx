@@ -31,12 +31,12 @@ sys.path.append({repr(str(import_root))})  # after the libraries: the engine nev
 
 from openpyxl import Workbook, load_workbook  # noqa: E402
 
-from app.services.office.engine import sheets as cells  # noqa: E402
-from app.services.office.engine import xlsx_extras as extras  # noqa: E402
-from app.services.office.engine.charts import chart_spec  # noqa: E402
-from app.services.office.engine.fill import fill_sheets  # noqa: E402
-from app.services.office.engine.package import document_bytes, save_document  # noqa: E402
-from app.services.office.engine.paths import OfficeEngineError  # noqa: E402
+from octryx_office.engine import sheets as cells  # noqa: E402
+from octryx_office.engine import xlsx_extras as extras  # noqa: E402
+from octryx_office.engine.charts import chart_spec  # noqa: E402
+from octryx_office.engine.fill import fill_sheets  # noqa: E402
+from octryx_office.engine.package import document_bytes, save_document  # noqa: E402
+from octryx_office.engine.paths import OfficeEngineError  # noqa: E402
 
 TEMPLATE_PATH = {repr(template_path)}
 OUTPUT = Path({repr(output_path)})

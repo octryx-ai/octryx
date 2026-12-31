@@ -6,8 +6,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..store import replace_claims_of_type, upsert_node
-from .common import slugify
+from ..store import replace_claims_of_type
+from .named_identity import upsert_repository_node
 from .structured_code import ingest_code_structure
 
 # Symbol kinds named in module descriptions, with the label used in prose.
@@ -66,15 +66,7 @@ async def ingest_code_graph_record(
 
     stats = record.get("stats") if isinstance(record.get("stats"), dict) else {}
     commit = str(record.get("current_head_commit") or "").strip() or None
-    repo_node = await upsert_node(
-        db,
-        project_id=project_id,
-        node_type="repository",
-        node_key=slugify(f"repo-{repository}"),
-        display_name=repository,
-        description="",
-        aliases=[repository, repository.split("/")[-1]],
-    )
+    repo_node = await upsert_repository_node(db, project_id=project_id, repository=repository)
     statement = (
         f"{repository} code index"
         + (f" at commit {commit[:12]}" if commit else "")

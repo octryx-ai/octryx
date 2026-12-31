@@ -9,7 +9,7 @@ from contextvars import ContextVar
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
@@ -28,7 +28,6 @@ LEASE_SECONDS = 10 * 60  # a started step whose executor is gone is started agai
 MAX_ATTEMPTS = 3
 POOL_SHARE = 3  # deferred steps hold at most 1/POOL_SHARE of the pool; the rest stays for requests
 _SLOTS: dict[int, asyncio.Semaphore] = {}  # per event loop (a semaphore belongs to the loop it first waits in)
-_AFTER_COMMIT_KEY = "workflow_deferred_actions"
 _EXECUTING: ContextVar[bool] = ContextVar("octryx_deferred_action_executing", default=False)
 # The suite runs these steps inline (``tests/conftest.py``, like ``health_checks.PERSIST_INLINE``); tests marked
 # ``deferred_actions`` pin the deferral itself.
@@ -76,20 +75,9 @@ async def defer(db: AsyncSession, run: WorkflowRun, node: PhasedNode, key: str, 
 
 
 def _after_commit(db: AsyncSession, run_id: str) -> None:
-    sync = db.sync_session
-    sync.info.setdefault(_AFTER_COMMIT_KEY, set()).add(run_id)
-    if not event.contains(sync, "after_commit", _schedule_pending):
-        event.listen(sync, "after_commit", _schedule_pending)
-        event.listen(sync, "after_rollback", _drop_pending)
+    from ...after_commit import schedule_after_commit
 
-
-def _schedule_pending(sync_session: Any) -> None:
-    for run_id in sync_session.info.pop(_AFTER_COMMIT_KEY, set()):
-        schedule(run_id)
-
-
-def _drop_pending(sync_session: Any) -> None:
-    sync_session.info.pop(_AFTER_COMMIT_KEY, None)
+    schedule_after_commit(db, schedule, run_id)
 
 
 def schedule(run_id: str, *, session_factory=None) -> None:

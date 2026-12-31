@@ -1,4 +1,5 @@
-import { createElement, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { text, useLocale, type Locale } from "../i18n/index";
+import { createElement, useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { SegmentedTabs, type SegmentedTabsProps } from "./SegmentedTabs";
 
@@ -36,17 +37,9 @@ export function trappedIndex(count: number, index: number, shift: boolean): numb
   return index >= count - 1 ? 0 : index + 1;
 }
 
-export function SidePanel({
-  title, subtitle, onClose, pageHref, headerActions, tabs, children, footer, mode = "panel", size = "regular",
-  testId = "side-panel",
-}: SidePanelProps) {
-  const titleId = useId();
-  const sheetRef = useRef<HTMLDivElement | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  // Focus moves in once when the panel opens and back to the opener when it closes. Escape closes. The effect runs
-  // once: callers pass a new onClose on every render (see ConfirmDialog).
+// Focus moves in once when the panel opens and back to the opener when it closes. Escape closes. The effect runs
+// once: callers pass a new onClose on every render (see ConfirmDialog).
+function useSheetFocus(mode: "panel" | "page", sheetRef: RefObject<HTMLElement>, closeRef: RefObject<() => void>) {
   useEffect(() => {
     if (mode !== "panel" || typeof document === "undefined") return undefined;
     const opener = document.activeElement as HTMLElement | null;
@@ -55,7 +48,7 @@ export function SidePanel({
       // Escape in a confirmation open inside the sheet closes only the confirmation (it listens after the panel).
       if (event.key === "Escape" && !event.defaultPrevented && !sheetRef.current?.querySelector?.('[role="alertdialog"]')) {
         event.preventDefault();
-        closeRef.current();
+        closeRef.current?.();
       }
     };
     document.addEventListener("keydown", onKey);
@@ -63,19 +56,19 @@ export function SidePanel({
       document.removeEventListener("keydown", onKey);
       opener?.focus?.();
     };
-  }, [mode]);
+  }, [mode, sheetRef, closeRef]);
+}
 
-  const onSheetKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab" || mode !== "panel" || !sheetRef.current?.querySelectorAll) return;
-    const focusable = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-    const index = focusable.indexOf(document.activeElement as HTMLElement);
-    const next = trappedIndex(focusable.length, index, event.shiftKey);
-    if (next < 0) return;
-    event.preventDefault();
-    focusable[next].focus();
-  };
+type PanelHeaderProps = Pick<SidePanelProps, "title" | "subtitle" | "pageHref" | "headerActions"> & {
+  mode: "panel" | "page";
+  titleId: string;
+  testId: string;
+  locale: Locale;
+  onClose: () => void;
+};
 
-  const header = createElement(
+function panelHeader({ title, subtitle, pageHref, headerActions, mode, titleId, testId, locale, onClose }: PanelHeaderProps) {
+  return createElement(
     "header",
     { className: "ds-panel__header" },
     createElement(
@@ -89,16 +82,47 @@ export function SidePanel({
       { className: "ds-panel__header-actions" },
       headerActions,
       mode === "panel" && pageHref
-        ? createElement("a", { className: "admin-panel__action-btn", href: pageHref, "data-testid": `${testId}-open-page` }, "Open as page")
+        ? createElement("a", { className: "admin-panel__action-btn", href: pageHref, "data-testid": `${testId}-open-page` }, text(locale, "Open as page", "Als Seite öffnen"))
         : null,
       mode === "panel"
         ? createElement("button", {
-          type: "button", className: "ds-panel__close", "aria-label": `Close ${title}`, onClick: () => closeRef.current(),
+          type: "button", className: "ds-panel__close", "aria-label": text(locale, `Close ${title}`, `${title} schliessen`), onClick: onClose,
           "data-testid": `${testId}-close`,
         }, "✕")
         : null,
     ),
   );
+}
+
+export function usePanelKeyboard<T extends HTMLElement>(onClose: () => void, mode: "panel" | "page" = "panel") {
+  const sheetRef = useRef<T | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useSheetFocus(mode, sheetRef, closeRef);
+
+  const onSheetKey = (event: KeyboardEvent<T>) => {
+    if (event.key !== "Tab" || mode !== "panel" || !sheetRef.current?.querySelectorAll) return;
+    const focusable = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const index = focusable.indexOf(document.activeElement as HTMLElement);
+    const next = trappedIndex(focusable.length, index, event.shiftKey);
+    if (next < 0) return;
+    event.preventDefault();
+    focusable[next].focus();
+  };
+
+  return { sheetRef, closeRef, onSheetKey };
+}
+
+export function SidePanel({
+  title, subtitle, onClose, pageHref, headerActions, tabs, children, footer, mode = "panel", size = "regular",
+  testId = "side-panel",
+}: SidePanelProps) {
+  const locale = useLocale();
+  const titleId = useId();
+  const { sheetRef, closeRef, onSheetKey } = usePanelKeyboard<HTMLDivElement>(onClose, mode);
+  const header = panelHeader({
+    title, subtitle, pageHref, headerActions, mode, titleId, testId, locale, onClose: () => closeRef.current(),
+  });
 
   const tabRow = tabs ? createElement("div", { className: "ds-panel__tabs" }, createElement(SegmentedTabs, { ...tabs, size: "small" })) : null;
   const panelId = tabs ? `${tabs.idPrefix ?? "ds-tabs"}-panel-${tabs.value}` : undefined;

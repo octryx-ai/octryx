@@ -1,4 +1,7 @@
 // Graph review data of the Engineering Knowledge review queue: node types, filter options and label helpers.
+import { text, type Locale } from "../../i18n/index";
+import { codeText } from "./engineeringKnowledgeCodeText";
+
 export type GraphSourceRef = {
   source_type?: string;
   source_ref?: string;
@@ -43,12 +46,12 @@ export const TRUST_OPTIONS = ["", "bronze", "silver", "gold", "official", "verif
 export const CLASSIFICATION_OPTIONS = ["", "public", "internal", "confidential", "restricted", "secret"];
 export const VALIDITY_OPTIONS = ["", "valid", "expired"];
 
-export function optionLabel(value: string): string {
-  return value ? value.replaceAll("_", " ") : "All";
+export function optionLabel(value: string, locale: Locale = "en"): string {
+  return value ? codeText(locale, value).replaceAll("_", " ") : text(locale, "All", "Alle");
 }
 
-export function sourceRefLabel(source: GraphSourceRef): string {
-  return [source.source_type, source.source_ref].filter(Boolean).join(" · ") || "Evidence";
+export function sourceRefLabel(source: GraphSourceRef, locale: Locale = "en"): string {
+  return [source.source_type, source.source_ref].filter(Boolean).join(" · ") || text(locale, "Evidence", "Nachweis");
 }
 
 export function lifecycleField(node: GraphNode, key: string): string {

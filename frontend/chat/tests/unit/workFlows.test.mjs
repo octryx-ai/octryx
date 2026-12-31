@@ -123,6 +123,11 @@ test("a Workspace admin connects a source with its one setting and disconnects o
   await act(async () => rows[1].findByProps({ "aria-label": "ServiceNow table" }).props.onChange({ target: { value: "incident" } }));
   await act(async () => rows[1].findByProps({ children: "Connect" }).props.onClick());
   await act(async () => rows[0].findByProps({ children: "Disconnect" }).props.onClick());
+  assert.equal(calls.filter(([, method]) => method === "PUT").length, 1, "disconnect waits for confirmation");
+  await act(async () => rows[0].findByProps({ children: "Keep connected" }).props.onClick());
+  assert.equal(calls.filter(([, method]) => method === "PUT").length, 1);
+  await act(async () => rows[0].findByProps({ children: "Disconnect" }).props.onClick());
+  await act(async () => rows[0].findByProps({ "data-testid": "work-flows-disconnect-confirm" }).props.onClick());
   await flush();
   const puts = calls.filter(([, method]) => method === "PUT").map(([path, , body]) => [path, JSON.parse(body)]);
   assert.deepEqual(puts, [

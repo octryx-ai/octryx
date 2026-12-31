@@ -14,8 +14,8 @@ The built-in connectors and private hosts. Open it from Connections ("Connector 
 - [Open MCP servers](/chat?area=admin&tab=mcp)
 
 ### A connector's panel
-- **Connection**: the base URL. Atlassian Cloud is `https://your-site.atlassian.net` (Confluence adds `/wiki`); for Server or Data Center use the base URL including any context path.
-- **Authentication**: where the system runs (Atlassian Cloud, signed in with an account email and an API token, or your own Server / Data Center instance) and how an own instance signs in: username and password, a personal access token, or OpenID Connect client credentials (the token URL of your identity provider, a client id and secret; scope and audience only when your identity provider requires them, sent as entered). Hover a choice to see what it means.
+- **Connection**: the base URL. Include the context path required by the connector, such as `/wiki` for a hosted wiki.
+- **Authentication**: select a supported sign-in method, such as username and password, a personal access token, or OpenID Connect client credentials (the token URL of your identity provider, a client id and secret; scope and audience only when your identity provider requires them, sent as entered). Hover a choice to see what it means.
 - **Saved:** says which sign-in is stored. Saving does not verify it: **Test saved connection** (bottom right, beside **Save**) checks the saved URL and account only, not unsaved changes and not access to the listed projects, spaces or tables.
 - **Named connections**: a connection serves the keys bound to it (spaces, projects, tables, accounts …) with its own account; every other key uses the default connection. Global connections apply in every Workspace whose connector is on, unless the Workspace binds the key itself. **Copy ID** copies a connection's id, which never changes.
 - **Health checks** lists the last five checks; **Tools** lists what the connector adds for agents.

@@ -18,8 +18,8 @@ from ....services.agent_board.auto_takeover import workspace_handoff_policy
 from ....services.agent_board.client_handoff import commit_handoff, item_by_key, item_view, resolve_items
 from ....services.agent_board.handoff_attachments import MAX_ATTACHMENT_BYTES, load_bundle, store_bundle
 from ....services.agent_board.handoffs import handoff_views, latest_handoff
-from ....services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 from ....services.agent_gateway.identity import GatewayIdentity, GatewayRefusal, resolve_gateway_identity
+from ....services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 
 router = APIRouter(prefix="/handoff", tags=["agent-gateway"])
 

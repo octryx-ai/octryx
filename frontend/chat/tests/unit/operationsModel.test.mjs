@@ -4,12 +4,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { agoText, costText, countTiles, itemStateLabel, jobText, liveAge, problemWords, runStateLabel } from "../../src/admin/components/operations/operationsWords.ts";
-import { canStopJob, cardLine, itemLastSeen, runCostParts, runMainAction } from "../../src/admin/components/operations/operationsActions.ts";
-import { itemWhereText, whereText } from "../../src/admin/components/operations/operationsWhere.ts";
-import { readOperations } from "../../src/admin/components/operations/operationsRead.ts";
-import { previewSentence, readStopHistory, readStopPreview, stopButtonLabel, stopCountText, stopResultText } from "../../src/admin/components/operations/operationsEmergencyStop.ts";
-import { runStatusLabel } from "../../src/chat/workflowRun/workflowRunStatus.ts";
+import { agoText, costText, countTiles, itemStateLabel, jobText, liveAge, problemWords, runStateLabel } from "../../src/features/operations/operationsWords.ts";
+import { canStopJob, cardLine, itemLastSeen, runCostParts, runMainAction } from "../../src/features/operations/operationsActions.ts";
+import { itemWhereText, whereText } from "../../src/features/operations/operationsWhere.ts";
+import { readOperations } from "../../src/features/operations/operationsRead.ts";
+import { previewSentence, readStopHistory, readStopPreview, stopButtonLabel, stopCountText, stopResultText } from "../../src/features/operations/operationsEmergencyStop.ts";
+import { runStatusLabel } from "../../src/features/workflowRun/workflowRunStatus.ts";
 
 const GEN = "2026-11-13T07:50:20+00:00";
 const ago = (s) => new Date(Date.parse(GEN) - s * 1000).toISOString();
@@ -178,7 +178,7 @@ test("a stopped run is its own state, after needs you, with a Stopped tile only 
 });
 
 test("a run paused by loop detection reads so in Live and in the run view", async () => {
-  const { pauseTitle } = await import("../../src/chat/workflowRun/workflowRunStatus.ts");
+  const { pauseTitle } = await import("../../src/features/workflowRun/workflowRunStatus.ts");
   const live = readOperations({ runs: [{ id: "r", title: "Team delivery", state: "problem", status: "paused", pause_reason: "loop_detected", problems: [], items: [] }] });
   assert.deepEqual([runStateLabel(live.runs[0]).label, runStateLabel(live.runs[0]).tone], ["Loop detected · paused", "problem"]);
   assert.equal(pauseTitle("loop_detected"), "Loop detected · paused automatically");

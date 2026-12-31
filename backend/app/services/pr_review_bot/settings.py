@@ -5,19 +5,20 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from ...models.runtime.code_intelligence import CodeRepository
-from ..workflow_runs.platform.repo_ref import PROVIDERS, SNAPSHOT_PROVIDER, record_path
+from ..review_bot_contracts import (
+    BOT_PROVIDERS,
+    TRIGGER_OFF,
+    repository_of,
+    repository_record,
+    workspace_repositories,
+)
 
 KEY = "pr_review_bot"
-TRIGGER_WEBHOOK, TRIGGER_SYNC, TRIGGER_BOTH, TRIGGER_OFF = "webhook", "sync", "both", "off"
+TRIGGER_WEBHOOK, TRIGGER_SYNC, TRIGGER_BOTH = "webhook", "sync", "both"
 TRIGGERS = (TRIGGER_WEBHOOK, TRIGGER_SYNC, TRIGGER_BOTH, TRIGGER_OFF)
 STATUS_INFORM, STATUS_GATE = "inform", "gate"
 STATUS_POLICIES = (STATUS_INFORM, STATUS_GATE)
-# Providers the bot posts on (GitHub, Bitbucket and GitLab).
-BOT_PROVIDERS = ("github", "gitlab", "bitbucket")
 
 
 class BotSettingsError(ValueError):
@@ -114,28 +115,6 @@ def settings_of(record: CodeRepository | None) -> BotSettings:
 
 def store_settings(record: CodeRepository, settings: BotSettings) -> None:
     record.config_json = {**dict(record.config_json or {}), KEY: settings.to_dict()}
-
-
-def repository_of(record: CodeRepository) -> str:
-    provider = str(record.provider or "").lower()
-    if provider == SNAPSHOT_PROVIDER:
-        provider = str(record.name or "").strip("/").partition("/")[0].lower()
-    path = record_path(record.name)
-    if provider not in BOT_PROVIDERS or provider not in PROVIDERS or "/" not in path:
-        return ""
-    return f"{provider}:{path}"
-
-
-async def workspace_repositories(db: AsyncSession, project_id: str) -> list[CodeRepository]:
-    return list((await db.execute(select(CodeRepository).where(
-        CodeRepository.project_id == project_id, CodeRepository.is_active.is_(True),
-    ).order_by(CodeRepository.name))).scalars().all())
-
-
-async def repository_record(db: AsyncSession, project_id: str, repository: str) -> CodeRepository | None:
-    wanted = repository.strip().lower()
-    matches = [row for row in await workspace_repositories(db, project_id) if repository_of(row).lower() == wanted]
-    return next((row for row in matches if row.provider != SNAPSHOT_PROVIDER), matches[0] if matches else None)
 
 
 __all__ = ["BOT_PROVIDERS", "KEY", "STATUS_GATE", "STATUS_INFORM", "STATUS_POLICIES",

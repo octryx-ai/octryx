@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import re
 
-from ..identity.workspace import WorkspaceId
-from ..retrieval.errors import InvalidWorkspaceError
+from ...knowledge_contracts.errors import InvalidWorkspaceError
+from ...knowledge_contracts.workspace import WorkspaceId
 from .errors import KnowledgeObjectContractError, KnowledgeObjectOperation
 
 CONTENT_ROOT_SEGMENT = "knowledge"

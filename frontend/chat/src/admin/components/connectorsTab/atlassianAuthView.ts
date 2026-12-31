@@ -1,8 +1,11 @@
 // Validation view of the Atlassian sign-in form: URL problems, chosen method, field errors.
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import { text as t, type Locale } from "../../../i18n/index";
 import { atlassianOidcFields, oidcSettingErrors } from "./oidcClientCredentialsModel";
+import { missingValueText, newSecretText } from "./credentialTexts";
 import {
   PRODUCT_LABEL,
+  usesWikiPath,
   authLocationDraftKey,
   authModeField,
   authModeFields,
@@ -38,22 +41,27 @@ export type AtlassianAuthView = {
 export function atlassianUrlProblem(
   product: AtlassianProduct,
   value: string,
+  locale: Locale = "en",
 ): string | null {
   const name = PRODUCT_LABEL[product];
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return `Enter a full URL such as https://your-site.atlassian.net${product === "confluence" ? "/wiki" : ""}.`;
+    const example = `https://your-site.atlassian.net${usesWikiPath(product) ? "/wiki" : ""}`;
+    return t(locale, `Enter a full URL such as ${example}.`, `Geben Sie eine vollständige URL ein, zum Beispiel ${example}.`);
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
-    return `The ${name} URL must start with https:// (or http:// for an http-only installation).`;
+    return t(locale, `The ${name} URL must start with https:// (or http:// for an http-only installation).`,
+      `Die ${name}-URL muss mit https:// beginnen (oder mit http:// bei einer reinen http-Installation).`);
   }
   if (url.username || url.password)
-    return "Remove the user name or password from the URL; enter credentials in the fields below.";
-  if (!url.hostname) return `The ${name} URL needs a host name.`;
+    return t(locale, "Remove the user name or password from the URL; enter credentials in the fields below.",
+      "Entfernen Sie Benutzername und Passwort aus der URL; geben Sie Zugangsdaten in den Feldern unten ein.");
+  if (!url.hostname) return t(locale, `The ${name} URL needs a host name.`, `Die ${name}-URL benötigt einen Hostnamen.`);
   if (url.search || url.hash)
-    return `Remove the query string or fragment from the ${name} URL.`;
+    return t(locale, `Remove the query string or fragment from the ${name} URL.`,
+      `Entfernen Sie Abfrageparameter und Fragment aus der ${name}-URL.`);
   return null;
 }
 
@@ -81,32 +89,34 @@ function urlCheck(
   mode: AtlassianAuthMode | null,
   url: string,
   errors: AuthErrors,
+  locale: Locale,
 ): string | null {
   const urlField = authUrlField(product);
   let urlNote: string | null = null;
   if (!url) {
     errors[urlField] = {
-      message: `Enter the ${PRODUCT_LABEL[product]} base URL.`,
+      message: t(locale, `Enter the ${PRODUCT_LABEL[product]} base URL.`, `Geben Sie die Basis-URL von ${PRODUCT_LABEL[product]} ein.`),
       live: false,
     };
   } else {
-    const problem = atlassianUrlProblem(product, url);
+    const problem = atlassianUrlProblem(product, url, locale);
     if (problem) errors[urlField] = { message: problem, live: true };
     else {
       if (url.toLowerCase().startsWith("http://")) {
-        urlNote =
-          "http sends the credentials unencrypted. Use https unless this installation only serves http; the egress policy decides which hosts are reachable.";
+        urlNote = t(locale,
+          "http sends the credentials unencrypted. Use https unless this installation only serves http; the egress policy decides which hosts are reachable.",
+          "http überträgt die Zugangsdaten unverschlüsselt. Verwenden Sie https, ausser die Installation unterstützt nur http; die Egress-Richtlinie bestimmt, welche Hosts erreichbar sind.");
       }
       if (
-        product === "confluence" &&
+        usesWikiPath(product) &&
         mode === "cloud_api_token" &&
         isCloudHost(url)
       ) {
         const path = new URL(url).pathname.replace(/\/+$/, "");
         if (!path.endsWith("/wiki")) {
           errors[urlField] = {
-            message:
-              "A Confluence Cloud URL ends with /wiki, for example https://your-site.atlassian.net/wiki.",
+            message: t(locale, `A ${PRODUCT_LABEL[product]} Cloud URL ends with /wiki, for example https://your-site.atlassian.net/wiki.`,
+              `Eine ${PRODUCT_LABEL[product]}-Cloud-URL endet auf /wiki, zum Beispiel https://your-site.atlassian.net/wiki.`),
             live: true,
           };
         }
@@ -122,22 +132,23 @@ function missingModeError(
   stored: StoredAuthMode,
   location: AtlassianLocation | null,
   errors: AuthErrors,
+  locale: Locale,
 ): void {
   const modeField = authModeField(product);
   if (location === "own") {
     errors[modeField] = {
-      message: "Choose how your own instance signs in.",
+      message: t(locale, "Choose how your own instance signs in.", "Wählen Sie die Anmeldemethode Ihrer eigenen Instanz."),
       live: false,
     };
   } else if (stored === "unknown") {
     errors[modeField] = {
-      message:
-        "The saved sign-in method is not recognised. Choose one before saving.",
+      message: t(locale, "The saved sign-in method is not recognised. Choose one before saving.",
+        "Die gespeicherte Anmeldemethode ist unbekannt. Wählen Sie vor dem Speichern eine aus."),
       live: true,
     };
   } else {
     errors[modeField] = {
-      message: `Choose how ${PRODUCT_LABEL[product]} signs in.`,
+      message: t(locale, `Choose how ${PRODUCT_LABEL[product]} signs in.`, `Wählen Sie die Anmeldemethode für ${PRODUCT_LABEL[product]}.`),
       live: false,
     };
   }
@@ -151,22 +162,23 @@ function modeFieldErrors(
   mode: AtlassianAuthMode,
   switching: boolean,
   errors: AuthErrors,
+  locale: Locale,
 ): boolean {
-  const fields = authModeFields(product, mode);
+  const fields = authModeFields(product, mode, locale);
   if (mode === "oidc_client_credentials") {
-    Object.assign(errors, oidcSettingErrors(atlassianOidcFields(product), draft));
+    Object.assign(errors, oidcSettingErrors(atlassianOidcFields(product), draft, locale));
   }
   if (fields.principal) {
     const principal = text(draft[fields.principal]);
     if (!principal) {
       errors[fields.principal] = {
-        message: `Enter the ${fields.principalLabel.toLowerCase()}.`,
+        message: missingValueText(fields.principalLabel, locale),
         live: false,
       };
     } else if (mode === "cloud_api_token" && !principal.includes("@")) {
       errors[fields.principal] = {
-        message:
-          "Atlassian Cloud signs in with the Atlassian account email address.",
+        message: t(locale, "Atlassian Cloud signs in with the Atlassian account email address.",
+          "Atlassian Cloud verwendet zur Anmeldung die E-Mail-Adresse des Atlassian-Kontos."),
         live: true,
       };
     }
@@ -177,8 +189,8 @@ function modeFieldErrors(
       // "new" only where a stored secret exists but is not reused.
       message:
         switching
-          ? `Enter a new ${fields.secretLabel.toLowerCase()}: the sign-in method changes, so the stored secret is not reused.`
-          : `Enter the ${fields.secretLabel.toLowerCase()}.`,
+          ? newSecretText(fields.secretLabel, locale)
+          : missingValueText(fields.secretLabel, locale),
       live: false,
     };
   }
@@ -189,6 +201,7 @@ export function atlassianAuthView(
   product: AtlassianProduct,
   connector: AdminConnector,
   draft: Record<string, string>,
+  locale: Locale = "en",
 ): AtlassianAuthView {
   const stored = storedAuthMode(product, connector);
   const mode = chosenMode(product, draft);
@@ -204,13 +217,13 @@ export function atlassianAuthView(
   const errors: AuthErrors = {};
 
   const url = text(draft[authUrlField(product)]);
-  const urlNote = urlCheck(product, mode, url, errors);
+  const urlNote = urlCheck(product, mode, url, errors, locale);
   const cloudSuggested =
     Boolean(url) && isCloudHost(url) && location !== "cloud";
 
   let secretKeepable = false;
-  if (!mode) missingModeError(product, stored, location, errors);
-  else secretKeepable = modeFieldErrors(product, connector, draft, mode, switching, errors);
+  if (!mode) missingModeError(product, stored, location, errors, locale);
+  else secretKeepable = modeFieldErrors(product, connector, draft, mode, switching, errors, locale);
 
   return {
     product,

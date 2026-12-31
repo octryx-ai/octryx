@@ -11,11 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, Project, Session
+from ..session_contracts.turn_end import UnfinishedTurnHandler
+from ..session_workspace.workspace import delete_session_workspace
 from .lifecycle import archive_session_tree, restore_session_tree
 from .tree_cleanup import cleanup_session_descendants, collect_session_descendants
 from .turn_stop import stop_session_turn
 from .turn_tasks import effective_session_status
-from .workspace import delete_session_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -77,25 +78,28 @@ async def _project_breakdown(db: AsyncSession, sessions: list[Session]) -> list[
     return sorted(breakdown, key=lambda row: (row["project_id"] != "", row["project_name"].lower()))
 
 
-async def _delete_thread(db: AsyncSession, session_id: str, *, running: bool) -> None:
+async def _delete_thread(
+    db: AsyncSession, session_id: str, *, running: bool, on_turn_unfinished: UnfinishedTurnHandler
+) -> None:
     if running:
         session = await db.get(Session, session_id)
         if session is not None:
-            await stop_session_turn(db, session)
+            await stop_session_turn(db, session, on_turn_unfinished=on_turn_unfinished)
     for descendant_id in await collect_session_descendants(db, session_id):
         await delete_session_workspace(db, descendant_id)
     await cleanup_session_descendants(db, session_id)
 
 
 async def _apply_one(
-    db: AsyncSession, *, action: ThreadBulkAction, session_id: str, running: bool, user_id: str
+    db: AsyncSession, *, action: ThreadBulkAction, session_id: str, running: bool, user_id: str,
+    on_turn_unfinished: UnfinishedTurnHandler,
 ) -> None:
     if action == "archive":
         await archive_session_tree(db, session_id=session_id, user_id=user_id)
     elif action == "restore":
         await restore_session_tree(db, session_id=session_id, user_id=user_id)
     else:
-        await _delete_thread(db, session_id, running=running)
+        await _delete_thread(db, session_id, running=running, on_turn_unfinished=on_turn_unfinished)
 
 
 async def apply_thread_bulk_action(
@@ -105,6 +109,7 @@ async def apply_thread_bulk_action(
     action: ThreadBulkAction,
     sessions: list[Session],
     not_found_ids: list[str],
+    on_turn_unfinished: UnfinishedTurnHandler,
     dry_run: bool = False,
 ) -> ThreadBulkResult:
     result = ThreadBulkResult(skipped=[{"id": item, "reason": "not_found"} for item in not_found_ids])
@@ -125,7 +130,8 @@ async def apply_thread_bulk_action(
 
     for session_id, running in targets:
         try:
-            await _apply_one(db, action=action, session_id=session_id, running=running, user_id=user_id)
+            await _apply_one(db, action=action, session_id=session_id, running=running, user_id=user_id,
+                             on_turn_unfinished=on_turn_unfinished)
             await db.commit()
         except Exception:  # noqa: BLE001 - one failing thread is reported, the rest still runs
             await db.rollback()

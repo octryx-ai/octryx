@@ -12,11 +12,13 @@ from sqlalchemy import select
 from app.models import KnowledgeChunk, Message, Project, Session, ToolCall, UsageEvent, User
 from app.models.security.oauth_provider import OAuthGrant
 from app.services.admin.project.admin_project_config_service import merge_project_config
-from app.services.agent_gateway.command_match import command_segments, segment_has_argument, segment_matches
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
 from app.services.agent_gateway.identity import resolve_gateway_identity
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
+from app.services.command_analysis.command_match import segment_has_argument, segment_matches
+from app.services.command_analysis.command_parser import command_segments
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from app.time_utils import utc_now
 
 BASE = "/api/v1/agent-gateway"
@@ -254,7 +256,7 @@ async def test_verification_states_follow_the_last_change_and_the_last_test(clie
 
 
 @pytest.mark.asyncio
-async def test_finalize_completes_the_session_without_touching_the_gateway_record(client, db):
+async def test_finalize_ends_the_session_without_touching_the_gateway_record(client, db):
     headers, session = await _gateway(db, await _workspace(db))
     admin = await _admin(db)
     db.add(
@@ -279,7 +281,7 @@ async def test_finalize_completes_the_session_without_touching_the_gateway_recor
     payload = response.json()
     assert (payload["state"], payload["external_session_id"]) == ("finalized", session.id)
     await db.refresh(session)
-    assert session.status == "completed" and session.ended_at is not None
+    assert session.status == "unconfirmed" and session.ended_at is not None
     for model in (UsageEvent, Message, ToolCall):
         count = len((await db.execute(select(model).where(model.session_id == session.id))).scalars().all())
         assert count == 1, model.__name__

@@ -19,7 +19,7 @@ def _ENGINE(path: str, *sites: str) -> tuple[Allowed, ...]:  # noqa: N802
 
 # The supported provider types of the bundled LiteLLM: the one definition where provider names stay (V002-PLAN 3.6).
 _PROVIDER_TYPES = tuple(
-    Accepted(f"app/services/model_gateway/bundled_routes.py::<module>: {{'{name}': ...}}",
+    Accepted(f"app/services/provider_setup/bundled_routes.py::<module>: {{'{name}': ...}}",
              "the supported provider types of the bundled LiteLLM, the one definition provider names keep")
     for name in ("anthropic", "gemini", "openai"))
 
@@ -28,15 +28,14 @@ ALLOWED_SPECIAL_CASES: tuple[Allowed | Accepted, ...] = (
     *_ENGINE("app/api/routes/agent_gateway/agent_gateway.py",
         "_codex_seat: decision.allowed and ENGINE_CODEX not in (await effective_engine(db, user_id=identity.user.id, workspace_id=identity.workspace_id)).allowed"),
     *_ENGINE("app/api/routes/agent_gateway/agent_gateway_presence.py",
-        "_seat_refusal: codex and ENGINE_CODEX not in (await effective_engine(db, user_id=identity.user.id, workspace_id=identity.workspace_id)).allowed",
-        "register_gateway_session: not isinstance(answer, str) and body.get('engine') == ENGINE_CODEX"),
+        "_seat_refusal: codex and ENGINE_CODEX not in (await effective_engine(db, user_id=identity.user.id, workspace_id=identity.workspace_id)).allowed"),
     *_ENGINE("app/services/agent_gateway/review_keys.py",
         "model_family: name.startswith('claude-') or name in ('haiku', 'sonnet', 'opus')"),
     *_ENGINE("app/services/agent_gateway/seat_policy_keys.py",
         "_baseline: str(model).startswith('claude-')"),
     *_ENGINE("app/services/agent_gateway/usage_read.py",
         "_engine: engine == ENGINE_CODEX"),
-    *_PROVIDER("app/services/control_plane/client_kwargs.py",
+    *_PROVIDER("app/services/provider_setup/client_kwargs.py",
         "build_provider_client_kwargs_async: provider is not None and kwargs.get('driver') == 'litellm_gateway'",
 
 
@@ -47,7 +46,7 @@ ALLOWED_SPECIAL_CASES: tuple[Allowed | Accepted, ...] = (
 
         ),
     *_sites("the bundled LiteLLM's gateway config section; the one LiteLLM client M3 keeps", "WP-M3",
-            "app/services/model_gateway/bundled_litellm.py", "provider_config: {GATEWAY_CONFIG_KEY: ...}"),
+            "app/services/provider_setup/bundled_litellm.py", "provider_config: {GATEWAY_CONFIG_KEY: ...}"),
     *_PROVIDER("app/services/control_plane/env_model_access.py",
         "<module>: {'anthropic': ...}",
         "<module>: {'openai': ...}",
@@ -59,7 +58,7 @@ ALLOWED_SPECIAL_CASES: tuple[Allowed | Accepted, ...] = (
         "temperature_warning: driver != DRIVER_LITELLM_GATEWAY or getattr(target, 'accepts_temperature', None) is not None"),
     *_ENGINE("app/services/devices/seat_quota.py",
         "_engine_filter: engine == ENGINE_CODEX"),
-    *_PROVIDER("app/services/observability/agent_metrics.py",
+    *_PROVIDER("app/metrics/usage.py",
         "<module>: {'anthropic': ...}",
         "<module>: {'claude_code': ...}",
         "<module>: {'codex': ...}",

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ..security_analyzer import normalize_security_analyzer_chain
+from ..command_analysis.contract import normalize_security_analyzer_chain
 
 _ALLOWED_RUNTIME_POLICY_FIELDS = {
     "execution_runtime_provider",
@@ -48,20 +48,12 @@ def normalize_runtime_policy_bundle(bundle: Mapping[str, Any] | None) -> dict[st
         value = bundle.get(key)
         if key == "security_analyzer_chain":
             normalized[key] = normalize_security_analyzer_chain(value)
-        elif key == "execution_runtime_provider":
-            text = str(value or "").strip().lower()
-            if text in {"host", "docker"}:
-                normalized[key] = text
-        elif key == "execution_runtime_docker_network_mode":
-            text = str(value or "").strip().lower()
-            if text in {"none", "bridge", "host"}:
-                normalized[key] = text
+        elif key in {"execution_runtime_provider", "execution_runtime_docker_network_mode",
+                     "execution_runtime_sandbox_mode"}:
+            # Preserve invalid selections for the execution boundary, including an empty override.
+            normalized[key] = value.strip().lower() if isinstance(value, str) else ""
         elif key == "execution_runtime_allow_host_fallback":
             normalized[key] = _as_bool(value, False)
-        elif key == "execution_runtime_sandbox_mode":
-            text = str(value or "").strip().lower()
-            if text in {"compat", "hard"}:
-                normalized[key] = text
         elif key == "execution_runtime_docker_memory_mb":
             parsed = _bounded_int(value, minimum=128, maximum=8192)
             if parsed is not None:

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import LLMModel, LLMProvider
-from ..model_gateway.litellm.alias_catalog import resolve_alias_admission
+from ..gateway_contract.alias_catalog import resolve_alias_admission
 from .alias_mirror import alias_entries
 from .clearance import CLEARANCE_LEVELS, GATEWAY_DRIVER
 from .contract import (

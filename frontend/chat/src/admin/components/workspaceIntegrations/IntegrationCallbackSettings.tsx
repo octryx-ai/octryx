@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { ChipListEditor } from "../settingsKit/SettingsKit";
+import { ChipListEditor } from "../../../features/settingsKit/SettingsKit";
 import type { IntegrationSettings } from "./workspaceIntegrationsApi";
 import { costCapValue, type Integration } from "./workspaceIntegrationsModel";
 

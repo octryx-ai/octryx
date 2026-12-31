@@ -13,10 +13,10 @@ from ....models import User, UserProject, WorkflowRun
 from ...linked_accounts.contract import PLATFORMS
 from ...linked_accounts.resolution import linked_identifier, scm_platform
 from ..records import record_event
-from . import bitbucket_cloud
+from .availability import installed
+from .repository_connection import REQUESTER_IS_AUTHOR
 
 REQUESTER_UNRESOLVED = "requester_unresolved"
-REQUESTER_IS_AUTHOR = bitbucket_cloud.REQUESTER_IS_AUTHOR
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,11 +33,13 @@ class PrReviewers:
 
 
 async def requester_reviewer(db: AsyncSession, run: WorkflowRun, ref) -> tuple[str, str, str]:
-    cloud = ref.provider == "bitbucket" and await bitbucket_cloud.is_cloud_repository(db, run, ref.args())
-    platform_key = scm_platform(ref.provider, cloud=cloud)
-    if cloud:
-        account, missing = await bitbucket_cloud.requester_account(db, run, ref.args())
-        return account, platform_key, missing
+    if ref.provider == "bitbucket" and installed(ref.provider):
+        from . import bitbucket_cloud  # the provider package's own file
+
+        if await bitbucket_cloud.is_cloud_repository(db, run, ref.args()):
+            account, missing = await bitbucket_cloud.requester_account(db, run, ref.args())
+            return account, scm_platform(ref.provider, cloud=True), missing
+    platform_key = scm_platform(ref.provider, cloud=False)
     identity = await linked_identifier(db, run.requested_by, platform_key)
     if identity:
         return identity, platform_key, ""

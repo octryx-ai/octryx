@@ -163,3 +163,24 @@ def test_a_pipeline_red_only_on_code_style_tells_the_agent_what_to_fix():
         {"command": "flutter test", "exit_code": 0}], "code_style_errors": [finding]}})
     red = pipeline_failure.failure_for_agent(run)
     assert red["code_style_errors"] == [finding] and "code style" in red["code_style_rule"]
+
+
+@pytest.mark.parametrize(("kind", "direct", "later"), [
+    ("phase", True, True), ("parallel_work", True, True), ("gate", False, True),
+    ("user_confirmation", False, False), ("review", False, False),
+])
+def test_pipeline_reachability_preserves_the_stop_boundary(kind, direct, later):
+    from app.services.workflow_runs.graph import PhasedEdge, PhasedGraph, PhasedNode
+    from app.services.workflow_runs.size_class.tests_scope import pipeline_later
+
+    graph = PhasedGraph(
+        nodes={"middle": PhasedNode("middle", kind, "", {}),
+               "ci": PhasedNode("ci", "platform_action", "", {"action": pipeline.ACTION}),
+               "start": PhasedNode("start", "phase", "", {})},
+        edges=[PhasedEdge("first", "start", "middle", "next", None, None, ""),
+               PhasedEdge("retry", "start", "ci", "loop", None, 1, ""),
+               PhasedEdge("last", "middle", "ci", "next", None, None, "")],
+    )
+    assert pipeline.follows(graph, "start", {"test": "run"}) is direct
+    assert pipeline_later(graph, "start") is later
+    assert not pipeline.follows(graph, "start", {})

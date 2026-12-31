@@ -1,4 +1,4 @@
-// `confluence_allowed_spaces` keeps its stored shape: disabled entries and other properties stay as stored.
+// `source_allowed_spaces` keeps its stored shape: disabled entries and other properties stay as stored.
 
 export type KeyRule = {
   pattern?: string;

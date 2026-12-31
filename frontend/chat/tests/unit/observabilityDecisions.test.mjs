@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { listAdminAreaTabRefs, resolveAdminAreaForTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, listAdminAreaTabRefs, resolveAdminAreaForTab } from "../../src/features/navigation/adminPanelAreas.ts";
 import {
   decisionRecordHref, decisionsQuery, decisionTone, EDIT_TARGETS, GATE_LABELS, policyDecisionsHref, readDecisionParams,
 } from "../../src/admin/components/observability/decisionsModel.ts";
-import { decisionHref } from "../../src/admin/components/policyEngine/policyEngineDecisions.ts";
+import { decisionHref } from "../../src/features/policyEngine/policyEngineDecisions.ts";
 
 test("Decisions lives in Observability → Govern; the Policies page has no decisions address", () => {
   assert.equal(resolveAdminAreaForTab("observabilityDecisions"), "operations");
@@ -17,6 +17,12 @@ test("every gate names where its rule is edited; Decisions edits nothing itself"
   for (const gate of Object.keys(GATE_LABELS)) {
     assert.ok(EDIT_TARGETS[gate]?.label, `${gate} needs an edit target`);
     assert.ok(EDIT_TARGETS[gate].tab || EDIT_TARGETS[gate].href);
+  }
+});
+
+test("an edit target's label starts with the area its page opens in", () => {
+  for (const { label, tab } of Object.values(EDIT_TARGETS)) {
+    if (tab) assert.equal(label.split(" › ")[0], ADMIN_AREA_CONFIGS[resolveAdminAreaForTab(tab)].title, label);
   }
 });
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_workflow import TurnRefused
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
@@ -38,9 +39,8 @@ def _message(engine: str, devices: list[UserDevice]) -> str:
             "the run over on it; or change where it runs, or abort it.")
 
 
-async def pause_for_seat(db: AsyncSession, run: WorkflowRun) -> Any:
-    from ...devices.chat_turn import DeviceTurnRefusal
-    from ...session.handovers import open_seat_entry
+async def pause_for_seat(db: AsyncSession, run: WorkflowRun) -> TurnRefused:
+    from ...data_access.seat_entries import open_seat_entry
     from ..limits import pause_run
     from ..review.choice import run_engine
 
@@ -52,11 +52,11 @@ async def pause_for_seat(db: AsyncSession, run: WorkflowRun) -> Any:
             "devices": [device.name for device in devices], "message": _message(engine, devices),
             "resume": {"kind": "restart", "node_id": run.current_node_id}})
         await open_seat_entry(db, run, {"engine": engine, "profile": PROFILE_SEAT})
-    return DeviceTurnRefusal(state="needs_configuration", reason=PAUSE_SEAT_REQUIRED, status=409)
+    return TurnRefused(PAUSE_SEAT_REQUIRED)
 
 
 async def lift_seat_pause(db: AsyncSession, run: WorkflowRun, *, actor_id: str) -> None:
-    from ...session.handovers import close_run_entries
+    from ...data_access.seat_entries import close_run_entries
     from ..pause import record_decision
 
     record_decision(db, run, kind="pause", subject=PAUSE_SEAT_REQUIRED, action="change_runtime", payload={},

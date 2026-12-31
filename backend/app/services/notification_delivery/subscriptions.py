@@ -16,7 +16,6 @@ from app.services.notification_delivery.templates import normalize_channel_type,
 
 from ...models import (
     NotificationDeliveryLog,
-    NotificationPreference,
     NotificationSubscription,
     NotificationTemplate,
     Project,
@@ -173,16 +172,3 @@ async def list_notification_log(
         stmt = stmt.where(NotificationDeliveryLog.user_id == current_user.id)
     rows = (await db.execute(stmt)).scalars().all()
     return [serialize_notification_log(row) for row in rows]
-
-
-def delivery_allowed_by_preferences(subscription: NotificationSubscription, pref: NotificationPreference) -> bool:
-    """The person's channel switches gate their catch-all (``*``) subscriptions."""
-    if str(subscription.event_type or "*").strip() not in ("", "*"):
-        return True
-    if subscription.channel_type == "email":
-        return bool(pref.email_enabled)
-    if subscription.channel_type == "slack":
-        return bool(pref.slack_enabled)
-    if subscription.channel_type == "teams":
-        return bool(pref.teams_enabled)
-    return False

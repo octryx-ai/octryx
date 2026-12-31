@@ -11,10 +11,10 @@ from sqlalchemy import func, select
 
 from app.models import AuditLog, WorkChangePlan, WorkItem
 from app.models.security.oauth_provider import OAuthGrant
-from app.services import mcp_secure_work_tools
 from app.services.mcp_knowledge_protocol import KnowledgeMcpTokenVerifier
 from app.services.mcp_work_access import INVALID_GRANT_DETAIL, resolve_work_grant_binding
 from app.services.oauth_provider import mint_access_token
+from app.services.secure_work.agent_actions import handlers as work_actions
 from tests.mcp_native_support import mcp_call, native_token
 from tests.support.mcp_work_grant_scope_support import WORK_SCOPES, _error_text, _snapshot, spies, world  # noqa: F401
 
@@ -121,17 +121,17 @@ async def test_bound_grant_allows_its_workspace(world, monkeypatch):  # noqa: F8
 
         return _service
 
-    monkeypatch.setattr(mcp_secure_work_tools, "plan_work_item_change_units", _fake("units", {"items": []}))
+    monkeypatch.setattr(work_actions, "plan_work_item_change_units", _fake("units", {"items": []}))
     monkeypatch.setattr(
-        mcp_secure_work_tools,
+        work_actions,
         "generate_change_plan",
         _fake("generate", {"id": "p", "version": 2, "status": "ready_for_review"}),
     )
     monkeypatch.setattr(
-        mcp_secure_work_tools, "start_work_item_coding_agent_execution", _fake("coding", {"status": "started"})
+        work_actions, "start_work_item_coding_agent_execution", _fake("coding", {"status": "started"})
     )
     monkeypatch.setattr(
-        mcp_secure_work_tools,
+        work_actions,
         "transition_work_item",
         _fake("transition", {"work_state": "development", "preview": {"jira_sync_preview": {}}}),
     )
@@ -198,7 +198,7 @@ async def test_admin_crosses_workspaces_only_inside_a_bound_grant(world, spies):
     assert spies == []
 
 
-async def test_empty_and_malformed_bindings_fail_closed_for_work_only(world, spies):  # noqa: F811
+async def test_empty_and_malformed_bindings_fail_closed_for_work_and_knowledge(world, spies):  # noqa: F811
     db, member = world.db, world.member
     empty = await native_token(db, user_id=member.id, scopes=WORK_SCOPES, project_ids=[])
     assert "not found" in _error_text(await mcp_call(empty, "work_item_find", {"work_item": world.items["a"].id}))
@@ -211,10 +211,8 @@ async def test_empty_and_malformed_bindings_fail_closed_for_work_only(world, spi
     assert INVALID_GRANT_DETAIL in _error_text(
         await mcp_call(malformed, "work_item_find", {"work_item": world.items["a"].id})
     )
-    # Shared OAuth consumers keep their existing semantics (follow-up, not accepted): the knowledge
-    # project list still treats the malformed binding as unrestricted.
-    neighbor = await mcp_call(malformed, "knowledge_projects", {})
-    assert not neighbor.get("isError") and {world.a, world.b} <= {p["id"] for p in neighbor["projects"]}
+    for restricted in (empty, malformed):
+        assert (await mcp_call(restricted, "knowledge_projects", {})).get("isError")
     assert spies == []
 
 

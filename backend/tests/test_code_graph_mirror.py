@@ -171,3 +171,21 @@ async def test_a_repository_whose_connection_refuses_the_remote_never_stops_the_
     results = {item["repository_id"]: item for item in await graph_refresh.backfill(db, project_id=good.project_id)}
     assert results[refused.id]["mirror_error"] == "credential_refused"
     assert results[good.id]["mirror"]["head"]
+
+
+@pytest.mark.asyncio
+async def test_graph_refresh_keeps_definition_and_recent_ticket(db, remote, mirror_root):
+    from octryx_code_intelligence.history import history_anchors
+
+    repo = await _repository(db, remote, graph_backend="native")
+    first = await mirror.ensure_mirror(db, repo)
+    work = remote.parent.parent.parent / "work"
+    (work / "app.py").write_text("def total(items):\n    return round(sum(items), 2)\n")
+    _git(work, "commit", "-qam", "DEMO-123 round total")
+    _git(work, "push", "-q", str(remote), "main")
+    refreshed = await mirror.ensure_mirror(db, repo)
+    assert refreshed["history_depth"] == 32
+    history = history_anchors(Path(refreshed["path"]), refreshed["head"], {"path": "app.py", "line_start": 1})
+    definition, change = history["commits"]
+    assert definition["commit"] == first["head"]
+    assert change["references"] == ["DEMO-123"]

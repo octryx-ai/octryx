@@ -5,7 +5,7 @@
 // quiet hours (default 19:00–08:00 Europe/Zurich, PUT keeps the channel switches).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_QUIET_HOURS } from "../../src/chat/companion/companionTypes.ts";
+import { DEFAULT_QUIET_HOURS } from "../../src/features/companion/companionTypes.ts";
 import { armNodes, armsMoving, buildActionRequest, companionLabel, countdownText, faceState, itemsToNotify, notifies, quietHoursBody, readQuietHours, secondsLeft, validQuietHours } from "../../src/chat/companion/companionModel.ts";
 import { readAttention, readAttentionItem } from "../../src/chat/companion/companionRead.ts";
 
@@ -110,6 +110,8 @@ test("label, countdown and quiet hours", () => {
   assert.equal(companionLabel(readAttention(payload({ items: [QUESTION], running: [run("1"), run("2"), run("3")] }))), "Octryx: 1 needs you, 3 working");
   assert.equal(companionLabel(readAttention(payload())), "Octryx: nothing needs you");
   assert.equal(companionLabel(null), "Octryx: not connected");
+  assert.equal(companionLabel(null, "de"), "Octryx: nicht verbunden");
+  assert.equal(companionLabel(readAttention(payload()), "de"), "Octryx: nichts offen");
   const now = Date.parse("2026-11-06T09:00:00Z");
   assert.equal(secondsLeft("2026-11-06T09:02:05Z", now), 125);
   assert.equal(countdownText(125), "2:05 left");

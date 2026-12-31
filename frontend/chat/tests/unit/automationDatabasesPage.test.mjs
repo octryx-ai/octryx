@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ADMIN_AREA_CONFIGS, listAdminAreaTabRefs } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, listAdminAreaTabRefs } from "../../src/features/navigation/adminPanelAreas.ts";
 import {
   databaseIconKind,
   databaseNeedsAttention,
@@ -16,13 +16,13 @@ import {
   queryLine,
   queryResult,
 } from "../../src/admin/components/databases/databasePresenters.ts";
-import { ADMIN_ENTRIES } from "../../src/admin/config/adminEntries.ts";
+import { ADMIN_ENTRIES } from "../../src/features/navigation/adminEntries.ts";
 
 test("Databases is a view of Connections next to Connectors", () => {
   const entry = ADMIN_ENTRIES.find((item) => item.label === "Connections");
   const pages = entry.views.flatMap((view) => (view.pages ?? []).map((page) => page.tab));
   // "connectors" has no segment: it is an alias page of Connections.
-  assert.deepEqual(pages, ["adminConnections", "mcp", "restApis", "restApiCalls", "databases", "channels", "webhooks", "schedulers", "tasks"]);
+  assert.deepEqual(pages, ["adminConnections", "mcp", "restApis", "databases", "channels", "webhooks"]);
 });
 
 test("a card says what is wrong or when it was checked", () => {

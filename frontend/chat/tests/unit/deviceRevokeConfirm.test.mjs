@@ -56,7 +56,7 @@ async function mount(revoke) {
   const window = { innerWidth: 1400, addEventListener() {}, removeEventListener() {} };
   const document = { addEventListener() {}, removeEventListener() {} };
   const loadModule = makeLoader({ "/devicesApi": api }, { window, document, console, Error });
-  const { AdminDevicesList } = loadModule("chat/devices/AdminDevicesList.tsx");
+  const { AdminDevicesList } = loadModule("features/devices/AdminDevicesList.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AdminDevicesList), { createNodeMock: () => ({ focus() {} }) }); });
   return { view, calls };

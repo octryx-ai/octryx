@@ -8,8 +8,9 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import validates
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
+from ...stored_masking import masked
 from ...time_utils import utc_now
 
 
@@ -109,8 +110,6 @@ class WorkflowRunEvent(WorkspaceBound, Base):
     @validates("detail")
     def _masked_detail(self, _key: str, value: Any) -> Any:
         # An event can carry a platform action's arguments or result text, so it is stored masked.
-        from ...services.secret_masking import masked
-
         return masked(value) if value else value
 
 

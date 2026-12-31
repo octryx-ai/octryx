@@ -29,7 +29,7 @@ const cite = { file: "m.pdf" };
 const finding = (patch = {}) => ({ setting: "port", value: "80", redacted: false, component: "web", file: "a.ini", line: 3, citation: cite,
   variants: [{ path: "a.ini-test", line: 4, value: "81" }], ...patch });
 
-test("the handbook report lists every kind of finding or says None", () => {
+test("the handbook report lists every kind of finding and names the kinds without one", () => {
   const { HandbookReportView } = loadStubbed("admin/components/workspaceKnowledge/HandbookReportView.tsx", ["/EntityGraphCitation"]);
   const report = { counts: {}, undocumented_in_known_section: [finding({ resolved_value: "8080",
     name_matches: [{ parameter: "port", default: "80", citation: null }] })],
@@ -52,7 +52,13 @@ test("the handbook report lists every kind of finding or says None", () => {
   assert.equal(hostCount(view), 52);
   const empty = create(createElement(HandbookReportView, { workspaceId: "w1", report: { counts: {}, undocumented_in_known_section: [],
     unknown_section: [], deviations: [], unresolved_placeholders: [], inconsistencies: [], documented_unused: [] } }));
-  assert.equal(all(empty, "p").filter((node) => text(node) === "None.").length, 6);
+  assert.equal(all(empty, "section").length, 0);
+  assert.equal(text(byTestId(empty, "handbook-nothing-found")[0]), "No findings for this selection.");
+  const some = create(createElement(HandbookReportView, { workspaceId: "w1", report: { ...report, deviations: [], documented_unused: [] } }));
+  assert.equal(all(some, "section").length, 4);
+  assert.equal(all(some, "h3").length, 4, "each section follows the report heading");
+  assert.equal(text(byTestId(some, "handbook-nothing-found")[0]),
+    "Nothing found for: Deviations from documented defaults · Documented but never set");
 });
 
 test("the roles page shows the matrix, the SSO cards and a Workspace's assignments, and opens the role editor", async () => {
@@ -95,7 +101,7 @@ test("the plugins page lists the image's plugins, switches one and asks for its 
   const api = { listAvailable: async () => ({ plugins: [item], viewer: { can_activate: true } }),
     loadImageReport: async () => ({ folder: "/plugins" }), switchPlugin: async (...args) => { switched.push(args); return { id: "i1", status: "active" }; } };
   const load = (mocks) => loadStubbed("admin/components/plugins/PluginsPage.tsx", ["/EmptyLine", "/SidePanel", "./AvailablePluginList",
-    "./PluginDetailPanel", "./PluginImageReport", "./PluginSettingsForm"], {}, { "./pluginsApi": { ...api, ...mocks } }).PluginsPage;
+    "./PluginDetailPanel", "./PluginImageReport", "./PluginSettingsForm"], {}, { "/pluginsApi": { ...api, ...mocks } }).PluginsPage;
   const PluginsPage = load({});
   const view = await createAsync(createElement(PluginsPage, { mode: "workspace", workspace: { id: "w1", name: "Harbor" }, isPlatformAdmin: false }));
   includesAll(text(view.root), ["Switching one on brings its skills"]);
@@ -128,7 +134,7 @@ test("the workflow runs section lists runs by state and records an approval", as
     "/api/v1/workflow-runs/r1": (init) => (init.method === "POST" ? {} : { run: { actions: [{ key: "approve", label: "Approve" },
       { key: "cancel", label: "Cancel" }] } }) });
   const { WorkflowRunsSection } = loadStubbed("admin/components/observability/WorkflowRunsSection.tsx", ["./obUi"], {},
-    { "/workflowRunModel": { ...loadStubbed("chat/workflowRun/workflowRunModel.ts", []), runsListPath: (status) => `/api/v1/workflow-runs?status=${status}`,
+    { "/workflowRunModel": { ...loadStubbed("features/workflowRun/workflowRunModel.ts", []), runsListPath: (status) => `/api/v1/workflow-runs?status=${status}`,
       runViewPath: (id) => `/api/v1/workflow-runs/${id}` } });
   const view = await createAsync(createElement(WorkflowRunsSection, { readJson }));
   includesAll(text(view.root), ["Workflow runs", "Workflow", "Deploy", "n1", "T-1", "Decide", "Fix", "Open the run"]);

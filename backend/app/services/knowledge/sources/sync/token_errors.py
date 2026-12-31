@@ -10,15 +10,6 @@ from ....connector_auth.oidc_client_credentials import (
     CODE_UNAUTHORIZED_CLIENT,
     OidcTokenError,
 )
-from ....connector_auth.servicenow_password_grant import (
-    CODE_INVALID_CLIENT as OAUTH_INVALID_CLIENT,
-)
-from ....connector_auth.servicenow_password_grant import (
-    CODE_INVALID_GRANT as OAUTH_INVALID_GRANT,
-)
-from ....connector_auth.servicenow_password_grant import (
-    CODE_UNAUTHORIZED_CLIENT as OAUTH_UNAUTHORIZED_CLIENT,
-)
 from .contract import (
     REASON_CONNECTION_NOT_CONFIGURED,
     REASON_EGRESS_REFUSED,
@@ -27,7 +18,7 @@ from .contract import (
     REASON_SOURCE_UNAVAILABLE,
 )
 
-_OAUTH_REFUSALS = (OAUTH_INVALID_CLIENT, OAUTH_INVALID_GRANT, OAUTH_UNAUTHORIZED_CLIENT)  # also password grant
+_OAUTH_REFUSALS = ("oauth_invalid_client", "oauth_invalid_grant", "oauth_unauthorized_client")  # also password grant
 
 
 def reason_for_token_error(error: OidcTokenError) -> str:

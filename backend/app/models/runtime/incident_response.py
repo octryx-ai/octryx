@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text, select
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -50,6 +50,14 @@ class SafeModeState(WorkspaceBound, Base):
     notify_users = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
+
+    @classmethod
+    def blocking_query(cls, project_id):
+        return select(cls.id, cls.reason).where(
+            cls.state == SAFE_MODE_ACTIVE,
+            cls.block_new_runs.is_(True),
+            cls.project_id.is_(None) | (cls.project_id == project_id),
+        ).order_by(cls.project_id.is_not(None)).limit(1)
 
     project = relationship("Project")
 

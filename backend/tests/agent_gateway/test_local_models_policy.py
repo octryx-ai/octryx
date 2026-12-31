@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog
-from app.services.model_gateway.inbound.openai_service import LOCAL_MIN_OUTPUT_TOKENS, local_upstream
+from app.services.gateway_requests.openai_service import LOCAL_MIN_OUTPUT_TOKENS, local_upstream
 from tests.policy_engine_support import bearer, make_user
 
 ROUTE = "/api/v1/admin/local-models"

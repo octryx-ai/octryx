@@ -1,0 +1,40 @@
+/* Agents, workflow definitions, check results, effective setup, tools and flows: list feedback, the check result
+   panel and the just-made flow. Tokens only, so both themes follow. */
+.aw-active-filters, .work-flows__filter {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); min-width: 0;
+  color: var(--cs-ink-muted); font-size: var(--ds-text-sm);
+}
+.aw-active-filters > span { min-width: 0; overflow-wrap: anywhere; }
+
+.aw-load-problem, .work-flows__load-problem {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-3); border: 1px solid var(--cs-danger); border-radius: var(--ds-radius-lg);
+  background: var(--cs-danger-soft); color: var(--cs-danger-ink); font-size: var(--ds-text-sm);
+}
+.aw-load-problem > span, .work-flows__load-problem > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.aw-load-problem [aria-disabled="true"] { cursor: progress; opacity: 0.6; }
+
+.aw-scope { margin: 0; color: var(--cs-ink); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); overflow-wrap: anywhere; }
+
+.aw-table tbody tr.aw-row-static { cursor: default; }
+.aw-table tbody tr.aw-row-static:hover td { background: transparent; }
+.aw-row-action { text-align: left; overflow-wrap: anywhere; }
+
+.aw-check-result { display: grid; gap: var(--ds-space-4); min-width: 0; }
+.aw-check-result dd { min-width: 0; overflow-wrap: anywhere; }
+.aw-check-outcomes { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.aw-check-outcome {
+  min-width: 0; padding: var(--ds-space-3); border: 1px solid var(--cs-border); border-radius: var(--ds-radius-lg);
+  background: var(--cs-surface); color: var(--cs-ink); font-size: var(--ds-text-sm); overflow-wrap: anywhere;
+}
+.aw-check-outcome p { margin: var(--ds-space-2) 0 0; white-space: pre-wrap; }
+
+.work-flows__row--new { border-color: var(--cs-accent); background: var(--cs-accent-soft); }
+
+@media (max-width: 760px) {
+  .aw-active-filters .admin-panel__action-btn, .aw-load-problem .admin-panel__action-btn,
+  .work-flows__load-problem .work-area__button, .aw-row-action { min-height: var(--ds-control-touch); }
+  .aw-toolbar .admin-users__toolbar-select { flex: 1 1 9rem; }
+  /* No hover tooltip on a phone: the whole description is readable. */
+  .tool-catalog .tool-catalog__desc { display: block; -webkit-line-clamp: none; }
+}

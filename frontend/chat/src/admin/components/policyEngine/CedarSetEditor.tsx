@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import type { ComponentType } from "react";
 
 import type { CedarEditorProps } from "./CedarPolicyEditor";
-import { STATE_LABELS } from "./policyEngineStatus";
-import { diffSummary } from "./policyEngineVersions";
-import type { PolicyIssue, PolicyVersion } from "./policyEngineVersions";
+import { text as t, useLocale } from "../../../i18n/index";
+import { stateName } from "../../../features/policyEngine/policyEngineStatus";
+import { diffSummary } from "../../../features/policyEngine/policyEngineVersions";
+import type { PolicyIssue, PolicyVersion } from "../../../features/policyEngine/policyEngineVersions";
 import { PolicyTestReport } from "./PolicyTestReport";
-import { cedarSetActions, useCedarSet } from "./useCedarSet";
+import { cedarSetActions, liveText, useCedarSet } from "./useCedarSet";
 import type { Message } from "./useCedarSet";
 
 // Back, the working version's state, Validate and Save to draft.
@@ -19,19 +20,20 @@ function CedarToolbar({ working, busy, editable, dirty, onBack, onValidate, onSa
   onValidate: () => void;
   onSave: () => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="policies__flex-between">
       <div className="policies__row">
-        <button type="button" className="admin-panel__action-btn" data-testid="cedar-back" onClick={onBack}>← Policies</button>
-        <span className="admin-panel__title">Hand-written Cedar</span>
+        <button type="button" className="admin-panel__action-btn" data-testid="cedar-back" onClick={onBack}>{t(locale, "← Policies", "← Richtlinien")}</button>
+        <span className="admin-panel__title">{t(locale, "Hand-written Cedar", "Handgeschriebener Cedar-Code")}</span>
         <span className="work-badge work-badge--neutral" data-testid="cedar-working-state">
-          {working ? `Version ${working.version}: ${STATE_LABELS[working.state] ?? working.state}` : "No draft"}
+          {working ? `Version ${working.version}: ${stateName(working.state, locale)}` : t(locale, "No draft", "Kein Entwurf")}
         </span>
       </div>
       <div className="policies__row">
-        <button type="button" className="admin-panel__action-btn" data-testid="cedar-validate" disabled={busy} onClick={onValidate}>Validate</button>
+        <button type="button" className="admin-panel__action-btn" data-testid="cedar-validate" disabled={busy} onClick={onValidate}>{t(locale, "Validate", "Prüfen")}</button>
         <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="cedar-save"
-          disabled={busy || !editable || !dirty} onClick={onSave}>Save to draft</button>
+          disabled={busy || !editable || !dirty} onClick={onSave}>{t(locale, "Save to draft", "Im Entwurf speichern")}</button>
       </div>
     </div>
   );
@@ -48,24 +50,27 @@ function CedarFeedback({ editable, issues, working, conflict, busy, message, onL
   onLoadTheirs: () => void;
   onOverwrite: (digest: string) => void;
 }) {
+  const locale = useLocale();
   return (
     <>
-    {!editable ? <div className="policies__note">This version is in review: its text is frozen. Withdraw it to edit again.</div> : null}
+    {!editable ? <div className="policies__note">{t(locale, "This version is in review: its text is frozen. Withdraw it to edit again.",
+      "Diese Version wird geprüft: Ihr Text ist gesperrt. Ziehen Sie sie zurück, um sie wieder zu bearbeiten.")}</div> : null}
     {issues.length ? (
       <ul className="workspace-classification__message" role="alert" data-testid="cedar-issues">
         {issues.map((item, index) => (
-          <li key={`${item.policyId}-${index}`}>{item.policyId ? `${item.policyId}: ` : ""}{item.message}{item.line ? ` (line ${item.line})` : ""}</li>
+          <li key={`${item.policyId}-${index}`}>{item.policyId ? `${item.policyId}: ` : ""}{item.message}{item.line ? t(locale, ` (line ${item.line})`, ` (Zeile ${item.line})`) : ""}</li>
         ))}
       </ul>
     ) : null}
     {working?.testReport ? <PolicyTestReport report={working.testReport} /> : null}
     {conflict ? (
       <div className="policies__warn" role="alert" data-testid="cedar-conflict">
-        Someone else saved draft v{conflict.version} while you were editing. Your text is still in the editor.
+        {t(locale, `Someone else saved draft v${conflict.version} while you were editing. Your text is still in the editor.`,
+          `Jemand anderes hat Entwurf v${conflict.version} gespeichert, während Sie ihn bearbeitet haben. Ihr Text ist noch im Editor.`)}
         <div className="policies__row">
-          <button type="button" className="admin-panel__action-btn" data-testid="cedar-conflict-load" disabled={busy} onClick={onLoadTheirs}>Load their version (discard mine)</button>
+          <button type="button" className="admin-panel__action-btn" data-testid="cedar-conflict-load" disabled={busy} onClick={onLoadTheirs}>{t(locale, "Load their version (discard mine)", "Andere Version laden (meine verwerfen)")}</button>
           <button type="button" className="admin-panel__action-btn admin-panel__action-btn--danger" data-testid="cedar-conflict-overwrite" disabled={busy}
-            onClick={() => onOverwrite(conflict.digest)}>Save mine over it</button>
+            onClick={() => onOverwrite(conflict.digest)}>{t(locale, "Save mine over it", "Mit meiner überschreiben")}</button>
         </div>
       </div>
     ) : null}
@@ -88,6 +93,7 @@ export function CedarSetEditor({ editor: EditorComponent, schema, published, wor
   onBack: () => void;
   onChanged: () => Promise<void>;
 }) {
+  const locale = useLocale();
   const state = useCedarSet(published, working, initialDiff);
   const { text, setText, note, setNote, issues, setIssues, live, showDiff, setShowDiff, busy, message, conflict, onLiveIssues } = state;
   const { validate, save, loadTheirs } = cedarSetActions(state, working, onChanged);
@@ -100,27 +106,26 @@ export function CedarSetEditor({ editor: EditorComponent, schema, published, wor
     <div className="policies__pane" data-testid="cedar-policies">
       <CedarToolbar working={working} busy={busy} editable={editable} dirty={dirty} onBack={onBack}
         onValidate={() => void validate()} onSave={() => void save()} />
-      <section className="admin-panel__card" aria-label="Custom policies" data-testid="cedar-custom">
+      <section className="admin-panel__card" aria-label={t(locale, "Custom policies", "Eigene Richtlinien")} data-testid="cedar-custom">
         <p className="admin-panel__hint">
-          The whole custom policy set as Cedar. Each policy is a <span className="admin-policy-inline-code">forbid</span> with a unique
-          <span className="admin-policy-inline-code">@id</span>; it narrows the generated baseline and always wins over it. Published: {published ? `version ${published.version}` : "none"}.
+          {t(locale, "The whole custom policy set as Cedar. Each policy is a ", "Der gesamte eigene Richtliniensatz als Cedar. Jede Richtlinie ist ein ")}<span className="admin-policy-inline-code">forbid</span>
+          {t(locale, " with a unique", " mit eindeutiger ")}<span className="admin-policy-inline-code">@id</span>
+          {t(locale, "; it narrows the generated baseline and always wins over it. Published: ", "; sie schränkt die generierten Grundregeln ein und hat immer Vorrang. Veröffentlicht: ")}
+          {published ? t(locale, `version ${published.version}`, `Version ${published.version}`) : t(locale, "none", "keine")}.
         </p>
         <div className="admin-panel__form-grid">
-          <label className="admin-panel__field"><span>Change note</span>
+          <label className="admin-panel__field"><span>{t(locale, "Change note", "Änderungsnotiz")}</span>
             <input type="text" value={note} maxLength={500} disabled={!editable || busy} data-testid="cedar-note" onChange={(event) => setNote(event.target.value)} /></label>
         </div>
         <label className="policies__row policies__src">
           <input type="checkbox" checked={showDiff} data-testid="cedar-diff-toggle" onChange={(event) => setShowDiff(event.target.checked)} />
-          Compare with the published version (+{diff.added} / −{diff.removed} lines)
+          {t(locale, `Compare with the published version (+${diff.added} / −${diff.removed} lines)`, `Mit der veröffentlichten Version vergleichen (+${diff.added} / −${diff.removed} Zeilen)`)}
         </label>
-        <Suspense fallback={<p className="admin-panel__hint">Loading the editor…</p>}>
+        <Suspense fallback={<p className="admin-panel__hint">{t(locale, "Loading the editor…", "Editor wird geladen…")}</p>}>
           <EditorComponent value={text} onChange={(next) => { setText(next); setIssues([]); }} readOnly={!editable || busy}
             schema={schema} original={published?.policies ?? ""} showDiff={showDiff} onLiveIssues={onLiveIssues} />
         </Suspense>
-        <p className="admin-panel__hint" data-testid="cedar-live">
-          {live === null ? "Live validation is not available in this browser; the server validates on save."
-            : live.length ? `${live.length} problem${live.length === 1 ? "" : "s"} found while typing.` : "No problem found while typing."}
-        </p>
+        <p className="admin-panel__hint" data-testid="cedar-live">{liveText(live, locale)}</p>
         <CedarFeedback editable={editable} issues={issues} working={working} conflict={conflict} busy={busy} message={message}
           onLoadTheirs={loadTheirs} onOverwrite={(digest) => void save(digest)} />
       </section>

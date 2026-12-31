@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import {
   CHILDREN_FIELDS,
   childrenDefaultsText,
@@ -9,7 +9,7 @@ import {
   type ChildrenField,
   type ChildrenSettings,
 } from "./childrenSettingsModel";
-import { settingsErrorText } from "./workspaceSettingsModel";
+import { settingsErrorText } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 const asText = (settings: ChildrenSettings): Record<ChildrenField, string> =>
   Object.fromEntries(CHILDREN_FIELDS.map(({ key }) => [key, settings[key] === null ? "" : String(settings[key])])) as

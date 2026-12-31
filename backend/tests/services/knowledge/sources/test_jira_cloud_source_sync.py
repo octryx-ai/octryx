@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 
 import httpx
 import pytest
 
-from app.models.project.knowledge_source_sync import CONNECTOR_KIND_JIRA
+from app.connector_packs.jira import PROVIDER
+from app.services.jira_connector.api import text_to_adf
+from app.services.knowledge.sources.sync import jira_release_status as status_module
 from app.services.knowledge.sources.sync.connections import SourceConnection
 from app.services.knowledge.sources.sync.contract import ConnectorError
 from app.services.knowledge.sources.sync.http import SourceReader
@@ -15,7 +19,7 @@ from app.services.knowledge.sources.sync.jira import JiraConnector
 from app.services.knowledge.sources.sync.jira_release_config import ReleaseConfig
 from app.services.knowledge.sources.sync.jira_releases import release_jql, search_release_issues
 from app.services.knowledge.sources.sync.jira_render import _body, render_issue
-from app.tools.jira_impl._jira_cloud import text_to_adf
+from app.tool_definitions import get_tool_definition_metadata
 from tests import source_stub_support as stubs
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
 
@@ -28,7 +32,7 @@ RELEASES = ReleaseConfig(products=(("OPS", "acme-orders"),))
 
 def _connection(base_url: str = CLOUD) -> SourceConnection:
     return SourceConnection(
-        kind=CONNECTOR_KIND_JIRA, base_url=base_url, principal=cloud_stub.CLOUD_EMAIL, secret=cloud_stub.CLOUD_TOKEN,
+        kind=PROVIDER.key, base_url=base_url, principal=cloud_stub.CLOUD_EMAIL, secret=cloud_stub.CLOUD_TOKEN,
         allowed_scopes=frozenset({"OPS"}),
     )
 
@@ -143,6 +147,7 @@ async def test_an_empty_page_while_more_remain_is_a_truncation(platform):
     "/rest/api/2/issue/OPS-1/rest/api/3/search/jql",
     "/rest/api/3/search/jql/../../2/issue",
     "/rest/api/3/search/jqlx",
+    "/rest/api/3/search/jql?override=true",
 ])
 async def test_the_reader_refuses_any_other_post_before_it_is_sent(path):
     seen: list[dict] = []
@@ -151,7 +156,7 @@ async def test_the_reader_refuses_any_other_post_before_it_is_sent(path):
     with pytest.raises(ConnectorError):
         await reader._request_json("POST", path, body={"fields": {}})
     assert seen == [], "nothing was sent"
-    assert (await reader.post_search_jql({"jql": "project = OPS", "fields": ["summary"], "maxResults": 1}))["issues"]
+    assert (await reader.post_search({"jql": "project = OPS", "fields": ["summary"], "maxResults": 1}))["issues"]
 
 
 def test_adf_bodies_render_as_text_and_wiki_text_is_unchanged():
@@ -188,3 +193,43 @@ def test_an_issue_with_malformed_adf_bodies_still_renders():
                                       "comment": {"comments": [{"body": {"type": "doc", "content": 9}}]}})
 
     assert rendered.startswith("# OPS-9: Broken body") and "## Description\n\n# \n\nkept" in rendered
+
+
+@pytest.mark.asyncio
+async def test_post_permission_is_bound_to_the_owning_source_and_exact_origin(monkeypatch):
+    from dataclasses import replace
+
+    from app.services.knowledge.sources.sync import http
+
+    seen = []
+    reader = SourceReader(_connection(), transport=_transport(seen))
+    with pytest.raises(ConnectorError):
+        await reader._send("POST", "https://other.example.test/rest/api/3/search/jql", None, {})
+    other = SourceReader(replace(_connection(), kind="other"), transport=_transport(seen))
+    with pytest.raises(ConnectorError):
+        await other.post_search({})
+    monkeypatch.setattr(http, "provider_modules", lambda **kwargs: {})
+    with pytest.raises(ConnectorError):
+        await reader.post_search({})
+    assert seen == []
+
+
+def test_the_release_and_status_code_can_only_send_get() -> None:
+    sync_dir = Path(status_module.__file__).parent
+    modules = ["jira.py", "jira_releases.py", "jira_release_status.py", "jira_release_render.py"]
+    for name in modules:
+        source = (sync_dir / name).read_text(encoding="utf-8")
+        assert not re.search(r"\.(post|put|patch|delete|request|stream|send)\(", source), name
+    from app.services.knowledge.sources.sync import http
+
+    reader = Path(http.__file__).read_text(encoding="utf-8")
+    assert re.search(r"\bclient\.get\(", reader)
+    from app.connector_registry import provider_modules
+
+    searches = provider_modules(point="knowledge.read_search")
+    assert {kind: module.SEARCH_PATH for kind, module in searches.items()} == {"jira": "/rest/api/3/search/jql"}
+    assert len(re.findall(r"\.post\(", reader)) == 1 and 'url == self.base_url + self._search_path()' in reader
+    assert not re.search(r"\.(put|patch|delete|request|stream)\(", reader)
+    metadata = get_tool_definition_metadata("jira_release_status")
+    assert (metadata.risk, metadata.approval_required, metadata.mutates_state) == ("read", False, False)
+    assert metadata.connector == "jira"

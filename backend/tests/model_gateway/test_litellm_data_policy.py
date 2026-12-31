@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from app.models import Project
+from app.services.gateway_contract.alias_catalog import DATA_POLICY_CLASSES
+from app.services.gateway_contract.errors import normalize_denial_reason
 from app.services.model_gateway.data_policy import (
     CLASSIFICATION_SOURCE_PROJECT_CONFIG,
     CLASSIFICATION_SOURCE_SESSION_RAISE,
@@ -19,8 +21,6 @@ from app.services.model_gateway.data_policy import (
     resolve_data_classification,
     resolve_workspace_data_classification,
 )
-from app.services.model_gateway.litellm.alias_catalog import DATA_POLICY_CLASSES
-from app.services.model_gateway.litellm.errors import normalize_denial_reason
 from tests.model_gateway.conftest import workspace_classification
 from tests.model_gateway.litellm_data_policy_support import EXCESSIVE_CLASSIFICATIONS
 

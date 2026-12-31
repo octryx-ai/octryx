@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 
 from app.services.agent_gateway.command_strict import strict_argv
-from app.services.agent_gateway.command_tokens import Segment
+from app.services.command_analysis.command_tokens import Segment
 
-from ...agent_gateway.command_match import segment_matches
+from ...command_analysis.command_match import segment_matches
 from .read_only_commands import _command_name
 
 # The test command allow-list (pytest): positional test paths / node ids and these options only — everything else

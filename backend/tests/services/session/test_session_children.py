@@ -6,7 +6,11 @@ from sqlalchemy import select
 from app.models import Approval, DeviceJob, Project, Session
 from app.services.devices.job_events import apply_event
 from app.services.devices.jobs import request_stop
-from app.services.session.children.limits import (
+from app.services.session.children.prompts import REPORT_INSTRUCTION
+from app.services.session.children.slots import children_of
+from app.services.session.children.spawn import start_children
+from app.services.session.children.tasks import ChildTask, TaskError, parse_tasks
+from app.services.session_contracts.child_limits import (
     CHILD_TASK_KEY,
     STATE_FAILED,
     STATE_FINISHED,
@@ -15,10 +19,6 @@ from app.services.session.children.limits import (
     STATE_RUNNING,
     TRIGGER_CHILD,
 )
-from app.services.session.children.prompts import REPORT_INSTRUCTION
-from app.services.session.children.slots import children_of
-from app.services.session.children.spawn import start_children
-from app.services.session.children.tasks import ChildTask, TaskError, parse_tasks
 from tests.devices.test_agent_runtime_pool import _runner
 from tests.devices.test_runner_pool import _runners_on  # noqa: F401 - the server runners are on
 

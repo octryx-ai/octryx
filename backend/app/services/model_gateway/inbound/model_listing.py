@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..litellm.alias_catalog import AliasEntry
+from ...gateway_contract.alias_entry import AliasEntry
 
 SOURCE_COMPANY = "company"
 SOURCE_SUBSCRIPTION = "subscription"
@@ -65,7 +65,9 @@ def company_alias(model: str) -> str | None:
 
 def list_page(models: Sequence[PickerModel], query: Mapping[str, str]) -> dict[str, Any] | None:
     raw_limit = str(query.get("limit") or DEFAULT_LIST_LIMIT)
-    if not raw_limit.isdigit() or not 1 <= int(raw_limit) <= MAX_LIST_LIMIT:
+    # ``isdigit`` alone also accepts digits ``int`` cannot read ("²"), and ``int`` refuses very long numbers.
+    plain = raw_limit.isascii() and raw_limit.isdigit() and len(raw_limit) <= len(str(MAX_LIST_LIMIT))
+    if not plain or not 1 <= int(raw_limit) <= MAX_LIST_LIMIT:
         return None
     limit = int(raw_limit)
     ids = [model.id for model in models]

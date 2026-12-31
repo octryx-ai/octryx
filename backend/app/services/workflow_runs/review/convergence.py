@@ -7,6 +7,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from octryx_code_intelligence import read_diff
+
 from .verdict import (
     BLOCKING_SEVERITIES,
     VERDICT_CHANGES,
@@ -193,12 +195,7 @@ def _with_id(finding: Finding, ident: str) -> Finding:
 
 
 def changed_paths(diff: str) -> tuple[str, ...]:
-    paths: list[str] = []
-    for match in re.finditer(r"^diff --git a/(\S+) b/(\S+)$", diff or "", re.MULTILINE):
-        for path in match.groups():
-            if path not in paths:
-                paths.append(path)
-    return tuple(paths)
+    return read_diff(diff or "").paths
 
 
 __all__ = ["FIXED", "FOLLOW_UP_RULE", "NOT_FIXED", "Scope", "Settled", "changed_paths", "follow_up_task",

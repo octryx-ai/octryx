@@ -14,11 +14,11 @@ from ...models import RefreshToken, User
 from ...time_utils import utc_now, utc_now_aware
 from ..api_key import API_KEY_PREFIX, authenticate_api_key
 from ..secret import encrypt_secret
+from .login_mode import LOGIN_NOT_PERMITTED_DETAIL, login_permitted
 from .tokens import _hash_refresh_token, _verify_refresh_token_bcrypt, decode_token, verify_password
 
 
 async def resolve_bearer_principal_user_id(db: AsyncSession, token: str) -> str:
-    """Resolve a Bearer token to a user id for middleware-level observability."""
 
     raw_token = str(token or "").strip()
     if raw_token.startswith(API_KEY_PREFIX):
@@ -28,7 +28,6 @@ async def resolve_bearer_principal_user_id(db: AsyncSession, token: str) -> str:
 
 
 async def authenticate_user(db: AsyncSession, username: str, password: str) -> User | None:
-    """Authenticate user by username/password. Returns User or None."""
     result = await db.execute(select(User).where(User.username == username))
     user = result.scalar_one_or_none()
     if not user or not verify_password(password, user.password_hash):
@@ -88,6 +87,10 @@ async def rotate_refresh_token(
         raise AuthenticationError("User not found or inactive")
     token_row.revoked_at = utc_now()
     token_row.last_used_at = utc_now()
+    if not await login_permitted(db, user.id):
+        # Commit the revocation before refusing: a later grant must need a new sign-in, not revive this token.
+        await db.commit()
+        raise AuthenticationError(LOGIN_NOT_PERMITTED_DETAIL)
     new_refresh_token = await create_refresh_token(
         db,
         user_id=user.id,

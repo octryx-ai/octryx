@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 from app.services.secret import resolve_secret_refs
 
 from ...models import DatabaseConnector
+from .admin_rules import _load_connector
+from .common import secret_scope as connector_secret_scope
 
 ENGINE_CACHE: dict[str, AsyncEngine] = {}
 
@@ -96,3 +98,11 @@ async def resolve_connector_config(
     config = dict(connector.connection_config or {})
     return await resolve_secret_refs(db, config, tool_name=secret_scope, project_id=connector.project_id,
                                      purpose="database_connector.query")
+
+
+async def open_connector_engine(db: AsyncSession, connector_id: str) -> AsyncEngine:
+    connector = await _load_connector(db, connector_id)
+    resolved = await resolve_connector_config(
+        db, connector=connector, secret_scope=connector_secret_scope(connector.id)
+    )
+    return await get_connector_engine(connector, resolved)

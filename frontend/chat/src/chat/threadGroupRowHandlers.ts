@@ -22,91 +22,99 @@ export function countThreadTree(threads: ThreadSummary[]): number {
 
 export type ThreadActionHandler = (thread: ThreadSummary) => void | Promise<void>;
 
-export function createThreadRowHandlers({
-  bulk,
-  onEnterBulk,
-  onSelect,
-  onPinToggle,
-  onArchive,
-  longPress,
-  setRenamingThreadId,
-}: {
+type BulkEntry = {
   bulk?: ThreadGroupBulk;
   onEnterBulk?: (thread: ThreadSummary) => void;
-  onSelect: (thread: ThreadSummary) => void | Promise<void>;
-  onPinToggle: (thread: ThreadSummary) => void | Promise<void>;
+};
+type LongPressRef = MutableRefObject<{ timer: number | null; fired: boolean }>;
+type RowClickArgs = BulkEntry & { onSelect: ThreadActionHandler; longPress: LongPressRef };
+type RowKeyArgs = BulkEntry & {
+  onPinToggle: ThreadActionHandler;
   onArchive: ThreadActionHandler;
-  longPress: MutableRefObject<{ timer: number | null; fired: boolean }>;
   setRenamingThreadId: Dispatch<SetStateAction<string | null>>;
-}) {
-const handleRowClick = (
-  thread: ThreadSummary,
-  selectable: boolean,
-  event: MouseEvent<HTMLButtonElement>,
-) => {
-  if (longPress.current.fired) {
-    longPress.current.fired = false;
-    event.preventDefault();
-    return;
-  }
-  if (bulk) {
-    // In bulk mode a row click toggles; it never navigates.
-    if (selectable) {
+};
+
+function createRowClickHandler({ bulk, onEnterBulk, onSelect, longPress }: RowClickArgs) {
+  return (
+    thread: ThreadSummary,
+    selectable: boolean,
+    event: MouseEvent<HTMLButtonElement>,
+  ) => {
+    if (longPress.current.fired) {
+      longPress.current.fired = false;
       event.preventDefault();
-      bulk.onToggleRow(thread, event.shiftKey);
+      return;
     }
-    return;
-  }
-  if (selectable && onEnterBulk && (event.shiftKey || event.metaKey || event.ctrlKey)) {
-    event.preventDefault();
-    onEnterBulk(thread);
-    return;
-  }
-  void onSelect(thread);
-};
-
-const startLongPress = (thread: ThreadSummary, selectable: boolean) => {
-  if (bulk || !selectable || !onEnterBulk) {
-    return;
-  }
-  cancelLongPress();
-  longPress.current.timer = window.setTimeout(() => {
-    longPress.current = { timer: null, fired: true };
-    onEnterBulk(thread);
-  }, 480);
-};
-
-const cancelLongPress = () => {
-  if (longPress.current.timer !== null) {
-    window.clearTimeout(longPress.current.timer);
-    longPress.current.timer = null;
-  }
-};
-
-const handleRowKeyDown = (
-  thread: ThreadSummary,
-  selectable: boolean,
-  event: KeyboardEvent<HTMLButtonElement>,
-) => {
-  if (!bulk && selectable && onEnterBulk && event.key.toLowerCase() === "x") {
-    event.preventDefault();
-    onEnterBulk(thread);
-  }
-  if (!bulk && event.key === "F2") {
-    event.preventDefault();
-    setRenamingThreadId(thread.id);
-  }
-  if (!bulk && !event.metaKey && !event.ctrlKey && !event.altKey) {
-    const key = event.key.toLowerCase();
-    if (key === "p") {
-      event.preventDefault();
-      void onPinToggle(thread);
-    } else if (key === "e" && thread.status !== "archived") {
-      event.preventDefault();
-      void onArchive(thread);
+    if (bulk) {
+      // In bulk mode a row click toggles; it never navigates.
+      if (selectable) {
+        event.preventDefault();
+        bulk.onToggleRow(thread, event.shiftKey);
+      }
+      return;
     }
-  }
-};
+    if (selectable && onEnterBulk && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      onEnterBulk(thread);
+      return;
+    }
+    void onSelect(thread);
+  };
+}
 
-  return { handleRowClick, startLongPress, cancelLongPress, handleRowKeyDown };
+function createLongPressHandlers({ bulk, onEnterBulk, longPress }: BulkEntry & { longPress: LongPressRef }) {
+  const cancelLongPress = () => {
+    if (longPress.current.timer !== null) {
+      window.clearTimeout(longPress.current.timer);
+      longPress.current.timer = null;
+    }
+  };
+
+  const startLongPress = (thread: ThreadSummary, selectable: boolean) => {
+    if (bulk || !selectable || !onEnterBulk) {
+      return;
+    }
+    cancelLongPress();
+    longPress.current.timer = window.setTimeout(() => {
+      longPress.current = { timer: null, fired: true };
+      onEnterBulk(thread);
+    }, 480);
+  };
+
+  return { startLongPress, cancelLongPress };
+}
+
+function createRowKeyDownHandler({ bulk, onEnterBulk, onPinToggle, onArchive, setRenamingThreadId }: RowKeyArgs) {
+  return (
+    thread: ThreadSummary,
+    selectable: boolean,
+    event: KeyboardEvent<HTMLButtonElement>,
+  ) => {
+    if (!bulk && selectable && onEnterBulk && event.key.toLowerCase() === "x") {
+      event.preventDefault();
+      onEnterBulk(thread);
+    }
+    if (!bulk && event.key === "F2") {
+      event.preventDefault();
+      setRenamingThreadId(thread.id);
+    }
+    if (!bulk && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const key = event.key.toLowerCase();
+      if (key === "p") {
+        event.preventDefault();
+        void onPinToggle(thread);
+      } else if (key === "e" && thread.status !== "archived") {
+        event.preventDefault();
+        void onArchive(thread);
+      }
+    }
+  };
+}
+
+export function createThreadRowHandlers(args: RowClickArgs & RowKeyArgs) {
+  return {
+    handleRowClick: createRowClickHandler(args),
+    ...createLongPressHandlers(args),
+    handleRowKeyDown: createRowKeyDownHandler(args),
+  };
 }

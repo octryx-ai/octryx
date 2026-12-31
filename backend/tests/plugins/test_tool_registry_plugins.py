@@ -28,7 +28,7 @@ def test_get_all_tools_with_plugins_does_not_inline_mcp_tools(monkeypatch):
 
 def test_mcp_plugin_tools_are_not_model_visible_plugin_tools(monkeypatch):
     from app.plugins.core import manager as plugin_manager_module
-    from app.tools.definitions import get_tool_definition_metadata
+    from app.tool_definitions import get_tool_definition_metadata
 
     class FakeMcpPlugin:
         metadata = SimpleNamespace(id="mcp")

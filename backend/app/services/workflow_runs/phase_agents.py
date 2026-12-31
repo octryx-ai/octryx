@@ -6,7 +6,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..platform_agents.catalog import ASSISTANT, ENGINEER, ceiling_covers
+from ..platform_agent_contracts.ceilings import ceiling_covers
+from ..platform_agent_contracts.identity import ASSISTANT, ENGINEER
 from ..platform_agents.published import PublishedPlatformAgent, published_agent_refusal, published_platform_agent
 from ..platform_agents.seeds import SEEDS_BY_KEY
 from .graph import NODE_PHASE, NODE_REVIEW, PhasedGraph, parse_phased_definition

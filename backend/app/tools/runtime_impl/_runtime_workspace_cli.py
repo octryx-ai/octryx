@@ -32,7 +32,7 @@ from ._runtime_cli_helpers import (
 )
 from ._runtime_cli_script_resolution import _maybe_resolve_script_command
 from ._runtime_command_policy import _policy_block_result
-from ._runtime_cwd_resolution import _resolve_cwd
+from .cwd_resolution import resolve_cwd
 
 
 class RunCLICommandTool:
@@ -46,7 +46,7 @@ class RunCLICommandTool:
         if not command:
             return {"kind": "shell", "title": "CLI command", "summary": "", "details": ["No command provided."]}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError:
             cwd = _workspace_root(context)
         return build_command_change_preview(self.name, command, cwd=str(cwd))
@@ -60,7 +60,7 @@ class RunCLICommandTool:
 
         timeout_sec = int(params.get("timeout_sec") or 30)
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {
                 "error": str(exc),

@@ -12,7 +12,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app.models import AuditLog, WorkItemAnalysis, WorkItemWorkflowDefinition
+from app.models import AuditLog, WorkItemAnalysis, WorkItemSyncConfig, WorkItemWorkflowDefinition
 from app.services.project import service as project_service
 from app.services.work_item_analysis import reporter_questions
 from app.services.work_item_analysis.reporter_questions import ask_reporter
@@ -44,6 +44,11 @@ async def _setup(db, monkeypatch, *, config=CLOUD, sync_mode="execute", sync_bac
                  questions=("When did it last work?",), jira: Jira | None = None, source_type="jira"):
     env = await seed_env(db, monkeypatch, source_type=source_type)
     env.item.source_key = "BRD-7"
+    intake = WorkItemSyncConfig(name="Intake", project_id=env.workspace_id, source_type=source_type, is_active=True,
+                                source_instance=env.item.source_instance, sync_options_json={}, created_by=env.user.id)
+    db.add(intake)
+    await db.flush()
+    env.item.sync_config_id = intake.id
     if workflow:
         db.add(WorkItemWorkflowDefinition(
             id=str(uuid.uuid4()), name="Standard", project_id=env.workspace_id, is_default=True, is_active=True,

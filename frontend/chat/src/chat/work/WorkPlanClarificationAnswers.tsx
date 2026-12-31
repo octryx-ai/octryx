@@ -1,14 +1,16 @@
 import { useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 
+import { text, useLocale } from "../../i18n/index";
 import type { WorkChangePlan } from "./workChangePlanTypes";
 import {
   checkClarificationDraft,
-  clarificationErrorText,
   isAnswerable,
   retainedClarification,
   type ClarificationAnswer,
 } from "./workPlanClarificationModel";
-import { formatDateTime } from "./workUtils";
+import { answerProblemText, answersTotalProblemText, clarificationProblemText } from "./workPlanClarificationText";
+import { planTime } from "./workPlansText";
+import { useCanManageWork } from "./workAccess";
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const next = { ...record };
@@ -22,17 +24,22 @@ type DraftCheck = ReturnType<typeof checkClarificationDraft>;
 
 // The answers a revised version was generated from, with who answered and what stayed open.
 function RetainedAnswers({ retained }: { retained: Retained }) {
+  const locale = useLocale();
+  const open = retained.unanswered.length;
   return (
     <div className="work-change-plan__delta" data-testid="clarification-retained">
-      <strong>Answers from v{retained.sourceVersion}</strong>
+      <strong>{text(locale, "Answers from", "Antworten aus")} v{retained.sourceVersion}</strong>
       <span>
-        {`Answered by ${retained.answeredByLabel || "a recorded user"}`}
-        {retained.answeredAt ? ` · ${formatDateTime(retained.answeredAt)}` : ""}.{" "}
-        {retained.unanswered.length
-          ? `${retained.unanswered.length} question${retained.unanswered.length === 1 ? " was" : "s were"} left unanswered.`
-          : "Every question was answered."}
+        {text(locale, "Answered by", "Beantwortet von")}{" "}
+        {retained.answeredByLabel || text(locale, "a recorded user", "einer erfassten Person")}
+        {retained.answeredAt ? ` · ${planTime(locale, retained.answeredAt)}` : ""}.{" "}
+        {open
+          ? text(locale, `${open} question${open === 1 ? " was" : "s were"} left unanswered.`,
+            open === 1 ? "1 Frage blieb unbeantwortet." : `${open} Fragen blieben unbeantwortet.`)
+          : text(locale, "Every question was answered.", "Alle Fragen wurden beantwortet.")}
       </span>
-      {!retained.answeredByLabel && retained.answeredBy ? <span>Recorded user id: {retained.answeredBy}</span> : null}
+      {!retained.answeredByLabel && retained.answeredBy
+        ? <span>{text(locale, "Recorded user id", "Erfasste Benutzer-ID")}: {retained.answeredBy}</span> : null}
       <ul>
         {retained.answers.map((entry) => (
           <li key={entry.question_index}>
@@ -40,6 +47,36 @@ function RetainedAnswers({ retained }: { retained: Retained }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function ClarificationQuestion({ id, label, value, fieldError, busy, onChange }: {
+  id: string;
+  label: string;
+  value: string;
+  fieldError: ReturnType<typeof answerProblemText>;
+  busy: boolean;
+  onChange: (value: string) => void;
+}) {
+  const locale = useLocale();
+  const length = value.trim().length;
+  return (
+    <div className="work-change-plan__decision">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        value={value}
+        disabled={busy}
+        aria-invalid={Boolean(fieldError)}
+        aria-describedby={`${id}-state`}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={text(locale, "Your answer", "Ihre Antwort")}
+      />
+      <span id={`${id}-state`}>
+        {fieldError || (length ? text(locale, `${length} characters`, `${length} Zeichen`)
+          : text(locale, "Unanswered", "Unbeantwortet"))}
+      </span>
     </div>
   );
 }
@@ -52,38 +89,33 @@ function ClarificationForm({ plan, draft, check, busy, setAnswer, submit }: {
   setAnswer: (index: number, value: string) => void;
   submit: () => Promise<void>;
 }) {
+  const locale = useLocale();
+  const totalProblem = answersTotalProblemText(locale, check);
   return (
     <div data-testid="clarification-answers">
       <p>
-        Answer what you can. Unanswered questions stay open, and the revised version still needs review
-        before execution.
+        {text(locale,
+          "Answer what you can. Unanswered questions stay open, and the revised version still needs review before execution.",
+          "Beantworten Sie, was Sie können. Unbeantwortete Fragen bleiben offen, und die überarbeitete Version muss vor der Ausführung geprüft werden.")}
       </p>
-      {plan.open_questions.map((question, index) => {
-        const value = draft[index] || "";
-        const id = `plan-${plan.id}-answer-${index}`;
-        const fieldError = check.errors[index];
-        return (
-          <div key={index} className="work-change-plan__decision">
-            <label htmlFor={id}>Q{index + 1}. {question}</label>
-            <textarea
-              id={id}
-              value={value}
-              disabled={busy}
-              aria-invalid={Boolean(fieldError)}
-              onChange={(event) => setAnswer(index, event.target.value)}
-              placeholder="Your answer"
-            />
-            <span>
-              {fieldError || (value.trim() ? `${value.trim().length} characters` : "Unanswered")}
-            </span>
-          </div>
-        );
-      })}
-      {check.totalError ? <p role="alert">{check.totalError}</p> : null}
+      {plan.open_questions.map((question, index) => (
+        <ClarificationQuestion
+          key={index}
+          id={`plan-${plan.id}-answer-${index}`}
+          label={`Q${index + 1}. ${question}`}
+          value={draft[index] || ""}
+          fieldError={answerProblemText(locale, check, index)}
+          busy={busy}
+          onChange={(value) => setAnswer(index, value)}
+        />
+      ))}
+      {totalProblem ? <p role="alert">{totalProblem}</p> : null}
       <div className="work-change-plan__versions">
         <span>
-          {check.answers.length} of {plan.open_questions.length} answered
-          {check.unanswered.length ? ` · unanswered: ${check.unanswered.map((index) => `Q${index + 1}`).join(", ")}` : ""}
+          {text(locale, `${check.answers.length} of ${plan.open_questions.length} answered`,
+            `${check.answers.length} von ${plan.open_questions.length} beantwortet`)}
+          {check.unanswered.length
+            ? ` · ${text(locale, "unanswered", "offen")}: ${check.unanswered.map((index) => `Q${index + 1}`).join(", ")}` : ""}
         </span>
         <button
           type="button"
@@ -91,7 +123,8 @@ function ClarificationForm({ plan, draft, check, busy, setAnswer, submit }: {
           disabled={busy || !check.payload}
           onClick={() => void submit()}
         >
-          {busy ? "Working..." : `Generate v${plan.version + 1} from answers`}
+          {busy ? text(locale, "Working...", "In Arbeit...")
+            : text(locale, `Generate v${plan.version + 1} from answers`, `v${plan.version + 1} aus Antworten erstellen`)}
         </button>
       </div>
     </div>
@@ -122,31 +155,41 @@ async function submitAnswers(ctx: {
   try {
     const result = await onAnswer(target, payload);
     if (result.ok) setDrafts((previous) => without(previous, target.id));
-    else setErrors((previous) => ({ ...previous, [target.id]: clarificationErrorText(result.message) }));
+    else setErrors((previous) => ({ ...previous, [target.id]: result.message }));
   } finally {
     sending.current = false;
   }
 }
 
-function ClosedQuestions({ plan, newest }: { plan: WorkChangePlan; newest: WorkChangePlan | null }) {
+// `waiting`: the questions are still open, but this person may not answer them.
+function ClosedQuestions({ plan, newest, waiting }: { plan: WorkChangePlan; newest: WorkChangePlan | null; waiting: boolean }) {
+  const locale = useLocale();
   return (
     <>
       <ul>
         {plan.open_questions.map((question, index) => <li key={index}>{question}</li>)}
       </ul>
       <p className="work-detail__empty">
-        {newest && newest.id !== plan.id
-          ? `Only the newest version can be answered (v${newest.version}).`
-          : "This version is decided; its questions can no longer be answered."}
+        {waiting ? text(locale, "Waits for someone who may answer these questions.",
+          "Wartet auf jemanden, der diese Fragen beantworten darf.")
+          : newest && newest.id !== plan.id
+            ? text(locale, `Only the newest version can be answered (v${newest.version}).`,
+              `Nur die neueste Version kann beantwortet werden (v${newest.version}).`)
+            : text(locale, "This version is decided; its questions can no longer be answered.",
+              "Diese Version ist entschieden; ihre Fragen können nicht mehr beantwortet werden.")}
       </p>
     </>
   );
 }
 
 function UnsentAnswers({ plan, check }: { plan: WorkChangePlan; check: DraftCheck }) {
+  const locale = useLocale();
   return (
     <div className="work-change-plan__delta" data-testid="clarification-unsent">
-      <strong>Your unsent answers for v{plan.version} are kept</strong>
+      <strong>
+        {text(locale, `Your unsent answers for v${plan.version} are kept`,
+          `Ihre nicht gesendeten Antworten zu v${plan.version} bleiben erhalten`)}
+      </strong>
       <ul>
         {check.answers.map((entry) => (
           <li key={entry.question_index}>Q{entry.question_index + 1}. {entry.answer}</li>
@@ -172,11 +215,14 @@ export function WorkPlanClarificationAnswers({
   busy: boolean;
   onAnswer: AnswerHandler;
 }) {
+  const locale = useLocale();
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const sending = useRef(false);
   const retained = retainedClarification(plan);
-  const answerable = isAnswerable(plan, newest);
+  const canManage = useCanManageWork();
+  const open = isAnswerable(plan, newest);
+  const answerable = open && canManage;
   const draft = drafts[plan.id] || [];
   const check = checkClarificationDraft(plan, draft);
   const unsent = !answerable && check.answers.length > 0;
@@ -197,9 +243,10 @@ export function WorkPlanClarificationAnswers({
     <>
       {retained ? <RetainedAnswers retained={retained} /> : null}
 
-      {plan.open_questions.length === 0 ? <p>No open clarification questions.</p> : null}
+      {plan.open_questions.length === 0
+        ? <p>{text(locale, "No open clarification questions.", "Keine offenen Fragen.")}</p> : null}
 
-      {plan.open_questions.length > 0 && !answerable ? <ClosedQuestions plan={plan} newest={newest} /> : null}
+      {plan.open_questions.length > 0 && !answerable ? <ClosedQuestions plan={plan} newest={newest} waiting={open} /> : null}
 
       {unsent ? <UnsentAnswers plan={plan} check={check} /> : null}
 
@@ -207,7 +254,7 @@ export function WorkPlanClarificationAnswers({
         <ClarificationForm plan={plan} draft={draft} check={check} busy={busy} setAnswer={setAnswer} submit={submit} />
       ) : null}
 
-      {errors[plan.id] ? <p className="work-detail__empty" role="alert">{errors[plan.id]}</p> : null}
+      {errors[plan.id] !== undefined ? <p className="work-detail__empty" role="alert">{clarificationProblemText(locale, errors[plan.id])}</p> : null}
     </>
   );
 }

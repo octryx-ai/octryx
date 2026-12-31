@@ -8,10 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .mcp_governance.capability_policy import (
-    MCP_CAPABILITY_SOURCE_ENTITY_TYPE,
-    mcp_capability_binding_key,
-)
+from .mcp_capability_identity import MCP_CAPABILITY_SOURCE_ENTITY_TYPE, mcp_capability_binding_key
 from .redaction_policy import redact_secret_text
 
 _MAX_DESCRIPTION_CHARS = 500

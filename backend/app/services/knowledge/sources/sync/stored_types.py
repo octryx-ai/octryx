@@ -1,4 +1,4 @@
-"""The JSON a Source Sync connector stores: its cursor, its ``custom_rest`` and Jira release configuration, and the
+"""The JSON a Source Sync connector stores: its cursor, its ``custom_rest`` and release configuration, and the
 report and outcomes of a run."""
 
 from typing import Any, Literal, NotRequired, Required, TypedDict
@@ -58,7 +58,7 @@ class ReleaseSectionConfig(TypedDict):
 
 
 class StoredReleaseConfig(TypedDict):
-    products: dict[str, str]  # Jira project key -> product key; a project without an entry has no release sync
+    products: dict[str, str]  # Project key -> product key; a project without an entry has no release sync
     version_name_prefixes: list[str]
     sections: list[ReleaseSectionConfig]
     blocker_priorities: list[str]
@@ -93,6 +93,9 @@ class ScopeReport(TypedDict):
 class RepositoryRunFacts(TypedDict):
     ref: str | None
     commit: str | None
+    partial: NotRequired[bool]
+    file_limits: NotRequired[dict[str, int]]
+    last_complete_commit: NotRequired[str | None]
     empty: NotRequired[bool]  # the repository has no commit yet: the run completes with no item
 
 
@@ -122,7 +125,7 @@ class StoredRunReport(TypedDict):
     scopes: NotRequired[dict[str, ScopeReport]]  # per space, when one connector reads spaces of several connections
     completed_with_failures: NotRequired[bool]  # set when the run finishes
     repository: NotRequired[RepositoryRunFacts]  # git_repository runs
-    release_sync: NotRequired[ReleaseSyncState]  # Jira runs whose release sync is not off
+    release_sync: NotRequired[ReleaseSyncState]  # Runs with release sync enabled
 
 
 class EmptyRunReport(TypedDict):

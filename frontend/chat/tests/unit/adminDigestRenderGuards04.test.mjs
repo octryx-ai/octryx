@@ -31,13 +31,15 @@ test("databases tab: the filter, both tables, the open database's panel and the 
   const view = await mount(path, "AdminDatabasesTab", { ctx }, { stubs });
   assert.equal(byId(view.root, "database-panel").length, 1);
   assert.match(text(view.root), /orders/);
-  assert.equal(digest(view), "46446b9a46763c55822f332fa4e937930dc22dc4c8e6f1f08c379f1b8d5e86a7");
+  assert.equal(digest(view), "1857b14da949d1819243aa944499e8039e716c5198809a7e27996811a5c7b2d4");
   await act(async () => byId(view.root, "database-remove")[0].props.onClick());
   assert.match(text(view.root), /Remove Shop\?/);
-  assert.equal(digest(view), "4d0d50127fb2f79402e954f6ca5f3524852ecf9f6a35567652e0081bfc9d69f7");
+  assert.equal(digest(view), "4436d2d2184e0dc2a360a59b6f7b5ac18600f6f5aa5954662e56d1e37b6ed192");
   const empty = await mount(path, "AdminDatabasesTab", { ctx: { readJson: async () => { throw new Error("x"); } } }, { stubs });
   assert.equal(byId(empty.root, "database-empty").length, 1);
-  assert.equal(digest(empty), "140f0b59bfc45d112dca6d40223f219f27c0cf94e1e28f22b8a6b151d5b5f3f0");
+  assert.equal(byId(empty.root, "database-queries-error").length, 1);
+  assert.match(text(empty.root), /The recent queries could not be loaded.*Reload/);
+  assert.equal(digest(empty), "f2b46095a37ec145f4275c54f16be9b8e5d942ce154707e65f8c678132106b83");
 });
 
 // --- Workspaces list ------------------------------------------------------------------------------------------------
@@ -136,11 +138,14 @@ test("knowledge graph canvas: nodes, cluster names, labels, edges and the minima
   const options = { stubs: { "@xyflow/react": flowStub(calls) } };
   const idle = await mount(path, "default", props, options);
   assert.equal(idle.root.findAll((node) => node.props["data-testid"] === "kg-node" && typeof node.type === "string").length, 34);
-  assert.equal(digest(idle), "4d39b0835659ffacc530163b2d1f3c59014cfa5afedaea4e2fe72d80cd526102");
+  const canvas = idle.root.findByProps({ role: "application" });
+  assert.equal(canvas.props.tabIndex, 0);
+  assert.match(canvas.props["aria-label"], /arrow keys pan/);
+  assert.equal(digest(idle), "8fd06a27ad2d7fdebfbc5cd311dba25112176db6ce5deaf1d4d0a6fd645a833b");
   const selected = await mount(path, "default", { ...props, selectedId: "n6", mode: "ego", labelPool: new Set(["n0"]), fitIds: ["n0", "n6"] }, options);
   await tick(80);
   assert.ok(calls.some(([name, count]) => name === "fitView" && count > 0), "a selection fits its neighbourhood");
-  assert.equal(digest(selected), "535c28d407189f41d7ef37afc463ee104066cc3a0de37d61fa0f5837a8d27fbb");
+  assert.equal(digest(selected), "df4ada3333cc5f26badbacac99e3e10bb8b5937d204d2cfe108bb84b428fdb40");
 });
 
 // --- Channels tab ---------------------------------------------------------------------------------------------------
@@ -172,14 +177,14 @@ test("channels tab: overview with an open channel, outbound, sessions and the co
   const row = view.root.findAll((node) => node.type === "tr" && node.props["data-row-key"] === "1")[0];
   await act(async () => row.props.onClick());
   assert.equal(byId(view.root, "channel-panel").length, 1);
-  assert.equal(digest(view), "4faded15533536f536de22e6c875718d11fdfb1315c9b2b0bfa9f233aa155de9");
+  assert.equal(digest(view), "cb5af6600abb1a5ac6b29798da37d7ccd19e9394f1b5fcf007a56bc869af2fa7");
   await act(async () => pick("outbound"));
-  assert.equal(digest(view), "79fe1ed3ce1f7991d67c0e6c225d633f6635e0e6489039e26e764083fbecdc19");
+  assert.equal(digest(view), "5a72f68ce2ee8e02141b7795d50b1ab153f4ba5776711bf9b5ba35c737b86c44");
   await act(async () => pick("sessions"));
   assert.match(text(view.root), /calls true/);
-  assert.equal(digest(view), "672c059aba83c5ef91fbde98449cef3a20d4d828b5c917eb76b87738c30b3900");
+  assert.equal(digest(view), "df5047503d1b88d29cbda9958f2e1956f4687d9f1c5c859996610c4cc7d66872");
   await act(async () => pick("alerts"));
-  assert.equal(digest(view), "994bc949827b8984d2a68a5cb6d1a6aeeddc3062417cbdb82d9c71ba893c42ac");
+  assert.equal(digest(view), "27f0d3f49def25c99ad1bac496cc1fa2d33d1e4a183a340d0510ea5728222c1b");
 });
 
 // --- Managed database fields ----------------------------------------------------------------------------------------

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from app.compatibility.work import worker_scan
+
 from ...models import AgentWorker, WorkerOnboarding, WorkerRuntimeState, WorkerTrustEvent
 
 
@@ -79,7 +81,7 @@ async def serialize_worker(
             "available_slots": int(runtime.available_slots or 0),
             "last_k8s_check": runtime.last_k8s_check.isoformat() if runtime.last_k8s_check else None,
             "last_cost_check": runtime.last_cost_check.isoformat() if runtime.last_cost_check else None,
-            "last_jira_scan": runtime.last_jira_scan.isoformat() if runtime.last_jira_scan else None,
+            **worker_scan(runtime),
             "system_health_summary": dict(runtime.system_health_summary or {}),
             "tasks_completed_today": int(runtime.tasks_completed_today or 0),
             "incidents_resolved_today": int(runtime.incidents_resolved_today or 0),

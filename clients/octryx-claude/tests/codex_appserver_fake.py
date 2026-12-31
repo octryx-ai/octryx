@@ -116,6 +116,11 @@ def servers(cwd, name=None):
                 row["tools"] = {"knowledge_search": {}}
             else:
                 row.update(runtimeStatus="failed", toolsError=scenario.get("tools_error", "failed"))
+        if name == server and scenario.get("pending_checks", 0) > 0:
+            scenario["pending_checks"] -= 1
+            row.update(runtimeStatus="starting", tools={})
+        if scenario.get("stale_tools"):
+            row.update(toolsError="HTTP 503")
         rows.append(row)
     return [row for row in rows if name in (None, row["name"])]
 

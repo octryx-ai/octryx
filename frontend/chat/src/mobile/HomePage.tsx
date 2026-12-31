@@ -1,24 +1,32 @@
-// Home: what needs the person first, then the state of their work at a glance (tiles that open the tabs), the tasks
-// assigned to them and the newest chats. Everything follows the Workspace choice.
+// Home: what needs the person first, then the conversation to go on with, the state of their work at a glance (tiles
+// that open the tabs), the tasks assigned to them and the other recent chats. Everything follows the Workspace choice.
 
 import { useState, type ReactNode } from "react";
-import type { AttentionItem } from "../chat/companion/companionTypes";
-import { RedactedText } from "../chat/redaction/RedactedText";
+import type { AttentionItem } from "../features/companion/companionTypes";
+import { text, useLocale } from "../i18n/index";
+import { PersonalFocus } from "../features/personal/PersonalFocus";
+import { api } from "./mobileSession";
 import { ChatRows } from "./ChatList";
+import { resumableThread } from "./chatStatus";
+import { HomeNeeds } from "./HomeNeeds";
 import { Icon } from "./icons";
+import { KnownText } from "./KnownText";
+import { usageLineText } from "./mobileChatText";
+import type { Priority, PriorityView } from "../features/personal/focusModel";
 import type { Case } from "./mobileTasksModel";
 import type { DeviceThread } from "./mobileDeviceChats";
 import type { TerminalSession } from "./mobileTerminalSessions";
 import type { Usage } from "./mobileUsageModel";
-import { shortTime, usageText } from "./mobileUsageModel";
-import { approvalMeta, type PhoneApproval } from "./phoneApprovals";
+import type { PhoneApproval } from "./phoneApprovals";
 import { TabHeader } from "./PageHeader";
-import { requestRefresh } from "./pullToRefresh";
+import { requestRefresh, useRefreshEvent } from "./pullToRefresh";
+import { ResumeChatCard } from "./ResumeChatCard";
 import { TaskRow } from "./TaskRow";
 
 export type HomeTile = { key: string; label: string; value: number | string; hint: string; tone?: "attention"; onOpen: () => void };
 
 type Props = {
+  workspace?: string;
   switcher: ReactNode;
   needs: AttentionItem[];
   // Approvals this person may decide; the needs above do not repeat them.
@@ -31,6 +39,8 @@ type Props = {
   usage: Usage | null;
   loading: boolean;
   error: string;
+  onBrowsePriorities: (view: PriorityView) => void;
+  onPriority?: (row: Priority) => void;
   onOpenItem: (item: AttentionItem) => void;
   onTakeOver: (item: AttentionItem) => Promise<void>;
   onOpenApproval: (approval: PhoneApproval) => void;
@@ -44,162 +54,108 @@ type Props = {
 const RECENT_CHATS = 4;
 const YOUR_TASKS = 3;
 
-export function HomePage({
-  switcher, needs, approvals, tiles, threads, sessions, cases, workspaces, usage, loading, error, onOpenItem, onTakeOver, onOpenApproval,
-  onOpenCase, onOpenThread, onOpenSession, onAllChats, onNewChat,
-}: Props) {
-  const usageLine = usage ? usageText(usage) : "";
-  const hasChats = threads.length + sessions.length > 0;
+export function HomePage(props: Props) {
+  const [shown, reportVisible] = useState("");
+  const [revision, refresh] = useState(0);
+  useRefreshEvent(() => refresh((value) => value + 1));
+  const { switcher, needs, approvals, tiles, threads, sessions, cases, workspaces, usage, loading, error } = props;
+  const locale = useLocale();
+  const usageLine = usage ? usageLineText(locale, usage) : "";
+  const remaining = cases.filter((row) => !shown.split(",").includes("task:" + row.id));
+  const resume = resumableThread(threads);
+  const others = resume ? threads.filter((thread) => thread !== resume) : threads;
+  const hasOthers = others.length + sessions.length > 0;
+  const allChats = (
+    <button type="button" className="m-text-button" onClick={props.onAllChats}>
+      {text(locale, "All chats", "Alle Chats")}
+    </button>
+  );
   return (
     <>
       <TabHeader
-        title="Home"
+        title={text(locale, "Home", "Start")}
         switcher={switcher}
         subtitle={usageLine ? <span className={usage?.warn ? "m-warn" : undefined}>{usageLine}</span> : undefined}
-        actions={<HomeActions loading={loading} onNewChat={onNewChat} />}
+        actions={<HomeActions loading={loading} onNewChat={props.onNewChat} />}
       />
       <main className="m-body">
         {error && (
           <p className="m-banner m-banner-problem" role="alert">
-            {error}
+            <KnownText value={error} />
           </p>
         )}
         {needs.length + approvals.length > 0 && (
-          <NeedsSection needs={needs} approvals={approvals} workspaces={workspaces} onOpenItem={onOpenItem} onTakeOver={onTakeOver}
-            onOpenApproval={onOpenApproval} />
+          <HomeNeeds needs={needs} approvals={approvals} workspaces={workspaces} onOpenItem={props.onOpenItem}
+            onTakeOver={props.onTakeOver} onOpenApproval={props.onOpenApproval} />
+        )}
+        {props.onPriority && props.workspace && workspaces[props.workspace] && (
+          <PersonalFocus key={props.workspace} request={api} workspace={props.workspace}
+            native={{ revision, reportVisible, browse: props.onBrowsePriorities, open: props.onPriority, decisions: [
+              ...needs.map((item) => item.runId ? "run:" + item.runId
+                : item.kind === "question" ? "question:" + item.id : item.key),
+              ...approvals.map((item) => "approval:" + item.id),
+            ], tasks: cases.slice(0, YOUR_TASKS).map((row) => "task:" + row.id) }} />
+        )}
+        {resume && (
+          <ResumeChatCard thread={resume} workspace={workspaces[resume.projectId] ?? ""} onOpen={props.onOpenThread}
+            action={hasOthers ? undefined : allChats} />
         )}
         {tiles.length > 0 && <TilesSection tiles={tiles} />}
-        {cases.length > 0 && <TasksSection cases={cases} workspaces={workspaces} onOpenCase={onOpenCase} />}
-        <section aria-labelledby="m-recent">
-          <div className="m-section-row">
-            <h2 id="m-recent" className="m-section">
-              Recent chats
-            </h2>
-            {hasChats && (
-              <button type="button" className="m-text-button" onClick={onAllChats}>
-                All chats
-              </button>
-            )}
-          </div>
-          {loading && !hasChats && <p className="m-empty">Loading…</p>}
-          {!loading && !hasChats && (
-            <div className="m-empty">
-              <p>No chats here yet.</p>
-              <button type="button" className="m-secondary" onClick={onNewChat}>
-                Start a chat
-              </button>
-            </div>
-          )}
-          <ChatRows
-            threads={threads}
-            sessions={sessions}
-            limit={RECENT_CHATS}
-            onOpenThread={onOpenThread}
-            onOpenSession={onOpenSession}
-          />
-        </section>
+        {remaining.length > 0 && <TasksSection cases={remaining} workspaces={workspaces} onOpenCase={props.onOpenCase} />}
+        {(hasOthers || !resume) && <RecentSection {...props} threads={others} allChats={hasOthers ? allChats : null} />}
       </main>
     </>
   );
 }
 
+function RecentSection({ threads, sessions, loading, allChats, onOpenThread, onOpenSession, onNewChat }:
+  Pick<Props, "threads" | "sessions" | "loading" | "onOpenThread" | "onOpenSession" | "onNewChat"> & { allChats: ReactNode }) {
+  const locale = useLocale();
+  const empty = threads.length + sessions.length === 0;
+  return (
+    <section aria-labelledby="m-recent">
+      <div className="m-section-row">
+        <h2 id="m-recent" className="m-section">{text(locale, "Recent chats", "Letzte Chats")}</h2>
+        {allChats}
+      </div>
+      {loading && empty && <p className="m-empty">{text(locale, "Loading…", "Wird geladen…")}</p>}
+      {!loading && empty && (
+        <div className="m-empty">
+          <p>{text(locale, "No chats here yet.", "Hier gibt es noch keine Chats.")}</p>
+          <button type="button" className="m-secondary" onClick={onNewChat}>
+            {text(locale, "Start a chat", "Chat starten")}
+          </button>
+        </div>
+      )}
+      <ChatRows threads={threads} sessions={sessions} limit={RECENT_CHATS} onOpenThread={onOpenThread} onOpenSession={onOpenSession} />
+    </section>
+  );
+}
+
 function HomeActions({ loading, onNewChat }: Pick<Props, "loading" | "onNewChat">) {
+  const locale = useLocale();
   return (
     <>
       <button
         type="button"
         className={`m-icon-button${loading ? " m-spin" : ""}`}
-        aria-label="Refresh"
+        aria-label={text(locale, "Refresh", "Aktualisieren")}
         onClick={() => void requestRefresh()}
       >
         <Icon name="refresh" size={22} />
       </button>
       <button type="button" className="m-pill-button" onClick={onNewChat}>
         <Icon name="plus" size={18} />
-        New chat
+        {text(locale, "New chat", "Neuer Chat")}
       </button>
     </>
   );
 }
 
-// Approvals first, then the other items that need the person.
-function NeedsSection({ needs, approvals, workspaces, onOpenItem, onTakeOver, onOpenApproval }:
-  Pick<Props, "needs" | "approvals" | "workspaces" | "onOpenItem" | "onTakeOver" | "onOpenApproval">) {
-  return (
-    <section aria-labelledby="m-needs">
-      <h2 id="m-needs" className="m-section">
-        Needs you <span className="m-count">{needs.length + approvals.length}</span>
-      </h2>
-      <ul className="m-cards">
-        {approvals.map((approval) => (
-          <li key={`approval:${approval.id}`}>
-            <button
-              type="button"
-              className="m-need"
-              data-testid="m-approval-row"
-              onClick={() => onOpenApproval(approval)}
-            >
-              <span className="m-need-text">
-                <b><RedactedText value={approval.title} /></b>
-                <span>
-                  {[
-                    "Approval",
-                    approvalMeta({
-                      workspace: approval.workspaceId ? workspaces[approval.workspaceId] ?? "" : "",
-                      requestedBy: approval.requestedByName ?? "",
-                      ago: shortTime(approval.createdAt),
-                    }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </span>
-              <Icon name="chevronRight" size={18} className="m-row-chevron" />
-            </button>
-          </li>
-        ))}
-        {needs.map((item) => <NeedRow key={item.key} item={item} onOpenItem={onOpenItem} onTakeOver={onTakeOver} />)}
-      </ul>
-    </section>
-  );
-}
-
-// A session handed to the person or waiting in the pool is taken over right here; the server's refusal (someone was
-// faster, no device can run it) is shown in its own words.
-function NeedRow({ item, onOpenItem, onTakeOver }: { item: AttentionItem } & Pick<Props, "onOpenItem" | "onTakeOver">) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-  const takes = item.kind === "pool" || item.kind === "handover";
-  const take = () => {
-    setBusy(true);
-    setProblem("");
-    onTakeOver(item).catch((error: { message?: string }) => setProblem(error?.message || "It could not be taken over."))
-      .finally(() => setBusy(false));
-  };
-  return (
-    <li>
-      <button type="button" className="m-need" onClick={() => onOpenItem(item)}>
-        <span className="m-need-text">
-          <b>{item.title}</b>
-          <span>{[item.subtitle, item.workspace?.name].filter(Boolean).join(" · ")}</span>
-        </span>
-        <Icon name="chevronRight" size={18} className="m-row-chevron" />
-      </button>
-      {takes && (
-        <div className="m-buttons">
-          <button type="button" className="m-primary m-wide" disabled={busy} data-testid="m-take-over" onClick={take}>
-            {busy ? "Taking over…" : "Take over"}
-          </button>
-        </div>
-      )}
-      {problem && <p className="m-error" role="alert">{problem}</p>}
-    </li>
-  );
-}
-
 function TilesSection({ tiles }: Pick<Props, "tiles">) {
+  const locale = useLocale();
   return (
-    <section aria-label="Overview">
+    <section aria-label={text(locale, "Overview", "Überblick")}>
       <ul className="m-tiles">
         {tiles.map((tile) => (
           <li key={tile.key}>
@@ -216,10 +172,11 @@ function TilesSection({ tiles }: Pick<Props, "tiles">) {
 }
 
 function TasksSection({ cases, workspaces, onOpenCase }: Pick<Props, "cases" | "workspaces" | "onOpenCase">) {
+  const locale = useLocale();
   return (
     <section aria-labelledby="m-yours">
       <h2 id="m-yours" className="m-section">
-        Assigned to you <span className="m-count">{cases.length}</span>
+        {text(locale, "Assigned to you", "Dir zugewiesen")} <span className="m-count">{cases.length}</span>
       </h2>
       <ul className="m-rows m-group">
         {cases.slice(0, YOUR_TASKS).map((item) => (

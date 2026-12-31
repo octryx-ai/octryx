@@ -16,7 +16,7 @@ function load(file, window) {
   const source = fs.readFileSync(new URL(`../../src/chat/${file}.ts`, import.meta.url), "utf8");
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
     exports, window, CustomEvent,
-    require: (name) => name === "./artifactPreviewUtils"
+    require: (name) => name === "../officeCapability" ? { officeAvailable: true } : name === "./artifactPreviewUtils"
       ? { resolveOfficeAction: async () => ({ text: "  Review the sample report  " }) }
       : name === "./artifactPreviewKind" ? load("artifactPreviewKind", window) : require(name),
   });

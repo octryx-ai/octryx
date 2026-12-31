@@ -6,7 +6,7 @@ import { AdminIdentityProvidersPanel } from "./usersTab/AdminIdentityProvidersPa
 import { AdminUserAccountsPanel } from "./usersTab/AdminUserAccountsPanel";
 import { AdminRolesPanel } from "./usersTab/AdminRolesPanel";
 import { useAdminUsersTabModel, type AdminUsersSection } from "./usersTab/useAdminUsersTabModel";
-import { useConfirmAction } from "./confirm/useConfirmAction";
+import { useConfirmAction } from "../../features/confirm/useConfirmAction";
 import type { AdminUsersTabCtx } from "./usersTab/identityTypes";
 
 type AdminUsersTabProps = {
@@ -128,11 +128,11 @@ function UsersProvidersPanel({ model }: { model: Model }) {
       error={identityProviders.providerError}
       onRefresh={() => void loadIdentityProviders()}
       onCreateProvider={(payload) =>
-        void identityProviders.createIdentityProvider(payload)
+        identityProviders.createIdentityProvider(payload)
       }
       onUpdateDraft={identityProviders.updateDraft}
       onSave={(provider) =>
-        void identityProviders.saveIdentityProvider(provider, roles, groups)
+        identityProviders.saveIdentityProvider(provider, roles, groups)
       }
     />
   );

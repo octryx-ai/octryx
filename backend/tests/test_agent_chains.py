@@ -64,9 +64,11 @@ async def test_agent_chain_template_api_crud_and_run(client, auth_headers, db, m
     assert update_resp.status_code == 200, update_resp.text
     assert update_resp.json()["description"] == "Updated chain description"
 
+    run_headers = {**auth_headers, "Idempotency-Key": "triage-42"}
+    run_url = f"/api/v1/agent-chains/templates/{created['id']}/run"
     run_resp = await client.post(
-        f"/api/v1/agent-chains/templates/{created['id']}/run",
-        headers=auth_headers,
+        run_url,
+        headers=run_headers,
         json={"input_payload": {"ticket": "RIVER-42"}},
     )
     assert run_resp.status_code == 200, run_resp.text
@@ -77,6 +79,11 @@ async def test_agent_chain_template_api_crud_and_run(client, auth_headers, db, m
     assert run_payload["step_results"][1]["prompt"] == "Review processed:Triage RIVER-42"
     assert run_payload["output_payload"]["triage_summary"] == "processed:Triage RIVER-42"
     assert run_payload["output_payload"]["review_summary"] == "processed:Review processed:Triage RIVER-42"
+
+    replay = await client.post(run_url, headers=run_headers, json={"input_payload": {"ticket": "RIVER-42"}})
+    assert replay.status_code == 200 and replay.json() == run_payload
+    conflict = await client.post(run_url, headers=run_headers, json={"input_payload": {"ticket": "RIVER-43"}})
+    assert conflict.status_code == 409
 
     stored_run = await db.get(AgentChainRun, run_payload["id"])
     assert stored_run is not None

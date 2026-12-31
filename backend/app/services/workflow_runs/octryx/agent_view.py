@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...platform_agents.catalog import ASSISTANT
+from ...platform_agent_contracts.identity import ASSISTANT
 from ..graph import NODE_PHASE, PhasedNode
 from ..phase_agents import agent_refusal, phase_agent_key, phase_class, platform_agent
 

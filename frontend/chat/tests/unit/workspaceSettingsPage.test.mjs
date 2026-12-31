@@ -11,14 +11,14 @@ import {
   PROJECT_SETTINGS_SECTIONS,
   projectSettingsGroupOf,
   resolveProjectSettingsTab,
-} from "../../src/admin/components/projectsTab/projectSettingsSections.ts";
+} from "../../src/features/projectsTab/projectSettingsSections.ts";
 import {
   budgetAmount,
   readCoding,
   ruleDraftProblems,
   ruleFromDraft,
   ruleTarget,
-} from "../../src/admin/components/workspaceSettings/workspaceSettingsModel.ts";
+} from "../../src/features/workspaceSettings/workspaceSettingsModel.ts";
 
 const CODING = () => ({
   requires_governed_routing: false,
@@ -149,7 +149,7 @@ test("rendered Rules: each row names where it is declared; budget saves empty as
 test("chat Agents → Policy shows device runs read-only with Edit in Settings", async () => {
   const srv = server(() => ({ status: 200, body: { project_id: "w1", enabled: true, can_edit: true, platform_enabled: true } }));
   let opened = 0;
-  const view = await render("chat/devices/DeviceRunsPolicyCard.tsx", "DeviceRunsPolicyCard", srv,
+  const view = await render("features/devices/DeviceRunsPolicyCard.tsx", "DeviceRunsPolicyCard", srv,
     { projectId: "w1", isPlatformAdmin: true, readOnly: true, onEditInSettings: () => { opened += 1; } });
   try {
     const switches = view.root.findAll((node) => node.props.role === "switch");
@@ -208,7 +208,7 @@ test("the Workspace approval drawer can only add: no exemption picker, no exempt
 
 test("session permissions by role are read safely and sent with the coding policy", async () => {
   const { readCoding, codingPayload, DEFAULT_ROLE_MODES } = await import(
-    "../../src/admin/components/workspaceSettings/workspaceSettingsModel.ts");
+    "../../src/features/workspaceSettings/workspaceSettingsModel.ts");
   const coding = readCoding({ requires_governed_routing: false, tool_rules: [], client_deny: [],
     role_modes: { member: "bypass", viewer: "root" } });
   assert.deepEqual(coding.roleModes, { ...DEFAULT_ROLE_MODES, member: "bypass" });

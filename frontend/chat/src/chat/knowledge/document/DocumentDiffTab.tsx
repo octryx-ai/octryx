@@ -1,3 +1,5 @@
+import { documentErrorText } from "./documentErrorText";
+import { text, useLocale, type Locale } from "../../../i18n/index";
 import { useEffect, useState } from "react";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { loadRevisionDiff } from "./documentApi";
@@ -6,12 +8,12 @@ import { diffStatsText, sideBySide } from "./documentViewModel";
 import type { DiffCell, DocumentDiff } from "./documentViewModel";
 import type { DocumentRevision } from "./DocumentViewTab";
 
-function Cell({ cell, side }: { cell: DiffCell; side: "left" | "right" }) {
+function Cell({ cell, side, locale }: { locale: Locale; cell: DiffCell; side: "left" | "right" }) {
   if (!cell) return <><td className="document-diff__no" /><td className={`document-diff__text document-diff__text--empty is-${side}`} /></>;
   return <>
     <td className="document-diff__no">{cell.line}</td>
     <td className={`document-diff__text is-${cell.kind}`} data-kind={cell.kind}>
-      <span className="ds-visually-hidden">{cell.kind === "removed" ? "Removed: " : cell.kind === "added" ? "Added: " : ""}</span>
+      <span className="ds-visually-hidden">{cell.kind === "removed" ? text(locale, "Removed: ", "Entfernt: ") : cell.kind === "added" ? text(locale, "Added: ", "Hinzugefügt: ") : ""}</span>
       {cell.text || " "}
     </td>
   </>;
@@ -21,6 +23,7 @@ function Cell({ cell, side }: { cell: DiffCell; side: "left" | "right" }) {
 export function DocumentDiffTab({ workspaceId, sourceId, revisions }: {
   workspaceId: string; sourceId: string; revisions: DocumentRevision[];
 }) {
+  const locale = useLocale();
   const ordered = [...revisions].sort((left, right) => right.revision_ordinal - left.revision_ordinal);
   const [toId, setToId] = useState(ordered[0]?.revision_id ?? "");
   const [fromId, setFromId] = useState(ordered[1]?.revision_id ?? "");
@@ -33,7 +36,7 @@ export function DocumentDiffTab({ workspaceId, sourceId, revisions }: {
     return () => { current = false; };
   }, [workspaceId, sourceId, fromId, toId]);
 
-  if (ordered.length < 2) return <EmptyLine text="Only one revision so far; there is nothing to compare." testId="document-diff-single" />;
+  if (ordered.length < 2) return <EmptyLine text={text(locale, "Only one revision so far; there is nothing to compare.", "Für einen Vergleich werden zwei Revisionen benötigt.")} testId="document-diff-single" />;
   const choice = (label: string, value: string, onChange: (next: string) => void) => (
     <label className="admin-panel__field document-diff__choice"><span>{label}</span>
       <select className="admin-panel__input" value={value} onChange={(event) => onChange(event.target.value)}>
@@ -42,15 +45,15 @@ export function DocumentDiffTab({ workspaceId, sourceId, revisions }: {
     </label>
   );
   let body;
-  if (fromId === toId) body = <EmptyLine text="Choose two different revisions." />;
-  else if (!loaded) body = <p className="document-view__meta" role="status">Comparing…</p>;
-  else if (!loaded.ok) body = <EmptyLine text={loaded.message} testId="document-diff-error" />;
-  else if (loaded.data.state === "identical") body = <EmptyLine text="The two revisions have the same text." testId="document-diff-identical" />;
-  else if (loaded.data.state === "too_large") body = <EmptyLine text="These revisions are too large to compare here." testId="document-diff-too-large" />;
+  if (fromId === toId) body = <EmptyLine text={text(locale, "Choose two different revisions.", "Wählen Sie zwei verschiedene Revisionen.")} />;
+  else if (!loaded) body = <p className="document-view__meta" role="status">{text(locale, "Comparing…", "Vergleich läuft…")}</p>;
+  else if (!loaded.ok) body = <EmptyLine text={documentErrorText(locale, loaded)} testId="document-diff-error" />;
+  else if (loaded.data.state === "identical") body = <EmptyLine text={text(locale, "The two revisions have the same text.", "Beide Revisionen haben denselben Text.")} testId="document-diff-identical" />;
+  else if (loaded.data.state === "too_large") body = <EmptyLine text={text(locale, "These revisions are too large to compare here.", "Die Revisionen sind für diesen Vergleich zu gross.")} testId="document-diff-too-large" />;
   else {
     const rows = sideBySide(loaded.data.diff);
     body = <>
-      <p className="document-view__meta" data-testid="document-diff-stats">{diffStatsText(loaded.data.stats)} lines</p>
+      <p className="document-view__meta" data-testid="document-diff-stats">{diffStatsText(loaded.data.stats)} {text(locale, "lines", "Zeilen")}</p>
       <div className="document-diff__wrap">
         <table className="document-diff" data-testid="document-diff-table">
           <thead><tr>
@@ -59,13 +62,13 @@ export function DocumentDiffTab({ workspaceId, sourceId, revisions }: {
           </tr></thead>
           <tbody>{rows.map((row, index) => row.hunk
             ? <tr key={index} className="document-diff__hunk"><td colSpan={4}>{row.hunk}</td></tr>
-            : <tr key={index}><Cell cell={row.left} side="left" /><Cell cell={row.right} side="right" /></tr>)}</tbody>
+            : <tr key={index}><Cell locale={locale} cell={row.left} side="left" /><Cell locale={locale} cell={row.right} side="right" /></tr>)}</tbody>
         </table>
       </div>
     </>;
   }
   return <div className="document-diff__tab">
-    <div className="document-diff__choices">{choice("Older", fromId, setFromId)}{choice("Newer", toId, setToId)}</div>
+    <div className="document-diff__choices">{choice(text(locale, "Older", "Älter"), fromId, setFromId)}{choice(text(locale, "Newer", "Neuer"), toId, setToId)}</div>
     {body}
   </div>;
 }

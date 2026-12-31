@@ -69,7 +69,7 @@ async def seed_resources(db, workspace_id: str, user: User) -> Resources:
     approval = Approval(session_id=session.id, requested_by=user.id, action="tool:shell", status="pending",
                         workspace_id=workspace_id, reason=f"{OWNER_MARKER} approval")
     intake = WorkItemSyncConfig(name=f"{OWNER_MARKER} intake", created_by=user.id, project_id=workspace_id,
-                                last_sync_status="failed", last_sync_at=utc_now())
+                                source_type="jira", last_sync_status="failed", last_sync_at=utc_now(), is_active=True)
     config = WorkCodingPipelineConfig(name=f"{OWNER_MARKER} pipeline", created_by=user.id, project_id=workspace_id)
     profile = WorkRepositoryProfile(name=f"{OWNER_MARKER} profile", created_by=user.id, project_id=workspace_id)
     watcher = ConnectorWatcher(connector_name="jira", name=f"{OWNER_MARKER} watcher", created_by=user.id,
@@ -107,3 +107,6 @@ async def owner_admin_and_resources(db) -> tuple[User, User, dict[str, Resources
 
 
 __all__ = ["OWNER_MARKER", "Resources", "insert_run", "owner_admin_and_resources", "seed_resources"]
+
+QUERIES = {("GET", "/api/v1/workflow-runs/{run_id}/spec-studio/corporate-asset"): {"path": "README.md"},
+           ("GET", "/api/v1/workflow-runs/{run_id}/change"): {"repository_ids": "x"}}

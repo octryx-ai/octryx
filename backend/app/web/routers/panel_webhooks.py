@@ -38,7 +38,7 @@ from app.services.outbound_webhook import (
 from app.services.outbound_webhook import (
     update_outbound_webhook as admin_update_outbound_webhook,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 from ...services.connector_watcher_rules import (
@@ -53,7 +53,7 @@ router = APIRouter()
 
 @router.get("/chat/api/panel/webhooks")
 async def panel_list_webhooks(request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_list_webhooks(db, viewer_id=user.id))
 
 
@@ -63,7 +63,7 @@ async def panel_create_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     await require_existing_workspace(db, user.id, payload.project_id)
     return JSONResponse(await admin_create_webhook(db, user_id=user.id, payload=payload.model_dump()))
 
@@ -75,7 +75,7 @@ async def panel_update_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.project_id)
     return JSONResponse(
         await admin_update_webhook(db, webhook_id=webhook_id, viewer_id=admin.id,
@@ -85,13 +85,13 @@ async def panel_update_webhook(
 
 @router.delete("/chat/api/panel/webhooks/{webhook_id}")
 async def panel_delete_webhook(webhook_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_delete_webhook(db, webhook_id=webhook_id, viewer_id=user.id))
 
 
 @router.get("/chat/api/panel/outbound-webhooks")
 async def panel_list_outbound_webhooks(request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_list_outbound_webhooks(db, viewer_id=user.id))
 
 
@@ -101,7 +101,7 @@ async def panel_create_outbound_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     await require_existing_workspace(db, user.id, payload.project_id)
     return JSONResponse(
         await admin_create_outbound_webhook(db, current_user=user, payload=payload.model_dump(exclude_none=True))
@@ -115,7 +115,7 @@ async def panel_update_outbound_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.project_id)
     return JSONResponse(
         await admin_update_outbound_webhook(db, webhook_id=webhook_id, viewer_id=admin.id,
@@ -125,7 +125,7 @@ async def panel_update_outbound_webhook(
 
 @router.delete("/chat/api/panel/outbound-webhooks/{webhook_id}")
 async def panel_delete_outbound_webhook(webhook_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_delete_outbound_webhook(db, webhook_id=webhook_id, viewer_id=user.id))
 
 
@@ -137,7 +137,7 @@ async def panel_list_outbound_webhook_deliveries(
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_list_outbound_webhook_deliveries(
             db,
@@ -155,7 +155,7 @@ async def panel_list_connector_watchers(
     project_id: str = "",
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await list_connector_watchers(
             db,
@@ -174,7 +174,7 @@ async def panel_list_connector_watcher_events(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await list_connector_watcher_events(
             db,
@@ -192,7 +192,7 @@ async def panel_list_connector_watcher_rules(
     project_id: str = "",
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await list_connector_watcher_rules(
             db,
@@ -211,7 +211,7 @@ async def panel_list_connector_watcher_rule_decisions(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await list_connector_watcher_rule_decisions(
             db,

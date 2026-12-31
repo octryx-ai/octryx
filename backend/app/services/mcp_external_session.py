@@ -3,7 +3,6 @@ session's messages, so every report and budget applies unchanged."""
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 from fastapi import HTTPException
@@ -11,19 +10,19 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Session, UsageEvent, User
-from ..time_utils import utc_now
+from .agent_session_knowledge import process_agent_session_knowledge
 from .approval import ensure_approval_request
-from .knowledge_graph.agent_sessions import AgentSessionRecord, process_agent_session_knowledge
+from .external_shadow_session import create_external_shadow_session
+from .knowledge_graph.agent_sessions import AgentSessionRecord
 from .mcp_external_session_records import (
-    _link_work_item,
-    _normalized_usage_records,
-    _persist_session_messages,
-    _record_usage_events,
+    SessionTranscript,
+    link_work_item,
+    parse_usage_records,
+    persist_transcript,
+    record_usage_events,
 )
-from .project import get_user_project_ids
-
-EXTERNAL_AGENT_TYPE = "external_agent"
-EXTERNAL_PROVIDER = "claude_code"
+from .session_contracts.gateway_session import EXTERNAL_AGENT_TYPE
+from .workspace_access.memberships import get_user_project_ids
 
 # The real CLI client is the honest provider label (claude_code / codex /
 # opencode), derived from the client_session_id prefix when not sent
@@ -55,34 +54,6 @@ async def _require_project_access(db: AsyncSession, user: User, project_id: str)
     return value
 
 
-async def create_external_shadow_session(
-    db: AsyncSession,
-    *,
-    user: User,
-    project_id: str | None,
-    grant_id: str | None,
-    client: str = EXTERNAL_PROVIDER,
-    source_metadata: dict[str, Any] | None = None,
-) -> Session:
-    session = Session(
-        id=str(uuid.uuid4()),
-        user_id=user.id,
-        project_id=project_id,
-        agent_type=EXTERNAL_AGENT_TYPE,
-        status="completed",
-        origin="mcp",
-        ended_at=utc_now(),
-        metadata_={
-            "external_source": client,
-            "oauth_grant_id": grant_id,
-            **(source_metadata or {}),
-        },
-    )
-    db.add(session)
-    await db.flush()
-    return session
-
-
 _MAX_DIGEST_CHARS = 80_000
 
 
@@ -100,7 +71,7 @@ async def persist_session_knowledge(
     work_item_key: str = "",
 ) -> dict[str, Any]:
     # Flushes only; never touches the session's usage events, messages or tool calls.
-    work_item_link = await _link_work_item(
+    work_item_link = await link_work_item(
         db, user=user, client_session_id=client_session_id, work_item_key=work_item_key
     )
     graph_result: dict[str, Any] | None = None
@@ -188,7 +159,7 @@ async def mcp_session_ingest(
 ) -> dict[str, Any]:
     project_id = await _require_project_access(db, user, str(arguments.get("project_id") or ""))
     summary = str(arguments.get("summary") or "").strip()[:MAX_SUMMARY_CHARS]
-    usage_records = _normalized_usage_records(arguments.get("usage"))
+    usage_records = parse_usage_records(arguments.get("usage"))
     client_session_id = str(arguments.get("client_session_id") or "").strip()
     client = _resolve_client(arguments, client_session_id)
     existing = (
@@ -205,18 +176,11 @@ async def mcp_session_ingest(
         workspace_ref=str(arguments.get("workspace_ref") or "").strip() or None,
         client_session_id=client_session_id,
     )
-    usage_event_ids = await _record_usage_events(
-        db, session=session, user=user, client=client, usage_records=usage_records
-    )
+    usage_event_ids = await record_usage_events(db, session=session, client=client, usage_records=usage_records)
     digest = str(arguments.get("transcript_digest") or "")
-    messages_persisted = await _persist_session_messages(
-        db,
-        session=session,
-        digest=digest,
-        model=(usage_records[0]["model"] if usage_records else ""),
-        provider=client,
-        is_reingest=existing is not None,
-    )
+    transcript = SessionTranscript(digest=digest, model=usage_records[0].model if usage_records else "",
+                                   provider=client)
+    messages_persisted = await persist_transcript(db, session, transcript, replace=existing is not None)
     knowledge = await persist_session_knowledge(
         db,
         user=user,
@@ -226,7 +190,7 @@ async def mcp_session_ingest(
         summary=summary,
         digest=digest,
         workspace_ref=str(arguments.get("workspace_ref") or "").strip(),
-        models=[record["model"] for record in usage_records],
+        models=[record.model for record in usage_records],
         work_item_key=str(arguments.get("work_item_key") or "").strip(),
     )
     await db.commit()

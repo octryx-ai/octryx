@@ -7,8 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session
 from ..runtime_ownership.process_lease import live_process_ids
-from .run_state import RUN_STATUS_FAILED, RUN_STATUS_IN_PROGRESS, set_session_run_state
-from .turn_approval_state import end_chat_turn
+from ..session_contracts.paused_turns import end_chat_turn
+from ..session_contracts.run_state import RUN_STATUS_FAILED, RUN_STATUS_IN_PROGRESS
+from .run_state import set_session_run_state
 
 SESSION_STATUS_RUNNING = "running"
 SESSION_STATUS_IDLE = "active"

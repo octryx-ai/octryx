@@ -36,7 +36,7 @@ def merged(*levels: Any) -> dict[str, Any]:
 
 
 async def for_project(db: Any, project: Any) -> dict[str, Any]:
-    from ..system_config.values import get_system_config_value
+    from ..config_store.values import get_system_config_value
 
     raw = await get_system_config_value(db, INSTALLATION_KEY)
     try:

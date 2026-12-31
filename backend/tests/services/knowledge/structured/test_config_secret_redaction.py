@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import pytest
 
+from app.secret_text import has_embedded_credentials
 from app.services.knowledge.code.redaction import is_config_path, redact_repository_text
 from app.services.knowledge.structured.config_files import is_secret, parse_ini, parse_properties, parse_yaml
 from app.services.redaction_policy import (
-    has_embedded_credentials,
     is_secret_setting_key,
     looks_like_secret_value,
     redact_embedded_credentials,

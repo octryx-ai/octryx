@@ -1,15 +1,15 @@
-import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import type { Dispatch, FormEvent, SetStateAction } from "react";
 
+import { text as t, useLocale, type Locale } from "../../../i18n/index";
 import { DataTable, type DataTableColumn } from "../../../layout/DataTable";
-import { EmptyLine } from "../../../layout/EmptyLine";
 import { FormSection } from "../../../layout/FormSection";
 import { SidePanel } from "../../../layout/SidePanel";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { AdminHeaderActions } from "../AdminHeaderSlot";
+import { AdminHeaderActions } from "../../../features/navigation/AdminHeaderSlot";
 import { OidcRedirectUri } from "./AdminSsoSetupGuide";
 import { IdentityProviderPanel } from "./IdentityProviderPanel";
 import { OidcProviderCreateFields } from "./OidcProviderCreateFields";
-import { EMPTY_OIDC_PROVIDER, type NewOidcProvider } from "./oidcProviderDraft";
+import type { NewOidcProvider } from "./oidcProviderDraft";
 import { SignInPasswordCard } from "./SignInPasswordCard";
 import "./identityPages.css";
 import type {
@@ -18,6 +18,15 @@ import type {
   AdminRoleRow,
 } from "./identityTypes";
 import type { IdentityProviderMappingDraft } from "./useAdminIdentityProviders";
+import {
+  useProviderCreatePanel,
+  useProviderErrorPlace,
+  useProviderSettingsPanel,
+  type CreateProvider,
+  type SaveProvider,
+  type UpdateProviderDraft,
+} from "./useProviderPanels";
+import { SectionNote } from "./userEditPanelParts";
 
 type AdminIdentityProvidersPanelProps = {
   providers: AdminIdentityProviderRow[];
@@ -27,51 +36,43 @@ type AdminIdentityProvidersPanelProps = {
   loading: string | null;
   error: string | null;
   onRefresh: () => void;
-  onCreateProvider: (payload: {
-    name: string;
-    issuerUrl: string;
-    discoveryUrl: string;
-    clientId: string;
-    clientSecret: string;
-    scopes: string;
-  }) => void;
-  onUpdateDraft: (
-    providerId: string,
-    updater: (
-      draft: IdentityProviderMappingDraft,
-    ) => IdentityProviderMappingDraft,
-  ) => void;
-  onSave: (provider: AdminIdentityProviderRow) => void;
+  onCreateProvider: CreateProvider;
+  onUpdateDraft: UpdateProviderDraft;
+  onSave: SaveProvider;
 };
 
 const CREATE_FORM_ID = "oidc-provider-create-form";
 
-const PROVIDER_COLUMNS: DataTableColumn<AdminIdentityProviderRow>[] = [
-  { key: "name", header: "Name", grow: true, minWidth: "10rem", render: (provider) => provider.name },
-  { key: "type", header: "Type", nowrap: true, render: (provider) => (provider.providerType || "").toUpperCase() || "—" },
-  { key: "issuer", header: "Issuer", nowrap: true, clip: "20rem",
-    render: (provider) => <span title={provider.issuerUrl || undefined}>{provider.issuerUrl || "Not set"}</span> },
-  { key: "provisioning", header: "New users", nowrap: true,
-    render: (provider) => (provider.autoProvisionUsers ? "Created at first sign-in" : "Must exist first") },
-  { key: "state", header: "State", nowrap: true,
-    render: (provider) => <StatusLabel label={provider.isActive ? "Active" : "Off"} /> },
+const providerColumns = (locale: Locale): DataTableColumn<AdminIdentityProviderRow>[] => [
+  { key: "name", header: t(locale, "Name", "Name"), grow: true, minWidth: "10rem", render: (provider) => provider.name },
+  { key: "type", header: t(locale, "Type", "Typ"), nowrap: true, render: (provider) => (provider.providerType || "").toUpperCase() || "—" },
+  { key: "issuer", header: t(locale, "Issuer", "Aussteller"), nowrap: true, clip: "20rem",
+    render: (provider) => <span title={provider.issuerUrl || undefined}>{provider.issuerUrl || t(locale, "Not set", "Nicht festgelegt")}</span> },
+  { key: "provisioning", header: t(locale, "New users", "Neue Benutzer"), nowrap: true,
+    render: (provider) => (provider.autoProvisionUsers ? t(locale, "Created at first sign-in", "Bei erster Anmeldung erstellt")
+      : t(locale, "Must exist first", "Müssen vorher bestehen")) },
+  { key: "state", header: t(locale, "State", "Status"), nowrap: true,
+    render: (provider) => <StatusLabel tone="neutral" label={provider.isActive ? t(locale, "Active", "Aktiv") : t(locale, "Off", "Aus")} /> },
 ];
 
-function OidcProviderCreatePanel({ loading, newProvider, setNewProvider, onSubmit, onClose }: {
+function OidcProviderCreatePanel({ loading, error, newProvider, setNewProvider, onSubmit, onClose }: {
   loading: string | null;
+  error: string | null;
   newProvider: NewOidcProvider;
   setNewProvider: Dispatch<SetStateAction<NewOidcProvider>>;
   onSubmit: (event: FormEvent) => void;
   onClose: () => void;
 }) {
+  const locale = useLocale();
+  const title = t(locale, "Register OIDC provider", "OIDC-Anbieter registrieren");
   return (
     <SidePanel
-      title="Register OIDC provider"
+      title={title}
       onClose={onClose}
       testId="oidc-provider-create-panel"
       footer={(
         <>
-          <button type="button" className="admin-panel__action-btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="admin-panel__action-btn" onClick={onClose}>{t(locale, "Cancel", "Abbrechen")}</button>
           <button
             type="submit"
             form={CREATE_FORM_ID}
@@ -79,28 +80,30 @@ function OidcProviderCreatePanel({ loading, newProvider, setNewProvider, onSubmi
             disabled={loading === "create"}
             data-testid="oidc-provider-create-submit"
           >
-            {loading === "create" ? "Registering..." : "Register provider"}
+            {loading === "create" ? t(locale, "Registering...", "Wird registriert…") : t(locale, "Register provider", "Anbieter registrieren")}
           </button>
         </>
       )}
     >
-      <form id={CREATE_FORM_ID} onSubmit={onSubmit} aria-label="Register OIDC provider">
-        <FormSection title="At your identity provider">
+      <form id={CREATE_FORM_ID} onSubmit={onSubmit} aria-label={title}>
+        <FormSection title={t(locale, "At your identity provider", "Bei Ihrem Identitätsanbieter")}>
           <OidcRedirectUri />
         </FormSection>
-        <FormSection title="Provider">
+        <FormSection title={t(locale, "Provider", "Anbieter")}>
           <OidcProviderCreateFields value={newProvider} onChange={setNewProvider} />
         </FormSection>
+        <SectionNote note={error ? { tone: "error", text: error } : null} />
       </form>
     </SidePanel>
   );
 }
 
 function ProvidersHeaderActions({ onRefresh, onCreate }: { onRefresh: () => void; onCreate: () => void }) {
+  const locale = useLocale();
   return (
     <AdminHeaderActions>
       <button type="button" className="admin-panel__action-btn" onClick={onRefresh} data-testid="oidc-providers-refresh">
-        Refresh
+        {t(locale, "Refresh", "Aktualisieren")}
       </button>
       <button
         type="button"
@@ -108,7 +111,7 @@ function ProvidersHeaderActions({ onRefresh, onCreate }: { onRefresh: () => void
         onClick={onCreate}
         data-testid="oidc-provider-create-open"
       >
-        Register OIDC provider
+        {t(locale, "Register OIDC provider", "OIDC-Anbieter registrieren")}
       </button>
     </AdminHeaderActions>
   );
@@ -117,49 +120,55 @@ function ProvidersHeaderActions({ onRefresh, onCreate }: { onRefresh: () => void
 export function AdminIdentityProvidersPanel({
   providers, drafts, roles, groups, loading, error, onRefresh, onCreateProvider, onUpdateDraft, onSave,
 }: AdminIdentityProvidersPanelProps) {
-  const [showCreate, setShowCreate] = useState(false);
-  // Providers are table rows; a row opens its settings in the side panel (like users, roles, groups).
-  const [openId, setOpenId] = useState<string | null>(null);
+  const locale = useLocale();
+  const { errorAt, setErrorAt, leavePanelError } = useProviderErrorPlace();
+  const { openId, saveNote, openSettings, handleSave, updateDraft, closeSettings } =
+    useProviderSettingsPanel({ drafts, onUpdateDraft, onSave, setErrorAt, leavePanelError });
+  const { showCreate, newProvider, setNewProvider, openCreate, closeCreate, handleCreate } =
+    useProviderCreatePanel({ onCreateProvider, openSettings, setErrorAt, leavePanelError });
   const openProvider = providers.find((provider) => provider.id === openId) ?? null;
-  const [newProvider, setNewProvider] = useState<NewOidcProvider>(EMPTY_OIDC_PROVIDER);
-
-  const handleCreate = (event: FormEvent) => {
-    event.preventDefault();
-    onCreateProvider(newProvider);
-    setNewProvider(EMPTY_OIDC_PROVIDER);
-    setShowCreate(false);
+  const refresh = () => {
+    setErrorAt("page");
+    onRefresh();
   };
 
-  const activeSsoProviders = loading === "load" && providers.length === 0 ? null
+  const pageError = errorAt === "page" ? error : null;
+  const unread = Boolean(pageError) && providers.length === 0 && loading !== "load";
+  const activeSsoProviders = unread || (loading === "load" && providers.length === 0) ? null
     : providers.filter((row) => (row.providerType || "").toLowerCase() === "oidc" && row.isActive).length;
-
-  const closeCreate = () => setShowCreate(false);
 
   return (
     <>
-    <ProvidersHeaderActions onRefresh={onRefresh} onCreate={() => setShowCreate(true)} />
+    <ProvidersHeaderActions onRefresh={refresh} onCreate={openCreate} />
     <section className="admin-users__providers">
-      {error ? <div className="admin-panel__error">{error}</div> : null}
+      {pageError && !unread ? <div className="admin-panel__error" role="alert">{pageError}</div> : null}
       {showCreate ? (
         <OidcProviderCreatePanel loading={loading} newProvider={newProvider} setNewProvider={setNewProvider}
-          onSubmit={handleCreate} onClose={closeCreate} />
+          error={errorAt === "create" ? error : null} onSubmit={handleCreate} onClose={closeCreate} />
       ) : null}
       <DataTable<AdminIdentityProviderRow>
-        label="Identity providers"
+        label={t(locale, "Identity providers", "Identitätsanbieter")}
         testId="oidc-providers-table"
         loading={loading === "load" && providers.length === 0}
         rows={providers}
         rowKey={(provider) => provider.id}
         selectedKey={openId}
-        onOpen={(provider) => setOpenId(provider.id)}
-        empty={{ text: "No identity provider registered yet.", action: { label: "Register OIDC provider", onClick: () => setShowCreate(true) },
-          testId: "oidc-providers-empty" }}
-        columns={PROVIDER_COLUMNS}
+        onOpen={(provider) => openSettings(provider.id)}
+        empty={unread
+          ? { text: t(locale, `The identity providers could not be confirmed. ${pageError}`,
+              `Die Identitätsanbieter konnten nicht bestätigt werden. ${pageError}`),
+            action: { label: t(locale, "Try again", "Erneut versuchen"), onClick: refresh }, testId: "oidc-providers-unread" }
+          : { text: t(locale, "No identity provider registered yet.", "Noch kein Identitätsanbieter registriert."),
+            action: { label: t(locale, "Register OIDC provider", "OIDC-Anbieter registrieren"), onClick: openCreate },
+            testId: "oidc-providers-empty" }}
+        columns={providerColumns(locale)}
       />
       {openProvider && drafts[openProvider.id] ? (
         <IdentityProviderPanel provider={openProvider} draft={drafts[openProvider.id]} roles={roles} groups={groups}
-          saving={loading === `save:${openProvider.id}`} onUpdateDraft={onUpdateDraft} onSave={onSave}
-          onClose={() => setOpenId(null)} />
+          saving={loading === `save:${openProvider.id}`}
+          note={saveNote ?? (errorAt === "save" && error ? { tone: "error", text: error } : null)}
+          onUpdateDraft={updateDraft}
+          onSave={handleSave} onClose={() => closeSettings(openProvider)} />
       ) : null}
     </section>
     <SignInPasswordCard activeSsoProviders={activeSsoProviders} />

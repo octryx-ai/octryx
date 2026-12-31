@@ -72,7 +72,7 @@ def tool_set_from_state(capability_type: str, state: PolicyListState) -> Governe
 
 
 def catalog_tool_names(capability_type: str) -> set[str]:
-    from ...tools.registry import get_all_tools_with_plugins
+    from ...tool_definitions.catalog import get_all_tools_with_plugins
 
     definitions = get_all_tools_with_plugins(agent_type=capability_type)
     return {str(definition["function"]["name"]) for definition in definitions}

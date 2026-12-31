@@ -10,8 +10,8 @@ import pytest
 
 from app.models import BuiltInToolConfig, CodeRepository, Project, Session, UserLinkedAccount
 from app.models.runtime.secure_work import WorkItem, WorkItemWorkflowDefinition
+from app.services.flow_definitions.seeding import seed_phased_workflows
 from app.services.workflow_runs.binding import run_turn_resolution
-from app.services.workflow_runs.seeding import seed_phased_workflows
 from tests.fresh_interpreter_support import run_pytest_probe
 from tests.phased_workflow_fixtures import admin_user, join_workspace
 from tests.source_stub_support import jira_fixtures, load
@@ -85,7 +85,7 @@ def _transport(stub, base: str, ci_runs: list | None = None) -> httpx.MockTransp
 
 @pytest.fixture
 def systems(tmp_path, monkeypatch):
-    import app.services.session.workspace as workspace
+    import app.services.session_workspace.workspace as workspace
     import app.tools.connectors.common as connectors
     import app.tools.jira_impl._jira_query_ticket_actions as jira_comments
     import app.tools.jira_impl._jira_ticket_tools as jira_tickets

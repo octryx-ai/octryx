@@ -1,5 +1,5 @@
 /* Work Item transition confirmation and refusal (L-f): local layout, existing theme tokens.
-   Each part on its own line with even spacing: the "from → to" heading, what is written to Jira, the actions. */
+   Each part on its own line with even spacing: the "from → to" heading, what is written to source, the actions. */
 .work-transition__block {
   display: grid;
   gap: 0.5rem;

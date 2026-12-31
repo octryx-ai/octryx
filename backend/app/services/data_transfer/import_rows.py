@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.auth import hash_password
 from app.services.error_facts import error_text
 from app.services.export_package import (
-    _upsert_agent_from_package,
-    _upsert_skill_from_package,
-    _upsert_task_from_package,
+    upsert_agent_from_package,
+    upsert_skill_from_package,
+    upsert_task_from_package,
 )
 
 from ...models import User
@@ -68,7 +68,7 @@ async def _import_skill_rows(
     for idx, row in enumerate(rows, start=1):
         try:
             entity = row.get("entity") if isinstance(row, dict) and isinstance(row.get("entity"), dict) else row
-            await _upsert_skill_from_package(
+            await upsert_skill_from_package(
                 db,
                 current_user=current_user,
                 entity=entity,
@@ -96,7 +96,7 @@ async def _import_task_rows(
     for idx, row in enumerate(rows, start=1):
         try:
             entity = row.get("entity") if isinstance(row, dict) and isinstance(row.get("entity"), dict) else row
-            await _upsert_task_from_package(
+            await upsert_task_from_package(
                 db,
                 current_user=current_user,
                 entity=entity,
@@ -127,7 +127,7 @@ async def _import_agent_rows(
     for idx, row in enumerate(rows, start=1):
         try:
             entity = row.get("entity") if isinstance(row, dict) and isinstance(row.get("entity"), dict) else row
-            await _upsert_agent_from_package(
+            await upsert_agent_from_package(
                 db,
                 current_user=current_user,
                 entity=entity,

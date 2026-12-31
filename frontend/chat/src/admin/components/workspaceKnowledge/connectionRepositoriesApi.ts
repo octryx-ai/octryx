@@ -1,6 +1,6 @@
-import { connectorRequest } from "./connectorsApi";
-import type { AccessMode } from "./connectorTypes";
-import { knowledgeBase } from "./workspaceKnowledgeRequest";
+import { connectorRequest } from "../../../features/workspaceKnowledge/connectorsApi";
+import type { AccessMode } from "../../../features/workspaceKnowledge/connectorTypes";
+import { knowledgeBase } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 import type { GitConnectionCandidate } from "./gitConnectionModel";
 
 // Typed client of the repository connections a Workspace's authors may add sources from

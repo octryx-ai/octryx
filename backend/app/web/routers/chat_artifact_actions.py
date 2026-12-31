@@ -5,8 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db import get_db
-from .._helpers.api_guards import _require_api_user, _resolve_user_artifact_context
-from .chat_upload_send import router as chat_upload_send_router
+from ..route_security import require_active_api_principal, resolve_user_artifact_context
 
 router = APIRouter()
 
@@ -17,14 +16,14 @@ async def chat_artifact_actions_api(
     path: str,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     from ...services.office.documents import (
         is_office_document,
         list_office_actions_for_path,
         resolve_workspace_path,
     )
 
-    resolved, workspace_root = await _resolve_user_artifact_context(db, user, path)
+    resolved, workspace_root = await resolve_user_artifact_context(db, user, path)
     resolved = resolve_workspace_path(workspace_root, str(resolved))
     if not resolved.exists() or not resolved.is_file():
         raise HTTPException(status_code=404, detail="Artifact not found")
@@ -45,7 +44,7 @@ async def _resolve_requested_office_action(db: AsyncSession, user, payload: dict
     mode = str(payload.get("mode") or "tool_plan").strip()
     if not path or not action_id:
         raise HTTPException(status_code=400, detail="path and action_id are required")
-    resolved, workspace_root = await _resolve_user_artifact_context(db, user, path)
+    resolved, workspace_root = await resolve_user_artifact_context(db, user, path)
     resolved = resolve_workspace_path(workspace_root, str(resolved))
     if not resolved.exists() or not resolved.is_file():
         raise HTTPException(status_code=404, detail="Artifact not found")
@@ -63,8 +62,5 @@ async def chat_artifact_action_resolve_api(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     return JSONResponse(await _resolve_requested_office_action(db, user, payload))
-
-
-router.include_router(chat_upload_send_router)

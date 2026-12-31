@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 
 import type { ChatState } from "../types";
 import type { SelectedSession } from "../chatThreadTypes";
-import { getAgentModeLabel, getProjectPillLabel, getRuntimePillLabel, getThinkingPillLabel } from "./appHelpers";
+import { getAgentModeLabel, getProjectPillLabel, getRuntimePillLabel, getThinkingPillLabel } from "../features/shell/appHelpers";
 import { getSessionStatusLabel, getThreadLifecycleLabel } from "./sessionStatusLabels";
 
 type AgentOption = NonNullable<ChatState["agentOptions"]>[number];

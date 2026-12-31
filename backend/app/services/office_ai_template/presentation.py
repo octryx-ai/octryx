@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -98,6 +99,22 @@ def _layout_inventory(source: Path) -> list[dict[str, Any]]:
     return inventory
 
 
+@dataclass(frozen=True)
+class LayoutCatalog:
+    entries: list[dict[str, Any]]
+
+    @classmethod
+    def read(cls, source: Path) -> LayoutCatalog:
+        return cls(entries=_layout_inventory(source))
+
+    def require(self, layout_name: str) -> dict[str, Any]:
+        # When a name repeats, the last layout wins.
+        for entry in reversed(self.entries):
+            if layout_name and entry["layout_name"] == layout_name:
+                return entry
+        raise ValueError(f"layout not found in template: {layout_name}")
+
+
 def _convert_pptx_to_potx(source_pptx: Path, target_potx: Path) -> None:
     with zipfile.ZipFile(source_pptx) as src:
         content_types = src.read("[Content_Types].xml").decode("utf-8")
@@ -108,6 +125,11 @@ def _convert_pptx_to_potx(source_pptx: Path, target_potx: Path) -> None:
                 if item.filename == "[Content_Types].xml":
                     data = content_types.encode("utf-8")
                 dst.writestr(item, data)
+
+
+def write_empty_decks(source: Path, *, working_pptx: Path, ai_potx: Path) -> None:
+    _strip_presentation_slides(source, working_pptx)
+    _convert_pptx_to_potx(working_pptx, ai_potx)
 
 
 def _serialize_xml_with_default_namespace(root: ET.Element, namespace_uri: str) -> bytes:

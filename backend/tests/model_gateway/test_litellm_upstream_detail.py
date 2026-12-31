@@ -6,12 +6,12 @@ import json
 
 import pytest
 
-from app.services.model_gateway.litellm import LiteLLMGatewayError
-from app.services.model_gateway.litellm.upstream_detail import (
+from app.services.gateway_contract.upstream_detail import (
     MAX_DETAIL_CHARS,
     sanitize_detail,
     upstream_error_detail,
 )
+from app.services.model_gateway.litellm import LiteLLMGatewayError
 from tests.model_gateway.conftest import ALIAS, MESSAGES, VIRTUAL_KEY, FakeLiteLLMGateway
 
 #: These tests call provider drivers directly: they run as the platform (``tests/support/model_call_scope_plugin.py``).

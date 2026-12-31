@@ -40,6 +40,8 @@ class SnapshotEntry:
     path: str
     skip: str | None
     data: bytes | None = field(default=None, repr=False)
+    # Number of configured values of a file excluded for its content; never set for a readable or path-blocked file.
+    structure_count: int | None = field(default=None, repr=False)
 
     @property
     def blob_sha(self) -> str:
@@ -74,16 +76,27 @@ def _is_binary(data: bytes) -> bool:
 
 
 def _classify(member: tarfile.TarFile, entry: tarfile.TarInfo, path: str, limits: SnapshotLimits) -> SnapshotEntry:
+    skipped = classify_path(path, limits)
+    if skipped:
+        return skipped
+    if entry.size > limits.max_file_bytes:
+        return SnapshotEntry(path, OUTCOME_SKIPPED_TOO_LARGE)
+    handle = member.extractfile(entry)
+    data = handle.read() if handle is not None else b""
+    return classify_content(path, data)
+
+
+def classify_path(path: str, limits: SnapshotLimits) -> SnapshotEntry | None:
     if len(path) > MAX_TITLE_PATH_CHARS:
         return SnapshotEntry(path, OUTCOME_PATH_TOO_LONG)
     if not supported_path(path) or not _titled(path):
         return SnapshotEntry(path, OUTCOME_SKIPPED_UNSUPPORTED_PATH)
     if not limits.paths.admits(path):
         return SnapshotEntry(path, OUTCOME_EXCLUDED)
-    if entry.size > limits.max_file_bytes:
-        return SnapshotEntry(path, OUTCOME_SKIPPED_TOO_LARGE)
-    handle = member.extractfile(entry)
-    data = handle.read() if handle is not None else b""
+    return None
+
+
+def classify_content(path: str, data: bytes) -> SnapshotEntry:
     if not data.strip():
         return SnapshotEntry(path, OUTCOME_SKIPPED_EMPTY)
     if _is_binary(data):

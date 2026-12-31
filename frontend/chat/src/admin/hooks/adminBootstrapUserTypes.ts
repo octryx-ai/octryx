@@ -1,6 +1,6 @@
 // Arguments of the admin user account actions.
 import type { Dispatch, SetStateAction } from "react";
-import type { AdminUser } from "../types/adminPanelTypes.usersProviders";
+import type { AdminUser } from "../../features/governance/adminPanelTypes.usersProviders";
 
 export type ReadJsonFn = <T>(input: RequestInfo, init?: RequestInit) => Promise<T>;
 

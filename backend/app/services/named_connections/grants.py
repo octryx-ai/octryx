@@ -9,8 +9,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import ConnectionDeviation, ConnectionWorkspace, ConnectorNamedConnection
-from ..config_effective import CONNECTION_RULES, Subject, effective
+from ...models import ConnectionDeviation, ConnectorNamedConnection
+from ..config_effective import CONNECTION_RULES, effective
+from ..connection_availability import connection_workspace_ids, subject_of
 from ..secret import secret_ref_field_name
 from .descriptors import descriptor_of
 
@@ -33,12 +34,6 @@ class Grant:
         return dict(values) if isinstance(values, Mapping) else {}
 
 
-def subject_of(row: ConnectorNamedConnection, workspace_ids: frozenset[str]) -> Subject:
-    own = frozenset({row.project_id}) if row.project_id else frozenset()
-    return Subject(available_in=str(row.available_in or "all"), workspace_ids=workspace_ids | own,
-                   owner_workspace_id=row.owner_workspace_id)
-
-
 def named_connection_columns(project_id: str | None) -> dict[str, Any]:
     return {"available_in": "selected" if project_id else "all", "owner_kind": "platform",
             "agent_tools_level": LEVEL_WRITE}
@@ -52,7 +47,9 @@ def is_own(row: ConnectorNamedConnection, workspace_id: str) -> bool:
 
 def has_credentials(tool: str, config: Mapping[str, Any] | None) -> bool:
     descriptor = descriptor_of(tool)
-    if descriptor is None or not descriptor.secret_fields:
+    if descriptor is None:  # no installed pack: nothing can sign in, so nothing may write
+        return False
+    if not descriptor.secret_fields:
         return True
     values = config or {}
     return any(values.get(secret_ref_field_name(name)) or values.get(name) for name in descriptor.secret_fields)
@@ -72,16 +69,6 @@ def grant_of(row: ConnectorNamedConnection, workspace_id: str, workspace_ids: fr
         level = LEVEL_READ  # an anonymous (public) connection never writes
     return Grant(is_active=row.is_active is not False, level=level,
                  deviation=dict(deviation) if deviation else None, own=is_own(row, workspace_id))
-
-
-async def connection_workspace_ids(db: AsyncSession, ids: list[str]) -> dict[str, frozenset[str]]:
-    found: dict[str, set[str]] = {connection_id: set() for connection_id in ids}
-    if ids:
-        rows = await db.execute(select(ConnectionWorkspace.connection_id, ConnectionWorkspace.workspace_id)
-                                .where(ConnectionWorkspace.connection_id.in_(ids)))
-        for connection_id, workspace_id in rows.all():
-            found[str(connection_id)].add(str(workspace_id))
-    return {key: frozenset(value) for key, value in found.items()}
 
 
 async def _deviations(db: AsyncSession, ids: list[str], workspace_id: str) -> dict[str, dict]:
@@ -125,12 +112,10 @@ __all__ = [
     "LEVEL_WRITE",
     "Grant",
     "available_rows",
-    "connection_workspace_ids",
     "grant_for",
     "grant_of",
     "has_credentials",
     "is_own",
     "named_connection_columns",
     "rows_with_grants",
-    "subject_of",
 ]

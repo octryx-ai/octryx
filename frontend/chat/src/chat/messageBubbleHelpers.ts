@@ -1,9 +1,10 @@
 import type { ToolEvent, TurnTrace } from "../chatThreadTypes";
-import { formatChatTime, parseChatTimestamp } from "./chatTimestamp";
+import type { Locale } from "../i18n/index";
+import { chatClockText } from "./chatTimeText";
 import { extractCodeIntelligenceSummary } from "./codeIntelligenceMetrics";
 
-export function formatMessageTimestamp(value: string | null) {
-  return formatChatTime(value);
+export function formatMessageTimestamp(value: string | null, locale: Locale = "en") {
+  return chatClockText(locale, value);
 }
 
 export function extractThinkingFromTrace(trace: TurnTrace | null | undefined) {
@@ -29,12 +30,7 @@ function formatDuration(value: number | null | undefined) {
   return `${Math.round(duration)} ms`;
 }
 
-export function extractPerformanceSections(
-  trace: TurnTrace | null | undefined,
-  toolEvents: ToolEvent[],
-) {
-  const usage = trace?.usage ?? {};
-  const rawOutput = trace?.rawOutput ?? {};
+function readUsageMetrics(usage: TurnTrace["usage"]) {
   const promptTokens = Number(usage.prompt_tokens ?? usage.input_tokens ?? 0);
   const completionTokens = Number(
     usage.completion_tokens ?? usage.output_tokens ?? 0,
@@ -54,9 +50,23 @@ export function extractPerformanceSections(
     usage.bedrock_cache_cost_pricing_status.trim()
       ? usage.bedrock_cache_cost_pricing_status.trim()
       : null;
+  return {
+    promptTokens,
+    completionTokens,
+    totalTokens,
+    requestDurationMs,
+    cacheReadTokens,
+    cacheWriteTokens,
+    cachePricingStatus,
+  };
+}
 
-  const modelSteps = [
-    { label: "Model request", value: formatDuration(requestDurationMs) },
+function buildModelSteps(usage: TurnTrace["usage"]) {
+  return [
+    {
+      label: "Model request",
+      value: formatDuration(Number(usage.request_duration_ms ?? 0)),
+    },
     {
       label: "Load model",
       value: formatDuration(Number(usage.load_duration_ms ?? 0)),
@@ -74,30 +84,12 @@ export function extractPerformanceSections(
       value: formatDuration(Number(usage.total_duration_ms ?? 0)),
     },
   ].filter((item) => item.value);
+}
 
-  const visibleToolEvents = toolEvents.filter(
-    (event) => Number(event.durationMs || 0) > 0,
-  );
-  const toolSteps = visibleToolEvents.map((event) => ({
-    id: event.id,
-    label: event.toolName,
-    status: event.status,
-    value: formatDuration(event.durationMs),
-  }));
-  const totalToolDurationMs = visibleToolEvents.reduce(
-    (total, event) => total + Number(event.durationMs || 0),
-    0,
-  );
-  const runtimeAttemptsRaw = Array.isArray(rawOutput.runtime_attempts)
-    ? rawOutput.runtime_attempts
-    : [];
-  const runtimeAttempts = runtimeAttemptsRaw
-    .filter(
-      (attempt): attempt is Record<string, unknown> =>
-        Boolean(attempt) &&
-        typeof attempt === "object" &&
-        !Array.isArray(attempt),
-    )
+function buildRuntimeAttempts(value: unknown) {
+  const attempts = Array.isArray(value) ? value : [];
+  return attempts
+    .filter(isObjectRecord)
     .map((attempt, index) => ({
       id: `${String(attempt.target_id || attempt.model || index)}`,
       label: `${String(attempt.provider || "runtime")} / ${String(attempt.model || "").trim() || "unknown"}`,
@@ -108,8 +100,22 @@ export function extractPerformanceSections(
           : null,
       value: formatDuration(Number(attempt.duration_ms || 0)),
     }));
+}
 
-  const summary = [
+function buildUsageSummary(
+  usage: TurnTrace["usage"],
+  totalToolDurationMs: number,
+) {
+  const {
+    promptTokens,
+    completionTokens,
+    totalTokens,
+    requestDurationMs,
+    cacheReadTokens,
+    cacheWriteTokens,
+    cachePricingStatus,
+  } = readUsageMetrics(usage);
+  return [
     {
       label: "Input tokens",
       value: promptTokens > 0 ? String(promptTokens) : null,
@@ -141,7 +147,30 @@ export function extractPerformanceSections(
           : null,
     },
   ].filter((item) => item.value);
+}
 
+export function extractPerformanceSections(
+  trace: TurnTrace | null | undefined,
+  toolEvents: ToolEvent[],
+) {
+  const usage = trace?.usage ?? {};
+  const rawOutput = trace?.rawOutput ?? {};
+  const visibleToolEvents = toolEvents.filter(
+    (event) => Number(event.durationMs || 0) > 0,
+  );
+  const totalToolDurationMs = visibleToolEvents.reduce(
+    (total, event) => total + Number(event.durationMs || 0),
+    0,
+  );
+  const summary = buildUsageSummary(usage, totalToolDurationMs);
+  const modelSteps = buildModelSteps(usage);
+  const toolSteps = visibleToolEvents.map((event) => ({
+    id: event.id,
+    label: event.toolName,
+    status: event.status,
+    value: formatDuration(event.durationMs),
+  }));
+  const runtimeAttempts = buildRuntimeAttempts(rawOutput.runtime_attempts);
   const codeIntelligence = extractCodeIntelligenceSummary(toolEvents);
 
   return {

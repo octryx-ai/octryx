@@ -9,48 +9,16 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
+from ..office_open_xml.elements import placeholder_meta
+from ..office_open_xml.namespaces import NS_A, NS_P
+
 EMU_PER_CM = 360_000
 EMU_PER_INCH = 914400
-XML_NS = {
-    "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
-    "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
-}
-NS_P = XML_NS["p"]
-NS_A = XML_NS["a"]
-NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-NS_SVG = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
 SVG_NS = {"svg": "http://www.w3.org/2000/svg"}
-
-COLOR_NAMES: dict[str, tuple[str, str]] = {
-    "dk1": ("Black / dark text", "Primary text on light backgrounds"),
-    "lt1": ("White / light text", "Text on dark backgrounds"),
-    "dk2": ("Secondary dark", "Secondary text"),
-    "lt2": ("Secondary light", "Dividers and subtle backgrounds"),
-    "accent1": ("Accent 1", "Primary brand accent"),
-    "accent2": ("Accent 2", "Secondary brand accent"),
-    "accent3": ("Accent 3", "Additional accent"),
-    "accent4": ("Accent 4", "Additional accent"),
-    "accent5": ("Accent 5", "Additional accent"),
-    "accent6": ("Accent 6", "Additional accent"),
-    "hlink": ("Hyperlink", "Hyperlinks"),
-    "folHlink": ("Visited hyperlink", "Visited hyperlinks"),
-}
 
 
 def utc_now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat()
-
-
-def slugify(value: str, *, fallback: str = "profile") -> str:
-    normalized = re.sub(r"[^a-z0-9]+", "-", str(value or "").strip().lower()).strip("-")
-    return normalized or fallback
-
-
-def icon_slugify(value: str) -> str:
-    cleaned = re.sub(r"^ICO_", "", str(value or "").strip(), flags=re.IGNORECASE)
-    cleaned = re.sub(r"[^\w\-]", "_", cleaned)
-    cleaned = re.sub(r"_+", "_", cleaned).strip("_")
-    return cleaned.lower() or "icon"
 
 
 def safe_upload_name(name: str) -> str:
@@ -108,14 +76,6 @@ def load_rels(path: Path) -> dict[str, str]:
     return rels
 
 
-def ppt_text(element: ET.Element) -> str:
-    parts: list[str] = []
-    for node in element.findall(f".//{{{NS_A}}}t"):
-        if node.text:
-            parts.append(node.text)
-    return " ".join(parts).strip()
-
-
 def shape_rect_cm(element: ET.Element) -> dict[str, float] | None:
     shape_props = element.find(f"{{{NS_P}}}spPr")
     if shape_props is None:
@@ -142,18 +102,6 @@ def shape_name(element: ET.Element) -> str:
     if non_visual is None:
         non_visual = element.find(f".//{{{NS_A}}}cNvPr")
     return str(non_visual.attrib.get("name") if non_visual is not None else "").strip()
-
-
-def placeholder_meta(shape: ET.Element) -> tuple[str, int] | None:
-    placeholder = shape.find(f".//{{{NS_P}}}ph")
-    if placeholder is None:
-        return None
-    placeholder_type = str(placeholder.attrib.get("type") or "body").strip() or "body"
-    try:
-        placeholder_index = int(placeholder.attrib.get("idx", 0))
-    except (TypeError, ValueError):
-        placeholder_index = 0
-    return placeholder_type, placeholder_index
 
 
 def infer_placeholder_purpose(placeholder_type: str, placeholder_index: int, rect: dict[str, float], name: str) -> str:

@@ -1,6 +1,6 @@
 // Sentences about a Workspace connection: health, test result, global note, load failure and save outcome.
 import { testResultHint } from "../connectorsTab/oidcClientCredentialsModel";
-import { formatApiTime } from "../workspaceKnowledge/apiTime";
+import { formatApiTime } from "../../../features/workspaceKnowledge/apiTime";
 import {
   isRecord,
   type ConnectionHealth,

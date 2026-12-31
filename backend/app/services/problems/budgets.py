@@ -8,14 +8,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import BudgetAlert, BudgetPolicy
-from ...models.runtime.budget import RESET_PERIOD_DAILY, RESET_PERIOD_MONTHLY, RESET_PERIOD_WEEKLY
-from ..budget.policy_scope import _policy_window
+from ..budget.policy_scope import current_period_start
 from .links import TARGET_BUDGET, fix_link
 from .model import KIND_BUDGET, SEVERITY_ATTENTION, SEVERITY_PROBLEM, CollectContext, Problem, workspace_of
 
 LEVEL_BLOCK = "block"
 LEVEL_WARNING = "warning"
-_PERIODIC = (RESET_PERIOD_DAILY, RESET_PERIOD_WEEKLY, RESET_PERIOD_MONTHLY)
 # The longest reset period a current alert can be from (monthly); ``never`` policies keep the 7-day window.
 _LONGEST_PERIOD = timedelta(days=31)
 
@@ -34,8 +32,7 @@ async def collect(db: AsyncSession, ctx: CollectContext) -> list[Problem]:
     )).all()
     current: dict[tuple[str, str], tuple] = {}
     for policy, metric, level, last, percent in rows:
-        periodic = (policy.reset_period or RESET_PERIOD_DAILY).lower() in _PERIODIC
-        if last < (_policy_window(policy, ctx.now)[0] if periodic else ctx.window_start):
+        if last < (current_period_start(policy, ctx.now) or ctx.window_start):
             continue
         known = current.get((policy.id, metric))
         if known is None or (level == LEVEL_BLOCK and known[1] != LEVEL_BLOCK):

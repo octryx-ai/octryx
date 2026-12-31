@@ -9,6 +9,7 @@ from app.services import circuit_breaker as circuit_breaker_package
 from app.services import connector_health as connector_health_package
 from app.services import connector_health as connector_health_service_module
 from app.services.connector_health import ConnectorHealthWorker, refresh_connector_health
+from app.services.database_tool_service import refresh_due_database_health
 
 
 def test_connector_health_service_shim_matches_package_exports():
@@ -71,7 +72,8 @@ async def test_connector_health_worker_records_failures_and_opens_breaker(db):
         return {"ok": False, "summary": "auth failed", "details": "401 unauthorized"}
 
     session_factory = async_sessionmaker(db.bind, class_=AsyncSession, expire_on_commit=False)
-    worker = ConnectorHealthWorker(session_factory, run_connection_test=failing_test, interval_seconds=60)
+    worker = ConnectorHealthWorker(session_factory, run_connection_test=failing_test, interval_seconds=60,
+                                   refresh_databases=refresh_due_database_health)
     for _ in range(circuit_breaker_package.CIRCUIT_BREAKER_FAILURE_THRESHOLD):
         await worker.run_once(force=True)
 

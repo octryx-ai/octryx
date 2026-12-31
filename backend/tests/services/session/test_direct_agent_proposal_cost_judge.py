@@ -9,9 +9,9 @@ import pytest
 import app.agent.providers as providers_module
 import app.services.control_plane_service as control_plane_module
 from app.models import Session as AgentSession
-from app.services.session.turn_refusals import TurnRefusal, TurnRefusalState
-from app.services.session.turn_request import PreparedTurn, TurnRequest
 from app.services.session.turn_start import TURN_PREPARE_LOCK, prepare_turn
+from app.services.session_contracts.turn_refusals import TurnRefusal, TurnRefusalState
+from app.services.session_contracts.turn_request import PreparedTurn, TurnRequest
 from tests.agent_definition_revision_fixtures import admin_user, make_definition
 
 pytestmark = pytest.mark.workflow_proposals

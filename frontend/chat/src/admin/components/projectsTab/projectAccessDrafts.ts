@@ -28,7 +28,7 @@ export type AccessDrafts = {
 
 export function normalizeProjectRoles(rawRoles: string[] | undefined, fallback: string): string[] {
   const uniqueRoles = Array.isArray(rawRoles)
-    ? [...new Set(rawRoles.map((role) => role?.trim().toLowerCase()).filter(Boolean))]
+    ? Array.from(new Set(rawRoles.map((role) => role?.trim().toLowerCase()).filter(Boolean)))
     : [];
   return uniqueRoles.length ? uniqueRoles : [fallback];
 }

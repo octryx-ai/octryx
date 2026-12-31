@@ -1,6 +1,6 @@
 // API keys section of the user edit panel: the one-time secret, the create form and the key list with revoke.
 import type { FormEvent } from "react";
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 import type { AdminUserApiKeyRow } from "./identityTypes";
 import { SectionLabel } from "./userEditPanelParts";
 

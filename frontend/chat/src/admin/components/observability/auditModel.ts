@@ -1,4 +1,14 @@
+import { currentText } from "./opsText";
 import { SEAT_AUDIT_ACTION, seatAuditDiffLines, seatAuditSummary } from "./seatAuditModel";
+
+const GERMAN_CATEGORIES: Readonly<Record<string, string>> = {
+  "Access & identity": "Zugriff und Identität", Governance: "Governance", "Runtime & models": "Laufzeit und Modelle",
+  "Connections & secrets": "Verbindungen und Geheimnisse", Data: "Daten",
+};
+
+/** The category in the reader's language; the filter keeps sending the name the server knows. */
+export const auditCategoryLabel = (category: string) =>
+  currentText(category, Object.hasOwn(GERMAN_CATEGORIES, category) ? GERMAN_CATEGORIES[category] : category);
 
 export type AuditItem = {
   id: string;

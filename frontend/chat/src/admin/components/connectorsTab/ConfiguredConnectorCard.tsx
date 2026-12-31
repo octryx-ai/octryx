@@ -1,17 +1,14 @@
+import { text, useLocale } from "../../../i18n/index";
+import { connectorDescription } from "./connectorCatalog";
 import { useState } from "react";
 
 import { ConfiguredConnectorActions } from "./ConfiguredConnectorActions";
 import { ConfiguredConnectorFieldsPanel } from "./ConfiguredConnectorFieldsPanel";
-import { ConfiguredConnectorGithubPanel } from "./ConfiguredConnectorGithubPanel";
 import { ConfiguredConnectorHeader } from "./ConfiguredConnectorHeader";
 import { ConfiguredConnectorHealthTools } from "./ConfiguredConnectorHealthTools";
 import { ConfiguredConnectorToolList } from "./ConfiguredConnectorToolList";
-import { atlassianAuthView } from "./atlassianAuthView";
-import { ConfluenceConnectorSetupFields } from "./ConfluenceConnectorSetupFields";
-import { JiraConnectorSetupFields } from "./JiraConnectorSetupFields";
-import { ServiceNowConnectorSetupFields } from "./ServiceNowConnectorSetupFields";
-import { serviceNowSetupView } from "./serviceNowApiModel";
-import { jiraSetupHasErrors, jiraSetupView } from "./jiraConnectorSetupModel";
+import { providerModel } from "../../providers/models";
+import { providerUi } from "../../providers/uis";
 import { NamedConnections } from "../namedConnections/NamedConnections";
 import { namedConnector } from "../namedConnections/namedConnectionsParse";
 import { useNamedDescriptors } from "../namedConnections/useNamedDescriptors";
@@ -46,8 +43,10 @@ export function ConfiguredConnectorCard({
   // Every connector type with a server descriptor may hold several global accounts beside this one (the
   // "default"); the registry says which, so this card names no connector type.
   const named = namedConnector(connector.tool_name, useNamedDescriptors(readJson));
-  const views = guidedViews(connector, draft);
-  const guidedErrors = guidedErrorsFor(views);
+  // A provider pack may bring a guided form: a save with draft errors is stopped and every error is shown inline.
+  const setup = providerModel(connector.tool_name)?.setup;
+  const view = setup ? setup.view(connector, draft) : null;
+  const guidedErrors = setup ? setup.hasErrors(view) : false;
   const [saveAttempted, setSaveAttempted] = useState(false);
   const save = () => {
     if (guidedErrors) {
@@ -58,7 +57,7 @@ export function ConfiguredConnectorCard({
   };
 
   const body = (
-    <ConnectorCardBody connector={connector} ctx={ctx} inDrawer={inDrawer} draft={draft} views={views} rebind={rebind}
+    <ConnectorCardBody connector={connector} ctx={ctx} inDrawer={inDrawer} draft={draft} view={view} rebind={rebind}
       saveAttempted={saveAttempted} onSave={save} guidedErrors={guidedErrors} named={named} />
   );
   if (inDrawer) return body;
@@ -79,55 +78,12 @@ export function ConfiguredConnectorCard({
   );
 }
 
-type GuidedViews = {
-  jiraView: ReturnType<typeof jiraSetupView> | null;
-  confluenceView: ReturnType<typeof atlassianAuthView> | null;
-  serviceNowView: ReturnType<typeof serviceNowSetupView> | null;
-};
-
-function guidedViews(connector: any, draft: any): GuidedViews {
-  // Jira has a guided form: a save with draft errors is stopped and every error is shown inline.
-  const jiraView =
-    connector.tool_name === "jira" ? jiraSetupView(connector, draft) : null;
-  // Confluence gets the same guided sign-in (Atlassian Cloud or own instance) and the same stop.
-  const confluenceView =
-    connector.tool_name === "confluence"
-      ? atlassianAuthView("confluence", connector, draft)
-      : null;
-  // ServiceNow gets an explicit sign-in method and the API section (Table or Scripted REST).
-  const serviceNowView =
-    connector.tool_name === "servicenow"
-      ? serviceNowSetupView(connector, draft)
-      : null;
-  return { jiraView, confluenceView, serviceNowView };
-}
-
-function guidedErrorsFor({ jiraView, confluenceView, serviceNowView }: GuidedViews): boolean {
-  return jiraView
-    ? jiraSetupHasErrors(jiraView)
-    : confluenceView
-      ? Object.keys(confluenceView.errors).length > 0
-      : serviceNowView
-        ? Object.keys(serviceNowView.errors).length > 0
-        : false;
-}
-
-function testNoteFor({ jiraView, confluenceView, serviceNowView }: GuidedViews): string | undefined {
-  return jiraView
-    ? "Checks the saved URL and account only, not unsaved changes and not access to the listed projects."
-    : confluenceView
-      ? "Checks the saved URL and account only, not unsaved changes and not access to the listed spaces."
-      : serviceNowView
-        ? "Checks the saved URL and sign-in only, not unsaved changes and not access to the allowed tables."
-        : undefined;
-}
-
 type BodyProps = {
   connector: any;
   ctx: Record<string, unknown>;
   inDrawer: boolean;
   draft: any;
-  views: GuidedViews;
+  view: any;
   rebind: ReturnType<typeof useConnectorSecretRebind>;
   saveAttempted: boolean;
   onSave: () => void;
@@ -135,14 +91,16 @@ type BodyProps = {
   named: ReturnType<typeof namedConnector>;
 };
 
-function ConnectorCardBody({ connector, ctx, inDrawer, draft, views, rebind, saveAttempted, onSave, guidedErrors, named }: BodyProps) {
+function ConnectorCardBody({ connector, ctx, inDrawer, draft, view, rebind, saveAttempted, onSave, guidedErrors, named }: BodyProps) {
   const ctxValues = ctx as Record<string, any>;
-  const guided = Boolean(views.jiraView || views.confluenceView || views.serviceNowView);
+  const locale = useLocale();
+  const guided = Boolean(view);
+  const ConnectorPanel = providerUi(connector.tool_name)?.ConnectorPanel;
   return (
     <div className="connector-card__body">
       {/* In the side panel the connector's description is not repeated: the Connector settings help has it. */}
-      {inDrawer ? null : <p className="connector-card__description">{connector.description}</p>}
-      <GuidedOrPlainFields connector={connector} draft={draft} views={views} ctx={ctx} rebind={rebind} showAllErrors={saveAttempted} />
+      {inDrawer ? null : <p className="connector-card__description">{connectorDescription(connector.description, locale)}</p>}
+      <GuidedOrPlainFields connector={connector} draft={draft} view={view} ctx={ctx} rebind={rebind} showAllErrors={saveAttempted} />
       {rebind.flow ? (
         <SecretRebindPanel
           flow={rebind.flow}
@@ -160,11 +118,11 @@ function ConnectorCardBody({ connector, ctx, inDrawer, draft, views, rebind, sav
         onSave={onSave}
         saveBlockedMessage={
           guided && saveAttempted && guidedErrors
-            ? "Not saved: fix the highlighted fields."
+            ? text(locale, "Not saved: fix the highlighted fields.", "Nicht gespeichert. Bitte die markierten Felder korrigieren.")
             : null
         }
-        testLabel={guided ? "Test saved connection" : undefined}
-        testNote={testNoteFor(views)}
+        testLabel={guided ? text(locale, "Test saved connection", "Gespeicherte Verbindung testen") : undefined}
+        testNote={providerModel(connector.tool_name)?.setup?.testNote(locale)}
       />
       {named && ctxValues.readJson ? (
         <NamedConnections
@@ -174,9 +132,7 @@ function ConnectorCardBody({ connector, ctx, inDrawer, draft, views, rebind, sav
           readJson={ctxValues.readJson}
         />
       ) : null}
-      {connector.tool_name === "github" ? (
-        <ConfiguredConnectorGithubPanel connector={connector} ctx={ctx} />
-      ) : null}
+      {ConnectorPanel ? <ConnectorPanel connector={connector} ctx={ctx} /> : null}
       <ConfiguredConnectorHealthTools
         connector={connector}
         healthHistory={ctxValues.connectorHealthHistory[connector.tool_name] || []}
@@ -190,34 +146,17 @@ function ConnectorCardBody({ connector, ctx, inDrawer, draft, views, rebind, sav
 function GuidedOrPlainFields({
   connector,
   draft,
-  views,
+  view,
   ctx,
   rebind,
   showAllErrors,
-}: Pick<BodyProps, "connector" | "draft" | "views" | "ctx" | "rebind"> & { showAllErrors: boolean }) {
-  return views.jiraView ? (
-    <JiraConnectorSetupFields
+}: Pick<BodyProps, "connector" | "draft" | "view" | "ctx" | "rebind"> & { showAllErrors: boolean }) {
+  const SetupFields = providerUi(connector.tool_name)?.SetupFields;
+  return view && SetupFields ? (
+    <SetupFields
       connector={connector}
       draft={draft}
-      view={views.jiraView}
-      ctx={ctx}
-      rebind={rebind}
-      showAllErrors={showAllErrors}
-    />
-  ) : views.confluenceView ? (
-    <ConfluenceConnectorSetupFields
-      connector={connector}
-      draft={draft}
-      view={views.confluenceView}
-      ctx={ctx}
-      rebind={rebind}
-      showAllErrors={showAllErrors}
-    />
-  ) : views.serviceNowView ? (
-    <ServiceNowConnectorSetupFields
-      connector={connector}
-      draft={draft}
-      view={views.serviceNowView}
+      view={view}
       ctx={ctx}
       rebind={rebind}
       showAllErrors={showAllErrors}

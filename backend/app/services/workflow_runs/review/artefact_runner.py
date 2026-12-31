@@ -2,15 +2,10 @@
 from __future__ import annotations
 
 from ...knowledge.ledger.errors import EvidenceLedgerError
+from ...workflow_run_contracts.artefact_verdict import parse_verdict, verdict_rejection
 from ..phase_outputs import output_hash
 from ..records import WorkflowRunError, record_event
-from .artefact_contract import (
-    SNAPSHOT_EVENT,
-    ArtefactUnavailableError,
-    answer_contract,
-    parse_verdict,
-    verdict_rejection,
-)
+from .artefact_contract import SNAPSHOT_EVENT, ArtefactUnavailableError, answer_contract
 from .artefact_evidence import resolve_snapshot, task_for
 from .model import ReviewModelUnavailableError
 from .reviewer_agent import reviewer_setup

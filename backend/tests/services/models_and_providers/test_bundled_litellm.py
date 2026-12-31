@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import LLMProvider
-from app.services.model_gateway import bundled_litellm
 from app.services.model_gateway.litellm.config import build_gateway_config
+from app.services.provider_setup import bundled_litellm
 
 URL = "http://127.0.0.1:4000"
 MASTER = "sk-bundled-master-0001"

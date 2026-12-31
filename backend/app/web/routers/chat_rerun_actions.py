@@ -4,7 +4,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.admin.admin_panel._chat import ChatMessageRerunRequest
+from app.schemas.admin.admin_panel import ChatMessageRerunRequest
 from app.services.session.turn_tasks import effective_session_status as _effective_session_status
 
 from ...db import get_db
@@ -17,14 +17,14 @@ from ...models import (
 from ...models import (
     Session as AgentSession,
 )
+from ...services.chat_history.targets import resolve_chat_rerun_target_message
 from ...services.chat_rerun import (
-    resolve_chat_rerun_target_message,
     resolve_chat_rerun_target_message_for_approval,
     resolve_chat_rerun_target_message_for_change_preview,
     resolve_chat_rerun_target_message_for_tool_call,
 )
-from .._helpers.api_guards import _require_api_user
-from .._helpers.chat_device_turn import device_chat_rerun
+from ..chat.device_turn import device_chat_rerun
+from ..route_security import require_active_api_principal
 
 router = APIRouter()
 
@@ -37,7 +37,7 @@ async def chat_message_rerun_api(
     payload: ChatMessageRerunRequest = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = (
         await db.execute(select(AgentSession).where(AgentSession.id == session_id, AgentSession.user_id == user.id))
     ).scalar_one_or_none()
@@ -61,7 +61,6 @@ async def chat_message_rerun_api(
             message=message,
         )
         return await device_chat_rerun(
-            request,
             db,
             user=user,
             session=session,
@@ -80,7 +79,7 @@ async def chat_tool_call_rerun_api(
     payload: ChatMessageRerunRequest = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = (
         await db.execute(select(AgentSession).where(AgentSession.id == session_id, AgentSession.user_id == user.id))
     ).scalar_one_or_none()
@@ -104,7 +103,6 @@ async def chat_tool_call_rerun_api(
             tool_call=tool_call,
         )
         return await device_chat_rerun(
-            request,
             db,
             user=user,
             session=session,
@@ -123,7 +121,7 @@ async def chat_approval_rerun_api(
     payload: ChatMessageRerunRequest = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = (
         await db.execute(select(AgentSession).where(AgentSession.id == session_id, AgentSession.user_id == user.id))
     ).scalar_one_or_none()
@@ -147,7 +145,6 @@ async def chat_approval_rerun_api(
             approval=approval,
         )
         return await device_chat_rerun(
-            request,
             db,
             user=user,
             session=session,
@@ -166,7 +163,7 @@ async def chat_change_preview_rerun_api(
     payload: ChatMessageRerunRequest = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = (
         await db.execute(select(AgentSession).where(AgentSession.id == session_id, AgentSession.user_id == user.id))
     ).scalar_one_or_none()
@@ -192,7 +189,6 @@ async def chat_change_preview_rerun_api(
             change_preview=change_preview,
         )
         return await device_chat_rerun(
-            request,
             db,
             user=user,
             session=session,

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .handling import SURFACE_GATEWAY, SURFACE_PLATFORM
+from ..content_handling.plan import SURFACE_GATEWAY, SURFACE_PLATFORM
 
 INJECTION_ANYWHERE = "anywhere"
 #: The older turns and results a client re-sends were admitted before: refusing them again ends the conversation.

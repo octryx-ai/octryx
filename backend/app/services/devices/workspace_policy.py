@@ -8,10 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.agent_gateway.policy_keys import AGENT_GATEWAY_POLICY_CONFIG_KEY, AgentGatewayPolicyError
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
+from app.services.agent_gateway.workspace_section import write_gateway_section
 
 from ...models import AuditLog, Project
 from ..agent_gateway.policy import load_workspace_policy
-from .device_runs_keys import (
+from ..device_contracts.device_runs_keys import (
     DEFAULTS,
     DEVICE_RUNS_KEY,
     DeviceRunsPolicyError,
@@ -43,18 +44,15 @@ async def set_workspace_device_runs(db: AsyncSession, *, project: Project, patch
     current = stored.get(DEVICE_RUNS_KEY) if isinstance(stored.get(DEVICE_RUNS_KEY), dict) else {}
     merged = {**current, **changes}
     if "tool_defaults" in changes:
-        from .device_runs_keys import merge_tool_defaults
+        from ..device_contracts.device_runs_keys import merge_tool_defaults
 
         merged["tool_defaults"] = merge_tool_defaults(current.get("tool_defaults"), changes["tool_defaults"])
     try:
         normalize_agent_gateway_policy({**stored, DEVICE_RUNS_KEY: merged})
     except AgentGatewayPolicyError as error:
         raise DeviceRunsPolicyError("agent_gateway_policy_invalid", error.path) from None
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
     was_enabled = device_runs_section(stored).get("enabled") is True
-    await apply_project_config_patch(
-        db, project=project, patch={AGENT_GATEWAY_POLICY_CONFIG_KEY: {DEVICE_RUNS_KEY: merged}}, actor_user_id=actor_id)
+    await write_gateway_section(db, project=project, section={DEVICE_RUNS_KEY: merged}, actor_id=actor_id)
     db.add(AuditLog(user_id=actor_id, action=AUDIT_ACTION, resource_type="workspace", resource_id=project.id,
                     details={"changes": changes}))
     await db.flush()

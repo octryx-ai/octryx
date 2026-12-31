@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_plugins.lifecycle import contribution_changes
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -85,14 +86,7 @@ def _brings(package: PluginPackage) -> list[tuple[str, str]]:
 
 def changes(row: PluginInstall, package: PluginPackage) -> dict[str, list[dict[str, str]]]:
     mine = {key for key, item in _mine(row).items() if not item.get("dropped")}
-    new = _brings(package)
-
-    def listed(keys) -> list[dict[str, str]]:
-        return [{"kind": kind, "key": key} for kind, key in keys]
-
-    return {"added": listed(key for key in new if key not in mine),
-            "kept": listed(key for key in new if key in mine),
-            "dropped": listed(sorted(mine - set(new)))}
+    return contribution_changes(mine, _brings(package))
 
 
 async def apply(db: AsyncSession, row: PluginInstall, package: PluginPackage, *, user: User, source: dict[str, Any],

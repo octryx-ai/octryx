@@ -209,7 +209,7 @@ def _repair_missing_required_mxcell_attrs(xml: str) -> tuple[str, list[str]]:
     return fixed, fixes
 
 
-def _wrap_cells(cells_xml: str) -> str:
+def wrap_cells(cells_xml: str) -> str:
     return f"<mxGraphModel><root>{_ROOT_CELLS}{cells_xml}</root></mxGraphModel>"
 
 
@@ -293,7 +293,7 @@ class CreateDiagramTool:
                 "partial": True,
             }
 
-        full_xml = _wrap_cells(cells)
+        full_xml = wrap_cells(cells)
         parse_error = _validate_wrapped_xml(full_xml)
         if parse_error:
             return {
@@ -387,7 +387,7 @@ class AppendDiagramTool:
                 "message": "Still incomplete. Call append_diagram again with more mxCell elements.",
             }
 
-        full_xml = _wrap_cells(combined)
+        full_xml = wrap_cells(combined)
         parse_error = _validate_wrapped_xml(full_xml)
         if parse_error:
             return {"error": f"XML parse error: {parse_error}", "auto_fixes_applied": fixes}
@@ -421,7 +421,7 @@ class EditDiagramTool:
             return {"error": "xml parameter is empty"}
 
         cells, fixes = _auto_fix_xml(raw)
-        full_xml = _wrap_cells(cells)
+        full_xml = wrap_cells(cells)
         parse_error = _validate_wrapped_xml(full_xml)
         if parse_error:
             return {

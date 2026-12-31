@@ -4,7 +4,7 @@
 from fastapi import APIRouter
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._agents import (
+from app.schemas.admin.admin_panel import (
     AgentCreateRequest,
     AgentGroupCreateRequest,
     AgentGroupUpdateRequest,
@@ -18,14 +18,12 @@ from app.services.admin.governance.admin_agent_service import (
     create_agent_step as admin_create_agent_step,
     delete_agent as admin_delete_agent,
     delete_agent_step as admin_delete_agent_step,
+    list_agent_definitions as admin_list_agent_definitions,
     reorder_agent_steps as admin_reorder_agent_steps,
     update_agent as admin_update_agent,
     update_agent_step as admin_update_agent_step,
 )
-from app.services.admin.governance._admin_agent_meta import (
-    build_agent_builder_meta,
-    list_agent_definitions as admin_list_agent_definitions,
-)
+from app.services.admin.governance.agent_builder_meta import build_agent_builder_meta
 from app.services.agent_group import (
     create_agent_group as admin_create_agent_group,
     delete_agent_group as admin_delete_agent_group,
@@ -36,8 +34,7 @@ from app.services.agent_group import (
 from app.services.platform_agents.overview import platform_agents_overview
 from app.services.agent_usage import USAGE_WINDOW_DAYS, agent_usage_counts
 from app.services.agent_references import list_agent_references
-from app.web._helpers.api_guards import _require_admin_api
-from app.web._helpers.auth import THINKING_LEVELS
+from app.web.route_security import require_admin_api
 from app.services.runtime_options import list_chat_runtime_options
 from app.services.agent_definition_payload import serialize_agent_definition_payload
 from app.services.agent_definition_payload import serialize_agent_step_payload
@@ -48,6 +45,7 @@ from ...services.access_control import require_existing_workspace
 
 
 router = APIRouter()
+THINKING_LEVELS = ["off", "light", "deep"]
 
 
 def _tool_options() -> list[str]:
@@ -58,7 +56,7 @@ def _tool_options() -> list[str]:
 
 @router.get("/chat/api/panel/agents")
 async def panel_list_agents(request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     agents = await admin_list_agent_definitions(db, user_id=user.id)
     return JSONResponse([serialize_agent_definition_payload(agent) for agent in agents])
 
@@ -66,7 +64,7 @@ async def panel_list_agents(request: Request, db: AsyncSession = Depends(get_db)
 @router.get("/chat/api/panel/agents/overview")
 async def panel_agents_overview(request: Request, db: AsyncSession = Depends(get_db)):
     """The Agents page extras: built-ins shipped in code and usage in the last 30 days."""
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse({
         # The platform agents replace the listed built-ins (Assistant, Engineer, Reviewer).
         "builtins": await platform_agents_overview(db),
@@ -77,7 +75,7 @@ async def panel_agents_overview(request: Request, db: AsyncSession = Depends(get
 
 @router.get("/chat/api/panel/agent-groups")
 async def panel_list_agent_groups(request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     groups = await admin_list_agent_groups(db, user_id=user.id)
     return JSONResponse([serialize_agent_group(group) for group in groups])
 
@@ -88,7 +86,7 @@ async def panel_create_agent_group(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     await require_existing_workspace(db, user.id, payload.project_id)
     return JSONResponse(await admin_create_agent_group(db, user_id=user.id, payload=payload.model_dump()))
 
@@ -100,7 +98,7 @@ async def panel_update_agent_group(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     await require_existing_workspace(db, user.id, payload.project_id)
     return JSONResponse(
         await admin_update_agent_group(
@@ -111,13 +109,13 @@ async def panel_update_agent_group(
 
 @router.delete("/chat/api/panel/agent-groups/{group_id}")
 async def panel_delete_agent_group(group_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_delete_agent_group(db, user_id=user.id, group_id=group_id))
 
 
 @router.get("/chat/api/panel/agents/meta")
 async def panel_agent_builder_meta(request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     runtime_options = await list_chat_runtime_options(db)
     return JSONResponse(
         await build_agent_builder_meta(
@@ -136,7 +134,7 @@ async def panel_create_agent(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_create_agent(
             db,
@@ -155,7 +153,7 @@ async def panel_update_agent(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_agent(
             db,
@@ -170,13 +168,13 @@ async def panel_update_agent(
 
 @router.get("/chat/api/panel/agents/{agent_id}/references")
 async def panel_agent_references(agent_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await list_agent_references(db, user=user, agent_id=agent_id))
 
 
 @router.delete("/chat/api/panel/agents/{agent_id}")
 async def panel_delete_agent(agent_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_delete_agent(db, user_id=user.id, agent_id=agent_id))
 
 
@@ -187,7 +185,7 @@ async def panel_create_agent_step(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_create_agent_step(
             db,
@@ -207,7 +205,7 @@ async def panel_update_agent_step(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_agent_step(
             db,
@@ -222,7 +220,7 @@ async def panel_update_agent_step(
 
 @router.delete("/chat/api/panel/agents/{agent_id}/steps/{step_id}")
 async def panel_delete_agent_step(agent_id: str, step_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(await admin_delete_agent_step(db, user_id=user.id, agent_id=agent_id, step_id=step_id))
 
 
@@ -233,7 +231,7 @@ async def panel_reorder_agent_steps(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_reorder_agent_steps(
             db,

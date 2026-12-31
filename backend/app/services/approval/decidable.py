@@ -11,7 +11,7 @@ from .access import approval_visibility_clause, require_sessionless_approval_acc
 
 
 async def may_decide(db: AsyncSession, approval: Approval, user_id: str) -> bool:
-    from ..session.turn_approval_state import require_approval_decision_access
+    from ..session_contracts.paused_turns import require_approval_decision_access
 
     try:
         if approval.session_id:

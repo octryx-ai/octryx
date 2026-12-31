@@ -1,4 +1,5 @@
 import type { ThreadGroup } from "../chatThreadTypes";
+import { text, type Locale } from "../i18n/index";
 
 // The chat list shows the active Workspace's chats. "All workspaces" is an explicit switch and
 // remembered per person in this browser. The active Workspace is the open chat's own Workspace, else the composer's,
@@ -22,6 +23,19 @@ export function scopeThreadGroups(groups: ThreadGroup[], activeProjectId: string
     hiddenWorkspaces: hidden.length,
     scoped: true,
   };
+}
+
+export function emptyThreadListText(query: string, { hiddenChats, workspaceName }: { hiddenChats: number; workspaceName: string },
+  locale: Locale = "en") {
+  const place = workspaceName || text(locale, "this workspace", "diesem Arbeitsbereich");
+  if (!query) {
+    return hiddenChats ? text(locale, `No chats in ${place} yet.`, `Noch keine Chats in ${place}.`)
+      : text(locale, "No chats yet.", "Noch keine Chats.");
+  }
+  if (!hiddenChats) return text(locale, `No chat matches “${query}”.`, `Kein Chat passt zu „${query}“.`);
+  return text(locale,
+    `No chat in ${place} matches “${query}”. ${hiddenChats} ${hiddenChats === 1 ? "match" : "matches"} in other workspaces.`,
+    `Kein Chat in ${place} passt zu „${query}“. ${hiddenChats} Treffer in anderen Arbeitsbereichen.`);
 }
 
 /** The Workspace the chat list follows: the open chat's, else the composer's. */

@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { loadDeviceJobs } from "../devices/deviceJobsApi";
 import { readJobs } from "../devices/deviceJobsModel";
 import { type DeviceJob } from "../devices/deviceJobTypes";
-import { listTranscripts } from "./transcriptApi";
-import { readTranscriptList, transcriptFilterQuery, type TranscriptFilter, type TranscriptItem } from "./transcriptModel";
+import { listTranscripts } from "../../features/transcripts/transcriptApi";
+import { readTranscriptList, transcriptFilterQuery, type TranscriptFilter, type TranscriptItem } from "../../features/transcripts/transcriptModel";
 
 // Kept a minute so the header and a panel of the same page ask once.
 const KEEP_MS = 60_000;

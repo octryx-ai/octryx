@@ -1,0 +1,24 @@
+/* Explore and workspace schema: evidence text, separated sections, phone layout. */
+.knowledge-explore__statement {
+  display: block; min-width: 12rem; color: var(--ds-text); font-size: var(--ds-text-sm); line-height: 1.45; overflow-wrap: anywhere;
+}
+.knowledge-explore__section { margin: var(--ds-space-4) 0 var(--ds-space-1); color: var(--ds-text); font-size: var(--ds-text-sm); }
+.knowledge-explore__mentions { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; font-size: var(--ds-text-sm); }
+.knowledge-explore__mentions li { padding-bottom: var(--ds-space-2); border-bottom: 1px solid var(--cs-line); }
+.knowledge-explore__scroll { overflow-x: auto; }
+.knowledge-explore__scroll:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.knowledge-explore__entity-table .ds-table__td { padding-block: var(--ds-space-2); vertical-align: top; }
+
+.kg-schema__status { color: var(--ds-muted); font-size: var(--ds-text-xs); }
+.kg-schema .kg-schema__rule { width: auto; max-width: 100%; margin: var(--ds-space-2) var(--ds-space-2) var(--ds-space-1) 0; }
+
+@media (max-width: 40rem) {
+  .knowledge-relationships .ds-table { min-width: 46rem; }
+  .knowledge-explore .knowledge-explore__entity-table .knowledge-explore__with { width: 7rem; min-width: 6rem; }
+  .knowledge-explore__filters .admin-panel__input,
+  .knowledge-explore__filter-actions .admin-panel__action-btn,
+  .knowledge-explore__options .admin-panel__input,
+  .kg-schema > .kg-bar__actions button { min-height: var(--ds-control-touch); }
+  .kg-schema > .kg-bar__actions { flex-wrap: wrap; }
+  .kg-schema input, .kg-schema .kg-schema__rule { width: 100%; margin-right: 0; }
+}

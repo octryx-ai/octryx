@@ -30,7 +30,7 @@ def event_view(event: TriggerEvent) -> dict[str, Any]:
 
 
 async def _flows(db: AsyncSession, workspace_id: str, bound: str | None) -> list[Task]:
-    from .dispatch_guard import is_flow
+    from ..flow_access.dispatch_guard import is_flow
 
     rows = (await db.execute(select(Task).where(Task.project_id == workspace_id,
                                                 Task.dispatch_binding == WORKFLOW_RUN_BINDING))).scalars()
@@ -53,7 +53,7 @@ async def refusal(db: AsyncSession, task: Task, event: TriggerEvent, *, deciding
                   ) -> tuple[str, str] | None:
     # (state, reason) when this flow does not start on this event; None when it may. A quiet-window start checks the
     # flow again (deciding=False): what the event was is settled, the flow may have changed since.
-    from .dispatch_guard import FlowAuthorUnavailableError, refuse_unauthored_flow
+    from ..flow_access.dispatch_guard import FlowAuthorUnavailableError, refuse_unauthored_flow
     from .trigger_watchers import watcher_refusal
     from .trigger_webhook_flow import webhook_refusal
     from .views import flow_key

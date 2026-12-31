@@ -14,13 +14,10 @@ from ....schemas.operations.session import (
 )
 from ....services.auth import get_current_user
 from ....services.session.api import create_stream_token_response
-from ....services.session.collaboration import (
-    add_session_collaborator,
-    get_session_access_role,
-    list_session_collaborators,
-)
+from ....services.session.collaboration import add_session_collaborator, list_session_collaborators
 from ....services.session.stream import serve_session_stream_websocket
 from ....services.session_access_service import grant_session_access, require_grant_authority, revoke_session_access
+from ....services.session_contracts.access import get_session_access_role
 
 router = APIRouter()
 

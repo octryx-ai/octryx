@@ -2,20 +2,9 @@
 
 from __future__ import annotations
 
+from .live import governed_default_tool_set, publish_default_tool_sets
 from .model import GovernedToolSet, ToolFamily
 from .seed import GOVERNED_DEFAULT_TOOL_SETS
-
-
-def governed_default_tool_set(capability_type: str | None) -> GovernedToolSet:
-    """The live governed default set of ``capability_type`` (the seed until an admin edits it)."""
-    from ..policy_lists.live import live_policy_lists
-
-    key = str(capability_type or "").strip().lower()
-    try:
-        return live_policy_lists().default_tool_sets[key]
-    except KeyError as exc:
-        raise ValueError(f"No governed default tool set for capability '{key}'.") from exc
-
 
 # The set a turn gets follows its run capability class, not a
 # mode. Read-only runs get the diagnosis set; change runs the change set; a deliver run always comes from
@@ -34,4 +23,5 @@ __all__ = [
     "GovernedToolSet",
     "ToolFamily",
     "governed_default_tool_set",
+    "publish_default_tool_sets",
 ]

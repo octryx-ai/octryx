@@ -2,45 +2,78 @@
    area's existing classes. */
 .work-plan-list {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-3);
 }
 
 .work-plan-list__toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--ds-space-2);
   align-items: center;
 }
 
 .work-plan-list__history {
   display: inline-flex;
-  gap: 0.5rem;
+  gap: var(--ds-space-2);
   align-items: center;
+  min-height: var(--ds-control-md);
   margin-left: auto;
-  color: var(--muted-strong);
+  color: var(--cs-ink-muted);
   font-size: var(--ds-text-xs);
 }
 
 .work-plan-list__summary {
   margin: 0;
-  color: var(--muted-strong);
+  color: var(--cs-ink-muted);
 }
 
 .work-plan-list__table td:nth-child(2) {
   min-width: 14rem;
 }
 
-.work-plan-list__plan-title,
-.work-plan-list__meta {
+.work-plan-list__plan-title {
   display: block;
-  margin-top: 0.25rem;
-  color: var(--muted-strong);
+  margin-top: var(--ds-space-1);
+  color: var(--cs-ink-muted);
+}
+
+/* Status, open questions and the next step, one under the other. */
+.work-plan-list__state {
+  display: grid;
+  gap: var(--ds-space-1);
+  justify-items: start;
+}
+
+.work-plan-list__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1);
+}
+
+.work-plan-list__meta,
+.work-plan-list__next {
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
 }
 
 .work-plan-list__table tr.is-selected td {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: var(--cs-accent-soft);
 }
 
 .work-plan-list__more {
   justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .work-plan-list__toolbar .work-area__button,
+  .work-plan-list__failure .work-area__button,
+  .work-plan-list .work-empty .work-area__button,
+  .work-plan-list__history,
+  .work-plan-list__more { min-height: var(--ds-control-touch); }
+
+  .work-plan-list__history { margin-left: 0; }
+  .work-plan-list__more { justify-self: stretch; }
+  .work-plan-list__state { justify-items: end; }
+  .work-plan-list__badges { justify-content: flex-end; }
 }

@@ -17,12 +17,12 @@ from ...models import AuditLog, Project, Session, User, WorkItem, WorkItemAnalys
 from ...time_utils import utc_now
 from ..governed_agent_run.context import ExecutionContext
 from ..governed_agent_run.model_call import RuntimeResolver
-from ..model_gateway.inbound.secret_scan import contains_secret
+from ..secret_scan import contains_secret
 from .contract import AnalysisContractError, check_citations, parse_analysis, render_note
 from .governed_run import RunOutcome, run_governed_analysis
 from .prompt import SYSTEM_PROMPT, TEMPLATE_KEY, analysis_task, item_version, template_digest
 from .records import append_analysis_note, post_analysis_info
-from .reporter_questions import ask_reporter
+from .reporter import ask_reporter
 from .settings import RUNNER_GOVERNED, RUNNER_SEAT, AnalysisSettings, settings_from_config
 
 logger = logging.getLogger(__name__)

@@ -192,8 +192,8 @@ async def publish_installed(db: AsyncSession, package: PluginPackage, created: S
                             findings: list[dict[str, Any]], previous=None) -> None:
     from ...models import Approval
     from ..skill_catalog.adoption import approval_action
-    from ..skill_catalog.lifecycle import AUDIT_PUBLISHED, AUDIT_RETIRED, _audit, publish_checks
-    from ..skill_catalog.versions import sync_identity
+    from ..skill_catalog.lifecycle import AUDIT_PUBLISHED, AUDIT_RETIRED, publish_checks
+    from ..skill_catalog.versions import audit_version, sync_identity
 
     manifest = package.manifest
     # The installer saw these findings and confirmed: the acknowledgement the catalog's review would record.
@@ -207,15 +207,15 @@ async def publish_installed(db: AsyncSession, package: PluginPackage, created: S
     await db.flush()
     if previous is not None:
         previous.state, previous.retired_by, previous.retired_at, previous.updated_at = "retired", user.id, now, now
-        _audit(db, user.id, AUDIT_RETIRED, created, previous, replaced_by=row.version, plugin=manifest.id)
+        audit_version(db, user.id, AUDIT_RETIRED, created, previous, replaced_by=row.version, plugin=manifest.id)
         await db.flush()
     row.state, row.approval_id, row.published_by, row.published_at = "published", approval.id, user.id, now
     row.submitted_by, row.submitted_at, row.updated_at = user.id, now, now
     await db.flush()
     await sync_identity(db, created, row)
-    _audit(db, user.id, AUDIT_PUBLISHED, created, row, approval_mode=APPROVAL_MODE, plugin=manifest.id,
-           plugin_version=manifest.version,
-           previous_version=previous.version if previous is not None else None)
+    audit_version(db, user.id, AUDIT_PUBLISHED, created, row, approval_mode=APPROVAL_MODE, plugin=manifest.id,
+                  plugin_version=manifest.version,
+                  previous_version=previous.version if previous is not None else None)
     await db.flush()
 
 

@@ -30,15 +30,26 @@ async def execute_connector_action(
     task_run: Any,
     render_template_params: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]],
 ) -> dict[str, Any]:
-    from app.tools.context import ToolContext
+    from app.tool_contracts.context import ToolContext
 
+    from ...runtime_lifecycle import get_platform_runtime
+    from ...services.design_sync_schedule.schedule_adoption import adopt_sync_schedule_capability
+    from ...services.design_sync_schedule.schedule_definition import SYNC_TOOL_NAME
     from ...services.project import get_project_config
     from ...services.run_capability.schedule_capability import schedule_tool_context_capability
     from ...tools.registry import execute_tool
+    from ..dispatch.completion import lock_current_attempt
 
+    if step.connector_action == SYNC_TOOL_NAME:
+        # A restriction or a new owner saved since the run loaded the task applies to this step.
+        await db.refresh(task, ["config", "owner_id", "project_id"])
     # The step runs in the task's Workspace: the Workspace-scoped tools (knowledge_search) read it from here.
     project_config = {**await get_project_config(task.project_id, db),
                       **({"project_id": task.project_id} if task.project_id else {})}
+    if step.connector_action == SYNC_TOOL_NAME:
+        await adopt_sync_schedule_capability(
+            db, task, project_config, holds_run=lambda: lock_current_attempt(db, task_run)
+        )
     workspace_root = _connector_step_workspace_root()
     tool_ctx = ToolContext(
         user_id=task.owner_id,
@@ -49,6 +60,7 @@ async def execute_connector_action(
         db=db,
         workspace_root=str(workspace_root),
         run_capability=schedule_tool_context_capability(task),
+        run_tools=get_platform_runtime().workflow_actions.run_tools,
     )
     params = render_template_params(dict(step.connector_params), context)
     return await execute_tool(step.connector_action, params, tool_ctx)

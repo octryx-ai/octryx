@@ -3,46 +3,36 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import AgentPresence, Notification, Project, WorkItem, WorkItemClaim, WorkItemTakeover
+from ...models import AgentPresence, Notification, WorkItem, WorkItemClaim, WorkItemTakeover
 from ...models.worker.teaming import NotificationPreference
 from ...time_utils import utc_now
-from ..agent_gateway.handoff_policy_keys import MODE_AUTO, REQUESTERS_ADMINS, HandoffPolicy, handoff_policy_from_config
-from ..project.service import get_project_access_details
+from ..work_claims.agent_session import STATE_LIMIT_REACHED, session_key_hash
+from ..work_claims.handoff_offers import (
+    STALE_AFTER,
+    requester_allowed,
+    requester_has_spare,
+    workspace_handoff_policy,
+)
+from ..work_claims.handoff_policy import MODE_AUTO, HandoffPolicy
 from .claim_values import KIND_GATEWAY_SESSION, is_live
 from .envelope import user_refs
 from .handoffs import latest_handoff
-from .messages import ADMIN_ROLES
 from .takeover_status import STATUS_PENDING
 from .takeovers import decide_takeover
 
-STALE_AFTER = timedelta(minutes=10)
-STATE_LIMIT_REACHED = "limit_reached"
-PROFILE_GOVERNED = "governed"
 INFO_NOTIFICATION_TYPE = "agent_board_info.handoff_auto"
-
-
-def _hash(session_key: str) -> str:
-    from ..agent_gateway.presence import session_key_hash
-
-    return session_key_hash(session_key)
-
-
-async def workspace_handoff_policy(db: AsyncSession, project_id: str) -> HandoffPolicy:
-    project = await db.get(Project, project_id)
-    return handoff_policy_from_config(project.config if project is not None else None)[0]
 
 
 async def session_of(db: AsyncSession, project_id: str, agent_hash: str | None) -> AgentPresence | None:
     if not agent_hash:
         return None
     rows = (await db.execute(select(AgentPresence).where(AgentPresence.project_id == project_id))).scalars().all()
-    return next((row for row in rows if _hash(row.session_key) == agent_hash), None)
+    return next((row for row in rows if session_key_hash(row.session_key) == agent_hash), None)
 
 
 def holder_needs_handoff(presence: AgentPresence | None, policy: HandoffPolicy) -> bool:
@@ -53,24 +43,6 @@ def holder_needs_handoff(presence: AgentPresence | None, policy: HandoffPolicy) 
     if presence.seven_day_pct is not None and presence.seven_day_pct >= policy.auto_threshold_pct:
         return True
     return presence.last_seen_at is None or utc_now() - presence.last_seen_at > STALE_AFTER
-
-
-def requester_has_spare(presence: AgentPresence | None, policy: HandoffPolicy) -> bool:
-    if presence is None or presence.stopped_at is not None or presence.state == STATE_LIMIT_REACHED:
-        return False
-    if presence.last_seen_at is None or utc_now() - presence.last_seen_at > STALE_AFTER:
-        return False
-    if presence.seven_day_pct is None:
-        return presence.profile == PROFILE_GOVERNED
-    return presence.seven_day_pct <= 100 - policy.require_spare_pct
-
-
-async def requester_allowed(db: AsyncSession, user_id: str, project_id: str, policy: HandoffPolicy) -> bool:
-    access = await get_project_access_details(user_id, db)
-    role = next((entry.get("role") for entry in access if str(entry["id"]) == project_id), None)
-    if role is None:
-        return False
-    return role in ADMIN_ROLES if policy.allowed_requesters == REQUESTERS_ADMINS else True
 
 
 async def auto_conditions(db: AsyncSession, takeover: WorkItemTakeover, policy: HandoffPolicy) -> dict[str, bool]:
@@ -131,39 +103,10 @@ async def maybe_auto_confirm(db: AsyncSession, takeover: WorkItemTakeover) -> bo
     return True
 
 
-async def pick_requester(
-    db: AsyncSession, claim: WorkItemClaim, policy: HandoffPolicy, *, exclude: frozenset[str] = frozenset()
-) -> AgentPresence | None:
-    sessions = (
-        await db.execute(
-            select(AgentPresence).where(AgentPresence.project_id == claim.project_id,
-                                        AgentPresence.stopped_at.is_(None))
-        )
-    ).scalars().all()
-    candidates = []
-    for row in sessions:
-        if _hash(row.session_key) in {claim.holder_ref_hash, *exclude} or row.user_id is None:
-            continue
-        if requester_has_spare(row, policy) and await requester_allowed(db, row.user_id, claim.project_id, policy):
-            candidates.append(row)
-    if not candidates:
-        return None
-    return min(candidates, key=lambda row: (_used(row), -(row.last_seen_at.timestamp() if row.last_seen_at else 0)))
-
-
-def _used(row: AgentPresence) -> float:
-    known = [value for value in (row.five_hour_pct, row.seven_day_pct) if value is not None]
-    return max(known) if known else 0.0
-
-
 __all__ = [
     "INFO_NOTIFICATION_TYPE",
-    "STALE_AFTER",
     "auto_conditions",
     "holder_needs_handoff",
     "maybe_auto_confirm",
-    "pick_requester",
-    "requester_allowed",
-    "requester_has_spare",
     "workspace_handoff_policy",
 ]

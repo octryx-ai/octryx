@@ -13,6 +13,7 @@ from ....db import get_db
 from ....models import ChannelConfig
 from ....services.data_access.machine_principal import bind_authenticated_owner
 from ....services.stt import get_stt_service
+from ....services.teams_call_state.audio_ws_token import consume_call_audio_token
 from ....services.teams_calling import call_session_state
 from ....services.teams_calling.agent_orchestration import agent_response
 from ....services.teams_calling.audio import DEFAULT_PCM_FORMAT, SpeechBuffer, pcm_rms, pcm_to_wav
@@ -22,7 +23,6 @@ from ....services.teams_calling.audio_pipeline import (
     SILENCE_FLUSH_MS,
     tts_to_pcm,
 )
-from ....services.teams_calling.audio_ws_token import consume_call_audio_token
 from ....services.teams_calling.channel_context import get_channel_calling_context
 from ....services.teams_calling.wake_word import WakeWordPolicy
 

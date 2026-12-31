@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import User
 from ....schemas.comms.data_transfer import DataExportJobCreateRequest, DataImportJobCreateRequest
 from ....services.access_control import require_visible_workspace
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
 from ....services.data_transfer import (
     create_data_export_job,

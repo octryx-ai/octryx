@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { AdminModel } from "../types/adminPanelTypes.usersProviders";
+import type { AdminModel } from "../../features/governance/adminPanelTypes.usersProviders";
 
 type ReadJsonFn = <T>(input: RequestInfo, init?: RequestInit) => Promise<T>;
 

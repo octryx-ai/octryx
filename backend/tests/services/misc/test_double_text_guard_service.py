@@ -1,18 +1,20 @@
 """Tests for double-texting guard and message idempotency."""
 
+import logging
 import uuid
 
 import pytest
 
 from app.models import Message, Session
-from app.services.double_text_guard_service import (
-    DoubleTextGuardError,
-    check_double_text_guard,
-    mark_session_complete,
-    mark_session_failed,
-    mark_session_running,
+from app.services.double_text_guard_service import DoubleTextGuardError, check_double_text_guard
+from app.services.session.run_state import (
+    RUN_STATUS_AWAITING_APPROVAL,
+    RUN_STATUS_COMPLETED,
+    RUN_STATUS_FAILED,
+    RUN_STATUS_IN_PROGRESS,
+    RUN_STATUS_STOPPED,
+    set_session_run_state,
 )
-from app.services.session.run_state import RUN_STATUS_IN_PROGRESS
 
 
 @pytest.mark.asyncio
@@ -44,48 +46,50 @@ async def test_double_text_guard_raises_when_in_progress(db):
 
 
 @pytest.mark.asyncio
-async def test_mark_session_running(db):
+async def test_a_run_started_by_the_session_engine_is_refused_and_recorded_in_the_column(db):
     session = Session(id=str(uuid.uuid4()), user_id="u1", agent_type="change", status="active", metadata_={})
+    set_session_run_state(session, RUN_STATUS_IN_PROGRESS)
     db.add(session)
     await db.commit()
+    assert session.run_status is None
 
-    await mark_session_running(db, session)
+    with pytest.raises(DoubleTextGuardError) as exc_info:
+        await check_double_text_guard(db, session)
+    assert exc_info.value.current_status == RUN_STATUS_IN_PROGRESS
+    await db.refresh(session)  # reads the flushed row
     assert session.run_status == RUN_STATUS_IN_PROGRESS
 
 
 @pytest.mark.asyncio
-async def test_mark_session_complete(db):
-    session = Session(
-        id=str(uuid.uuid4()),
-        user_id="u1",
-        agent_type="change",
-        status="active",
-        metadata_={},
-        run_status=RUN_STATUS_IN_PROGRESS,
-    )
+@pytest.mark.parametrize(
+    "ended_as", [RUN_STATUS_COMPLETED, RUN_STATUS_FAILED, RUN_STATUS_STOPPED, RUN_STATUS_AWAITING_APPROVAL]
+)
+async def test_a_run_the_session_engine_ended_or_paused_admits_the_next_turn(db, ended_as):
+    session = Session(id=str(uuid.uuid4()), user_id="u1", agent_type="change", status="active", metadata_={})
+    set_session_run_state(session, RUN_STATUS_IN_PROGRESS)
+    set_session_run_state(session, ended_as)
     db.add(session)
     await db.commit()
 
-    await mark_session_complete(db, session)
-    assert session.run_status == "completed"
+    await check_double_text_guard(db, session)
+    assert session.run_status is None
 
 
 @pytest.mark.asyncio
-async def test_mark_session_failed(db):
-    session = Session(
-        id=str(uuid.uuid4()),
-        user_id="u1",
-        agent_type="change",
-        status="active",
-        metadata_={},
-        run_status=RUN_STATUS_IN_PROGRESS,
-    )
+@pytest.mark.parametrize(
+    ("column_status", "warns"),
+    [("completed", False), ("error", False), ("stopped", False), ("cancelled", False), ("unexpected", True)],
+)
+async def test_a_column_status_that_is_not_running_admits_the_turn(db, caplog, column_status, warns):
+    session = Session(id=str(uuid.uuid4()), user_id="u1", agent_type="change", status="active", metadata_={},
+                      run_status=column_status)
     db.add(session)
     await db.commit()
 
-    await mark_session_failed(db, session, error="LLM timeout")
-    assert session.run_status == "error"
-    assert session.metadata_.get("last_error") == "LLM timeout"
+    with caplog.at_level(logging.WARNING, logger="app.services.double_text_guard_service"):
+        await check_double_text_guard(db, session)
+    assert session.run_status == column_status
+    assert ("proceeding with caution" in caplog.text) is warns
 
 
 @pytest.mark.asyncio

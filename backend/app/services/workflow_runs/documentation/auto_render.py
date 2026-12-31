@@ -35,7 +35,7 @@ _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.*)$")
 
 
 def markdown_storage(text: str) -> str:
-    # Everything is escaped so a file can never inject Confluence storage markup.
+    # Everything is escaped so a file can never inject page storage markup.
     out: list[str] = []
     paragraph: list[str] = []
     items: list[str] = []

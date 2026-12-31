@@ -10,17 +10,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models.project.knowledge_evidence import (
-    REVISION_STATE_PROJECTED,
-    KnowledgeEvidenceSource,
-    KnowledgeSourceHead,
-    KnowledgeSourceRevision,
-)
 from ....models.project.knowledge_structured import KnowledgeStructuredNode
 from ..access.authorization import AuthorizedWorkspace
-from ..access.source_acl import visible_source
 from ..ingestion.spans import derive_evidence_key
 from ..ledger.citations import ResolvedCitation, resolve_citations
+from ..ledger.current_reads import current_revisions
 from ..retrieval.locator import citation_link
 from ..sources.source_url import line_link
 
@@ -29,31 +23,39 @@ CHUNK = 500
 
 
 def cites_of(raw: object) -> list[Cite]:
+    if not isinstance(raw, (list, tuple)):
+        return []
     found = []
     for item in raw or ():
-        if isinstance(item, (list, tuple)) and len(item) == 3 and isinstance(item[0], str) and type(item[1]) is int:
+        if (isinstance(item, (list, tuple)) and len(item) == 3 and isinstance(item[0], str)
+                and type(item[1]) is int and item[1] > 0):
             found.append((item[0], item[1], item[2] if type(item[2]) is int else None))
     return found
 
 
 async def visible_revisions(db: AsyncSession, authorized: AuthorizedWorkspace, revision_ids: set[str]) -> set[str]:
-    project_id = authorized.project_id
-    wanted, visible = sorted(revision_ids), set()
+    visible = current_revisions(authorized.project_id, authorized.principal_keys).subquery()
+    wanted = sorted(revision_ids)
+    result = set()
     for start in range(0, len(wanted), CHUNK):
-        rows = await db.execute(
-            select(KnowledgeSourceRevision.id)
-            .join(KnowledgeSourceHead, KnowledgeSourceHead.current_revision_id == KnowledgeSourceRevision.id)
-            .join(KnowledgeEvidenceSource, KnowledgeEvidenceSource.id == KnowledgeSourceRevision.source_id)
-            .where(
-                KnowledgeSourceRevision.id.in_(wanted[start : start + CHUNK]),
-                KnowledgeSourceRevision.project_id == project_id,
-                KnowledgeEvidenceSource.project_id == project_id,
-                KnowledgeSourceRevision.state == REVISION_STATE_PROJECTED,
-                visible_source(project_id, KnowledgeEvidenceSource.source_key, authorized.principal_keys),
-            )
-        )
-        visible.update(str(row[0]) for row in rows.all())
-    return visible
+        result.update(await db.scalars(select(visible.c.id).where(visible.c.id.in_(wanted[start:start + CHUNK]))))
+    return result
+
+
+def complete_cites(edge, visible: set[str]) -> list[Cite]:
+    if edge.revision_id is not None and edge.revision_id not in visible:
+        return []
+    cites = cites_of(edge.citations)
+    if not cites or len(cites) != len(edge.citations) or any(cite[0] not in visible for cite in cites):
+        return []
+    return cites
+
+
+async def visible_edges(db: AsyncSession, authorized: AuthorizedWorkspace, edges: list) -> tuple[list, set[str]]:
+    revisions = {cite[0] for edge in edges for cite in cites_of(edge.citations)}
+    revisions.update(edge.revision_id for edge in edges if edge.revision_id is not None)
+    visible = await visible_revisions(db, authorized, revisions)
+    return [edge for edge in edges if complete_cites(edge, visible)], visible
 
 
 @dataclass(slots=True)
@@ -114,6 +116,7 @@ def present(resolved: ResolvedCitation, line: int | None = None) -> dict[str, An
         "line": line,
         "source_id": resolved.source_id,
         "revision_id": resolved.revision_id,
+        **({"repository": resolved.repository} if resolved.repository else {}),
     }
 
 
@@ -131,6 +134,8 @@ __all__ = [
     "Cite",
     "NodeView",
     "cites_of",
+    "complete_cites",
+    "visible_edges",
     "present",
     "presented_citations",
     "visible_nodes",

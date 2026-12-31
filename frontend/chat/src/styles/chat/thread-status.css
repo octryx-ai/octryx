@@ -1,0 +1,132 @@
+/* Chat status: the row's icon and the status filter above the list. Import after chat20-threads.css. */
+.thread-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--ds-icon-sm);
+  height: var(--ds-icon-sm);
+  color: var(--cs-ink-muted);
+}
+
+.thread-card--summary > .thread-status {
+  margin-top: 0.1em;
+}
+
+.thread-status__icon {
+  flex: 0 0 auto;
+  width: var(--ds-icon-sm);
+  height: var(--ds-icon-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.thread-status--approval,
+.thread-status--attention,
+.thread-status--turn-stopped,
+.thread-status-filter__option--approval .thread-status__icon,
+.thread-status-filter__option--attention .thread-status__icon {
+  color: var(--cs-warn-ink);
+}
+
+.thread-status--helpers,
+.thread-status--running,
+.thread-status-filter__option--running .thread-status__icon {
+  color: var(--cs-accent-hover);
+}
+
+.thread-status--error,
+.thread-status-filter__option--problem .thread-status__icon {
+  color: var(--cs-danger-ink);
+}
+
+.thread-status--running .thread-status__icon {
+  animation: thread-status-turn 1.4s linear infinite;
+}
+
+@keyframes thread-status-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-status--running .thread-status__icon {
+    animation: none;
+  }
+}
+
+.thread-status-filter {
+  display: grid;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  padding-top: var(--ds-space-1);
+}
+
+.thread-status-filter__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1);
+}
+
+.thread-status-filter__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-2);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-pill);
+  background: transparent;
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-2xs);
+  font-weight: var(--ds-weight-strong);
+  cursor: pointer;
+}
+
+.thread-status-filter__option:hover {
+  border-color: var(--cs-border-strong);
+  color: var(--cs-ink);
+}
+
+.thread-status-filter__option[aria-pressed="true"] {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent-soft);
+  color: var(--cs-ink);
+}
+
+.thread-status-filter__option:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 1px;
+}
+
+.thread-status-filter__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.thread-status-filter__note {
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-2xs);
+}
+
+.chat-app--sessions-collapsed .thread-status-filter {
+  display: none;
+}
+
+/* The collapsed state applies to the desktop pane only; below this width the list is a drawer. */
+@media (max-width: 980px) {
+  .chat-app--sessions-collapsed .thread-status-filter {
+    display: grid;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .thread-status-filter__option {
+    min-height: var(--ds-control-touch);
+    padding-inline: var(--ds-space-3);
+    font-size: var(--ds-text-xs);
+  }
+}

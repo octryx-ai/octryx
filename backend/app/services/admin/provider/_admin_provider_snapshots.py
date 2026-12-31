@@ -6,7 +6,7 @@ from typing import Any
 
 from ....models import LLMModel, LLMProvider
 from ....models.runtime.provider_oauth_config import oauth_metadata_from_provider
-from .model_price_edit import model_price_snapshot
+from ...model_cost.price_edit import model_price_snapshot
 
 
 def _provider_audit_snapshot(provider: LLMProvider | None) -> dict[str, Any]:

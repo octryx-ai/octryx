@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import importlib
 
+from ..session_workspace import workspace, workspace_restore, workspace_storage, workspace_sync
+
 _PUBLIC_MODULES = frozenset(
     {
         "api",
         "collaboration",
         "run_state",
         "stream",
-        "workspace",
-        "workspace_restore",
-        "workspace_sync",
-        "workspace_storage",
     }
 )
 
@@ -30,4 +28,4 @@ def __dir__() -> list[str]:
     return sorted(set(globals()) | _PUBLIC_MODULES)
 
 
-__all__ = sorted(_PUBLIC_MODULES)
+__all__ = [*sorted(_PUBLIC_MODULES), "workspace", "workspace_restore", "workspace_storage", "workspace_sync"]

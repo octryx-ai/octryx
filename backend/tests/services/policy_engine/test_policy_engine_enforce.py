@@ -18,8 +18,8 @@ from app.services.model_gateway.data_policy.classification import (
 )
 from app.services.model_gateway.litellm.project_admission import build_project_model_admission
 from app.services.policy_engine.enforce import SHADOW_SINCE_CONFIG_KEY
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
-from app.services.policy_engine.shadow import (
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.shadow import (
     EnforcedDenial,
     PolicyComparison,
     custom_fallback_counters,
@@ -143,7 +143,7 @@ async def test_enforce_mode_falls_back_when_cedar_is_unavailable_or_the_publishe
 
     use_custom_policies(EVERYTHING, mode="enforce")
     with monkeypatch.context() as patched:
-        patched.setattr("app.services.policy_engine.shadow.evaluate", unavailable)
+        patched.setattr("app.services.policy_evaluation.shadow.evaluate", unavailable)
         assert classification_tool_decision("list_jira_issues", config).allowed
     set_policy_runtime(PolicyRuntime(mode="enforce", custom_text="x", custom_digest="sha256:x", custom_version=9,
                                      custom_invalid=True, loaded_at=1e18))

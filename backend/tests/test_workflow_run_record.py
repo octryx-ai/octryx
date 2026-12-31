@@ -12,13 +12,10 @@ from app.models import Session, User, WorkflowRun, WorkflowRunEvent, WorkflowRun
 from app.models.runtime.secure_work import WorkItem
 from app.services.execution_profile_service import build_execution_profile
 from app.services.workflow_checks.library import CheckResult
-from app.services.workflow_routing.workflow_selection import (
-    ROUTING_RESOLUTION_KEY,
-    workflow_selection_from_resolution,
-)
 from app.services.workflow_runs.binding import held_resolution, record_phase_turn, run_turn_resolution
 from app.services.workflow_runs.records import WorkflowRunError, bind_session, start_run
 from app.services.workflow_runs.run_sessions import new_bound_session
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY, workflow_selection_from_resolution
 from tests.phased_workflow_fixtures import PHASE, publish_phased, run_workspace
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 

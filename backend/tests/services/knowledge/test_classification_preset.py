@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.config import get_settings
-from app.services.knowledge.projection.workspace_classification_values import (
+from app.services.data_classification.instance_default import (
     DEFAULT_SET,
     DEFAULT_UNSET,
     PRESET_CLASSIFICATION,

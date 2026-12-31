@@ -1,5 +1,4 @@
-// Shared parts of the Workspace access tables: the card around a table, the Remove button and the row props.
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 type AccessCardProps = {
   title: string;
@@ -30,12 +29,25 @@ export function AccessCard({ title, badge, description, addLabel, onAdd, childre
   );
 }
 
+// Removing a row removes its focused button, so the focus moves on first: to the next row's first control (its Remove
+// may become disabled) or, after the last row, to the card's first button, Add.
+function focusPastRow(button: HTMLButtonElement | null) {
+  const next = button?.closest("tr")?.nextElementSibling?.querySelector<HTMLElement>("select, input, button")
+    ?? button?.closest(".project-access__card")?.querySelector<HTMLElement>("button");
+  next?.focus();
+}
+
 export function RemoveButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
   return (
     <button
+      ref={ref}
       type="button"
       className="admin-panel__danger-btn"
-      onClick={onClick}
+      onClick={() => {
+        focusPastRow(ref.current);
+        onClick();
+      }}
       disabled={disabled}
       aria-label={label}
     >

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkItemSyncConfig, WorkItemSyncRun
 from ...time_utils import utc_now
+from .tracker_read import caller_has_changes
 
 OVERLAP_MINUTES = 5
 FULL_RESYNC_HOURS = 24
@@ -22,14 +23,17 @@ OK_STATUSES = ("completed",)
 
 
 async def acquire_sync_lease(db: AsyncSession, config_id: str, *, now: datetime | None = None) -> bool:
-    # ``False`` while another run holds the lease. Commits.
+    # ``False`` while another run holds the lease. Committed at once, unless that would commit the caller's changes too:
+    # then the lease row stays locked in the caller's transaction, and a second run waits for it.
     now = now or utc_now()
+    caller_owns = await caller_has_changes(db)
     # An atomic conditional update: one run per configuration; a crashed run's lease expires after RUN_LEASE
     result = await db.execute(update(WorkItemSyncConfig).where(
         WorkItemSyncConfig.id == config_id,
         or_(WorkItemSyncConfig.run_lease_until.is_(None), WorkItemSyncConfig.run_lease_until < now),
     ).values(run_lease_until=now + RUN_LEASE).execution_options(synchronize_session=False))
-    await db.commit()
+    if not caller_owns:
+        await db.commit()
     return result.rowcount == 1
 
 
@@ -71,20 +75,5 @@ async def sync_window(db: AsyncSession, config: WorkItemSyncConfig, payload: dic
     return {"mode": MODE_INCREMENTAL, "minutes": minutes, "since_run": last.id}
 
 
-def incremental_jql(filters: dict[str, Any], minutes: int) -> str:
-    # Every status: a built filter drops its status clause, and the platform judges each returned issue against the
-    # whole filter.
-    from .jira.jira_filters import build_jira_query_preview
-
-    custom = str(filters.get("jql") or "").strip()
-    base = custom or build_jira_query_preview({**filters, "statuses": None})
-    upper = base.upper()
-    if "ORDER BY" in upper:
-        base = base[:upper.index("ORDER BY")].strip()
-    # Relative, evaluated by the source against its own clock: no time zone or clock skew moves the window
-    window = f"updated >= -{minutes}m"
-    return (f"({base}) AND {window}" if base else window) + " ORDER BY updated DESC"
-
-
 __all__ = ["MODE_FULL", "MODE_INCREMENTAL", "OVERLAP_MINUTES", "RUN_LEASE", "SKIPPED_RUN_IN_PROGRESS",
-           "acquire_sync_lease", "incremental_jql", "release_sync_lease", "sync_window"]
+           "acquire_sync_lease", "release_sync_lease", "sync_window"]

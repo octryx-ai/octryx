@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 
 import pytest
@@ -11,17 +10,19 @@ from sqlalchemy import update
 
 from app.models import Approval, WorkflowRun
 from app.models.integration.webhook import Webhook
-from app.services.approval.resolution_service import decide_pending_approval
-from app.services.session.workspace import resolve_session_workspace_root
+from app.services.flow_definitions.seeding import phased_seeds
+from app.services.secure_work.intake.registry import sync_task_types
+from app.services.session_workspace.workspace import resolve_session_workspace_root
 from app.services.workflow_checks.evidence import turn_evidence
 from app.services.workflow_checks.test_results import parse_test_output
 from app.services.workflow_checks.test_results import test_run_from_tool as run_from_tool
 from app.services.workflow_runs import watch
+from app.services.workflow_runs.approvals import decide_pending_approval
 from app.services.workflow_runs.graph import graph_for_run
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.path_rules import phase_path_outcomes
 from app.services.workflow_runs.phase_contract import phase_definition
-from app.services.workflow_runs.platform import ci, scm
+from app.services.workflow_runs.platform import ci, jira_status, scm
 from app.services.workflow_runs.records import main_session_id, new_chat_session, start_run
 from app.services.workflow_runs.sweep import sweep_waiting_runs
 from app.services.workflow_runs.test_runs import ci_state_of_head, confirm_tests, snapshot_confirmed_tests
@@ -55,8 +56,7 @@ def _protected_phase_definition(*, allow_shell: bool = False) -> dict:
 async def test_a_fix_phase_refuses_writes_to_confirmed_tests_and_never_offers_a_shell(db):
     errors = validate_phased_definition(_protected_phase_definition(allow_shell=True))["errors"]
     assert "path_rules_with_shell" in {error["code"] for error in errors}
-    seed = json.loads(
-        (Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json").read_text())
+    seed = phased_seeds()
     nodes = {node["id"]: node for node in seed[0]["definition"]["nodes"]}
     assert nodes["fix"]["config"]["workflow_contract"]["path_rules"] == {"protect_confirmed_tests": True}
     assert "bash" not in nodes["fix"]["config"]["tool_policy"]["allowlist"]
@@ -243,12 +243,12 @@ async def test_a_test_alert_on_a_jira_change_source_moves_no_run(db, monkeypatch
         delivered.append(payload)
         return []
 
-    monkeypatch.setattr(watch, "deliver_jira_change", spy)
+    monkeypatch.setattr(jira_status, "deliver_jira_change", spy)
     project = await make_project(db)
     admin = await admin_user(db)
     hook = Webhook(project_id=project.id, owner_id=admin.id, name="jira", source_type="jira_change", is_active=True)
     db.add(hook)
     await db.flush()
     await trigger.receive_alert(db, webhook=hook, body=b"{}", payload={"key": "SAMPLE-1", "status": "Done"},
-                                is_test=True, verified=True)
+                                is_test=True, verified=True, intake_task_types=sync_task_types)
     assert delivered == []

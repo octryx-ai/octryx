@@ -82,9 +82,7 @@ async def find_symbol_definition(
         symbol_only=True,
     )
     symbols = [
-        item
-        for item in _coerce_list(snapshot.get("symbols"))
-        if str(item.get("name") or "").lower() == symbol.lower()
+        item for item in _coerce_list(snapshot.get("symbols")) if str(item.get("name") or "").lower() == symbol.lower()
     ]
     if not symbols:
         symbols = [
@@ -198,6 +196,16 @@ async def build_impact_analysis(
         symbol=symbol,
         limit=limit,
     )
+    if graph_impact.get("status") == "needs_clarification":
+        return {
+            "symbol": symbol,
+            "status": "needs_clarification",
+            "risk": "unknown",
+            "native_graph_impact": graph_impact,
+            "candidates": graph_impact["candidates"],
+            "suggested_review_files": [],
+            "impacted_files": [],
+        }
     definitions = await find_symbol_definition(
         db=db, repository_id=repository_id, cwd=cwd, project_id=project_id, symbol=symbol
     )
@@ -207,23 +215,10 @@ async def build_impact_analysis(
     callers = await find_symbol_callers(
         db=db, repository_id=repository_id, cwd=cwd, project_id=project_id, symbol=symbol, limit=limit
     )
-    impacted_files: Counter[str] = Counter()
-    for item in references.get("references", []):
-        path = str(item.get("path") or "")
-        if path:
-            impacted_files[path] += 1
-    related_paths = [path for path, _count in impacted_files.most_common(10)]
-    related_symbols: list[dict[str, Any]] = []
-    seen_paths = set(related_paths)
-    for definition in definitions.get("definitions", []):
-        seen_paths.add(str(definition.get("path") or ""))
     resolved = await _get_snapshot(db=db, repository_id=repository_id, cwd=cwd, project_id=project_id)
-    for item in _coerce_list(resolved["snapshot"].get("symbols")):
-        path = str(item.get("path") or "")
-        if path in seen_paths and str(item.get("name") or "").lower() != symbol.lower():
-            related_symbols.append(item)
-        if len(related_symbols) >= 25:
-            break
+    impacted_files, related_paths, related_symbols = _review_scope(
+        references, definitions, graph_impact, resolved, symbol
+    )
     risk = (
         "high"
         if len(related_paths) >= 8 or len(callers.get("callers", [])) >= 15
@@ -241,9 +236,12 @@ async def build_impact_analysis(
         "caller_count": callers.get("total_callers", 0),
         "impacted_files": [{"path": path, "match_count": count} for path, count in impacted_files.most_common(15)],
         "related_symbols": related_symbols,
-        "risk": risk,
+        "risk": risk if related_paths or callers.get("callers") else "unknown",
+        "risk_basis": "review_scope_heuristic",
+        "graph_status": graph_impact.get("status", "unavailable"),
+        "test_candidates": graph_impact.get("test_candidates", []),
         "suggested_review_files": related_paths[:10],
-        "resolution_backend": "native_graph+fallback" if graph_impact else "snapshot_fallback",
+        "resolution_backend": "native_graph+fallback" if graph_impact.get("start_node") else "snapshot_fallback",
         "native_graph_impact": graph_impact or {},
     }
 
@@ -266,3 +264,28 @@ def _merge_lsp_references(
             references.append(
                 {**item, "is_definition": (item.get("path"), int(item.get("line") or 0)) in definition_keys}
             )
+
+
+def _review_scope(references, definitions, graph_impact, resolved, symbol):
+    impacted_files: Counter[str] = Counter()
+    for item in references.get("references", []):
+        path = str(item.get("path") or "")
+        if path:
+            impacted_files[path] += 1
+    confirmed = [
+        item["path"]
+        for item in graph_impact.get("paths", [])
+        if item.get("path") and item.get("evidence") != "structure"
+    ]
+    related_paths = list(dict.fromkeys([*confirmed, *[path for path, _count in impacted_files.most_common(10)]]))
+    related_symbols: list[dict[str, Any]] = []
+    seen_paths = set(related_paths)
+    for definition in definitions.get("definitions", []):
+        seen_paths.add(str(definition.get("path") or ""))
+    for item in _coerce_list(resolved["snapshot"].get("symbols")):
+        path = str(item.get("path") or "")
+        if path in seen_paths and str(item.get("name") or "").lower() != symbol.lower():
+            related_symbols.append(item)
+        if len(related_symbols) >= 25:
+            break
+    return impacted_files, related_paths, related_symbols

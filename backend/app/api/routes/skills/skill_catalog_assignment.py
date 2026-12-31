@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import User
 from ....services.access_control import require_existing_workspace
+from ....services.skill_assignment_service import load_project_with_policy
 from ....services.skill_catalog.assignment import assignment_view, save_assignment
 from ....services.skill_catalog.errors import SkillCatalogError
 from ....services.skill_catalog.reach import skill_reach
@@ -31,7 +32,7 @@ class AssignmentRequest(BaseModel):
 async def get_assignment(project_id: str, response: Response, user: User = Depends(require_platform_admin),
                          db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     await require_existing_workspace(db, user.id, project_id)  # before the first read seeds the Workspace foundation
-    view = await assignment_view(db, project_id)
+    view = await assignment_view(db, project_id, load_project=load_project_with_policy)
     await db.commit()  # the Workspace foundation may have been seeded on first read
     response.headers["ETag"] = f'"{view["digest"]}"'
     return view
@@ -43,7 +44,8 @@ async def put_assignment(project_id: str, body: AssignmentRequest, response: Res
                          db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     await require_existing_workspace(db, user.id, project_id)
     try:
-        view = await save_assignment(db, project_id, body.model_dump(), if_match=if_match, actor_id=user.id)
+        view = await save_assignment(db, project_id, body.model_dump(), if_match=if_match, actor_id=user.id,
+                                     load_project=load_project_with_policy)
     except SkillCatalogError as error:
         await db.rollback()
         raise refused(error) from None

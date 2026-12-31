@@ -3,7 +3,7 @@ import type {
   SchedulePreview,
   SchedulePreviewState,
 } from "../components/scheduler/scheduleModel";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 
 const PREVIEW_URL = "/admin/chat/api/panel/schedulers/preview";
 

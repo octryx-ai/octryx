@@ -11,8 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import AuditLog, User
 from ....services.auth import get_current_user
-from ....services.flows import post_targets, store
-from ....services.flows.authoring import (
+from ....services.flow_access.authoring import (
     ADMIN_ROLES,
     AUTHORS_ADMINS,
     AUTHORS_MEMBERS,
@@ -21,6 +20,7 @@ from ....services.flows.authoring import (
     require_flow_admin,
     workspace_role,
 )
+from ....services.flows import post_targets, store
 from ....services.flows.brief import read_brief, read_provenance
 
 router = APIRouter(prefix="/api/v1/team-flows", tags=["team-flows"])
@@ -77,7 +77,7 @@ async def get_flow_blocks(current_user: User = Depends(get_current_user)) -> dic
 @router.get("/settings")
 async def get_flow_settings(workspace_id: str, current_user: User = Depends(get_current_user),
                             db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    from ....services.flows.generation_setting import seat_generation_allowed
+    from ....services.config_store.seat_generation import seat_generation_allowed
     from ....services.flows.trigger_watch import poll_minutes
 
     project, role = await workspace_role(db, current_user, workspace_id)

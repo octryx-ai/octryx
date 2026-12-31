@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import WorkflowRun
 from .answer_checks import RETRY_RULE, _reviewed_phase_protects_tests, _settle, look_floor, root_cause_gate
 from .call_inputs import _review_model, _screens, _working_copy
+from .checks import CHECKS_KEY, CheckedReview, ReviewChecksFactory, checks_gate, run_review_checks
 from .convergence import Scope, follow_up_task, previous_findings
 from .model import ReviewModelUnavailableError
 from .prompt import ReviewRules, answer_contract, system_prompt
@@ -18,8 +19,8 @@ from .reading import NOTES_KEY, SCREENS_RULE, _answer_with_screens, _summed, _tw
 ModelFactory = Callable[..., Awaitable[Any]]
 
 
-async def _ask(db: AsyncSession, run: WorkflowRun, model_factory: ModelFactory
-               ) -> tuple[Any, Any, str, str, dict[str, Any]]:
+async def _ask(db: AsyncSession, run: WorkflowRun, model_factory: ModelFactory,
+               review_checks: ReviewChecksFactory | None = None) -> tuple[Any, Any, str, str, dict[str, Any]]:
     from ..graph import graph_for_run
     from .artefact_contract import is_artefact
     from .evidence import review_task
@@ -63,8 +64,10 @@ async def _ask(db: AsyncSession, run: WorkflowRun, model_factory: ModelFactory
             db, run, model_factory, setup, choice, review, config, system, previous=previous, spec=spec)
     except ReviewModelUnavailableError as error:
         return None, None, error.reason, review.tree, {}
+    checked = await run_review_checks(db, run, review, review_checks) if settled is not None else None
     return _outcome(run, config, review, setup, choice, model, answered, settled, notes,
-                    tests_protected=tests_protected, decisions=decisions, screens=screens)
+                    tests_protected=tests_protected, decisions=decisions, screens=screens, checked=checked,
+                    previous=previous)
 
 
 async def _with_spec_decisions(db: AsyncSession, run: WorkflowRun, review: Any, system: str
@@ -83,7 +86,7 @@ async def _with_spec_decisions(db: AsyncSession, run: WorkflowRun, review: Any, 
     if decisions is not None:
         import dataclasses
 
-        from ...content_security.untrusted_fence import fenced_untrusted as fenced
+        from ...content_fencing.untrusted import fenced_untrusted as fenced
 
         table = fenced(f"spec decisions ({decisions.spec})", decisions.table(), review.fence)
         review = dataclasses.replace(review, task=f"{review.task}\n\n{table}",
@@ -100,7 +103,7 @@ async def _with_pipeline_needs(db: AsyncSession, run: WorkflowRun, review: Any, 
     if needs and not spec:
         import dataclasses
 
-        from ...content_security.untrusted_fence import fenced_untrusted
+        from ...content_fencing.untrusted import fenced_untrusted
 
         part = fenced_untrusted("the pipeline's environment", needs, review.fence)
         review = dataclasses.replace(review, task=f"{review.task}\n\n{part}",
@@ -139,7 +142,8 @@ async def _ask_model(db: AsyncSession, run: WorkflowRun, model_factory: ModelFac
 
 def _outcome(run: WorkflowRun, config: dict[str, Any], review: Any, setup: Any, choice: Any, model: Any,
              answered: Any, settled: Any, notes: list[Any], *, tests_protected: bool, decisions: Any,
-             screens: list[Any] = ()) -> tuple[Any, Any, str, str, dict[str, Any]]:
+             screens: list[Any] = (), checked: CheckedReview | None = None,
+             previous: tuple[Any, ...] = ()) -> tuple[Any, Any, str, str, dict[str, Any]]:
     import hashlib
 
     facts = {"reviewer_agent": setup.definition_id,
@@ -169,6 +173,11 @@ def _outcome(run: WorkflowRun, config: dict[str, Any], review: Any, setup: Any, 
 
         settled = decisions_gate(settled, decisions)
         facts["spec_decisions"] = decisions.to_dict()
+    if checked is not None:
+        facts[CHECKS_KEY] = checked.to_dict()
+        if withheld := checked.reason():
+            return None, answered.usage, withheld, review.tree, facts
+        settled = checks_gate(settled, checked, previous)
     record = settled.record()
     facts["_diff_lines"] = sum(1 for line in review.diff.splitlines()
                                if line[:1] in "+-" and not line.startswith(("+++", "---")))

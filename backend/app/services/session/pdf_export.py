@@ -54,7 +54,7 @@ async def build_session_pdf_export(
 
 def _unfenced_lines(lines: list[str]) -> list[str]:
     # A PDF is read by people: fence only at a model's input.
-    from ..content_security.knowledge_fence import unfence_text
+    from ...fence_marks import unfence_text
 
     return unfence_text("\n".join(lines)).split("\n")
 

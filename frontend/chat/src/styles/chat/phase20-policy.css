@@ -1,0 +1,70 @@
+/* Model and governance admin pages: problems, pending changes and the scope of a rule. */
+.setting-changes,
+.overview-problems,
+.policy-lock {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--cs-border, var(--border-soft));
+  border-radius: var(--ds-radius-md);
+  color: var(--cs-ink, var(--text));
+  font-size: var(--ds-text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.setting-changes { border-left: 3px solid var(--cs-accent, var(--accent)); }
+
+.overview-problems,
+.policy-lock { border-left: 3px solid var(--status-attention); }
+
+.setting-changes__title { font-weight: var(--ds-weight-strong); }
+
+.setting-changes__list,
+.provider-impact__list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.setting-changes__old { color: var(--cs-ink-muted, var(--muted-strong)); }
+
+.overview-problems__list {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overview-problems__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.overview-problems__mark {
+  color: var(--status-attention-ink);
+  font-size: var(--ds-text-xs);
+}
+
+.provider-impact__list { overflow-wrap: anywhere; }
+
+.policy-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.matrix-was {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--cs-ink-muted, var(--muted-strong));
+  font-size: var(--ds-text-2xs);
+}
+
+@media (max-width: 760px) {
+  .policy-scope > select { flex: 1 1 10rem; min-width: 0; }
+  .overview-problems__item { align-items: flex-start; }
+}

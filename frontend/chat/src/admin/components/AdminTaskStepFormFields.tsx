@@ -1,5 +1,7 @@
 // Parts of the Action step editor form: header, name and type, connector, instructions and runtime.
 import type { Dispatch, FormEvent, MutableRefObject, SetStateAction } from "react";
+import { InstalledConnectorsNotice } from "../../features/connectors/InstalledConnectorsNotice";
+import { isOffered, withStoredOption, stepConnectorOptions, type InstalledConnectorsState } from "../../features/connectors/installedConnectors";
 import type { PanelAgentRow, PanelTaskStepRow } from "./taskTypes";
 
 export type AdminTaskStepFormProps = {
@@ -97,7 +99,9 @@ export function StepNameAndTypeFields({
   );
 }
 
-export function StepConnectorFields({ props }: { props: AdminTaskStepFormProps }) {
+export function StepConnectorFields({ props, installed }: { props: AdminTaskStepFormProps; installed: InstalledConnectorsState }) {
+  const offered = stepConnectorOptions(installed);
+  const options = withStoredOption(offered, props.stepFormConnector, installed.status);
   return (
     <>
       <div className="task-form__field">
@@ -116,14 +120,9 @@ export function StepConnectorFields({ props }: { props: AdminTaskStepFormProps }
           className="connector-field__input"
         >
           <option value="">None</option>
-          <option value="jira">Jira</option>
-          <option value="confluence">Confluence</option>
-          <option value="bitbucket">Bitbucket</option>
-          <option value="kubernetes">Kubernetes</option>
-          <option value="grafana">Grafana</option>
-          <option value="prometheus">Prometheus</option>
-          <option value="loki">Loki</option>
+          {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
+        <InstalledConnectorsNotice installed={installed} blocked={!isOffered(offered, props.stepFormConnector)} none={!offered.length} />
       </div>
 
       {props.stepFormConnector ? (
@@ -134,7 +133,7 @@ export function StepConnectorFields({ props }: { props: AdminTaskStepFormProps }
             onChange={(event) =>
               props.setStepFormConnectorAction(event.target.value)
             }
-            placeholder="e.g. search_jira_tickets"
+            placeholder="e.g. search_items"
             className="connector-field__input"
           />
         </div>
@@ -163,8 +162,9 @@ export function StepInstructionsAndRuntimeFields({ props }: { props: AdminTaskSt
 export function StepFormActions({
   editingStep,
   stepFormLoading,
+  blocked,
   onCancel,
-}: Pick<AdminTaskStepFormProps, "editingStep" | "stepFormLoading" | "onCancel">) {
+}: Pick<AdminTaskStepFormProps, "editingStep" | "stepFormLoading" | "onCancel"> & { blocked: boolean }) {
   return (
     <div
       className="admin-panel__form-actions"
@@ -173,7 +173,7 @@ export function StepFormActions({
       <button
         type="submit"
         className="admin-panel__action-btn admin-panel__action-btn--primary"
-        disabled={stepFormLoading}
+        disabled={stepFormLoading || blocked}
       >
         {stepFormLoading ? "Saving…" : editingStep ? "Save Step" : "Add Step"}
       </button>

@@ -13,6 +13,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { buildCodingSessionSummary } from "../../src/chat/coding/codingSessionModel.ts";
+import { withoutRuns } from "./codingChangesSupport.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -79,6 +80,7 @@ function makeLoader(stubs) {
 
 function loadDetail(backend) {
   const loadModule = makeLoader({
+    ...withoutRuns,
     "/work/workApi": backend.api, "/work/workChangePlanApi": backend.api, "/work/workCodingApi": backend.api,
     "@monaco-editor/react": { Editor: Null, DiffEditor: Null },
     "/CodingAuditPanel": { CodingAuditPanel: Null },
@@ -95,7 +97,7 @@ const PLAN = {
   id: "plan-2", work_item_id: "ops-2", version: 2, status: "approved", title: "Plan v2", understood_request: "", assumptions: [],
   open_questions: [], affected_repositories: [], change_units: [], proposed_branches: [], planned_files: [], validation_plan: [],
   security_risks: [], reviewer_recommendations: [{ display_name: "Recommended Rita", score: 0.9 }], required_approvals: [],
-  expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, jira_sync_preview: {}, created_by: "u1",
+  expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, source_sync_preview: {}, created_by: "u1",
 };
 // No planned files anywhere: the unit has no expected paths.
 const UNIT = { id: "unit-a", work_item_id: "ops-2", repository_name: "ops-repo", branch_name: "feature/ops-2", scope: "",
@@ -172,7 +174,7 @@ test("the Changes tab keeps file feedback only and opens Reviews for the decisio
   const view = renderDetail(loadDetail(backend), "changes", (tab) => tabs.push(tab));
   await flush();
   assert.equal(decisionForms(view.root).length, 0, "no second decision surface");
-  assert.match(text(view.root), /File comments need a planned file. A review decision needs none./);
+  assert.match(text(view.root), /File comments need a changed or planned file\. A review decision needs none\./);
   act(() => button(view.root, "Open Reviews").props.onClick());
   assert.deepEqual(tabs, ["reviews"]);
   assert.equal(backend.state.loads, 0, "Changes does not load the decision events");

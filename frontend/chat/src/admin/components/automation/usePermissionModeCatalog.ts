@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { PERMISSION_MODES_ENDPOINT } from "./permissionModeCatalog";
 import type { PermissionModeCatalog, PermissionModeRow } from "./permissionModeCatalog";
 

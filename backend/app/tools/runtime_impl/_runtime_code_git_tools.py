@@ -7,7 +7,7 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ._runtime_code_service_resolvers import resolve_runtime_service
-from ._runtime_cwd_resolution import _resolve_cwd
+from .cwd_resolution import resolve_cwd
 
 
 class GitFileIntelligenceTool:
@@ -19,7 +19,7 @@ class GitFileIntelligenceTool:
         if not file_path:
             return {"error": "file is required"}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         return await resolve_runtime_service("git_file_intelligence")(
@@ -40,7 +40,7 @@ class GitCouplingMapTool:
         if not isinstance(changed_files, list) or not changed_files:
             return {"error": "changed_files is required"}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         return await resolve_runtime_service("git_coupling_map")(
@@ -58,7 +58,7 @@ class GitChangeSummaryTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         return await resolve_runtime_service("git_change_summary")(
@@ -76,7 +76,7 @@ class GitHotspotAnalysisTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         return await resolve_runtime_service("git_hotspot_analysis")(
@@ -98,7 +98,7 @@ class GitFunctionBlameTool:
         if not file_path or not symbol:
             return {"error": "file and symbol are required"}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         return await resolve_runtime_service("git_function_blame")(
@@ -119,7 +119,7 @@ class GitConflictPredictorTool:
         if not isinstance(planned_files, list) or not planned_files:
             return {"error": "planned_files is required"}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         open_pull_requests = params.get("open_pull_requests") or []
@@ -144,7 +144,7 @@ class GitPrContextTool:
         if not isinstance(changed_files, list) or not changed_files:
             return {"error": "changed_files is required"}
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         pr_payload = params.get("pull_request")
@@ -168,7 +168,7 @@ class SelfReviewWorkspaceDiffTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         changed_files = params.get("changed_files") or []
@@ -192,7 +192,7 @@ class BuildPullRequestDescriptionTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
 
@@ -226,7 +226,7 @@ class GitKnowledgeExtractTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
 

@@ -4,8 +4,9 @@ from typing import Any
 from sqlalchemy import JSON, BigInteger, Column, DateTime, ForeignKey, Index, Integer, Numeric, String
 from sqlalchemy.orm import relationship, validates
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
+from ...stored_masking import masked
 from ...time_utils import utc_now
 
 
@@ -65,16 +66,12 @@ class ToolCall(WorkspaceBound, Base):
     def _masked_parameters(self, _key: str, value: Any) -> Any:
         # Stored masked like transcripts: a model writes secrets into arguments. The tool already ran with the real
         # arguments.
-        from ...services.secret_masking import masked
-
         return masked(value) if value else value
 
     @validates("result")
     def _masked_result(self, _key: str, value: Any) -> Any:
         # A result can echo what the call sent (e.g. a token in a REST body), so it is stored masked like the
         # parameters.
-        from ...services.secret_masking import masked
-
         return masked(value) if value else value
 
 
@@ -109,7 +106,7 @@ class UsageEvent(WorkspaceBound, Base):
     cost_source = Column(String(32), nullable=True)
     cost_status = Column(String(64), nullable=True)
     request_id = Column(String(64), nullable=True, index=True)
-    # The registered provider-dispatch owner (services/model_gateway/dispatch_owners.py)
+    # The registered provider-dispatch owner (services/model_dispatch/owners.py)
     # whose governed call this event accounts; NULL for events without one.
     dispatch_owner = Column(String(64), nullable=True, index=True)
     # Attribution dimensions for quota scoping

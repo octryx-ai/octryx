@@ -42,7 +42,7 @@ async def _reply(db, monkeypatch, config: dict[str, Any] | None,
     message = await reply_handler.process_proactive_reply(db, {
         "ticket_id": "OPS-7", "session_id": "session-1", "answer": answer,
         "project_id": workspace_id,
-    })
+    }, reply_tool=TOOL_REGISTRY.get)
     return recorder, resumed, message
 
 

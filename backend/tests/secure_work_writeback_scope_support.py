@@ -9,8 +9,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, User, WorkItem, WorkItemWorkflowDefinition
-from app.services.secure_work import transition_preview, workflow_mapping
+from app.services.secure_work import workflow_mapping
 from app.services.secure_work.jira import jira_state_sync
+from app.services.secure_work.jira.intake_source import SOURCE
 from app.time_utils import utc_now
 
 MAPPING = {"development": {"source_transition": "Start Progress", "sync_back": True}}
@@ -43,7 +44,7 @@ def connectors(monkeypatch):
         calls.append("execute_tracker_state_sync")
         return {"status": "executed", "executed": True}
 
-    monkeypatch.setattr(transition_preview, "check_offered_transition", _offered)
+    monkeypatch.setattr(SOURCE, "check_transition", _offered)
     monkeypatch.setattr(jira_state_sync, "work_item_connection_config", _connection)
     monkeypatch.setattr(workflow_mapping, "execute_tracker_state_sync", _sync)
     return calls

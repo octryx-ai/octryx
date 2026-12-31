@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 from ...http_multipart_route import BoundedFormRoute
 from .panel_runtimes import router as panel_runtimes_router
@@ -18,7 +18,7 @@ async def panel_list_corp_identities(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import list_corp_identity_profiles
 
     return JSONResponse(await list_corp_identity_profiles(db))
@@ -32,7 +32,7 @@ async def panel_upload_corp_identity(
     profile_id: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity.uploads import (
         CorpIdentityUploadTooLargeError,
         save_uploaded_corp_identity_profile_from_stream,
@@ -59,7 +59,7 @@ async def panel_get_corp_identity(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import get_corp_identity_profile_detail
 
     try:
@@ -74,7 +74,7 @@ async def panel_set_default_corp_identity(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import set_default_corp_identity_profile
 
     try:
@@ -89,7 +89,7 @@ async def panel_corp_identity_brief(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from app.services.corp_identity.profile_edits import get_corp_identity_brief
 
     try:
@@ -105,7 +105,7 @@ async def panel_corp_identity_asset(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from pathlib import Path
 
     from ...services.corp_identity_service import get_corp_identity_profile_detail
@@ -131,7 +131,7 @@ async def panel_attach_corp_identity_example_deck(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity.uploads import (
         CorpIdentityUploadTooLargeError,
         attach_example_deck_from_stream,
@@ -160,7 +160,7 @@ async def panel_clear_corp_identity_example_deck(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import clear_example_deck_from_corp_identity_profile
 
     try:
@@ -175,7 +175,7 @@ async def panel_reextract_corp_identity(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import reextract_corp_identity_profile
 
     try:
@@ -190,7 +190,7 @@ async def panel_delete_corp_identity(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import delete_corp_identity_profile
 
     try:
@@ -206,7 +206,7 @@ async def panel_update_template(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from app.services.corp_identity.profile_edits import update_corp_identity_template
 
     try:
@@ -222,7 +222,7 @@ async def panel_delete_template(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.corp_identity_service import delete_corp_identity_template
 
     try:

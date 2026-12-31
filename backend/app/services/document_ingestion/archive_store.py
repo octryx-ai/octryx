@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.artifact_store import service as artifact_store
+from app.services.artifact_store.objects import write_object
 
 
 def document_archive_backend() -> str:
@@ -30,29 +31,20 @@ def write_document_archive_bytes(
     s3_client_factory=None,
     gcs_client_factory=None,
 ) -> str:
-    backend = document_archive_backend()
     normalized = _normalize_relative_path(relative_path)
-    if backend == "filesystem":
+    if document_archive_backend() == "filesystem":
         target = document_archive_filesystem_path(normalized)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(payload)
         return normalized
-    object_key = document_archive_object_key(normalized)
-    if backend == "s3":
-        bucket = artifact_store.artifact_store_bucket()
-        if not bucket:
-            raise RuntimeError("artifact_store_bucket is required when artifact_store_backend=s3")
-        client_factory = s3_client_factory or artifact_store._build_s3_client
-        client_factory().put_object(Bucket=bucket, Key=object_key, Body=payload, ContentType=content_type)
-        return normalized
-    if backend == "gcs":
-        bucket_name = artifact_store.artifact_store_bucket()
-        if not bucket_name:
-            raise RuntimeError("artifact_store_bucket is required when artifact_store_backend=gcs")
-        client_factory = gcs_client_factory or artifact_store._build_gcs_client
-        client_factory().bucket(bucket_name).blob(object_key).upload_from_string(payload, content_type=content_type)
-        return normalized
-    raise RuntimeError(f"Unsupported artifact store backend: {backend}")
+    write_object(
+        document_archive_object_key(normalized),
+        payload,
+        content_type=content_type,
+        s3_client_factory=s3_client_factory,
+        gcs_client_factory=gcs_client_factory,
+    )
+    return normalized
 
 
 def write_document_archive_file(

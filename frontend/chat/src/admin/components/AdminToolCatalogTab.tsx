@@ -1,15 +1,19 @@
 import { useState } from "react";
-import type { AdminToolCatalogEntry } from "../types/adminPanelTypes.usersProviders";
+import type { AdminToolCatalogEntry } from "../../features/governance/adminPanelTypes.usersProviders";
+import { useLocale } from "../../i18n/index";
 import { AdminDefaultToolSetsSection } from "./AdminDefaultToolSetsSection";
+import { ActiveFilters } from "./agentsWorkflows/ListFeedback";
 import {
+  coreFirst,
   filterTools,
-  POLICY_FILTER_OPTIONS,
-  SOURCE_FILTER_OPTIONS,
+  POLICY_FILTERS,
+  SOURCE_FILTERS,
   toolAvailability,
   toolSourceLabel,
   type ToolPolicyFilter,
   type ToolSourceFilter,
 } from "./toolCatalog/toolCatalogModel";
+import { toolCatalogWords } from "./toolCatalog/toolCatalogText";
 import { AreaPurpose } from "./workflowSurfaces/AreaPurpose";
 import "./toolCatalog/toolCatalog.css";
 
@@ -33,6 +37,7 @@ function ToolCatalogToolbar({ search, onSearch, sourceFilter, setSourceFilter, p
   policyFilter: ToolPolicyFilter;
   setPolicyFilter: (value: ToolPolicyFilter) => void;
 }) {
+  const words = toolCatalogWords(useLocale());
   return (
     <section className="admin-users__toolbar tool-catalog__toolbar">
       <input
@@ -40,18 +45,18 @@ function ToolCatalogToolbar({ search, onSearch, sourceFilter, setSourceFilter, p
         className="admin-users__toolbar-input"
         value={search}
         onChange={(event) => onSearch(event.target.value)}
-        placeholder="Search tools by name, description or connector…"
-        aria-label="Search tools"
+        placeholder={words.searchPlaceholder}
+        aria-label={words.search}
       />
       <select
         className="admin-users__toolbar-select"
         value={sourceFilter}
         onChange={(event) => setSourceFilter(event.target.value as ToolSourceFilter)}
-        aria-label="Filter tool source"
+        aria-label={words.filterSource}
       >
-        {SOURCE_FILTER_OPTIONS.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
+        {SOURCE_FILTERS.map((id) => (
+          <option key={id} value={id}>
+            {words.sources[id]}
           </option>
         ))}
       </select>
@@ -59,11 +64,11 @@ function ToolCatalogToolbar({ search, onSearch, sourceFilter, setSourceFilter, p
         className="admin-users__toolbar-select"
         value={policyFilter}
         onChange={(event) => setPolicyFilter(event.target.value as ToolPolicyFilter)}
-        aria-label="Filter tool availability"
+        aria-label={words.filterAvailability}
       >
-        {POLICY_FILTER_OPTIONS.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
+        {POLICY_FILTERS.map((id) => (
+          <option key={id} value={id}>
+            {words.policies[id]}
           </option>
         ))}
       </select>
@@ -73,31 +78,33 @@ function ToolCatalogToolbar({ search, onSearch, sourceFilter, setSourceFilter, p
 
 /** One row per tool: name and description, availability badge and source. */
 function ToolCatalogTable({ tools }: { tools: AdminToolCatalogEntry[] }) {
+  const locale = useLocale();
+  const words = toolCatalogWords(locale);
   return (
     <div className="admin-panel__table-wrap">
       <table className="admin-panel__table tool-catalog__table">
         <thead>
           <tr>
-            <th>Tool</th>
-            <th>Availability</th>
-            <th>Source</th>
+            <th>{words.tool}</th>
+            <th>{words.availability}</th>
+            <th>{words.source}</th>
           </tr>
         </thead>
         <tbody>
           {tools.map((tool) => {
-            const availability = toolAvailability(tool);
+            const availability = toolAvailability(tool, locale);
             return (
               <tr key={tool.name}>
                 <td>
                   <code className="tool-catalog__name">{tool.name}</code>
                   <span className="tool-catalog__desc" title={tool.description || undefined}>
-                    {tool.description || "No description"}
+                    {tool.description || words.noDescription}
                   </span>
                 </td>
                 <td>
                   <span className={AVAILABILITY_BADGE[availability.tone]}>{availability.label}</span>
                 </td>
-                <td className="admin-panel__cell--muted">{toolSourceLabel(tool)}</td>
+                <td className="admin-panel__cell--muted">{toolSourceLabel(tool, locale)}</td>
               </tr>
             );
           })}
@@ -107,8 +114,19 @@ function ToolCatalogTable({ tools }: { tools: AdminToolCatalogEntry[] }) {
   );
 }
 
+/** How many tools are shown, and how many of all are core or discoverable. */
+function ToolCounts({ shown, total, core }: { shown: number; total: number; core: number }) {
+  if (useLocale() === "de") return <span>{`Werkzeuge (${shown}/${total}) · ${core} Kern · ${total - core} auffindbar`}</span>;
+  return (
+    <span>
+      Tools ({shown}/{total}) · {core} core · {total - core} discoverable
+    </span>
+  );
+}
+
 // Tools page: the searchable catalog first; the governed default tool sets below, collapsed.
 export function AdminToolCatalogTab({ ctx }: AdminToolCatalogTabProps) {
+  const words = toolCatalogWords(useLocale());
   const { connectorCatalogSearch, filteredToolCatalog, setConnectorCatalogSearch, toolCatalog } = ctx as Record<
     string,
     any
@@ -118,28 +136,36 @@ export function AdminToolCatalogTab({ ctx }: AdminToolCatalogTabProps) {
   const allTools = (Array.isArray(toolCatalog) ? toolCatalog : []) as AdminToolCatalogEntry[];
   // The shared search (useAdminCatalogFilters) narrows by name, description and connector.
   const searched = (Array.isArray(filteredToolCatalog) ? filteredToolCatalog : allTools) as AdminToolCatalogEntry[];
-  const filtered = filterTools(searched, sourceFilter, policyFilter);
+  const filtered = coreFirst(filterTools(searched, sourceFilter, policyFilter));
+  const search = String(connectorCatalogSearch ?? "").trim();
+  const chosen = [
+    sourceFilter === "all" ? "" : words.sources[sourceFilter],
+    policyFilter === "all" ? "" : words.policies[policyFilter],
+  ].filter(Boolean);
+  const resetFilters = () => { setConnectorCatalogSearch(""); setSourceFilter("all"); setPolicyFilter("all"); };
   const coreCount = allTools.filter((tool) => tool.is_core).length;
 
   return (
     <div className="tool-catalog">
       <AreaPurpose
         links={[
-          { tab: "workflowList", label: "Workflows" },
-          { tab: "skills", label: "Skills" },
-          { tab: "promptCatalog", label: "Tool descriptions (System prompt texts)" },
+          { tab: "workflowList", label: words.workflows },
+          { tab: "skills", label: words.skills },
+          { tab: "promptCatalog", label: words.toolDescriptions },
         ]}
       />
       <div className="admin-panel__section-header">
-        <span>
-          Tools ({filtered.length}/{allTools.length}) · {coreCount} core · {allTools.length - coreCount} discoverable
-        </span>
+        <ToolCounts shown={filtered.length} total={allTools.length} core={coreCount} />
       </div>
       <ToolCatalogToolbar search={connectorCatalogSearch ?? ""} onSearch={setConnectorCatalogSearch}
         sourceFilter={sourceFilter} setSourceFilter={setSourceFilter} policyFilter={policyFilter} setPolicyFilter={setPolicyFilter} />
+      {chosen.length ? (
+        <ActiveFilters shown={filtered.length} total={allTools.length} noun={words.noun} onReset={resetFilters}
+          labels={[...(search ? [words.searchFilter(search)] : []), ...chosen]} />
+      ) : null}
 
       {filtered.length === 0 ? (
-        <div className="admin-panel__empty-state">No tools match the current search and filters.</div>
+        <div className="admin-panel__empty-state">{words.noMatch}</div>
       ) : (
         <ToolCatalogTable tools={filtered} />
       )}

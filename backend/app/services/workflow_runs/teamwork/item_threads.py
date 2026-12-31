@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_workflow import TurnHandle, TurnRefused
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session, WorkflowRun, WorkflowRunSession
@@ -17,7 +18,6 @@ from .device_work_state import (
     _parallel_node,
     _set_state,
     _state,
-    _turn_of,
     item_branch,
     item_folder,
 )
@@ -106,10 +106,11 @@ async def _start_item_thread(db: AsyncSession, run: WorkflowRun, item: dict[str,
                              branched: dict[str, Any]) -> dict[str, Any]:
     from app.services.devices.job_state import ACTIVE_STATUSES
 
-    from ...devices.chat_turn import DeviceTurnStarted, start_device_turn
     from ...devices.jobs import thread_job
     from ..octryx.phase_sessions import _job_session
     from ..octryx.run_turn import start_run_turn
+    from ..octryx.turn_offered import offered_after_commit
+    from ..runtime_target.adapter import start_turn
 
     main, main_target = await _main_thread(db, run)
     node = await _parallel_node(db, run)
@@ -124,21 +125,22 @@ async def _start_item_thread(db: AsyncSession, run: WorkflowRun, item: dict[str,
         return _running(run, item, branched, folder, thread.id, last.id)
     resume = _job_session(last) if last is not None and last.folder == folder else ""
 
-    async def start(turn_target: dict[str, Any], suffix: str) -> Any:
+    async def start(turn_target: dict[str, Any], suffix: str) -> TurnHandle | TurnRefused:
         turn_target = {**turn_target, "folder": folder}  # a seat fallback never moves the item to the main folder
-        return await start_device_turn(
-            db, user_id=thread.user_id, target=turn_target,
+        return await start_turn(
+            db, run, thread, target=turn_target,
             prompt=await _bound_prompt(db, run, item, resumed=bool(resume),
                                        conflicts=list(branched.get("conflicts") or [])),
-            session_id=thread.id, fresh_session=not resume, resume_session_id=resume,
+            resume_session_id=resume,
             idempotency_key=f"{PROVENANCE}:{run.id}:{item['id']}:{item.get('iteration') or 1}:"
                             f"{item.get('attempts') or 0}{_retry_suffix(item)}{suffix}"[:100])
 
     started, _target = await start_run_turn(db, run, _role_node(node, item), thread,
                                             {**target, "kind": "device"}, start,
                                             model=str(item.get("model") or ""))
-    if not isinstance(started, DeviceTurnStarted):
+    if not isinstance(started, TurnHandle):
         return _refusal(started, thread.id)
+    await offered_after_commit(db, started.job_id)
     return _running(run, item, branched, folder, thread.id, started.job_id)
 
 
@@ -161,10 +163,11 @@ def sessions_key(node_id: str, key: str) -> str:
 async def _start_sequential(db: AsyncSession, run: WorkflowRun, item: dict[str, Any]) -> dict[str, Any]:
     from app.services.devices.job_state import ACTIVE_STATUSES
 
-    from ...devices.chat_turn import DeviceTurnStarted, start_device_turn
     from ...devices.jobs import thread_job
     from ..octryx.phase_sessions import SESSIONS_KEY, _session_here
     from ..octryx.run_turn import start_run_turn
+    from ..octryx.turn_offered import offered_after_commit
+    from ..runtime_target.adapter import start_turn
 
     main, target = await _main_thread(db, run)
     node = await _parallel_node(db, run)
@@ -176,20 +179,21 @@ async def _start_sequential(db: AsyncSession, run: WorkflowRun, item: dict[str, 
     entry = dict(dict(dict(run.context or {}).get(SESSIONS_KEY) or {}).get(sessions_key(node.id, item["id"])) or {})
     resume = await _session_here(db, entry, target)
 
-    async def start(turn_target: dict[str, Any], suffix: str) -> Any:
-        return await start_device_turn(
-            db, user_id=main.user_id, prompt=await _bound_prompt(db, run, item, resumed=bool(resume)),
+    async def start(turn_target: dict[str, Any], suffix: str) -> TurnHandle | TurnRefused:
+        return await start_turn(
+            db, run, main, prompt=await _bound_prompt(db, run, item, resumed=bool(resume)),
             target=turn_target,
-            session_id=main.id, fresh_session=not resume, resume_session_id=resume,
+            resume_session_id=resume,
             idempotency_key=f"{PROVENANCE}:seq:{run.id}:{item['id']}:{item.get('iteration') or 1}:"
                             f"{item.get('attempts') or 0}{_retry_suffix(item)}{suffix}"[:100])
 
     started, _target = await start_run_turn(db, run, _role_node(node, item), main, target, start,
                                             model=str(item.get("model") or ""))
-    if not isinstance(started, DeviceTurnStarted):
+    if not isinstance(started, TurnHandle):
         return _refusal(started)
+    await offered_after_commit(db, started.job_id)
     _set_state(run, {**_state(run), "sequential_job": {"job_id": started.job_id, "key": item["id"],
-                                                        "turn_id": await _turn_of(db, started.job_id)}})
+                                                        "turn_id": started.turn_id}})
     return {"status": RUNNING, "session_id": main.id, "branch": run.branch, "path": target.get("folder"),
             "base": dict(run.context or {}).get("base_sha"), "job_id": started.job_id,
             "started_at": utc_now().isoformat()}

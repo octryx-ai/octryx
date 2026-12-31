@@ -1,4 +1,5 @@
 // Louvain groups for Workspaces whose entities carry no types; deterministic, so the same graph gives the same groups.
+import { text, type Locale } from "../../../i18n/index";
 
 export type GroupNode = { id: string; display_name: string; node_type: string };
 export type GroupEdge = { source: string; target: string };
@@ -90,8 +91,24 @@ export function louvain(nodes: { id: string }[], edges: GroupEdge[]): Map<string
   return new Map(ids.map((id, i) => [id, membership[i]]));
 }
 
-export type Group = { label: string; hubId: string; size: number };
+// `label` is the stable key the layout and filters use; `hubName` and `copy` rebuild it in the reader's language.
+export type Group = { label: string; hubId: string; size: number; hubName?: string; copy?: number };
 export type Grouping = { groupOf: Map<string, string>; groups: Group[]; hubs: Set<string> };
+
+function groupLabel(hubName: string, copy: number, locale: Locale = "en"): string {
+  const name = hubName || text(locale, "an unnamed entity", "eine unbenannte Entität");
+  return `${text(locale, "around", "um")} ${name}${copy > 1 ? ` (${copy})` : ""}`;
+}
+
+/** Display names by group key; undefined in English, where the key already is the name. */
+export function groupNames(grouping: Grouping | null, locale: Locale): Map<string, string> | undefined {
+  if (!grouping || locale === "en") return undefined;
+  const names = new Map([[LOOSE_GROUP, "Lose verbunden"], [SMALL_GROUPS, "Kleinere Gruppen"]]);
+  for (const group of grouping.groups) {
+    if (group.copy) names.set(group.label, groupLabel(group.hubName ?? "", group.copy, locale));
+  }
+  return names;
+}
 
 export function structureGroups(nodes: GroupNode[], edges: GroupEdge[]): Grouping {
   const ids = new Set(nodes.map((node) => node.id));
@@ -125,10 +142,12 @@ export function structureGroups(nodes: GroupNode[], edges: GroupEdge[]): Groupin
       hubs.add(list[0].id);
       return;
     }
-    let label = `around ${list[0].display_name || "an unnamed entity"}`;
-    for (let n = 2; used.has(label); n += 1) label = `around ${list[0].display_name} (${n})`;
+    const hubName = list[0].display_name;
+    let copy = 1;
+    while (used.has(groupLabel(hubName, copy))) copy += 1;
+    const label = groupLabel(hubName, copy);
     used.add(label);
-    groups.push({ label, hubId: list[0].id, size: list.length });
+    groups.push({ label, hubId: list[0].id, size: list.length, hubName, copy });
     for (const node of list) groupOf.set(node.id, label);
     hubs.add(list[0].id);
     if (list.length >= 10 && list[1]) hubs.add(list[1].id);
@@ -160,10 +179,13 @@ export function groupOfAdded(id: string, edges: GroupEdge[], groupOf: Map<string
   return best;
 }
 
-export function groupsNote(onlyType: string | undefined): string {
+export function groupsNote(onlyType: string | undefined, locale: Locale = "en"): string {
   const why = !onlyType || onlyType === "entity"
-    ? "Entity types are not classified for this Workspace, so there is no type to colour by."
-    : `All entities shown are of one type (${onlyType}).`;
-  return `${why} Colours show groups of closely linked entities instead, each named after its most connected `
-    + "entity; entities with few links sit on the outer ring. The legend filters by group.";
+    ? text(locale, "Entity types are not classified for this Workspace, so there is no type to colour by.",
+      "Die Entitätstypen sind für diesen Workspace nicht klassifiziert, deshalb gibt es keinen Typ zum Einfärben.")
+    : text(locale, `All entities shown are of one type (${onlyType}).`, `Alle gezeigten Entitäten haben denselben Typ (${onlyType}).`);
+  return `${why} ${text(locale, "Colours show groups of closely linked entities instead, each named after its most connected "
+    + "entity; entities with few links sit on the outer ring. The legend filters by group.",
+  "Die Farben zeigen stattdessen Gruppen eng verbundener Entitäten, jeweils benannt nach der am stärksten verbundenen; "
+    + "Entitäten mit wenigen Verbindungen liegen auf dem äußeren Ring. Die Legende filtert nach Gruppen.")}`;
 }

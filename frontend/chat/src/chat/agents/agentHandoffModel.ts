@@ -1,5 +1,5 @@
-import { readBoardUser } from "./agentBoardModel";
-import type { BoardWorkItem } from "./agentBoardTypes";
+import { readBoardUser } from "../../features/agents/agentBoardModel";
+import type { BoardWorkItem } from "../../features/agents/agentBoardTypes";
 import type { Handoff, HandoffSections, PolicySnapshot, Takeover, TakeoverStatus } from "./agentHandoffTypes";
 
 // Structured handoffs and takeovers of the "Agents" area. Pure: no requests, no React.

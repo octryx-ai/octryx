@@ -16,7 +16,7 @@ from tests.phased_workflow_fixtures import publish_phased
 from tests.policy_engine_support import bearer
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("scripted_pool")]
+pytestmark = pytest.mark.usefixtures("scripted_pool")
 
 DEFINITION = {
     "execution_kind": "phased",
@@ -28,6 +28,7 @@ DEFINITION = {
 }
 
 
+@pytest.mark.asyncio
 async def test_the_work_view_adds_step_cost_and_pull_request(client, db):
     workspace_id = await seed_workspace(db)
     person = await db.get(User, await seed_member(db, workspace_id=workspace_id, role="member"))
@@ -77,6 +78,12 @@ def test_the_task_list_marks_an_item_done_only_when_its_proof_test_is_in_the_cha
     patch = ("diff --git a/tests/test_router.py b/tests/test_router.py\n+++ b/tests/test_router.py\n"
              "+def test_counts_per_client():\n+    assert True\n")
     changed = SimpleNamespace(context={"answers": {"readiness": answer}, "device_change": {"patch": patch}})
+    assert not any(item["done"] for item in task_list_view(changed))
+    changed.context["device_change"]["patch"] = (
+        "diff --git a/tests/test_router.py b/tests/test_router.py\n"
+        "--- a/tests/test_router.py\n+++ b/tests/test_router.py\n"
+        "@@ -0,0 +1,2 @@\n+def test_counts_per_client():\n+    assert True\n"
+    )
     view = task_list_view(changed)
     assert [(item["id"], item["done"]) for item in view] == [("T1", True), ("T2", False)]
     assert view[0]["proof"] == "tests/test_router.py::test_counts_per_client"

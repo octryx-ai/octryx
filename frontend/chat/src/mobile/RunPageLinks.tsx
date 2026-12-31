@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import type { RunPayload } from "./useRunPage";
-import type { RunLinks } from "./RunPage";
+import type { RunLinks } from "./runLinks";
 
 function LinkRow({ icon, title, detail, onClick }: { icon: "chats" | "work"; title: ReactNode; detail: string; onClick: () => void }) {
   return (

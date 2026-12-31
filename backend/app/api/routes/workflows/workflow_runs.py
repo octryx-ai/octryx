@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import User, WorkflowRun
 from ....services.auth import get_current_user
-from ....services.project.private_workspace import outside_foreign_private, refuse_foreign_private
 from ....services.secure_work.access import work_scope_project_ids
 from ....services.workflow_runs.access import require_start_scope
 from ....services.workflow_runs.records import WorkflowRunError, new_chat_session, start_run
@@ -17,10 +16,12 @@ from ....services.workflow_runs.run_engine import run_engine_routes
 from ....services.workflow_runs.run_lists import work_extras
 from ....services.workflow_runs.run_start import start_work_item
 from ....services.workflow_runs.views import run_row
+from ....services.workspace_access.private_workspace import outside_foreign_private, refuse_foreign_private
 from ..identity.token_profile import router as token_profile_router
 from ._workflow_run_http import StartRunRequest, _http, _own_session, _start_context, _view
 from .spec_studio import router as spec_studio_router
 from .workflow_audience_proof import router as audience_proof_router
+from .workflow_run_change import router as run_change_router
 from .workflow_run_detail import router as run_detail_router
 from .workflow_run_settings import router as run_settings_router
 
@@ -64,9 +65,8 @@ async def _runs_query(
     if repository_id:
         # Work › Repositories: the runs of one repository record. A run names its repository
         # as "<provider>:<owner>/<repo>"; the record's name is matched the way the SCM actions match it.
-        from app.services.workflow_runs.platform.repo_ref import record_path
-
         from ....models import CodeRepository
+        from ....services.repository_identity import record_path
 
         record = await db.get(CodeRepository, repository_id)
         if record is None or await refuse_foreign_private(db, record.project_id, user.id):
@@ -137,3 +137,4 @@ router.include_router(run_detail_router)
 router.include_router(audience_proof_router)
 router.include_router(spec_studio_router)
 router.include_router(token_profile_router)
+router.include_router(run_change_router)

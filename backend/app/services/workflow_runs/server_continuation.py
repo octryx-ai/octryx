@@ -5,10 +5,17 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlalchemy import event
+from octryx_workflow import TurnRefused
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, WorkflowRun
+from .server_dispatch import (
+    DispatchClaimLostError,
+    DispatchDefinitionChangedError,
+    claimed,
+    may_dispatch,
+    unsent,
+)
 from .states import STATUS_RUNNING
 
 logger = logging.getLogger(__name__)
@@ -20,7 +27,6 @@ EVENT_STARTED = "server_continuation_started"
 EVENT_REFUSED = "server_continuation_refused"
 EVENT_MODEL_REFUSED = "run_turn_model_refused"
 CODE_TURN_FAILED = "server_turn_failed"
-_AFTER_COMMIT_KEY = "workflow_server_continuation"
 
 
 def _marker(run: WorkflowRun) -> dict[str, Any]:
@@ -50,7 +56,7 @@ async def _drives_itself(db: AsyncSession, run: WorkflowRun, thread: Session | N
     if thread is None or not target or target.get("kind") != KIND_SERVER:
         return False
     if dict(run.context or {}).get("fixture"):
-        return False  # an acceptance fixture (``attention.fixtures``) never costs a model turn
+        return False  # an acceptance fixture (``companion_fixtures``) never costs a model turn
     if isinstance(dict(thread.metadata_ or {}).get("execution_target"), dict):
         return False
     return not await is_action_started(db, run)
@@ -68,20 +74,9 @@ async def phase_entered_on_server(db: AsyncSession, run: WorkflowRun, node: Any)
 
 
 def _after_commit(db: AsyncSession, session_id: str) -> None:
-    sync = db.sync_session
-    sync.info.setdefault(_AFTER_COMMIT_KEY, set()).add(session_id)
-    if not event.contains(sync, "after_commit", _schedule_pending):
-        event.listen(sync, "after_commit", _schedule_pending)
-        event.listen(sync, "after_rollback", _drop_pending)
+    from ...after_commit import schedule_after_commit
 
-
-def _schedule_pending(sync_session: Any) -> None:
-    for session_id in sync_session.info.pop(_AFTER_COMMIT_KEY, set()):
-        schedule_continuation(session_id)
-
-
-def _drop_pending(sync_session: Any) -> None:
-    sync_session.info.pop(_AFTER_COMMIT_KEY, None)
+    schedule_after_commit(db, schedule_continuation, session_id)
 
 
 def schedule_continuation(session_id: str, *, session_factory=None) -> None:
@@ -113,6 +108,8 @@ async def phase_runtime_target_id(db: AsyncSession, model: str) -> str | None:
 
 
 async def _claim(db: AsyncSession, session_id: str) -> tuple[WorkflowRun, Session, str, str | None] | None:
+    from ...models import FlowDefinitionVersion
+    from .definition_pin import definition_pin, hold_unpinned
     from .graph import graph_for_run
     from .octryx.continuation_prompts import _prompt
     from .octryx.turn_settings import turn_phase_model
@@ -131,48 +128,74 @@ async def _claim(db: AsyncSession, session_id: str) -> tuple[WorkflowRun, Sessio
     if not _current_pass(run, marker):
         _set_marker(run, None)
         return None
+    if not await may_dispatch(db, run, thread):
+        await pause_unsent(db, run, "access_revoked")
+        return None
+    from .runtime_target.step import runner_holds_step
+
+    if runner_holds_step(run):
+        _set_marker(run, None)  # the run moved to a device meanwhile: that turn is the pass's only one
+        return None
+    # Held until the prompt is built, so the claim names the very definition the prompt came from.
+    version = await db.get(FlowDefinitionVersion, run.flow_definition_version_id or "")
+    # The definition may have been altered or lost since the phase was entered.
+    if await hold_unpinned(db, run, actor_id=None):
+        _set_marker(run, None)
+        return None
     node = (await graph_for_run(db, run)).nodes[str(marker["node_id"])]
-    _set_marker(run, {**marker, "state": STATE_STARTED})
+    _set_marker(run, claimed(
+        marker, STATE_STARTED, definition=definition_pin(version.definition_json) if version is not None else None))
     return run, thread, _prompt(run, node), await phase_runtime_target_id(db, turn_phase_model(run, node))
 
 
 async def start_pending_turn(session_id: str, *, session_factory=None) -> None:
     from ...db import core as db_core
-    from ..session.message_dispatch import send_session_message
-    from ..session.turn_refusals import TurnRefusal
     from .records import WorkflowRunError, record_event
+    from .runtime_target.server_adapter import start_server_turn
+    from .runtime_target.step import current_step
 
     factory = session_factory or db_core.async_session_factory
     async with factory() as db:
         try:
-            claimed = await _claim(db, session_id)
+            claim = await _claim(db, session_id)
         except WorkflowRunError:
             return  # the run is changing right now: whoever changes it decides how it goes on
-        if claimed is None:
+        if claim is None:
             await db.commit()
             return
-        run, thread, prompt, runtime_target_id = claimed
+        run, thread, prompt, runtime_target_id = claim
         record_event(db, run, EVENT_STARTED, node_id=run.current_node_id,
                      detail={"session_id": thread.id, "runtime_target_id": runtime_target_id})
-        run_id, user_id, project_id = run.id, thread.user_id, thread.project_id
+        step, run_id, user_id, project_id = current_step(run, thread), run.id, thread.user_id, thread.project_id
+        token = str(_marker(run)["token"])
         await db.commit()
 
         async def send(target_id: str | None):
-            return await send_session_message(db, session_id=session_id, content=prompt, user_id=user_id,
-                                              project_id=project_id, runtime_target_id=target_id,
-                                              session_factory=factory)
+            return await start_server_turn(db, step, key=CONTEXT_KEY, token=token, prompt=prompt, user_id=user_id,
+                                           project_id=project_id, runtime_target_id=target_id,
+                                           session_factory=factory)
 
         try:
             outcome = await send(runtime_target_id)
-            if runtime_target_id and isinstance(outcome, TurnRefusal) and str(outcome.state) in _MODEL_REFUSALS:
+            if runtime_target_id and isinstance(outcome, TurnRefused) and outcome.reason in _MODEL_REFUSALS:
                 # The phase's model may not answer in this Workspace: the thread's runtime instead, visibly.
-                await _model_refused(db, run_id, runtime_target_id, str(outcome.state))
+                await _model_refused(db, run_id, runtime_target_id, outcome.reason)
                 outcome = await send(None)
-        except Exception:  # noqa: BLE001 - the turn runner settled the turn; the run must not stay silent
-            logger.warning("workflow_run.server_continuation_failed run_id=%s", run_id, exc_info=True)
+        except DispatchClaimLostError:
+            await db.rollback()
+            logger.info("workflow_run.server_dispatch_superseded run_id=%s", run_id)
             return
-        if isinstance(outcome, TurnRefusal):
-            await _refused(db, run_id, str(outcome.state))
+        except DispatchDefinitionChangedError:
+            await db.rollback()
+            await _refused(db, run_id, "definition_changed", token)
+            return
+        except Exception as error:  # noqa: BLE001 - a turn that was sent settles itself; an unsent one pauses the run
+            logger.warning("workflow_run.server_continuation_failed run_id=%s", run_id, exc_info=True)
+            await db.rollback()
+            await _refused(db, run_id, _refusal_reason(error), token)
+            return
+        if isinstance(outcome, TurnRefused):
+            await _refused(db, run_id, outcome.reason, token)
 
 
 _MODEL_REFUSALS = frozenset({"runtime_not_allowed", "runtime_requirement_unmet", "runtime_target_invalid"})
@@ -188,21 +211,39 @@ async def _model_refused(db: AsyncSession, run_id: str, runtime_target_id: str, 
         await db.commit()
 
 
-async def _refused(db: AsyncSession, run_id: str, reason: str) -> None:
+def _refusal_reason(error: Exception) -> str:
+    detail = getattr(error, "detail", None)  # a refused runner turn arrives as an HTTP error with its reason
+    return str(detail.get("reason") or "dispatch_failed") if isinstance(detail, dict) else "dispatch_failed"
+
+
+async def _refused(db: AsyncSession, run_id: str, reason: str, token: str) -> None:
+    from .definition_pin import hold_unpinned
+    from .records import WorkflowRunError, lock_run_id
+
+    try:
+        run = await lock_run_id(db, run_id)
+    except WorkflowRunError:
+        return  # whoever changes the run decides how it goes on
+    marker = _marker(run) if run is not None else {}
+    if marker.get("token") == token and unsent(marker) and _current_pass(run, marker):
+        if await hold_unpinned(db, run, actor_id=None):
+            _set_marker(run, None)
+        else:
+            await pause_unsent(db, run, reason)
+    await db.commit()
+
+
+async def pause_unsent(db: AsyncSession, run: WorkflowRun, reason: str) -> None:
     from .limits import pause_run
-    from .records import lock_run_id, record_event
+    from .records import record_event
     from .states import PAUSE_RUNTIME_FAILED
 
-    run = await lock_run_id(db, run_id)
-    if run is None or not _current_pass(run, _marker(run)):
-        return
     record_event(db, run, EVENT_REFUSED, node_id=run.current_node_id, detail={"reason": reason})
     _set_marker(run, None)
     await pause_run(db, run, reason=PAUSE_RUNTIME_FAILED, actor_id=None, detail={
         "message": f"The platform could not start this phase's turn ({reason}). Continue to try again, or abort.",
         "code": f"server_turn_refused_{reason}"[:80], "resume": {"kind": "restart", "node_id": run.current_node_id},
     })
-    await db.commit()
 
 
 async def server_turn_ended(session_id: str, *, failed: bool, session_factory=None) -> None:
@@ -235,5 +276,5 @@ async def server_turn_ended(session_id: str, *, failed: bool, session_factory=No
         schedule_continuation(session_id, session_factory=session_factory)
 
 
-__all__ = ["CONTEXT_KEY", "EVENT_STARTED", "phase_entered_on_server", "phase_runtime_target_id",
-           "schedule_continuation", "server_turn_ended", "start_pending_turn"]
+__all__ = ["CONTEXT_KEY", "EVENT_STARTED", "pause_unsent", "phase_entered_on_server",
+           "phase_runtime_target_id", "schedule_continuation", "server_turn_ended", "start_pending_turn"]

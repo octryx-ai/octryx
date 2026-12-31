@@ -7,13 +7,12 @@ from typing import Any
 
 from ...models import Session as AgentSession
 from ..chat_turn_background import schedule_chat_turn_background_task
-from ..knowledge.episodes.turn_capture import run_turn_episode_capture
-from ..knowledge.memory.auto_capture import run_turn_memory_capture
 from ..outbound_webhook import emit_outbound_webhook_event
-from .run_state import RUN_STATUS_COMPLETED
+from ..session_contracts.run_state import RUN_STATUS_COMPLETED
+from ..session_contracts.turn_end import CompletedTurnHandler
+from ..session_workspace.workspace import get_session_workspace_root
+from ..session_workspace.workspace_sync import sync_workspace_full
 from .turn_event_payloads import completed_webhook_payload
-from .workspace import get_session_workspace_root
-from .workspace_sync import sync_workspace_full
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +23,7 @@ async def run_completion_follow_up(
     session_id: str,
     request_id: str | None,
     completion_follow_up: dict[str, Any],
+    on_turn_completed: CompletedTurnHandler,
 ) -> None:
     async with session_factory() as follow_up_db:
         try:
@@ -62,9 +62,8 @@ async def run_completion_follow_up(
                 "Failed to finish post-completion follow-up",
                 extra={"session_id": session_id},
             )
-    # After the turn and its follow-up are persisted; bounded, off unless the Workspace enables them.
-    await run_turn_memory_capture(session_factory=session_factory, session_id=session_id)
-    await run_turn_episode_capture(session_factory=session_factory, session_id=session_id)
+    # After the turn and its follow-up are persisted.
+    await on_turn_completed(session_factory=session_factory, session_id=session_id)
 
 
 def schedule_completion_follow_up(
@@ -73,6 +72,7 @@ def schedule_completion_follow_up(
     session_id: str,
     request_id: str | None,
     completion_follow_up: dict[str, Any],
+    on_turn_completed: CompletedTurnHandler,
 ) -> None:
     follow_up_payload = dict(completion_follow_up)
     schedule_chat_turn_background_task(
@@ -83,6 +83,7 @@ def schedule_completion_follow_up(
             session_id=session_id,
             request_id=request_id,
             completion_follow_up=follow_up_payload,
+            on_turn_completed=on_turn_completed,
         ),
     )
 

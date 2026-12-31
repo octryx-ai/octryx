@@ -7,11 +7,11 @@ from time import perf_counter
 from typing import Any
 
 from app.tools.context import ToolContext
-from app.tools.runtime_impl._runtime_cwd_resolution import _resolve_cwd
+from app.tools.runtime_impl.cwd_resolution import resolve_cwd
 
 from ...services.error_facts import error_facts, error_text
-from ..runtime_impl._runtime_execution_events import build_execution_event
-from ..runtime_impl._runtime_policy import evaluate_workspace_mutation_policy
+from ..runtime_impl.execution_events import build_execution_event
+from ..runtime_impl.workspace_mutation_policy import evaluate_workspace_mutation_policy
 from ._code_common import _ensure_repository_for_write
 from ._code_patch_hunks import PatchHunkError, apply_hunks, is_file_header, parse_hunks
 
@@ -35,7 +35,7 @@ class ApplyPatchTool:
         if not patch_text:
             return {"error": "patch or patch_text is required"}
 
-        workspace = _resolve_cwd(
+        workspace = resolve_cwd(
             context.workspace_root,
             ".",
             context=context,

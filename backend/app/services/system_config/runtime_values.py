@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.config_contracts.task_models import TASK_SECURITY_REVIEW
+from app.services.config_store.task_models import task_model_id
+from app.services.config_store.values import get_system_config_value
 from app.services.system_config.constants import (
     AGENT_APPROX_CHARS_PER_TOKEN_KEY,
     AGENT_AUTH_LOGIN_MODE_KEY,
@@ -44,13 +47,6 @@ from app.services.system_config.constants import (
     ARTIFACT_STORE_S3_ENDPOINT_URL_KEY,
     ARTIFACT_STORE_S3_REGION_KEY,
 )
-from app.services.system_config.values import get_system_config_value
-
-
-async def _task_model_id(db: AsyncSession, task: str) -> str:
-    from ..model_selection.task_roles import task_model_id
-
-    return await task_model_id(db, task)
 
 
 async def load_agent_runtime_setting_values(db: AsyncSession) -> dict[str, str | None]:
@@ -74,18 +70,48 @@ async def load_agent_runtime_setting_values(db: AsyncSession) -> dict[str, str |
         "agent_session_cost_limit_usd": await get_system_config_value(db, AGENT_SESSION_COST_LIMIT_USD_KEY),
         "agent_request_cost_limit_usd": await get_system_config_value(db, AGENT_REQUEST_COST_LIMIT_USD_KEY),
         # The review model is the ``security_review`` Task model (empty: the platform default).
-        "security_review_model": await _task_model_id(db, "security_review"),
-        "execution_runtime_provider": await get_system_config_value(db, AGENT_EXECUTION_RUNTIME_PROVIDER_KEY),
+        "security_review_model": await task_model_id(db, TASK_SECURITY_REVIEW),
+        **await _execution_runtime_values(db),
+        **await _session_workspace_values(db),
+        "office_template_library": await get_system_config_value(db, AGENT_OFFICE_TEMPLATE_LIBRARY_KEY),
+        "security_analyzer_chain": await get_system_config_value(db, AGENT_SECURITY_ANALYZER_CHAIN_KEY),
+        "llm_security_analyzer_timeout_seconds": await get_system_config_value(
+            db,
+            AGENT_LLM_SECURITY_ANALYZER_TIMEOUT_SECONDS_KEY,
+        ),
+        "llm_security_analyzer_review_threshold": await get_system_config_value(
+            db,
+            AGENT_LLM_SECURITY_ANALYZER_REVIEW_THRESHOLD_KEY,
+        ),
+        "llm_security_analyzer_deny_threshold": await get_system_config_value(
+            db,
+            AGENT_LLM_SECURITY_ANALYZER_DENY_THRESHOLD_KEY,
+        ),
+        "artifact_store_backend": await get_system_config_value(db, ARTIFACT_STORE_BACKEND_KEY),
+        "artifact_store_bucket": await get_system_config_value(db, ARTIFACT_STORE_BUCKET_KEY),
+        "artifact_store_prefix": await get_system_config_value(db, ARTIFACT_STORE_PREFIX_KEY),
+        "artifact_store_s3_region": await get_system_config_value(db, ARTIFACT_STORE_S3_REGION_KEY),
+        "artifact_store_s3_endpoint_url": await get_system_config_value(db, ARTIFACT_STORE_S3_ENDPOINT_URL_KEY),
+    }
+
+
+async def _execution_runtime_values(db: AsyncSession) -> dict[str, str | None]:
+    return {
+        "execution_runtime_provider": await get_system_config_value(
+            db, AGENT_EXECUTION_RUNTIME_PROVIDER_KEY, preserve_empty=True,
+        ),
         "execution_runtime_docker_image": await get_system_config_value(db, AGENT_EXECUTION_RUNTIME_DOCKER_IMAGE_KEY),
         "execution_runtime_docker_network_mode": await get_system_config_value(
             db,
-            AGENT_EXECUTION_RUNTIME_DOCKER_NETWORK_MODE_KEY,
+            AGENT_EXECUTION_RUNTIME_DOCKER_NETWORK_MODE_KEY, preserve_empty=True,
         ),
         "execution_runtime_allow_host_fallback": await get_system_config_value(
             db,
             AGENT_EXECUTION_RUNTIME_ALLOW_HOST_FALLBACK_KEY,
         ),
-        "execution_runtime_sandbox_mode": await get_system_config_value(db, AGENT_EXECUTION_RUNTIME_SANDBOX_MODE_KEY),
+        "execution_runtime_sandbox_mode": await get_system_config_value(
+            db, AGENT_EXECUTION_RUNTIME_SANDBOX_MODE_KEY, preserve_empty=True,
+        ),
         "execution_runtime_docker_memory_mb": await get_system_config_value(
             db,
             AGENT_EXECUTION_RUNTIME_DOCKER_MEMORY_MB_KEY,
@@ -94,6 +120,11 @@ async def load_agent_runtime_setting_values(db: AsyncSession) -> dict[str, str |
             db,
             AGENT_EXECUTION_RUNTIME_DOCKER_PIDS_LIMIT_KEY,
         ),
+    }
+
+
+async def _session_workspace_values(db: AsyncSession) -> dict[str, str | None]:
+    return {
         "session_workspace_base_dir": await get_system_config_value(db, AGENT_SESSION_WORKSPACE_BASE_DIR_KEY),
         "session_workspace_max_age_hours": await get_system_config_value(db, AGENT_SESSION_WORKSPACE_MAX_AGE_HOURS_KEY),
         "session_workspace_storage_backend": await get_system_config_value(
@@ -124,23 +155,4 @@ async def load_agent_runtime_setting_values(db: AsyncSession) -> dict[str, str |
             db,
             AGENT_SESSION_WORKSPACE_SYNC_MAX_FILE_COUNT_KEY,
         ),
-        "office_template_library": await get_system_config_value(db, AGENT_OFFICE_TEMPLATE_LIBRARY_KEY),
-        "security_analyzer_chain": await get_system_config_value(db, AGENT_SECURITY_ANALYZER_CHAIN_KEY),
-        "llm_security_analyzer_timeout_seconds": await get_system_config_value(
-            db,
-            AGENT_LLM_SECURITY_ANALYZER_TIMEOUT_SECONDS_KEY,
-        ),
-        "llm_security_analyzer_review_threshold": await get_system_config_value(
-            db,
-            AGENT_LLM_SECURITY_ANALYZER_REVIEW_THRESHOLD_KEY,
-        ),
-        "llm_security_analyzer_deny_threshold": await get_system_config_value(
-            db,
-            AGENT_LLM_SECURITY_ANALYZER_DENY_THRESHOLD_KEY,
-        ),
-        "artifact_store_backend": await get_system_config_value(db, ARTIFACT_STORE_BACKEND_KEY),
-        "artifact_store_bucket": await get_system_config_value(db, ARTIFACT_STORE_BUCKET_KEY),
-        "artifact_store_prefix": await get_system_config_value(db, ARTIFACT_STORE_PREFIX_KEY),
-        "artifact_store_s3_region": await get_system_config_value(db, ARTIFACT_STORE_S3_REGION_KEY),
-        "artifact_store_s3_endpoint_url": await get_system_config_value(db, ARTIFACT_STORE_S3_ENDPOINT_URL_KEY),
     }

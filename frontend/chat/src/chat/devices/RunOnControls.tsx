@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { deviceAccess, type DeviceAccess, type DeviceList } from "./deviceAccess";
 import { DeviceModelPill } from "./DeviceModelPill";
-import { loadDeviceRunsPolicy, loadMyDevices } from "./devicesApi";
-import { deviceRunsBlocked, readDeviceRunsPolicy, workspaceAllowsSeat, type DeviceRunsPolicy } from "./deviceRunsPolicyModel";
-import { deviceStatus, osLabel, readMyDevices, relativeTime, type MyDevice } from "./devicesModel";
+import { loadDeviceRunsPolicy, loadMyDevices } from "../../features/devices/devicesApi";
+import { deviceRunsBlocked, readDeviceRunsPolicy, workspaceAllowsSeat, type DeviceRunsPolicy } from "../../features/devices/deviceRunsPolicyModel";
+import { deviceStatus, readMyDevices, type MyDevice } from "../../features/devices/devicesModel";
 import {
   SERVER_TARGET,
   runOnLabel,
@@ -11,8 +12,10 @@ import {
   setExecutionTarget,
   useExecutionTarget,
   type DeviceProfile,
-} from "./executionTarget";
-import "./devices.css";
+} from "../../features/devices/executionTarget";
+import { useLocale } from "../../i18n/index";
+import { deviceLineText, runOnCopy } from "./runOnText";
+import "../../features/devices/devices.css";
 
 // The composer's "Run on" control: Server or one of the caller's own devices, and for a
 // device its folder (from the device's allowlist) and profile (governed, or seat when the device has a seat
@@ -34,35 +37,32 @@ function LaptopIcon() {
   );
 }
 
-function deviceLine(device: MyDevice): string {
-  const status = deviceStatus(device);
-  const profiles = device.profiles.includes("seat") && device.seatLogin ? "seat or governed" : "governed only";
-  if (device.needsLogin && status.offline) {
-    return `${osLabel(device.os)} · needs login — re-enable it there (octryx-claude device disable, then device enable)`;
-  }
-  if (status.offline) return `${osLabel(device.os)} · offline since ${relativeTime(device.lastSeenAt)} — not selectable`;
-  if (device.paused) return `${osLabel(device.os)} · paused — not selectable`;
-  const load = device.runningJobs > 0 ? `${device.runningJobs} running (limit ${device.maxParallelJobs})` : "idle";
-  return `${osLabel(device.os)} · online · ${load} · ${profiles}`;
-}
-
 const seatAvailable = (device: MyDevice | undefined) => !!device && device.profiles.includes("seat") && device.seatLogin;
 
 // The caller's devices (read again when the list opens), the Workspace's device-run policy and the open list that
 // closes on an outside click or Escape.
-function useRunOnControl(projectId: string) {
-  const [devices, setDevices] = useState<MyDevice[]>([]);
+function useRunOnControl(projectId: string, targetDeviceId: string) {
+  const [list, setList] = useState<DeviceList>({ state: "loading", items: [], readFor: targetDeviceId });
   const [policy, setPolicy] = useState<DeviceRunsPolicy | null>(null);
   const [open, setOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const latestRead = useRef(0);
 
+  // Read again for another saved device: it may have been connected after the last read.
   const load = useCallback(async () => {
+    latestRead.current += 1;
+    const read = latestRead.current;
+    let items: MyDevice[] | null = null;
     try {
-      setDevices(readMyDevices(await loadMyDevices())?.items ?? []);
+      items = readMyDevices(await loadMyDevices())?.items ?? null;
     } catch {
-      setDevices([]);
+      items = null;
     }
-  }, []);
+    // Reads overlap; a slow older answer must not replace a newer one.
+    if (read !== latestRead.current) return;
+    // A failed read is not an empty list: it must not make a saved device look removed.
+    setList(items ? { state: "ready", items, readFor: targetDeviceId } : { state: "failed", items: [], readFor: targetDeviceId });
+  }, [targetDeviceId]);
 
   useEffect(() => {
     void load();
@@ -97,34 +97,39 @@ function useRunOnControl(projectId: string) {
     };
   }, [open, load]);
 
-  return { devices, policy, open, setOpen, shellRef };
+  return { list, policy, open, setOpen, shellRef };
 }
 
 type ExecutionTarget = ReturnType<typeof useExecutionTarget>;
 type DeviceTarget = Extract<ExecutionTarget, { kind: "device" }>;
 
-function RunOnPopover({ sessionId, target, devices, blocked, setOpen, pickDevice }: {
+function RunOnPopover({ sessionId, target, list, blocked, setOpen, pickDevice }: {
   sessionId: string | null | undefined;
   target: ExecutionTarget;
-  devices: MyDevice[];
+  list: DeviceList;
   blocked: string | null;
   setOpen: (open: boolean) => void;
   pickDevice: (device: MyDevice) => void;
 }) {
+  const locale = useLocale();
+  const copy = runOnCopy(locale);
   return (
-    <div className="device-popover" role="listbox" aria-label="Where this request runs">
-      <div className="device-pop-label">Platform</div>
+    <div className="device-popover" role="listbox" aria-label={copy.where}>
+      <div className="device-pop-label">{copy.platform}</div>
       <button type="button" role="option" aria-selected={target.kind === "server"}
         className={`device-opt ${target.kind === "server" ? "is-selected" : ""}`}
         onClick={() => { setExecutionTarget(sessionId, SERVER_TARGET); setOpen(false); }}>
         <ServerIcon />
-        <span><b>Server</b><small>Platform agent, Workspace connectors and knowledge — as today</small></span>
+        <span><b>Server</b><small>{copy.serverHint}</small></span>
         <span />
       </button>
-      <div className="device-pop-label">My devices</div>
+      <div className="device-pop-label">{copy.myDevices}</div>
       {blocked ? <div className="device-pop-note">{blocked}</div> : null}
-      {devices.length === 0 ? <div className="device-pop-note">No device is connected yet.</div> : null}
-      {devices.map((device) => {
+      {list.state === "failed" ? (
+        <div className="device-pop-note">{copy.loadFailed}</div>
+      ) : null}
+      {list.state === "ready" && list.items.length === 0 ? <div className="device-pop-note">{copy.noDevice}</div> : null}
+      {list.items.map((device) => {
         const status = deviceStatus(device);
         const unavailable = status.offline || device.paused || blocked !== null;
         return (
@@ -133,57 +138,65 @@ function RunOnPopover({ sessionId, target, devices, blocked, setOpen, pickDevice
             className={`device-opt ${target.kind === "device" && target.deviceId === device.id ? "is-selected" : ""}`}
             onClick={() => pickDevice(device)}>
             <LaptopIcon />
-            <span><b>{device.name}</b><small>{deviceLine(device)}</small></span>
+            <span><b>{device.name}</b><small>{deviceLineText(locale, device)}</small></span>
             <span className={`device-dot ${unavailable ? "device-dot--off" : device.runningJobs > 0 ? "device-dot--busy" : "device-dot--on"}`} />
           </button>
         );
       })}
       <div className="device-pop-foot">
-        <span>Only your own devices are listed.</span>
-        <button type="button" onClick={() => { window.location.href = "/chat?area=personal"; }}>Manage devices →</button>
+        <span>{copy.onlyOwn}</span>
+        <button type="button" onClick={() => { window.location.href = "/chat?area=personal"; }}>{copy.manage}</button>
       </div>
     </div>
   );
 }
 
-function DeviceTargetFields({ sessionId, projectId, target, selected, policy, composerDisabled }: {
+function DeviceTargetFields({ sessionId, projectId, target, selected, access, policy, composerDisabled, onSwitch }: {
   sessionId: string | null | undefined;
   projectId: string;
   target: DeviceTarget;
   selected: MyDevice | undefined;
+  access: DeviceAccess;
   policy: DeviceRunsPolicy | null;
   composerDisabled: boolean;
+  onSwitch: () => void;
 }) {
+  const copy = runOnCopy(useLocale());
+  // A pool model is never checked against the rows (`DeviceModelPill`), so one kept from another profile would be
+  // refused when the message is sent.
+  const pickProfile = (profile: DeviceProfile) => setExecutionTarget(sessionId,
+    { ...target, profile, ...(access === "pool" ? { model: "", modelChosen: false } : {}) });
   return (
     <>
-      <label className="composer-pill" title="Working folder on the device (from the device allowlist)">
+      <label className="composer-pill" title={copy.folderTitle}>
         <span className="composer-pill__display">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="device-pill-icon"><path d="M3 7h6l2 2h10v10H3z" /></svg>
-          <span>{target.folder || "No folder allowed"}</span>
+          <span>{target.folder || copy.noFolder}</span>
         </span>
-        <select aria-label="Working folder" value={target.folder} disabled={composerDisabled || !selected}
+        <select aria-label={copy.folder} value={target.folder} disabled={composerDisabled || !selected}
           onChange={(event) => setExecutionTarget(sessionId, { ...target, folder: event.target.value })}>
           {(selected?.folders ?? (target.folder ? [target.folder] : [])).map((folder) => (
             <option key={folder} value={folder}>{folder}</option>
           ))}
         </select>
       </label>
-      <label className="composer-pill" title="octryx-claude profile on the device">
+      <label className="composer-pill" title={copy.profileTitle}>
         <span className="composer-pill__display">
           <svg viewBox="0 0 24 24" aria-hidden="true" className="device-pill-icon">
             <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" />
           </svg>
-          <span>Profile: {target.profile}</span>
+          <span>{copy.profile}: {target.profile}</span>
         </span>
-        <select aria-label="Profile" value={target.profile} disabled={composerDisabled}
-          onChange={(event) => setExecutionTarget(sessionId, { ...target, profile: event.target.value as DeviceProfile })}>
-          <option value="governed">Profile: governed</option>
+        <select aria-label={copy.profile} value={target.profile} disabled={composerDisabled}
+          onChange={(event) => pickProfile(event.target.value as DeviceProfile)}>
+          <option value="governed">{`${copy.profile}: governed`}</option>
           {(seatAvailable(selected) && workspaceAllowsSeat(policy)) || target.profile === "seat" ? (
-            <option value="seat">Profile: seat (your subscription)</option>
+            <option value="seat">{copy.seatProfile}</option>
           ) : null}
         </select>
       </label>
-      <DeviceModelPill sessionId={sessionId} projectId={projectId} target={target} disabled={composerDisabled} />
+      <DeviceModelPill sessionId={sessionId} projectId={projectId} target={target} disabled={composerDisabled}
+        access={access} onSwitch={onSwitch} />
     </>
   );
 }
@@ -194,13 +207,16 @@ export function RunOnControls({ sessionId, projectId, workspaceName, composerDis
   workspaceName: string;
   composerDisabled: boolean;
 }) {
+  const locale = useLocale();
+  const copy = runOnCopy(locale);
   const target = useExecutionTarget(sessionId);
-  const { devices, policy, open, setOpen, shellRef } = useRunOnControl(projectId);
+  const { list, policy, open, setOpen, shellRef } = useRunOnControl(projectId, target.kind === "device" ? target.deviceId : "");
 
-  const selected = target.kind === "device" ? devices.find((device) => device.id === target.deviceId) : undefined;
-  const blocked = deviceRunsBlocked(policy, workspaceName);
+  const selected = target.kind === "device" ? list.items.find((device) => device.id === target.deviceId) : undefined;
+  const access = deviceAccess(target, list);
+  const blocked = deviceRunsBlocked(policy, workspaceName, locale);
   const ownDevice = runsOnOwnDevice(target);
-  const label = runOnLabel(target, selected?.name);
+  const label = runOnLabel(target, access === "unlisted" ? copy.unlisted : selected?.name, locale);
 
   const pickDevice = (device: MyDevice) => {
     const folder = target.kind === "device" && device.folders.includes(target.folder) ? target.folder : device.folders[0] ?? "";
@@ -211,11 +227,11 @@ export function RunOnControls({ sessionId, projectId, workspaceName, composerDis
   return (
     <div className="device-target" ref={shellRef}>
       {open ? (
-        <RunOnPopover sessionId={sessionId} target={target} devices={devices} blocked={blocked} setOpen={setOpen}
+        <RunOnPopover sessionId={sessionId} target={target} list={list} blocked={blocked} setOpen={setOpen}
           pickDevice={pickDevice} />
       ) : null}
       <button type="button" className={`composer-pill ${ownDevice ? "composer-pill--active" : ""}`}
-        title="Where this request runs" aria-haspopup="listbox" aria-expanded={open} disabled={composerDisabled}
+        title={copy.where} aria-haspopup="listbox" aria-expanded={open} disabled={composerDisabled}
         onClick={() => setOpen((current) => !current)}>
         <span className="composer-pill__display">
           {ownDevice ? <LaptopIcon /> : <ServerIcon />}
@@ -224,7 +240,7 @@ export function RunOnControls({ sessionId, projectId, workspaceName, composerDis
       </button>
       {target.kind === "device" ? (
         <DeviceTargetFields sessionId={sessionId} projectId={projectId} target={target} selected={selected}
-          policy={policy} composerDisabled={composerDisabled} />
+          access={access} policy={policy} composerDisabled={composerDisabled} onSwitch={() => setOpen(true)} />
       ) : null}
     </div>
   );

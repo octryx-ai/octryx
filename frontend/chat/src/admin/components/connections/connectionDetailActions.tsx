@@ -1,5 +1,5 @@
 // The actions of one connection's panel: save (confirmed when it binds the first keys or unbinds all), test and delete.
-import type { useConfirmAction } from "../confirm/useConfirmAction";
+import type { useConfirmAction } from "../../../features/confirm/useConfirmAction";
 import type { FieldErrors } from "./ConnectionFields";
 import { bindsFirstKeys, boundScopesErrorText, firstBindingText, keysLeftOut, unbindsAll, unbindText, type UnboundToday } from "./boundScopes";
 import { deleteConnection, loadConnection, resetDeviation, testConnection, updateConnection } from "./connectionsApi";

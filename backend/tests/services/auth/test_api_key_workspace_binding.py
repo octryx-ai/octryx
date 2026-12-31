@@ -93,7 +93,7 @@ async def test_a_platform_admins_bound_key_writes_nothing_into_a_workspace_a_bod
 
 async def test_the_role_lookup_holds_a_bound_caller_to_its_workspace_and_no_one_else(db, monkeypatch):
     from app.services.access_control import get_project_role_for_user
-    from app.services.project import private_workspace
+    from app.services.workspace_access import private_workspace
 
     admin, bound, other, _session = await _two_workspaces(db)
     looked_up: list[str] = []

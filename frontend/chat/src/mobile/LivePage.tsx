@@ -17,6 +17,8 @@ import { renderLiveMessage } from "./liveMessageView";
 import { useLiveSession } from "./useLiveSession";
 import { useFollowBottom } from "./useFollowBottom";
 import { liveComposeActions } from "./liveComposeActions";
+import { sendFailure } from "./sendFailure";
+import { useWhileShown } from "./useWhileShown";
 
 const STEPS_SHOWN = 40;
 type LiveState = ReturnType<typeof useLiveSession>;
@@ -143,30 +145,35 @@ function PictureTray({ pictures, setPictures }: Pick<LiveState, "pictures" | "se
 
 async function forkWithMessage(
   session: LiveSession,
-  { draft, setForking, setError }: Pick<LiveState, "draft" | "setForking" | "setError">,
+  { draft, setDraft, setForking, setError, inFlight }: Pick<LiveState, "draft" | "setDraft" | "setForking" | "setError" | "inFlight">,
   onForked: (started: ForkStarted) => void,
 ) {
+  if (inFlight.current) return;
+  inFlight.current = true;
   setForking(true);
   setError("");
   try {
-    onForked(await forkLive(session.deviceId, session.peer, draft.trim()));
+    const started = await forkLive(session.deviceId, session.peer, draft.trim());
+    setDraft("");
+    onForked(started);
   } catch (reason) {
     const code = (reason as MobileError).code ?? "";
-    setError(FORK_REFUSALS[code] ?? (code ? code.replace(/_/g, " ") : "The copy could not start."));
+    setError(FORK_REFUSALS[code] ?? sendFailure(reason, "The copy could not start."));
   } finally {
+    inFlight.current = false;
     setForking(false);
   }
 }
 
 function ForkBar({ session, live, onForked }: { session: LiveSession; live: LiveState; onForked: (started: ForkStarted) => void }) {
-  const { running, status, draft, forking } = live;
+  const { running, status, draft, forking, busy, pictures } = live;
   return (
     <div className="m-fork-bar">
-      <span className="m-muted">{forkReason(running, status, draft, forking)}</span>
+      <span className="m-muted">{forkReason(running, status, draft, forking, pictures.length)}</span>
       <button
         type="button"
         className="m-copy"
-        disabled={forkBlocked(running, status, draft, forking)}
+        disabled={busy || forkBlocked(running, status, draft, forking, pictures.length)}
         onClick={() => forkWithMessage(session, live, onForked)}
       >
         {forking ? "Starting…" : "Fork with this message"}
@@ -180,7 +187,7 @@ function LiveCompose({ live, attach, submit }: {
   attach: (files: FileList | null) => Promise<void>;
   submit: () => Promise<void>;
 }) {
-  const { picker, busy, running, pictures, draft, setDraft } = live;
+  const { picker, busy, running, pictures, draft, setDraft, forking } = live;
   return (
   <footer className="m-compose">
     <input
@@ -195,7 +202,7 @@ function LiveCompose({ live, attach, submit }: {
       type="button"
       className="m-attach"
       aria-label="Attach a picture"
-      disabled={busy || !running || pictures.length >= MAX_PICTURES}
+      disabled={busy || forking || !running || pictures.length >= MAX_PICTURES}
       onClick={() => picker.current?.click()}
     >
       <Icon name="plus" size={20} />
@@ -205,6 +212,7 @@ function LiveCompose({ live, attach, submit }: {
       placeholder={running ? "Write to this session…" : "Not running"}
       value={draft}
       rows={1}
+      readOnly={forking}
       onChange={(event) => setDraft(event.target.value)}
     />
     <button
@@ -212,7 +220,7 @@ function LiveCompose({ live, attach, submit }: {
       className="m-send"
       aria-label="Send"
       disabled={
-        (!draft.trim() && pictures.length === 0) || busy || !running
+        (!draft.trim() && pictures.length === 0) || busy || forking || !running
       }
       onClick={() => void submit()}
     >
@@ -233,7 +241,8 @@ export function LivePage({
 }) {
   const live = useLiveSession(session);
   const { running, draft, setDraft, busy, setBusy, setError, pictures, setPictures, progress, allSteps } = live;
-  const { picker, end, seen, refresh } = live;
+  const { picker, end, seen, inFlight, refresh } = live;
+  const openForked = useWhileShown(onForked);
 
   const steps = progressSteps(progress);
   const blocks = groupSteps(steps);
@@ -244,7 +253,7 @@ export function LivePage({
   const [newBelow, setNewBelow] = useFollowBottom(items, end, seen);
 
   const { attach, submit } = liveComposeActions({
-    session, draft, setDraft, busy, setBusy, pictures, setPictures, setError, picker, refresh,
+    session, draft, setDraft, busy, setBusy, pictures, setPictures, setError, picker, inFlight, refresh,
   });
 
   return (
@@ -264,7 +273,7 @@ export function LivePage({
           ↓ New steps
         </button>
       )}
-      {onForked && <ForkBar session={session} live={live} onForked={onForked} />}
+      {onForked && <ForkBar session={session} live={live} onForked={openForked} />}
       <LiveCompose live={live} attach={attach} submit={submit} />
     </div>
   );

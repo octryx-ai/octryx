@@ -11,6 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import Task, TriggerDelivery, TriggerEvent
 from ...models.integration.webhook import Webhook, WebhookEvent
 from ...time_utils import utc_now
+from ..webhook_start_limit import (
+    COUNTED_OUTCOMES,
+    OUTCOME_FAILED,
+    OUTCOME_GROUPED,
+    OUTCOME_SKIPPED_RATE_LIMIT,
+    OUTCOME_STARTED,
+    rate_limited,
+)
 
 logger = logging.getLogger(__name__)
 HANDED = "Handed to the flow: it starts from this call's trigger event"
@@ -44,23 +52,17 @@ async def _call(db: AsyncSession, event: TriggerEvent) -> tuple[Webhook, Webhook
 
 
 async def webhook_flow(db: AsyncSession, event: TriggerEvent) -> str | None:
-    from ..inbound_alerts.admission import OUTCOME_STARTED
-
     call = await _call(db, event)
     return call[0].task_id if call is not None and call[0].task_id and call[1].outcome == OUTCOME_STARTED else None
 
 
 def _counted(row: WebhookEvent) -> bool:
-    from ..inbound_alerts.admission import COUNTED_OUTCOMES, OUTCOME_GROUPED
-
     return row.outcome in COUNTED_OUTCOMES or (row.outcome != OUTCOME_GROUPED and bool(row.task_run_id))
 
 
 async def webhook_refusal(db: AsyncSession, event: TriggerEvent) -> str | None:
     # Only the webhook's severity filter may be passed by: a call it grouped or limited starts no flow, and a call
     # not counted yet starts one only under the webhook's hourly limit.
-    from ..inbound_alerts.admission import OUTCOME_GROUPED, OUTCOME_SKIPPED_RATE_LIMIT, rate_limited
-
     call = await _call(db, event)
     if call is None or _counted(call[1]):
         return None
@@ -84,7 +86,6 @@ async def _announce(db: AsyncSession, webhook: Webhook, row: WebhookEvent, event
 
 
 async def note_webhook_delivery(db: AsyncSession, event: TriggerEvent, task: Task, delivery: TriggerDelivery) -> None:
-    from ..inbound_alerts.admission import OUTCOME_FAILED, OUTCOME_STARTED
     from .trigger_delivery import STARTED, WAITING
 
     call = await _call(db, event)

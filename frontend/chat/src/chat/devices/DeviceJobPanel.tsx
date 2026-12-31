@@ -7,12 +7,12 @@ import {
 } from "./deviceJobsModel";
 import { contextUse, turnBlocks, turnView, type ContextUse } from "./deviceTurnView";
 import { type DeviceJob, type JobApproval } from "./deviceJobTypes";
-import { hasExecutionTarget, setExecutionTarget } from "./executionTarget";
+import { hasExecutionTarget, jobTargetPlace, setExecutionTarget } from "../../features/devices/executionTarget";
 import { ToolFoldView } from "../ToolStepFold";
 import { foldDeviceToolSteps } from "../toolStepFoldModel";
 import { EngineBadge } from "../engines/EngineBadge";
 import { TranscriptLink } from "../transcripts/TranscriptButton";
-import "./devices.css";
+import "../../features/devices/devices.css";
 
 // The live device job of a thread: the job bar with Stop, the streamed text and tool cards,
 // and the approval card with its countdown (only the owner can answer; no answer in time is a deny). The turn's
@@ -92,7 +92,7 @@ function useDeviceJobList(sessionId: string | null | undefined, messages: Thread
       const latest = listed[listed.length - 1];
       // Sticky per thread: opening a thread that still runs on a device keeps that target.
       if (latest && !hasExecutionTarget(sessionId) && restoresDeviceTarget(latest, messagesRef.current)) {
-        setExecutionTarget(sessionId, { kind: "device", deviceId: latest.deviceId, folder: latest.folder,
+        setExecutionTarget(sessionId, { kind: "device", ...jobTargetPlace(latest),
           profile: latest.profile === "seat" ? "seat" : "governed", model: latest.requestedModel });
       }
     } catch {

@@ -62,7 +62,8 @@ async def technology_catalog(db: AsyncSession, run: WorkflowRun) -> dict[str, di
     from ....models import Project
     from ...code_style.store import levels
     from ...code_style.technologies import catalog
-    from ..platform.repo_ref import _record, parse_repository
+    from ...repository_identity import parse_repository
+    from ..platform.repo_ref import _record
 
     ref = parse_repository(run.repository)
     record = await _record(db, run, ref) if ref is not None else None

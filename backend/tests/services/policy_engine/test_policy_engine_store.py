@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.models import Approval, AuditLog, PolicySetVersion, SystemConfig
 from app.models.runtime.governed_revision import ImmutableRevisionError
-from app.services.policy_engine.runtime import MODE_CONFIG_KEY, current_runtime
+from app.services.policy_evaluation.runtime import MODE_CONFIG_KEY, current_runtime
 from tests.policy_engine_support import BASE, approve, bearer, make_user
 
 FORBID = '@id("no-rollout-restart")\nforbid (principal, action == Action::"run_command", resource)\n' \

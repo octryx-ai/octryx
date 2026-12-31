@@ -1,4 +1,4 @@
-import { chatApiPath } from "../chatApiClient";
+import { chatApiPath } from "../../features/api/chatApiClient";
 import { parseTurnExecutionSummary } from "./turnExecutionSummaryParse";
 import type { TurnExecutionSummaryLoad } from "./turnExecutionSummary.types";
 

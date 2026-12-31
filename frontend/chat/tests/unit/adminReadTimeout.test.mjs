@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { readJson } from "../../src/admin/utils/adminPanelHelpers.ts";
+import { readJson } from "../../src/features/format/adminPanelHelpers.ts";
 
 const withFetch = async (impl, run) => {
   const original = globalThis.fetch;
@@ -35,4 +35,16 @@ test("a busy server reads as words, not 'Service Unavailable'; a refusal keeps i
     assert.rejects(readJson("/admin/chat/api/panel/connectors"), /busy or restarting \(503\)\. Try again in a moment/));
   await withFetch(() => Promise.resolve(new Response(JSON.stringify({ detail: "Unknown connector" }), { status: 404 })), () =>
     assert.rejects(readJson("/admin/chat/api/panel/connectors/x"), /^Error: Unknown connector$/));
+});
+
+test("conditional updates keep JSON headers alongside the access revision", async () => {
+  await withFetch(async (_url, init) => {
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("content-type"), "application/json");
+    assert.equal(headers.get("accept"), "application/json");
+    assert.equal(headers.get("if-match"), '"v1"');
+    return Response.json({});
+  }, () => readJson("/admin/chat/api/panel/projects/example/access", {
+    method: "PUT", headers: { "If-Match": '"v1"' }, body: "{}",
+  }));
 });

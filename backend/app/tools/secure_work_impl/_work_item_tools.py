@@ -38,30 +38,12 @@ def _error(exc: HTTPException) -> dict[str, Any]:
     return {"error": str(exc.detail), "status_code": exc.status_code}
 
 
-async def _open_twin(db, project_id: str, params: dict) -> WorkItem | None:
-    from sqlalchemy import select
-
-    from ...services.secure_work.platform_items import PLATFORM_SOURCE_TYPE
-
-    title = str(params.get("title") or "").strip()[:500]
-    if not title:
-        return None
-    issue_type = str(params.get("issue_type") or "task").strip().lower()
-    epic = str(params.get("epic_key") or "").strip() or None
-    query = select(WorkItem).where(
-        WorkItem.project_id == project_id, WorkItem.source_type == PLATFORM_SOURCE_TYPE, WorkItem.title == title,
-        WorkItem.issue_type == issue_type, WorkItem.source_status == "open",
-        WorkItem.epic_key.is_(None) if epic is None else WorkItem.epic_key == epic,
-    ).order_by(WorkItem.created_at).limit(1)
-    return (await db.execute(query)).scalar_one_or_none()
-
-
 class WorkItemCreateTool:
     name = "work_item_create"
     description = "Create a platform-only work item (epic/task), never synced to a tracker."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from ...services.secure_work.platform_items import create_platform_work_item
+        from ...services.secure_work.platform_items import create_platform_work_item, open_platform_twin
 
         db, user = await _require_db_and_user(context)
         # A project_id that names no Workspace at all is the model's invention (a model sent one and
@@ -76,7 +58,8 @@ class WorkItemCreateTool:
         project_id = named or (scope_ids[0] if scope_ids else "")
         try:
             require_listing_project(await _chat_scope(db, user, context), project_id)
-            existing = await _open_twin(db, project_id, params)
+            existing = await open_platform_twin(db, project_id=project_id, title=params.get("title"),
+                                                issue_type=params.get("issue_type"), epic_key=params.get("epic_key"))
             if existing is not None:
                 # Gemma re-created T1..T4 in a loop (18 items). The same open item comes back with
                 # a plain signal instead of a duplicate.

@@ -16,6 +16,34 @@ type AgentStepToolsFieldProps = {
   onChange: (value: string) => void;
 };
 
+function SelectedTools({ selected, unknown, onRemove }: {
+  selected: string[];
+  unknown: string[];
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <ul className="agent-step-tools__chips" aria-label="Selected tools">
+      {selected.map((id) => {
+        const missing = unknown.includes(id);
+        return (
+          <li key={id} className={`agent-step-tools__chip${missing ? " agent-step-tools__chip--unknown" : ""}`}>
+            <span className="agent-step-tools__chip-name">{id}</span>
+            {missing ? <span className="agent-step-tools__chip-note">Not in the current catalog</span> : null}
+            <button
+              type="button"
+              className="agent-step-tools__chip-remove"
+              aria-label={`Remove tool ${id}`}
+              onClick={() => onRemove(id)}
+            >
+              ✕
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // Step tool restriction picked from the registered tool catalog. Saved IDs the
 // catalog no longer lists stay selected and are marked; they are only removed
 // on an explicit click. Nothing is ever added that was not picked.
@@ -38,25 +66,7 @@ export function AgentStepToolsField({ value, catalog, onChange }: AgentStepTools
           : `${selected.length} selected. Only these tools can be used in this step; mode, workspace connectors and policy still apply.`}
       </p>
       {selected.length > 0 ? (
-        <ul className="agent-step-tools__chips" aria-label="Selected tools">
-          {selected.map((id) => {
-            const missing = unknown.includes(id);
-            return (
-              <li key={id} className={`agent-step-tools__chip${missing ? " agent-step-tools__chip--unknown" : ""}`}>
-                <span className="agent-step-tools__chip-name">{id}</span>
-                {missing ? <span className="agent-step-tools__chip-note">Not in the current catalog</span> : null}
-                <button
-                  type="button"
-                  className="agent-step-tools__chip-remove"
-                  aria-label={`Remove tool ${id}`}
-                  onClick={() => onChange(removeTool(value, id))}
-                >
-                  ✕
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <SelectedTools selected={selected} unknown={unknown} onRemove={(id) => onChange(removeTool(value, id))} />
       ) : null}
       {catalog.length === 0 ? (
         <p className="agent-step-tools__empty">

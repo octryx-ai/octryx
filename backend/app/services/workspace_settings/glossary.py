@@ -3,7 +3,6 @@ mapping to a source's field is used only once the data has it."""
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from sqlalchemy import select
@@ -11,9 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, Project, WorkflowRun
 from ...time_utils import utc_now
+from ..workspace_glossary import GLOSSARY_KEY, entries_of, lookup, normalized
 
-GLOSSARY_KEY = "glossary"
-SNAPSHOT_KEY = "workspace_glossary"
 AUDIT_ACTION = "workspace_glossary_changed"
 MAX_ENTRIES = 200
 MAX_WORDS = 20
@@ -27,10 +25,6 @@ class GlossaryError(ValueError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
-
-
-def normalized(text: Any) -> str:
-    return " ".join(re.findall(r"\w+", str(text or "").casefold()))
 
 
 def _words(raw: Any, path: str) -> list[str]:
@@ -79,11 +73,6 @@ def validated(raw: Any) -> list[dict[str, Any]]:
         entries.append({"term": term, "definition": definition, "synonyms": _words(item.get("synonyms"), path),
                         "avoid": _words(item.get("avoid"), path), "maps_to": _maps_to(item.get("maps_to"), path)})
     return entries
-
-
-def entries_of(project: Project | None) -> list[dict[str, Any]]:
-    stored = dict(dict(getattr(project, "config", None) or {}).get(GLOSSARY_KEY) or {})
-    return [dict(entry) for entry in stored.get("entries") or [] if isinstance(entry, dict)]
 
 
 async def _seen_values(db: AsyncSession, workspace_id: str) -> dict[tuple[str, str], set[str]]:
@@ -149,31 +138,10 @@ async def glossary_view(db: AsyncSession, project: Project) -> dict[str, Any]:
             "updated_at": stored.get("updated_at")}
 
 
-def lookup(entries: list[dict[str, Any]], text: str) -> list[dict[str, Any]]:
-    padded = f" {normalized(text)} "
-    return [entry for entry in entries
-            if any(f" {normalized(word)} " in padded for word in [entry.get("term"), *(entry.get("synonyms") or [])]
-                   if normalized(word))]
-
-
 def usable_mapping(entry: dict[str, Any]) -> dict[str, str] | None:
     target = entry.get("maps_to")
     return {key: target[key] for key in ("source", "field", "value")} if target and target.get("verified") else None
 
 
-async def snapshot_glossary(db: AsyncSession, run: WorkflowRun) -> None:
-    # Taken when the run starts: the run's checks and its agents read the words the Workspace had then.
-    project = await db.get(Project, run.project_id) if run.project_id else None
-    entries = [{"term": entry["term"], "synonyms": entry.get("synonyms") or [], "avoid": entry.get("avoid") or [],
-                "definition": entry.get("definition") or ""} for entry in entries_of(project)]
-    if entries:
-        run.context = {**dict(run.context or {}), SNAPSHOT_KEY: entries}
-
-
-def run_glossary(run: Any) -> list[dict[str, Any]]:
-    return [dict(entry) for entry in dict(getattr(run, "context", None) or {}).get(SNAPSHOT_KEY) or []
-            if isinstance(entry, dict)]
-
-
 __all__ = ["AUDIT_ACTION", "GLOSSARY_KEY", "GlossaryError", "checked_entries", "entries_of", "glossary_view", "lookup",
-           "normalized", "run_glossary", "save_glossary", "snapshot_glossary", "usable_mapping", "validated"]
+           "normalized", "save_glossary", "usable_mapping", "validated"]

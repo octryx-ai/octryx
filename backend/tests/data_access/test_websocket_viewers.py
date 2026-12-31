@@ -15,7 +15,7 @@ from app.services.canvas import canvas_manager
 from app.services.data_access import Viewer, bind_request_viewer, current_viewer, request_scope
 from app.services.pr_review_bot import webhook as review_webhook
 from app.services.project.private_workspace import ensure_private_workspace
-from app.services.teams_calling.audio_ws_token import issue_call_audio_token, revoke_call_audio_token
+from app.services.teams_call_state.audio_ws_token import issue_call_audio_token, revoke_call_audio_token
 from tests.api.test_session_collaboration_streams import _FakeCanvasWebSocket, _FakeWebSocket
 from tests.devices.device_support import user_named
 from tests.phased_workflow_fixtures import admin_user

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ClarificationQuestion
 from ..time_utils import utc_now
+from .attention_nudges import nudge_after_commit
 
 
 async def create_clarification_question(
@@ -54,8 +55,6 @@ async def create_clarification_question(
     )
     db.add(question)
     await db.flush()
-    from .attention.stream import nudge_after_commit
-
     nudge_after_commit(db, requested_by, event="question")
     return question
 

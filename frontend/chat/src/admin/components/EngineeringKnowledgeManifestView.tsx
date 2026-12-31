@@ -1,6 +1,63 @@
 // Engineering knowledge packs: the manifest view of a pack version and its blockers.
 import { useState } from "react";
+import { text as t, useLocale } from "../../i18n/index";
 import type { EngineeringKnowledgePackVersion } from "../types/engineeringKnowledgeTypes";
+
+function downloadJson(json: string, fileName: string) {
+  const blob = new Blob([json], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function ManifestJson({ json, fileName }: { json: string; fileName: string }) {
+  const locale = useLocale();
+  return (
+    <>
+      <pre
+        style={{
+          background: "rgba(0,0,0,0.25)",
+          border: "1px solid var(--border-soft)",
+          borderRadius: "var(--ds-radius-md)",
+          padding: "0.6rem 0.8rem",
+          fontSize: "var(--ds-text-2xs)",
+          fontFamily: "monospace",
+          color: "var(--text-secondary)",
+          maxHeight: "300px",
+          overflowY: "auto",
+          margin: 0,
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-all",
+        }}
+      >
+        {json}
+      </pre>
+      <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.4rem" }}>
+        <button
+          type="button"
+          className="admin-panel__action-btn"
+          style={{ fontSize: "var(--ds-text-2xs)" }}
+          onClick={() => downloadJson(json, fileName)}
+        >
+          {t(locale, "Download JSON", "JSON herunterladen")}
+        </button>
+        <button
+          type="button"
+          className="admin-panel__action-btn"
+          style={{ fontSize: "var(--ds-text-2xs)" }}
+          onClick={() => {
+            navigator.clipboard.writeText(json).catch(() => null);
+          }}
+        >
+          {t(locale, "Copy", "Kopieren")}
+        </button>
+      </div>
+    </>
+  );
+}
 
 export function ManifestView({
   manifest,
@@ -11,6 +68,7 @@ export function ManifestView({
   packKey: string;
   version: number;
 }) {
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   if (!manifest) return null;
   const json = JSON.stringify(manifest, null, 2);
@@ -40,58 +98,11 @@ export function ManifestView({
             cursor: "pointer",
           }}
         >
-          {open ? "Hide" : "View JSON"}
+          {open ? t(locale, "Hide", "Ausblenden") : t(locale, "View JSON", "JSON anzeigen")}
         </button>
       </div>
       {open && (
-        <>
-          <pre
-            style={{
-              background: "rgba(0,0,0,0.25)",
-              border: "1px solid var(--border-soft)",
-              borderRadius: "var(--ds-radius-md)",
-              padding: "0.6rem 0.8rem",
-              fontSize: "var(--ds-text-2xs)",
-              fontFamily: "monospace",
-              color: "var(--text-secondary)",
-              maxHeight: "300px",
-              overflowY: "auto",
-              margin: 0,
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-all",
-            }}
-          >
-            {json}
-          </pre>
-          <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.4rem" }}>
-            <button
-              type="button"
-              className="admin-panel__action-btn"
-              style={{ fontSize: "var(--ds-text-2xs)" }}
-              onClick={() => {
-                const blob = new Blob([json], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = `${packKey}-v${version}-manifest.json`;
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              Download JSON
-            </button>
-            <button
-              type="button"
-              className="admin-panel__action-btn"
-              style={{ fontSize: "var(--ds-text-2xs)" }}
-              onClick={() => {
-                navigator.clipboard.writeText(json).catch(() => null);
-              }}
-            >
-              Copy
-            </button>
-          </div>
-        </>
+        <ManifestJson json={json} fileName={`${packKey}-v${version}-manifest.json`} />
       )}
     </div>
   );
@@ -102,6 +113,7 @@ export function BlockersList({
 }: {
   blockers: Array<{ code?: string; message?: string }>;
 }) {
+  const locale = useLocale();
   if (!blockers.length) return null;
   return (
     <div style={{ marginTop: "0.5rem" }}>
@@ -115,7 +127,7 @@ export function BlockersList({
               [{b.code}]
             </span>
           ) : null}
-          {b.message ?? "Quality gate blocked"}
+          {b.message ?? t(locale, "Quality gate blocked", "Qualitätsprüfung blockiert")}
         </div>
       ))}
     </div>

@@ -67,7 +67,15 @@ async def test_draft_refuses_secret_missing_precondition_and_archived_flow(clien
     assert (await client.post(url, headers=auth_headers, json=missing)).status_code == 422
     secret = payload(flow)
     secret["definition"]["nodes"][1]["config"]["api_key"] = "never-persist-this"
-    assert (await client.post(url, headers=auth_headers, json=secret)).status_code == 422
+    refused = await client.post(url, headers=auth_headers, json=secret)
+    created = await client.post("/api/v1/flows", headers=auth_headers, json={
+        "key": "draft-with-secret", "name": "Secret", "definition": {**secret["definition"], "nodes": [
+            {**node, "type": "unknown"} for node in secret["definition"]["nodes"]]}})
+    for response in (refused, created):
+        assert response.status_code == 422
+        errors = [item for item in response.json()["detail"]["errors"] if item["code"] == "raw_secret_value"]
+        assert [item["message"] for item in errors] == [
+            "Secret-like field nodes/1/config/api_key must reference a secure secret URI."]
     await client.post(f'/api/v1/flows/{flow["id"]}/archive', headers=auth_headers)
     assert (await client.post(url, headers=auth_headers, json=payload(flow))).status_code == 409
 

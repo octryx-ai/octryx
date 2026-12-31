@@ -1,4 +1,4 @@
-import { resolveAdminTabLabel } from "../config/adminPanelTabs";
+import { resolveAdminTabLabel } from "../../features/navigation/adminPanelTabs";
 import {
   CONNECTOR_COLORS,
   CONNECTOR_ICONS,
@@ -6,21 +6,21 @@ import {
   getMcpIconColor,
   renderChannelIcon,
   renderMcpIcon,
-} from "../config/adminPanelVisuals";
+} from "../../features/navigation/adminPanelVisuals";
 import {
   connectorHealthStatusClass,
   formatConnectorHealthStatus,
   formatDateTime,
   formatRelativeTime,
   getAgentModeLabel,
-} from "../utils/formatters";
-import { OUTBOUND_WEBHOOK_EVENT_OPTIONS } from "../types/adminPanelTypes.governance";
+} from "../../features/format/formatters";
+import { OUTBOUND_WEBHOOK_EVENT_OPTIONS } from "../../features/governance/adminPanelTypes.governance";
 import { RUNTIME_PANEL_SECTIONS } from "../types/adminPanelTypes.runtimeCorp";
 import { buildAdminPanelTabContexts } from "./useAdminPanelTabContexts";
 import { useAdminCatalogFilters } from "./useAdminCatalogFilters";
 import { useAdminUsageAndUiActions } from "./useAdminUsageAndUiActions";
 import type { ReadJsonFn } from "./useAdminTabLoader.types";
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 
 type ContainerDerivedParams = {
   onClose: () => void;
@@ -60,8 +60,9 @@ type ContainerDerivedParams = {
   readJson: ReadJsonFn;
 };
 
-export function useAdminPanelContainerDerived(params: ContainerDerivedParams) {
-  const flatParams = {
+/** Every state and controller value on one level, as the tab contexts read them; later spreads win. */
+function flattenContainerParams(params: ContainerDerivedParams) {
+  return {
     CONNECTOR_COLORS,
     CONNECTOR_ICONS,
     OUTBOUND_WEBHOOK_EVENT_OPTIONS,
@@ -109,6 +110,10 @@ export function useAdminPanelContainerDerived(params: ContainerDerivedParams) {
     ...params.workflowState,
     loadTab: params.controllers.loadTab,
   };
+}
+
+export function useAdminPanelContainerDerived(params: ContainerDerivedParams) {
+  const flatParams = flattenContainerParams(params);
 
   const usageActions = useAdminUsageAndUiActions(flatParams as any);
   const catalogFilters = useAdminCatalogFilters(flatParams as any);

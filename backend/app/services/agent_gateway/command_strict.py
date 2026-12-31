@@ -5,19 +5,19 @@ from __future__ import annotations
 import posixpath
 import re
 
-from .command_tokens import (
-    _SHELLS,
-    _WRAPPERS,
+from ..command_analysis.command_tokens import (
     MAX_COMMAND_CHARS,
     MAX_SEGMENTS,
+    SHELLS,
+    WRAPPERS,
     Segment,
-    _is_env_assignment,
-    _is_operator,
-    _tokenize,
+    is_env_assignment,
+    is_operator,
+    tokenize,
 )
 
 _STRICT_SEPARATORS = frozenset({"&&", "||", "|"})
-_STRICT_REFUSED_NAMES = _WRAPPERS | _SHELLS | frozenset({"eval", "xargs", "source", ".", "exec", "env"})
+_STRICT_REFUSED_NAMES = WRAPPERS | SHELLS |frozenset({"eval", "xargs", "source", ".", "exec", "env"})
 
 
 _MERGE_STDERR = re.compile(r"(?<=\s)2>&1(?=\s|$)")
@@ -33,12 +33,12 @@ def strict_argv(command: str) -> list[Segment] | None:
     # ``2>&1`` only joins stderr into stdout, it writes no file (weak models use it often).
     text = _DISCARD_OUTPUT.sub(" ", _MERGE_STDERR.sub(" ", text))
     try:
-        tokens = _tokenize(text)
+        tokens = tokenize(text)
     except ValueError:
         return None
     segments: list[list[str]] = [[]]
     for token in tokens:
-        if _is_operator(token):
+        if is_operator(token):
             if token not in _STRICT_SEPARATORS and not set(token) <= {";", "\n"}:
                 return None
             segments.append([])
@@ -48,7 +48,7 @@ def strict_argv(command: str) -> list[Segment] | None:
     for words in segments:
         if not words:
             continue
-        if _is_env_assignment(words[0]) or posixpath.basename(words[0]) in _STRICT_REFUSED_NAMES:
+        if is_env_assignment(words[0]) or posixpath.basename(words[0]) in _STRICT_REFUSED_NAMES:
             return None
         result.append(tuple(words))
     return result if 0 < len(result) <= MAX_SEGMENTS else None

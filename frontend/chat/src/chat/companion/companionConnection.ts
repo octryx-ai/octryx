@@ -1,14 +1,14 @@
 // The moving parts behind useCompanion: one attention read, the poll and window triggers, the watch messages and the
 // attention socket with its reconnect backoff. Plain functions over the hook's refs and setters.
-import type { MutableRefObject } from "react";
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 import { ACTION_NEEDED_REFRESH_EVENT } from "../agents/actionNeededRefresh";
 import { readNotifyToggle, showBrowserNotification, type NotificationApi } from "../agents/browserNotifications";
-import { attentionSocketUrl, loadAttention } from "./companionApi";
+import { attentionSocketUrl, loadAttention, loadPersonalSignals } from "./companionApi";
 import { unwatchMessage } from "./companionHandoverModel";
 import { watchMessage } from "./companionJobModel";
 import { itemsToNotify } from "./companionModel";
-import { type Attention, type AttentionItem } from "./companionTypes";
+import { type Attention, type AttentionItem } from "../../features/companion/companionTypes";
 import { pollDelayMs } from "./companionReload";
 
 export type Watched = { runId: string; onChange: () => void };
@@ -21,11 +21,13 @@ export function readAttention({ generation, failures, seen, latest, setProblem, 
   seen: Ref<Set<string> | null>;
   latest: Ref<Latest>;
   setProblem: (problem: string | null) => void;
-  setAttention: (attention: Attention) => void;
+  setAttention: Dispatch<SetStateAction<Attention | null>>;
 }) {
   const run = ++generation.current;
+  const viewerId = latest.current.userId;
+  const current = () => run === generation.current && viewerId === latest.current.userId;
   loadAttention().then((next) => {
-    if (run !== generation.current) return;
+    if (!current()) return;
     failures.current = 0;
     setProblem(null);
     setAttention(next);
@@ -34,8 +36,22 @@ export function readAttention({ generation, failures, seen, latest, setProblem, 
       for (const item of itemsToNotify(seen.current, next)) showBrowserNotification(api, item.title, item.key, () => open(item));
     }
     seen.current = new Set(next.items.map((item) => item.key));
+    if (next.signalsPending) {
+      // Optional evidence arrives after the actionable queue. Never put back a card dismissed in the meantime.
+      void loadPersonalSignals().then((signals) => {
+        if (!current()) return;
+        setAttention((base) => {
+          if (!base || !current()) return base;
+          const keys = new Set(base.items.map((item) => item.key));
+          const added = signals.filter((item) => !keys.has(item.key)).slice(0, Math.max(0, 100 - keys.size));
+          return { ...base, items: [...base.items, ...added], count: base.count + added.length, signalsPending: false };
+        });
+      }).catch(() => {
+        if (current()) setAttention((base) => base && current() ? { ...base, signalsPending: false } : base);
+      });
+    }
   }).catch(() => {
-    if (run !== generation.current) return;
+    if (!current()) return;
     failures.current += 1;
     setProblem("What needs you could not be loaded.");
   });

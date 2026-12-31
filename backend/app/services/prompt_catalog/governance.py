@@ -7,6 +7,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import Approval
 from ...models.runtime.prompt_template import (
     PROMPT_SCOPE_WORKFLOW,
@@ -15,14 +17,11 @@ from ...models.runtime.prompt_template import (
     PromptTemplateVersion,
 )
 from ..access_control import get_project_role_for_user
-from ..admin.governance.admin_access_service import is_global_admin
 from ..governance.four_eyes import FOUR_EYES_PASSING_STATUSES, decide_four_eyes, record_self_approval_audit
+from ..prompt_reviews import publish_approval_action as publish_approval_action
 
 APPROVER_PROJECT_ROLES = frozenset({"admin", "owner"})
 
-
-def publish_approval_action(version: PromptTemplateVersion) -> str:
-    return f"prompt_template.publish:{version.id}:{version.digest}"
 
 
 @dataclass(frozen=True, slots=True)

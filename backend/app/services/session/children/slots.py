@@ -8,12 +8,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import Approval, Project, Session
-from .limits import (
-    CHILD_TASK_KEY,
-    ORIGIN_CHILD,
+from ....models import Approval, DeviceJob, Project, Session
+from ...session_contracts.child_limits import (
     READ_ONLY_MODE,
-    STATE_CANCELLED,
     STATE_NEEDS_CONFIGURATION,
     STATE_QUEUED,
     STATE_REFUSED,
@@ -21,30 +18,9 @@ from .limits import (
     STATE_STARTING,
     max_parallel,
 )
+from ...session_contracts.child_tasks import child_resume_mode, child_task, children_of, set_task, task_state
 
 _STARTING_PARENTS = "children_starting_parents"
-
-
-def child_task(session: Session | None) -> dict[str, Any] | None:
-    task = (session.metadata_ or {}).get(CHILD_TASK_KEY) if session is not None and session.origin == ORIGIN_CHILD \
-        else None
-    return task if isinstance(task, dict) else None
-
-
-def task_state(session: Session) -> str:
-    return str((child_task(session) or {}).get("state") or "")
-
-
-def set_task(child: Session, **changes: Any) -> None:
-    child.metadata_ = {**(child.metadata_ or {}), CHILD_TASK_KEY: {**(child_task(child) or {}), **changes}}
-
-
-async def children_of(db: AsyncSession, parent_id: str, *, fresh: bool = False) -> list[Session]:
-    query = select(Session).where(Session.parent_session_id == parent_id, Session.origin == ORIGIN_CHILD)
-    rows = await db.execute(query.execution_options(populate_existing=True) if fresh else query)
-    children = [child for child in rows.scalars().all() if child_task(child) is not None]
-    # One call's children share their start time: its task order decides.
-    return sorted(children, key=lambda child: (child.started_at, int((child_task(child) or {}).get("index") or 0)))
 
 
 async def locked_parent(db: AsyncSession, parent_id: str) -> Session | None:
@@ -68,7 +44,6 @@ async def waits_for_approval(db: AsyncSession, session_id: str) -> bool:
 
 async def holds_slot(db: AsyncSession, child: Session) -> bool:
     # The job decides, not the recorded state: a stop or a lost runner ends a job without ending the task.
-    from ...devices.job_state import BUSY_STATUSES
     from ...devices.jobs import thread_job
 
     state = task_state(child)
@@ -77,7 +52,7 @@ async def holds_slot(db: AsyncSession, child: Session) -> bool:
     if state != STATE_RUNNING:
         return False
     job = await thread_job(db, child.id)
-    return (job is not None and job.status in BUSY_STATUSES) or await waits_for_approval(db, child.id)
+    return (job is not None and job.status in DeviceJob.BUSY_STATUSES) or await waits_for_approval(db, child.id)
 
 
 async def _taken(db: AsyncSession, children: list[Session]) -> int:
@@ -99,16 +74,6 @@ async def _start(db: AsyncSession, child: Session, user_id: str) -> None:
         return
     set_task(child, state=STATE_RUNNING, job_id=started.job_id)
     await offered_after_commit(db, started.job_id)
-
-
-def child_resume_mode(session: Session | None) -> str | None:
-    # None: a cancelled child never resumes. A read-only child resumes in plan mode, like it started.
-    task = child_task(session)
-    if task is None:
-        return ""
-    if task.get("state") == STATE_CANCELLED:
-        return None
-    return READ_ONLY_MODE if task.get("read_only") else ""
 
 
 async def start_queued(db: AsyncSession, parent_id: str, *, user_id: str) -> None:

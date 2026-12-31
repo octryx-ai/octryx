@@ -21,7 +21,7 @@ export function DirectUserAccessTable({
   return (
     <AccessCard
       title="Direct user access"
-      badge="enforced"
+      badge="direct"
       description="Named users and the workspace roles they hold here."
       addLabel="+ Add user"
       onAdd={onAdd}
@@ -66,7 +66,7 @@ export function RoleAccessTable({
   return (
     <AccessCard
       title="By global role"
-      badge="enforced for matching users"
+      badge="inherited by matching users"
       description="Everyone with this global role gets the selected workspace roles."
       addLabel="+ Add role"
       onAdd={onAdd}
@@ -110,7 +110,7 @@ export function GroupAccessTable({
   return (
     <AccessCard
       title="By group"
-      badge="enforced for active groups"
+      badge="inherited from active groups"
       description="Active members of the group get the selected workspace roles. Inactive groups grant nothing."
       addLabel="+ Add group"
       onAdd={onAdd}

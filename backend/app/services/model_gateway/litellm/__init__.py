@@ -1,27 +1,23 @@
 """Governed LiteLLM gateway client adapter."""
 
-from .alias_catalog import (
-    GATEWAY_CAPABILITIES,
-    GATEWAY_CONFIG_KEY,
-    AliasAdmission,
-    AliasEntry,
-    admitted_alias_entries,
-    resolve_alias_admission,
+from app.services.gateway_contract.alias_catalog import admitted_alias_entries, resolve_alias_admission
+
+from ...gateway_contract.alias_entry import GATEWAY_CAPABILITIES, GATEWAY_CONFIG_KEY, AliasAdmission, AliasEntry
+from ...gateway_contract.driver import LITELLM_GATEWAY_DRIVER
+from ...gateway_contract.errors import GATEWAY_STATES, LiteLLMGatewayError
+from ...model_access.policy import (
+    MODEL_POLICY_CONFIG_KEY,
+    ModelAliasAccessDecision,
+    model_alias_access_decision,
 )
 from .capability_evidence import PROBE_EVIDENCE_CACHE, ProbeEvidence, ProbeEvidenceCache
 from .client import GatewayChatResult, LiteLLMGatewayHttpClient
 from .config import LiteLLMGatewayConfig, ProbeContract, build_gateway_config
 from .content_logging import ContentLoggingPosture, resolve_content_logging_posture
 from .endpoint import GatewayEndpoint, validate_gateway_endpoint
-from .errors import GATEWAY_STATES, LiteLLMGatewayError
 from .evidence import build_call_evidence, build_denial_evidence
 from .evidence_writer import EvidenceWriteDeniedError, write_qualification_evidence
 from .network_path import NetworkPathContract, build_network_path_contract
-from .policy import (
-    MODEL_POLICY_CONFIG_KEY,
-    ModelAliasAccessDecision,
-    model_alias_access_decision,
-)
 from .project_admission import (
     PROJECT_ADMISSION_KWARG,
     UNVERIFIED_PROJECT_ADMISSION,
@@ -33,7 +29,6 @@ from .qualification_report import QualificationCheck, QualificationReport, build
 from .readiness import gateway_configuration_reason
 from .runtime_admission import (
     ADMISSION_DENIAL_KEY,
-    LITELLM_GATEWAY_DRIVER,
     admit_gateway_runtimes,
     apply_model_policy_to_runtimes,
 )

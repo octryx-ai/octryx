@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.tools.registry import execute_tool_with_plugins
 from tests.mcp_capability_support import (
     BRIDGE_TOOL,

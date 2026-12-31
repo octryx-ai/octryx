@@ -1,6 +1,6 @@
 // One task in a list (Home and Open tasks): the ticket, its state, who has it, and its run when there is one.
 
-import { runStatusLabel } from "../chat/workflowRun/workflowRunStatus";
+import { runStatusLabel } from "../features/workflowRun/workflowRunStatus";
 import { sourceLabel, stateLabel, type Case } from "./mobileTasksModel";
 
 function dot(item: Case): string {

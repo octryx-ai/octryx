@@ -18,20 +18,16 @@ from ..agent_gateway.seat_policy_keys import (
     SEAT_MODE_KEY,
     SEAT_MODELS_KEY,
 )
+from ..config_contracts.task_models import TASK_KEYS, TASKS
+from ..config_store.task_models import load_task_models
 from ..data_classification.workspace_overrides import workspace_level_rules
-from ..model_gateway.data_policy.classification import (
+from ..data_policy_contract import (
     DATA_POLICY_CONFIG_KEY,
     declared_classification,
 )
-from ..model_gateway.litellm.admission_types import StoredModelPolicy
-from ..model_gateway.litellm.policy import effective_model_policy, model_alias_access_decision
-from ..model_selection.task_models import (
-    TASK_KEYS,
-    TASKS,
-    WORKSPACE_OVERRIDES_KEY,
-    load_task_models,
-    workspace_task_overrides,
-)
+from ..model_access.policy import effective_model_policy, model_alias_access_decision, stored_aliases
+from ..model_access.stored_types import StoredModelPolicy
+from ..model_selection.task_models import WORKSPACE_OVERRIDES_KEY, workspace_task_overrides
 from ..workspace_composition.admin_api import load_workspace_composition
 from ..workspace_settings import bounds
 from .contract import (
@@ -274,7 +270,7 @@ async def save_models(
         granted_aliases = [entry.alias for entry in selected if entry.gateway and entry.alias]
         model_policy = {"allowed_aliases": granted_aliases, "allow_all_admitted_aliases": False}
     model_policy["denied_aliases"] = [
-        alias for alias in stored_policy.get("denied_aliases") or [] if str(alias).strip() not in granted_aliases
+        alias for alias in stored_aliases(stored_policy.get("denied_aliases")) if alias not in granted_aliases
     ]
     # No seat key is written here: the seat route is their only editor (one audited key per call).
     await apply_project_config_patch(

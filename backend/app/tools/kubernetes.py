@@ -1,6 +1,7 @@
 """Kubernetes tool implementations."""
 
 import functools
+import json
 import logging
 import os
 from pathlib import Path
@@ -15,7 +16,8 @@ from ..services.execution_runtime import (
     resolve_execution_runtime_config,
     workspace_mount_for_path,
 )
-from ..services.workflow_checks.evidence_families import (
+from ..services.kubernetes_tls import kubernetes_tls_verify
+from ..tool_contracts.evidence_envelope import (
     EMPTY,
     OK,
     REFUSED,
@@ -32,7 +34,6 @@ from .kubernetes_kubectl_argv import (
     kubectl_scope_refusal,
     kubectl_subcommand_refusal,
 )
-from .kubernetes_transport import kubernetes_tls_verify
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +176,20 @@ def _should_use_kubectl(context: ToolContext) -> bool:
     if _as_bool(context.project_config.get("k8s_use_kubectl"), False):
         return True
     return bool(context.project_config.get("kubeconfig_path") or context.project_config.get("k8s_context"))
+
+
+async def kubectl_server_version(context: ToolContext) -> tuple[int, str | None] | None:
+    # kubectl's exit code and the server's version; None: this connection calls the Kubernetes API directly.
+    if not _should_use_kubectl(context):
+        return None
+    returncode, stdout, _stderr = await _run_kubectl(context, ["version", "-o", "json"], timeout_sec=10)
+    if returncode != 0:
+        return returncode, None
+    try:
+        payload = json.loads(stdout or "{}")
+    except json.JSONDecodeError:
+        payload = {}
+    return returncode, (payload.get("serverVersion") or {}).get("gitVersion") if isinstance(payload, dict) else None
 
 
 CONNECTION_OUT_OF_SCOPE = "connection_out_of_scope"

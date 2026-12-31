@@ -1,7 +1,7 @@
 // Engineering knowledge federation: payload types, the feed draft and display helpers of the federation panel.
 import type { FederationFeed } from "./AdminEngineeringKnowledgeFederationFeedTable";
 import type { FederationOperations } from "./AdminEngineeringKnowledgeFederationOperationsPanel";
-import { formatDateTime } from "../utils/dateTime";
+import { formatDateTime } from "../../features/format/dateTime";
 
 export type FederationPackage = {
   id: string;

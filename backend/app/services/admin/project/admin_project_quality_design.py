@@ -19,6 +19,7 @@ from app.services.design_artifact.crud import (
 )
 
 from ....models import Project
+from ...cron_schedules import require_schedulable_cron
 from ...design_artifact_service import (
     bootstrap_design_artifacts,
     get_project_design_readiness,
@@ -37,6 +38,9 @@ from ...design_delivery_sync import (
     upsert_project_design_trace_sync_template,
 )
 from ...design_delivery_sync.workflows import WORKFLOW_IDS
+from ..provider.admin_scheduler_service import create_scheduler
+from ..task.admin_task_service import serialize_task_with_stats
+from ..task.task_authoring import create_task
 
 
 async def list_project_design_artifacts(db: AsyncSession, *, project_id: str) -> dict[str, object]:
@@ -82,7 +86,12 @@ async def create_project_task_from_design_artifact(
     payload: dict[str, object],
 ) -> dict[str, object]:
     return await create_task_from_design_artifact(
-        db, project_id=project_id, artifact_id=artifact_id, user_id=user_id, payload=payload
+        db,
+        project_id=project_id,
+        artifact_id=artifact_id,
+        user_id=user_id,
+        create_task_func=create_task,
+        payload=payload,
     )
 
 
@@ -187,7 +196,15 @@ async def create_project_design_trace_sync_workflow_task_instance(
 ) -> dict[str, object]:
     try:
         return await create_design_trace_sync_workflow_task(
-            db, project_id=project_id, workflow_id=workflow_id, user_id=user_id, payload=payload
+            db,
+            project_id=project_id,
+            workflow_id=workflow_id,
+            user_id=user_id,
+            create_task_func=create_task,
+            serialize_task_with_stats_func=serialize_task_with_stats,
+            create_scheduler_func=create_scheduler,
+            require_schedulable_cron_func=require_schedulable_cron,
+            payload=payload,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

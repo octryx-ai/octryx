@@ -8,7 +8,7 @@ import {
   approvalCardModel,
   approvalDecisionErrorText,
   offeredDecisions,
-} from "../../src/chat/approvalCardActions.ts";
+} from "../../src/features/approval/approvalCardActions.ts";
 import {
   approvalDecisionRequest,
   approvalDetailActions,
@@ -19,7 +19,7 @@ import {
   approvalIdFromSearch,
   approvalPreviewKind,
   approvalTexts,
-} from "../../src/chat/approval/approvalDetailModel.ts";
+} from "../../src/features/approval/approvalDetailModel.ts";
 import { runHistory } from "../../src/chat/workflowRun/runHistoryModel.ts";
 
 const kinds = (model) => model.actions.map((action) => action.kind);

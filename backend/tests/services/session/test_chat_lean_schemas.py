@@ -11,8 +11,8 @@ from app.services.chat_deferred_tools import (
     lean_chat_schema,
     sent_chat_tool_definitions,
 )
+from app.tool_definitions import get_all_definitions
 from app.tools.context import ToolContext
-from app.tools.definitions import get_all_definitions
 
 
 def _context() -> ToolContext:

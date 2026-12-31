@@ -64,7 +64,7 @@ def test_the_written_text_is_the_added_lines_per_file_of_the_change_or_the_platf
 
 def test_claude_codes_own_web_tools_count_when_the_hook_and_the_gateway_recorded_them():
     from app.models import ToolCall
-    from app.services.agent_gateway.contract import (
+    from app.services.gateway_contract.agent import (
         EXECUTION_OUTCOME_SUCCEEDED,
         TOOL_CALL_EXECUTED_KEY,
         TOOL_CALL_SOURCE_HOOK,
@@ -154,7 +154,7 @@ async def test_a_failing_connection_to_the_search_provider_or_a_page_is_tried_ag
 
 
 def test_a_web_call_that_found_nothing_is_no_evidence():
-    from app.services.observability.knowledge_metrics import web_result_ok
+    from app.metrics.knowledge_metrics import web_result_ok
 
     assert web_result_ok("web_search", {"excerpt": '{"state": "ok", "results": [{"url": "u"}], "count": 1}'})
     assert not web_result_ok("web_search", {"excerpt": '{"state": "unavailable", "reason": "transport"}'})

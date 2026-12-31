@@ -11,8 +11,10 @@ from ...time_utils import utc_now
 from ..change_preview import acknowledge_change_previews_for_approval, approval_grants_from_preview
 from ..decisions.approvals import record_approval_decided
 from ..run_capability.chat_write_plan import activate_confirmed_plan
-from ..session.run_state import RUN_STATUS_COMPLETED, RUN_STATUS_STOPPED, set_session_run_state
+from ..session_contracts.run_pause import record_run_not_running
+from ..session_contracts.run_state import RUN_STATUS_COMPLETED, RUN_STATUS_STOPPED
 from ..team_notification import create_notification
+from .ports import ApprovalPorts
 
 # The closed status an approval gate's timeout decides (``turn_execution_summary.APPROVAL_STATUSES``).
 APPROVAL_STATUS_EXPIRED = "expired"
@@ -22,7 +24,7 @@ REFUSAL_SELF_APPROVAL_NOT_ALLOWED = "self_approval_not_allowed"
 
 
 async def _require_four_eyes(db: AsyncSession, approval: Approval, *, resolved_by: str | None, status: str) -> None:
-    if status != "approved" or resolved_by is None or approval.session_id or approval.task_run_id:
+    if status != "approved" or approval.session_id or approval.task_run_id:
         return
     from ..governance.four_eyes import FOUR_EYES_PASSING_STATUSES, decide_four_eyes
 
@@ -32,23 +34,6 @@ async def _require_four_eyes(db: AsyncSession, approval: Approval, *, resolved_b
             "code": REFUSAL_SELF_APPROVAL_NOT_ALLOWED,
             "message": "The approval rule is four-eyes: another admin has to approve this review.",
         })
-
-
-async def resolve_approval_request(
-    db: AsyncSession,
-    *,
-    approval_id: str,
-    resolved_by: str,
-    status: str,
-    reason: str | None = None,
-) -> Approval | None:
-    """Decide a pending approval; returns the row, decided now or earlier (``None`` if unknown)."""
-    decided = await decide_pending_approval(
-        db, approval_id=approval_id, resolved_by=resolved_by, status=status, reason=reason
-    )
-    if decided is not None:
-        return decided
-    return (await db.execute(select(Approval).where(Approval.id == approval_id))).scalar_one_or_none()
 
 
 def _append_grants(session: Session, grants_to_add: list[dict]) -> None:
@@ -62,7 +47,7 @@ def _append_grants(session: Session, grants_to_add: list[dict]) -> None:
 async def _apply_approved(
     db: AsyncSession, session: Session, approval: Approval, *, resolved_by: str | None
 ) -> None:
-    set_session_run_state(session, RUN_STATUS_COMPLETED, "approval_approved")
+    record_run_not_running(session, RUN_STATUS_COMPLETED, "approval_approved")
     # A confirmed chat write plan becomes the request's plan (chat_write_plan).
     await activate_confirmed_plan(db, session=session, approval_id=approval.id, confirmed_by=resolved_by)
     preview_grants = await approval_grants_from_preview(db, approval_id=approval.id)
@@ -84,9 +69,9 @@ async def _apply_session_decision(
         if status == "approved":
             await _apply_approved(db, session, approval, resolved_by=resolved_by)
         elif status == APPROVAL_STATUS_EXPIRED:
-            set_session_run_state(session, RUN_STATUS_STOPPED, "approval_timed_out")
+            record_run_not_running(session, RUN_STATUS_STOPPED, "approval_timed_out")
         else:
-            set_session_run_state(session, RUN_STATUS_STOPPED, "approval_rejected")
+            record_run_not_running(session, RUN_STATUS_STOPPED, "approval_rejected")
     await acknowledge_change_previews_for_approval(db, approval_id=approval.id, acknowledged_by=resolved_by)
     await create_notification(
         db,
@@ -98,16 +83,19 @@ async def _apply_session_decision(
     )
 
 
-async def decide_pending_approval(
+async def apply_decision(
     db: AsyncSession,
     *,
+    ports: ApprovalPorts,
     approval_id: str,
     resolved_by: str | None,
     status: str,
     reason: str | None = None,
 ) -> Approval | None:
-    """Decide ``approval_id`` only if it is still pending; ``None`` when it is unknown or already decided."""
-    approval = (await db.execute(select(Approval).where(Approval.id == approval_id))).scalar_one_or_none()
+    await ports.claim_waiting_run(db, approval_id)
+    # Four-eyes must examine the same requester and gate that the conditional update will decide.
+    approval = (await db.execute(select(Approval).where(Approval.id == approval_id)
+                                 .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if approval is None or approval.status != "pending":
         return None
     await _require_four_eyes(db, approval, resolved_by=resolved_by, status=status)
@@ -125,8 +113,6 @@ async def decide_pending_approval(
     if approval.session_id:
         await _apply_session_decision(db, approval, status=status, resolved_by=resolved_by, reason=reason)
     # A workflow run that waits for this approval moves on, after the session grants above exist.
-    from ..workflow_runs.approvals import on_approval_decided
-
-    await on_approval_decided(db, approval)
+    await ports.approval_decided(db, approval)
     await db.flush()
     return approval

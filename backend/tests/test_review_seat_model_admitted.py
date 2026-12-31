@@ -17,7 +17,7 @@ from app.services.agent_gateway.seat_policy import workspace_seat_decision
 from app.services.agent_gateway.seat_policy_keys import BASELINE_SEAT_MODELS
 from app.services.workflow_runs.review.seat_fallback import _model_not_admitted
 
-SEAT_MODELS = Path(__file__).parents[1] / "app/services/workflow_runs/octryx/seat_models.json"
+SEAT_MODELS = Path(__file__).parents[1] / "app/services/workflow_run_contracts/seat_models.json"
 
 
 async def _workspace(db, **policy) -> str:

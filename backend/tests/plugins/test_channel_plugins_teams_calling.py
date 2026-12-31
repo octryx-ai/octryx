@@ -29,7 +29,7 @@ async def test_teams_calling_webhook_returns_audio_websocket_uri_for_enabled_cal
 
     from urllib.parse import parse_qs, urlsplit
 
-    from app.services.teams_calling.audio_ws_token import consume_call_audio_token
+    from app.services.teams_call_state.audio_ws_token import consume_call_audio_token
 
     uri = urlsplit(result["audioWebSocketUri"])
     assert f"{uri.scheme}://{uri.netloc}{uri.path}" == (

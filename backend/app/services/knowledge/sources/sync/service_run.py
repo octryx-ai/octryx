@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .....models.project.knowledge_source_sync import (
     CONNECTOR_KIND_GIT_REPOSITORY,
-    CONNECTOR_KIND_JIRA,
     CONNECTOR_STATE_PAUSED,
     RUN_STATE_FAILED,
     RUN_STATE_NEEDS_CONFIGURATION,
@@ -22,7 +21,6 @@ from ....named_connections.runtime_state import record_runtime_failure
 from ....project_activity import project_is_inactive
 from ...access.authorization import AuthorizedWorkspace
 from ...runtime import EvidenceRuntime
-from .confluence_multi import multi_connection_connector
 from .connections import SourceConnection
 from .contract import (
     REASON_CONNECTOR_PAUSED,
@@ -36,13 +34,10 @@ from .contract import (
 from .git_autolink import auto_link_connection, link_fields, record_auto_link
 from .git_bitbucket import bind_repository_scope
 from .git_config import carry_run_state
-from .git_run import record_git_run
 from .incremental import TRIGGER_MANUAL
-from .jira_release_config import RELEASE_SYNC_OFF, release_sync_state
 from .kinds import BuildRequest, connector_kind
 from .runner import SyncRefusedError, run_source_sync
 from .scope_connections import resolve_scope_connections, scope_allowed
-from .stored_types import ReleaseSyncState
 
 # The service's logger, so the run's log lines keep their origin.
 logger = logging.getLogger(__name__.rsplit(".", 1)[0] + ".service")
@@ -50,7 +45,7 @@ logger = logging.getLogger(__name__.rsplit(".", 1)[0] + ".service")
 
 def build_connector(connection: SourceConnection, row: KnowledgeSourceConnector, *, transport=None, db=None,
                     actor_id: str | None = None) -> SourceConnector:
-    # An unregistered kind is refused, never read as Jira.
+    # Never substitute another reader for an unregistered kind.
     entry = connector_kind(row.kind)
     return entry.build(BuildRequest(connection=connection, row=row, transport=transport, db=db, actor_id=actor_id))
 
@@ -118,10 +113,14 @@ async def run_connector(
     if scoped.single is not None:
         connector = build_connector(scoped.single, row, transport=transport, db=db, actor_id=actor_id)
     else:
-        connector = multi_connection_connector(scope, scoped, transport=transport)
+        build_multi = connector_kind(row.kind).build_multi
+        if build_multi is None:
+            raise ValueError("Source does not support multiple connections")
+        connector = build_multi(scope, scoped, transport=transport)
     if connector.requires_parser and runtime.parser is None:
         return await _refused_run(db, row, REASON_PARSER_NOT_CONFIGURED, actor_id)
-    release = release_sync_state(scope) if row.kind == CONNECTOR_KIND_JIRA else None
+    run_facts = connector_kind(row.kind).run_facts
+    facts = run_facts(scope) if run_facts is not None else {}
     run = await run_source_sync(
         db,
         runtime=runtime,
@@ -131,7 +130,7 @@ async def run_connector(
         actor_id=actor_id,
         trigger=trigger,
     )
-    await _after_run(db, row, run, connector, release)
+    await _after_run(db, row, run, connector, facts)
     return run
 
 
@@ -159,15 +158,16 @@ async def _resolved_scope(
 
 async def _after_run(
     db: AsyncSession, row: KnowledgeSourceConnector, run: KnowledgeSourceSyncRun, connector: SourceConnector,
-    release: ReleaseSyncState | None,
+    facts: dict,
 ) -> None:
-    if row.kind == CONNECTOR_KIND_GIT_REPOSITORY:
-        await record_git_run(db, connector_id=row.id, run=run, connector=connector)
+    after_run = connector_kind(row.kind).after_run
+    if after_run is not None:
+        await after_run(db, connector_id=row.id, run=run, connector=connector)
     if run.state == RUN_STATE_FAILED and run.reason == REASON_SOURCE_UNAUTHORIZED and row.connection_id:
         # The linked connection shows failing, on its page and in the problems list.
         if await record_runtime_failure(db, row.connection_id, "knowledge"):
             await db.commit()
-    if release is not None and release["state"] != RELEASE_SYNC_OFF:
-        # The run report says whether this run synced releases, or why not (needs_configuration).
-        run.report = {**dict(run.report or {}), "release_sync": release}
+    if facts:
+        # What the kind reports of its configured scope (e.g. whether this run synced releases, or why not).
+        run.report = {**dict(run.report or {}), **facts}
         await db.commit()

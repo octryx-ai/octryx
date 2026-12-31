@@ -10,7 +10,7 @@ import { readCssWithImports } from "./cssWithImports.mjs";
 const read = (relative) => fs.readFileSync(new URL(`../../src/${relative}`, import.meta.url), "utf8");
 
 test("The policy table fits its frame; narrow frames hide low-priority columns instead of scrolling sideways", () => {
-  const css = read("admin/components/policyEngine/policiesTable.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = read("features/policyEngine/policiesTable.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const wrap = css.slice(css.indexOf(".policies__table-wrap {"), css.indexOf("}", css.indexOf(".policies__table-wrap {")));
   assert.doesNotMatch(wrap, /overflow-x:\s*auto/, "no sideways scroll");
   assert.match(wrap, /container-type:\s*inline-size/);
@@ -80,7 +80,7 @@ test("field labels are written in sentence case, not Title Case", () => {
 });
 
 test("raw values: the chat names the model in words; the raw id stays the tooltip", async () => {
-  const { modelDisplayName } = await import("../../src/chat/header/runDetailsFacts.ts");
+  const { modelDisplayName } = await import("../../src/features/header/runDetailsFacts.ts");
   assert.equal(modelDisplayName("anthropic.claude-haiku-5-5"), "Claude Haiku 5.5");
   assert.equal(modelDisplayName("us.anthropic.claude-sonnet-4-5-20250929-v1:0"), "Claude Sonnet 4.5");
   assert.equal(modelDisplayName("gemma-4"), "Gemma 4");
@@ -106,7 +106,7 @@ test("minors: the selected segment scrolls into view; Work filters use a chevron
 });
 
 test("panels carry no explanatory text: upload steps and the webhook timestamp note are in the help", () => {
-  const upload = read("admin/components/workspaceKnowledge/KnowledgeUploadFields.tsx");
+  const upload = read("features/workspaceKnowledge/KnowledgeUploadFields.tsx");
   assert.doesNotMatch(upload, /<ol className="knowledge-upload__steps">/);
   assert.match(upload, /<span className="ds-sr-only">\{processingSteps/);
   const help = fs.readFileSync(new URL("../../help/knowledge/knowledgeSources.md", import.meta.url), "utf8");

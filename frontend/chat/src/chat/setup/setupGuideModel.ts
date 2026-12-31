@@ -3,7 +3,7 @@
 // recommended steps (SSO, Roles) for now — a skipped step is not open, stays visible and can be resumed. Text per
 // step comes from help/setup/<step>.md. Pure functions only.
 
-export const SETUP_STEP_KEYS = ["workspace", "connectors", "sources", "models", "sso", "roles", "agents"] as const;
+export const SETUP_STEP_KEYS = ["workspace", "models", "agents", "connectors", "sources", "roles", "sso"] as const;
 export type SetupStepKey = (typeof SETUP_STEP_KEYS)[number];
 export type SetupStepStatus = "done" | "open" | "attention" | "skipped" | "unknown";
 
@@ -23,7 +23,7 @@ export type SetupStatus = {
 };
 
 const PLATFORM: ReadonlySet<SetupStepKey> = new Set(["workspace", "models", "sso"]);
-const RECOMMENDED: ReadonlySet<SetupStepKey> = new Set(["sso", "roles"]);
+const RECOMMENDED: ReadonlySet<SetupStepKey> = new Set(["connectors", "sources", "sso", "roles"]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,20 +62,18 @@ export function readSetupStatus(payload: unknown): SetupStatus | null {
 /** Skipped recommended steps that are not done count as skipped; a required step can never be skipped. */
 export function applySkips(steps: SetupStep[], skipped: ReadonlySet<string>): SetupStep[] {
   return steps.map((step) =>
-    step.recommended && skipped.has(step.key) && step.status !== "done" ? { ...step, status: "skipped" } : step);
+    (step.key === "sso" || step.key === "roles") && skipped.has(step.key) && step.status === "open" ? { ...step, status: "skipped" } : step);
 }
 
 export type SetupSummary = { done: number; total: number; requiredOpen: number };
 
 export function setupSummary(steps: SetupStep[]): SetupSummary {
-  return {
-    done: steps.filter((step) => step.status === "done").length,
-    total: steps.length,
-    requiredOpen: steps.filter((step) => !step.recommended && (step.status === "open" || step.status === "attention")).length,
-  };
+  const required = steps.filter(step => !step.recommended);
+  const done = required.filter(step => step.status === "done").length;
+  return { done, total: required.length, requiredOpen: required.length - done };
 }
 
-/** "Setup: 3 of 7 done" while a required step is open; null once only done, skipped or recommended ones remain. */
+/** The rail tracks the essentials for the first chat. */
 export function setupProgressText(summary: SetupSummary | null): string | null {
   if (!summary || summary.requiredOpen === 0) return null;
   return `Setup: ${summary.done} of ${summary.total} done`;
@@ -107,7 +105,15 @@ export function writeSkips(store: Store | null, userId: string | null | undefine
 /** A step's button target: the help file's link, with the Workspace and the way back to the guide. */
 export function stepHref(link: string, step: SetupStep, workspaceId: string | null): string {
   const url = new URL(step.target ? `/chat?area=admin&tab=${encodeURIComponent(step.target)}` : link, "https://placeholder.invalid");
-  if (step.scope === "workspace" && workspaceId) url.searchParams.set("workspace_id", workspaceId);
+  if (step.target === "chatDevice") {
+    url.searchParams.set("area", "chat");
+    url.searchParams.delete("tab");
+  }
+  if (step.target === "workspaceModels") {
+    url.searchParams.set("tab", "projects");
+    url.searchParams.set("section", "models");
+  }
+  if (workspaceId) url.searchParams.set("workspace_id", workspaceId);
   url.searchParams.set("from", "setup");
   return `${url.pathname}?${url.searchParams.toString()}`;
 }

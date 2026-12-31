@@ -14,7 +14,7 @@ from app.models import APIKey, Role, User, UserRole
 from app.services.api_key.service import _hash_api_key, generate_api_key_value
 from app.services.auth.tokens import create_access_token, hash_password
 from app.services.auth_rate_limit import clear_all_auth_rate_limits
-from app.web._helpers.admin_surface_gate import (
+from app.web.route_gates.admin_surface_gate import (
     ADMIN_ROLE_REQUIRED_DETAIL,
     api_admin_surface_gate,
     enforces_admin_itself,
@@ -23,7 +23,7 @@ from app.web._helpers.admin_surface_gate import (
     requires_global_admin,
     web_admin_surface_gate,
 )
-from app.web._helpers.route_principal import RoutePrincipal, depends_on, route_principal
+from app.web.route_gates.route_principal import RoutePrincipal, depends_on, route_principal
 
 pytestmark = pytest.mark.asyncio
 
@@ -146,3 +146,16 @@ def test_every_gated_route_carries_the_gate_of_its_own_principal():
         if principal not in gates or not depends_on(route, gates[principal]):
             unmatched.append((route.path, principal))
     assert unmatched == []
+
+
+@pytest.mark.parametrize("route,credential", [(API_ADMIN, _bearer), (PANEL, _cookie)])
+async def test_existing_session_loses_admin_access_on_role_change(client, db, route, credential):
+    admin = await _user(db, "admin")
+    headers = credential(admin)
+    initial = await _send(client, route, headers)
+    assert initial.status_code not in (401, 403, 404, 405)
+    assignment = (await db.execute(select(UserRole).where(UserRole.user_id == admin.id))).scalar_one()
+    viewer = (await db.execute(select(Role).where(Role.name == "viewer"))).scalar_one()
+    assignment.role_id = viewer.id
+    await db.commit()
+    assert _refused(await _send(client, route, headers))

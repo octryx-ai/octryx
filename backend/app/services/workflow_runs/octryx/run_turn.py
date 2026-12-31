@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
+from octryx_workflow import TurnHandle, TurnRefused
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session, WorkflowRun
+from ...devices.model_origin import PHASE, model_fields
 from ..graph import PhasedNode
 from ..records import main_session_id, record_event
 from ..states import STATUS_RUNNING
 from .continuation_marker import _device_target, _parse_time
-from .turn_settings import _with_run_settings
+from .model_provenance import is_chosen_model
+from .turn_settings import _with_run_settings, turn_phase_model
 
 REASON_SEAT_NEEDS_GOVERNED = "content_requires_governed"
 EVENT_PROFILE_GOVERNED = "runtime_profile_governed"
+# The reasons the run and Workspace access gates already use (``access.require_run``, ``project.access_decision``).
+REASON_RUN_READ_ONLY = "run_read_only"
+REASON_INACTIVE_IDENTITY = "inactive_identity"
 
 
 # Refusals of the seat that the governed profile does not have (defaults must let the work
@@ -74,13 +81,47 @@ async def _return_to_seat(db: AsyncSession, run: WorkflowRun, thread: Session, *
     return {**dict(_device_target(thread) or {})}
 
 
+async def _continuation_refusal(db: AsyncSession, run: WorkflowRun, thread: Session, node: PhasedNode,
+                                target: dict[str, Any]) -> str | None:
+    from sqlalchemy import select
+
+    from ....models import Project, User
+    from ....models.security.service_identity import ACCOUNT_TYPE_WEBHOOK_SERVICE
+    from ...devices.chat_turn import REASON_PROJECT_NOT_FOUND
+    from ..access import run_access
+
+    # A device may reconnect long after the action that originally admitted the run.
+    if not run.project_id or thread.project_id != run.project_id:
+        return REASON_PROJECT_NOT_FOUND
+    if not await db.scalar(select(Project.is_active).where(Project.id == run.project_id)):
+        return REASON_PROJECT_NOT_FOUND
+    owner = await db.get(User, thread.user_id)
+    if owner is None or not owner.is_active:
+        return REASON_INACTIVE_IDENTITY
+    access = await run_access(db, run, owner)
+    if access == "none":
+        return REASON_PROJECT_NOT_FOUND  # never reveals whether the Workspace exists
+    if owner.account_type == ACCOUNT_TYPE_WEBHOOK_SERVICE:
+        from ..alert_turn import REASON_ALERT_TURN_NOT_PERMITTED, may_run_alert_phase
+
+        permitted = access == "read" and await may_run_alert_phase(db, run, thread, owner, node, target)
+        return None if permitted else REASON_ALERT_TURN_NOT_PERMITTED
+    return None if access == "write" else REASON_RUN_READ_ONLY
+
+
+StartTurn = Callable[[dict[str, Any], str], Awaitable[TurnHandle | TurnRefused]]
+TurnResult = tuple[TurnHandle | TurnRefused, dict[str, Any]]
+
+
 async def start_run_turn(db: AsyncSession, run: WorkflowRun, node: PhasedNode, thread: Session,
-                         target: dict[str, Any], start: Any, *, suffix: str = "",
-                         model: str = "") -> tuple[Any, dict[str, Any]]:
-    from ...devices.chat_turn import DeviceTurnStarted
+                         target: dict[str, Any], start: StartTurn, *, suffix: str = "",
+                         model: str = "") -> TurnResult:
     from ..runtime_target.seat_required import pause_for_seat, seat_on_pool
     from .seat_fallback import fallback_state, reset_passed
 
+    refused = await _continuation_refusal(db, run, thread, node, target)
+    if refused is not None:
+        return TurnRefused(refused), target
     if seat_on_pool(target):
         return await pause_for_seat(db, run), target
     company_model = ""  # the same-class company model while the seat is at its limit: it wins over every other
@@ -88,7 +129,7 @@ async def start_run_turn(db: AsyncSession, run: WorkflowRun, node: PhasedNode, t
     async def settings(target: dict[str, Any]) -> dict[str, Any]:
         target = await _with_run_settings(db, run, node, target, thread.user_id)
         chosen = company_model if target.get("profile") == "governed" and company_model else model
-        return {**target, "model": chosen} if chosen else target
+        return {**target, **model_fields(chosen, origin=PHASE)} if chosen else target
 
     if target.get("profile") == "governed" and fallback_state(run) is not None and reset_passed(run):
         # On the company models only because the seat was at its limit, and that limit has reset.
@@ -111,24 +152,26 @@ async def start_run_turn(db: AsyncSession, run: WorkflowRun, node: PhasedNode, t
             return await _pause_without_same_class(db, run, node, target, settings), target
         company_model = chosen_model
 
-    async def start_with_model_fallback(target: dict[str, Any], suffix: str) -> tuple[Any, dict[str, Any]]:
+    async def start_with_model_check(target: dict[str, Any], suffix: str) -> TurnResult:
         started = await start(target, suffix)
-        if not isinstance(started, DeviceTurnStarted) and started.reason == "device_model_not_allowed" \
+        if not isinstance(started, TurnHandle) and started.reason == "device_model_not_allowed" \
                 and target.get("model"):
-            # The Workspace does not admit the chosen run model for this profile: the device's default instead.
             record_event(db, run, "run_turn_model_refused", node_id=node.id,
                          detail={"model": target["model"], "profile": target.get("profile")})
+            if turn_phase_model(run, node) or is_chosen_model(run, target["model"], target):
+                return started, target  # somebody chose it: the caller's refusal flow, never another model
+            # Nobody's choice (a class default, the governed or the pool's default): the device's default instead.
             target = {**target, "model": ""}
             started = await start(target, f"{suffix}:d")
         return started, target
 
-    started, target = await start_with_model_fallback(await settings(target), suffix)
-    if not isinstance(started, DeviceTurnStarted) and started.reason in SEAT_FALLBACK_REASONS \
+    started, target = await start_with_model_check(await settings(target), suffix)
+    if not isinstance(started, TurnHandle) and started.reason in SEAT_FALLBACK_REASONS \
             and target.get("profile") == "seat":
         # The seat may not take it (sensitive content or the Workspace's seat decision); governed may (device_policy).
         # The run keeps going on the same device and folder with the governed profile instead of stopping silently.
         target = await _switch_to_governed(db, run, thread, node_id=node.id, reason=started.reason)
-        started, target = await start_with_model_fallback(await settings(target), f"{suffix}:g")
+        started, target = await start_with_model_check(await settings(target), f"{suffix}:g")
     return started, target
 
 
@@ -159,8 +202,7 @@ async def _same_class_company_model(db: AsyncSession, run: WorkflowRun, node: Ph
 
 
 async def _pause_without_same_class(db: AsyncSession, run: WorkflowRun, node: PhasedNode, target: dict[str, Any],
-                                    settings: Any) -> Any:
-    from ...devices.chat_turn import DeviceTurnRefusal
+                                    settings: Any) -> TurnRefused:
     from ..limits import pause_run
     from ..states import PAUSE_RUNTIME_FAILED
     from .seat_fallback import REASON_NO_SAME_CLASS, fallback_state, model_class
@@ -178,7 +220,7 @@ async def _pause_without_same_class(db: AsyncSession, run: WorkflowRun, node: Ph
                         f"{model_class(seat_model)}-class company model, or abort the run."),
             "resume": {"kind": "restart", "node_id": run.current_node_id},
         })
-    return DeviceTurnRefusal(state="denied", reason=REASON_NO_SAME_CLASS, status=409)
+    return TurnRefused(REASON_NO_SAME_CLASS)
 
 
 REASON_SEAT_LIMIT = "seat_usage_limit"

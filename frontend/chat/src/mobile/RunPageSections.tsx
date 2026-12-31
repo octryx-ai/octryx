@@ -1,20 +1,18 @@
 // Sections of the phone's run page: state and facts, Parallel work, steps, tasks and the links to chat and Work item.
 import { StatusLabel } from "../layout/StatusLabel";
-import { runPlaceText } from "../chat/workflowRun/runBarModel";
-import { taskProgress, taskState } from "../chat/workflowRun/taskListModel";
-import { workItemRows, workSummary } from "../chat/workflowRun/teamworkModel";
-import { runGateText, runPositionText, runStopText, runUsageText } from "../chat/workflowRun/workflowRunModel";
-import { runStatusLabel, pauseTitle } from "../chat/workflowRun/workflowRunStatus";
+import { runPlaceText, taskProgress, taskState } from "../chat/workflowRun/api";
+import { workItemRows, workSummary } from "../features/workflowRun/teamworkModel";
+import { runGateText, runPositionText, runStopText, runUsageText } from "../features/workflowRun/workflowRunModel";
+import { runStatusLabel, pauseTitle } from "../features/workflowRun/workflowRunStatus";
 import { Icon } from "./icons";
 import { readResponsible, responsibleText } from "./mobileTasksModel";
 import { shortTime } from "./mobileUsageModel";
 import { runTimeline, runTone, stepKindLabel } from "./mobileRuns";
 import { runLineText, workflowRunLine } from "./engineSeatModel";
 import type { RunPayload } from "./useRunPage";
-import type { RunLinks } from "./RunPage";
+import type { RunLinks } from "./runLinks";
 
 export function RunSummary({ run, finished }: { run: RunPayload; finished: boolean }) {
-  const responsible = readResponsible(run.responsible);
   const line = workflowRunLine(run as { engine?: unknown; route?: unknown });
   return (
     <section className="m-panel m-run-summary" aria-label="State">
@@ -34,21 +32,30 @@ export function RunSummary({ run, finished }: { run: RunPayload; finished: boole
       )}
       {runStopText(run) && <p className="m-muted">{runStopText(run)}</p>}
       {run.last_error && <p className="m-error">{run.last_error}</p>}
+    </section>
+  );
+}
+
+/** Apart from the state, so an open decision stands between them, in the first screen. */
+export function RunFacts({ run }: { run: RunPayload }) {
+  const responsible = readResponsible(run.responsible);
+  const facts = [
+    ["Checks", runGateText(run)],
+    ["Branch", run.branch ?? ""],
+    ["Runs", runPlaceText(run.runtime_target)],
+    ["Responsible", responsible ? responsibleText(responsible) : ""],
+    ["Usage", runUsageText(run.model_usage)],
+  ].filter(([, value]) => value);
+  if (!facts.length) return null;
+  return (
+    <section className="m-panel" aria-label="Details">
       <dl className="m-facts">
-        {[
-          ["Checks", runGateText(run)],
-          ["Branch", run.branch ?? ""],
-          ["Runs", runPlaceText(run.runtime_target)],
-          ["Responsible", responsible ? responsibleText(responsible) : ""],
-          ["Usage", runUsageText(run.model_usage)],
-        ]
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );

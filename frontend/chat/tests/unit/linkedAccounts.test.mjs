@@ -9,7 +9,7 @@ import {
   platformRows,
   readLinkedAccounts,
   verificationBadge,
-} from "../../src/chat/profile/linkedAccountsModel.ts";
+} from "../../src/features/profile/linkedAccountsModel.ts";
 import { readPersonalTab } from "../../src/chat/devices/personalSettingsTab.ts";
 
 const ANSWER = {

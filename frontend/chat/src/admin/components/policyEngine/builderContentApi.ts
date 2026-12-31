@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { POLICY_ENGINE_PATH } from "./policyEngineApi";
 
 // The preview text is synthetic and never stored, logged or audited by the server.

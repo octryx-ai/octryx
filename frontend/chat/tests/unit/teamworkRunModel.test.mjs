@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { workItemRows, workPlanned, workSummary } from "../../src/chat/workflowRun/teamworkModel.ts";
+import { workItemRows, workPlanned, workSummary } from "../../src/features/workflowRun/teamworkModel.ts";
 
 const WORK = {
   node_id: "build", plan_version: 2, executor: "device", route: null,

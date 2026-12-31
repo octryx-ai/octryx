@@ -8,19 +8,20 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import core as db_core
 from ....models import TurnTrace, UsageEvent
 from ....time_utils import utc_now
-from ...agent_gateway.contract import TOOL_CALL_SOURCE_GATEWAY
-from ...observability.run_capture import capture_mode, gateway_capture
-from ...observability.run_summary import gateway_run_summary, summary_row
+from ...gateway_contract.agent import TOOL_CALL_SOURCE_GATEWAY
+from ...gateway_contract.alias_entry import AliasEntry
 from ...redaction_policy import redact_secret_text
-from ..litellm.alias_catalog import AliasEntry
+from ...run_records.capture import capture_mode, gateway_capture
+from ...run_records.summary import gateway_run_summary, summary_row
 from .admission import INBOUND_DISPATCH_OWNER
 from .anthropic_stream import Observation
-from .transcript_cost import UsageCost, usage_cost
+from .transcript_cost import UsageCost, unanswered_cost, usage_cost
 from .transcript_messages import MAX_ASSISTANT_CHARS, delta_summary, link_answer_trace, record_turn_messages
 from .transcript_tools import upsert_gateway_tool_calls
 from .turn_delta import TurnDelta, newest_turn
@@ -41,6 +42,7 @@ class GatewayCallRecord:
     evidence: Mapping[str, Any]
     client_context: Mapping[str, str] = field(default_factory=dict)
     refused_reason: str = ""
+    attempt_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
 
 async def _record_messages(
@@ -55,7 +57,7 @@ async def _record_messages(
 def _usage_event(record: GatewayCallRecord, cost: UsageCost) -> UsageEvent:
     usage = record.observation.usage
     return UsageEvent(
-        id=str(uuid.uuid4()),
+        id=record.attempt_id,
         session_id=record.session_id,
         user_id=record.user_id,
         provider=record.provider_name[:100],
@@ -91,6 +93,7 @@ def _usage_json(record: GatewayCallRecord, cost: UsageCost) -> dict[str, Any]:
         "stop_reason": observation.stop_reason,
         "stream_completed": observation.stream_completed,
         "duration_ms": record.duration_ms,
+        "model_attempt_id": record.attempt_id,
         "model_match": observation.model_match,
         "upstream_error_type": observation.upstream_error_type,
         "refused_reason": record.refused_reason,
@@ -100,8 +103,10 @@ def _usage_json(record: GatewayCallRecord, cost: UsageCost) -> dict[str, Any]:
 
 async def _write(db: AsyncSession, record: GatewayCallRecord) -> None:
     observation = record.observation
-    cost = usage_cost(record.entry, observation.usage)
+    unanswered = bool(record.refused_reason) and not observation.usage
+    cost = unanswered_cost(record.entry) if unanswered else usage_cost(record.entry, observation.usage)
     db.add(_usage_event(record, cost))
+    await db.flush()
     delta = newest_turn(record.body.get("messages"))
     raw_output = _raw_output(observation)
     usage_json = _usage_json(record, cost)
@@ -131,8 +136,14 @@ async def _write(db: AsyncSession, record: GatewayCallRecord) -> None:
 async def record_gateway_call(record: GatewayCallRecord) -> bool:
     try:
         async with db_core.async_session_factory() as db:
-            await _write(db, record)
-            await db.commit()
+            try:
+                await _write(db, record)
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+                existing = await db.get(UsageEvent, record.attempt_id)
+                if existing is None or existing.session_id != record.session_id or existing.user_id != record.user_id:
+                    raise
         return True
     except Exception as exc:  # noqa: BLE001 - recording must not break the relayed response
         logger.error("Model gateway call record failed (error_class=%s)", type(exc).__name__)

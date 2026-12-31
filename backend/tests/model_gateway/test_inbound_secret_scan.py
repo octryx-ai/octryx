@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.model_gateway.inbound.secret_scan import secret_kinds
+from app.services.secret_scan import secret_kinds
 
 # Built from parts so this file is not itself a scanner hit.
 _AWS_ID = "AKIA" + "IOSFODNN7EXAMPLE"

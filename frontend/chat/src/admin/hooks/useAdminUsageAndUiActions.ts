@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 
 type ReadJsonFn = <T>(input: RequestInfo, init?: RequestInit) => Promise<T>;
 
@@ -23,37 +23,39 @@ type AdminTtsConfig = {
   }[];
 };
 
-type UseAdminUsageAndUiActionsArgs = {
+type BrandingActionArgs = {
   readJson: ReadJsonFn;
-  loadTab: (tab: AdminTab) => Promise<void>;
   brandingConfig: AdminBrandingConfig | null;
   setBrandingFormLoading: (value: boolean) => void;
   setBrandingFormError: (value: string | null) => void;
   setBrandingFormSaved: (value: boolean) => void;
   setBrandingConfig: Dispatch<SetStateAction<AdminBrandingConfig | null>>;
+};
+
+type TtsToggleArgs = {
+  readJson: ReadJsonFn;
+  loadTab: (tab: AdminTab) => Promise<void>;
   ttsConfig: AdminTtsConfig | null;
   setTtsConfig: Dispatch<SetStateAction<AdminTtsConfig | null>>;
+  setTtsFormError: (value: string | null) => void;
+};
+
+type TtsSecretsArgs = {
+  readJson: ReadJsonFn;
   setTtsFormError: (value: string | null) => void;
   setTtsFormLoading: (value: boolean) => void;
   setTtsFormSaved: (value: boolean) => void;
   ttsSecrets: Record<string, string>;
 };
 
-export function useAdminUsageAndUiActions({
+function brandingActions({
   readJson,
-  loadTab,
   brandingConfig,
   setBrandingFormLoading,
   setBrandingFormError,
   setBrandingFormSaved,
   setBrandingConfig,
-  ttsConfig,
-  setTtsConfig,
-  setTtsFormError,
-  setTtsFormLoading,
-  setTtsFormSaved,
-  ttsSecrets,
-}: UseAdminUsageAndUiActionsArgs) {
+}: BrandingActionArgs) {
   const handleSaveBranding = async () => {
     if (!brandingConfig) {
       return;
@@ -62,14 +64,13 @@ export function useAdminUsageAndUiActions({
     setBrandingFormError(null);
     setBrandingFormSaved(false);
     try {
-      const saved = await readJson<{
-        app_name: string;
-        logo_url: string;
-        logo_svg: string;
-      }>("/admin/chat/api/panel/branding", {
-        method: "PUT",
-        body: JSON.stringify(brandingConfig),
-      });
+      const saved = await readJson<AdminBrandingConfig>(
+        "/admin/chat/api/panel/branding",
+        {
+          method: "PUT",
+          body: JSON.stringify(brandingConfig),
+        },
+      );
       setBrandingConfig(saved);
       setBrandingFormSaved(true);
     } catch (error) {
@@ -81,6 +82,16 @@ export function useAdminUsageAndUiActions({
     }
   };
 
+  return { handleSaveBranding };
+}
+
+function ttsToggleActions({
+  readJson,
+  loadTab,
+  ttsConfig,
+  setTtsConfig,
+  setTtsFormError,
+}: TtsToggleArgs) {
   const handleToggleTtsGlobal = async () => {
     if (!ttsConfig) {
       return;
@@ -95,12 +106,7 @@ export function useAdminUsageAndUiActions({
         }),
       });
       setTtsConfig((prev) =>
-        prev
-          ? {
-              ...prev,
-              enabled: !prev.enabled,
-            }
-          : prev,
+        prev ? { ...prev, enabled: !prev.enabled } : prev,
       );
     } catch (error) {
       setTtsFormError(error instanceof Error ? error.message : "Failed");
@@ -109,12 +115,7 @@ export function useAdminUsageAndUiActions({
 
   const handleToggleTtsProvider = async (
     providerId: string,
-    provider:
-      | {
-          enabled: boolean;
-          priority: number;
-        }
-      | undefined,
+    provider: { enabled: boolean; priority: number } | undefined,
   ) => {
     if (!ttsConfig) {
       return;
@@ -135,6 +136,16 @@ export function useAdminUsageAndUiActions({
     }
   };
 
+  return { handleToggleTtsGlobal, handleToggleTtsProvider };
+}
+
+function ttsSecretActions({
+  readJson,
+  setTtsFormError,
+  setTtsFormLoading,
+  setTtsFormSaved,
+  ttsSecrets,
+}: TtsSecretsArgs) {
   const handleSaveTtsSecrets = async () => {
     setTtsFormLoading(true);
     setTtsFormError(null);
@@ -155,10 +166,15 @@ export function useAdminUsageAndUiActions({
     }
   };
 
+  return { handleSaveTtsSecrets };
+}
+
+export function useAdminUsageAndUiActions(
+  args: BrandingActionArgs & TtsToggleArgs & TtsSecretsArgs,
+) {
   return {
-    handleSaveBranding,
-    handleSaveTtsSecrets,
-    handleToggleTtsGlobal,
-    handleToggleTtsProvider,
+    ...brandingActions(args),
+    ...ttsToggleActions(args),
+    ...ttsSecretActions(args),
   };
 }

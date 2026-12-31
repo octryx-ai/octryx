@@ -7,25 +7,26 @@ import uuid
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
+from .work_persistence_compat import UNNAMED_PAGE_PROVIDER
 
 
 class WorkItemDocument(WorkspaceBound, Base):
     __workspace_owners__ = {"work_item_id": "work_items"}
     __tablename__ = "work_item_documents"
-    # The same page id on another connection or Confluence instance is another page.
+    # The same page id on another connection or provider instance is another page.
     __table_args__ = (UniqueConstraint("work_item_id", "provider", "connection_id", "instance_url", "page_id",
                                        name="uq_work_item_documents_page_ref"),)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     work_item_id = Column(String(36), ForeignKey("work_items.id", ondelete="CASCADE"), nullable=False, index=True)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=True, index=True)
-    provider = Column(String(40), nullable=False, default="confluence")
-    # The connection that served the page: the same space and id on another Confluence is another page.
+    provider = Column(String(40), nullable=False, default=UNNAMED_PAGE_PROVIDER)
+    # The connection that served the page: the same space and id on another instance is another page.
     connection_id = Column(String(64), nullable=True)
-    # The normalized, non-secret base URL of the Confluence the page lives on (tools/_confluence_instance).
+    # The normalized, non-secret base URL of the provider instance the page lives on.
     instance_url = Column(String(500), nullable=True)
     space_key = Column(String(120), nullable=False)
     page_id = Column(String(64), nullable=False)

@@ -6,11 +6,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from ..model_gateway.litellm.alias_catalog import (
-    ALIAS_DENIAL_CATALOG_MISSING,
-    GATEWAY_CAPABILITIES,
-    resolve_alias_admission,
-)
+from ..gateway_contract.alias_catalog import ALIAS_DENIAL_CATALOG_MISSING, resolve_alias_admission
+from ..gateway_contract.alias_entry import GATEWAY_CAPABILITIES
 from .digest import content_digest
 from .errors import MODEL_POLICY_ENTRIES_INVALID, RegistryRefusalError
 

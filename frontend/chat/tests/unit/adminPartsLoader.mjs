@@ -12,7 +12,7 @@ const ts = require("typescript");
 const windowStub = () => ({
   location: { origin: "http://localhost", search: "", href: "http://localhost/chat", assign: () => {} },
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, history: { state: null, replaceState: () => {} },
-  addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => {}, setTimeout, setInterval: () => 0, clearInterval: () => {},
+  addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => {}, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
   confirm: () => true,
 });
 

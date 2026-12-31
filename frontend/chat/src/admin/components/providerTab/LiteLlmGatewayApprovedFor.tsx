@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import {
   readContentCategories,
   toggleCategory,
@@ -25,15 +25,7 @@ function loadCategories(): Promise<ContentCategory[]> {
   return categoriesRequest;
 }
 
-export function LiteLlmGatewayApprovedFor({
-  selected,
-  disabled,
-  onChange,
-}: {
-  selected: string[];
-  disabled: boolean;
-  onChange: (next: string[]) => void;
-}) {
+function useContentCategories() {
   const [categories, setCategories] = useState<ContentCategory[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -51,6 +43,19 @@ export function LiteLlmGatewayApprovedFor({
     };
   }, []);
 
+  return { categories, failed };
+}
+
+export function LiteLlmGatewayApprovedFor({
+  selected,
+  disabled,
+  onChange,
+}: {
+  selected: string[];
+  disabled: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  const { categories, failed } = useContentCategories();
   const known = categories ?? [];
   const options = [
     ...known,

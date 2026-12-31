@@ -1,4 +1,4 @@
-from app.tools.markup import extract_main_html_fragment, html_to_markdown
+from app.services.html_markdown import extract_main_html_fragment, html_to_markdown
 
 
 def test_extract_main_html_fragment_prefers_main_content_and_drops_chrome() -> None:

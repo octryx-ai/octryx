@@ -12,7 +12,7 @@ import TestRenderer from "react-test-renderer";
 
 import {
   ADMIN_AREA_CONFIGS, listAdminAreaTabRefs, resolveAdminAreaForTab, resolveAdminSidebarTab,
-} from "../../src/admin/config/adminPanelAreas.ts";
+} from "../../src/features/navigation/adminPanelAreas.ts";
 import * as model from "../../src/chat/knowledge/explore/exploreModel.ts";
 import * as presenter from "../../src/chat/knowledge/relationshipPresenter.ts";
 
@@ -128,7 +128,7 @@ function harness(href) {
     relationshipPresenter: presenter,
     adminNavigation: { useAdminNavigation: () => ({ openAdminTab: (tab) => opened.push(tab) }) },
     knowledgeNavigation: { keepWorkspaceInUrl: () => {} },
-    KnowledgeCitation: { KnowledgeCitation: () => null, readableCitation: (value) => value.replace(/\(rev \d+\)/g, "").trim() },
+    citationText: { readableCitation: (value) => value.replace(/\(rev \d+\)/g, "").trim() },
     AdminEntityGraphViews: { AdminEntityGraphViews: (props) => { graphProps.push(props); return createElement("div", { id: "graph" }); } },
     KnowledgeRelationshipsPanel: { KnowledgeRelationshipsPanel: (props) => { listProps.push(props); return createElement("div", { id: "list" }); } },
   }, win);

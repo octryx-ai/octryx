@@ -29,8 +29,8 @@ function installWindow(href) {
   return win;
 }
 
-const { useActiveWorkspace } = await import("../../src/chat/useActiveWorkspace.ts");
-const { setActiveWorkspaceUser, hrefWithWorkspace } = await import("../../src/chat/activeWorkspace.ts");
+const { useActiveWorkspace } = await import("../../src/features/workspace/useActiveWorkspace.ts");
+const { setActiveWorkspaceUser, hrefWithWorkspace } = await import("../../src/features/workspace/activeWorkspace.ts");
 const { saveSignInRestriction } = await import("../../src/admin/components/usersTab/signInRestriction.ts");
 const PROJECTS = [{ id: "workspace-a" }, { id: "workspace-b" }];
 
@@ -108,7 +108,7 @@ test("a failed SSO save response never claims that nothing changed (J-A-002)", a
   assert.deepEqual(JSON.parse(body), { auth_oidc_only: false }, "only the sign-in key is written");
 });
 
-const { useChatWorkspaceSync } = await import("../../src/chat/useActiveWorkspace.ts");
+const { useChatWorkspaceSync } = await import("../../src/features/workspace/useActiveWorkspace.ts");
 
 function mountChatSync(initialProject, hasSession = false, allowGlobal = true, projects = PROJECTS) {
   let setProject;
@@ -166,7 +166,7 @@ test("after an unknown save outcome the page does not claim the effective settin
 
 test("explicit Global survives new-chat bootstrap for an authorized admin (J-A-004)", async () => {
   installWindow("http://localhost:8090/chat");
-  const { storeWorkspacePreference } = await import("../../src/chat/activeWorkspace.ts");
+  const { storeWorkspacePreference } = await import("../../src/features/workspace/activeWorkspace.ts");
   storeWorkspacePreference("");
   const chat = mountChatSync("workspace-a");
   assert.equal(chat.selected, "", "bootstrap must not reopen the former workspace");
@@ -175,7 +175,7 @@ test("explicit Global survives new-chat bootstrap for an authorized admin (J-A-0
 
 test("stored Global cannot override a member's required workspace", async () => {
   installWindow("http://localhost:8090/chat");
-  const { storeWorkspacePreference } = await import("../../src/chat/activeWorkspace.ts");
+  const { storeWorkspacePreference } = await import("../../src/features/workspace/activeWorkspace.ts");
   storeWorkspacePreference("");
   const chat = mountChatSync("workspace-a", false, false);
   assert.equal(chat.selected, "workspace-a");
@@ -184,7 +184,7 @@ test("stored Global cannot override a member's required workspace", async () => 
 
 test("stored Global never changes an existing session scope", async () => {
   installWindow("http://localhost:8090/chat");
-  const { storeWorkspacePreference } = await import("../../src/chat/activeWorkspace.ts");
+  const { storeWorkspacePreference } = await import("../../src/features/workspace/activeWorkspace.ts");
   storeWorkspacePreference("");
   const chat = mountChatSync("workspace-b", true);
   assert.equal(chat.selected, "workspace-b");
@@ -217,7 +217,7 @@ test("an address or stored choice naming an archived Workspace is replaced by th
   assert.equal(mount(null, ACTIVE_ONLY).id, "acme-orders");
   chat.unmount();
 
-  const { storeWorkspacePreference } = await import("../../src/chat/activeWorkspace.ts");
+  const { storeWorkspacePreference } = await import("../../src/features/workspace/activeWorkspace.ts");
   const stored = installWindow("http://localhost:8090/chat?area=work");
   storeWorkspacePreference("archived");
   const again = mountChatSync("archived", true, true, ACTIVE_ONLY);

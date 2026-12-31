@@ -1,9 +1,9 @@
 import type { StatusTone } from "../../layout/StatusLabel";
 import { workStateKey, workStateLabel } from "./workBoardColumns";
 import type { WorkItem } from "./workItemTypes";
-import type { WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
+import type { WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
 
-// Never the source's raw status: a localized Jira instance uses its own word for it.
+// Never the source's raw status: a localized source instance uses its own word for it.
 
 const TONES: Record<string, StatusTone> = {
   blocked: "problem",

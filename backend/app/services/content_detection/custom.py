@@ -7,7 +7,7 @@ from typing import Any
 
 import re2
 
-from ..knowledge.structured.profile_patterns import to_re2
+from ..safe_patterns import to_re2
 from .builtin import _matches
 from .custom_definitions import CHECK_MOD10, CHECK_MOD97, CONTEXT_WINDOW, CustomDetectorDefinition
 from .findings import Finding

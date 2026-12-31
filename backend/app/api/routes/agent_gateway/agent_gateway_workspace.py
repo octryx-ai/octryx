@@ -5,11 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
 from ....db import get_db
-from ....services.agent_gateway.contract import STATE_DENIED, STATE_NEEDS_CONFIGURATION
 from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity
-from ....services.agent_gateway.sessions import find_gateway_session
-from ....services.workflow_runs.records import active_run_for_session
+from ....services.gateway_actions.sessions import find_gateway_session
+from ....services.gateway_contract.agent import STATE_DENIED, STATE_NEEDS_CONFIGURATION
 from ....services.workflow_runs.workspace.branch_bundle import branch_bundle
 from ....services.workflow_runs.workspace.gateway import REASON_NO_RUN, report_preparation
 from ._agent_gateway_http import _bounded_json, _from_refusal, _refusal

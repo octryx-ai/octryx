@@ -83,7 +83,7 @@ test("data classification card: the level choice, its effects, both seat switche
       can_edit: true, instance_default: { classification: "open", state: "configured" },
     } };
   });
-  const view = await mount("admin/components/dataClassification/WorkspaceDataClassificationCard.tsx",
+  const view = await mount("features/dataClassification/WorkspaceDataClassificationCard.tsx",
     "WorkspaceDataClassificationCard", { projectId: "ws-1", onOpenPolicy: noop, onOpenMatrix: noop }, { globals: { fetch: srv.fetch } });
   await tick();
   assert.equal(byId(view.root, "classification-card").length, 1);
@@ -114,7 +114,17 @@ test("workflows list: toolbar, filters, rows and the designer start page", async
   await act(async () => button("Filters").props.onClick());
   assert.match(text(view.root), /Bug fix/);
   assert.match(text(view.root), /Intake/);
-  assert.equal(digest(view), "e69536942e5da228e32cc440674f66912a268b107c76a89bd4b29c7ffb65dffb");
+  assert.deepEqual(view.root.findAllByType("th").map(text), ["Workflow", "Status", "On", "Last changed", "By", "Runs (14 d)"]);
+  const cells = (key) => byId(view.root, `workflow-row-${key}`)[0].findAllByType("td").map((cell) => [cell.props["data-l"], text(cell)]);
+  assert.deepEqual(cells("bugfix"), [["Workflow", "Bug fixbugfix"], ["Status", "Published v2"], ["On", "On"],
+    ["Last changed", "—"], ["By", "—"], ["Runs (14 d)", "3"]]);
+  assert.deepEqual(cells("intake")[1], ["Status", "Draft"]);
+  assert.deepEqual(view.root.findAllByType("option").map(text), ["Any class", "Read-only", "Change", "Deliver",
+    "Global + Workspaces", "Global only", "Workspaces only"]);
+  assert.deepEqual(view.root.findAll((node) => node.type === "button" && node.props.role === "tab").map(text),
+    ["All workflows", "Check results", "All2", "On2", "Off0", "Drafts1"]);
+  assert.ok(button("Hide filters").props["aria-expanded"]);
+  assert.equal(view.root.findAll((node) => /^h[1-6]$/.test(node.type)).length, 0, "the page header holds the only heading");
 
   const designer = await mount("admin/components/agentsWorkflows/workflows/WorkflowsPage.tsx", "WorkflowsPage", { view: "designer", readJson });
   assert.equal(byId(designer.root, "designer").length, 1);

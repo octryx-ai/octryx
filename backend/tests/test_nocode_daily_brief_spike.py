@@ -155,7 +155,7 @@ def test_only_a_flow_of_platform_steps_starts_without_a_runtime():
 
 
 def test_the_compose_call_is_a_registered_admitted_dispatch_owner():
-    from app.services.model_gateway.dispatch_owners import dispatch_owner
+    from app.services.model_dispatch.owners import dispatch_owner
 
     owner = dispatch_owner("workflow_run_compose")
     assert (owner.mode, owner.module) == ("admitted", "app/services/workflow_runs/sources/compose.py")
@@ -206,7 +206,7 @@ def test_compose_input_drops_raw_records_first_then_whole_items_and_says_how_muc
 async def test_a_brief_the_content_handling_refuses_says_so_instead_of_no_model(db, tickets, gateway_model,  # noqa: F811
                                                                                  monkeypatch):
     import app.agent.providers as providers
-    from app.services.content_security.refusal import ContentPolicyRefusedError
+    from app.services.content_contract.refusal import ContentPolicyRefusedError
 
     calls = []
 
@@ -229,11 +229,11 @@ async def test_a_model_not_cleared_for_the_workspaces_data_is_named_with_where_t
     from types import SimpleNamespace
 
     from app.models import Project
-    from app.services.model_gateway import dispatch_admission
-    from app.services.model_gateway.litellm.policy import (
+    from app.services.model_access.policy import (
         POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED,
         ModelAliasAccessDecision,
     )
+    from app.services.model_gateway import dispatch_admission
     from app.services.workflow_runs.records import new_chat_session, start_run
 
     async def not_cleared(_db, *, project_ids, owner, authorized_project_ids=None):

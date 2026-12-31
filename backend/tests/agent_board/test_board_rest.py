@@ -9,8 +9,8 @@ from sqlalchemy import select
 
 from app.models import AgentBoardMessage, AgentPresence, AuditLog
 from app.services.agent_board import messages as messages_module
+from app.services.agent_board.tool_handlers import board_tool_handlers
 from app.services.agent_gateway.presence import session_key_hash
-from app.services.mcp_agent_board_tools import board_tool_handlers
 from tests.agent_board.board_rest_support import _decide, _get, _post, team  # noqa: F401
 from tests.agent_board.support import agent, scope_for, seed_item
 from tests.agent_board.work_item_claims_support import _claim

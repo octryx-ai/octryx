@@ -6,25 +6,29 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.graph_ports import graph_ports
 from app.tools.context import ToolContext
 
-from ...services.workflow_runs.phase_workspace import code_index_repository_id
+from ...services.workflow_run_contracts.working_copy import code_index_repository_id
 from ._runtime_cli_helpers import _with_code_intelligence_provenance
 from ._runtime_code_graph_guidance import _with_graph_agent_guidance
 from ._runtime_code_service_resolvers import resolve_code_intelligence_service
-from ._runtime_cwd_resolution import _resolve_cwd
+from .cwd_resolution import resolve_cwd
 
 
 def _build_code_intelligence_scope(params: dict[str, Any], context: ToolContext) -> dict[str, Any]:
-    cwd = _resolve_cwd(
+    cwd = resolve_cwd(
         context.workspace_root,
         params.get("cwd"),
         context=context,
         allow_repo_fallback=True,
     )
+    repository_id = code_index_repository_id(params, context.project_config)
+    if repository_id and (not context.project_ids or not context.project_ids[0]):
+        raise HTTPException(status_code=403, detail="A project is required to read an indexed repository")
     return {
         "db": context.db,
-        "repository_id": code_index_repository_id(params, context.project_config),
+        "repository_id": repository_id,
         "cwd": cwd,
         "project_id": context.project_ids[0] if context.project_ids else None,
     }
@@ -208,6 +212,8 @@ async def _execute_code_graph_affected(params: dict[str, Any], context: ToolCont
             depth=_bounded_int(params, key="depth", default=2, maximum=6),
             max_nodes=_bounded_int(params, key="max_nodes", default=50, maximum=50),
         )
+        result = await graph_ports().enrich_impact(context.db, result, params, user_id=getattr(context, "user_id", None),
+                                     project_id=scope["project_id"], allowed_project_ids=context.project_ids)
     except HTTPException as exc:
         return {"error": exc.detail}
     except ValueError as exc:

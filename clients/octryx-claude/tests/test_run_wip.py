@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-from octryx_claude.run_wip import push_run_wip, restore_run_wip, wip_branch
+from functools import partial
+
+from octryx_claude import run_wip
+from octryx_claude.run_wip import restore_run_wip, wip_branch
 from tests.handoff_support import git, repos  # noqa: F401 - the shared temporary repositories
 
 from .gitrepo import requires_git
 
 RUN = "8f2d50c4-4546-4f19-9307-03f0d40c9158"
 pytestmark = requires_git
+push_run_wip = partial(run_wip.push_run_wip, permitted=lambda: True)
 
 
 def test_the_wip_is_pushed_as_fast_forwards_and_restored_on_another_clone(repos):  # noqa: F811

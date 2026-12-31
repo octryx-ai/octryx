@@ -1,7 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import "./mcpAllow.css";
 import { MCP_ALLOW_API, allowBody, allowErrorText, initialTools, readAllow } from "./mcpAllowContract";
 import type { ServerAllow } from "./mcpAllowContract";

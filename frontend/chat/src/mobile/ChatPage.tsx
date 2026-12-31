@@ -3,19 +3,16 @@
 // device jobs (every second while it runs): a phone's WebSocket does not survive the background.
 
 import { useEffect } from "react";
-import { jobState } from "../chat/devices/deviceJobsModel";
-import { turnBlocks, turnView } from "../chat/devices/deviceTurnView";
-import { stopJob } from "./mobileApi";
-import { MarkdownRenderer } from "../chat/MarkdownRenderer";
+import { jobState, turnBlocks, turnView } from "../chat/devices/api";
+import { MarkdownRenderer } from "../features/markdown/MarkdownRenderer";
+import { text, useLocale } from "../i18n/index";
 import { codeChanges, claudeArtifacts, macFiles, serverArtifacts } from "./mobileFilesArtifacts";
 import { compactions, contextUsage } from "./mobileUsageModel";
 import { routeSuggestion } from "./mobileTurnOptions";
 import { serverAnswerPending } from "./mobileDeviceChats";
 import { Artifacts } from "./Artifacts";
+import { ChatDock } from "./ChatDock";
 import { MacFiles } from "./MacFiles";
-import { ServerOptionsBar } from "./ServerOptionsBar";
-import { TurnOptionsBar } from "./TurnOptionsBar";
-import { Icon } from "./icons";
 import { WriteApprovalCard } from "./WriteApprovalCard";
 import { WritePlanApprovalCard } from "./WritePlanApprovalCard";
 import { WorkflowProposalCard } from "./WorkflowProposalCard";
@@ -24,6 +21,8 @@ import { ChatPageHeader } from "./ChatPageHeader";
 import { HandIntoPool } from "./HandIntoPool";
 import { JobApprovals } from "./JobApprovals";
 import { JobCodeChanges } from "./JobCodeChanges";
+import { jobStateText } from "./knownChatText";
+import { KnownText } from "./KnownText";
 import { useChatPageState } from "./useChatPageState";
 import { useChatPolling } from "./useChatPolling";
 import { chatPageSubmit } from "./chatPageSubmit";
@@ -32,6 +31,8 @@ type Props = {
   sessionId: string;
   title: string;
   projectId: string;
+  // The Workspace's name; left out when the phone does not know it.
+  workspace?: string;
   onBack: () => void;
   // A chat on the Server (no Mac): its model and thinking, answers polled from the messages.
   onServer?: boolean;
@@ -43,10 +44,11 @@ type Props = {
   onOpenRun?: (runId: string, title: string) => void;
 };
 type ChatPageState = ReturnType<typeof useChatPageState>;
-type Job = ChatPageState["jobs"][number];
+type TurnFacts = ReturnType<typeof chatTurnFacts>;
 
-function renderMessages(messages: ChatPageState["messages"]) {
-  return messages.map((message) =>
+function ChatMessages({ messages }: Pick<ChatPageState, "messages">) {
+  const locale = useLocale();
+  const rows = messages.map((message) =>
     message.role === "user" ? (
       <div key={message.id} className="m-user">
         {message.content}
@@ -61,11 +63,12 @@ function renderMessages(messages: ChatPageState["messages"]) {
           className="m-copy"
           onClick={() => copy(message.content)}
         >
-          Copy
+          {text(locale, "Copy", "Kopieren")}
         </button>
       </div>
     ),
   );
+  return <>{rows}</>;
 }
 
 function ChatCards({ page, sessionId, projectId, onOpenRun }: {
@@ -106,79 +109,6 @@ function ChatCards({ page, sessionId, projectId, onOpenRun }: {
   );
 }
 
-function ChatCompose({ page, job, live, onServer, submit }: Omit<Parameters<typeof ChatDock>[0], "projectId">) {
-  const { draft, setDraft, busy, refresh } = page;
-  return (
-    <footer className="m-compose">
-      <textarea
-        id="m-reply"
-        aria-label="Reply"
-        placeholder={
-          job || onServer ? "Reply…" : "This chat has no Mac job"
-        }
-        rows={1}
-        value={draft}
-        disabled={!job && !onServer}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      {live && job ? (
-        <button
-          type="button"
-          className="m-stop"
-          aria-label="Stop"
-          onClick={() => void stopJob(job.id).then(refresh)}
-        >
-          <i />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="m-send"
-          aria-label="Send"
-          disabled={!draft.trim() || busy || (!job && !onServer)}
-          onClick={() => void submit()}
-        >
-          <Icon name="send" size={20} />
-        </button>
-      )}
-    </footer>
-  );
-}
-
-function ChatDock({ page, job, live, onServer, projectId, submit }: {
-  page: ChatPageState;
-  job: Job | null;
-  live: boolean;
-  onServer: boolean;
-  projectId: string;
-  submit: () => Promise<void>;
-}) {
-  const { serverOptions, setServerOptions, turnOptions, setTurnOptions } = page;
-  return (
-    <div className="m-dock">
-      {onServer && (
-        <ServerOptionsBar
-          projectId={projectId}
-          options={serverOptions}
-          onChange={(patch) =>
-            setServerOptions((current) => ({ ...current, ...patch }))
-          }
-        />
-      )}
-      {job && !job.profile.startsWith("local:") && (
-        <TurnOptionsBar
-          options={turnOptions}
-          onChange={setTurnOptions}
-          projectId={projectId}
-          profile={job.profile === "seat" ? "seat" : "governed"}
-          deviceId={job.deviceId}
-        />
-      )}
-      <ChatCompose page={page} job={job} live={live} onServer={onServer} submit={submit} />
-    </div>
-  );
-}
-
 // What the page shows of the jobs and messages: the current job and its turn, code changes, files and pages.
 function chatTurnFacts(
   jobs: ChatPageState["jobs"],
@@ -215,24 +145,47 @@ function renderLiveTurn(view: NonNullable<ReturnType<typeof turnView>>) {
   );
 }
 
+/** Below the conversation: how the turn stands, what went wrong, and what it made. */
+function ChatOutcome({ facts, error, onServer, sessionId }: {
+  facts: TurnFacts;
+  error: string;
+  onServer: boolean;
+  sessionId: string;
+}) {
+  const locale = useLocale();
+  const { job, state, changes, claudePages, serverPages, files, waitingOnServer } = facts;
+  return (
+    <>
+      {job && state && (
+        <p className={`m-state m-state-${state.tone}`}>{jobStateText(locale, state.label, job)}</p>
+      )}
+      {error && (
+        <p className="m-error" role="alert">
+          <KnownText value={error} />
+        </p>
+      )}
+      {changes.length > 0 && <JobCodeChanges changes={changes} />}
+      <Artifacts claude={claudePages} server={serverPages} />
+      <MacFiles files={files} />
+      {waitingOnServer && (
+        <p className="m-state m-state-running">{text(locale, "Working on the Server…", "Arbeitet auf dem Server…")}</p>
+      )}
+      {onServer && !waitingOnServer && <HandIntoPool sessionId={sessionId} />}
+    </>
+  );
+}
+
 export function ChatPage({
-  sessionId,
-  title,
-  projectId,
-  onBack,
-  onServer = false,
-  localSessionId,
-  forkThreadId,
-  onOpenRun,
+  sessionId, title, projectId, workspace, onBack, onServer = false, localSessionId, forkThreadId, onOpenRun,
 }: Props) {
   const page = useChatPageState(sessionId, onServer);
-  const { messages, rawMessages, jobs, draft, setDraft, serverOptions, busy, setBusy, error, setError } = page;
-  const { bottom, turnOptions, refresh } = page;
+  const { messages, rawMessages, jobs, draft, serverOptions, error, setError } = page;
+  const { bottom, turnOptions, spendModelPick, refresh } = page;
 
-  const { job, changes, files, claudePages, serverPages, context, route, compacted, view, state, live, waitingOnServer } =
-    chatTurnFacts(jobs, rawMessages, messages, onServer);
+  const facts = chatTurnFacts(jobs, rawMessages, messages, onServer);
+  const { job, context, route, compacted, view, live, waitingOnServer } = facts;
 
-  useChatPolling(refresh, live, waitingOnServer, setError);
+  const loadError = useChatPolling(refresh, live, waitingOnServer);
 
   useEffect(() => {
     // A block body: newer browsers return a promise from scrollIntoView, and an effect may only return a cleanup.
@@ -240,36 +193,22 @@ export function ChatPage({
   }, [messages.length, view?.items.length, bottom]);
 
   const submit = chatPageSubmit({
-    draft, setDraft, job, onServer, busy, setBusy, setError, localSessionId, forkThreadId, refresh, sessionId,
-    projectId, serverOptions, turnOptions,
+    draft, job, onServer, setError, localSessionId, forkThreadId, refresh, sessionId,
+    projectId, serverOptions, turnOptions, onModelSent: spendModelPick,
   });
 
   const pending = job?.approvals.filter((approval) => approval.status === "pending") ?? [];
 
   return (
     <div className="m-screen">
-      <ChatPageHeader title={title} forkThreadId={forkThreadId} job={job} context={context} compacted={compacted}
-        route={route} messages={messages} onBack={onBack} />
+      <ChatPageHeader title={title} workspace={workspace} forkThreadId={forkThreadId} job={job} context={context}
+        compacted={compacted} route={route} messages={messages} onBack={onBack} />
       <main className="m-body m-chat">
-        {renderMessages(messages)}
+        <ChatMessages messages={messages} />
         {view && live && renderLiveTurn(view)}
         <ChatCards page={page} sessionId={sessionId} projectId={projectId} onOpenRun={onOpenRun} />
         {job && <JobApprovals job={job} pending={pending} refresh={refresh} />}
-        {state && (
-          <p className={`m-state m-state-${state.tone}`}>{state.label}</p>
-        )}
-        {error && (
-          <p className="m-error" role="alert">
-            {error}
-          </p>
-        )}
-        {changes.length > 0 && <JobCodeChanges changes={changes} />}
-        <Artifacts claude={claudePages} server={serverPages} />
-        <MacFiles files={files} />
-        {onServer && serverAnswerPending(messages) && (
-          <p className="m-state m-state-running">Working on the Server…</p>
-        )}
-        {onServer && !serverAnswerPending(messages) && <HandIntoPool sessionId={sessionId} />}
+        <ChatOutcome facts={facts} error={error || loadError}onServer={onServer} sessionId={sessionId} />
         <div ref={bottom} />
       </main>
       <ChatDock page={page} job={job} live={live} onServer={onServer} projectId={projectId} submit={submit} />

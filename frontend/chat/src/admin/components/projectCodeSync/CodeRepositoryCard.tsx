@@ -1,7 +1,7 @@
 import { Icon } from "@iconify/react";
-import { codeRepoBackendBadgeClass } from "../../utils/formatters";
+import { codeRepoBackendBadgeClass } from "../../../features/format/formatters";
 import type { AdminCodeRepository } from "../../types/projectQualityTypes.code";
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 import { CodeGraphHealth } from "./CodeGraphHealth";
 
 type CodeRepositoryCardProps = {

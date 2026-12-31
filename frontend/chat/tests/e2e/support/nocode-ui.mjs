@@ -25,6 +25,13 @@ export async function openFlows(page, workspaceId) {
   await expect(page.getByText("Loading the flows…")).toHaveCount(0);
 }
 
+export async function openSection(section) {
+  await expect(section).toBeVisible();
+  if (await section.getAttribute("open") === null) {
+    await section.locator(":scope > summary").click();
+  }
+}
+
 export const flowRow = (page, name) => page.getByTestId("work-flows-row").filter({ hasText: name });
 
 export async function addBlock(editor, title) {

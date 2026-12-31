@@ -8,7 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from octryx_review.mechanical import ChangeSource, mechanical_reason
+
 from ..workflow_runs import safe_git
+from ..workflow_runs.review.mechanical import GitChangeSource
 
 CAREFUL, SKIM, MECHANICAL = "careful", "skim", "mechanical"
 LOCKFILES = frozenset({"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "Cargo.lock",
@@ -57,6 +60,7 @@ async def classify(root: str, base: str, head: str, style: dict[str, Any]) -> li
     code, out, _err = await safe_git.git(root, *safe_git.DIFF, "--numstat", "-M", "-z", base, head)
     if code != 0:
         return []
+    source = GitChangeSource(root, base, head)
     found: list[FileTriage] = []
     records = out.split("\0")
     index = 0
@@ -72,15 +76,12 @@ async def classify(root: str, base: str, head: str, style: dict[str, Any]) -> li
             old, path = records[index], records[index + 1]
             index += 2
         lines = (int(added) if added.isdigit() else 0) + (int(removed) if removed.isdigit() else 0)
-        found.append(await _one(root, base, head, old, path, lines, style))
+        found.append(await _one(source, old, path, lines, style))
     return found
 
 
-async def _one(root: str, base: str, head: str, old: str, path: str, lines: int,
-               style: dict[str, Any]) -> FileTriage:
-    from ..workflow_runs.review.mechanical import mechanical_reason
-
-    reason = await mechanical_reason(root, base, path, old=old, head=head)
+async def _one(source: ChangeSource, old: str, path: str, lines: int, style: dict[str, Any]) -> FileTriage:
+    reason = await mechanical_reason(source, path, old=old)
     if reason:
         return FileTriage(path, MECHANICAL, reason, lines, old)
     reason = skim_reason(path, style)

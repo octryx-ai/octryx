@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exceptions.api import ValidationError
 from app.exceptions.base import NotFoundError
+from app.services.audit_trail.config_changes import record_admin_config_audit
 
 from ...models import BudgetPolicy
 from ...models.runtime.budget import ALL_RESET_PERIODS, RESET_PERIOD_DAILY
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 from .accounting import _to_decimal
 
 _SCOPE_KEYS = (

@@ -1,4 +1,5 @@
 // Engineering knowledge packs: the detail drawer of one pack (versions, sources, items, review).
+import { text as t, useLocale } from "../../i18n/index";
 import { statusBadge } from "./engineeringKnowledgeStatusBadge";
 import type { AdminKnowledgeTabProps } from "./knowledgeTypes";
 import type { EngineeringKnowledgePack } from "../types/engineeringKnowledgeTypes";
@@ -7,17 +8,18 @@ import { PackVersionCard } from "./EngineeringKnowledgePackVersionCard";
 // ─── Pack Detail Drawer ──────────────────────────────────────────────────────
 
 function PackDrawerHeader({ pack, onClose }: { pack: EngineeringKnowledgePack; onClose: () => void }) {
+  const locale = useLocale();
   return (
     <div className="user-edit-panel__header">
       <div>
-        <p className="user-edit-panel__header-label">Engineering Pack</p>
+        <p className="user-edit-panel__header-label">{t(locale, "Engineering Pack", "Wissenspaket")}</p>
         <h2 className="user-edit-panel__header-name">{pack.name}</h2>
       </div>
       <button
         type="button"
         className="user-edit-panel__close"
         onClick={onClose}
-        aria-label="Close"
+        aria-label={t(locale, "Close", "Schliessen")}
       >
         <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor">
           <path
@@ -35,6 +37,7 @@ function PackDrawerHeader({ pack, onClose }: { pack: EngineeringKnowledgePack; o
 
 // Stack, lifecycle and how many versions there are, one of them published or not.
 function PackMetaRow({ pack, versionCount }: { pack: EngineeringKnowledgePack; versionCount: number }) {
+  const locale = useLocale();
   return (
     <div className="user-edit-panel__section">
       <div
@@ -46,7 +49,7 @@ function PackMetaRow({ pack, versionCount }: { pack: EngineeringKnowledgePack; v
         }}
       >
         <span className="admin-panel__badge">{pack.stack_key}</span>
-        {statusBadge(pack.lifecycle_status)}
+        {statusBadge(pack.lifecycle_status, locale)}
         <span
           style={{
             fontSize: "var(--ds-text-xs)",
@@ -54,10 +57,10 @@ function PackMetaRow({ pack, versionCount }: { pack: EngineeringKnowledgePack; v
             marginLeft: "auto",
           }}
         >
-          {versionCount} version{versionCount !== 1 ? "s" : ""} ·{" "}
+          {versionCount}{t(locale, versionCount === 1 ? " version" : " versions", versionCount === 1 ? " Version" : " Versionen")} ·{" "}
           {pack.latest_published_version_id
-            ? "published"
-            : "no published version"}
+            ? t(locale, "published", "veröffentlicht")
+            : t(locale, "no published version", "keine veröffentlichte Version")}
         </span>
       </div>
     </div>
@@ -65,10 +68,11 @@ function PackMetaRow({ pack, versionCount }: { pack: EngineeringKnowledgePack; v
 }
 
 function PackToolchainProfiles({ profiles }: { profiles: string[] }) {
+  const locale = useLocale();
   return (
     <div className="user-edit-panel__section">
       <p className="user-edit-panel__section-label">
-        Toolchain Profiles
+        {t(locale, "Toolchain Profiles", "Toolchain-Profile")}
       </p>
       <div
         style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}
@@ -91,9 +95,10 @@ function PackVersionsSection({ pack, versions, ctx }: {
   versions: NonNullable<EngineeringKnowledgePack["versions"]>;
   ctx: AdminKnowledgeTabProps;
 }) {
+  const locale = useLocale();
   return (
     <div className="user-edit-panel__section">
-      <p className="user-edit-panel__section-label">Versions</p>
+      <p className="user-edit-panel__section-label">{t(locale, "Versions", "Versionen")}</p>
       <div
         style={{
           display: "flex",
@@ -118,6 +123,7 @@ export function PackDetailDrawer({
   onClose: () => void;
   ctx: AdminKnowledgeTabProps;
 }) {
+  const locale = useLocale();
   const versions = pack.versions ?? [];
 
   const toolchainProfiles = Object.keys(pack.toolchain_policy?.profiles ?? {});
@@ -152,7 +158,7 @@ export function PackDetailDrawer({
               className="admin-panel__action-btn"
               onClick={onClose}
             >
-              Close
+              {t(locale, "Close", "Schliessen")}
             </button>
           </div>
         </div>

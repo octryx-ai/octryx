@@ -75,82 +75,76 @@ export function OfficeContentPanel({
   error: string;
 }) {
   if (error) {
-    return (
-      <div className="artifact-preview__empty">
-        <div className="artifact-preview__empty-title">
-          Office inspect failed
-        </div>
-        <div className="artifact-preview__empty-copy">{error}</div>
-      </div>
-    );
+    return officeMessage("Office inspect failed", error);
   }
   if (!payload) {
-    return (
-      <div className="artifact-preview__empty">
-        <div className="artifact-preview__empty-title">
-          Loading office details
-        </div>
-        <div className="artifact-preview__empty-copy">
-          Fetching the selected view…
-        </div>
-      </div>
-    );
+    return officeMessage("Loading office details", "Fetching the selected view…");
   }
-
-  if (mode === "stats") {
-    if (payload.file_type === "xlsx") {
-      return (
-        <SpreadsheetStatsPanel
-          content={(payload.content ?? {}) as Record<string, unknown>}
-        />
-      );
-    }
-    if (payload.file_type === "pptx") {
-      return (
-        <PresentationStatsPanel
-          content={(payload.content ?? {}) as Record<string, unknown>}
-        />
-      );
-    }
-    return documentStatsPanel(payload);
+  switch (mode) {
+    case "stats":
+      return officeStatsPanel(payload);
+    case "text":
+      return officeTextPanel(payload);
+    case "outline":
+      return officeOutlinePanel(payload);
+    case "annotated":
+      return officeAnnotatedPanel(payload);
+    case "forms":
+      return documentFormsPanel(payload);
+    default:
+      return documentIssuesPanel(payload);
   }
+}
 
-  if (mode === "text") {
-    const content = payload.content ?? {};
-    if (payload.file_type === "xlsx" && Array.isArray(content.sheets)) {
-      return <SpreadsheetTextPanel content={content} payload={payload} />;
-    }
-    if (payload.file_type === "pptx" && Array.isArray(content.slides)) {
-      return <PresentationTextPanel content={content} />;
-    }
-    return documentTextPanel(payload);
+function officeMessage(title: string, copy: string) {
+  return (
+    <div className="artifact-preview__empty">
+      <div className="artifact-preview__empty-title">{title}</div>
+      <div className="artifact-preview__empty-copy">{copy}</div>
+    </div>
+  );
+}
+
+function officeStatsPanel(payload: OfficeInspectPayload) {
+  const content = (payload.content ?? {}) as Record<string, unknown>;
+  if (payload.file_type === "xlsx") {
+    return <SpreadsheetStatsPanel content={content} />;
   }
-
-  if (mode === "outline") {
-    const content = payload.content ?? {};
-    if (payload.file_type === "xlsx" && Array.isArray(content.sheets)) {
-      return <SpreadsheetOutlinePanel content={content} />;
-    }
-    if (payload.file_type === "pptx" && Array.isArray(content.slides)) {
-      return <PresentationOutlinePanel content={content} payload={payload} />;
-    }
-    return documentOutlinePanel(payload);
+  if (payload.file_type === "pptx") {
+    return <PresentationStatsPanel content={content} />;
   }
+  return documentStatsPanel(payload);
+}
 
-  if (mode === "annotated") {
-    const content = payload.content ?? {};
-    if (payload.file_type === "xlsx") {
-      return <SpreadsheetAnnotatedPanel content={content} />;
-    }
-    if (payload.file_type === "pptx") {
-      return <PresentationAnnotatedPanel content={content} />;
-    }
-    return documentAnnotatedPanel(payload);
+function officeTextPanel(payload: OfficeInspectPayload) {
+  const content = payload.content ?? {};
+  if (payload.file_type === "xlsx" && Array.isArray(content.sheets)) {
+    return <SpreadsheetTextPanel content={content} payload={payload} />;
   }
-
-  if (mode === "forms") {
-    return documentFormsPanel(payload);
+  if (payload.file_type === "pptx" && Array.isArray(content.slides)) {
+    return <PresentationTextPanel content={content} />;
   }
+  return documentTextPanel(payload);
+}
 
-  return documentIssuesPanel(payload);
+function officeOutlinePanel(payload: OfficeInspectPayload) {
+  const content = payload.content ?? {};
+  if (payload.file_type === "xlsx" && Array.isArray(content.sheets)) {
+    return <SpreadsheetOutlinePanel content={content} />;
+  }
+  if (payload.file_type === "pptx" && Array.isArray(content.slides)) {
+    return <PresentationOutlinePanel content={content} payload={payload} />;
+  }
+  return documentOutlinePanel(payload);
+}
+
+function officeAnnotatedPanel(payload: OfficeInspectPayload) {
+  const content = payload.content ?? {};
+  if (payload.file_type === "xlsx") {
+    return <SpreadsheetAnnotatedPanel content={content} />;
+  }
+  if (payload.file_type === "pptx") {
+    return <PresentationAnnotatedPanel content={content} />;
+  }
+  return documentAnnotatedPanel(payload);
 }

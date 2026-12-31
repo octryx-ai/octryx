@@ -90,7 +90,8 @@ async def test_a_workflows_owner_writes_its_texts_and_nobody_else(db):
 async def test_the_workflow_owner_approves_another_authors_text_of_the_workflow(db):
     from fastapi import HTTPException
 
-    from app.services.approval.access import approval_visibility_clause, decide_sessionless_approval
+    from app.services.approval.access import approval_visibility_clause
+    from app.services.approval_resolution.resolution_service import decide_sessionless_approval
     from tests.prompt_catalog_publish_support import admin_user
 
     owner, stranger, admin = await _user(db), await _user(db), await admin_user(db)

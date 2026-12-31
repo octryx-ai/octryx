@@ -26,9 +26,8 @@ import {
 
 const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
-// Workspace → Access → Integrations: another application acting in this Workspace as its own principal. Workspace
-// admins and owners manage them; a key's secret is shown once, right after it is issued.
-export function WorkspaceIntegrationsSection({ workspaceId }: { workspaceId: string }) {
+// The Workspace's integrations as the server lists them; `run` makes one change and reads the list again.
+function useWorkspaceIntegrations(workspaceId: string) {
   const [answer, setAnswer] = useState<IntegrationsAnswer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [issued, setIssued] = useState<IssuedKey | null>(null);
@@ -63,6 +62,14 @@ export function WorkspaceIntegrationsSection({ workspaceId }: { workspaceId: str
       setBusy(false);
     }
   };
+
+  return { answer, problem, issued, setIssued, busy, run };
+}
+
+// Workspace → Access → Integrations: another application acting in this Workspace as its own principal. Workspace
+// admins and owners manage them; a key's secret is shown once, right after it is issued.
+export function WorkspaceIntegrationsSection({ workspaceId }: { workspaceId: string }) {
+  const { answer, problem, issued, setIssued, busy, run } = useWorkspaceIntegrations(workspaceId);
 
   return (
     <section className="admin-panel__card" aria-label="Integrations" data-testid="workspace-integrations">

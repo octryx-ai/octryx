@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from typing import Any
@@ -11,6 +10,7 @@ from uuid import uuid4
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.core import ensure_savepoint_transaction
 from app.models import (
     CodeGraphRepository,
     CodeGraphRun,
@@ -30,8 +30,13 @@ from app.services.code_intelligence.graph_persist_rows import (
     _persist_snapshot_and_staleness_rows,
 )
 from app.services.code_intelligence.graph_persist_unresolved import _persist_unresolved_rows
+from app.services.code_intelligence.resource_diagnostics import record_resource_diagnostics
+from app.services.code_intelligence.snapshot_history import attach_ticket_keys
 from app.services.code_intelligence.storage_runtime import _coerce_dict, _coerce_list
 from app.time_utils import utc_now_aware
+
+from .graph_artifact import CodeGraphArtifactError as CodeGraphArtifactError
+from .graph_artifact import _load_persisted_payload
 
 
 async def _persist_code_graph_artifacts(
@@ -49,34 +54,37 @@ async def _persist_code_graph_artifacts(
     now = utc_now_aware()
     sync_plan = _coerce_dict(sync_plan)
 
-    graph_repo = await _get_or_create_graph_repo(db, repository_id=repository_id)
-    graph_run = await _start_graph_run(
-        db, graph_repo=graph_repo, repository_id=repository_id, graph_trigger=graph_trigger, now=now
-    )
-    started_ms = time.perf_counter()
-    scope = {"db": db, "graph_run": graph_run, "graph_repo": graph_repo, "repository_id": repository_id}
-    file_lookup, source_node_count, counts = await _persist_graph_rows(
-        **scope, repo_root=repo_root, snapshot=snapshot, persisted_payload=persisted_payload
-    )
-    _finish_graph_run(
-        graph_run,
-        artifact=artifact,
-        counts=counts,
-        started_ms=started_ms,
-        source_node_count=source_node_count,
-        sync_plan=sync_plan,
-        file_lookup=file_lookup,
-    )
-    _persist_snapshot_and_staleness_rows(
-        **scope,
-        artifact=artifact,
-        persisted_payload=persisted_payload,
-        file_lookup=file_lookup,
-        sync_plan=sync_plan,
-    )
-    _mark_graph_repo_built(graph_repo, graph_run=graph_run, file_lookup=file_lookup)
+    await ensure_savepoint_transaction(db)
+    async with db.begin_nested():  # callers commit after a failure: the previous graph must still be current then
+        graph_repo = await _get_or_create_graph_repo(db, repository_id=repository_id)
+        graph_run = await _start_graph_run(
+            db, graph_repo=graph_repo, repository_id=repository_id, graph_trigger=graph_trigger, now=now
+        )
+        graph_run.commit_hash = snapshot.get("commit_hash") or None
+        started_ms = time.perf_counter()
+        scope = {"db": db, "graph_run": graph_run, "graph_repo": graph_repo, "repository_id": repository_id}
+        file_lookup, source_node_count, counts = await _persist_graph_rows(
+            **scope, repo_root=repo_root, snapshot=snapshot, persisted_payload=persisted_payload
+        )
+        _finish_graph_run(
+            graph_run,
+            artifact=artifact,
+            counts=counts,
+            started_ms=started_ms,
+            source_node_count=source_node_count,
+            sync_plan=sync_plan,
+            file_lookup=file_lookup,
+        )
+        _persist_snapshot_and_staleness_rows(
+            **scope,
+            artifact=artifact,
+            persisted_payload=persisted_payload,
+            file_lookup=file_lookup,
+            sync_plan=sync_plan,
+        )
+        record_resource_diagnostics(graph_run, persisted_payload)
+        _mark_graph_repo_built(graph_repo, graph_run=graph_run, file_lookup=file_lookup)
     # The graph itself is the source, read through the code-graph tools.
-    await db.flush()
     await db.commit()
 
     return {
@@ -107,6 +115,7 @@ async def _persist_graph_rows(
         snapshot=snapshot,
         file_node_metadata_by_path=_file_node_metadata_by_path(nodes_to_persist),
     )
+    attach_ticket_keys(repository_id, graph_run.commit_hash, nodes_to_persist, file_lookup)
     graph_nodes = await _persist_node_rows(**scope, nodes_to_persist=nodes_to_persist, file_lookup=file_lookup)
     graph_symbols = await _persist_symbol_rows(**scope, repository_id=repository_id, graph_nodes=graph_nodes)
     edge_entities, unresolved_edges = await _persist_edge_rows(
@@ -135,18 +144,6 @@ async def _persist_graph_rows(
         "unresolved_references": unresolved_references,
     }
     return file_lookup, len(graph_nodes), counts
-
-
-def _load_persisted_payload(artifact: dict[str, Any]) -> dict[str, Any]:
-    persisted_payload = _coerce_dict(artifact.get("graph_payload"))
-    if not persisted_payload:
-        graph_path = str(artifact.get("graph_path") or "").strip()
-        if graph_path:
-            try:
-                persisted_payload = json.loads(Path(graph_path).read_text(encoding="utf-8"))
-            except Exception:
-                persisted_payload = {}
-    return _coerce_dict(persisted_payload)
 
 
 def _file_node_metadata_by_path(nodes_to_persist: list[Any]) -> dict[str, dict[str, Any]]:
@@ -228,9 +225,7 @@ def _persist_derived_rows(
     edge_entities: list[tuple[dict[str, Any], Any]],
 ) -> None:
     scope = {"db": db, "graph_run": graph_run, "graph_repo": graph_repo, "repository_id": repository_id}
-    _persist_reference_rows(
-        **scope, graph_nodes=graph_nodes, graph_symbols=graph_symbols, edge_entities=edge_entities
-    )
+    _persist_reference_rows(**scope, graph_nodes=graph_nodes, graph_symbols=graph_symbols, edge_entities=edge_entities)
     _persist_route_rows(
         **scope,
         file_lookup=file_lookup,

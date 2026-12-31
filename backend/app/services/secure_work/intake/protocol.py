@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import Task, User, WorkItem, WorkItemSyncConfig
+from ....models import Task, User, WorkItem, WorkItemSyncConfig, WorkItemWorkflowDefinition
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +50,7 @@ class RecordSource(Protocol):
     def summary_extra(self, listed: Listed, intake: Mapping[str, Any]) -> dict[str, Any]: ...
 
 
+@runtime_checkable
 class WorkIntakeSource(Protocol):
     source_type: str
     label: str
@@ -59,7 +60,7 @@ class WorkIntakeSource(Protocol):
     key_field: str | None
     #: The draft's ``what`` keys (the overview shows them).
     what_keys: tuple[str, ...]
-    #: Whether its scheduled run starts the automatic analyses itself (Jira's runner does).
+    #: Whether its scheduled run starts the automatic analyses itself; else ``run_scheduled_intake`` starts them.
     analyzes_after_sync: bool
 
     def scope_key(self, item: WorkItem) -> str: ...
@@ -87,4 +88,43 @@ class WorkIntakeSource(Protocol):
     async def run_scheduled(self, db: AsyncSession, *, task: Task, task_run: Any) -> dict[str, Any]: ...
 
 
-__all__ = ["Changed", "Listed", "RecordSource", "WorkIntakeSource"]
+class WriteBackSource(Protocol):
+    # Optional: a source that writes a transition back provides all three members, any other none
+    def will_write(self, item: WorkItem, workflow: WorkItemWorkflowDefinition,
+                   sync_preview: Mapping[str, Any]) -> bool: ...
+
+    def write_effects(self, item: WorkItem, preview: Mapping[str, Any]) -> list[dict[str, Any]]: ...
+
+    async def state_sync_driver(self, db: AsyncSession, *, item: WorkItem, workflow: WorkItemWorkflowDefinition,
+                                preview: dict[str, Any]) -> dict[str, Any] | None: ...
+
+
+class CategoryMoveSource(Protocol):
+    async def move_by_status_category(self, db: AsyncSession, item: WorkItem, *, current_user: User,
+                                      to_state: str, reason: str) -> dict[str, Any]: ...
+
+
+class TransitionCheckSource(Protocol):
+    async def check_transition(self, db: AsyncSession, *, item: WorkItem,
+                               preview: dict[str, Any]) -> dict[str, Any] | None: ...
+
+
+class ConnectionListingSource(Protocol):
+    # Optional: for a source whose connections are not the Workspace's named tool connections
+    async def workspace_connections(self, db: AsyncSession, project_id: str) -> list[dict[str, Any]]: ...
+
+
+WRITE_BACK_MEMBERS = ("will_write", "write_effects", "state_sync_driver")
+
+
+__all__ = [
+    "WRITE_BACK_MEMBERS",
+    "CategoryMoveSource",
+    "Changed",
+    "ConnectionListingSource",
+    "Listed",
+    "RecordSource",
+    "TransitionCheckSource",
+    "WorkIntakeSource",
+    "WriteBackSource",
+]

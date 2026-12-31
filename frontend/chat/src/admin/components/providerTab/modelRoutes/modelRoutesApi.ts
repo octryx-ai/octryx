@@ -1,4 +1,4 @@
-import { readJson } from "../../../utils/adminPanelHelpers";
+import { readJson } from "../../../../features/format/adminPanelHelpers";
 
 export type ModelRoute = {
   alias: string;

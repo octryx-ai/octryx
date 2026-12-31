@@ -1,55 +1,112 @@
 /* Work board and cards, work badges, the Work table, the empty block and loading and error states. */
+.work-board__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: 0 0 var(--ds-space-2);
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
+}
+
+/* The board sets one column per shown state (WorkItemsBoard.tsx) and scrolls sideways. */
 .work-board {
   display: grid;
-  grid-template-columns: repeat(6, minmax(13rem, 1fr));
-  gap: 0.5rem;
-  min-height: 28rem;
+  align-items: start;
+  gap: var(--ds-space-2);
   overflow-x: auto;
-  padding-bottom: 0.25rem;
+  padding-bottom: var(--ds-space-1);
 }
 
 .work-board__column {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   min-width: 13rem;
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--cs-border);
   border-radius: var(--ds-radius-lg);
-  background: var(--surface-overlay);
-  overflow: hidden;
+  background: var(--cs-surface-sunken);
 }
 
 .work-board__column header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border-soft);
-  color: var(--muted-strong);
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-bottom: 1px solid var(--cs-border);
+  color: var(--cs-ink);
   font-size: var(--ds-text-xs);
   font-weight: var(--ds-weight-strong);
+}
+
+.work-board__column header strong {
+  color: var(--cs-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .work-board__cards {
   display: grid;
   align-content: start;
-  gap: 0.5rem;
-  padding: 0.5rem;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-2);
 }
+
+/* The source link lies over the card's last line: a link cannot sit inside the card's button. */
+.work-card-shell {
+  position: relative;
+  min-width: 0;
+}
+
+.work-card-shell > .work-source-link {
+  position: absolute;
+  right: var(--ds-space-2);
+  bottom: var(--ds-space-1);
+}
+
+.work-card-shell > .work-card:not(:last-child) .work-card__meta { padding-right: var(--ds-space-8); }
 
 .work-card {
   display: grid;
-  gap: 0.5rem;
-  border: 1px solid var(--border-soft);
+  gap: var(--ds-space-2);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--cs-border);
   border-radius: var(--ds-radius-lg);
-  background: var(--surface-overlay-strong);
+  background: var(--cs-surface);
   color: inherit;
-  padding: 0.75rem;
+  font: inherit;
+  padding: var(--ds-space-3);
   text-align: left;
   cursor: pointer;
 }
 
+.work-card-shell[data-tone="attention"] > .work-card { border-left: 3px solid var(--ds-tone-attention-line); }
+.work-card-shell[data-tone="danger"] > .work-card { border-left: 3px solid var(--ds-tone-problem-line); }
+
 .work-card:hover {
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-color: var(--cs-border-strong);
+  background: var(--cs-surface-raised);
+}
+
+.work-source-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ds-control-sm);
+  height: var(--ds-control-sm);
+  border-radius: var(--ds-radius-md);
+  color: var(--cs-ink-muted);
+}
+
+.work-source-link:hover { background: var(--cs-accent-soft); color: var(--cs-accent); }
+
+.work-source-link svg {
+  width: var(--ds-icon-md);
+  height: var(--ds-icon-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .work-card__topline,
@@ -87,8 +144,16 @@
   font-weight: var(--ds-weight-strong);
 }
 
+.work-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .work-card__meta {
-  color: var(--muted);
+  color: var(--cs-ink-muted);
   font-size: var(--ds-text-xs);
 }
 
@@ -223,57 +288,4 @@
 .work-table__detail:hover {
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-
-/* The one "nothing here yet" block of a page (Work, Workflows, Operations): centred in a quiet frame, a title, one
-   sentence, at most two actions. */
-.work-empty {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: center;
-  align-content: center;
-  min-height: 12rem;
-  padding: 2rem 1.5rem;
-  text-align: center;
-}
-
-/* The page header already names the page; the block's own eyebrow would repeat it. */
-.work-empty > .work-empty__eyebrow { display: none; }
-
-.work-empty h2 {
-  margin: 0;
-  font-size: var(--ds-text-lg);
-  font-weight: var(--ds-weight-strong);
-  letter-spacing: -0.01em;
-  color: var(--highlight, var(--text));
-}
-
-.work-empty p {
-  margin: 0;
-  max-width: 36rem;
-  color: var(--muted-strong);
-  font-size: var(--ds-font-size, 0.82rem);
-  line-height: 1.5;
-}
-
-.work-empty__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-.work-area__loading,
-.work-area__error {
-  padding: 0.75rem;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--ds-radius-lg);
-  color: var(--muted-strong);
-  background: var(--surface-overlay-strong);
-}
-
-.work-area__error {
-  border-color: color-mix(in srgb, var(--status-error) 28%, transparent);
-  color: var(--status-error-ink);
 }

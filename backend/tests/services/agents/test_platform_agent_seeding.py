@@ -6,11 +6,11 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import AgentDefinition, AgentDefinitionRevision, AgentStep
+from app.services.platform_agent_contracts.identity import PLATFORM_AGENT_KEYS
 from app.services.platform_agents import seeds as seeds_module
-from app.services.platform_agents.catalog import PLATFORM_AGENT_KEYS
 from app.services.platform_agents.seeding import seed_checksum, seed_platform_agents
 from app.services.platform_agents.seeds import SEEDS_BY_KEY
-from app.web._helpers._routing_catalog import _list_chat_agent_catalog
+from app.web.chat._agent_catalog import list_chat_agent_catalog
 from tests.agent_definition_revision_fixtures import admin_user, make_project
 
 pytestmark = pytest.mark.asyncio
@@ -91,5 +91,5 @@ async def test_the_composer_offers_exactly_the_chat_selectable_agents(db):
     # N2 kept them out of the composer; since the chat switch (N5) it offers exactly Assistant and Engineer.
     admin = await admin_user(db)
     project = await make_project(db)
-    agents, _groups = await _list_chat_agent_catalog(db, user=admin, project_id=project.id)
+    agents, _groups = await list_chat_agent_catalog(db, user=admin, project_id=project.id)
     assert {str(item.get("name")) for item in agents} == {"Assistant", "Engineer"}

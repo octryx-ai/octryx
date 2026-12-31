@@ -6,8 +6,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..mcp_evidence_tools import MCP_EVIDENCE_TOOLS
 from ..mcp_knowledge_instructions import INSTRUCTIONS_KEY
-from ..mcp_workflow_tools import MCP_EVIDENCE_TOOLS
 from ..prompt_catalog import resolve_prompt_set
 from ..skill_catalog.effective import candidates
 from ..skill_catalog.extension import SURFACE_OCTRYX_CLAUDE

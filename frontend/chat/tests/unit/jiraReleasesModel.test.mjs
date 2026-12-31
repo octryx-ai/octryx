@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
+import { configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
 import {
   blockFromDraft,
   checkDraft,

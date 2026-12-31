@@ -67,18 +67,23 @@ from forward_proxy import LocalConnectProxy  # noqa: E402
 from gateway_fixture import CHAT_PATH, MODELS_PATH, LocalGatewayFixture  # noqa: E402
 from tls_material import CA_COMMON_NAME, FOREIGN_CA_COMMON_NAME, generate_tls_material  # noqa: E402
 
-from app.services.model_gateway.litellm import build_gateway_config  # noqa: E402
-from app.services.model_gateway.litellm.capability_evidence import ProbeEvidenceCache  # noqa: E402
-from app.services.model_gateway.litellm.client import LiteLLMGatewayHttpClient  # noqa: E402
-from app.services.model_gateway.litellm.errors import (  # noqa: E402
+from app.services.gateway_contract.errors import (  # noqa: E402
     GATEWAY_STATE_CAPABILITY_NOT_PROVEN,
     GATEWAY_STATE_FALLBACK_VIOLATION,
     GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
     GATEWAY_STATE_UNREACHABLE,
     LiteLLMGatewayError,
 )
+from app.services.model_gateway.litellm import build_gateway_config  # noqa: E402
+from app.services.model_gateway.litellm.capability_evidence import ProbeEvidenceCache  # noqa: E402
+from app.services.model_gateway.litellm.client import LiteLLMGatewayHttpClient  # noqa: E402
 from app.services.model_gateway.litellm.evidence_writer import write_qualification_evidence  # noqa: E402
 from app.services.model_gateway.litellm.qualification import (  # noqa: E402
+    FailClosedExpectation,
+    qualify_fail_closed,
+    run_alias_qualification,
+)
+from app.services.model_gateway.litellm.qualification_codes import (  # noqa: E402
     EVIDENCE_ORIGIN_LOCAL_FIXTURE,
     FAIL_CLOSED_CAPABILITY_NOT_PROVEN,
     FAIL_CLOSED_CATALOG_COST_NOT_POSITIVE,
@@ -89,11 +94,10 @@ from app.services.model_gateway.litellm.qualification import (  # noqa: E402
     LIVE_EVIDENCE_PENDING_EXTERNAL_GATE,
     STATUS_FAILED,
     STATUS_PASSED,
-    FailClosedExpectation,
+)
+from app.services.model_gateway.litellm.qualification_report import (  # noqa: E402
     QualificationCheck,
     build_qualification_report,
-    qualify_fail_closed,
-    run_alias_qualification,
 )
 from app.services.model_gateway.litellm.usage_contract import (  # noqa: E402
     COST_DENIAL_CATALOG_NOT_POSITIVE,

@@ -4,6 +4,33 @@ import type {
   UseComposerInteractionsArgs,
 } from "./useComposerInteractions.types";
 
+type UploadedFile = {
+  id: string;
+  name: string;
+  path: string;
+  relativePath: string;
+  mediaType: string;
+  sizeBytes: number;
+  url: string;
+};
+
+async function postDraftFiles(files: File[], sessionId: string | null | undefined): Promise<{ files: UploadedFile[] }> {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  if (sessionId) {
+    form.append("session_id", sessionId);
+  }
+  const response = await fetch("/chat/api/upload", {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  if (!response.ok) {
+    throw new Error("Failed to upload files");
+  }
+  return (await response.json()) as { files: UploadedFile[] };
+}
+
 export function createComposerUploadHandlers(args: UseComposerInteractionsArgs): Pick<
   ComposerInteractionHandlers,
   "uploadDraftFiles" | "removeDraftAttachment"
@@ -15,6 +42,7 @@ export function createComposerUploadHandlers(args: UseComposerInteractionsArgs):
     selectedSessionId,
     setDraftAttachments,
     fileInputRef,
+    ownsDraft,
   } = args;
 
   const uploadDraftFiles = async (files: FileList | File[]) => {
@@ -25,30 +53,11 @@ export function createComposerUploadHandlers(args: UseComposerInteractionsArgs):
     setUploadingAttachments(true);
     setError(null);
     try {
-      const form = new FormData();
-      normalizedFiles.forEach((file) => form.append("files", file));
-      if (selectedSessionId) {
-        form.append("session_id", selectedSessionId);
+      const payload = await postDraftFiles(normalizedFiles, selectedSessionId);
+      if (ownsDraft?.() === false) {
+        setError("Files uploaded for the previous chat were not attached here.");
+        return;
       }
-      const response = await fetch("/chat/api/upload", {
-        method: "POST",
-        credentials: "same-origin",
-        body: form,
-      });
-      if (!response.ok) {
-        throw new Error("Failed to upload files");
-      }
-      const payload = (await response.json()) as {
-        files: Array<{
-          id: string;
-          name: string;
-          path: string;
-          relativePath: string;
-          mediaType: string;
-          sizeBytes: number;
-          url: string;
-        }>;
-      };
       setDraftAttachments((current) => [
         ...current,
         ...(payload.files || []).map((file) => ({

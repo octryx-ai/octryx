@@ -11,6 +11,8 @@ import type { ChatMessage } from "../chatThreadTypes";
 
 export type MessageBubbleContentProps = {
   message: ChatMessage;
+  /** The chat the message belongs to; without it the answer offers no correction. */
+  sessionId?: string | null;
   isUser: boolean;
   isThinking: boolean;
   timestamp: string;

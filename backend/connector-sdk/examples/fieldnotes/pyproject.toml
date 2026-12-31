@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "octryx-provider-fieldnotes"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["octryx-connectors>=0.1.0a1,<1"]
+license = "Apache-2.0"
+
+[project.entry-points."octryx.providers"]
+fieldnotes = "octryx_provider_fieldnotes:PROVIDER"
+
+[tool.setuptools]
+packages = ["octryx_provider_fieldnotes"]

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import User
-from app.services.mcp_agent_board_tools import board_tool_handlers
+from app.services.agent_board.tool_handlers import board_tool_handlers
 from tests.agent_board.support import scope_for, seed_presence
 from tests.agent_gateway.seat_presence_support import _bearer, _workspace
 from tests.knowledge_evidence_seed_support import seed_member, seed_outsider

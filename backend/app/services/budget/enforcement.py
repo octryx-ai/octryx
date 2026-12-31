@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.exceptions.tool import BudgetLimitExceededError
 
 from ...models import BudgetAlert, BudgetPolicy
-from .accounting import _ZERO, _to_decimal
+from .accounting import _ZERO, BudgetUsageSnapshot, _to_decimal
 from .agent_cost_limits import agent_request_cost_limit, agent_session_cost_limit
 from .cost_attribution import estimate_prompt_tokens, estimate_runtime_cost
 from .policy_scope import (
@@ -22,7 +22,17 @@ from .policy_scope import (
     _load_usage_snapshot,
     _policy_window,
 )
+from .provider_scope import resolve_call_providers
 from .unpriced_guard import enforce_priced_models_under_cap
+from .unresolved_cost import (
+    METRIC_UNRESOLVED_COST,
+    UnresolvedCostUnderCostCapError,
+    enforce_resolved_session_cost,
+    unresolved_cost_blocks,
+    unresolved_cost_message,
+)
+
+_SESSION_GUARD_NAME = "Default agent session cost guard"
 
 
 async def effective_agent_session_cost_limit(db: AsyncSession, *, project_id: str | None) -> Decimal:
@@ -49,16 +59,20 @@ async def _enforce_default_agent_cost_limits(
     session_limit = await effective_agent_session_cost_limit(db, project_id=project_id)
     if session_limit <= 0:
         return
-    current_cost = await _load_session_usage_cost(db, session_id=session_id)
+    current_cost, unresolved = await _load_session_usage_cost(db, session_id=session_id)
     projected_cost = current_cost + estimated_request_cost
     if projected_cost >= session_limit:
         raise BudgetLimitExceededError(
-            policy_name="Default agent session cost guard",
+            policy_name=_SESSION_GUARD_NAME,
             metric_name="cost",
             projected_value=projected_cost,
             limit_value=session_limit,
             threshold_level="block",
         )
+    await enforce_resolved_session_cost(
+        db, session_id=session_id, policy_name=_SESSION_GUARD_NAME, attempts=unresolved,
+        reported_cost=current_cost, limit_value=session_limit,
+    )
 
 
 async def _ensure_budget_alert(
@@ -72,6 +86,7 @@ async def _ensure_budget_alert(
     limit_value: Decimal,
     percent_used: int,
     message: str,
+    extra_details: dict[str, Any] | None = None,
 ) -> None:
     start, end = _policy_window(policy)
     existing = (
@@ -103,6 +118,7 @@ async def _ensure_budget_alert(
                 "policy_name": policy.name,
                 "warn_at_percent": int(policy.warn_at_percent or 80),
                 "block_at_percent": int(policy.block_at_percent or 100),
+                **(extra_details or {}),
             },
             message=message,
         )
@@ -122,20 +138,25 @@ async def enforce_budget_limits(
     agent_chain_id: str | None = None,
     flow_definition_id: str | None = None,
     provider_id: str | None = None,
-) -> None:
+) -> Decimal:
+    providers = await resolve_call_providers(db, runtimes, project_id=project_id, provider_id=provider_id)
     applicable_policies = await _list_applicable_policies(
         db,
         user_id=user_id,
         project_id=project_id,
         agent_chain_id=agent_chain_id,
         flow_definition_id=flow_definition_id,
-        provider_id=provider_id,
+        provider_ids=providers.provider_ids,
     )
 
-    await enforce_priced_models_under_cap(db, runtimes=runtimes, project_id=project_id, policies=applicable_policies)
+    shared = [policy for policy in applicable_policies if not policy.provider_id]
+    await enforce_priced_models_under_cap(db, runtimes=runtimes, project_id=project_id, policies=shared)
+    for policy in applicable_policies:
+        if policy.provider_id:
+            await enforce_priced_models_under_cap(
+                db, runtimes=providers.runtimes_of(policy), project_id=project_id, policies=[policy])
     estimated_prompt_tokens = estimate_prompt_tokens(messages, approx_chars_per_token=approx_chars_per_token)
     estimated_completion_tokens = max(0, int(max_completion_tokens or 0))
-    estimated_tokens = estimated_prompt_tokens + estimated_completion_tokens
     estimated_cost = await _estimated_request_cost(
         db, runtimes, prompt_tokens=estimated_prompt_tokens, completion_tokens=estimated_completion_tokens
     )
@@ -146,13 +167,19 @@ async def enforce_budget_limits(
         estimated_request_cost=estimated_cost,
     )
     if not applicable_policies:
-        return
+        return estimated_cost
 
     for policy in applicable_policies:
+        policy_cost = estimated_cost if not policy.provider_id else await _estimated_request_cost(
+            db, providers.runtimes_of(policy), prompt_tokens=estimated_prompt_tokens,
+            completion_tokens=estimated_completion_tokens,
+        )
         await _enforce_policy(
-            db, policy, session_id=session_id, estimated_tokens=estimated_tokens, estimated_cost=estimated_cost
+            db, policy, session_id=session_id, estimated_cost=policy_cost,
+            estimated_tokens=estimated_prompt_tokens + estimated_completion_tokens,
         )
     await db.commit()
+    return estimated_cost
 
 
 async def _estimated_request_cost(
@@ -181,11 +208,11 @@ async def _enforce_policy(
     estimated_cost: Decimal,
 ) -> None:
     usage = await _load_usage_snapshot(db, policy=policy)
-    req_limit, tok_limit, cost_limit = _get_limits_for_period(policy)
+    req_limit, tok_limit, cost_limit = map(_to_decimal, _get_limits_for_period(policy))
     checks = [
-        ("requests", _to_decimal(usage.requests + 1), _to_decimal(req_limit)),
-        ("tokens", _to_decimal(usage.tokens + estimated_tokens), _to_decimal(tok_limit)),
-        ("cost", usage.cost + estimated_cost, _to_decimal(cost_limit)),
+        ("requests", _to_decimal(usage.requests + 1), req_limit),
+        ("tokens", _to_decimal(usage.tokens + estimated_tokens), tok_limit),
+        ("cost", usage.cost + estimated_cost, cost_limit),
     ]
     for metric_name, projected_value, limit_value in checks:
         if limit_value <= 0:
@@ -230,3 +257,30 @@ async def _enforce_policy(
                 percent_used=percent_used,
                 message=message,
             )
+    await _enforce_resolved_policy_cost(db, policy, session_id=session_id, usage=usage, cost_limit=cost_limit)
+
+
+async def _enforce_resolved_policy_cost(
+    db: AsyncSession, policy: BudgetPolicy, *, session_id: str, usage: BudgetUsageSnapshot, cost_limit: Decimal
+) -> None:
+    if cost_limit <= 0 or usage.unresolved_attempts <= 0:
+        return
+    blocks = await unresolved_cost_blocks(db)
+    await _ensure_budget_alert(
+        db,
+        policy=policy,
+        session_id=session_id,
+        metric_name=METRIC_UNRESOLVED_COST,
+        threshold_level="block" if blocks else "warning",
+        current_value=usage.cost,
+        limit_value=cost_limit,
+        percent_used=int((usage.cost / cost_limit * 100).to_integral_value(rounding=ROUND_HALF_UP)),
+        message=unresolved_cost_message(policy.name, usage.unresolved_attempts),
+        extra_details={"unresolved_attempts": usage.unresolved_attempts},
+    )
+    if blocks:
+        await db.commit()
+        raise UnresolvedCostUnderCostCapError(
+            policy_name=policy.name, attempts=usage.unresolved_attempts, reported_cost=usage.cost,
+            limit_value=cost_limit,
+        )

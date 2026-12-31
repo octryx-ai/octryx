@@ -139,14 +139,6 @@ async def commit_messages(root: str, base: str, head: str) -> list[str]:
     return [part.strip() for part in out.split("\x00") if part.strip()] if code == 0 else []
 
 
-async def jira_projects(db: AsyncSession, project_id: str) -> set[str]:
-    from ..knowledge.structured.tickets import jira_project_keys
-    from ..workflow_routing.phased_start_jira import _jira_intakes, _project_keys
-
-    keys = set().union(*(_project_keys(config) for config in await _jira_intakes(db, project_id)))
-    return keys | {key.upper() for key in await jira_project_keys(db, project_id)}
-
-
 async def _known(db: AsyncSession, project_id: str, keys: list[str]) -> WorkItem | None:
     if not keys:
         return None
@@ -156,23 +148,23 @@ async def _known(db: AsyncSession, project_id: str, keys: list[str]) -> WorkItem
     return next((by_key[key] for key in keys if key in by_key), None)
 
 
-async def _from_jira(db: AsyncSession, run: WorkflowRun, key: str) -> WorkItem | None:
-    from ...models import User
-    from ..workflow_routing.phased_start_jira import jira_work_item
-    from ..workflow_runs.platform.dispatch import dispatch_tool
+async def _external_ticket(db, run, keys):
+    from app.connector_registry import provider_modules
 
-    read = await dispatch_tool(db, run, "get_jira_ticket", {"ticket_id": key}, capability_class="read_only")
-    if not read.ok:
-        logger.info("pr_review_bot.ticket_unreadable key=%s reason=%s", key, read.reason)
-        return None
-    issue = dict(read.result or {})
-    user = await db.get(User, run.requested_by) if run.requested_by else None
-    if user is None:
-        return None
-    return await jira_work_item(db, user=user, project_id=str(run.project_id), item={
-        "title": str(issue.get("summary") or key), "description": str(issue.get("description") or "")},
-        jira={"key": key, "id": issue.get("id"), "project_key": key.rsplit("-", 1)[0],
-              "issue_type": str(issue.get("issue_type") or "Task")})
+    matches = []
+    for provider, adapter in provider_modules(point="review.tickets").items():
+        projects = await adapter.projects(db, str(run.project_id))
+        key = next((candidate for candidate in keys if candidate.rsplit("-", 1)[0] in projects), "")
+        if key:
+            matches.append((provider, adapter, key))
+    if len(matches) != 1:
+        return None, ""
+    provider, adapter, key = matches[0]
+    try:
+        return await adapter.fetch(db, run, key), provider
+    except Exception:  # noqa: BLE001 - a ticket that cannot be stored never stops the review
+        logger.warning("pr_review_bot.ticket_not_stored key=%s", key, exc_info=True)
+        return None, ""
 
 
 async def link_ticket(db: AsyncSession, run: WorkflowRun, facts: dict[str, Any], root: str, base: str,
@@ -184,14 +176,7 @@ async def link_ticket(db: AsyncSession, run: WorkflowRun, facts: dict[str, Any],
     item = await _known(db, str(run.project_id), keys)
     source = "workspace"
     if item is None:
-        projects = await jira_projects(db, str(run.project_id))
-        jira = next((key for key in keys if key.rsplit("-", 1)[0] in projects), "")
-        try:
-            item = await _from_jira(db, run, jira) if jira else None
-        except Exception:  # noqa: BLE001 - a ticket that cannot be stored never stops the review
-            logger.warning("pr_review_bot.ticket_not_stored key=%s", jira, exc_info=True)
-            item = None
-        source = "jira"
+        item, source = await _external_ticket(db, run, keys)
     if item is None:
         return {}
     run.work_item_id = item.id
@@ -214,4 +199,4 @@ async def link_ticket(db: AsyncSession, run: WorkflowRun, facts: dict[str, Any],
 
 
 __all__ = ["KEY", "acceptance_criteria", "acceptance_rows", "candidates", "commit_messages", "criteria_section",
-           "jira_projects", "link_ticket", "to_reassess"]
+           "link_ticket", "to_reassess"]

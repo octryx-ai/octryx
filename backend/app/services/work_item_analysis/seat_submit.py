@@ -13,13 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AgentPresence, Project, Session, User, WorkItem, WorkItemAnalysis
 from ...time_utils import utc_now
 from ..agent_gateway.seat_policy import workspace_seat_decision
+from ..agent_gateway.session_lapse import is_open
 from ..mcp_work_access import WorkGrantScope, scoped_work_item
-from ..model_gateway.inbound.secret_scan import contains_secret
-from ..policy_engine.request_principal import load_seat_principal
+from ..policy_evaluation.request_principal import load_seat_principal
+from ..secret_scan import contains_secret
+from ..work_item_lookup import pinned_item_id
 from .contract import AnalysisContractError, check_citations, parse_analysis, render_note
 from .prompt import TEMPLATE_KEY, item_version, template_digest
 from .records import append_analysis_note, post_analysis_info
-from .reporter_questions import ask_reporter
+from .reporter import ask_reporter
 from .runner import (
     AUDIT_FINISHED,
     AUDIT_STARTED,
@@ -29,7 +31,7 @@ from .runner import (
     analysis_view,
     audit_analysis,
 )
-from .seat_session import SESSION_TOOLS, observed_tool_outputs, pinned_item_id
+from .seat_session import SESSION_TOOLS, observed_tool_outputs
 from .settings import RUNNER_SEAT, settings_from_config
 
 STATE_REFUSED = "refused"
@@ -54,7 +56,7 @@ async def _seat_session(db: AsyncSession, user: User, session_key: str | None) -
         raise SeatSubmitRefusal(CODE_SESSION_REQUIRED)
     presence = (await db.execute(select(AgentPresence).where(AgentPresence.session_key == session_key))
                 ).scalar_one_or_none()
-    if presence is None or presence.user_id != user.id or presence.stopped_at is not None:
+    if presence is None or presence.user_id != user.id or not await is_open(db, presence):
         raise SeatSubmitRefusal(CODE_SESSION_REQUIRED)
     session = await db.get(Session, presence.session_id) if presence.session_id else None
     if presence.profile != RUNNER_SEAT or pinned_item_id(session) is None:

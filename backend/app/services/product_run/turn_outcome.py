@@ -9,17 +9,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.runtime.runtime_admission_contract import admission_refusal_of_attempts
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.runtime_admission import PROVIDER_FAILURE_TRACE_PROVIDER, admission_refusal_of_trace
+from app.agent.contracts.runtime_errors import (
     RUNTIME_ERROR_ALIAS_DENIED,
     RUNTIME_ERROR_CONTENT_POLICY_DENIED,
     RUNTIME_ERROR_DATA_POLICY_DENIED,
-)
-from app.services.execution_profile_status import (
-    EXECUTION_PROFILE_STATUS_DENIED,
-    EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL,
-    EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
-    EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
 )
 
 from ...models import Session as ChatSession
@@ -35,29 +29,38 @@ from ...models.runtime.product_run import (
     RUN_STATE_NEEDS_CONFIGURATION,
     RUN_STATE_WAITING_APPROVAL,
 )
-from ..session.execution_gate import (
+from ..execution_gate_contract import (
+    EXECUTION_PROFILE_STATUS_DENIED,
+    EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL,
+    EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
+    EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
     GATE_SOURCE_MISSING_PROFILE,
     GATE_SOURCE_PROFILE,
     GATE_SOURCE_UNKNOWN_STATUS,
     GATE_SOURCE_WORKFLOW_PROPOSAL,
     GATE_STATUS_NEEDS_CONFIRMATION,
-    ExecutionGateDecision,
-)
-from ..session.turn_execution_snapshot import (
     GATE_STATUSES,
+    UNKNOWN_VALUE,
+    ExecutionGateDecision,
+    bounded_sequence,
+)
+from ..product_run_contracts.turn_stamp import is_stamped_for
+from ..turn_execution_contract import (
     RUNTIME_OUTCOME_FINISHED,
     RUNTIME_OUTCOME_KEY,
     TURN_EXECUTION_SNAPSHOT_KEY,
-    UNKNOWN_VALUE,
-    bounded_sequence,
-    read_turn_execution_snapshot,
+    recorded_turn_execution,
+    runtime_outcome_section,
     safe_token,
 )
-from .service import GateFacts
-from .turn_stamp import STAMP_BOUND, read_product_run_stamp
 
-# Trace provider of the runtime's provider-dispatch failure record.
-PROVIDER_FAILURE_TRACE_PROVIDER = "runtime-fallback"
+
+@dataclass(frozen=True, slots=True)
+class GateFacts:
+    status: str
+    decision_source: str
+    execution_profile_id: str | None = None
+
 SESSION_STATUS_PENDING_APPROVAL = "pending_approval"
 SESSION_STATUS_AWAITING_SUBAGENTS = "awaiting_subagents"
 _EXECUTION_PROFILE_ID_MAX = 160
@@ -140,17 +143,11 @@ def turn_end_move(final_trace: FinalTraceFacts | None, session_status: str | Non
     return RunMove(RUN_STATE_INCOMPLETE, "completion_not_accepted")
 
 
-def admission_refusal_of_trace(provider: Any, raw_output: Any) -> str | None:
-    if str(provider or "") != PROVIDER_FAILURE_TRACE_PROVIDER or not isinstance(raw_output, dict):
-        return None
-    if not raw_output.get("error"):
-        return None
-    return admission_refusal_of_attempts(raw_output.get("runtime_attempts"))
-
-
 def _trace_facts(provider: Any, context_snapshot: Any, raw_output: Any) -> FinalTraceFacts:
-    _status, snapshot = read_turn_execution_snapshot(context_snapshot)
-    finished = snapshot is not None and snapshot[RUNTIME_OUTCOME_KEY] == RUNTIME_OUTCOME_FINISHED
+    _status, recorded = recorded_turn_execution(context_snapshot)
+    finished = (
+        recorded is not None and runtime_outcome_section(recorded)[RUNTIME_OUTCOME_KEY] == RUNTIME_OUTCOME_FINISHED
+    )
     failed = isinstance(raw_output, dict) and bool(raw_output.get("error"))
     return FinalTraceFacts(
         provider=str(provider or ""),
@@ -176,8 +173,7 @@ async def load_turn_end_move(
     )
     final: tuple[int, FinalTraceFacts] | None = None
     for provider, context_snapshot, raw_output in rows:
-        stamp = read_product_run_stamp(context_snapshot)
-        if stamp.status != STAMP_BOUND or stamp.run_id != run_id or stamp.attempt_id != attempt_id:
+        if not is_stamped_for(context_snapshot, run_id=run_id, attempt_id=attempt_id):
             continue
         # A bound stamp was read, so the context and its snapshot are dicts.
         turn = context_snapshot[TURN_EXECUTION_SNAPSHOT_KEY].get("turn")
@@ -191,11 +187,10 @@ async def load_turn_end_move(
 
 
 __all__ = [
-    "PROVIDER_FAILURE_TRACE_PROVIDER",
+    "GateFacts",
     "READINESS_BLOCK_MOVE",
     "FinalTraceFacts",
     "RunMove",
-    "admission_refusal_of_trace",
     "gate_move",
     "load_turn_end_move",
     "turn_end_move",

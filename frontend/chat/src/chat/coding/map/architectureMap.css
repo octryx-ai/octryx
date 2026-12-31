@@ -1,0 +1,96 @@
+/* Coding · Architecture map. Positions come from architectureLayout.ts in world pixels; the viewport pans and zooms them. */
+.architecture-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-3); min-width: 0; }
+.architecture-map__bar { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); align-items: center; justify-content: space-between; }
+.architecture-map__legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4); color: var(--cs-ink-muted); font-size: var(--ds-text-xs); }
+.architecture-map__legend > span { display: inline-flex; gap: var(--ds-space-2); align-items: center; }
+.architecture-map__key { width: 1.5rem; border-top: 2px solid var(--cs-ink-muted); }
+.architecture-map__key.is-uncertain { border-top-style: dashed; }
+.architecture-map__key.is-on-path { border-top-color: var(--cs-accent); }
+
+.architecture-map__column,
+.architecture-map__group,
+.architecture-map__links,
+.architecture-map__module { position: absolute; box-sizing: border-box; }
+.architecture-map__column { top: 0; overflow: hidden; color: var(--cs-ink-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-strong); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+
+.architecture-map__group {
+  display: flex;
+  gap: var(--ds-space-3);
+  align-items: baseline;
+  padding: var(--ds-space-3) 20px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-xl);
+  background: var(--cs-surface);
+}
+.architecture-map__group > strong { overflow: hidden; font-size: var(--ds-text-lg); line-height: var(--ds-leading-tight); text-overflow: ellipsis; white-space: nowrap; }
+.architecture-map__group > code { flex: none; color: var(--cs-ink-muted); }
+
+/* Only the lines take the pointer, so the empty drawing never blocks panning. */
+.architecture-map__links { top: 0; left: 0; overflow: visible; pointer-events: none; }
+.architecture-map__line { fill: none; stroke: var(--cs-ink-muted); stroke-width: 1.5; opacity: 0.65; }
+.architecture-map__hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.architecture-map__arrow { fill: var(--cs-ink-muted); }
+.architecture-map__arrow.is-on-path { fill: var(--cs-accent); }
+.architecture-map__link.is-uncertain .architecture-map__line { stroke-dasharray: 6 5; }
+.architecture-map__link:hover .architecture-map__line { opacity: 1; stroke-width: 2.5; }
+.architecture-map__link.is-on-path .architecture-map__line { stroke: var(--cs-accent); stroke-width: 2.5; opacity: 1; }
+.architecture-map__link > text {
+  fill: var(--cs-ink);
+  stroke: var(--cs-surface);
+  stroke-width: 6;
+  paint-order: stroke;
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-strong);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.architecture-map__module { overflow: hidden; border: 1px solid var(--cs-border-strong); border-radius: var(--ds-radius-lg); background: var(--cs-surface-raised); color: var(--cs-ink); }
+.architecture-map__module.is-start { border-left: 3px solid var(--cs-accent); }
+.architecture-map__module.is-on-path { border-color: var(--cs-accent); }
+
+.architecture-map__head,
+.architecture-map__file { box-sizing: border-box; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.architecture-map__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--ds-space-2);
+  align-content: center;
+  align-items: baseline;
+  height: var(--architecture-head);
+  padding: 0 var(--ds-space-3);
+  cursor: pointer;
+}
+.architecture-map__head > :is(strong, code) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.architecture-map__head > strong { font-size: var(--ds-text-md); font-weight: var(--ds-weight-strong); }
+.architecture-map__head > span,
+.architecture-map__head > code { color: var(--cs-ink-muted); font-size: var(--ds-text-xs); }
+.architecture-map__head > code { grid-column: 1 / -1; }
+.architecture-map__head > span::after { content: "›"; display: inline-block; margin-left: var(--ds-space-2); }
+.architecture-map__head[aria-expanded="true"] > span::after { transform: rotate(90deg); }
+
+.architecture-map__file {
+  position: relative;
+  display: flex;
+  gap: var(--ds-space-2);
+  align-items: center;
+  height: var(--architecture-row);
+  padding: 0 var(--ds-space-3);
+  border-top: 1px solid var(--cs-border);
+}
+button.architecture-map__file { cursor: pointer; }
+.architecture-map__head:hover,
+button.architecture-map__file:hover { background: var(--ds-surface-hover); }
+.architecture-map__file.is-on-path { color: var(--cs-accent); }
+.architecture-map__file.is-selected { background: var(--cs-accent-soft); color: var(--cs-ink); font-weight: var(--ds-weight-strong); }
+.architecture-map .architecture-map__module button:focus-visible { outline-offset: -2px; }
+.architecture-map__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.architecture-map__tag { flex: none; color: var(--cs-ink-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-regular); }
+.architecture-map__rest { justify-content: center; color: var(--cs-accent); }
+
+/* Filled: verified. Hollow: not fully verified. Square: start of the change. */
+.architecture-map__dot { flex: none; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--cs-ink-muted); border-radius: var(--ds-radius-pill); }
+.architecture-map__dot.is-verified { background: var(--cs-ink-muted); }
+.architecture-map__dot.is-start { border-color: var(--cs-accent); border-radius: 1px; background: var(--cs-accent); }
+.architecture-map__file.is-selected .architecture-map__tag,
+button.architecture-map__file:hover .architecture-map__tag { color: var(--cs-ink); }

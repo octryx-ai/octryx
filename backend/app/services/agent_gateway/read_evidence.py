@@ -7,11 +7,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from ...models import Session, ToolCall
+from ..gateway_contract.agent import EXECUTION_OUTCOME_SUCCEEDED, TOOL_CALL_EXECUTED_KEY, TOOL_CALL_SOURCE_HOOK
+from ..gateway_contract.stored_types import NativeReadTarget, ShellReadTarget
 from ..workflow_checks.library import ToolUse
 from .capability import bound_root, within_root
-from .contract import EXECUTION_OUTCOME_SUCCEEDED, TOOL_CALL_EXECUTED_KEY, TOOL_CALL_SOURCE_HOOK
 from .shell_read import shell_read
-from .stored_types import NativeReadTarget, ShellReadTarget
 from .tool_check import candidate_paths, runs_shell, shell_command
 
 READ_TARGET_KEY = "read_target"

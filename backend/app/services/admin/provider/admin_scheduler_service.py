@@ -11,20 +11,8 @@ from sqlalchemy.orm import selectinload
 
 from ....models import Project, Task
 from ....models.project.scheduler import Scheduler
-
-
-async def _require_schedulable_cron(expression: Any) -> None:
-    # Imported lazily: the scheduler package imports the agent engine, which imports this module.
-    from ....scheduler.dispatch.cron_schedule import require_schedulable_cron
-
-    await require_schedulable_cron(expression)
-
-
-async def _worker_applications(db: AsyncSession, schedulers: list[Scheduler]) -> dict[str, dict[str, Any]]:
-    # Imported lazily: the scheduler package imports the agent engine, which imports this module.
-    from ....scheduler.coordination.application_status import scheduler_worker_applications
-
-    return await scheduler_worker_applications(db, schedulers)
+from ....scheduler.coordination.application_status import scheduler_worker_applications
+from ...cron_schedules import preview_schedule, require_schedulable_cron
 
 
 def serialize_scheduler(
@@ -54,7 +42,7 @@ async def list_schedulers(db: AsyncSession) -> list[dict[str, Any]]:
         select(Scheduler).options(selectinload(Scheduler.task)).order_by(Scheduler.created_at.desc())
     )
     schedulers = list(result.scalars().all())
-    applications = await _worker_applications(db, schedulers)
+    applications = await scheduler_worker_applications(db, schedulers)
     action_scheduled = (await db.execute(select(Task).where(Task.schedule.is_not(None)))).scalars().all()
     runs = await last_runs(db, sorted({s.task_id for s in schedulers} | {t.id for t in action_scheduled}))
     workspaces = dict((await db.execute(select(Project.id, Project.name))).all())
@@ -88,13 +76,20 @@ async def list_schedulers(db: AsyncSession) -> list[dict[str, Any]]:
     return rows
 
 
+def _request_reconcile() -> None:
+    from ....runtime_lifecycle import find_task_scheduler
+
+    if (task_scheduler := find_task_scheduler()) is not None:
+        task_scheduler.request_reconcile()
+
+
 async def create_scheduler(db: AsyncSession, *, user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     name = str(payload.get("name") or "").strip()
     cron_expression = str(payload.get("cron_expression") or "").strip()
     task_id = str(payload.get("task_id") or "").strip()
     if not name or not cron_expression or not task_id:
         raise HTTPException(status_code=400, detail="name, cron_expression, task_id required")
-    await _require_schedulable_cron(cron_expression)
+    await require_schedulable_cron(cron_expression)
 
     task = (await db.execute(select(Task).where(Task.id == task_id))).scalar_one_or_none()
     if not task:
@@ -112,10 +107,8 @@ async def create_scheduler(db: AsyncSession, *, user_id: str, payload: dict[str,
     await db.commit()
     await db.refresh(scheduler)
 
-    from ....runtime_lifecycle import get_task_scheduler
-
-    get_task_scheduler().request_reconcile()
-    applications = await _worker_applications(db, [scheduler])
+    _request_reconcile()
+    applications = await scheduler_worker_applications(db, [scheduler])
     return serialize_scheduler(scheduler, task, applications.get(scheduler.id))
 
 
@@ -124,7 +117,7 @@ async def update_scheduler(db: AsyncSession, *, scheduler_id: str, payload: dict
     if not scheduler:
         raise HTTPException(status_code=404, detail="Scheduler not found")
     if "cron_expression" in payload:
-        await _require_schedulable_cron(payload["cron_expression"])
+        await require_schedulable_cron(payload["cron_expression"])
     if "task_id" in payload:
         task_exists = (await db.execute(select(Task.id).where(Task.id == payload["task_id"]))).scalar_one_or_none()
         if task_exists is None:
@@ -136,17 +129,13 @@ async def update_scheduler(db: AsyncSession, *, scheduler_id: str, payload: dict
     await db.commit()
     await db.refresh(scheduler)
 
-    from ....runtime_lifecycle import get_task_scheduler
-
-    get_task_scheduler().request_reconcile()
+    _request_reconcile()
     task = (await db.execute(select(Task).where(Task.id == scheduler.task_id))).scalar_one_or_none()
-    applications = await _worker_applications(db, [scheduler])
+    applications = await scheduler_worker_applications(db, [scheduler])
     return serialize_scheduler(scheduler, task, applications.get(scheduler.id))
 
 
 async def preview_scheduler(payload: dict[str, Any]) -> dict[str, Any]:
-    from ....scheduler.dispatch.cron_schedule import preview_schedule
-
     return await preview_schedule(payload.get("cron_expression"), payload.get("count", 5))
 
 
@@ -155,10 +144,8 @@ async def delete_scheduler(db: AsyncSession, *, scheduler_id: str) -> dict[str, 
     if not scheduler:
         raise HTTPException(status_code=404, detail="Scheduler not found")
 
-    from ....runtime_lifecycle import get_task_scheduler
-
     await db.delete(scheduler)
     await db.commit()
     # After the commit: the guarded fire already refuses the deleted row; this only asks the owner to drop the job.
-    get_task_scheduler().request_reconcile()
+    _request_reconcile()
     return {"status": "deleted"}

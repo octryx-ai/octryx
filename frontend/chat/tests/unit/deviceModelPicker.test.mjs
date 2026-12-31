@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildChatSendBody } from "../../src/chat/chatSendPayload.ts";
+import { buildChatSendBody } from "../../src/features/composer/chatSendPayload.ts";
 import { keptModel, modelPillText, readDeviceModels } from "../../src/chat/devices/deviceModelsModel.ts";
 import { jobModelLabel, readJob } from "../../src/chat/devices/deviceJobsModel.ts";
-import { readableModelName } from "../../src/chat/devices/modelNames.ts";
+import { readableModelName } from "../../src/features/engines/modelNames.ts";
 
 const rows = readDeviceModels({ profile: "seat", reason: null, models: [
   { id: "sub-model", display_name: "sub-model", source: "subscription" },

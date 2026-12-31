@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from app.services.secure_work.jira_values import parse_datetime
+from app.services.secure_work.work_item_values import parse_datetime
 
 
 def test_offset_aware_timestamps_normalize_to_utc():

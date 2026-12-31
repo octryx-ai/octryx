@@ -23,6 +23,7 @@ from app.services.code_intelligence.graph_admin_serializers import (
     _serialize_graph_run,
 )
 from app.services.code_intelligence.mirror import mirror_status
+from app.services.code_intelligence.resource_diagnostics import run_resource_warnings
 from app.services.code_intelligence.storage_runtime import _coerce_dict
 from app.services.project_resource_policy import require_repository_operation
 
@@ -123,6 +124,7 @@ def _status_payload(
         "sync": sync_state,
         "stale_files": stale_files,
         "parse_errors": parse_errors,
+        "resource_warnings": run_resource_warnings(latest_run),
         "metrics": {
             "latest_duration_ms": latest_run.duration_ms,
             "latest_file_count": latest_run.file_count,

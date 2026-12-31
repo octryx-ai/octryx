@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 
+from octryx_review.verdict import MAX_REPLIES, MAX_REPLY_CHARS
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..workflow_runs.review.verdict import MAX_REPLIES, MAX_REPLY_CHARS
 from .comment_events import CommentEvent
 from .starter import CONTEXT_KEY
 

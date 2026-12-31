@@ -5,8 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from ..services.prompt_catalog.tool_descriptions import catalog_tool_description, catalog_tool_descriptions
+from ..tool_definitions import (
+    get_all_definitions,
+    get_tool_definition_metadata,
+    is_tool_definition_available_for_agent_type,
+)
 from .context import ToolContext
-from .definitions import get_all_definitions, get_tool_definition_metadata, is_tool_definition_available_for_agent_type
 from .visibility import blocked_inactive_connector_tool_result, tool_visibility_decision
 
 

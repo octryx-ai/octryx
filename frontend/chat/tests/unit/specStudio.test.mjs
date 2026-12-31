@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { nextChoice } from "../../src/layout/ChoiceGroup.ts";
-import { runStatusLabel } from "../../src/chat/workflowRun/workflowRunStatus.ts";
+import { runStatusLabel } from "../../src/features/workflowRun/workflowRunStatus.ts";
 import { specStudioAddress, specStudioHref } from "../../src/chat/specStudio/specStudioAddress.ts";
 import { answerOf, approveState, contrast, contrastRows, corporateAssetUrl, describeElement, directionsOf, effectiveDesign, mockScale, mockVariables, onAccent, pinPosition, validRadius, valueMark } from "../../src/chat/specStudio/specStudioModel.ts";
 import { normalizeHex } from "../../src/layout/ColorRow.ts";
@@ -137,7 +137,7 @@ test("a missing deviation reason is the product owner's point: no revision, the 
 });
 
 test("the Workspace select names the company default and a lock toggles one path", async () => {
-  const { companyDefaultLabel, toggleLock, LOCK_GROUPS } = await import("../../src/admin/components/corpIdentity/corpStudioLocksModel.ts");
+  const { companyDefaultLabel, toggleLock, LOCK_GROUPS } = await import("../../src/features/corpIdentity/corpStudioLocksModel.ts");
   assert.equal(companyDefaultLabel([{ id: "a", name: "House", is_default: true }, { id: "b", name: "Product" }]), "Company default (House)");
   assert.equal(companyDefaultLabel([]), "Company default (none yet)");
   assert.deepEqual(toggleLock(["light.accent"], "fonts.head", true), ["fonts.head", "light.accent"]);
@@ -147,7 +147,7 @@ test("the Workspace select names the company default and a lock toggles one path
 });
 
 test("people read token paths as names: deviations, open points and locks", async () => {
-  const { lockLabel, deviationPointText } = await import("../../src/admin/components/corpIdentity/corpStudioLocksModel.ts");
+  const { lockLabel, deviationPointText } = await import("../../src/features/corpIdentity/corpStudioLocksModel.ts");
   assert.equal(lockLabel("light.accent"), "Main action (light)");
   assert.equal(lockLabel("dark.muted"), "Muted text (dark)");
   assert.equal(lockLabel("fonts.head"), "Heading font");

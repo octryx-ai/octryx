@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 
 export const SKILL_CATALOG_PATH = "/api/v1/admin/skill-catalog";
 

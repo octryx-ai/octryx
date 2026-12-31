@@ -4,6 +4,7 @@
 // returned payload by that same rule; an entity the rule cannot explain is labelled as a server match
 // instead of being given a guessed reason. Neighbours of matches are shown for context only.
 
+import { text, type Locale } from "../../../i18n/index";
 import type { EntityGraphPayload } from "./entityGraphTypes";
 
 export type MatchBasis = "name" | "statement" | "server";
@@ -43,10 +44,15 @@ export function matchBases(
   return bases;
 }
 
-export function matchBasisLabel(basis: MatchBasis, query: string): string {
-  if (basis === "name") return `Name contains “${query.trim()}”`;
-  if (basis === "statement") return `A relationship statement mentions “${query.trim()}”`;
-  return "Matched by the server";
+export function matchBasisLabel(basis: MatchBasis, query: string, locale: Locale = "en"): string {
+  const term = text(locale, `“${query.trim()}”`, `„${query.trim()}“`);
+  if (basis === "name") return text(locale, `Name contains ${term}`, `Name enthält ${term}`);
+  if (basis === "statement") return text(locale, `A relationship statement mentions ${term}`, `Eine Beziehungsaussage erwähnt ${term}`);
+  return text(locale, "Matched by the server", "Vom Server als Treffer gemeldet");
+}
+
+export function matchCountLine(count: number, query: string, locale: Locale = "en"): string {
+  return text(locale, `${count} ${count === 1 ? "match" : "matches"} for “${query.trim()}”`, `${count} Treffer für „${query.trim()}“`);
 }
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

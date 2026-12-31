@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import McpServerRegistration, PluginInstall
 from ..plugins.mcp.models import MCPServerConfig
 from .mcp_audit_vocabulary import BLOCK_CREDENTIAL_MISSING as CREDENTIAL_MISSING
+from .plugin_install_reads.mcp_credential import image_server, reveal_token, serving_activation, token_entry
 
 CREDENTIAL_REFUSED = "mcp_credential_refused"  # audited as the connect's connection_failed
 REFUSED_STATUSES = frozenset({401, 403})
@@ -43,8 +44,6 @@ def runtime_name(registration: McpServerRegistration, workspace_id: str) -> str:
 
 async def activation_credential(db: AsyncSession, registration: McpServerRegistration, workspace_id: str,
                                 manager: Any) -> ActivationCredential | None:
-    from .plugins.mcp_credential import image_server, serving_activation, token_entry
-
     if not await image_server(db, registration.id):
         return None
     name = runtime_name(registration, workspace_id)
@@ -64,8 +63,6 @@ async def activation_credential(db: AsyncSession, registration: McpServerRegistr
 
 async def credentialed_config(db: AsyncSession, config: MCPServerConfig,
                               credential: ActivationCredential) -> MCPServerConfig:
-    from .plugins.mcp_credential import reveal_token
-
     token = await reveal_token(db, credential.install)
     if not token:
         raise _missing()

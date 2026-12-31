@@ -6,9 +6,11 @@ from typing import Any
 
 import pytest
 
-from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIAL_KEY
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_DATA_POLICY_DENIED, classify_runtime_error
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIAL_KEY
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_DATA_POLICY_DENIED
 from app.models import Project
+from app.services.gateway_contract.errors import GATEWAY_STATE_DATA_POLICY_DENIED
 from app.services.model_gateway.data_policy import (
     CLASSIFICATION_SOURCE_PROJECT_CONFIG,
     DENIAL_CLASS_INSUFFICIENT,
@@ -23,7 +25,6 @@ from app.services.model_gateway.litellm import (
     admit_gateway_runtimes,
     apply_model_policy_to_runtimes,
 )
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_DATA_POLICY_DENIED
 from app.services.model_gateway.litellm.evidence import CALL_EVIDENCE_KEYS
 from tests.model_gateway.conftest import (
     ALIAS,

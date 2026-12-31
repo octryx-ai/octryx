@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { StatusLabel } from "../../../../layout/StatusLabel";
-import { ChipListEditor, OptionCards } from "../../settingsKit/SettingsKit";
+import { ChipListEditor, OptionCards } from "../../../../features/settingsKit/SettingsKit";
 import { BRANCHES_HINT, DRAFTS_HINT, TRIGGER_OPTIONS, GATE_HINT, STATUS_OPTIONS } from "./prReviewBotTexts";
 import { BOT_STATUS_POLICIES, botControls, botSaveErrors, botSettingsBody, botSettingsProblems, hasBotErrors, providerLabel, readBotSaved, sameBotSettings, syncErrorText, syncResultText, webhookLine, type BotErrors, type BotRepository, type BotSettings, type BotTrigger } from "./prReviewBotModel";
 import { BotLimitsFields } from "./BotLimitsFields";

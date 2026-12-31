@@ -5,6 +5,7 @@ import pytest
 from app.models import User
 from app.services.engineering_knowledge import (
     KnowledgePackageValidationError,
+    apply_federation_export_control_to_fact,
     create_signed_engineering_knowledge_package,
     preview_federation_export_control,
     upsert_engineering_knowledge_node,
@@ -143,3 +144,19 @@ async def test_federation_export_preview_returns_redacted_safe_decisions(db, aut
     assert "pii:email" in preview["decisions"][0]["redaction_types"]
     assert "[EMAIL]" in preview["preview"][0]["summary"]
     assert "jane.doe@example.com" not in preview["preview"][0]["summary"]
+
+
+@pytest.mark.parametrize("fact", [
+    {"classification": "highly_confidential"},
+    {"classification": "internal", "properties": {"sensitivity": "highly_confidential"}},
+])
+@pytest.mark.parametrize("policy", [None, {"allowed_labels": ["public", "internal", "highly_confidential"]}])
+def test_an_unknown_label_requires_review(fact, policy):
+    _, decision = apply_federation_export_control_to_fact(fact, export_policy=policy)
+    assert decision["action"] == "requires_review"
+
+
+async def test_ordinary_text_in_a_list_is_not_a_label(db, auth_user):
+    node = await _node(db, auth_user, node_key="federation-list-text", properties={"tags": ["backend", "retry"]})
+    preview = await preview_federation_export_control(db, node_ids=[node.id])
+    assert preview["decisions"][0]["action"] == "exportable"

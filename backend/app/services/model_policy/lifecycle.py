@@ -15,7 +15,7 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_RETIRED,
 )
 from ...time_utils import utc_now
-from ..governance.four_eyes import SelfApprovalRefusedError, self_approve_review
+from ..governance.four_eyes import SelfApproval, SelfApprovalRefusedError
 from .errors import (
     APPROVAL_REFUSED,
     APPROVAL_REQUIRED,
@@ -91,7 +91,7 @@ async def publish_revision(
     user: User,
     recompute_digest: DigestFn,
     precheck: Precheck,
-    self_approve: bool = False,
+    self_approve: SelfApproval | None = None,
 ) -> dict[str, Any]:
     if revision.state != REVISION_STATE_IN_REVIEW:
         raise RegistryRefusalError(REVISION_NOT_IN_REVIEW, revision=revision.revision, state=revision.state)
@@ -99,7 +99,7 @@ async def publish_revision(
     await precheck()
     if self_approve and not approval_id:
         try:
-            approval_id = await self_approve_review(db, revision.approval_id, actor_id=user.id)
+            approval_id = await self_approve(db, revision.approval_id, actor_id=user.id)
         except SelfApprovalRefusedError as error:
             raise RegistryRefusalError(APPROVAL_REFUSED, revision=revision.revision, reason=error.code) from None
     gate = await check_publish_approval(

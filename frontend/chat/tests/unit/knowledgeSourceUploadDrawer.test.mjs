@@ -1,3 +1,4 @@
+import { setLocale } from "../../src/i18n/index.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { registerHooks } from "node:module";
@@ -5,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { transpileModule, ModuleKind, JsxEmit } from "typescript";
-import { workspaceKnowledgeApi } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import { workspaceKnowledgeApi } from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -94,7 +95,12 @@ test("upload keeps the existing workspace API and success result; an in-flight u
     await act(async () => finish({ revision_ordinal: 2, projection: "parsing", created: true }));
     assert.equal(panel.uploaded, 1);
     assert.match(JSON.stringify(panel.renderer.toJSON()), /uploaded/);
+    act(() => setLocale("de"));
+    assert.match(JSON.stringify(panel.renderer.toJSON()), /Revision 2 hochgeladen/);
+    assert.match(JSON.stringify(panel.renderer.toJSON()), /noch nicht durchsuchbar/);
+    act(() => panel.form().props.onSubmit({ preventDefault() {} }));
+    assert.equal(calls.length, 1, "a second submit cannot repeat the completed upload");
     panel.escape(); assert.equal(panel.closed, 1);
     assert.equal(panel.prompts.length, 0, "successful upload clears unsaved state");
-  } finally { panel.unmount(); workspaceKnowledgeApi.upload = originalUpload; }
+  } finally { panel.unmount(); setLocale("en"); workspaceKnowledgeApi.upload = originalUpload; }
 });

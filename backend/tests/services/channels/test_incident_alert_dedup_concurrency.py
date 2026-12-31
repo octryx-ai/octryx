@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.models import Project, Task, TaskRun, User
 from app.models.integration.webhook import Webhook, WebhookEvent
 from app.services.inbound_alerts import trigger
+from app.services.secure_work.intake.registry import sync_task_types
 from tests.alembic_model_parity_support import DIALECTS, migrated_database
 from tests.s5_alert_dedup_support import A, B, QueueOnly, am  # noqa: F401
 
@@ -54,7 +55,8 @@ async def _deliveries(url: str, payloads: list[dict], *, concurrent: bool, monke
                 webhook = await db.get(Webhook, webhook_id)
                 result = await trigger.receive_alert(db, webhook=webhook, body=b"{}", payload=payload,
                                                      verified=True, delivery_key=f"id:{uuid.uuid4().hex}",
-                                                     scheduler=QueueOnly(db))
+                                                     scheduler=QueueOnly(db),
+                                                     intake_task_types=sync_task_types)
                 return result["outcome"]
 
         if concurrent:

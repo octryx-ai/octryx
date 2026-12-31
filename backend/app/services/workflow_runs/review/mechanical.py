@@ -1,56 +1,48 @@
-"""Whether a file's change is purely mechanical, so a review may leave it out of the diff it shows; the rules are strict
-because this hides code from the reviewer."""
+"""The platform's side of the mechanical change check: git reads the change, ``octryx_review.mechanical`` decides."""
 
 from __future__ import annotations
 
-import ast
-import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from octryx_review import mechanical as contract
+from octryx_review.mechanical import WHITESPACE_FREE, same_python_tree
+
 from .. import safe_git
 
-WHITESPACE_FREE = frozenset({
-    ".json", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".dart", ".java", ".kt", ".kts", ".go", ".c", ".h",
-    ".cc", ".cpp", ".hpp", ".cs", ".swift", ".rs", ".scala", ".php", ".css", ".scss"})
-_PRAGMA = re.compile(r"#\s*(?:type:\s*ignore|noqa|pragma\b)|^#.*coding[:=]", re.IGNORECASE)
 
+@dataclass(frozen=True, slots=True)
+class GitChangeSource:
+    root: str | Path
+    base: str
+    head: str = ""
 
-def same_python_tree(before: str, after: str) -> bool:
-    def pragmas(text: str) -> list[str]:
-        return [line.strip() for line in text.splitlines() if _PRAGMA.search(line)]
+    async def _git(self, *args: str) -> str | None:
+        code, out, _err = await safe_git.git(self.root, *args)
+        return out if code == 0 else None
 
-    if pragmas(before) != pragmas(after):
-        return False
-    try:
-        return ast.dump(ast.parse(before)) == ast.dump(ast.parse(after))
-    except (SyntaxError, ValueError):
-        return False
+    async def _diff(self, *options: str, paths: tuple[str, ...]) -> str | None:
+        return await self._git(*safe_git.DIFF, *options, self.base, self.head or "--cached", "--", *paths)
+
+    async def exact_renames(self, old: str, path: str) -> frozenset[tuple[str, str]] | None:
+        out = await self._diff("--name-status", "-z", "-M100%", paths=(old, path))
+        return contract.exact_renames(out) if out is not None else None
+
+    async def diff(self, path: str, *, ignore_whitespace: bool) -> str | None:
+        options = ("-w", "--ignore-cr-at-eol", "--ignore-blank-lines") if ignore_whitespace else (
+            "--ignore-cr-at-eol",)
+        return await self._diff(*options, paths=(path,))
+
+    async def before(self, path: str) -> str | None:
+        return await self._git("show", f"{self.base}:{path}")
+
+    async def after(self, path: str) -> str | None:
+        return await self._git("show", f"{self.head}:{path}")  # without a head ``:path`` names the index
 
 
 async def mechanical_reason(root: str | Path, base: str, path: str, *, old: str = "", head: str = "") -> str:
-    target = ["--cached"] if not head else [head]
-    if old:
-        code, out, _err = await safe_git.git(root, *safe_git.DIFF, "--name-status", "-M100%", base, *target, "--",
-                                             old, path)
-        rows = [row.split("\t") for row in out.splitlines()] if code == 0 else []
-        renamed = any(len(row) == 3 and row[0] == "R100" and row[1] == old and row[2] == path for row in rows)
-        return f"renamed from {old} without a change" if renamed else ""
-    code, out, _err = await safe_git.git(root, *safe_git.DIFF, "--ignore-cr-at-eol", base, *target, "--", path)
-    if code != 0:
-        return ""
-    if not out.strip():
-        return "line endings only"
-    if Path(path).suffix.lower() in WHITESPACE_FREE:
-        code, out, _err = await safe_git.git(root, *safe_git.DIFF, "-w", "--ignore-cr-at-eol", "--ignore-blank-lines",
-                                             base, *target, "--", path)
-        return "whitespace only" if code == 0 and not out.strip() else ""
-    if path.endswith(".py"):
-        before = await safe_git.git(root, "show", f"{base}:{path}")
-        after = await safe_git.git(root, "show", f"{head}:{path}" if head else f":{path}")
-        if before[0] == 0 and after[0] == 0 and same_python_tree(before[1], after[1]):
-            return "same Python syntax tree (formatting or comments only)"
-    return ""
+    return await contract.mechanical_reason(GitChangeSource(root, base, head), path, old=old)
 
 
 async def verified_mechanical(run: Any, root: Path, base: str) -> list[tuple[str, str]]:
@@ -70,4 +62,4 @@ async def verified_mechanical(run: Any, root: Path, base: str) -> list[tuple[str
     return left_out
 
 
-__all__ = ["WHITESPACE_FREE", "mechanical_reason", "same_python_tree", "verified_mechanical"]
+__all__ = ["WHITESPACE_FREE", "GitChangeSource", "mechanical_reason", "same_python_tree", "verified_mechanical"]

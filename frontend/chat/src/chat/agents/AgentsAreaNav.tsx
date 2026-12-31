@@ -1,4 +1,4 @@
-import { SEAT_CARD_LABEL } from "./agentsFocus";
+import { SEAT_CARD_LABEL } from "../../features/agents/agentsFocus";
 
 export const AGENTS_NAV_ITEMS = [
   { key: "clients", label: "Connected clients", section: "Overview",

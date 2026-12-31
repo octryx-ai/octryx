@@ -2,7 +2,7 @@ import {
   formWithSecretRebindConfirmation,
   formWithoutSecretRebindConfirmation,
   parseSecretRebindRefusal,
-} from "../secretRebind/secretRebindModel";
+} from "../../features/navigation/secretRebind/secretRebindModel";
 import { blockedReentry, flowAtStep, refusedFlow } from "../secretRebind/secretRebindFlow";
 import type { SecretRebindFlow } from "../secretRebind/secretRebindFlow";
 import { classifyToolsConfigResponse, failureText } from "./toolsConfigSubmit";

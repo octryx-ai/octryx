@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from app.models import AuditLog, Session, ToolCall
 from app.models.project.knowledge_memory import KnowledgeMemoryItem
-from app.services.mcp_governed_knowledge import McpCaller, run_governed_mcp_tool
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import run_governed_mcp_tool
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 
 READ_WRITE = ("knowledge:read", "knowledge:write")
@@ -57,7 +58,9 @@ async def test_mcp_memory_is_scoped_by_the_connection_and_personal_memory_stays_
 
     # The Workspace must come from the connection; outside the grant or membership it is unknown.
     assert (await _mcp(db, _caller(owner_id), "memory_recall"))["state"] == "needs_configuration"
-    assert (await _mcp(db, _caller(owner_id, bound_project_ids=(workspace_id,)), "memory_recall"))["state"] == "ok"
+    bound = _caller(owner_id, bound_project_ids=(workspace_id,))
+    assert (await _mcp(db, bound, "memory_recall", purpose="list"))["state"] == "ok"
+    assert (await _mcp(db, bound, "memory_recall"))["items"] == []
     assert (await _mcp(db, _caller(owner_id, workspace_header=other_id), "memory_recall"))["state"] == "not_found"
     bound_elsewhere = _caller(owner_id, bound_project_ids=(other_id,), workspace_header=workspace_id)
     assert (await _mcp(db, bound_elsewhere, "memory_recall"))["state"] == "not_found"
@@ -81,7 +84,7 @@ async def test_the_mcp_server_offers_the_governed_tools_without_a_workspace_argu
     from app.services.mcp_knowledge_ledger_tools import register_knowledge_ledger_tools
 
     server = FastMCP("test")
-    register_governed_knowledge_tools(server, lambda ctx: ("u", None, None, ()))
+    register_governed_knowledge_tools(server, lambda ctx: ("u", None, None, ()), run_tool=run_governed_mcp_tool)
     register_knowledge_ledger_tools(server, lambda ctx: ("u", None, None, ()))
     tools = {tool.name: tool for tool in await server.list_tools()}
     # knowledge_search, knowledge_read, knowledge_changes and the memory tools are registry tools (``surfaces``).

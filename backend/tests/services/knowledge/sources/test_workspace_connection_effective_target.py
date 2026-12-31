@@ -13,7 +13,7 @@ from app.services.connector_health import list_connector_health_rows
 from app.services.knowledge.sources.sync.connections import resolve_connection
 from app.services.knowledge.sources.sync.contract import ConnectorError
 from app.services.secret import set_secret_value
-from app.services.tool_config import merge_tool_configs_into_project_config
+from app.services.workspace_connector_config import merge_tool_configs_into_project_config
 from tests.egress_support import stub_settings, use_stub_settings
 from tests.factories import make_project
 from tests.services.connectors.test_workspace_connector_connection import BASIC, PASSWORD, USER, _stub

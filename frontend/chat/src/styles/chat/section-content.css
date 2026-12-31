@@ -1,0 +1,214 @@
+/* Page content of the area pages: compact header, underline tabs, list toolbar and tables. Imported last in chat.css.
+   Every rule is scoped to the page header, the admin body or the Work body, so dialogs, side panels and the chat keep
+   their own look. The --cs-* tokens fall back to the theme tokens. */
+
+/* ---- Page header ------------------------------------------------------------------------------------------------- */
+.page-header__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.page-header__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--ds-control-sm);
+  height: var(--ds-control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  background: transparent;
+  color: var(--cs-ink-muted, var(--muted-strong));
+  cursor: pointer;
+}
+
+.page-header__info:hover,
+.page-header__info[aria-expanded="true"] {
+  background: var(--surface-overlay-hover);
+  color: var(--cs-ink, var(--text));
+}
+
+.page-header__info:focus-visible,
+.page-help-button:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+.page-header__info svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page-header__purpose { max-width: 64rem; }
+.page-header__purpose[hidden] { display: none; }
+
+.admin-panel__header .page-header,
+.work-area__main > .page-header {
+  min-height: 0;
+  border-bottom: 0;
+  background: var(--cs-page, var(--bg));
+  backdrop-filter: none;
+}
+
+.admin-panel__body,
+.work-area__body {
+  background: var(--cs-page, var(--bg));
+}
+
+/* ---- Page tabs: a flat row with an underline; filters and small sub-rows stay segmented. -------------------------- */
+:is(.aw-tabs-host, .admin-entry-tabs__row) > .ds-segments--regular {
+  display: flex;
+  width: 100%;
+  gap: var(--ds-space-4);
+  border: 0;
+  border-bottom: 1px solid var(--cs-border, var(--border));
+  border-radius: 0;
+  background: transparent;
+}
+
+:is(.aw-tabs-host, .admin-entry-tabs__row) > .ds-segments--regular .ds-segments__tab {
+  flex: none;
+  min-height: 2.25rem;
+  border-right: 0;
+  color: var(--cs-ink-muted, var(--muted-strong));
+}
+
+:is(.aw-tabs-host, .admin-entry-tabs__row) > .ds-segments--regular .ds-segments__tab.is-selected {
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--cs-accent, var(--accent));
+  color: var(--cs-ink, var(--text));
+}
+
+/* ---- Workflow list toolbar --------------------------------------------------------------------------------------- */
+.aw-page > .aw-list-head { gap: var(--ds-space-3); }
+.aw-page > .admin-panel__hint { margin: 0; }
+
+/* The search row is the toolbar without a role; the folded filters are a labelled group. */
+.aw-list-head > .aw-toolbar:not([role]) { position: relative; }
+
+.aw-list-head > .aw-toolbar:not([role])::before,
+.aw-list-head [aria-controls="workflows-filters"]::before {
+  content: "";
+  flex: none;
+  width: var(--ds-icon-md);
+  height: var(--ds-icon-md);
+  background: currentColor;
+  -webkit-mask: var(--aw-icon) center / contain no-repeat;
+  mask: var(--aw-icon) center / contain no-repeat;
+}
+
+.aw-list-head > .aw-toolbar:not([role])::before {
+  --aw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M16.5 16.5L21 21'/%3E%3C/svg%3E");
+  position: absolute;
+  z-index: 1;
+  top: calc((var(--ds-control-md) - var(--ds-icon-md)) / 2);
+  left: var(--ds-space-3);
+  color: var(--cs-ink-muted, var(--muted-strong));
+  pointer-events: none;
+}
+
+.aw-list-head [aria-controls="workflows-filters"]::before {
+  --aw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 7.5V19l-4-2v-4.5z'/%3E%3C/svg%3E");
+}
+
+.aw-list-head [aria-controls="workflows-filters"] {
+  display: inline-flex;
+  align-items: center;
+}
+
+.aw-list-head > .aw-toolbar:not([role]) > .admin-users__toolbar-input {
+  flex: 0 1 24rem;
+  min-width: 0;
+  padding-left: 2.25rem;
+  border-color: var(--cs-border, var(--border));
+  background: var(--cs-surface, var(--surface-overlay-strong));
+}
+
+.aw-list-head .admin-panel__action-btn--primary:not(:disabled) {
+  border-color: var(--cs-accent, var(--accent));
+  background: var(--cs-accent, var(--accent));
+  color: var(--ds-on-accent);
+}
+
+.aw-list-head .admin-panel__action-btn--primary:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+/* ---- Tables ------------------------------------------------------------------------------------------------------ */
+:is(.admin-panel__body, .work-area__body) :is(.admin-panel__table, .ds-table-wrap):not(.ds-panel *) {
+  border-color: var(--cs-border, var(--border));
+  background: var(--cs-surface, var(--ds-surface));
+}
+
+:is(.admin-panel__body, .work-area__body) :is(.admin-panel__table th, .ds-table__th):not(.ds-panel *) {
+  border-bottom-color: var(--cs-border, var(--border));
+  background: var(--cs-surface-raised, var(--ds-surface-raised));
+  color: var(--cs-ink-muted, var(--muted-strong));
+  font-size: var(--ds-text-2xs);
+  font-weight: var(--ds-weight-strong);
+  letter-spacing: var(--ds-tracking-caps);
+  text-transform: uppercase;
+}
+
+:is(.admin-panel__body, .work-area__body) :is(.admin-panel__table td, .ds-table__td):not(.ds-panel *) {
+  border-bottom-color: var(--cs-border, var(--border));
+}
+
+.aw-page .aw-table tbody tr:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: -2px;
+}
+
+.aw-page .aw-table .aw-sub.aw-mono {
+  color: var(--cs-ink-muted, var(--muted-strong));
+  font-family: inherit;
+}
+
+.aw-page .aw-table .ds-status--neutral {
+  border-color: var(--cs-border, var(--border));
+  background: var(--cs-surface-raised, var(--surface-overlay-strong));
+  color: var(--cs-ink, var(--text));
+}
+
+/* As cards (760 px and below) every value sits under its own label, so columns align only above that. */
+@media (min-width: 761px) {
+  .aw-page .aw-table th { height: 2.25rem; }
+  .aw-page .aw-table td { height: 3rem; }
+  .aw-page .aw-table:has(td.aw-num:last-child) th:last-child,
+  .aw-page .aw-table td.aw-num:last-child { text-align: right; }
+}
+
+@media (max-width: 760px) {
+  .aw-list-head > .aw-toolbar:not([role]) > .admin-users__toolbar-input { flex: 1 1 100%; }
+}
+
+/* ---- Desktop: the top bar and the sidebar already name the area and the group. ------------------------------------ */
+@media (min-width: 981px) {
+  .admin-panel__header .page-header,
+  .work-area__main > .page-header {
+    padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-2);
+  }
+
+  .page-header .page-header__eyebrow {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-panel__body,
+  .work-area__body {
+    padding: var(--ds-space-2) var(--ds-space-6) var(--ds-space-6);
+  }
+}

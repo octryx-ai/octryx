@@ -1,4 +1,5 @@
 // The phased canvas's custom React Flow nodes and edge: a box, a group frame, an arrow, and the family icons.
+import { say } from "./canvasText";
 import { memo } from "react";
 import {
   BaseEdge,
@@ -52,7 +53,8 @@ function BoxBadges({ data }: { data: BoxData }) {
     <span className="aw-pbox__badges">
       {data.badges.map((badge) => (
         <button key={`${badge.tone}-${badge.label}-${badge.edgeIds[0] ?? ""}`} type="button" className={`aw-pbadge aw-pbadge--${badge.tone} nodrag`}
-          title={data.editing ? `${badge.title}. Click to change this arrow.` : `${badge.title}. Click to see that box.`}
+          title={data.editing ? say(`${badge.title}. Click to change this arrow.`, `${badge.title}. Klicken, um den Pfeil zu ändern.`)
+            : say(`${badge.title}. Click to see that box.`, `${badge.title}. Klicken, um die Box zu sehen.`)}
           {...(data.editing ? {
             "data-testid": "designer-edge", "data-edge-id": badge.edgeIds[0], "data-source": data.id, "data-target": badge.target,
             "data-when": badge.when ?? "",
@@ -86,7 +88,7 @@ export const PhasedBox = memo(function PhasedBox({ data, selected }: NodeProps<N
           <FamilyIcon family={data.family} />
           {data.kindLine}
           {data.onUnfold ? (
-            <button type="button" className="aw-pgroup__toggle nodrag" aria-label={`Unfold ${data.title}`} title="Unfold the group"
+            <button type="button" className="aw-pgroup__toggle nodrag" aria-label={say(`Unfold ${data.title}`, `Aufklappen ${data.title}`)} title={say("Unfold the group", "Gruppe aufklappen")}
               onClick={(event) => { event.stopPropagation(); data.onUnfold?.(); }}><Chevron open={false} /></button>
           ) : null}
         </span>
@@ -98,12 +100,12 @@ export const PhasedBox = memo(function PhasedBox({ data, selected }: NodeProps<N
       {data.subtitle ? <span className="aw-pbox__sub" title={data.subtitle}>{data.subtitle}</span> : null}
       <BoxBadges data={data} />
       {data.onMenu ? (
-        <button type="button" className="aw-pbox__menu nodrag" data-testid="designer-node-menu" aria-label={`More for ${data.title}`}
-          title="Connect, copy or delete" onClick={(event) => { event.stopPropagation(); data.onMenu?.(); }}>⋯</button>
+        <button type="button" className="aw-pbox__menu nodrag" data-testid="designer-node-menu" aria-label={say(`More for ${data.title}`, `Mehr zu ${data.title}`)}
+          title={say("Connect, copy or delete", "Verbinden, kopieren oder löschen")} onClick={(event) => { event.stopPropagation(); data.onMenu?.(); }}>⋯</button>
       ) : null}
       <Handle type="source" position={data.lr ? Position.Right : Position.Bottom}
         className={`aw-pbox__handle${data.editing ? " aw-pbox__port" : ""}`} isConnectable={data.editing}
-        {...(data.editing ? { "data-testid": "designer-port-out", title: "Drag to the next box" } : {})} />
+        {...(data.editing ? { "data-testid": "designer-port-out", title: say("Drag to the next box", "Zur nächsten Box ziehen") } : {})} />
     </div>
   );
 });
@@ -111,17 +113,17 @@ export const PhasedBox = memo(function PhasedBox({ data, selected }: NodeProps<N
 // An unfolded group: a frame behind its boxes with the fold control and how many boxes it holds (a phase's box names
 // its group; a run of steps and a hand-made group say their name).
 export const PhasedGroup = memo(function PhasedGroup({ data }: NodeProps<Node<GroupData>>) {
-  const count = data.kind === "steps" ? `${data.count} steps` : `${data.count} boxes`;
+  const count = data.kind === "steps" ? say(`${data.count} steps`, `${data.count} Schritte`) : say(`${data.count} boxes`, `${data.count} Boxen`);
   const said = data.kind === "phase" || !data.kind ? count : `${data.title} · ${count}`;
   return (
     <div className="aw-pgroup">
       <span className="aw-pgroup__head" title={`${data.title}: ${count}`}>
-        <button type="button" className="aw-pgroup__toggle nodrag" aria-label={`Fold ${data.title}`} title="Fold into one box"
+        <button type="button" className="aw-pgroup__toggle nodrag" aria-label={say(`Fold ${data.title}`, `Zuklappen ${data.title}`)} title={say("Fold into one box", "Zu einer Box zusammenfassen")}
           onClick={(event) => { event.stopPropagation(); data.onFold(); }}><Chevron open /></button>
         <span className="aw-pgroup__title">{said}</span>
         {data.onEdit ? (
-          <button type="button" className="aw-pgroup__edit nodrag" data-testid="designer-group-edit" aria-label={`Rename or ungroup ${data.title}`}
-            title="Rename or ungroup" onClick={(event) => { event.stopPropagation(); data.onEdit?.(); }}>Edit</button>
+          <button type="button" className="aw-pgroup__edit nodrag" data-testid="designer-group-edit" aria-label={say(`Rename or ungroup ${data.title}`, `Umbenennen oder auflösen ${data.title}`)}
+            title={say("Rename or ungroup", "Umbenennen oder auflösen")} onClick={(event) => { event.stopPropagation(); data.onEdit?.(); }}>{say("Edit", "Bearbeiten")}</button>
         ) : null}
       </span>
     </div>
@@ -139,7 +141,7 @@ export const PhasedArrow = memo(function PhasedArrow({ id, data }: EdgeProps<Edg
           <button type="button" className={`aw-parrow__chip aw-parrow__label--${data.tone} nodrag nopan${data.selected ? " is-selected" : ""}`}
             style={{ transform: `translate(-50%, -50%) translate(${data.at.x}px, ${data.at.y}px)` }}
             data-testid="designer-edge" data-edge-id={id} data-source={data.source} data-target={data.target} data-when={data.when ?? ""}
-            title={data.title || "Click to change this arrow"} onClick={(event) => { event.stopPropagation(); data.onSelect?.(); }}>
+            title={data.title || say("Click to change this arrow", "Klicken, um diesen Pfeil zu ändern")} onClick={(event) => { event.stopPropagation(); data.onSelect?.(); }}>
             {data.label || "→"}
           </button>
         </EdgeLabelRenderer>

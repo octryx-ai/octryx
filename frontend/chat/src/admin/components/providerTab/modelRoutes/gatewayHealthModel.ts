@@ -1,6 +1,7 @@
 import type { StatusTone } from "../../../../layout/StatusLabel";
-import { readJson } from "../../../utils/adminPanelHelpers";
-import { formatDateTime } from "../../../utils/dateTime";
+import { text as t, type Locale } from "../../../../i18n/index";
+import { readJson } from "../../../../features/format/adminPanelHelpers";
+import { formatDateTime } from "../../../../features/format/dateTime";
 
 // How this API process last found the bundled LiteLLM (``services/model_gateway/health``); fixed codes only.
 export type GatewayFailure = { state: string; reason: string; http_status: number | null; at: string | null };
@@ -15,7 +16,8 @@ export type GatewayHealth = {
 export const loadGatewayHealth = () =>
   readJson<{ health: GatewayHealth | null }>("/admin/chat/api/panel/model-gateway/health");
 
-const when = (at: string | null, format: (at: string) => string) => (at ? format(at) : "never");
+const when = (at: string | null, format: (at: string) => string, locale: Locale) =>
+  (at ? format(at) : t(locale, "never", "nie"));
 
 function failureText(failure: GatewayFailure | null): string {
   if (!failure) return "";
@@ -26,18 +28,25 @@ function failureText(failure: GatewayFailure | null): string {
 export type GatewayHealthLine = { label: string; tone: StatusTone; text: string };
 
 export function gatewayHealthLine(health: GatewayHealth,
-  format: (at: string) => string = (at) => formatDateTime(at)): GatewayHealthLine {
-  const answered = health.last_success_at ?? health.last_probe_ok_at;
+  format: (at: string) => string = (at) => formatDateTime(at), locale: Locale = "en"): GatewayHealthLine {
+  const answered = when(health.last_success_at ?? health.last_probe_ok_at, format, locale);
+  const failure = failureText(health.last_failure);
   if (health.state === "down") {
-    return { label: "Down", tone: "problem", text: `LiteLLM does not answer since ${when(health.down_since, format)}: `
-      + `${failureText(health.last_failure)}. Turns end with "model gateway unavailable"; runs wait for it.` };
+    const since = when(health.down_since, format, locale);
+    return { label: t(locale, "Down", "Ausgefallen"), tone: "problem", text: t(locale,
+      `LiteLLM does not answer since ${since}: ${failure}. Turns end with "model gateway unavailable"; runs wait for it.`,
+      `LiteLLM antwortet nicht seit ${since}: ${failure}. Chat-Anfragen enden mit „Modell-Gateway nicht verfügbar“; Ausführungen warten darauf.`) };
   }
   if (health.state === "degraded") {
-    return { label: "Degraded", tone: "attention", text: "LiteLLM answers; a provider behind it refused at "
-      + `${when(health.last_failure?.at ?? null, format)}: ${failureText(health.last_failure)}.` };
+    const refused = when(health.last_failure?.at ?? null, format, locale);
+    return { label: t(locale, "Degraded", "Eingeschränkt"), tone: "attention", text: t(locale,
+      `LiteLLM answers; a provider behind it refused at ${refused}: ${failure}.`,
+      `LiteLLM antwortet; ein Anbieter dahinter hat abgelehnt (${refused}): ${failure}.`) };
   }
   if (health.state === "up") {
-    return { label: "Answers", tone: "neutral", text: `LiteLLM answers (last answer ${when(answered, format)}).` };
+    return { label: t(locale, "Answers", "Antwortet"), tone: "neutral",
+      text: t(locale, `LiteLLM answers (last answer ${answered}).`, `LiteLLM antwortet (letzte Antwort: ${answered}).`) };
   }
-  return { label: "Not checked", tone: "neutral", text: "LiteLLM has not been checked yet." };
+  return { label: t(locale, "Not checked", "Nicht geprüft"), tone: "neutral",
+    text: t(locale, "LiteLLM has not been checked yet.", "LiteLLM wurde noch nicht geprüft.") };
 }

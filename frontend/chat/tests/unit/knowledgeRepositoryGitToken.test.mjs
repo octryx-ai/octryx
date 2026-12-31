@@ -14,8 +14,8 @@ import { afterEach, test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { repositoryConnectorConfig } from "../../src/admin/components/workspaceKnowledge/connectionRepositoryModel.ts";
-import { reasonText } from "../../src/admin/components/workspaceKnowledge/connectorReasons.ts";
-import { takesGitToken } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
+import { reasonText } from "../../src/features/workspaceKnowledge/connectorReasons.ts";
+import { takesGitToken } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");

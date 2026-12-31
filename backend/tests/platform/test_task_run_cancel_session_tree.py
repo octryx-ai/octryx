@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from app import runtime_lifecycle
 from app.models import Session, TaskRun
-from app.services.admin.task._admin_task_management import cancel_task_run
+from app.services.admin.task.task_run_control import cancel_task_run
 from tests.action_agent_binding_support import _task
 from tests.devices.device_support import user_named
 from tests.scheduler.test_action_runtime_admission import _project

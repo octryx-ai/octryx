@@ -1,10 +1,11 @@
-"""kubectl argv for the Kubernetes tools, and the one decision on read-only kubectl commands."""
+"""kubectl argv of the platform's Kubernetes tools: the refused subcommands, Secret reads and namespaces."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from .kubernetes_kubectl_flags import CONNECTION_OVERRIDE_FLAGS, parse_kubectl_args
+from app.tool_contracts.kubectl_args import parse_kubectl_args
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only
 
 KUBECTL_SUBCOMMAND_MISSING = "kubectl_subcommand_missing"
 KUBECTL_SUBCOMMAND_FORBIDDEN = "kubectl_subcommand_forbidden"
@@ -23,40 +24,6 @@ _CONFIGMAP_RESOURCES = frozenset({"configmap", "configmaps", "cm"})
 # Output formats that print a resource's data (a plain table or ``name`` does not).
 _DATA_OUTPUT_FORMATS = frozenset({"json", "yaml", "jsonpath", "jsonpath-as-json", "go-template", "template",
                                   "custom-columns"})
-# Output formats that print the API answer or apply an INLINE template. The ``*-file`` formats
-# (``go-template-file``, ``jsonpath-file``, ``custom-columns-file``, ``templatefile``) read a local file
-# named by the agent, and so does ``--template`` with them: refused. Anything else fails closed.
-INLINE_OUTPUT_FORMATS: frozenset[str] = frozenset({
-    "json", "yaml", "wide", "name", "jsonpath", "jsonpath-as-json", "go-template", "template", "custom-columns",
-    "plaintext", "plaintext-openapiv2",
-})
-# Read leaves where a positional word would be a further subcommand (``cluster-info dump`` writes files).
-_BARE_LEAVES = frozenset({"cluster-info"})
-
-
-def kubectl_is_read_only(args: Sequence[str], *, context_selectable: bool = False) -> bool:
-    if not args:
-        return False
-    parsed = parse_kubectl_args(args)
-    if parsed is None or parsed.leaf is None:
-        return False
-    overrides = set(parsed.flags) & CONNECTION_OVERRIDE_FLAGS
-    if context_selectable:
-        overrides.discard("context")
-    if overrides:
-        return False
-    if any(name == "output" and not _inline_output(value) for name, value in parsed.values):
-        return False
-    return not (parsed.leaf in _BARE_LEAVES and parsed.positionals)
-
-
-def _inline_output(value: str) -> bool:
-    return value.split("=", 1)[0] in INLINE_OUTPUT_FORMATS
-
-
-def kubectl_subcommand(args: Sequence[str]) -> str:
-    parsed = parse_kubectl_args(args)
-    return parsed.path[0] if parsed is not None and parsed.path else ""
 
 
 def kubectl_subcommand_refusal(args: Sequence[str]) -> str | None:

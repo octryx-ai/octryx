@@ -1,0 +1,6 @@
+# Optional authoring. Merge with docker-compose.yml, never use this file on its own.
+services:
+  api:
+    image: octryx-api-office:local
+    build:
+      target: api-office

@@ -14,6 +14,18 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value as Record<string, unknown>;
 }
 
+// What the open thread's context records for the trace: the turn's diff, its workflow routing and its contract.
+function threadTraceRecords(threadContext: unknown) {
+  const context = asRecord(threadContext);
+  const analysis = asRecord(context?.request_analysis);
+  return {
+    turnDiff: asRecord(context?.turn_diff) ?? null,
+    routingResolution:
+      asRecord(analysis?.workflow_routing_policy_resolution) ?? null,
+    workflowContract: asRecord(analysis?.workflow_contract) ?? null,
+  };
+}
+
 type AppContainerOverlaysProps = any;
 
 export function AppContainerOverlays({
@@ -27,6 +39,9 @@ export function AppContainerOverlays({
   previewArtifact,
   canInspectSetup = false,
 }: AppContainerOverlaysProps) {
+  const { turnDiff, routingResolution, workflowContract } = threadTraceRecords(
+    chatState?.selectedThreadContext?.context,
+  );
   return (
     <>
       <Suspense fallback={null}>
@@ -34,27 +49,9 @@ export function AppContainerOverlays({
           open={traceOpen}
           events={chatState?.traceEvents ?? []}
           sessionId={chatState?.selectedSession?.id ?? null}
-          turnDiff={
-            asRecord(
-              asRecord(chatState?.selectedThreadContext?.context)?.turn_diff,
-            ) ?? null
-          }
-          routingResolution={
-            asRecord(
-              asRecord(
-                asRecord(chatState?.selectedThreadContext?.context)
-                  ?.request_analysis,
-              )?.workflow_routing_policy_resolution,
-            ) ?? null
-          }
-          workflowContract={
-            asRecord(
-              asRecord(
-                asRecord(chatState?.selectedThreadContext?.context)
-                  ?.request_analysis,
-              )?.workflow_contract,
-            ) ?? null
-          }
+          turnDiff={turnDiff}
+          routingResolution={routingResolution}
+          workflowContract={workflowContract}
           onRetryFromToolEvent={(event: any) => {
             const prompt =
               (event.messageId

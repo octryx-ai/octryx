@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -8,6 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.services.authorization.authority import is_global_admin
 
 from ...models import (
     AgentWorker,
@@ -18,7 +20,6 @@ from ...models import (
     WorkerTrustEvent,
 )
 from ...time_utils import ensure_utc, utc_now_aware
-from ..admin.governance.admin_access_service import is_global_admin
 
 
 def _safe_timezone(value: str | None) -> ZoneInfo:
@@ -35,6 +36,12 @@ def _local_now(worker: AgentWorker, now: datetime | None = None) -> datetime:
 
 def _local_date(worker: AgentWorker, current: datetime | None = None) -> date:
     return _local_now(worker, current).date()
+
+
+def local_day_so_far(worker: AgentWorker, now: datetime | None = None) -> tuple[datetime, datetime]:
+    local = _local_now(worker, now)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return midnight.astimezone(UTC), local.astimezone(UTC)
 
 
 def _serialize_shift(row: WorkerShift) -> dict[str, Any]:

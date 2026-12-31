@@ -1,5 +1,6 @@
+import { text, useLocale } from "../../../i18n/index";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import type { AvailablePlugin, AvailableViewer } from "./pluginsApi";
+import type { AvailablePlugin, AvailableViewer } from "../../../features/plugins/pluginsApi";
 import { activeWorkspacesText, availableRow } from "./pluginsModel";
 import { PluginSwitch } from "./PluginSwitch";
 
@@ -18,12 +19,14 @@ export function AvailablePluginList({ plugins, viewer, states = {}, workspaces =
   onOpen?: (item: AvailablePlugin) => void;
   onSettings?: (item: AvailablePlugin) => void;
 }) {
+  const locale = useLocale();
+  const needsSettings = text(locale, "Needs settings", "Einstellungen nötig");
   return (
     <ul className="plg-avail" data-testid="plugins-available">
       {plugins.map((item) => {
-        const row = availableRow(item, workspaces ? null : viewer);
+        const row = availableRow(item, workspaces ? null : viewer, locale);
         const state = states[item.plugin] ?? {};
-        const count = workspaces ? activeWorkspacesText(item.active_workspaces) : "";
+        const count = workspaces ? activeWorkspacesText(item.active_workspaces, locale) : "";
         return (
           <li key={row.key} className={`plg-avail__row${row.missing ? " is-missing" : ""}`} data-testid="plugin-row" data-plugin={row.key}>
             <div className="plg-avail__main">
@@ -32,13 +35,13 @@ export function AvailablePluginList({ plugins, viewer, states = {}, workspaces =
                   <button type="button" className="plg-avail__name ds-link-button" onClick={() => onOpen(item)} data-testid="plugin-open">{row.name}</button>
                 ) : <span className="plg-avail__name">{row.name}</span>}
                 <span className="plg-muted">{row.meta}</span>
-                {row.missing ? <StatusLabel label="Missing from the image" tone="neutral" testId="plugin-missing" /> : null}
+                {row.missing ? <StatusLabel label={text(locale, "Missing from the image", "Fehlt im Image")} tone="neutral" testId="plugin-missing" /> : null}
                 {row.needsSettings ? (
                   onSettings && row.switchable ? (
                     <button type="button" className="plg-avail__flag" onClick={() => onSettings(item)} data-testid="plugin-needs-settings">
-                      <StatusLabel label="Needs settings" tone="attention" />
+                      <StatusLabel label={needsSettings} tone="attention" />
                     </button>
-                  ) : <StatusLabel label="Needs settings" tone="attention" testId="plugin-needs-settings" />
+                  ) : <StatusLabel label={needsSettings} tone="attention" testId="plugin-needs-settings" />
                 ) : null}
               </div>
               {row.description ? <p className="plg-avail__text">{row.description}</p> : null}

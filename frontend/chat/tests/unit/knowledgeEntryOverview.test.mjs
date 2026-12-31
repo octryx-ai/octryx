@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { approveActionLabel, hasNoDocuments, indexingJobs, researchCounts } from "../../src/chat/knowledge/knowledgeEntryModel.ts";
-import { requestDocumentUpload, takeDocumentUploadRequest } from "../../src/chat/knowledge/knowledgeEntryIntent.ts";
-import { useKnowledgeEntryOverview } from "../../src/chat/knowledge/useKnowledgeEntryOverview.ts";
-import { workspaceScopedHref } from "../../src/chat/knowledge/knowledgeNavigation.ts";
+import { approveActionLabel, hasNoDocuments, indexingJobs, researchCounts } from "../../src/features/knowledge/knowledgeEntryModel.ts";
+import { requestDocumentUpload, takeDocumentUploadRequest } from "../../src/features/knowledge/knowledgeEntryIntent.ts";
+import { useKnowledgeEntryOverview } from "../../src/features/knowledge/useKnowledgeEntryOverview.ts";
+import { workspaceScopedHref } from "../../src/features/knowledge/knowledgeNavigation.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { act } = TestRenderer;

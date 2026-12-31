@@ -19,7 +19,7 @@ TRIGGER_SCHEDULED = "scheduled"
 MODE_FULL = "full"
 MODE_INCREMENTAL = "incremental"
 MODE_INCREMENTAL_FALLBACK = "incremental_fallback"
-# CQL reads a date in the requesting account's time zone (up to UTC+14), so the window covers that
+# A source may read dates in the account time zone (up to UTC+14), so the window covers that
 # offset plus a margin; a re-listed unchanged page costs a header, never a fetch.
 CHANGES_SAFETY_WINDOW = timedelta(hours=15)
 

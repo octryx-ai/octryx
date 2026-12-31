@@ -1,0 +1,25 @@
+/* Classification: on a phone the rules matrix reads as one card per rule, with every level named beside its value, so no
+   level is cut off. The head stays as a row of level buttons, because they open the level. Tokens only. */
+@media (max-width: 760px) {
+  .sk-matrix.classification-matrix { display: block; min-width: 0; }
+  .classification-matrix tbody { display: block; }
+  .classification-matrix thead { display: block; }
+  .classification-matrix thead tr { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border-soft); }
+  .classification-matrix thead th { display: block; padding: 0.25rem 0; border: 0; background: transparent; }
+  .classification-matrix thead th:first-child,
+  .classification-matrix thead th small { display: none; }
+  .classification-matrix tbody tr { display: block; border-bottom: 1px solid var(--border-soft); }
+  .classification-matrix tbody tr:last-child { border-bottom: 0; }
+  .classification-matrix tbody tr th { display: block; width: auto; border-bottom: 0; overflow-wrap: anywhere; }
+  .classification-matrix tbody td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 0.75rem;
+    align-items: center;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+  .classification-matrix tbody td::before { content: attr(data-label); color: var(--muted-strong); }
+  .classification-matrix tbody td .sk-cell { justify-self: start; text-align: left; }
+  .classification-matrix tbody td .matrix-was { grid-column: 2; }
+}

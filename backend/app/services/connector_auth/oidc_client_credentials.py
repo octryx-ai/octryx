@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..url_userinfo import carries_userinfo
+
 CLIENT_SECRET_POST = "client_secret_post"
 CLIENT_SECRET_BASIC = "client_secret_basic"
 CLIENT_AUTH_METHODS = (CLIENT_SECRET_POST, CLIENT_SECRET_BASIC)
@@ -105,9 +107,6 @@ def _is_loopback(host: str) -> bool:
 
 
 def token_url_problem(value: object) -> str | None:
-    # Imported here because the tool_config package imports the auth modules.
-    from ..tool_config.url_userinfo import carries_userinfo
-
     text = value.strip() if isinstance(value, str) else ""
     if not text or carries_userinfo(text):
         return MESSAGES[CODE_TOKEN_URL_INVALID]

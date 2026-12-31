@@ -3,8 +3,8 @@
 // The server keeps one text answer per decision (`reason` of the change action); this module splits it into one
 // field per question and per finding for the person, and joins the fields back into that one text.
 
-import { WORKFLOW_RUNS_PATH } from "./workflowRunRequests";
-import { type RunAction, type RunWaiting, type WorkflowRun } from "./workflowRunTypes";
+import { WORKFLOW_RUNS_PATH } from "../../features/workflowRun/workflowRunRequests";
+import { type RunAction, type RunWaiting, type WorkflowRun } from "../../features/workflowRun/workflowRunTypes";
 
 export type DecisionFinding = {
   severity: string;

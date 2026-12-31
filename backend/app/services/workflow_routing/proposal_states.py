@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-WORKFLOW_PROPOSAL_KEY = "workflow_proposal"
-WORKFLOW_PROPOSAL_SOURCE = "workflow_proposal"
+from ..workflow_selection.resolution_states import (
+    STATUS_DISABLED,
+    STATUS_NEEDS_CONFIRMATION,
+    WORKFLOW_PROPOSAL_KEY,
+    WORKFLOW_PROPOSAL_SOURCE,
+)
+
 WORKFLOW_PROPOSAL_VERSION = "workflow_proposal.v1"
 # Explicit "no workflow" selection: no proposal call; a published workflow cannot be selected under this key.
 WORKFLOW_KEY_NONE = "none"
 
-STATUS_NEEDS_CONFIRMATION = "needs_confirmation"
 STATUS_NONE = "none"
-STATUS_DISABLED = "disabled"
 # The turn runs as a plain chat and the workflow is shown next to the answer as an optional offer.
 STATUS_OFFERED = "offered"
 PROPOSAL_STATUSES = frozenset({STATUS_NEEDS_CONFIRMATION, STATUS_NONE, STATUS_DISABLED, STATUS_OFFERED})

@@ -1,3 +1,4 @@
+import "./officeInstalled.mjs";
 // Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/adminEntries.test.mjs
 // Admin has seven entries, each one page; every other page is a view
 // (segment) of one entry, keeps its page id and deep-link parameters, and Admin opens on Problems.
@@ -10,9 +11,10 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 
-import { ADMIN_ENTRIES, ADMIN_ENTRY_ALIASES, entryPages, locateAdminPage } from "../../src/admin/config/adminEntries.ts";
-import { listAdminAreaTabRefs, resolveAdminAreaTab, resolveAdminSidebarTab } from "../../src/admin/config/adminPanelAreas.ts";
-import { withAreaTab, readAreaTabFromSearch } from "../../src/chat/areaNavigation.ts";
+import { readAreaNavigation } from "../../src/chat/appAreaNavigation.ts";
+import { ADMIN_ENTRIES, ADMIN_ENTRY_ALIASES, entryPages, locateAdminPage } from "../../src/features/navigation/adminEntries.ts";
+import { listAdminAreaTabRefs, resolveAdminAreaTab, resolveAdminSidebarTab } from "../../src/features/navigation/adminPanelAreas.ts";
+import { withAreaTab, readAreaTabFromSearch } from "../../src/features/navigation/areaNavigation.ts";
 
 const require = createRequire(import.meta.url), ts = require("typescript");
 const { act } = TestRenderer;
@@ -43,13 +45,13 @@ function load(relative) {
 
 const text = (node) => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
 
-// Every page the Admin menu listed before N1, with its (entry, view key).
+// Every current Admin page and its (entry, view key).
 const OLD_MENU = {
-  adminProblems: ["problems", null], projects: ["workspaces", null],
+  projects: ["workspaces", null],
   adminConnections: ["connections", "connections"], connectors: ["connections", "connections"], mcp: ["connections", "mcp"],
-  restApis: ["connections", "restApis"], restApiCalls: ["connections", "restApis"],
+  restApis: ["connections", "restApis"],
   databases: ["connections", "databases"], channels: ["connections", "channels"], webhooks: ["connections", "webhooks"],
-  schedulers: ["connections", "schedules"], tasks: ["connections", "schedules"],
+  researchPolicies: ["rules", "research"],
   modelsOverview: ["models", "overview"], providers: ["models", "providers"], modelCatalog: ["models", "catalog"], modelOrder: ["models", "defaults"],
   runtimePolicyLists: ["models", "defaults"], runtimeLimits: ["models", "budgets"],
   cedarPolicies: ["rules", "policies"], policyTestBench: ["rules", "policies"],
@@ -65,18 +67,18 @@ const OLD_MENU = {
   promptCatalog: ["platform", "advanced"],
 };
 
-test("the menu renders exactly seven entries; Admin opens on Problems", () => {
+test("the menu renders six entries; Admin opens on Workspaces", () => {
   const menu = listAdminAreaTabRefs("admin").filter((ref) => !ref.hidden);
-  assert.deepEqual(menu.map((ref) => ref.label), ["Problems", "Workspaces", "Connections", "Models", "Rules", "People & sign-in", "Platform"]);
-  assert.equal(resolveAdminAreaTab("admin", null), "adminProblems");
-  assert.equal(resolveAdminAreaTab("admin", "no-such-page"), "adminProblems");
-  // Without a page in the link, the app and the panel start on Problems, not on a valid page of another entry
+  assert.deepEqual(menu.map((ref) => ref.label), ["Workspaces", "Connections", "Models", "Rules", "People & sign-in", "Platform"]);
+  assert.equal(resolveAdminAreaTab("admin", null), "projects");
+  assert.equal(resolveAdminAreaTab("admin", "no-such-page"), "projects");
+  // Without a page in the link, the app and the panel start on Workspaces, not on a valid page of another entry
   // (Admin opened on People & sign-in because the start tab was "users").
-  const appState = fs.readFileSync(path.join(SRC, "chat/useAppContainerState.ts"), "utf8");
-  assert.match(appState, /readAreaTabFromSearch\(window\.location\.search\) \|\| "adminProblems"/);
-  assert.match(fs.readFileSync(path.join(SRC, "admin/AdminPanelContainer.tsx"), "utf8"), /initialTab = "adminProblems"/);
-  // The profile menu's "Platform settings" opens Admin on Problems too.
-  assert.match(fs.readFileSync(path.join(SRC, "chat/AreaRail.tsx"), "utf8"), /openSettingsTab\("adminProblems", "admin"\)/);
+  assert.deepEqual(readAreaNavigation("?area=admin"), { area: "admin", tab: "projects", visit: 0 });
+  assert.equal(readAreaNavigation("?area=admin&tab=users").tab, "users");
+  assert.match(fs.readFileSync(path.join(SRC, "admin/AdminPanelContainer.tsx"), "utf8"), /initialTab = "projects"/);
+  // The profile menu's "Platform settings" opens Admin on Workspaces too.
+  assert.match(fs.readFileSync(path.join(SRC, "chat/RailAccount.tsx"), "utf8"), /openSettingsTab\("projects", "admin"\)/);
 });
 
 test("every old admin page id maps to one (entry, view), still opens and keeps its entry selected", () => {
@@ -124,10 +126,17 @@ test("an entry page shows its views as segments and a second row for a view with
   act(() => tabs.find((node) => text(node) === "Budgets").props.onClick());
   assert.deepEqual(models.opened, ["runtimeLimits"]);
 
-  const schedules = renderTabs({ tab: "tasks" });
+  const schedules = renderTabs({ tab: "adminConnections" });
   const rows = schedules.view.root.findAll((node) => node.props?.role === "tablist");
-  assert.equal(rows.length, 2, "views + the Schedules pages");
-  assert.deepEqual(rows[1].findAll((node) => node.props?.role === "tab").map(text), ["Schedulers", "Actions"]);
+  assert.equal(rows.length, 1);
+  const pointers = (panel) => panel.view.root.findAll((node) => node.props?.["data-testid"] === "admin-entry-pointer");
+  for (const pointer of pointers(schedules)) act(() => pointer.props.onClick());
+  assert.deepEqual(schedules.opened, ["schedulers", "tasks", "adminProblems"]);
+  const rest = renderTabs({ tab: "restApis" });
+  act(() => pointers(rest)[0].props.onClick());
+  assert.deepEqual(rest.opened, ["restApiCalls"]);
+  const roles = renderTabs({ tab: "workRoles" });
+  assert.equal(roles.view.root.findAll((node) => node.props?.role === "tablist").length, 2);
   const repositories = schedules.view.root.findAll((node) => node.props?.role === "tab").find((node) => text(node) === "Repositories");
   act(() => repositories.props.onClick());
   assert.deepEqual(schedules.external, ["coding:repositories"]);
@@ -144,7 +153,7 @@ test("an entry page shows its views as segments and a second row for a view with
   const ruleRows = rules.view.root.findAll((node) => node.props?.role === "tablist");
   assert.equal(ruleRows.length, 1, "a one-page view adds no second row");
   assert.deepEqual(ruleRows[0].findAll((node) => node.props?.role === "tab").map(text),
-    ["Policies", "Approval rule", "Tool & approval policies", "Command safety", "Content security", "Classification"]);
+    ["Policies", "Research profiles", "Approval rule", "Tool & approval policies", "Command safety", "Content security", "Classification"]);
 
   const problems = renderTabs({ tab: "adminProblems" });
   assert.equal(problems.view.toJSON(), null, "Problems has no views");

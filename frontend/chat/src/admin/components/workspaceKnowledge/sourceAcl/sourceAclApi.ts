@@ -1,5 +1,5 @@
-import { connectorRequest } from "../connectorsApi";
-import { knowledgeBase } from "../workspaceKnowledgeRequest";
+import { connectorRequest } from "../../../../features/workspaceKnowledge/connectorsApi";
+import { knowledgeBase } from "../../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 import { sourceAclBody } from "./sourceAclModel";
 
 // `GET|PUT …/knowledge/source-acl` (platform admin). Refusals arrive as ConnectorRequestError (status, code).

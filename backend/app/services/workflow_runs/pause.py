@@ -13,6 +13,7 @@ from ...models.runtime.secure_work import WorkItem
 from ...time_utils import utc_now
 from .graph import NODE_PHASE, graph_for_run
 from .limits import BUDGET_CEILING_FACTOR, loop_ceiling
+from .platform.plan_change import forget_comments
 from .records import WorkflowRunError, lock_run_id, record_event
 from .states import (
     ACTIVE_STATUSES,
@@ -73,16 +74,16 @@ async def _resume(db: AsyncSession, run: WorkflowRun, resume: dict[str, Any], *,
     if kind not in RESUME_KINDS:
         raise WorkflowRunError("unknown_resume", f"The pause names no known way to go on ({kind or 'none'}): "
                                                  "change the plan or abort the run.", 409)
+    from .refusals import apply_pending_change_plan
+
+    if await apply_pending_change_plan(db, run, actor_id=actor_id):
+        return  # the person was faster than the end of the refused turn: the same way back
     run.pause_reason = None
     if kind == "edge":
         await take_pending_edge(db, run, str(resume.get("edge_id") or ""), actor_id=actor_id)
     elif kind == "phase_passed":
         await resolve_current_node(db, run, None, actor_id=actor_id)
-    elif kind == RESUME_RETRY_ACTION:
-        from .engine import restart_at
-
-        await restart_at(db, run, str(resume.get("node_id") or run.current_node_id or ""), actor_id=actor_id)
-    elif kind in ("restart", "stay"):
+    elif kind in (RESUME_RETRY_ACTION, "restart", "stay"):
         from .engine import restart_at
 
         # A new pass through the node, no loop iteration consumed; a phase paused at its budget needs a new turn too.
@@ -200,6 +201,7 @@ async def change_plan(db: AsyncSession, run: WorkflowRun, *, user: User, is_admi
             counters[edge_id] = {**counter, "used": 0}
     run.loop_counters = counters
     run.context = {**dict(run.context or {}), "plan_changes": changes + 1}
+    forget_comments(run)
     from .wip_reset import EVENT_REQUESTED, request_reset
 
     phases = [node.id for node in graph.ordered_nodes() if node.kind == NODE_PHASE]
@@ -260,17 +262,10 @@ async def abort_run(db: AsyncSession, run: WorkflowRun, *, user: User, reason: s
 
 
 async def _stop_device_turn(db: AsyncSession, run: WorkflowRun, *, actor_id: str) -> None:
-    from app.services.devices.job_state import BUSY_STATUSES
-
-    from ..devices.jobs import request_stop, thread_job
-    from .records import main_session_id
-
-    thread_id = await main_session_id(db, run)
-    job = await thread_job(db, thread_id) if thread_id else None
-    if job is not None and job.status in BUSY_STATUSES:
-        await request_stop(db, job, actor_id=actor_id)
+    from .runtime_target.control import stop_main_turn
     from .teamwork.item_stop import stop_jobs
 
+    await stop_main_turn(db, run, actor_id=actor_id)
     await stop_jobs(db, run, actor_id=actor_id)
 
 
@@ -285,8 +280,13 @@ def _delivered(run: WorkflowRun) -> bool:
 
 async def _block_work_item(db: AsyncSession, run: WorkflowRun, user: User) -> None:
     from ..secure_work.lifecycle_transitions import auto_transition_work_item
+    from ..secure_work.platform_items import PLATFORM_SOURCE_TYPE
+    from .execution_authority import person_may_act
 
     item = await db.get(WorkItem, run.work_item_id)
+    if item is not None and item.source_type != PLATFORM_SOURCE_TYPE:
+        if item.project_id != run.project_id or not await person_may_act(db, user.id, item.project_id):
+            return
     if item is not None:
         stop = dict(dict(run.context or {}).get("stop") or {})
         result = await auto_transition_work_item(db, item=item, current_user=user, to_state="blocked",

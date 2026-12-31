@@ -3,9 +3,10 @@
 import logging
 from typing import Any
 
+from octryx_plugins import BasePlugin, PluginMetadata, PluginToolDefinition
+
 from app.services.error_facts import error_text
 
-from ..core.base import BasePlugin, PluginMetadata, PluginToolDefinition
 from .client import MCP_AVAILABLE, mcp_client_manager
 
 log = logging.getLogger(__name__)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime
@@ -17,24 +16,19 @@ from ....models.project.knowledge_evidence import (
 )
 from ....models.project.knowledge_source_sync import KnowledgeSourceConnector, KnowledgeSourceSyncItem
 from ....time_utils import ensure_utc
-from ..sources.sync.confluence_scope import scope_space_keys
+from ..adapters.provider_hooks import origin_providers
 from ..sources.sync.source_origins import ORIGIN_UPLOAD, source_origins
-
-KIND_JIRA = "jira"
-KIND_CONFLUENCE = "confluence"
-_JIRA_KEY = re.compile(r"^([A-Z][A-Z0-9_]*)-\d+$")
 
 HitRef = tuple[str, str, str]  # (workspace_id, source_id, revision_id)
 
 
 def _container(kind: str | None, external_id: str | None, scope: object) -> str | None:
-    if kind == KIND_JIRA and external_id:
-        match = _JIRA_KEY.match(external_id.strip())
-        return match.group(1) if match else None
-    if kind == KIND_CONFLUENCE and isinstance(scope, dict):
-        spaces = {space for space in scope_space_keys(scope) if space}
-        return next(iter(spaces)) if len(spaces) == 1 else None
-    return None
+    from ..sources.sync.kinds import KINDS
+
+    if kind not in KINDS:
+        return None
+    origin = origin_providers().get(kind)
+    return origin.container(external_id, scope) if origin else None
 
 
 def _iso(value: datetime | None) -> str | None:

@@ -11,6 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ConnectorNamedConnection, IdentityGroup, Project, Role, User, UserGroup, UserRole
 from ...models.runtime.named_connection import GLOBAL_SCOPE_KEY
+from ...tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from ...tool_contracts.metadata import get_tool_definition_metadata
+from ..data_classification.tool_facts import LOG_READING_TOOLS, tool_connector_family
 from .catalog import connector_families
 
 ENTITY_TYPES: tuple[str, ...] = (
@@ -76,11 +79,8 @@ async def _named_connections(db: AsyncSession, query: str, limit: int) -> list[d
 
 
 def tool_items(query: str = "", limit: int = MAX_LIMIT) -> list[dict[str, Any]]:
-    from ...tools.definitions import get_all_definitions, get_tool_definition_metadata
-    from ..classification_tool_policy import LOG_READING_TOOLS, tool_connector_family
-
     items = []
-    for name in sorted(get_all_definitions()):
+    for name in sorted(BUILT_IN_TOOL_NAMES):
         metadata = get_tool_definition_metadata(name)
         family = tool_connector_family(name)
         if not _matches(query, name, family, metadata.connector):
@@ -95,8 +95,8 @@ def tool_items(query: str = "", limit: int = MAX_LIMIT) -> list[dict[str, Any]]:
 
 
 async def _model_aliases(db: AsyncSession, query: str, limit: int) -> list[dict[str, Any]]:
-    from ..model_gateway.data_policy.effects import gateway_aliases
-    from .runtime import alias_approvals
+    from ..gateway_contract.alias_listing import gateway_aliases
+    from ..policy_evaluation.runtime import alias_approvals
 
     classes: dict[str, str] = {}
     for alias, data_policy_class in await gateway_aliases(db):
@@ -112,12 +112,11 @@ def _families(query: str, limit: int) -> list[dict[str, Any]]:
             if _matches(query, family, family_label(family))][:limit]
 
 
-_FAMILY_LABELS = {"servicenow": "ServiceNow", "jira": "Jira", "confluence": "Confluence",
-                  "kubernetes": "Kubernetes", "aws": "AWS", "bitbucket": "Bitbucket"}
-
-
 def family_label(family: str) -> str:
-    return _FAMILY_LABELS.get(family, family)
+    from app.connector_registry import providers
+
+    spec = providers().get(family)
+    return spec.label if spec else family
 
 
 async def list_entities(

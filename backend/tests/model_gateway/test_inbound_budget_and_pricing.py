@@ -10,12 +10,12 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Session, UsageEvent, User
-from app.services.agent_gateway.contract import GATEWAY_EXTERNAL_SOURCE, SESSION_KEY_METADATA
 from app.services.agent_gateway.daily_budget import utc_day_window
 from app.services.agent_gateway.policy_keys import AgentGatewayPolicyError
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
+from app.services.gateway_contract.agent import GATEWAY_EXTERNAL_SOURCE, SESSION_KEY_METADATA
+from app.services.gateway_contract.alias_catalog import resolve_alias_admission
 from app.services.model_gateway.inbound.transcript_cost import usage_cost
-from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
 from app.time_utils import utc_now
 
 from .conftest import ALIAS, alias_with_cost

@@ -24,9 +24,9 @@ class ValidationResult:
     ok: bool
     issues: tuple[ValidationIssue, ...]
 
+    @classmethod
+    def from_issues(cls, issues: list[ValidationIssue]) -> ValidationResult:
+        return cls(ok=not issues, issues=tuple(issues))
+
     def as_dict(self) -> dict[str, Any]:
         return {"ok": self.ok, "issues": [issue.as_dict() for issue in self.issues]}
-
-
-def _result(issues: list[ValidationIssue]) -> ValidationResult:
-    return ValidationResult(ok=not issues, issues=tuple(issues))

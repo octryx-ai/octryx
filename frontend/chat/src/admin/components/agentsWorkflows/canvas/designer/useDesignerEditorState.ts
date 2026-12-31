@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { ReadJsonFn } from "../../../../hooks/useAdminTabLoader.types";
 import { BOX_HEIGHT, BOX_WIDTH, LAYER_GAP, type Point } from "../phasedGraphTypes";
+import { useLocale } from "../../../../../i18n/index";
+import { errorMessage, inLocale, type CanvasMessage } from "../canvasText";
 import { buildPhasedGraph } from "../phasedGraphBuild";
 import { defaultDirection, layoutPhasedGraph } from "../phasedGraphLayout";
 import { foldGraph } from "../phasedGroups";
 import { designerCatalogPath, type PhasedView } from "../phasedWorkflowModel";
-import { chartGroups, EMPTY_CATALOG, message } from "./designerEditorHelpers";
+import { chartGroups, EMPTY_CATALOG } from "./designerEditorHelpers";
 import { liveIssues, mergedIssues } from "./issues";
 import { addNode, connect } from "./modelEditing";
 import { chartView, fromDefinition, savedDirection } from "./modelDefinition";
@@ -37,14 +39,15 @@ export function useDesignerDraft(view: PhasedView, onDirtyChange?: (dirty: boole
 // The agents, tools and checks the boxes can use, and the editor's messages and busy flag.
 export function useDesignerCatalog(readJson: ReadJsonFn, view: PhasedView) {
   const [catalog, setCatalog] = useState<DesignerCatalog>(EMPTY_CATALOG);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<CanvasMessage | null>(null);
+  const [notice, setNotice] = useState<CanvasMessage | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
     readJson<DesignerCatalog>(designerCatalogPath(view.project_id))
       .then((loaded) => { if (live) setCatalog(loaded); })
-      .catch((error) => { if (live) setProblem(message(error, "The lists of agents, tools and checks could not be loaded.")); });
+      .catch((error) => { if (live) setProblem(errorMessage(error, ["The lists of agents, tools and checks could not be loaded.",
+        "Die Listen der Agenten, Werkzeuge und Prüfungen konnten nicht geladen werden."])); });
     return () => { live = false; };
   }, [readJson, view.project_id]);
   return { catalog, problem, setProblem, notice, setNotice, busy, setBusy };
@@ -91,7 +94,8 @@ export function useDesignerSelection(setHistory: Dispatch<SetStateAction<History
 // The chart drawn from the model: its graph, the groups a person made, the direction and every box's position.
 export function useDesignerChart(model: DesignModel, folded: ReadonlySet<string>, shownRef: MutableRefObject<Shown>) {
   const chart = useMemo(() => chartView(model), [model]);
-  const baseGraph = useMemo(() => buildPhasedGraph(chart, { editing: true }), [chart]);
+  const locale = useLocale();
+  const baseGraph = useMemo(() => inLocale(locale, () => buildPhasedGraph(chart, { editing: true })), [chart, locale]);
   // While drawing, only the groups a person made are drawn (the automatic ones would reframe with every arrow).
   const graph = useMemo(() => ({
     ...baseGraph, groups: chartGroups(model.groups ?? [], new Set(model.nodes.map((node) => node.id))),

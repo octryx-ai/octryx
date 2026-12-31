@@ -9,8 +9,8 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..access.authorization import AuthorizedWorkspace
+from .evidence_mentions import add_mentions
 from .explorer import structured_explorer
-from .overview import structured_totals
 from .profile_types import LAYERS
 
 LAYER_EXTRACTED = "extracted"
@@ -27,6 +27,8 @@ def parse_layers(raw: str | None) -> tuple[str, ...]:
     items = tuple(item.strip() for item in (raw or "").split(",") if item.strip())
     if not items:
         return ALL_LAYERS
+    if items == ("evidence",):
+        return items
     if not set(items) <= set(ALL_LAYERS):
         raise UnknownLayerError()
     return tuple(layer for layer in ALL_LAYERS if layer in items)
@@ -45,14 +47,16 @@ async def build_workspace_graph(
     focus_node_id: str = "",
     max_nodes: int = 150,
     layers: tuple[str, ...] = ALL_LAYERS,
+    source_page: int = 0,
     expand_node_id: str = "",
     current_node_ids: frozenset[str] = frozenset(),
+    match_page: int = 0,
 ) -> dict[str, Any]:
     if expand_node_id:
         return await _expand(db, runtime=runtime, authorized=authorized, node_id=expand_node_id,
                              current=current_node_ids, max_nodes=max_nodes, layers=layers)
     result = await _build(db, runtime=runtime, authorized=authorized, query=query, focus_node_id=focus_node_id,
-                          max_nodes=max_nodes, layers=layers)
+                          max_nodes=max_nodes, layers=layers, source_page=source_page, match_page=match_page)
     result["mode"] = "focus" if focus_node_id else "query" if query.strip() else "overview"
     result["additive"] = False
     return result
@@ -84,36 +88,28 @@ async def _expand(db, *, runtime, authorized, node_id, current, max_nodes, layer
     return result
 
 
-async def _build(db, *, runtime, authorized, query, focus_node_id, max_nodes, layers) -> dict[str, Any]:
-    from ..temporal.visualization import _empty, build_current_graph
+def _merge_structured(result, structured, max_nodes):
+    present = {node["id"] for node in result["nodes"]}
+    for node in structured["nodes"]:
+        if node["id"] not in present and len(present) < max_nodes:
+            result["nodes"].append(node)
+            present.add(node["id"])
+    dropped = [node for node in structured["nodes"] if node["id"] not in present]
+    matches = structured["matches"]
+    if matches and any(node["matched"] for node in dropped):
+        matches["has_next"] = True
+    added = [edge for edge in structured["edges"] if edge["source"] in present and edge["target"] in present]
+    result["edges"].extend(added)
+    result["truncated"] = bool(result["truncated"] or structured["truncated"] or dropped
+                               or len(added) < len(structured["edges"]))
 
-    structured_focus = is_structured_id(focus_node_id)
-    folded = query.strip().casefold()[:500]
-    extracted = None
-    if LAYER_EXTRACTED in layers and not structured_focus and runtime is not None:
-        extracted = await build_current_graph(db, runtime=runtime, authorized=authorized, query=query,
-                                              focus_node_id=focus_node_id, max_nodes=max_nodes)
-    structured = None
-    wanted = tuple(layer for layer in layers if layer in LAYERS)
-    if wanted and (not focus_node_id or structured_focus):
-        structured = await structured_explorer(db, authorized=authorized, query=query, focus_node_id=focus_node_id,
-                                               max_nodes=max_nodes, layers=wanted)
-    result = extracted or _empty(authorized.project_id, "not_requested", query=folded)
-    for item in (*result["nodes"], *result["edges"]):
-        item.setdefault("layer", LAYER_EXTRACTED)
-    if structured is not None:
-        present = {node["id"] for node in result["nodes"]}
-        for node in structured["nodes"]:
-            if node["id"] not in present and len(present) < max_nodes:
-                result["nodes"].append(node)
-                present.add(node["id"])
-        added = [edge for edge in structured["edges"] if edge["source"] in present and edge["target"] in present]
-        result["edges"].extend(added)
-        result["truncated"] = bool(result["truncated"] or structured["truncated"]
-                                   or len(added) < len(structured["edges"]))
+
+def _update_visible_stats(result, folded):
     nodes, edges = result["nodes"], result["edges"]
     if folded:
         result["match_ids"] = [node["id"] for node in nodes if node.get("matched")]
+    for edge in edges:
+        edge["basis"] = {"evidence": "mention", LAYER_EXTRACTED: "extracted"}.get(edge["layer"], "structured")
     result["stats"].update({
         "shown_nodes": len(nodes), "shown_edges": len(edges),
         "matched_nodes": len(result["match_ids"]) if folded else None,
@@ -121,10 +117,37 @@ async def _build(db, *, runtime, authorized, query, focus_node_id, max_nodes, la
         "edge_types": dict(Counter(edge["edge_type"] for edge in edges)),
         "layers": dict(Counter(node["layer"] for node in nodes)),
     })
+
+
+async def _build(db, *, runtime, authorized, query, focus_node_id, max_nodes, layers, source_page=0,
+                 match_page=0) -> dict[str, Any]:
+    from ..temporal.visualization import _empty, build_current_graph
+
+    structured_focus = is_structured_id(focus_node_id)
+    folded = query.strip().casefold()[:500]
+    extracted = None
+    paged = bool(source_page or match_page)
+    if not paged and LAYER_EXTRACTED in layers and not structured_focus and runtime is not None:
+        extracted = await build_current_graph(db, runtime=runtime, authorized=authorized, query=query,
+                                              focus_node_id=focus_node_id, max_nodes=max_nodes)
+    structured = None
+    wanted = tuple(layer for layer in layers if layer in LAYERS)
+    if not source_page and wanted and (not focus_node_id or structured_focus):
+        structured = await structured_explorer(db, authorized=authorized, query=query, focus_node_id=focus_node_id,
+                                               max_nodes=max_nodes, layers=wanted, page=match_page)
+    result = extracted or _empty(authorized.project_id, "not_requested", query=folded)
+    for item in (*result["nodes"], *result["edges"]):
+        item.setdefault("layer", LAYER_EXTRACTED)
+    if structured is not None:
+        _merge_structured(result, structured, max_nodes)
+    mentions = not match_page and layers in (ALL_LAYERS, ("evidence",))
+    if mentions and (not focus_node_id or focus_node_id.startswith("mention-")):
+        await add_mentions(db, authorized, result, query.strip()[:500], focus_node_id, max_nodes, source_page)
+    _update_visible_stats(result, folded)
     extracted_state = extracted["state"] if extracted else "not_requested"
     structured_state = structured["state"] if structured else "not_requested"
     result["layer_states"] = {LAYER_EXTRACTED: extracted_state, "structured": structured_state}
-    if nodes:
+    if result["nodes"]:
         result["state"] = "ok"
     elif "no_matches" in (extracted_state, structured_state):
         result["state"] = "no_matches"
@@ -133,15 +156,10 @@ async def _build(db, *, runtime, authorized, query, focus_node_id, max_nodes, la
     else:
         result["state"] = "not_extracted"
     result["store"] = STORE
-    extracted_counts = ({"nodes": result["stats"]["total_nodes"], "edges": result["stats"]["total_edges"]}
-              if extracted is not None and extracted["stats"].get("total_nodes") is not None else None)
-    structured_counts = await structured_totals(db, authorized, wanted) if wanted else None
-    by_store = {"extracted": extracted_counts, "structured": structured_counts}
-    known = [counts for counts in by_store.values() if counts is not None]
     result["stats"].update({
-        "totals_by_store": by_store,
-        "total_nodes": sum(counts["nodes"] for counts in known) if known else None,
-        "total_edges": sum(counts["edges"] for counts in known) if known else None,
+        # Kept for clients of the response contract: a read never counts the whole Workspace graph.
+        "totals_by_store": {"extracted": None, "structured": None},
+        "structured_matches": structured["matches"] if structured else None,
     })
     return result
 

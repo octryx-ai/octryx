@@ -1,7 +1,7 @@
 // The state of the inbound webhook create form and its one create request.
 import { useEffect, useState } from "react";
 
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import {
   actionsForWorkspace,
   cannotSignTimestamp,
@@ -54,14 +54,14 @@ export function useInboundWebhookCreate({
   readJson: ReadJson;
   onCreated: (webhook: InboundWebhook) => void;
 }) {
-  const [source, setSource] = useState(sources[0]?.key ?? "alertmanager");
+  const [selected, setSource] = useState(sources[0]?.key ?? "");
+  const source = selected && !sources.some((item) => item.key === selected) ? "" : selected || sources[0]?.key || "";
   const [name, setName] = useState("");
   const [projectId, setProjectId] = useState("");
   const [taskId, setTaskId] = useState("");
   const [pollQuery, setPollQuery] = useState("");
-  const [untimestamped, setUntimestamped] = useState(
-    cannotSignTimestamp(source),
-  );
+  const [timestampChoice, setUntimestamped] = useState<boolean | null>(null);
+  const untimestamped = timestampChoice ?? cannotSignTimestamp(source);
   const [resultTo, setResultTo] = useState("keep");
   const [channels, setChannels] = useState<ResultChannel[]>([]);
   const { openAdminTab } = useAdminNavigation();
@@ -80,6 +80,7 @@ export function useInboundWebhookCreate({
   const [created, setCreated] = useState<InboundWebhook | null>(null);
 
   const create = async () => {
+    if (!source || busy) return;
     setBusy(true);
     setError(null);
     try {

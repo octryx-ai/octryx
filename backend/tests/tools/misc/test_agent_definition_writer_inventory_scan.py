@@ -15,6 +15,7 @@ from tests.support.agent_definition_writer_scan_support import (
 )
 
 ESCAPE_PATTERNS: tuple[tuple[str, str, str], ...] = (
+    ("step_constructor", REASON_CONSTRUCTS, "from app.models import AgentStep\nstep = AgentStep()"),
     (
         "direct_constructor",
         REASON_CONSTRUCTS,

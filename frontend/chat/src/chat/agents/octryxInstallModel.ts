@@ -2,6 +2,8 @@
 // client version, its sha256 and the copy-paste install one-liners (this platform's URL, optional Workspace).
 // Anything unexpected is refused (null) instead of being shown as a command someone might paste.
 
+import { text, type Locale } from "../../i18n/index";
+
 export type OctryxInstall = {
   version: string;
   sha256: string;
@@ -40,10 +42,30 @@ export function windowsCommand(install: OctryxInstall, command: "update" | "unin
   return `& ([scriptblock]::Create((irm '${url}'))) ${command}`;
 }
 
-export function installErrorText(error: unknown): string {
+// A refusal names the reason, the next step and who can take it.
+export function installErrorText(error: unknown, locale: Locale = "en"): string {
   const status = typeof error === "object" && error && "status" in error ? Number((error as { status: unknown }).status) : 0;
-  if (status === 404) return "This server does not offer the octryx-claude installer yet.";
-  if (status === 503) return "The platform cannot serve the octryx-claude installer: the client package is missing from this installation.";
-  if (status === 422) return "This Workspace cannot be preselected in the installer; use the commands without it.";
-  return "The install commands could not be loaded. Try again.";
+  if (status === 404) {
+    return text(locale,
+      "This server does not offer the octryx-claude installer yet. Ask your platform administrator to update Octryx, then try again.",
+      "Dieser Server bietet den octryx-claude-Installer noch nicht an. Bitten Sie Ihre Plattform-Administration, Octryx zu aktualisieren, und versuchen Sie es danach erneut.");
+  }
+  if (status === 503) {
+    return text(locale,
+      "The platform cannot serve the octryx-claude installer: the client package is missing from this installation. Ask your platform administrator to add it to the Octryx installation, then try again.",
+      "Die Plattform kann den octryx-claude-Installer nicht bereitstellen: Das Client-Paket fehlt in dieser Installation. Bitten Sie Ihre Plattform-Administration, es in der Octryx-Installation zu ergänzen, und versuchen Sie es danach erneut.");
+  }
+  if (status === 422) {
+    return text(locale,
+      "This Workspace cannot be preselected in the installer; use the commands without it.",
+      "Dieser Workspace kann im Installer nicht vorausgewählt werden; verwenden Sie die Befehle ohne ihn.");
+  }
+  return text(locale, "The install commands could not be loaded. Try again.",
+    "Die Installationsbefehle konnten nicht geladen werden. Versuchen Sie es erneut.");
+}
+
+export function unusableInstallText(locale: Locale = "en"): string {
+  return text(locale,
+    "The server's answer did not contain usable install commands. Try again; if it stays, tell your platform administrator.",
+    "Die Antwort des Servers enthielt keine brauchbaren Installationsbefehle. Versuchen Sie es erneut; bleibt das Problem bestehen, informieren Sie Ihre Plattform-Administration.");
 }

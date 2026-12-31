@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { releaseCodeText } from "./jiraReleasesContract";
+import { releaseCodeText } from "../../../features/workspaceKnowledge/jiraReleasesContract";
 import { errorsFor, itemIndex, tagProblem } from "./jiraReleasesModel";
 import type { FieldErrors, TagField } from "./jiraReleasesModel";
 

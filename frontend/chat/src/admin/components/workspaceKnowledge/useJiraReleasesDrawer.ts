@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { ConnectorRequestError, reasonText } from "./connectorReasons";
-import { connectorsApi } from "./connectorsApi";
-import type { SourceConnector } from "./connectorTypes";
-import { releaseCodeText } from "./jiraReleasesContract";
+import { ConnectorRequestError, reasonText } from "../../../features/workspaceKnowledge/connectorReasons";
+import { connectorsApi } from "../../../features/workspaceKnowledge/connectorsApi";
+import type { SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
+import { releaseCodeText } from "../../../features/workspaceKnowledge/jiraReleasesContract";
 import { checkDraft, draftFromBlock, isDirty, releasesPayload } from "./jiraReleasesModel";
 import type { FieldErrors, ReleasesDraft } from "./jiraReleasesModel";
 

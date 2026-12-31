@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from app.models import Message, Project, Session, TurnTrace, User
 from app.models.runtime.product_run import ProductRunTransition
 from app.services.auth import hash_password
-from app.services.knowledge.identity.workspace import WorkspaceId
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from app.services.product_run.service import GateFacts, open_run, transition
-from app.services.product_run.turn_stamp import PRODUCT_RUN_STAMP_KEY, bound_stamp, unscoped_stamp
+from app.services.product_run_contracts.turn_stamp import PRODUCT_RUN_STAMP_KEY, bound_stamp, unscoped_stamp
 from app.services.session.execution_gate import evaluate_execution_gate
 from app.services.session.turn_execution_snapshot import (
     RUNTIME_OUTCOME_FINISHED,
@@ -247,8 +247,11 @@ async def test_route_resolves_for_the_owner_and_404s_for_anyone_else(client, db,
         display_name="Outsider",
         is_active=True,
     )
+    from tests.policy_engine_support import grant_role
+
     db.add(outsider)
-    await db.commit()
+    await db.flush()
+    await grant_role(db, outsider.id, "viewer")
     url = f"{prefix}/chat/api/turn-traces/{trace.id}/execution-summary"
 
     assert (

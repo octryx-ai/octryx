@@ -34,16 +34,15 @@ function source(relativePath) {
 const LITELLM = "backend/app/services/model_gateway/litellm/";
 const ENDPOINT_SOURCE = source(`${LITELLM}endpoint.py`);
 const CONFIG_SOURCE = source(`${LITELLM}config.py`);
-const ALIAS_SOURCE = source(`${LITELLM}alias_catalog.py`);
+const ALIAS_SOURCE = source("backend/app/services/gateway_contract/alias_catalog.py");
 const LEVELS_SOURCE = source("backend/app/services/data_classification/levels.py");
-// The cost-source enum is shared with model-catalog sync, so it is owned by
-// `services/model_gateway/cost_contract.py`, which the alias catalog imports.
-// Read it where it is defined, or this guard silently stops guarding anything.
-const COST_CONTRACT_SOURCE = source(
-  "backend/app/services/model_gateway/cost_contract.py",
-);
+// Capabilities, cost sources and transport codes are shared contracts that the
+// gateway modules import. Read them where they are defined, or this guard
+// silently stops guarding anything.
+const ALIAS_ENTRY_SOURCE = source("backend/app/services/gateway_contract/alias_entry.py");
+const COST_CONTRACT_SOURCE = source("backend/app/services/model_cost/contract.py");
 const GATEWAY_READINESS_SOURCE = source(`${LITELLM}readiness.py`);
-const TRANSPORT_SOURCE = source(`${LITELLM}transport_policy.py`);
+const TRANSPORT_SOURCE = source(`${LITELLM}transport_codes.py`);
 const PROXY_TRUST_SOURCE = source(`${LITELLM}proxy_trust.py`);
 const CONTENT_LOGGING_SOURCE = source(`${LITELLM}content_logging.py`);
 const PROVIDER_READINESS_SOURCE = source("backend/app/services/provider/readiness.py");
@@ -82,10 +81,12 @@ function setMembers(pySource, name) {
     .sort();
 }
 
-/** Values of `PREFIX_... = "literal"` module constants. */
+/** Values of `PREFIX_... = "literal"` module constants; a source without any is a moved contract. */
 function constantValues(pySource, prefix) {
   const pattern = new RegExp(`^${prefix}[A-Z_]* = "([^"]+)"$`, "gm");
-  return Array.from(pySource.matchAll(pattern), (match) => match[1]).sort();
+  const values = Array.from(pySource.matchAll(pattern), (match) => match[1]).sort();
+  assert.ok(values.length > 0, `missing backend constants: ${prefix}*`);
+  return values;
 }
 
 const SENSITIVE_KEY_MARKERS = [
@@ -441,7 +442,7 @@ describe("LiteLLM gateway closed sets match the backend", () => {
     // GATEWAY_CAPABILITIES is a tuple of the CAPABILITY_* constants.
     assert.deepEqual(
       [...GATEWAY_CAPABILITIES].sort(),
-      constantValues(ALIAS_SOURCE, "CAPABILITY_"),
+      constantValues(ALIAS_ENTRY_SOURCE, "CAPABILITY_"),
     );
   });
 

@@ -48,4 +48,6 @@ test("on phones Run details is outside the masked signal row and opens as a shee
   assert.ok(meta, "each part of the meta line ends with an ellipsis itself");
   assert.match(meta[0], /text-overflow: ellipsis;/);
   assert.match(meta[0], /min-width: 0;/);
+  assert.match(compact, / {2}\.workspace__context-line \{\s*flex-wrap: wrap;/, "the parts take a second line before one is cut");
+  assert.match(compact, / {2}\.workspace__context-line > \.workspace__context-model \{[^}]*white-space: normal;/, "the model is never cut");
 });

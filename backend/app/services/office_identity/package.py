@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import NS_P, NS_R
+from ..office_open_xml.namespaces import NS_P, NS_R
 
 PRESENTATION_PART = "ppt/presentation.xml"
 

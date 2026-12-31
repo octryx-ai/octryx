@@ -1,0 +1,41 @@
+"""PreToolUse rules of a seat analysis session (only the analysis tools run) and of a reviewer session."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ...models import Session
+from ..agent_gateway.tool_check import DECISION_DENY, ToolDecision
+from ..analysis_session_tools import CLIENT_SESSION_TOOLS
+from ..gateway_contract.agent import STATE_DENIED
+from ..work_item_lookup import pinned_item_id
+
+REASON_ANALYSIS_TOOL_NOT_ALLOWED = "analysis_tool_not_allowed"
+DENY_MESSAGE = (
+    "This is a work item analysis session: only the read-only analysis tools (knowledge_search, knowledge_read, "
+    "work_item_context, the available incident read tools) and work_item_analysis_submit are available."
+)
+
+
+def analysis_tool_decision(session: Session, hook_input: dict[str, Any]) -> ToolDecision | None:
+    if pinned_item_id(session) is None:
+        return None
+    if str(hook_input.get("tool_name") or "") in CLIENT_SESSION_TOOLS:
+        return None
+    return ToolDecision(DECISION_DENY, STATE_DENIED, REASON_ANALYSIS_TOOL_NOT_ALLOWED, None, DENY_MESSAGE)
+
+
+REASON_REVIEW_TOOL_NOT_ALLOWED = "review_tool_not_allowed"
+REVIEW_DENY_MESSAGE = "This is a tool-less seat call: it has no tools. Answer from the request alone."
+
+
+def review_tool_decision(session: Session, hook_input: dict[str, Any]) -> ToolDecision | None:
+    from ..workflow_runs.review.seat_control import is_review_session
+
+    if not is_review_session(session):
+        return None
+    return ToolDecision(DECISION_DENY, STATE_DENIED, REASON_REVIEW_TOOL_NOT_ALLOWED, None, REVIEW_DENY_MESSAGE)
+
+
+__all__ = ["REASON_ANALYSIS_TOOL_NOT_ALLOWED", "REASON_REVIEW_TOOL_NOT_ALLOWED", "analysis_tool_decision",
+           "review_tool_decision"]

@@ -7,6 +7,7 @@ from collections import deque
 import pytest
 
 from app.models.runtime.product_run import (
+    RESERVED_STATES,
     RUN_END_REASONS,
     RUN_STATE_COMPLETED,
     RUN_STATE_VERIFYING,
@@ -19,7 +20,6 @@ from app.services.product_run.states import (
     GATE_DECIDED_STATES,
     INITIAL_STATE,
     LEGAL_TRANSITIONS,
-    RESERVED_STATES,
     TERMINAL_STATES,
     gate_facts_match,
     is_legal_end_reason,

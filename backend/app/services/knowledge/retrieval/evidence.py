@@ -8,10 +8,12 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...knowledge_contracts.errors import KnowledgeRetrievalError, WorkspaceScopeError
 from ..access.authorization import AuthorizedWorkspace
 from ..embedding.port import EmbeddingError, EmbeddingState
 from ..embedding.selection import admit_space
 from ..ledger.citations import resolve_citations
+from ..ledger.code_origin import CodeOrigin
 from ..ledger.errors import (
     EmbeddingSpaceDeniedError,
     EvidenceLedgerContractError,
@@ -29,13 +31,12 @@ from .contracts import DEFAULT_LIMIT_PER_MODE, MAX_LIMIT_PER_MODE, RetrievalBund
 from .errors import (
     InvalidRetrievalRequestError,
     KnowledgeIndexUnavailableError,
-    KnowledgeRetrievalError,
     KnowledgeStoreContractError,
     KnowledgeStoreNotConfiguredError,
-    WorkspaceScopeError,
 )
 from .facade import retrieve_bundle
 from .readiness import unprojected_workspace_error
+from .representations import superseded_revisions
 from .stage_timing import timed_stage
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,7 @@ class CitedEvidence:
     section_path: tuple[str, ...] = ()
     line_start: int | None = None
     line_end: int | None = None
+    repository: CodeOrigin | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,9 +132,10 @@ async def retrieve_workspace_evidence(
     if not await acl_marker_current(db, authorized.project_id):
         raise await unprojected_workspace_error(db, authorized.project_id)
 
-    request = _request(
-        authorized, query_text, bounded_limit, modes, normalize_products(products), normalize_version(version)
-    )
+    scope = (normalize_products(products), normalize_version(version))
+    vector_runtime = runtime if modes == VECTOR_MODES else None
+    excluded = await superseded_revisions(db, authorized, *scope, vector_runtime=vector_runtime)
+    request = _request(authorized, query_text, bounded_limit, modes, *scope, excluded)
     bundle = await _bundle(runtime, request)
 
     keys = tuple(item.evidence_id for item in bundle.evidence)
@@ -162,6 +165,9 @@ def _cited_evidence(bundle: RetrievalBundle, resolved: dict) -> list[CitedEviden
         citation = resolved.get(item.evidence_id)
         if citation is None:
             continue
+        reference = citation.reference
+        if reference.key != item.evidence_id:
+            raise EvidenceLedgerContractError()
         cited.append(
             CitedEvidence(
                 evidence_key=item.evidence_id,
@@ -169,16 +175,16 @@ def _cited_evidence(bundle: RetrievalBundle, resolved: dict) -> list[CitedEviden
                 # retrieval text), what a hit quotes and cites is exactly the span.
                 text=remove_unsafe_chars(citation.text, allow_line_breaks=True).strip(),
                 citation=citation.citation,
-                revision_id=citation.revision_id,
-                span_ordinal=citation.span_ordinal,
+                revision_id=reference.revision_id,
+                span_ordinal=reference.span_ordinal,
                 content_sha256=citation.content_sha256,
                 source_title=citation.source_title,
                 source_url=citation.source_url,
                 score=item.score,
-                source_id=citation.source_id,
+                source_id=reference.source_id,
                 revision_ordinal=citation.revision_ordinal,
-                char_start=citation.char_start,
-                char_end=citation.char_end,
+                char_start=reference.char_start,
+                char_end=reference.char_end,
                 products=citation.products,
                 version=citation.version,
                 kind=citation.kind,
@@ -187,6 +193,7 @@ def _cited_evidence(bundle: RetrievalBundle, resolved: dict) -> list[CitedEviden
                 section_path=citation.section_path,
                 line_start=citation.line_start,
                 line_end=citation.line_end,
+                repository=citation.repository,
             )
         )
     return cited
@@ -217,6 +224,7 @@ def _request(
     modes: frozenset[RetrievalMode],
     products: tuple[str, ...] = (),
     version: str | None = None,
+    excluded_revisions: tuple[str, ...] = (),
 ) -> RetrievalRequest:
     failure: Exception | None = None
     try:
@@ -228,6 +236,7 @@ def _request(
             products=products,
             version=version,
             acl_keys=authorized.acl_keys,
+            excluded_revisions=excluded_revisions,
         )
     except KnowledgeRetrievalError as error:
         failure = _mapped_failure(error)

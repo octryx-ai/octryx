@@ -7,8 +7,8 @@ import asyncio
 import pytest
 
 from app.db import core as db_core
-from app.services.policy_engine import runtime
-from app.services.policy_engine.runtime import PolicyRuntime, maintain_policy_runtime, set_policy_runtime
+from app.services.policy_evaluation import runtime
+from app.services.policy_evaluation.runtime import PolicyRuntime, maintain_policy_runtime, set_policy_runtime
 
 
 class _Session:

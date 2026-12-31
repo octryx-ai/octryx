@@ -2,6 +2,7 @@
 // home in the Knowledge menu, so the page repeats no links to them. The Admin › Knowledge pages are one page each
 // (KnowledgeAdminPage).
 import assert from "node:assert/strict";
+import * as i18n from "../../src/i18n/index.ts";
 import fs from "node:fs";
 import vm from "node:vm";
 import { createRequire } from "node:module";
@@ -23,6 +24,7 @@ function load(file = "AdminWorkspaceKnowledgeTab.tsx") {
   vm.runInNewContext(output, {
     exports,
     require(name) {
+      if (name.endsWith("/i18n/index")) return i18n;
       if (name.endsWith("useActiveWorkspace")) return { useActiveWorkspace: () => ["ws-1", () => {}] };
       if (name.endsWith("adminNavigation")) return { useAdminNavigation: () => ({ openAdminTab: (tab) => opened.push(tab) }) };
       if (name.endsWith("knowledgeNavigation")) return { keepWorkspaceInUrl: (id) => kept.push(id) };

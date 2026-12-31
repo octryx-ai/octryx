@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import User, WorkCodingPipelineConfig, WorkCodingPolicy, WorkItem
 from ...access_control import require_visible_workspace
 from ..access import get_scoped_work_item
-from ..jira_values import blank_to_none, object_value
 from ..plans.repository_planning import list_work_item_change_units
 from ..related_rows import CHANGE_PLAN, load_optional_related
+from ..work_item_values import blank_to_none, object_value
 from .coding_policy_evaluator import collect_change_evidence, evaluate_policy, summarize_outcomes
 
 CHECK_TYPES = {

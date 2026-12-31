@@ -7,8 +7,8 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Message, Session
-from .proposal_states import STATUS_NEEDS_CONFIRMATION, WORKFLOW_PROPOSAL_KEY
-from .workflow_selection import ROUTING_RESOLUTION_KEY
+from ..workflow_selection.resolution_states import STATUS_NEEDS_CONFIRMATION, WORKFLOW_PROPOSAL_KEY
+from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
 DECISION_APPLY = "apply"
 DECISION_SKIP = "skip"

@@ -10,12 +10,13 @@ import pytest
 
 from app.models import CodeRepository
 from app.services.connector_test.collab import test_bitbucket_connection as run_bitbucket_connection_test
+from app.services.git_credentials.bitbucket import required_git_environment
 from app.services.named_connections.descriptor import UnitIncompleteError
 from app.services.named_connections.descriptors import descriptor_of
 from app.tools.bitbucket_impl import _bitbucket_cloud
 from app.tools.bitbucket_impl._bitbucket_branches import CreateBitbucketBranch
 from app.tools.bitbucket_impl._bitbucket_delivery import AddBitbucketPullRequestComment, GetBitbucketBuildStatuses
-from app.tools.bitbucket_impl._bitbucket_internal_core import _bitbucket_clone_url, _bitbucket_git_auth_env_async
+from app.tools.bitbucket_impl._bitbucket_internal_core import _bitbucket_clone_url
 from app.tools.bitbucket_impl._bitbucket_internal_network import _bitbucket_json_get
 from app.tools.bitbucket_impl._bitbucket_pull_requests import CreateBitbucketPullRequest, GetBitbucketPullRequest
 from app.tools.context import ToolContext
@@ -112,7 +113,7 @@ async def test_git_uses_the_cloud_clone_url_and_the_api_token_user_and_server_pa
     context = await _context(db)
     url = _bitbucket_clone_url(context, "ACME", "payments")
     assert url == "https://bitbucket.org/acme/payments.git"
-    env = await _bitbucket_git_auth_env_async(context, url)
+    env = await required_git_environment(context, url)
     assert (env["OCTRYX_BITBUCKET_USERNAME"], env["OCTRYX_BITBUCKET_SECRET"]) == (
         "x-bitbucket-api-token-auth", TOKEN)
     with pytest.raises(ValueError, match="Bitbucket Cloud"):

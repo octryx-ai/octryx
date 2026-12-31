@@ -3,11 +3,11 @@
 import pytest
 from sqlalchemy import select
 
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.tool_approval.rules import tool_approval_requirement
+from app.tool_definitions import get_all_definitions, get_tool_definition_metadata
 from app.tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
 from app.tools.context import ToolContext
-from app.tools.definitions import get_all_definitions, get_tool_definition_metadata
 from app.tools.registry import TOOL_REGISTRY, execute_tool
 
 
@@ -131,7 +131,7 @@ async def test_read_only_and_change_runs_never_send(db, sent, run_class):
 
 
 def test_no_policy_can_waive_the_outbound_message_approval():
-    from app.services.tool_approval.policy import set_platform_default
+    from app.services.tool_approval_policy import set_platform_default
 
     set_platform_default({"require_for_risks": [], "require_for_tools": [], "exempt_tools": ["ask_reporter_via_teams"]})
     try:
@@ -143,7 +143,7 @@ def test_no_policy_can_waive_the_outbound_message_approval():
 
 
 def test_every_outbound_message_tool_is_an_external_write():
-    from app.tools.definitions.write_risk import (
+    from app.tool_definitions.write_risk import (
         BUILT_IN_EXTERNAL_WRITE_DEFINITION_NAMES,
         OUTBOUND_MESSAGE_DEFINITION_NAMES,
     )

@@ -8,9 +8,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compatibility.knowledge import ticket_lists
 from app.services.git_intelligence.analysis import RunGitFn, git_command_failure, redacted_git_output
 from app.services.git_intelligence.helpers import (
-    JIRA_TICKET_RE,
+    TICKET_RE,
     find_repo_root,
     find_symbol_range,
     resolve_repo_relative_path,
@@ -172,8 +173,8 @@ async def git_function_blame_impl(
         db=db,
         project_config=project_config,
     )
-    jira_tickets = sorted(
-        {ticket for subject in commit_subjects.values() for ticket in JIRA_TICKET_RE.findall(subject)}
+    tickets = sorted(
+        {ticket for subject in commit_subjects.values() for ticket in TICKET_RE.findall(subject)}
     )
     primary_commit = commit_counts.most_common(1)[0][0] if commit_counts else None
     primary_author = commit_authors.get(
@@ -186,5 +187,5 @@ async def git_function_blame_impl(
         "line_range": {"start": start_line, "end": end_line},
         "primary_author": primary_author,
         **_ownership(author_counts, commit_counts, commit_subjects, max(end_line - start_line + 1, 1)),
-        "jira_tickets": jira_tickets,
+        **ticket_lists(tickets),
     }

@@ -1,4 +1,4 @@
-"""Writing the content of a skill version: bundle files, spec validation, digests, listing columns."""
+"""Writing the content of a skill version: bundle files, spec validation, digests, listing columns, audit rows."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Skill, SkillCategory, SkillVersion
+from ...models import AuditLog, Skill, SkillCategory, SkillVersion
 from ...models.agent.skill_catalog import SKILL_KIND_MCP_SERVER
 from ...time_utils import utc_now
 from .bundle import BundleError, BundleFile, bundle_digest, check_limits, manifest, normalize_path, store_blobs
@@ -200,9 +200,17 @@ async def sync_identity(db: AsyncSession, skill: Skill, published: SkillVersion 
     skill.available_octryx_claude = bool(published.available_octryx_claude)
 
 
+def audit_version(db: AsyncSession, actor_id: str | None, action: str, skill: Skill, row: SkillVersion,
+                  **details: Any) -> None:
+    db.add(AuditLog(user_id=actor_id, action=action, resource_type="skill_version", resource_id=row.id,
+                    details={"skill_id": skill.id, "skill": skill.name, "version": row.version, "digest": row.digest,
+                             **details}))
+
+
 __all__ = [
     "UpstreamRef",
     "VersionContent",
+    "audit_version",
     "content_digest",
     "content_of",
     "new_draft_row",

@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AuditLog, User, WorkItem, WorkItemChangeUnit, WorkPullRequest, WorkRepositoryProfile
 from ....time_utils import utc_now
-from ..jira_values import blank_to_none, list_value, object_value, string_list
 from ..related_rows import REPOSITORY_PROFILE, load_optional_related, load_usable_related
 from ..serializers import serialize_pull_request
+from ..work_item_values import blank_to_none, list_value, object_value, string_list
 from .pull_request_values import identity_token, mismatch, object_or_string_list
 from .record_identity import IDENTITY_COLUMNS, in_item_workspace
 
@@ -103,7 +103,7 @@ def _normalize_payload(
         "target_branch": blank_to_none(payload.get("target_branch")),
         "status": str(payload.get("status") or "open").strip().lower()[:80],
         "reviewers_json": object_or_string_list(payload.get("reviewers")),
-        "linked_jira_keys_json": [item.source_key],
+        "linked_item_keys_json": [item.source_key],
         "mismatch_json": [],
         "raw_summary_json": object_value(payload.get("raw_summary")),
         "last_synced_at": utc_now(),

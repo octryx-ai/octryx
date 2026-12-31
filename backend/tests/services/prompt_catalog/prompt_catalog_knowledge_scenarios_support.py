@@ -42,7 +42,7 @@ README_TARGET = {"label": "core", "directory_path": "core", "readme_path": "core
 def pinned_fence():
     from unittest import mock
 
-    return mock.patch("app.services.content_security.untrusted_fence.secrets.token_hex",
+    return mock.patch("app.services.content_fencing.untrusted.secrets.token_hex",
                       lambda nbytes=8: "f" * (2 * nbytes))
 
 

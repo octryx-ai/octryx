@@ -5,12 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from ...agent.mode_keys import normalize_agent_mode_key, normalize_capability_type
 from ...agent.runtime_defaults import (
     DEFAULT_AGENT_MODE_KEY,
     SYSTEM_AGENT_MODE_DEFINITIONS,
     get_system_agent_mode_definition,
 )
-from .normalization import normalize_agent_mode_key, normalize_capability_type
 
 
 @dataclass(slots=True)

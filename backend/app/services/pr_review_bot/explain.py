@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,7 +36,7 @@ async def _diff(run: WorkflowRun, file: str) -> str:
 
 
 def task(question: str, finding: dict[str, Any] | None, diff: str, fence: str) -> str:
-    from ..content_security.untrusted_fence import fenced_untrusted as fenced
+    from ..content_fencing.untrusted import fenced_untrusted as fenced
 
     asked = question or "Explain this finding: why it matters and how to fix it."
     parts = [f"Question: {asked}"]
@@ -60,7 +59,7 @@ def _on_seats(choice: Any) -> Any:
 
 
 async def _answer(db: AsyncSession, run: WorkflowRun, user: str) -> tuple[str, str]:
-    from ..workflow_runs.review.attempts import _record_usage
+    from ..workflow_runs.review.attempts import record_review_usage
     from ..workflow_runs.review.choice import review_choice
     from ..workflow_runs.review.model import ReviewModelUnavailableError, governed_review_model
     from ..workflow_runs.review.reviewer_agent import reviewer_setup
@@ -78,7 +77,7 @@ async def _answer(db: AsyncSession, run: WorkflowRun, user: str) -> tuple[str, s
         answered = await model.answer(system=f"{setup.instructions}\n{SYSTEM}", user=user)
     except ReviewModelUnavailableError as error:
         return "", error.reason
-    await _record_usage(db, run, answered.usage, uuid.uuid4().hex)
+    await record_review_usage(db, run, answered.usage)
     text = str(dict(answered.answer or {}).get("answer") or "").strip() if isinstance(answered.answer, dict) else ""
     return (text, "") if text else ("", "the model gave no answer")
 
@@ -94,7 +93,7 @@ async def explain(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) ->
     text, reason = "", checked.reason
     if checked.ok:
         diff = await _diff(run, str((finding or {}).get("file") or ""))
-        from ..content_security.untrusted_fence import new_fence
+        from ..content_fencing.untrusted import new_fence
 
         text, reason = await _answer(db, run, task(str(asked.get("question") or ""), finding, diff, new_fence()))
     event = CommentEvent(str(run.repository), str(facts.get("pr_id")), str(asked.get("comment_id") or ""),
@@ -111,14 +110,14 @@ async def explain(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) ->
 
 
 async def reply_in_pr(db: AsyncSession, run: WorkflowRun, event: Any, text: str) -> ToolOutcome:
+    from ..repository_identity import parse_repository
     from ..workflow_runs.platform.dispatch import dispatch_tool
-    from ..workflow_runs.platform.repo_ref import parse_repository
-    from .providers import POST_TOOLS, pr_key
+    from .providers import NO_PROVIDER, POST_TOOLS, pr_key
 
     ref = parse_repository(run.repository)
     facts = _facts(run)
     if ref is None or ref.provider not in POST_TOOLS:
-        return ToolOutcome(FAILED, reason="no GitHub, GitLab or Bitbucket repository")
+        return ToolOutcome(FAILED, reason=NO_PROVIDER)
     where = ({"thread_answers": [{"comment_id": event.thread_root, "reply": text, "resolve": False}]}
              if event.inline and event.thread_root else {"comment": text})
     return await dispatch_tool(db, run, POST_TOOLS[ref.provider], {

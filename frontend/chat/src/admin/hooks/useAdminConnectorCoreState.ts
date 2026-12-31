@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { AdminAgentMode } from "../types/adminPanelTypes.agents";
-import type { AdminConnector, AdminDatabaseConnector, AdminDatabaseTool, AdminToolCatalogEntry } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnector, AdminDatabaseConnector, AdminDatabaseTool, AdminToolCatalogEntry } from "../../features/governance/adminPanelTypes.usersProviders";
 
-export function useAdminConnectorCoreState() {
+// What the server lists: connectors, database connectors and tools, the tool catalog and the agent modes.
+function useConnectorCatalogState() {
   const [connectors, setConnectors] = useState<AdminConnector[]>([]);
   const [databaseConnectors, setDatabaseConnectors] = useState<
     AdminDatabaseConnector[]
@@ -11,6 +12,22 @@ export function useAdminConnectorCoreState() {
   const [toolCatalog, setToolCatalog] = useState<AdminToolCatalogEntry[]>([]);
   const [agentModes, setAgentModes] = useState<AdminAgentMode[]>([]);
 
+  return {
+    agentModes,
+    setAgentModes,
+    connectors,
+    setConnectors,
+    databaseConnectors,
+    setDatabaseConnectors,
+    databaseTools,
+    setDatabaseTools,
+    toolCatalog,
+    setToolCatalog,
+  };
+}
+
+// The connector page's own state: search, the open connector, unsaved drafts, and running saves and tests.
+function useConnectorEditingState() {
   const [showAddConnector, setShowAddConnector] = useState(false);
   const [connectorCatalogSearch, setConnectorCatalogSearch] = useState("");
   const [expandedConnector, setExpandedConnector] = useState<string | null>(
@@ -39,14 +56,10 @@ export function useAdminConnectorCoreState() {
   >({});
 
   return {
-    agentModes,
-    setAgentModes,
     connectorCatalogSearch,
     setConnectorCatalogSearch,
     connectorDraft,
     setConnectorDraft,
-    connectors,
-    setConnectors,
     connectorPolicyDraft,
     setConnectorPolicyDraft,
     connectorSaving,
@@ -57,15 +70,15 @@ export function useAdminConnectorCoreState() {
     setConnectorTestResult,
     connectorToolSearch,
     setConnectorToolSearch,
-    databaseConnectors,
-    setDatabaseConnectors,
-    databaseTools,
-    setDatabaseTools,
     expandedConnector,
     setExpandedConnector,
     showAddConnector,
     setShowAddConnector,
-    toolCatalog,
-    setToolCatalog,
   };
+}
+
+export function useAdminConnectorCoreState() {
+  const catalog = useConnectorCatalogState();
+  const editing = useConnectorEditingState();
+  return { ...catalog, ...editing };
 }

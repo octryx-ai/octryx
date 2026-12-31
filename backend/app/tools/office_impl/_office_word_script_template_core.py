@@ -39,12 +39,12 @@ sys.path.append({repr(str(import_root))})  # after the libraries: the engine nev
 
 from docx import Document  # noqa: E402
 
-from app.services.office.engine import word_blocks as blocks  # noqa: E402
-from app.services.office.engine.charts import add_docx_chart, chart_spec  # noqa: E402
-from app.services.office.engine.diagrams import flow_png, flow_steps  # noqa: E402
-from app.services.office.engine.fill import fill_word  # noqa: E402
-from app.services.office.engine.package import document_bytes, save_document  # noqa: E402
-from app.services.office.engine.paths import OfficeEngineError, length_emu  # noqa: E402
+from octryx_office.engine import word_blocks as blocks  # noqa: E402
+from octryx_office.engine.charts import add_docx_chart, chart_spec  # noqa: E402
+from octryx_office.engine.diagrams import flow_png, flow_steps  # noqa: E402
+from octryx_office.engine.fill import fill_word  # noqa: E402
+from octryx_office.engine.package import document_bytes, save_document  # noqa: E402
+from octryx_office.engine.paths import OfficeEngineError, length_emu  # noqa: E402
 
 TEMPLATE_PATH = {repr(template_path)}
 OUTPUT = Path({repr(output_path)})

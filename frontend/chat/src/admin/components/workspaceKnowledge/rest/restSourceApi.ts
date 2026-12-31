@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { connectorRequest } from "../connectorsApi";
-import { knowledgeBase } from "../workspaceKnowledgeRequest";
-import { restCatalogOf } from "./restSourceRules";
-import { restRefusalOf } from "./restSourceRefusals";
-import type { RestApiChoice } from "./restSourceRules";
-import type { RestOperationInfo } from "../../../../chat/work/intake/restIntakeForm";
+import { connectorRequest } from "../../../../features/workspaceKnowledge/connectorsApi";
+import { knowledgeBase } from "../../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
+import { restCatalogOf } from "../../../../features/workspaceKnowledge/rest/restSourceRules";
+import { restRefusalOf } from "../../../../features/workspaceKnowledge/rest/restSourceRefusals";
+import type { RestApiChoice } from "../../../../features/workspaceKnowledge/rest/restSourceRules";
+import type { RestOperationInfo } from "../../../../features/work/intake/restIntakeForm";
 
 // What a REST Knowledge source can read (`GET …/knowledge/rest-sources`): the REST APIs this Workspace reaches
 // and their enabled read operations with the roles their grants name. A Workspace owner or admin may read it without

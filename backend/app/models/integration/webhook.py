@@ -3,8 +3,8 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -33,7 +33,7 @@ class Webhook(WorkspaceBound, Base):
     group_window_minutes = Column(Integer, nullable=False, default=30)
     # At most this many started runs per hour; 0 = no limit. Extra alerts are recorded as skipped.
     rate_limit_per_hour = Column(Integer, nullable=False, default=20)
-    # A polled source (jira_change / servicenow_change) reads changes through the Workspace's connection.
+    # A polled source reads changes through the Workspace's connection.
     poll_query = Column(Text, nullable=True)
     last_polled_at = Column(DateTime, nullable=True)
     # Replay protection: by default a call needs a signed X-Webhook-Timestamp (at most 5 minutes off); opting

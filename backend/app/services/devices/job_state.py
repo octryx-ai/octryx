@@ -12,20 +12,40 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, DeviceJob, DeviceJobApproval
 from ...time_utils import ensure_utc
+from ..device_contracts.jobs import (
+    ACTIVE_STATUSES as ACTIVE_STATUSES,
+)
+from ..device_contracts.jobs import (
+    BUSY_STATUSES as BUSY_STATUSES,
+)
+from ..device_contracts.jobs import (
+    OPEN_STATUSES as OPEN_STATUSES,
+)
+from ..device_contracts.jobs import (
+    STATUS_CLOSED as STATUS_CLOSED,
+)
+from ..device_contracts.jobs import (
+    STATUS_FAILED as STATUS_FAILED,
+)
+from ..device_contracts.jobs import (
+    STATUS_IDLE as STATUS_IDLE,
+)
+from ..device_contracts.jobs import (
+    STATUS_LOST as STATUS_LOST,
+)
+from ..device_contracts.jobs import (
+    STATUS_OFFERED as STATUS_OFFERED,
+)
+from ..device_contracts.jobs import (
+    STATUS_REJECTED as STATUS_REJECTED,
+)
+from ..device_contracts.jobs import (
+    STATUS_RUNNING as STATUS_RUNNING,
+)
+from ..device_contracts.jobs import (
+    STATUS_WAITING as STATUS_WAITING,
+)
 from .contract import STATE_DENIED
-
-STATUS_OFFERED = "offered"
-STATUS_RUNNING = "running"
-STATUS_IDLE = "idle"
-STATUS_REJECTED = "rejected"
-STATUS_FAILED = "failed"
-STATUS_LOST = "device_lost"
-STATUS_CLOSED = "closed"
-# A chat turn no server runner was free for: no device yet, offered when a runner frees (``runner_queue``).
-STATUS_WAITING = "waiting_runner"
-ACTIVE_STATUSES = (STATUS_OFFERED, STATUS_RUNNING)
-BUSY_STATUSES = (STATUS_WAITING, *ACTIVE_STATUSES)
-OPEN_STATUSES = (STATUS_OFFERED, STATUS_RUNNING, STATUS_IDLE)
 
 DECISION_ALLOW_ONCE = "allow_once"
 DECISION_ALLOW_JOB_EDITS = "allow_job_edits"

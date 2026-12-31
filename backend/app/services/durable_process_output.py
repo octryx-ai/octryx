@@ -1,15 +1,21 @@
-"""Bounds, output tails and the serialized view of a durable runtime process."""
+"""Output tails and the serialized view of a durable runtime process."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from ..models import RuntimeProcess
 from .process_output_redaction import redact_process_output
 
 MAX_PROCESS_OUTPUT_CHARS = 50_000
-MIN_PROCESS_TIMEOUT_SECONDS = 1
-MAX_PROCESS_TIMEOUT_SECONDS = 8 * 60 * 60
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessOutputTails:
+    stdout: str
+    stderr: str
+    truncated: bool
 
 
 def serialize_runtime_process(process_record: RuntimeProcess) -> dict[str, Any]:
@@ -39,12 +45,10 @@ def serialize_runtime_process(process_record: RuntimeProcess) -> dict[str, Any]:
     }
 
 
-def _bounded_timeout(value: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = 3600
-    return max(MIN_PROCESS_TIMEOUT_SECONDS, min(parsed, MAX_PROCESS_TIMEOUT_SECONDS))
+def process_output_tails(stdout: bytes, stderr: bytes) -> ProcessOutputTails:
+    stdout_text, stdout_truncated = _bounded_text(stdout)
+    stderr_text, stderr_truncated = _bounded_text(stderr)
+    return ProcessOutputTails(stdout_text, stderr_text, stdout_truncated or stderr_truncated)
 
 
 def _bounded_text(value: bytes) -> tuple[str, bool]:
@@ -54,9 +58,3 @@ def _bounded_text(value: bytes) -> tuple[str, bool]:
     if len(text) <= MAX_PROCESS_OUTPUT_CHARS:
         return text, False
     return text[-MAX_PROCESS_OUTPUT_CHARS:], True
-
-
-def _terminal_status(exit_code: int | None, *, cancel_requested: bool) -> str:
-    if cancel_requested:
-        return "cancelled"
-    return "completed" if exit_code == 0 else "failed"

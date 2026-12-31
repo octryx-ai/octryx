@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIAL_KEY
-from app.services.model_gateway.litellm.admission_types import AdmissionDenial, StoredModelPolicy
+from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIAL_KEY
+from app.services.model_access.stored_types import AdmissionDenial, StoredModelPolicy
 from app.services.model_gateway.litellm.runtime_admission import apply_model_policy_to_runtimes
 from tests.model_gateway.conftest import ALIAS, PROJECT_ID, gateway_config, gateway_runtime, workspace_classification
 from tests.policy_engine_support import bearer, make_user

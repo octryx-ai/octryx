@@ -12,7 +12,7 @@ const install = { id: "inst-1", plugin: "acme.mailbox", workspace_id: "w1", mcp_
 
 function load(rotateMcpToken, confirm = () => true) {
   return loadStubbed("admin/components/plugins/PluginMcpToken.tsx", [], { window: { confirm } },
-    { "./pluginsApi": { rotateMcpToken } }).PluginMcpToken;
+    { "/pluginsApi": { rotateMcpToken } }).PluginMcpToken;
 }
 
 test("the token from switching on shows once, and a replaced one takes its place", async () => {

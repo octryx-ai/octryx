@@ -22,16 +22,6 @@ from app.services.corp_identity.profile_upload import (
     save_uploaded_corp_identity_profile as _save_uploaded_corp_identity_profile,
 )
 
-from .corp_identity.extraction import _build_ai_ready_corp_identity_template
-from .corp_identity.parsing import (
-    profile_root as _profile_root_impl,
-)
-from .corp_identity.parsing import (
-    safe_upload_name as _safe_upload_name_impl,
-)
-from .corp_identity.parsing import (
-    utc_now_iso as _utc_now_iso,
-)
 from .corp_identity.registry import (
     get_corp_identity_profile_detail as _get_corp_identity_profile_detail,
 )
@@ -50,20 +40,10 @@ from .corp_identity.registry import (
 from .corp_identity.registry import (
     set_default_corp_identity_profile as _set_default_corp_identity_profile_impl,
 )
+from .corp_identity.storage import CORP_IDENTITY_ROOT, WORKSPACE_ROOT
 from .corp_identity.templates import (
     resolve_corp_identity_office_template_path as _resolve_corp_identity_office_template_path,
 )
-
-WORKSPACE_ROOT = Path(__file__).resolve().parents[3]
-CORP_IDENTITY_ROOT = (WORKSPACE_ROOT / "uploads" / "corp-identities").resolve()
-
-
-def _profile_root(profile_id: str) -> Path:
-    return _profile_root_impl(CORP_IDENTITY_ROOT, profile_id)
-
-
-def _safe_upload_name(name: str) -> str:
-    return _safe_upload_name_impl(name)
 
 
 async def resolve_corp_identity_template_path(
@@ -99,12 +79,7 @@ def resolve_corp_identity_composer_template(profile: dict[str, Any]) -> Resolved
 
 
 async def get_corp_identity_profile_detail(db: AsyncSession, profile_id: str) -> dict[str, Any]:
-    return await _get_corp_identity_profile_detail(
-        db,
-        profile_id,
-        build_ai_ready_template=_build_ai_ready_corp_identity_template,
-        utc_now_iso=_utc_now_iso,
-    )
+    return await _get_corp_identity_profile_detail(db, profile_id)
 
 
 async def get_default_corp_identity_profile(db: AsyncSession) -> dict[str, Any] | None:
@@ -137,12 +112,13 @@ async def save_uploaded_corp_identity_profile(
         db,
         file_name=file_name,
         file_bytes=file_bytes,
+        corp_identity_root=CORP_IDENTITY_ROOT,
         merge_into_profile_id=merge_into_profile_id,
     )
 
 
 async def reextract_corp_identity_profile(db: AsyncSession, profile_id: str) -> dict[str, Any]:
-    return await _reextract_corp_identity_profile(db, profile_id)
+    return await _reextract_corp_identity_profile(db, profile_id, corp_identity_root=CORP_IDENTITY_ROOT)
 
 
 async def attach_example_deck_to_corp_identity_profile(
@@ -199,9 +175,10 @@ async def delete_corp_identity_profile(db: AsyncSession, profile_id: str) -> dic
 
 
 __all__ = [
+    "CORP_IDENTITY_ROOT",
+    "WORKSPACE_ROOT",
     "_load_registry",
     "_save_registry",
-    "_safe_upload_name",
     "attach_example_deck_to_corp_identity_profile",
     "clear_example_deck_from_corp_identity_profile",
     "delete_corp_identity_profile",

@@ -22,6 +22,7 @@ from ....runtime_limits import (
     MIN_TRACE_MAX_LIST_ITEMS,
     MIN_TRACE_MAX_STRING,
 )
+from ...config_store.values import set_system_config_value
 from ...system_config import (
     AGENT_APPROX_CHARS_PER_TOKEN_KEY,
     AGENT_REQUEST_COST_LIMIT_USD_KEY,
@@ -31,7 +32,6 @@ from ...system_config import (
     AGENT_TRACE_MAX_DICT_ITEMS_KEY,
     AGENT_TRACE_MAX_LIST_ITEMS_KEY,
     AGENT_TRACE_MAX_STRING_KEY,
-    set_system_config_value,
 )
 
 # Raw values that clear the setting instead of storing it. Agent and trace limits also treat zero as "unset".

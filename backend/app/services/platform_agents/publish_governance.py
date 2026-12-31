@@ -5,12 +5,13 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import AgentDefinition
 from ...models.agent.agent_definition_revision import AgentDefinitionRevision
 from ...time_utils import utc_now
-from ..admin.governance.admin_access_service import is_global_admin
 from ..governance.four_eyes import FOUR_EYES_PASSING_STATUSES, decide_four_eyes, record_self_approval_audit
-from .catalog import is_platform_agent_key
+from ..platform_agent_contracts.identity import is_platform_agent_key
 
 REFUSAL_ADMIN_REQUIRED = "platform_agent_admin_required"
 REFUSAL_FOUR_EYES = "platform_agent_four_eyes_required"

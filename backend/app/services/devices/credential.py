@@ -13,21 +13,17 @@ from ...models.security.device import DEVICE_STATUS_ACTIVE, DEVICE_STATUS_REVOKE
 from ...models.security.oauth_provider import OAuthGrant, OAuthRefreshToken
 from ...time_utils import ensure_utc, utc_now, utc_now_aware
 from ..data_access import bind_request_viewer
+from ..login_state.device_grant import DEVICE_GRANT_ABSOLUTE_LIFETIME, device_grant_refusal, device_login_expired
+from ..login_state.device_validity import login_validity
+from ..oauth_provider.audiences import DEVICE_AUDIENCE
 from ..oauth_provider.tokens import hash_token, verify_access_token_for_audiences
 from .contract import (
-    DEVICE_AUDIENCE,
-    DEVICE_GRANT_ABSOLUTE_LIFETIME,
     DEVICE_GRANT_IDLE_TIMEOUT,
     DEVICE_JOB_SCOPES,
-    REASON_DEVICE_GRANT_EXPIRED,
-    REASON_DEVICE_GRANT_REVOKED,
-    REASON_DEVICE_LOGIN_EXPIRED,
-    REASON_DEVICE_REVOKED,
     REASON_SCOPE_MISSING,
     REASON_TOKEN_INVALID,
     SCOPE_DEVICE_CONNECT,
 )
-from .login_validity import login_expires_at, login_validity
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,23 +58,6 @@ async def issue_device_grant(
     return grant, raw
 
 
-async def device_grant_refusal(db: AsyncSession, grant: OAuthGrant) -> str:
-    if grant.revoked_at is not None:
-        return REASON_DEVICE_GRANT_REVOKED
-    if ensure_utc(grant.created_at) + DEVICE_GRANT_ABSOLUTE_LIFETIME <= utc_now_aware():
-        return REASON_DEVICE_GRANT_EXPIRED
-    device = await db.get(UserDevice, grant.device_id)
-    if device is None or device.status != DEVICE_STATUS_ACTIVE or device.owner_user_id != grant.user_id:
-        return REASON_DEVICE_REVOKED
-    if device_login_expired(device, await login_validity(db)):
-        return REASON_DEVICE_LOGIN_EXPIRED
-    return ""
-
-
-def device_login_expired(device: UserDevice, validity) -> bool:  # noqa: ANN001 - a timedelta
-    return login_expires_at(device.created_at, validity) <= utc_now_aware()
-
-
 async def revoke_device_grant(db: AsyncSession, grant_id: str | None) -> None:
     if not grant_id:
         return
@@ -110,7 +89,7 @@ async def revoke_user_device_grants(db: AsyncSession, *, user_id: str) -> int:
     ).scalars().all()
     for grant_id in grant_ids:
         await revoke_device_grant(db, grant_id)
-    from ..mobile.devices import revoke_user_phones  # noqa: PLC0415 - paired phones end with the credential too
+    from ..phone_access.phones import revoke_user_phones  # noqa: PLC0415 - paired phones end with the credential too
 
     await revoke_user_phones(db, user_id=user_id, reason="credential change")
     return len(grant_ids)
@@ -153,8 +132,6 @@ async def resolve_device_credential(db: AsyncSession, token: str) -> DeviceCrede
 
 __all__ = [
     "DeviceCredential",
-    "device_grant_refusal",
-    "device_login_expired",
     "device_grant_scopes",
     "devices_needing_login",
     "issue_device_grant",

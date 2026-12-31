@@ -1,11 +1,11 @@
-"""Jira and ServiceNow changes as an inbound source (automation V7; replaces the inert watcher rules)."""
+"""Tracker changes of the installed providers as an inbound source (automation V7; replaces the inert watcher rules)."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import math
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ...models.integration.webhook import Webhook, WebhookEvent
 from ...time_utils import utc_now
+from ..inbound_alert_format import POLLED_SOURCE_TYPES, normalize_alert
 from .call_guard import claim_delivery_key
-from .normalize import POLLED_SOURCE_TYPES, normalize_alert
+from .intake_trigger import IntakeTaskTypes
 from .trigger import receive_alert
 
 logger = logging.getLogger(__name__)
@@ -28,11 +29,11 @@ STATE_POLL_FAILED = "change_read_failed"
 ChangeFetcher = Callable[[AsyncSession, Webhook, datetime, int], Awaitable[list[dict[str, Any]]]]
 
 
-def _window_minutes(since: datetime) -> int:
+def poll_window_minutes(since: datetime) -> int:
     return max(1, math.ceil((utc_now() - since).total_seconds() / 60) + 1)
 
 
-def _utc_iso(value: Any) -> str | None:
+def utc_timestamp(value: Any) -> str | None:
     text = str(value or "").strip()
     if not text:
         return None
@@ -48,70 +49,10 @@ def _utc_iso(value: Any) -> str | None:
     return parsed.isoformat()
 
 
-async def fetch_jira_changes(
-    db: AsyncSession, webhook: Webhook, since: datetime, limit: int
-) -> list[dict[str, Any]]:
-    from ...models import WorkItemSyncConfig
-    from ..secure_work.jira.jira_connector import fetch_jira_issues_for_sync
+def change_fetchers() -> dict[str, ChangeFetcher]:
+    from app.connector_registry import providers, resolve
 
-    query = (webhook.poll_query or "").strip()
-    # Relative window: Jira reads absolute dates in the account's time zone, minutes back are unambiguous.
-    window = f"updated >= -{_window_minutes(since)}m"
-    jql = f"({query}) AND {window} ORDER BY updated ASC" if query else f"{window} ORDER BY updated ASC"
-    # A transient intake-shaped config: the Workspace's default Jira connection, never persisted.
-    config = WorkItemSyncConfig(project_id=webhook.project_id, connection_id="default", source_type="jira",
-                                sync_options_json={}, field_mapping_json={})
-    found = await fetch_jira_issues_for_sync(db, config=config, jql=jql, limit=limit)
-    if not found.get("configured"):
-        raise RuntimeError("jira_connection_not_configured")
-    changes = []
-    for issue in found.get("issues") or []:
-        fields = issue.get("fields") or {}
-        status = fields.get("status") if isinstance(fields.get("status"), dict) else {}
-        priority = fields.get("priority") if isinstance(fields.get("priority"), dict) else {}
-        changes.append({
-            "key": issue.get("key"), "summary": fields.get("summary"), "status": status.get("name"),
-            "priority": priority.get("name"), "updated": fields.get("updated"),
-            "_updated_utc": _utc_iso(fields.get("updated")),
-        })
-    return changes
-
-
-async def fetch_servicenow_changes(
-    db: AsyncSession, webhook: Webhook, since: datetime, limit: int
-) -> list[dict[str, Any]]:
-    from ..secure_work.intake.connections import connection_config_of
-    from ..secure_work.servicenow.source import endpoint, reading
-
-    config = await connection_config_of(db, webhook.project_id, "servicenow", None)
-    if not config:
-        raise RuntimeError("servicenow_connection_not_configured")
-    target = endpoint(config)
-    # Relative window and raw (UTC) values: no dependence on the integration user's time zone.
-    window = f"sys_updated_onRELATIVEGT@minute@ago@{_window_minutes(since)}"
-    query = "^".join(part for part in ((webhook.poll_query or "").strip(), window, "ORDERBYsys_updated_on") if part)
-    async with reading(target) as client:
-        response = await client.get(
-            f"{target.base_url}/api/now/table/incident",
-            params={"sysparm_query": query, "sysparm_display_value": "false", "sysparm_limit": limit,
-                    "sysparm_exclude_reference_link": "true",
-                    "sysparm_fields": "number,short_description,state,priority,sys_updated_on"},
-            headers=target.headers,
-        )
-    if response.status_code != 200:
-        raise RuntimeError("servicenow_read_failed")
-    records = (response.json() or {}).get("result") or []
-    return [
-        {**{key: record.get(key) for key in ("number", "short_description", "state", "priority", "sys_updated_on")},
-         "_updated_utc": _utc_iso(record.get("sys_updated_on"))}
-        for record in records if isinstance(record, dict)
-    ]
-
-
-CHANGE_FETCHERS: dict[str, ChangeFetcher] = {
-    "jira_change": fetch_jira_changes,
-    "servicenow_change": fetch_servicenow_changes,
-}
+    return {p.poll[0]: resolve(p.poll[2]) for p in providers().values() if p.poll}
 
 
 def _next_cursor(changes: list[dict[str, Any]], *, since: datetime, current: datetime) -> datetime:
@@ -132,13 +73,13 @@ def _due(webhook: Webhook, now: datetime) -> bool:
 async def poll_change_sources(
     db: AsyncSession,
     *,
+    fetchers: Mapping[str, ChangeFetcher],
+    intake_task_types: IntakeTaskTypes,
     now: datetime | None = None,
     scheduler: Any = None,
-    fetchers: dict[str, ChangeFetcher] | None = None,
     force: bool = False,
 ) -> list[dict[str, Any]]:
     current = now or utc_now()
-    readers = fetchers or CHANGE_FETCHERS
     webhooks = (
         await db.execute(
             select(Webhook).where(Webhook.is_active.is_(True), Webhook.source_type.in_(sorted(POLLED_SOURCE_TYPES)))
@@ -151,7 +92,7 @@ async def poll_change_sources(
         since = webhook.last_polled_at or (current - timedelta(seconds=POLL_INTERVAL_SECONDS))
         webhook_id = webhook.id
         try:
-            changes = await readers[webhook.source_type](db, webhook, since, POLL_MAX_ITEMS)
+            changes = await fetchers[webhook.source_type](db, webhook, since, POLL_MAX_ITEMS)
         except Exception as exc:
             logger.warning("inbound_alert.poll_failed webhook_id=%s", webhook_id, exc_info=True)
             reason = str(exc) if str(exc).isidentifier() else type(exc).__name__
@@ -169,7 +110,7 @@ async def poll_change_sources(
             if not await claim_delivery_key(db, webhook_id, f"poll:{fingerprint}"):
                 continue
             results.append(await receive_alert(db, webhook=webhook, body=b"", payload=alert_payload, verified=True,
-                                               scheduler=scheduler))
+                                               scheduler=scheduler, intake_task_types=intake_task_types))
         webhook.last_polled_at = _next_cursor(changes, since=since, current=current)
         if len(changes) >= POLL_MAX_ITEMS and webhook.last_polled_at == current:
             db.add(WebhookEvent(webhook_id=webhook_id, status="skipped", outcome="failed", alert_title="Change check",
@@ -181,8 +122,11 @@ async def poll_change_sources(
 
 
 class ChangeSourcePollWorker:
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], *, tick_seconds: int = 60) -> None:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], *, fetchers: Mapping[str, ChangeFetcher],
+                 intake_task_types: IntakeTaskTypes, tick_seconds: int = 60) -> None:
         self._session_factory = session_factory
+        self._fetchers = fetchers
+        self._intake_task_types = intake_task_types
         self._tick = max(5, int(tick_seconds))
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
@@ -200,7 +144,7 @@ class ChangeSourcePollWorker:
 
     async def run_once(self) -> list[dict[str, Any]]:
         async with self._session_factory() as db:
-            return await poll_change_sources(db)
+            return await poll_change_sources(db, fetchers=self._fetchers, intake_task_types=self._intake_task_types)
 
     async def _loop(self) -> None:
         while not self._stop.is_set():
@@ -215,10 +159,10 @@ class ChangeSourcePollWorker:
 
 
 __all__ = [
-    "CHANGE_FETCHERS",
     "POLL_INTERVAL_SECONDS",
     "ChangeSourcePollWorker",
-    "fetch_jira_changes",
-    "fetch_servicenow_changes",
+    "change_fetchers",
     "poll_change_sources",
+    "poll_window_minutes",
+    "utc_timestamp",
 ]

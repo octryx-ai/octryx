@@ -1,53 +1,125 @@
+import { useId } from "react";
 import type { FormEvent } from "react";
+import { useLocale } from "../../../i18n/index";
+import { KnowledgeNotice } from "./KnowledgeNotice";
 import { KnowledgePackageCatalog } from "./KnowledgePackageCatalog";
-import { webSearchApi, workspaceKnowledgeApi } from "./workspaceKnowledgeApi";
-import type { CatalogEntry, KnowledgePackage } from "./workspaceKnowledgeTypes";
-import type { KnowledgePackagesState } from "./useKnowledgePackages";
+import { packagesCopy, packageWord, readinessText } from "./KnowledgePackagesCopy";
+import { packageNotes } from "./KnowledgePackagesNotes";
+import type { LocalizedPackages } from "./KnowledgePackagesNotes";
+import { packageReadiness } from "./packageListModel";
+import { webSearchApi, workspaceKnowledgeApi } from "../../../features/workspaceKnowledge/workspaceKnowledgeApi";
+import type { CatalogEntry, KnowledgePackage } from "../../../features/workspaceKnowledge/workspaceKnowledgeTypes";
 
 // "Let an agent research a package": topic, optional product and versions.
-export function PackageResearchForm({ state, onSubmit }: { state: KnowledgePackagesState; onSubmit: (event: FormEvent) => void }) {
+export function PackageResearchForm({ state, onSubmit }: { state: LocalizedPackages; onSubmit: (event: FormEvent) => void }) {
   const { topic, setTopic, product, setProduct, versions, setVersions, busy } = state;
+  const copy = packagesCopy(useLocale()).research;
+  const exampleId = useId();
   return (
     <form className="user-edit-panel__section knowledge-packages__form" onSubmit={onSubmit}>
-      <div className="user-edit-panel__section-label">Let an agent research a package</div>
-      {/* The topic is the main field: full width, so its example is never cut off. */}
-      <input className="admin-panel__input knowledge-packages__topic" value={topic} onChange={(event) => setTopic(event.target.value)}
-        aria-label="Topic" placeholder="Topic, e.g. Spring Boot 3.5 to 4.0 upgrade, or OAuth 2.1 specification" />
-      <div className="knowledge-packages__row">
-        <input className="admin-panel__input" placeholder="Product (optional hint)" value={product}
-          onChange={(event) => setProduct(event.target.value)} />
-        <input className="admin-panel__input" placeholder="Versions, comma-separated (optional)" value={versions}
-          onChange={(event) => setVersions(event.target.value)} />
+      <div className="user-edit-panel__section-label knowledge-page__label">{copy.title}</div>
+      {/* The browser names a missing topic on submit, so the button stays usable; the example wraps below the field
+          instead of being cut off inside it. The pattern refuses a topic of spaces only. */}
+      <label className="admin-panel__field"><span>{copy.topic}</span>
+        <input className="admin-panel__input knowledge-packages__topic" value={topic} onChange={(event) => setTopic(event.target.value)}
+          required pattern=".*\S.*" title={copy.topicMissing} aria-describedby={exampleId} />
+      </label>
+      <p id={exampleId} className="knowledge-page__text knowledge-page__small">{copy.topicExample}</p>
+      <div className="phase20-sources__fields">
+        <label className="admin-panel__field"><span>{copy.product}</span>
+          <input className="admin-panel__input" value={product} onChange={(event) => setProduct(event.target.value)} />
+        </label>
+        <label className="admin-panel__field"><span>{copy.versions}</span>
+          <input className="admin-panel__input" value={versions} onChange={(event) => setVersions(event.target.value)} />
+        </label>
         <button type="submit" className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={busy !== null}>
-          {busy === "research" ? "Researching…" : "Research"}
+          {busy === "research" ? copy.running : copy.submit}
         </button>
       </div>
-      <div className="admin-panel__hint">
-        A governed model names the vendor's entry points and searches only trusted sources and those entry points,
-        then picks the authoritative pages and explains each one. A new source waits for you to trust it, and
-        nothing is ingested until you approve.
-      </div>
+      <p className="knowledge-page__text">{copy.hint}</p>
     </form>
   );
 }
 
-// The selected package: its research rounds, the catalog, further research and the approval.
-export function PackageDetail({ state, workspaceId, selected }: { state: KnowledgePackagesState; workspaceId: string; selected: KnowledgePackage }) {
-  const { busy, run, instruction, setInstruction, extractGraph, setExtractGraph } = state;
-  const id = selected?.id ?? "";
-  const rounds = selected?.research.rounds ?? [];
+function ResearchSummary({ selected }: { selected: KnowledgePackage }) {
+  const copy = packagesCopy(useLocale()).detail;
+  const rounds = selected.research.rounds ?? [];
+  const last = rounds[rounds.length - 1];
   return (
-    <div className="user-edit-panel__section">
-      <div className="user-edit-panel__section-label">
+    <p className="knowledge-page__text">
+      {copy.rounds(rounds.length)}
+      {last ? copy.queries((last.queries ?? []).join(" | ")) : ""}
+      {last?.search_outcomes?.length ? copy.search(Array.from(new Set(last.search_outcomes)).join(", ")) : ""}
+    </p>
+  );
+}
+
+type DetailProps = { state: LocalizedPackages; workspaceId: string; selected: KnowledgePackage };
+
+// What approval will do, and the approval itself: only accepted sources are ingested.
+function ApprovalSection({ state, workspaceId, selected }: DetailProps) {
+  const locale = useLocale();
+  const copy = packagesCopy(locale).detail;
+  const { busy, run, extractGraph, setExtractGraph } = state;
+  return (
+    <>
+      <p className="knowledge-page__text">{readinessText(locale, selected)}</p>
+      <div className="phase20-sources__actions">
+        <label className="admin-panel__checkbox">
+          <input type="checkbox" checked={extractGraph} onChange={(event) => setExtractGraph(event.target.checked)} />
+          <span>{copy.extract}</span>
+        </label>
+        <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary"
+          disabled={busy !== null || !packageReadiness(selected).canApprove}
+          onClick={() => void run("approve", () => workspaceKnowledgeApi.approvePackage(workspaceId, selected.id, extractGraph),
+            packageNotes.ingested)}>
+          {busy === "approve" ? copy.ingesting : copy.approve}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function FurtherResearch({ state, workspaceId, selected }: DetailProps) {
+  const copy = packagesCopy(useLocale()).research;
+  const { busy, run, instruction, setInstruction } = state;
+  const researchMore = async () => {
+    const added = await run("more", () => workspaceKnowledgeApi.researchMore(workspaceId, selected.id, instruction.trim()), packageNotes.added);
+    if (added) setInstruction("");
+  };
+  return (
+    <div className="knowledge-page__block">
+      <div className="user-edit-panel__section-label knowledge-page__label">{copy.more}</div>
+      <div className="phase20-sources__fields">
+        <input className="admin-panel__input" value={instruction} onChange={(event) => setInstruction(event.target.value)}
+          aria-label={copy.moreLabel} placeholder={copy.moreExample} />
+        <button type="button" className="admin-panel__action-btn" disabled={busy !== null || instruction.trim().length < 3}
+          onClick={() => void researchMore()}>
+          {busy === "more" ? copy.running : copy.moreSubmit}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The selected package: its research rounds, the catalog, further research and the approval.
+export function PackageDetail({ state, workspaceId, selected, onBack }: DetailProps & { onBack: () => void }) {
+  const locale = useLocale();
+  const { busy, run, message } = state;
+  const { id } = selected;
+  const atEnd = message?.label === "approve" || message?.label === "more";
+  const here = message && message.label !== "research" && message.label !== "load" ? message : null;
+  return (
+    <div className="user-edit-panel__section knowledge-page__block">
+      <div className="phase20-sources__actions">
+        <button type="button" className="admin-panel__action-btn" onClick={onBack}>{packagesCopy(locale).detail.back}</button>
+      </div>
+      <h3 className="knowledge-page__title">
         {selected.title}
-        <span className="admin-panel__cell--muted"> · {selected.product} {selected.versions.join(", ")} · {selected.state}</span>
-      </div>
-      <div className="admin-panel__hint">
-        {rounds.length} research round{rounds.length === 1 ? "" : "s"}
-        {rounds.length ? ` · last queries: ${(rounds[rounds.length - 1].queries ?? []).join(" | ")}` : ""}
-        {rounds.length && rounds[rounds.length - 1].search_outcomes?.length
-          ? ` · search: ${Array.from(new Set(rounds[rounds.length - 1].search_outcomes)).join(", ")}` : ""}
-      </div>
+        <span className="admin-panel__cell--muted"> · {selected.product} {selected.versions.join(", ")} · {packageWord(locale, selected.state)}</span>
+      </h3>
+      <ResearchSummary selected={selected} />
+      {here && !atEnd ? <KnowledgeNotice notice={here} /> : null}
 
       <KnowledgePackageCatalog
         pkg={selected}
@@ -58,37 +130,16 @@ export function PackageDetail({ state, workspaceId, selected }: { state: Knowled
             reason: `Trusted from the catalog of ${selected.title}.`,
           });
           return workspaceKnowledgeApi.get(workspaceId, id);
-        }, () => `Trusted ${pattern} for ${selected.product} in this workspace.`)}
-        onDecide={(decisions) => void run("decide", () => workspaceKnowledgeApi.decide(workspaceId, id, decisions),
-          (pkg) => (pkg.held_untrusted?.length ? `${pkg.held_untrusted.length} documents wait for their source to be trusted.` : ""))}
+        }, () => packageNotes.trusted(pattern, selected.product))}
+        onDecide={(decisions) => void run("decide", () => workspaceKnowledgeApi.decide(workspaceId, id, decisions), packageNotes.held)}
         onAdd={(entry: CatalogEntry) => void run("add", () => workspaceKnowledgeApi.addDocument(workspaceId, id, entry))}
-        onEdit={(documentId, entry) => void run("edit", () => workspaceKnowledgeApi.editDocument(workspaceId, id, documentId, entry))}
+        onEdit={(documentId, entry) => run("edit", () => workspaceKnowledgeApi.editDocument(workspaceId, id, documentId, entry))}
         onRemove={(documentId) => void run("remove", () => workspaceKnowledgeApi.removeDocument(workspaceId, id, documentId))}
       />
 
-      <div className="user-edit-panel__section-label" style={{ marginTop: "0.8rem" }}>Commission further research</div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "0.4rem" }}>
-        <input className="admin-panel__input" value={instruction} onChange={(event) => setInstruction(event.target.value)}
-          placeholder="e.g. also find the 4.1 release notes and the Actuator migration notes" />
-        <button type="button" className="admin-panel__action-btn" disabled={busy !== null || instruction.trim().length < 3}
-          onClick={() => void run("more", () => workspaceKnowledgeApi.researchMore(workspaceId, id, instruction.trim()),
-            (pkg) => `The agent added ${pkg.added ?? 0} new proposals.`)}>
-          {busy === "more" ? "Researching…" : "Research more"}
-        </button>
-      </div>
-
-      <div className="user-edit-panel__row-end" style={{ marginTop: "0.8rem", gap: "0.6rem", alignItems: "center" }}>
-        <label className="admin-panel__hint">
-          <input type="checkbox" checked={extractGraph} onChange={(event) => setExtractGraph(event.target.checked)} />{" "}
-          then extract into the knowledge graph
-        </label>
-        <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={busy !== null}
-          onClick={() => void run("approve", () => workspaceKnowledgeApi.approvePackage(workspaceId, id, extractGraph),
-            (pkg) => `Ingested ${pkg.counts?.ingested ?? 0}, failed ${pkg.counts?.failed ?? 0}` +
-              (pkg.graph_revisions_owed ? `; ${pkg.graph_revisions_owed} revisions queued for the graph.` : "."))}>
-          {busy === "approve" ? "Ingesting…" : "Approve & ingest accepted sources"}
-        </button>
-      </div>
+      <FurtherResearch state={state} workspaceId={workspaceId} selected={selected} />
+      {here && atEnd ? <KnowledgeNotice notice={here} /> : null}
+      <ApprovalSection state={state} workspaceId={workspaceId} selected={selected} />
     </div>
   );
 }

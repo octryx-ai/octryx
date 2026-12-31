@@ -54,6 +54,7 @@ def serialize_edge(edge: CodeGraphEdge) -> dict[str, Any]:
         "relation": edge.relation,
         "confidence": edge.confidence,
         "is_directed": bool(edge.is_directed),
+        "line": (edge.edge_metadata or {}).get("line"),
         "metadata": edge.edge_metadata or {},
     }
 
@@ -72,3 +73,18 @@ def missing_graph_response(*, repository_id: str | None) -> dict[str, Any]:
         "edges": [],
     }
 
+
+def unresolved_selection(ctx: GraphContext, matches: list[CodeGraphNode], limit: int) -> dict:
+    from .storage_repository import _serialize_repository  # noqa: PLC0415
+
+    return {
+        "repository": _serialize_repository(ctx.repository),
+        "graph": serialize_graph_context(ctx),
+        "graph_backend": ctx.run.backend,
+        "status": "needs_clarification" if matches else "node_not_found",
+        "start_node": None,
+        "nodes": [],
+        "edges": [],
+        "candidates": [serialize_node(n) for n in matches[:limit]],
+        "truncated": len(matches) > limit,
+    }

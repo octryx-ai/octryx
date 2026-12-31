@@ -3,9 +3,19 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
+from .work_persistence_compat import (
+    LINKED_ITEMS_COLUMN,
+    PREVIEW_COLUMN,
+    PROJECT_KEYS_COLUMN,
+    UNNAMED_REPOSITORY_PROVIDER,
+    StoredLinkedItemNames,
+    StoredPreviewNames,
+    StoredProjectKeyNames,
+    StoredReviewerAccounts,
+)
 
 
 def uuid_pk():
@@ -23,7 +33,7 @@ class WorkItemSyncConfig(WorkspaceBound, Base):
     name = Column(String(220), nullable=False)
     description = Column(Text, nullable=True)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=True, index=True)
-    source_type = Column(String(50), nullable=False, default="jira", index=True)
+    source_type = Column(String(50), nullable=False, index=True)  # always named by the writer
     source_instance = Column(String(220), nullable=False, default="default")
     connector_name = Column(String(220), nullable=True)  # free-text label; the connection when connection_id is unset
     # The Workspace connection the intake reads through: a named connection's id, or
@@ -32,7 +42,7 @@ class WorkItemSyncConfig(WorkspaceBound, Base):
     filters_json = Column(JSON, default=dict, nullable=False)
     field_mapping_json = Column(JSON, default=dict, nullable=False)
     sync_options_json = Column(JSON, default=dict, nullable=False)
-    is_active = Column(Boolean, nullable=False, default=True)
+    is_active = Column(Boolean, nullable=False, default=False)  # Work reads a source only once switched on
     last_sync_at = Column(DateTime, nullable=True)
     last_sync_status = Column(String(50), nullable=True)
     last_sync_summary_json = Column(JSON, default=dict, nullable=False)
@@ -55,16 +65,14 @@ class WorkItem(WorkspaceBound, Base):
         Index("ix_work_items_project_state", "project_id", "work_state"),
         Index("ix_work_items_source_project_key", "source_project_key"),
         Index("ix_work_items_source_status", "source_type", "source_status"),
-        Index("ix_work_items_sync_config_id", "sync_config_id"),
-        Index("ix_work_items_sync_state", "sync_state"),
-        Index("ix_work_items_source_key", "source_key"),
-        Index("ix_work_items_updated", "updated_at"),
+        Index("ix_work_items_sync_config_id", "sync_config_id"), Index("ix_work_items_sync_state", "sync_state"),
+        Index("ix_work_items_source_key", "source_key"), Index("ix_work_items_updated", "updated_at"),
     )
 
     id = Column(String(36), primary_key=True, default=uuid_pk)
     project_id = Column(String(36), ForeignKey("projects.id"), nullable=True, index=True)
     sync_config_id = Column(String(36), ForeignKey("work_item_sync_configs.id"), nullable=True)
-    source_type = Column(String(50), nullable=False, default="jira", index=True)
+    source_type = Column(String(50), nullable=False, index=True)  # always named by the writer
     source_instance = Column(String(220), nullable=False, default="default")
     source_id = Column(String(220), nullable=True)
     source_project_key = Column(String(120), nullable=True)
@@ -158,7 +166,7 @@ class WorkItemWorkflowDefinition(WorkspaceBound, Base):
     updater = relationship("User", foreign_keys=[updated_by])
 
 
-class WorkItemStateEvent(WorkspaceBound, Base):
+class WorkItemStateEvent(StoredPreviewNames, WorkspaceBound, Base):
     __workspace_column__ = None
     __workspace_owners__ = {"work_item_id": "work_items"}
     __tablename__ = "work_item_state_events"
@@ -177,7 +185,7 @@ class WorkItemStateEvent(WorkspaceBound, Base):
     reason = Column(Text, nullable=True)
     source = Column(String(80), nullable=False, default="manual")
     dry_run = Column(Boolean, nullable=False, default=False)
-    jira_sync_preview_json = Column(JSON, default=dict, nullable=False)
+    source_sync_preview_json = Column(PREVIEW_COLUMN, JSON, default=dict, nullable=False)
     conflict_json = Column(JSON, default=dict, nullable=False)
     created_at = Column(DateTime, default=utc_now, nullable=False)
 
@@ -186,7 +194,7 @@ class WorkItemStateEvent(WorkspaceBound, Base):
     actor = relationship("User")
 
 
-class WorkRepositoryProfile(WorkspaceBound, Base):
+class WorkRepositoryProfile(StoredProjectKeyNames, WorkspaceBound, Base):
     __tablename__ = "work_repository_profiles"
     __table_args__ = (
         Index("ix_work_repository_profiles_project_active", "project_id", "is_active"),
@@ -200,11 +208,11 @@ class WorkRepositoryProfile(WorkspaceBound, Base):
     code_repository_id = Column(String(36), ForeignKey("code_repositories.id"), nullable=True)
     technology_baseline_id = Column(String(36), nullable=True)
     name = Column(String(220), nullable=False)
-    provider = Column(String(50), nullable=False, default="bitbucket")
+    provider = Column(String(50), nullable=False, default=UNNAMED_REPOSITORY_PROVIDER)
     repository_url = Column(Text, nullable=True)
     default_branch = Column(String(120), nullable=True)
     protected_branches_json = Column(JSON, default=list, nullable=False)
-    jira_project_keys_json = Column(JSON, default=list, nullable=False)
+    source_project_keys_json = Column(PROJECT_KEYS_COLUMN, JSON, default=list, nullable=False)
     service_description = Column(Text, nullable=True)
     owners_json = Column(JSON, default=list, nullable=False)
     default_reviewers_json = Column(JSON, default=list, nullable=False)
@@ -406,8 +414,7 @@ class WorkCodingAuditEvent(WorkspaceBound, Base):
         Index("ix_work_coding_audit_events_item_created", "work_item_id", "created_at"),
         Index("ix_work_coding_audit_events_type", "event_type"),
         Index("ix_work_coding_audit_events_pipeline_run", "pipeline_run_id"),
-        Index("ix_work_coding_audit_events_pr", "pr_url"),
-        Index("ix_work_coding_audit_events_commit", "commit_sha"),
+        Index("ix_work_coding_audit_events_pr", "pr_url"), Index("ix_work_coding_audit_events_commit", "commit_sha"),
     )
 
     id = Column(String(36), primary_key=True, default=uuid_pk)
@@ -480,8 +487,7 @@ class WorkCicdBuild(WorkspaceBound, Base):
         Index("ix_work_cicd_builds_work_item_created", "work_item_id", "created_at"),
         Index("ix_work_cicd_builds_provider_job", "provider_config_id", "job_name"),
         Index("ix_work_cicd_builds_status", "status"),
-        Index("ix_work_cicd_builds_commit", "commit_sha"),
-        Index("ix_work_cicd_builds_pr", "pr_url"),
+        Index("ix_work_cicd_builds_commit", "commit_sha"), Index("ix_work_cicd_builds_pr", "pr_url"),
     )
 
     id = Column(String(36), primary_key=True, default=uuid_pk)
@@ -586,8 +592,7 @@ class WorkCicdFinding(WorkspaceBound, Base):
         Index("ix_work_cicd_findings_item_created", "work_item_id", "created_at"),
         Index("ix_work_cicd_findings_provider", "provider_config_id"),
         Index("ix_work_cicd_findings_build", "cicd_build_id"),
-        Index("ix_work_cicd_findings_trace", "pipeline_trace_id"),
-        Index("ix_work_cicd_findings_status", "status"),
+        Index("ix_work_cicd_findings_trace", "pipeline_trace_id"), Index("ix_work_cicd_findings_status", "status"),
         Index("ix_work_cicd_findings_event_status", "event_status"),
         Index("ix_work_cicd_findings_commit", "commit_sha"),
     )
@@ -736,7 +741,7 @@ class WorkItemChangeUnit(WorkspaceBound, Base):
     updater = relationship("User", foreign_keys=[updated_by])
 
 
-class WorkPullRequest(WorkspaceBound, Base):
+class WorkPullRequest(StoredLinkedItemNames, WorkspaceBound, Base):
     __workspace_column__ = None
     __workspace_owners__ = {"work_item_id": "work_items", "repository_profile_id": "work_repository_profiles"}
     __tablename__ = "work_pull_requests"
@@ -746,8 +751,7 @@ class WorkPullRequest(WorkspaceBound, Base):
         Index("ix_work_pull_requests_item_updated", "work_item_id", "source_updated_at"),
         Index("ix_work_pull_requests_change_unit", "change_unit_id"),
         Index("ix_work_pull_requests_repository_profile", "repository_profile_id"),
-        Index("ix_work_pull_requests_status", "status"),
-        Index("ix_work_pull_requests_build_status", "build_status"),
+        Index("ix_work_pull_requests_status", "status"), Index("ix_work_pull_requests_build_status", "build_status"),
         Index("ix_work_pull_requests_target_branch", "target_branch"),
     )
 
@@ -758,7 +762,7 @@ class WorkPullRequest(WorkspaceBound, Base):
     scope_key = Column(String(36), nullable=False)
     change_unit_id = Column(String(36), ForeignKey("work_item_change_units.id"), nullable=True)
     repository_profile_id = Column(String(36), ForeignKey("work_repository_profiles.id"), nullable=True)
-    provider = Column(String(50), nullable=False, default="bitbucket")
+    provider = Column(String(50), nullable=False, default=UNNAMED_REPOSITORY_PROVIDER)
     provider_instance = Column(String(220), nullable=False, default="default")
     project_key = Column(String(120), nullable=False, default="")
     repository_slug = Column(String(220), nullable=False)
@@ -775,7 +779,7 @@ class WorkPullRequest(WorkspaceBound, Base):
     approvals_json = Column(JSON, default=list, nullable=False)
     build_status = Column(String(80), nullable=True)
     mergeability = Column(String(80), nullable=True)
-    linked_jira_keys_json = Column(JSON, default=list, nullable=False)
+    linked_item_keys_json = Column(LINKED_ITEMS_COLUMN, JSON, default=list, nullable=False)
     mismatch_json = Column(JSON, default=list, nullable=False)
     raw_summary_json = Column(JSON, default=dict, nullable=False)
     source_created_at = Column(DateTime, nullable=True)
@@ -802,7 +806,7 @@ class WorkPullRequest(WorkspaceBound, Base):
     updater = relationship("User", foreign_keys=[updated_by])
 
 
-class WorkEngineeringProfile(Base):
+class WorkEngineeringProfile(StoredReviewerAccounts, Base):
     __tablename__ = "work_engineering_profiles"
     __table_args__ = (
         Index("ix_work_engineering_profiles_user_active", "user_id", "is_active"),
@@ -827,10 +831,6 @@ class WorkEngineeringProfile(Base):
     fallback_reviewers_json = Column(JSON, default=list, nullable=False)
     unavailable = Column(Boolean, nullable=False, default=False)
     unavailable_reason = Column(Text, nullable=True)
-    jira_usernames_json = Column(JSON, default=list, nullable=False)
-    bitbucket_usernames_json = Column(JSON, default=list, nullable=False)
-    github_usernames_json = Column(JSON, default=list, nullable=False)
-    gitlab_usernames_json = Column(JSON, default=list, nullable=False)
     profile_source = Column(String(80), nullable=False, default="manual")
     review_status = Column(String(80), nullable=False, default="needs_review")
     is_active = Column(Boolean, nullable=False, default=True)
@@ -870,7 +870,7 @@ class WorkReviewerOverride(WorkspaceBound, Base):
     actor = relationship("User")
 
 
-class WorkChangePlan(WorkspaceBound, Base):
+class WorkChangePlan(StoredPreviewNames, WorkspaceBound, Base):
     __workspace_column__ = None
     __workspace_owners__ = {"work_item_id": "work_items"}
     __tablename__ = "work_change_plans"
@@ -904,7 +904,7 @@ class WorkChangePlan(WorkspaceBound, Base):
     rollback_plan = Column(Text, nullable=True)
     trace_refs_json = Column(JSON, default=list, nullable=False)
     evidence_json = Column(JSON, default=dict, nullable=False)
-    jira_sync_preview_json = Column(JSON, default=dict, nullable=False)
+    source_sync_preview_json = Column(PREVIEW_COLUMN, JSON, default=dict, nullable=False)
     created_by = Column(String(36), ForeignKey("users.id"), nullable=False)
     updated_by = Column(String(36), ForeignKey("users.id"), nullable=True)
     approved_by = Column(String(36), ForeignKey("users.id"), nullable=True)
@@ -923,7 +923,7 @@ class WorkChangePlan(WorkspaceBound, Base):
     decider = relationship("User", foreign_keys=[decided_by])
 
 
-class WorkChangePlanDecision(WorkspaceBound, Base):
+class WorkChangePlanDecision(StoredPreviewNames, WorkspaceBound, Base):
     __workspace_column__ = None
     __workspace_owners__ = {"work_item_id": "work_items"}
     __tablename__ = "work_change_plan_decisions"
@@ -942,7 +942,7 @@ class WorkChangePlanDecision(WorkspaceBound, Base):
     to_status = Column(String(80), nullable=False)
     reason = Column(Text, nullable=True)
     required_changes_json = Column(JSON, default=list, nullable=False)
-    jira_sync_preview_json = Column(JSON, default=dict, nullable=False)
+    source_sync_preview_json = Column(PREVIEW_COLUMN, JSON, default=dict, nullable=False)
     evidence_json = Column(JSON, default=dict, nullable=False)
     created_at = Column(DateTime, default=utc_now, nullable=False)
 

@@ -13,9 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...data_classification.workspace_overrides import workspace_rules_by_id
 from ...model_gateway.data_policy.gate import data_policy_decision
 from ...model_gateway.data_policy.source import resolve_workspace_data_classification
-from ...policy_engine.points import POINT_REMOTE_MODEL, remote_query
-from ...policy_engine.runtime import maintain_policy_runtime
-from ...policy_engine.shadow import REASON_CEDAR_POLICY_DENIED, LegacyDecision, enforced_denial, shadow_decision
+from ...policy_evaluation.remote_admission import POINT_REMOTE_MODEL, remote_query
+from ...policy_evaluation.runtime import maintain_policy_runtime
+from ...policy_evaluation.shadow import REASON_CEDAR_POLICY_DENIED, LegacyDecision, enforced_denial, shadow_decision
 from .bedrock import BedrockEmbedder, build_bedrock_client
 from .catalog import EmbeddingProvider, EmbeddingSpace, embedding_space
 from .local import LocalEmbedder

@@ -5,10 +5,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import Project, User, WorkItem
-from app.services import mcp_secure_work_tools as work_tools
-from app.services import mcp_work_item_listing
-from app.services.mcp_secure_work_tools import MCP_SECURE_WORK_TOOL_HANDLERS
 from app.services.mcp_work_access import build_work_grant_scope
+from app.services.secure_work.agent_actions.handlers import WORK_ACTION_HANDLERS
 from app.services.secure_work.platform_items import create_platform_work_item
 
 
@@ -20,9 +18,9 @@ def _with_unrestricted_grant(handler):
     return call
 
 
-mcp_work_item_find = _with_unrestricted_grant(work_tools.mcp_work_item_find)
-mcp_work_item_list = _with_unrestricted_grant(mcp_work_item_listing.mcp_work_item_list)
-mcp_work_item_transition = _with_unrestricted_grant(work_tools.mcp_work_item_transition)
+mcp_work_item_find = _with_unrestricted_grant(WORK_ACTION_HANDLERS["work_item_find"])
+mcp_work_item_list = _with_unrestricted_grant(WORK_ACTION_HANDLERS["work_item_list"])
+mcp_work_item_transition = _with_unrestricted_grant(WORK_ACTION_HANDLERS["work_item_transition"])
 
 
 async def _fixture(db):
@@ -95,7 +93,7 @@ async def test_work_item_list_returns_open_items_with_readiness(db, auth_user):
 
 
 def test_tool_family_is_complete():
-    assert set(MCP_SECURE_WORK_TOOL_HANDLERS) == {
+    assert set(WORK_ACTION_HANDLERS) == {
         "work_item_find",
         "work_item_list",
         "work_item_create",

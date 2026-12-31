@@ -6,12 +6,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from ..knowledge.structured.profile_patterns import (
-    MAX_PATTERN_CHARS,
-    UnsafePatternError,
-    UnsupportedPatternError,
-    check_pattern,
-)
+from ..safe_patterns import MAX_PATTERN_CHARS, UnsafePatternError, UnsupportedPatternError, compile_checked
 from .custom_definitions import (
     _FIELDS,
     CHECK_NONE,
@@ -82,7 +77,7 @@ def _pattern_issue(detector_id: str, pattern: str) -> dict[str, str] | None:
     if not pattern or len(pattern) > MAX_PATTERN_CHARS:
         return _issue(detector_id, ISSUE_PATTERN_LONG, f"Write a pattern of 1 to {MAX_PATTERN_CHARS} characters.")
     try:
-        checked = check_pattern(pattern)
+        checked = compile_checked(pattern)
     except UnsafePatternError:
         return _issue(detector_id, ISSUE_PATTERN_UNSAFE, "A repeated group repeats something without a fixed "
                       "character of its own; rewrite it without the nested repeat.")

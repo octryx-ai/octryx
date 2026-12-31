@@ -20,3 +20,11 @@
   color: var(--text-secondary, inherit);
   max-width: 72ch;
 }
+
+.problems__filters > * { max-width: 100%; min-width: 0; }
+.problems__no-fix { color: var(--muted-strong); overflow-wrap: anywhere; }
+.problems__notice { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .problems__filters button, .problems__scope button { min-height: var(--ds-control-touch); }
+  .problems__filters { align-items: stretch; flex-direction: column; }
+}

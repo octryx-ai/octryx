@@ -26,7 +26,8 @@ async def test_the_intake_imports_group_and_service_and_keeps_the_service(db, sn
     sn.data[INCIDENTS_PATH] = [row(1, DESK, "Checkout"), row(2, DESK, "Parcel Tracking"), row(3, CLOUD, "Checkout")]
     project_id, admin = await workspace(db, servicenow_assignment_groups=["Shop Support Desk", CLOUD],
                                         servicenow_services=["Checkout"])
-    intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "assignment_groups": [CLOUD]}, user=admin)
+    intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "assignment_groups": [CLOUD]}, user=admin,
+                              activate_new=True)
     summary = (await run_intake(db, row=intake, user=admin, dry_run=False))["summary"]
     items = await _items(db, project_id)
     assert set(items) == {"INC0000003"}
@@ -43,7 +44,8 @@ async def test_the_intake_imports_group_and_service_and_keeps_the_service(db, sn
 async def test_items_outside_the_service_limit_are_never_closed_as_left(db, sn):  # noqa: F811
     sn.data[INCIDENTS_PATH] = [row(1, DESK, "Checkout"), row(2, DESK, "Parcel Tracking")]
     project_id, admin = await workspace(db)
-    intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                              activate_new=True)
     await run_intake(db, row=intake, user=admin, dry_run=False)  # before the limit: both imported
     intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "services": ["Checkout"]}, user=admin)
     sn.data[INCIDENTS_PATH] = [row(2, DESK, "Parcel Tracking")]  # INC1 left the open set
@@ -58,7 +60,8 @@ async def test_open_records_are_never_lost_to_closed_ones_on_scripted_rest(db, s
     sn.data[INCIDENTS_PATH] = [row(i, DESK, "Checkout", "Closed") for i in range(1, 7)] + [
         row(i, DESK, "Checkout", "New") for i in (7, 8)]
     project_id, admin = await workspace(db, servicenow_page_size=2)
-    intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "max_items": 3}, user=admin)
+    intake = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "max_items": 3}, user=admin,
+                              activate_new=True)
     summary = (await run_intake(db, row=intake, user=admin, dry_run=False))["summary"]
     assert set(await _items(db, project_id)) == {"INC0000007", "INC0000008"}
     assert (summary["open"], summary["skipped_closed"], summary["complete"]) == (2, 6, True)
@@ -108,7 +111,7 @@ async def test_known_values_count_names_inside_the_limit_or_everything(sn):  # n
 
 
 async def test_known_values_route_is_for_workspace_admins_only(db, sn):  # noqa: F811
-    from app.api.routes.secure_work.secure_work_servicenow import router
+    from app.connector_packs.servicenow.work_api import router
     from app.db import get_db
     from app.services.auth import get_current_user
     from tests.tools.jira_impl.test_jira_task_list_governance import _operator

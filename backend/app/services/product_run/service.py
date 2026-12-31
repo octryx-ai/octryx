@@ -22,9 +22,10 @@ from ...models.runtime.product_run import (
     ProductRunTransition,
 )
 from ...time_utils import utc_now
-from ..knowledge.identity.workspace import WorkspaceId
+from ..execution_gate_contract import GATE_SOURCES, GATE_STATUSES, UNKNOWN_VALUE
+from ..knowledge_contracts.workspace import WorkspaceId
 from ..runtime_ownership.process_identity import current_process_id
-from ..session.turn_execution_snapshot import GATE_SOURCES, GATE_STATUSES, UNKNOWN_VALUE, safe_token
+from ..turn_execution_contract import safe_token
 from .errors import (
     IllegalProductRunTransitionError,
     InvalidProductRunInputError,
@@ -41,6 +42,7 @@ from .states import (
     is_legal_transition,
     requires_gate_facts,
 )
+from .turn_outcome import GateFacts
 
 _EXECUTION_PROFILE_ID_MAX = 160
 # An unknown profile status is recorded as the snapshot's closed ``unknown`` value.
@@ -55,13 +57,6 @@ class ProductRunHandle:
     state: str
     run_version: int
     attempt_version: int
-
-
-@dataclass(frozen=True, slots=True)
-class GateFacts:
-    status: str
-    decision_source: str
-    execution_profile_id: str | None = None
 
 
 def _canonical_uuid(value: object) -> str:

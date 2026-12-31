@@ -5,14 +5,15 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ...models import AuditLog, DeviceJob, Role, User, UserProject, UserRole, WorkflowRun
+from ...models import AuditLog, DeviceJob, WorkflowRun
 from ...time_utils import utc_now
-from ..admin.governance.admin_access_service import PROJECT_ADMIN_ROLES
+from ..authorization.authority import responsible_admin_ids
 from . import activity, runs
 from .model import SEVERITY_PROBLEM, CollectContext, Problem, iso
 
@@ -61,18 +62,6 @@ async def _person(db: AsyncSession, problem: Problem) -> tuple[str | None, dict[
             {job.owner_user_id} if job else set())
 
 
-async def _workspace_admins(db: AsyncSession, workspace_id: str | None) -> list[str]:
-    if workspace_id:
-        ids = list((await db.execute(select(UserProject.user_id).join(User, User.id == UserProject.user_id).where(
-            UserProject.project_id == workspace_id, UserProject.role.in_(sorted(PROJECT_ADMIN_ROLES)),
-            User.is_active))).scalars())
-        if ids:
-            return sorted(set(ids))
-    return sorted(set((await db.execute(select(User.id).join(UserRole, UserRole.user_id == User.id)
-                                        .join(Role, Role.id == UserRole.role_id)
-                                        .where(Role.name == "admin", User.is_active))).scalars()))
-
-
 def payload(problem: Problem, ids: dict[str, Any]) -> dict[str, Any]:
     return {"key": problem.key, "kind": problem.kind, "reason_code": problem.reason_code,
             "severity": problem.severity, "title": problem.title, "workspace_id": problem.workspace_id,
@@ -86,7 +75,7 @@ async def _tell(db: AsyncSession, workspace_id: str | None, *, title: str, body:
     from ..outbound_webhook.delivery import emit_outbound_webhook_event
     from ..team_notification.service import create_notification
 
-    for user_id in sorted(set(await _workspace_admins(db, workspace_id)) | set(people)):
+    for user_id in sorted(set(await responsible_admin_ids(db, workspace_id)) | set(people)):
         await create_notification(db, user_id=user_id, notification_type=EVENT_RAISED, title=title, body=body,
                                   link=link, payload=data, project_id=workspace_id)
     if workspace_id:
@@ -150,26 +139,27 @@ async def _has_history(db: AsyncSession) -> bool:
 
 
 async def _mark_baseline(db: AsyncSession, recorded: int) -> None:
-    admins = await _workspace_admins(db, None)
+    admins = await responsible_admin_ids(db, None)
     if admins:  # a fresh install without an admin is simply baselined again on the next sweep
         db.add(AuditLog(user_id=admins[0], action=ACTION_BASELINE, resource_type="problem", resource_id="alerts",
                         details={"actor": "platform", "recorded_silently": recorded}))
 
 
-async def sweep(db: AsyncSession, *, now=None) -> dict[str, int]:
+async def sweep(
+    db: AsyncSession, *, now=None, stalled_pool: Callable[..., Awaitable[int]] | None = None,
+) -> dict[str, int]:
     now = now or utc_now()
     # a looping run is paused first; this sweep then announces it as paused.
     from .loop_guard import pause_looping_runs
 
     guarded = await pause_looping_runs(db, now=now)
-    from ..flows.trigger_octryx_pool import sweep as stalled_pool
-
-    try:
-        async with db.begin_nested():
-            stalled = await stalled_pool(db, now=now)
-    except Exception:  # its own savepoint: a failing announcement never rolls back the loop guard's pauses above
-        logger.exception("stalled pool sweep failed")
-        stalled = 0
+    stalled = 0
+    if stalled_pool is not None:
+        try:
+            async with db.begin_nested():
+                stalled = await stalled_pool(db, now=now)
+        except Exception:  # A failed announcement must not undo the pauses above.
+            logger.exception("stalled pool sweep failed")
     baseline = not await _has_history(db)
     current, already = await _current(db, now), await open_alerts(db, now)
     new = sorted((problem for key, problem in current.items() if key not in already),
@@ -191,7 +181,9 @@ async def sweep(db: AsyncSession, *, now=None) -> dict[str, int]:
 
 
 class ProblemAlertWorker:
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], interval_seconds: int = INTERVAL_SECONDS):
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], interval_seconds: int = INTERVAL_SECONDS,
+                 *, stalled_pool: Callable[..., Awaitable[int]]):
+        self._stalled_pool = stalled_pool
         self._session_factory = session_factory
         self._interval_seconds = max(15, int(interval_seconds))
         self._task: asyncio.Task | None = None
@@ -200,7 +192,7 @@ class ProblemAlertWorker:
         while True:
             try:
                 async with self._session_factory() as db:
-                    await sweep(db)
+                    await sweep(db, stalled_pool=self._stalled_pool)
                     await db.commit()
             except asyncio.CancelledError:
                 raise

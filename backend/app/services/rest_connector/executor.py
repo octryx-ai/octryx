@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import quote
 
 import httpx
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import RestApiDefinition, RestApiOperation
-from ..change_preview import approval_ref_for
 from ..error_facts import error_text
 from ..outbound_egress import EgressRefusedError
+from ..tool_call_approval_ref import approval_ref_for
 from . import odata
-from .auth import AuthConfigError, apply_auth, reserved_names
+from .auth import AuthConfigError, apply_auth
 from .authorization import (
     AppliedScope,
     NotGrantedError,
@@ -22,128 +20,34 @@ from .authorization import (
     caller_roles,
     matching_grants,
     resolve_scope,
-    with_body_scope,
 )
 from .authorization import scope_choices as grant_scope_choices
-from .common import retry_allowed, split_tool_name, tool_name_for, write_capability
+from .common import retry_allowed, tool_name_for, write_capability
 from .connections import connection_for_call, resolved_config
 from .csrf import CsrfFetchError, csrf_for, fetch_token, session_values, token_required
 from .http_call import RedirectRefusedError, response_json, rest_client, send
-from .openapi_reader import FORBIDDEN_HEADERS
-from .pagination import CursorError, next_cursor, open_url_cursor
+from .operation_lookup import find_operation
+from .pagination import next_cursor
+from .request_builder import CallRefusedError, build_request
 from .response import ScopeFilterError, shape_body
 from .runs import fail_run, run_payload, start_run, succeed_run
 from .schema import (
-    BODY_PARAM,
     ArgumentError,
     build_parameters_schema,
     check_arguments,
     cursor_param_name,
     declared_parameters,
 )
+from .sdk import allowed as sdk_allowed
 
 MAX_ERROR_EXCERPT = 500
 
-
-class CallRefusedError(Exception):
-    def __init__(self, category: str, message: str, *, http_status: int | None = None) -> None:
-        super().__init__(message)
-        self.category = category
-        self.http_status = http_status
-
-
-async def find_operation(db: AsyncSession, tool_name: str) -> tuple[RestApiDefinition, RestApiOperation] | None:
-    parts = split_tool_name(tool_name)
-    if parts is None:
-        return None
-    definition_key, op_name = parts
-    rows = (await db.execute(
-        select(RestApiDefinition, RestApiOperation)
-        .join(RestApiOperation, RestApiOperation.definition_id == RestApiDefinition.id)
-        .where(RestApiDefinition.key == definition_key, RestApiDefinition.is_active.is_(True),
-               RestApiOperation.enabled.is_(True))
-    )).all()
-    for definition, operation in rows:
-        if (operation.llm_name or operation.op_key) == op_name:
-            return definition, operation
-    return None
 
 
 def _workspace_id(context: Any) -> str | None:
     from ..mcp_workspace_context import workspace_id_for_context
 
     return workspace_id_for_context(context) or None
-
-
-def _path(template: str, values: dict[str, Any], declared: dict[str, Any]) -> str:
-    path = str(template or "")
-    for name, param in declared.items():
-        if param["in"] != "path":
-            continue
-        if name not in values:
-            raise CallRefusedError("invalid_arguments", f"Missing required parameters: {name}")
-        text = str(values[name])
-        if text in {"", ".", ".."}:
-            raise CallRefusedError("invalid_arguments", f"Invalid values for: {name}")
-        path = path.replace("{" + param["wire"] + "}", quote(text, safe=""))
-    return path if path.startswith("/") else f"/{path}"
-
-
-def _request(
-    client: httpx.AsyncClient, *, definition: RestApiDefinition, operation: RestApiOperation, base_url: str,
-    arguments: dict[str, Any], scope: AppliedScope, auth_headers: dict[str, str], auth_query: dict[str, str],
-    pagination: dict[str, Any], cursor: str | None, extra_headers: dict[str, str] | None = None,
-) -> tuple[httpx.Request, int]:
-    declared = declared_parameters(operation)
-    values = {name: param["fixed"] for name, param in declared.items() if param["fixed"] is not None}
-    values.update({name: value for name, value in arguments.items() if name != BODY_PARAM})
-    values.update(scope.params)  # last: the scope always holds
-    reserved = reserved_names(definition.auth or {})
-    query: dict[str, Any] = {}
-    headers: dict[str, str] = {"Accept": "application/json"}
-    for name, param in declared.items():
-        wire = param["wire"]
-        if name not in values or wire.lower() in reserved:
-            continue
-        if param["in"] == "query":
-            value = values[name]
-            query[wire] = ",".join(str(item) for item in value) if isinstance(value, list) and not param["explode"] \
-                else value
-        elif param["in"] == "header" and wire.lower() not in FORBIDDEN_HEADERS:
-            headers[wire] = str(values[name])
-    url = base_url.rstrip("/") + _path(operation.path, values, declared)
-    offset = 0
-    kind = pagination["type"]
-    if cursor and kind in {"next_url", "link_header"}:
-        try:
-            url = open_url_cursor(cursor, operation.id, base_url)
-        except CursorError as refused:
-            raise CallRefusedError("invalid_cursor", str(refused)) from None
-        # The next URL carries the API's own query; only the scope's query values are set again on it.
-        query = {declared[name]["wire"]: value for name, value in scope.params.items()
-                 if declared.get(name, {}).get("in") == "query"}
-    elif cursor and kind == "cursor":
-        query[pagination["cursor_param"]] = cursor
-    elif kind == "offset":
-        if cursor:
-            if not str(cursor).isdigit():
-                raise CallRefusedError("invalid_cursor", "The cursor is not one this operation returned.")
-            offset = int(cursor)
-        query[pagination["offset_param"]] = offset
-        query.setdefault(pagination["limit_param"], pagination["page_size"])
-    query.update(auth_query)
-    headers.update(auth_headers)
-    headers.update(extra_headers or {})
-    if httpx.URL(url).host != httpx.URL(base_url).host:
-        raise CallRefusedError("host_changed", "The call would leave the connection's host; it was not sent.")
-    body = arguments.get(BODY_PARAM)
-    if scope.body:
-        body = with_body_scope(body, scope.body)  # last: the grant's body fields always hold
-    # Merged, not replaced: a followed next URL keeps the API's own query (httpx 0.28 ``params=`` replaces it).
-    target = httpx.URL(url).copy_merge_params(query) if query else httpx.URL(url)
-    request = client.build_request(operation.method.upper(), target, headers=headers,
-                                   json=body if body is not None else None)
-    return request, offset
 
 
 def _redact(text: str, secrets: list[str]) -> str:
@@ -167,7 +71,8 @@ def _refused_scope(operation: RestApiOperation, grants: list[Any], arguments: di
 
 
 def check_write_class(definition: RestApiDefinition, operation: RestApiOperation, context: Any) -> None:
-    from ...tools.definitions.rest_tool_classes import remember_rest_tool
+    from app.tool_contracts.rest_tool_classes import remember_rest_tool
+
     from ..run_capability.chat_writes import chat_connector_write_permitted
     from ..run_capability.classes import capability_covers, enforced_run_capability_class
 
@@ -230,12 +135,14 @@ async def _send_call(client: httpx.AsyncClient, build: Any, *, definition: RestA
     extra = await _csrf_token(client, csrf, base_url=base_url, auth=auth, timeout=timeout, secrets=secrets) \
         if csrf else {}
     request, offset = build(extra)
-    response, retries = await send(client, request, timeout=timeout, retryable=retry_allowed(operation))
+    rules = {"timeout": timeout, "retryable": retry_allowed(operation),
+             "writes": write_capability(operation) is not None}
+    response, retries = await send(client, request, **rules)
     if csrf and token_required(response, csrf):
         await response.aclose()
         extra = await _csrf_token(client, csrf, base_url=base_url, auth=auth, timeout=timeout, secrets=secrets)
         request, offset = build(extra)
-        response, more = await send(client, request, timeout=timeout, retryable=retry_allowed(operation))
+        response, more = await send(client, request, **rules)
         retries += 1 + more
     return response, retries, offset
 
@@ -261,6 +168,9 @@ async def _call(db: AsyncSession, *, definition: RestApiDefinition, operation: R
     run.connection_id = connection.id
     config = await resolved_config(db, connection)
     timeout = float(definition.timeout_seconds or 30)
+    checkpoint = db.info.get("rest_call_checkpoint")
+    if checkpoint:
+        await checkpoint(db, "prepared")
     async with rest_client(timeout) as client:
         try:
             auth = await apply_auth(client, connection_id=connection.id, auth=dict(definition.auth or {}),
@@ -271,25 +181,42 @@ async def _call(db: AsyncSession, *, definition: RestApiDefinition, operation: R
 
         def build(extra_headers: dict[str, str]) -> tuple[httpx.Request, int]:
             try:
-                return _request(client, definition=definition, operation=operation, base_url=connection.base_url,
+                return build_request(client, definition=definition, operation=operation, base_url=connection.base_url,
                                 arguments=checked, scope=scope, auth_headers=auth.headers, auth_query=auth.query,
                                 pagination=pagination, cursor=cursor, extra_headers=extra_headers)
             except ScopeError as refused:
                 raise CallRefusedError("scope_violation", str(refused)) from None
 
         build({})  # refuses a call outside the scope before any request, the CSRF fetch included
+        if checkpoint:
+            await checkpoint(db, "sending")
         response, retries, offset = await _send_call(client, build, definition=definition, operation=operation,
                                                      base_url=connection.base_url, auth=auth, timeout=timeout,
                                                      secrets=secrets)
+    if checkpoint:
+        await checkpoint(db, "answered", response.status_code)
+    return await _finish_call(db, run, response, definition, operation, records_path, scope, pagination,
+                              offset, retries, secrets)
+
+
+async def _finish_call(db, run, response, definition, operation, records_path, scope, pagination,
+                       offset, retries, secrets):
     body = response_json(response)
     if response.status_code >= 400:
         excerpt = _redact(str(body or "")[:MAX_ERROR_EXCERPT], secrets)
         raise CallRefusedError("http_error", f"The API answered HTTP {response.status_code}. {excerpt}".strip(),
                                http_status=response.status_code)
+    writes = write_capability(operation) is not None
+    # The empty answer of an accepted write has nothing to withhold.
+    result_filter = None if writes and body in (None, "") else scope.result_filter
     try:
-        shaped, kept, dropped = shape_body(body, records_path=records_path, result_filter=scope.result_filter,
+        shaped, kept, dropped = shape_body(body, records_path=records_path, result_filter=result_filter,
                                            response_select=list(operation.response_select or []))
     except ScopeFilterError as refused:
+        if writes:
+            raise CallRefusedError("request_failed", f"The API accepted the write (HTTP {response.status_code}), but "
+                                   "its answer could not be checked against the result filter. Check the target "
+                                   "before sending it again.", http_status=response.status_code) from None
         raise CallRefusedError("scope_filter_unavailable", str(refused), http_status=response.status_code) from None
     cursor_out = next_cursor(pagination, body=body, response=response, operation_id=operation.id, offset=offset,
                              record_count=kept + dropped) if pagination["type"] != "none" else None
@@ -297,7 +224,7 @@ async def _call(db: AsyncSession, *, definition: RestApiDefinition, operation: R
     return {
         "api": definition.name,
         "operation": operation.llm_name or operation.op_key,
-        "writes": write_capability(operation) is not None,
+        "writes": writes,
         "status_code": response.status_code,
         "data": shaped,
         "record_count": kept,
@@ -330,13 +257,17 @@ async def run_operation(db: AsyncSession, *, definition: RestApiDefinition, oper
                           admitted_by=approval_ref_for(context, tool_name, arguments))
     secrets: list[str] = []
     try:
+        if not sdk_allowed(definition, operation):
+            raise CallRefusedError("not_granted", "Connector operation unavailable or changed")
         return await _call(db, definition=definition, operation=operation, context=context,
                            workspace_id=workspace_id, arguments=arguments, run=run, secrets=secrets)
     except CallRefusedError as refused:
         message = _redact(str(refused), secrets)
         await fail_run(db, run, category=refused.category, message=message, http_status=refused.http_status,
                        secrets=secrets)
-        return {"error": message, "code": refused.category, "run": run_payload(run)}
+        # The answered status tells a caller whether the target refused the call; without one nothing is known.
+        answered = {} if refused.http_status is None else {"status_code": refused.http_status}
+        return {"error": message, "code": refused.category, "run": run_payload(run), **answered}
     except EgressRefusedError as refused:
         # The reason is a fixed word (``private_address_not_allowlisted``); the host is never named.
         message = f"The egress policy refused the target ({refused.reason}). A platform admin can add an on-prem " \
@@ -347,7 +278,9 @@ async def run_operation(db: AsyncSession, *, definition: RestApiDefinition, oper
         # Transport errors can name hosts or URLs with a query key: only the fixed code and class name are kept.
         failure = error_text("rest_call_failed", exc)
         await fail_run(db, run, category="request_failed", message=failure)
-        return {"error": f"The REST call failed. {failure}", "code": "request_failed", "run": run_payload(run)}
+        hint = "" if write_capability(operation) is None else \
+            " The write may have been carried out: check the target before sending it again."
+        return {"error": f"The REST call failed. {failure}{hint}", "code": "request_failed", "run": run_payload(run)}
 
 
 __all__ = ["CallRefusedError", "check_write_class", "execute_rest_tool", "find_operation", "run_operation"]

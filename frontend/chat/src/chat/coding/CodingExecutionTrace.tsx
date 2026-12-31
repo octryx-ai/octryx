@@ -1,3 +1,6 @@
+import { useLocale } from "../../i18n/index";
+import { detailText } from "./codingDetailGerman";
+import { sessionsText } from "./codingSessionsGerman";
 import type { CodingSessionDetailData, CodingSessionSummary } from "./codingTypes";
 import { buildTraceSteps, isHttpUrl } from "./codingTraceSteps";
 import type { WorkChangePlan } from "../work/workChangePlanTypes";
@@ -9,15 +12,16 @@ type ExecutionTraceProps = {
 };
 
 export function CodingExecutionTrace({ session, detail, latestPlan }: ExecutionTraceProps) {
-  const steps = buildTraceSteps(session, detail, latestPlan);
+  const locale = useLocale();
+  const steps = buildTraceSteps(session, detail, latestPlan, locale);
   return (
-    <section className="coding-execution-trace" aria-label="Coding execution trace">
+    <section className="coding-execution-trace" aria-label={detailText(locale, "Coding execution trace")}>
       <header className="coding-execution-trace__header">
         <div>
-          <div className="work-area__eyebrow">Execution trace</div>
+          <div className="work-area__eyebrow">{detailText(locale, "Execution trace")}</div>
           <h3>{session.sourceKey}</h3>
         </div>
-        <span className={`work-badge work-badge--${session.tone}`}>{session.statusLabel}</span>
+        <span className={`work-badge work-badge--${session.tone}`}>{sessionsText(locale, session.statusLabel)}</span>
       </header>
       <ol className="coding-execution-trace__steps">
         {steps.map((step) => (

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ..security_analyzer.command_segments import shell_command_segments
+from ..command_analysis.segments import shell_command_segments
 from .build_guard_git import _git_verdict
 from .build_guard_launchers import _interpreter_family, _program_name, _unwrap
 from .build_guard_rules import (

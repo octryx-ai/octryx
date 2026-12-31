@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { roleBadges, TRUSTED_BADGE, type ErrorView } from "./workRolesModel";
+import { roleBadges, trustedBadge, type ErrorView } from "./workRolesModel";
 
 // Small shared pieces of the work-role pages.
 
 export function RoleBadges({ role }: { role: { built_in: boolean; trusted: boolean; is_active: boolean } }) {
+  const locale = useLocale();
   return (
     <span className="wr-badges">
-      {roleBadges(role).map((badge) => <StatusLabel key={badge.label} label={badge.label} tone={badge.tone} title={badge.title} />)}
+      {roleBadges(role, locale).map((badge) => <StatusLabel key={badge.label} label={badge.label} tone={badge.tone} title={badge.title} />)}
     </span>
   );
 }
@@ -20,12 +22,13 @@ export function RoleChip({ name, trusted, onRemove, removeLabel }: {
   onRemove?: () => void;
   removeLabel?: string;
 }) {
+  const locale = useLocale();
   return (
-    <span className={`wr-chip${trusted ? " wr-chip--trusted" : ""}`} title={trusted ? TRUSTED_BADGE : undefined}>
+    <span className={`wr-chip${trusted ? " wr-chip--trusted" : ""}`} title={trusted ? trustedBadge(locale) : undefined}>
       <span>{name}</span>
-      {trusted ? <span className="wr-chip__note">· {TRUSTED_BADGE}</span> : null}
+      {trusted ? <span className="wr-chip__note">· {trustedBadge(locale)}</span> : null}
       {onRemove ? (
-        <button type="button" className="wr-chip__remove" aria-label={removeLabel ?? `Remove ${name}`} onClick={onRemove}>×</button>
+        <button type="button" className="wr-chip__remove" aria-label={removeLabel ?? t(locale, `Remove ${name}`, `${name} entfernen`)} onClick={onRemove}>×</button>
       ) : null}
     </span>
   );
@@ -33,12 +36,13 @@ export function RoleChip({ name, trusted, onRemove, removeLabel }: {
 
 /** A failed call: the API's message, then `setting` / `who_can_change` verbatim when present. */
 export function ErrorLine({ error }: { error: ErrorView | null }) {
+  const locale = useLocale();
   if (!error) return null;
   return (
     <div className={`wr-error${error.conflict ? " wr-error--info" : ""}`} role={error.conflict ? "status" : "alert"} data-testid="work-roles-error">
       <p>{error.message}</p>
-      {error.setting ? <p className="wr-error__meta">Setting: {error.setting}</p> : null}
-      {error.whoCanChange ? <p className="wr-error__meta">Who can change it: {error.whoCanChange}</p> : null}
+      {error.setting ? <p className="wr-error__meta">{t(locale, "Setting", "Einstellung")}: {error.setting}</p> : null}
+      {error.whoCanChange ? <p className="wr-error__meta">{t(locale, "Who can change it", "Wer es ändern kann")}: {error.whoCanChange}</p> : null}
     </div>
   );
 }

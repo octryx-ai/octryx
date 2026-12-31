@@ -12,18 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import PolicyDecisionLog, Project, User
 from ....services.access_control import require_existing_workspace
-from ....services.data_classification.levels import level_registry
-from ....services.data_classification.policy_matrix import load_classification_policy
-from ....services.data_classification.policy_matrix_admin import policy_view
+from ....services.data_classification.levels import ensure_level_registry, level_registry
+from ....services.gateway_contract.alias_listing import gateway_aliases
 from ....services.model_gateway.data_policy.source import resolve_workspace_data_classification
 from ....services.policy_engine import test_cases
 from ....services.policy_engine.admin import PolicyEngineSettingError, set_settings
 from ....services.policy_engine.bench_question import BenchError, parse_question
 from ....services.policy_engine.custom_policies import CustomPolicyError
-from ....services.policy_engine.decision_log import serialize_decision
-from ....services.policy_engine.schema import ACTIONS
 from ....services.policy_engine.test_bench import ask, custom_text
-from ....tools.definitions import get_all_definitions
+from ....services.policy_evaluation.decision_log import serialize_decision
+from ....services.policy_evaluation.schema import ACTIONS
+from ....tool_contracts.catalog import BUILT_IN_TOOL_NAMES
 from .policy_engine import require_admin
 
 router = APIRouter(prefix="/api/v1/admin/policy-engine", tags=["policy-engine"])
@@ -62,12 +61,12 @@ async def get_entities(_: User = Depends(require_admin), db: AsyncSession = Depe
                            "classification": classification.classification if classification.resolved else None})
     users = (await db.execute(select(User).where(User.is_active.is_(True)).order_by(User.username)
                               .limit(MAX_PICKER_ROWS))).scalars().all()
-    matrix = await policy_view(db, await load_classification_policy(db), can_edit=False)
+    await ensure_level_registry(db)  # levels added by another worker's publish
     return {
         "workspaces": workspaces,
         "users": [{"id": user.id, "username": user.username, "display_name": user.display_name} for user in users],
-        "tools": sorted(get_all_definitions()),
-        "model_aliases": list(matrix.get("model_aliases") or []),
+        "tools": sorted(BUILT_IN_TOOL_NAMES),
+        "model_aliases": sorted({alias for alias, _level in await gateway_aliases(db)}),
         "actions": list(ACTIONS),
         "data_policy_classes": list(level_registry().model_levels()),
     }

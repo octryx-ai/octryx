@@ -7,13 +7,12 @@ import {
   hydrateAgentStepFormState,
   resetAgentStepFormState,
 } from "./useAdminAgentForms.helpers";
-import type { UseAdminAgentFormsArgs } from "./useAdminAgentForms.types";
+import type { AgentStepFormSetters, UseAdminAgentFormsArgs } from "./useAdminAgentForms.types";
 
-export function createAgentStepFormActions(
+function agentStepFormSettersFrom(
   args: UseAdminAgentFormsArgs,
-  refreshAgentsPanel: () => Promise<void>,
-) {
-  const agentStepFormSetters = {
+): AgentStepFormSetters {
+  return {
     setEditingAgentStep: args.setEditingAgentStep,
     setAgentStepFormName: args.setAgentStepFormName,
     setAgentStepFormType: args.setAgentStepFormType,
@@ -24,67 +23,35 @@ export function createAgentStepFormActions(
     setAgentStepFormEnabled: args.setAgentStepFormEnabled,
     setAgentStepFormError: args.setAgentStepFormError,
   };
+}
 
-  const resetAgentStepForm = () => {
-    resetAgentStepFormState(
-      agentStepFormSetters,
-      args.agentBuilderMeta?.step_type_options?.[0] || "analysis",
-    );
-  };
+/** Sends the open form: PUT for the step being edited, POST for a new one. */
+async function sendAgentStepForm(args: UseAdminAgentFormsArgs) {
+  const payload = buildAgentStepPayload({
+    name: args.agentStepFormName,
+    type: args.agentStepFormType,
+    instructions: args.agentStepFormInstructions,
+    successCriteria: args.agentStepFormSuccessCriteria,
+    allowedTools: args.agentStepFormAllowedTools,
+    config: args.agentStepFormConfig,
+    enabled: args.agentStepFormEnabled,
+  });
+  await args.readJson<PanelAgentStep>(
+    args.editingAgentStep
+      ? `/admin/chat/api/panel/agents/${args.agentStepFormFor}/steps/${args.editingAgentStep.id}`
+      : `/admin/chat/api/panel/agents/${args.agentStepFormFor}/steps`,
+    {
+      method: args.editingAgentStep ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
 
-  const handleOpenAgentStepForm = (
-    agentId: string,
-    step?: PanelAgentStep | null,
-  ) => {
-    args.setAgentStepFormFor(agentId);
-    if (!step) {
-      resetAgentStepForm();
-      return;
-    }
-    hydrateAgentStepFormState(agentStepFormSetters, step);
-  };
-
-  const closeAgentStepForm = () => {
-    args.setAgentStepFormFor(null);
-    args.setEditingAgentStep(null);
-    args.setAgentStepFormError(null);
-  };
-
-  const handleSaveAgentStep = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!args.agentStepFormFor) return;
-    args.setAgentStepFormLoading(true);
-    args.setAgentStepFormError(null);
-    try {
-      const payload = buildAgentStepPayload({
-        name: args.agentStepFormName,
-        type: args.agentStepFormType,
-        instructions: args.agentStepFormInstructions,
-        successCriteria: args.agentStepFormSuccessCriteria,
-        allowedTools: args.agentStepFormAllowedTools,
-        config: args.agentStepFormConfig,
-        enabled: args.agentStepFormEnabled,
-      });
-      await args.readJson<PanelAgentStep>(
-        args.editingAgentStep
-          ? `/admin/chat/api/panel/agents/${args.agentStepFormFor}/steps/${args.editingAgentStep.id}`
-          : `/admin/chat/api/panel/agents/${args.agentStepFormFor}/steps`,
-        {
-          method: args.editingAgentStep ? "PUT" : "POST",
-          body: JSON.stringify(payload),
-        },
-      );
-      await refreshAgentsPanel();
-      closeAgentStepForm();
-    } catch (error) {
-      args.setAgentStepFormError(
-        error instanceof Error ? error.message : "Step save failed",
-      );
-    } finally {
-      args.setAgentStepFormLoading(false);
-    }
-  };
-
+// Changes to the saved step list, outside the form.
+function createAgentStepListActions(
+  args: UseAdminAgentFormsArgs,
+  refreshAgentsPanel: () => Promise<void>,
+) {
   const handleDeleteAgentStep = async (
     agentId: string,
     step: PanelAgentStep,
@@ -119,10 +86,61 @@ export function createAgentStepFormActions(
     await refreshAgentsPanel();
   };
 
+  return { handleDeleteAgentStep, handleMoveAgentStep };
+}
+
+export function createAgentStepFormActions(
+  args: UseAdminAgentFormsArgs,
+  refreshAgentsPanel: () => Promise<void>,
+) {
+  const agentStepFormSetters = agentStepFormSettersFrom(args);
+
+  const resetAgentStepForm = () => {
+    resetAgentStepFormState(
+      agentStepFormSetters,
+      args.agentBuilderMeta?.step_type_options?.[0] || "analysis",
+    );
+  };
+
+  const handleOpenAgentStepForm = (
+    agentId: string,
+    step?: PanelAgentStep | null,
+  ) => {
+    args.setAgentStepFormFor(agentId);
+    if (!step) {
+      resetAgentStepForm();
+      return;
+    }
+    hydrateAgentStepFormState(agentStepFormSetters, step);
+  };
+
+  const closeAgentStepForm = () => {
+    args.setAgentStepFormFor(null);
+    args.setEditingAgentStep(null);
+    args.setAgentStepFormError(null);
+  };
+
+  const handleSaveAgentStep = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!args.agentStepFormFor) return;
+    args.setAgentStepFormLoading(true);
+    args.setAgentStepFormError(null);
+    try {
+      await sendAgentStepForm(args);
+      await refreshAgentsPanel();
+      closeAgentStepForm();
+    } catch (error) {
+      args.setAgentStepFormError(
+        error instanceof Error ? error.message : "Step save failed",
+      );
+    } finally {
+      args.setAgentStepFormLoading(false);
+    }
+  };
+
   return {
+    ...createAgentStepListActions(args, refreshAgentsPanel),
     closeAgentStepForm,
-    handleDeleteAgentStep,
-    handleMoveAgentStep,
     handleOpenAgentStepForm,
     handleSaveAgentStep,
   };

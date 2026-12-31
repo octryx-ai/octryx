@@ -1,3 +1,4 @@
+import { officeAvailable } from "../../officeCapability";
 import { Suspense, type ReactNode } from "react";
 import { AdminPanelLoadBoundary } from "./AdminPanelLoadBoundary";
 import { LoadingState } from "../../layout/LoadingState";
@@ -124,6 +125,7 @@ function knowledgeTab(tab: string, props: AdminPanelContentProps, renderLazyTab:
     case "knowledgeGraph":
       return renderLazyTab(<KnowledgeAreaPage projects={projects} view="graph" isAdmin={isAdmin} />);
     case "corpIdentity":
+      if (!officeAvailable) return null;
       return renderLazyTab(<AdminCorpIdentityTab projects={projects} />);
     case "connectors":
       return renderLazyTab(<AdminConnectorsTab ctx={connectorsTabCtx} />);

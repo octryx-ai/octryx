@@ -8,7 +8,7 @@ from pathlib import Path
 from app.services.security_scope_contract import ENFORCED_PERMISSIONS, permission_catalog, permission_keys
 
 APP = Path(__file__).resolve().parents[3] / "app"
-CHECK = re.compile(r"(?:has_permission|require_permission|_require_admin_permission_api|user_has_permission)\("
+CHECK = re.compile(r"(?:has_permission|require_permission|require_admin_permission_api|user_has_permission)\("
                    r"[^)]*?resource=\"([a-z_]+)\",\s*action=\"([a-z_]+)\"", re.S)
 
 

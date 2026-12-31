@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from fastapi import HTTPException
@@ -9,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import IdentityGroup, Role
-from ...project.private_workspace import refuse_foreign_private
+from ...workspace_access.private_workspace import refuse_foreign_private
 from ._admin_project_access_read import (
     PROJECT_NOT_FOUND,
     _get_project,
@@ -37,7 +39,7 @@ async def get_project_access(db: AsyncSession, *, project_id: str) -> dict[str, 
     role_rows = (await db.execute(select(Role).order_by(Role.name.asc()))).scalars().all()
     group_rows = (await db.execute(select(IdentityGroup).order_by(IdentityGroup.name.asc()))).scalars().all()
     roles_by_id = {role.id: role.name for role in role_rows}
-    return {
+    result = {
         "project": {
             "id": project.id,
             "name": project.name,
@@ -68,6 +70,11 @@ async def get_project_access(db: AsyncSession, *, project_id: str) -> dict[str, 
         ],
     }
 
+    grants = {key: sorted(json.dumps(row, sort_keys=True) for row in result[key])
+              for key in ("assignments", "group_assignments", "role_assignments")}
+    result["revision"] = hashlib.sha256(json.dumps(grants, sort_keys=True).encode()).hexdigest()
+    return result
+
 
 async def replace_project_access(
     db: AsyncSession,
@@ -77,8 +84,15 @@ async def replace_project_access(
     group_assignments: list[dict[str, Any]] | None = None,
     role_assignments: list[dict[str, Any]] | None = None,
     granted_by_user_id: str,
+    if_match: str | None = None,
 ) -> dict[str, Any]:
     project = await _get_project(db, project_id)
+    # Serialize replacements per workspace and read the current grants after acquiring the lock.
+    await db.refresh(project, with_for_update=True)
+    if if_match is not None:
+        current = await get_project_access(db, project_id=project_id)
+        if if_match != '"{}"'.format(current["revision"]):
+            raise HTTPException(status_code=412, detail="Workspace access changed. Refresh and review before saving.")
     normalized = await normalized_user_assignments(db, assignments)
     normalized_groups = await normalized_group_assignments(db, group_assignments)
 

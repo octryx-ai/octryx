@@ -42,7 +42,7 @@ async def _device_grant(db, admin, scopes=None) -> str:
 
 async def _registered(db, admin, gateway) -> str:
     from app.models import AgentPresence
-    from app.services.agent_gateway.contract import SESSION_KEY_METADATA
+    from app.services.gateway_contract.agent import SESSION_KEY_METADATA
     from app.time_utils import utc_now
 
     key = gateway.metadata_[SESSION_KEY_METADATA]

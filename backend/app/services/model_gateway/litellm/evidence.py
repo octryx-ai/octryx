@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .alias_catalog import AliasEntry
+from ...gateway_contract.alias_entry import AliasEntry
 from .config import LiteLLMGatewayConfig
 
 # Every key a gateway evidence payload may ever contain.
@@ -18,7 +18,7 @@ CALL_EVIDENCE_KEYS = (
     "project_admission_source",
     # Which registered dispatch owner resolved the admission, and how many
     # Workspaces its scope covered. Both are closed vocabulary/counts: an owner
-    # key comes from ``dispatch_owners.DISPATCH_OWNERS`` and a scope size is an
+    # key comes from ``owners.DISPATCH_OWNERS`` and a scope size is an
     # integer, so neither can carry config, policy contents, or a secret.
     "dispatch_owner",
     "project_scope_size",

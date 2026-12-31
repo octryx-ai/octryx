@@ -9,6 +9,7 @@ from ....db import get_db
 from ....models import User
 from ....schemas.operations.session import MessageResponse, SessionCreate, SessionResponse
 from ....services.auth import get_current_user
+from ....services.knowledge.memory.answer_feedback import SessionFeedbackRefusedError
 from ....services.session.analysis_export import build_session_analysis_export
 from ....services.session.api import (
     create_session_response,
@@ -16,7 +17,6 @@ from ....services.session.api import (
     get_session_response,
     list_session_responses,
 )
-from ....services.session.feedback import SessionFeedbackRefusedError
 from ....services.session.pdf_export import build_session_pdf_export
 from ._session_api_helpers import FeedbackCreate, FeedbackResponse, get_message_feedback, submit_message_feedback
 from ._sessions_children_routes import router as children_router

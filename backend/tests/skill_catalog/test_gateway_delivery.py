@@ -10,10 +10,11 @@ from sqlalchemy import select
 
 from app.models import Project, SkillUsageEvent, User
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
 from app.services.agent_gateway.identity import resolve_gateway_identity
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from app.services.skill_catalog.bundle import BundleFile
 from app.services.skill_catalog.spec import DELIVERY_FRONTMATTER_KEYS, parse_skill_md
 from tests.policy_engine_support import bearer

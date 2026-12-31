@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { readKnownValues } from "./serviceNowGroupsModel";
 import type { KnownValues } from "./serviceNowGroupsModel";
 

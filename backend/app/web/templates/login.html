@@ -638,6 +638,24 @@
       gap: 0.75rem;
       margin-top: 1rem;
     }
+    .login__form-side { padding-top: 5rem; min-width: 0; }
+    .login__card { min-width: 0; overflow-wrap: anywhere; }
+    .login__language {
+      position: absolute;
+      top: 1.5rem;
+      right: 4.5rem;
+      height: 2.3rem;
+      padding-inline: .6rem;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      font: inherit;
+    }
+    .login :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+    @media (max-width: 860px) {
+      .login__language { top: 1.1rem; right: 4.1rem; }
+    }
   </style>
 </head>
 <body>
@@ -651,8 +669,8 @@
 
       <div class="login__hero">
         <img class="login__hero-logo" src="/chat/static/chat/octryx-logo.svg" alt="" />
-        <h1>One workspace for your agents, channels &amp; workflows.</h1>
-        <p>Sign in to orchestrate connectors, route conversations, and ship automations — across every project, from one place.</p>
+        <h1><span data-de="Ein Arbeitsbereich für Agenten, Kanäle und Workflows.">One workspace for your agents, channels &amp; workflows.</span></h1>
+        <p><span data-de="Verwalte Verbindungen, Unterhaltungen und Automatisierungen für deine Projekte.">Sign in to orchestrate connectors, route conversations, and ship automations — across every project, from one place.</span></p>
       </div>
 
       <div class="login__brand-foot">
@@ -660,6 +678,10 @@
     </aside>
 
     <main class="login__form-side" data-screen-label="Sign in">
+      <select class="login__language" id="language" aria-label="Language">
+        <option value="en" lang="en">English</option>
+        <option value="de" lang="de">Deutsch</option>
+      </select>
       <button class="login__theme" id="themeToggle" type="button" aria-label="Toggle theme">
         <svg class="icon-moon" viewBox="0 0 24 24">
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
@@ -677,77 +699,87 @@
         </div>
 
         {% if local_demo() %}
-        <p class="login__demo-notice" role="note" data-testid="local-demo-notice"><strong>Local demo, not for production.</strong> It runs on this machine only, with sample data.</p>
+        <p class="login__demo-notice" role="note" data-testid="local-demo-notice"><strong><span data-de="Lokale Demo. Nicht für den produktiven Einsatz.">Local demo, not for production.</span></strong> <span data-de="Sie läuft nur auf diesem Gerät mit Beispieldaten.">It runs on this machine only, with sample data.</span></p>
         {% endif %}
+        {% macro login_error(error) %}
+        {% if error %}
+        {% set errors = {
+          "The password needs at least " ~ min_password_chars ~ " characters.": "Das Passwort muss mindestens " ~ min_password_chars ~ " Zeichen enthalten.",
+          "The administrator is already set up. Sign in instead.": "Das Administratorkonto existiert bereits. Melde dich an.",
+          "Invalid credentials": "Benutzername oder Passwort falsch.",
+          "The setup code is not correct. Copy it from the server log.": "Der Einrichtungscode ist falsch. Kopiere ihn aus dem Serverprotokoll.",
+          "Enter your name.": "Gib deinen Namen ein.",
+          "Enter a valid e-mail address.": "Gib eine gültige E-Mail-Adresse ein.",
+          "This e-mail address already belongs to another account.": "Diese E-Mail-Adresse ist bereits vergeben."
+        } %}
+        <p class="login__error" role="alert"><span data-de="{{ errors.get(error, error) }}">{{ error }}</span></p>
+        {% endif %}
+        {% endmacro %}
         {% if setup %}
-        <p class="login__eyebrow">First start</p>
-        <h2 class="login__title">Create the administrator</h2>
+        <p class="login__eyebrow"><span data-de="Erste Einrichtung">First start</span></p>
+        <h2 class="login__title"><span data-de="Administratorkonto erstellen">Create the administrator</span></h2>
         {# With the demo the command needs the demo's compose files too. #}
         {% if local_demo() %}
-        <p class="login__sub" data-testid="setup-code-hint">Copy the setup code from the server log, with <code>docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api | grep "setup code"</code>. You sign in afterwards with the username <strong>admin</strong>.</p>
+        <p class="login__sub" data-testid="setup-code-hint"><span data-de="Kopiere den Einrichtungscode aus dem Serverprotokoll mit">Copy the setup code from the server log, with</span> <code>docker compose -f docker-compose.yml -f docker-compose.demo.yml logs api | grep "setup code"</code>. <span data-de="Dein Benutzername für die spätere Anmeldung ist">You sign in afterwards with the username</span> <strong>admin</strong>.</p>
         {% else %}
-        <p class="login__sub" data-testid="setup-code-hint">Copy the setup code from the server log, for example with <code>docker compose logs api | grep "setup code"</code> (add the same <code>-f</code> files you started with). You sign in afterwards with the username <strong>admin</strong>.</p>
+        <p class="login__sub" data-testid="setup-code-hint"><span data-de="Kopiere den Einrichtungscode aus dem Serverprotokoll, zum Beispiel mit">Copy the setup code from the server log, for example with</span> <code>docker compose logs api | grep "setup code"</code> <span data-de="(verwende dieselben -f Optionen wie beim Start).">(add the same <code>-f</code> files you started with).</span> <span data-de="Dein Benutzername für die spätere Anmeldung ist">You sign in afterwards with the username</span> <strong>admin</strong>.</p>
         {% endif %}
-        {% if error %}
-        <p class="login__error">{{ error }}</p>
-        {% endif %}
+        {{ login_error(error) }}
         <form method="post" action="/chat/setup" id="setupForm">
           <div class="field">
-            <label for="code">Setup code<span class="req">*</span></label>
+            <label for="code"><span data-de="Einrichtungscode">Setup code</span><span class="req">*</span></label>
             <div class="field__input-wrap">
               <input class="input" id="code" name="code" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX" required />
             </div>
           </div>
           <div class="field">
-            <label for="display_name">Your name<span class="req">*</span></label>
+            <label for="display_name"><span data-de="Dein Name">Your name</span><span class="req">*</span></label>
             <div class="field__input-wrap">
               <input class="input" id="display_name" name="display_name" type="text" autocomplete="name" value="{{ display_name or '' }}" required />
             </div>
           </div>
           <div class="field">
-            <label for="email">E-mail<span class="req">*</span></label>
+            <label for="email"><span data-de="E-Mail">E-mail</span><span class="req">*</span></label>
             <div class="field__input-wrap">
               <input class="input" id="email" name="email" type="email" autocomplete="email" value="{{ email or '' }}" required />
             </div>
           </div>
           <div class="field">
-            <label for="password">Password (at least {{ min_password_chars }} characters)<span class="req">*</span></label>
+            <label for="password"><span data-de="Passwort (mindestens {{ min_password_chars }} Zeichen)">Password (at least {{ min_password_chars }} characters)</span><span class="req">*</span></label>
             <div class="field__input-wrap">
               <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="{{ min_password_chars }}" required />
             </div>
           </div>
           <button class="btn btn--primary" type="submit">
-            <span class="btn__label">Create administrator</span>
+            <span class="btn__label"><span data-de="Administratorkonto erstellen">Create administrator</span></span>
           </button>
         </form>
         {% else %}
-        <p class="login__eyebrow">Welcome back</p>
-        <h2 class="login__title">Sign in to your workspace</h2>
+        <p class="login__eyebrow"><span data-de="Willkommen zurück">Welcome back</span></p>
+        <h2 class="login__title"><span data-de="Im Arbeitsbereich anmelden">Sign in to your workspace</span></h2>
         {% if auth_oidc_only %}
-        <p class="login__sub">Use your configured identity provider to sign in.</p>
+        <p class="login__sub"><span data-de="Melde dich über deinen Identitätsanbieter an.">Use your configured identity provider to sign in.</span></p>
         {% else %}
-        <p class="login__sub">Use your username and password, or continue with single sign-on.</p>
+        <p class="login__sub">{% if oidc_providers %}<span data-de="Nutze Benutzername und Passwort oder Single Sign-on.">Use your username and password, or continue with single sign-on.</span>{% else %}<span data-de="Nutze Benutzername und Passwort.">Use your username and password.</span>{% endif %}</p>
         {% endif %}
 
-        {% if error %}
-        <p class="login__error">{{ error }}</p>
-        {% endif %}
+        {{ login_error(error) }}
 
         {% if not auth_oidc_only %}
         <form method="post" action="/chat/login" id="loginForm" novalidate>
           <input type="hidden" name="next" value="{{ next }}" />
           <div class="field" id="usernameField">
-            <label for="username">Username<span class="req">*</span></label>
+            <label for="username"><span data-de="Benutzername">Username</span><span class="req">*</span></label>
             <div class="field__input-wrap">
               <input class="input" id="username" name="username" type="text" autocomplete="username" placeholder="Your username" required />
             </div>
-            <p class="helper helper--error">Enter your username.</p>
+            <p id="usernameError" class="helper helper--error"><span data-de="Gib deinen Benutzernamen ein.">Enter your username.</span></p>
           </div>
 
           <div class="field" id="passwordField">
             <div class="field__label-row">
-              <label for="password">Password<span class="req">*</span></label>
-              <a class="link" id="forgotLink">Forgot password?</a>
+              <label for="password"><span data-de="Passwort">Password</span><span class="req">*</span></label>
+
             </div>
             <div class="field__input-wrap">
               <input class="input input--password" id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••••" required />
@@ -762,31 +794,24 @@
                 </svg>
               </button>
             </div>
-            <p class="helper helper--error">Enter your password.</p>
+            <p id="passwordError" class="helper helper--error"><span data-de="Gib dein Passwort ein.">Enter your password.</span></p>
           </div>
 
           <button class="btn btn--primary" id="submitBtn" type="submit">
-            <span class="btn__label">Sign in</span>
+            <span class="btn__label"><span data-de="Anmelden">Sign in</span></span>
           </button>
         </form>
         {% endif %}
 
         {% if oidc_providers %}
-        <div class="divider">or</div>
-        <div class="provider-list">
-          {% for provider in oidc_providers %}
-          <a class="btn btn--default" href="/api/v1/auth/oidc/start/{{ provider.id }}?target=/chat">
-            Continue with {{ provider.name }}
-          </a>
-          {% endfor %}
-        </div>
+        {% include "login-providers.html" %}
         {% elif auth_oidc_only %}
-        <p class="login__error">OIDC login is required, but no providers are currently configured.</p>
+        <p class="login__error" role="alert"><span data-de="OIDC ist erforderlich, aber es ist kein Anbieter eingerichtet.">OIDC login is required, but no providers are currently configured.</span></p>
         {% endif %}
 
         {% endif %}
 
-        <p class="login__foot">Trouble signing in? <a class="link" id="contactLink">Contact your admin</a></p>
+        <p class="login__foot"><span data-de="Probleme bei der Anmeldung? Wende dich an die Administration.">Need help signing in? Contact your administrator.</span></p>
       </div>
     </main>
   </div>
@@ -823,7 +848,7 @@
         var shouldShow = passwordInput.type === "password";
         passwordInput.type = shouldShow ? "text" : "password";
         passwordToggle.classList.toggle("is-visible", shouldShow);
-        passwordToggle.setAttribute("aria-label", shouldShow ? "Hide password" : "Show password");
+        passwordToggle.setAttribute("aria-label", passwordLabel(shouldShow));
       });
     }
 
@@ -831,35 +856,65 @@
     var usernameField = document.getElementById("usernameField");
     var passwordField = document.getElementById("passwordField");
     var usernameInput = document.getElementById("username");
-    var submitBtn = document.getElementById("submitBtn");
+
 
     if (form && usernameInput && passwordInput && usernameField && passwordField) {
       usernameInput.addEventListener("input", function () {
         usernameField.classList.remove("field--error");
+        usernameInput.removeAttribute("aria-invalid");
+        usernameInput.removeAttribute("aria-describedby");
       });
 
       passwordInput.addEventListener("input", function () {
         passwordField.classList.remove("field--error");
+        passwordInput.removeAttribute("aria-invalid");
+        passwordInput.removeAttribute("aria-describedby");
       });
 
-      form.addEventListener("submit", function () {
+      form.addEventListener("submit", function (event) {
         var usernameValue = (usernameInput.value || "").trim();
         var hasPassword = Boolean(passwordInput.value);
         var hasUsername = usernameValue.length > 0;
         if (!hasUsername || !hasPassword) {
+          event.preventDefault();
+          usernameInput.setAttribute("aria-invalid", String(!hasUsername));
+          passwordInput.setAttribute("aria-invalid", String(!hasPassword));
+          if (!hasUsername) usernameInput.setAttribute("aria-describedby", "usernameError");
+          if (!hasPassword) passwordInput.setAttribute("aria-describedby", "passwordError");
           usernameField.classList.toggle("field--error", !hasUsername);
           passwordField.classList.toggle("field--error", !hasPassword);
+          (hasUsername ? passwordInput : usernameInput).focus();
         }
       });
     }
 
-    ["forgotLink", "contactLink"].forEach(function (id) {
-      var element = document.getElementById(id);
-      if (element) {
-        element.addEventListener("click", function (event) {
-          event.preventDefault();
-        });
-      }
+    const english = new WeakMap();
+    const language = document.getElementById("language");
+    function translate() {
+      const de = language.value === "de";
+      root.lang = language.value;
+      document.title = de ? "Octryx — Anmelden" : "Octryx — Sign in";
+      language.setAttribute("aria-label", de ? "Sprache" : "Language");
+      themeToggle.setAttribute("aria-label", de ? "Farbschema wechseln" : "Toggle theme");
+      if (usernameInput) usernameInput.placeholder = de ? "Benutzername" : "Your username";
+      if (passwordToggle) passwordToggle.setAttribute("aria-label", passwordLabel(passwordInput.type === "text"));
+      document.querySelectorAll("[data-de]").forEach(function (label) {
+        if (!english.has(label)) english.set(label, Array.from(label.childNodes));
+        if (de) label.textContent = label.dataset.de;
+        else label.replaceChildren(...english.get(label));
+      });
+    }
+    function passwordLabel(visible) {
+      if (root.lang === "de") return visible ? "Passwort ausblenden" : "Passwort anzeigen";
+      return visible ? "Hide password" : "Show password";
+    }
+    try {
+      if (localStorage.getItem("octryx.locale") === "de") language.value = "de";
+    } catch {}
+    translate();
+    language.addEventListener("change", function () {
+      translate();
+      try { localStorage.setItem("octryx.locale", language.value); } catch {}
     });
   </script>
 </body>

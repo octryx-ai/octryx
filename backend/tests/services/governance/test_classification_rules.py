@@ -14,10 +14,10 @@ from app.services.data_classification.effect_rules import (
     web_search_off,
 )
 from app.services.data_classification.levels import reset_level_registry
-from app.services.data_classification.policy_matrix import load_classification_policy
 from app.services.data_classification.workspace_overrides import apply_overrides, workspace_level_rules
 from app.services.governance.approval_rule import APPROVAL_RULE_CONFIG_KEY
 from app.services.mcp_access_policy import mcp_server_access_decision
+from app.services.model_gateway.level_policy import load_level_policy
 from app.services.policy_engine.baseline import load_baseline
 from app.services.system_config.values import set_system_config_value
 from tests.policy_engine_support import bearer, make_user
@@ -127,7 +127,7 @@ async def test_a_workspace_override_can_only_be_stricter_and_survives_a_level_ch
     await db.refresh(project)
     assert project.config["data_policy"].get("overrides", {}) == {}, "removing every override clears them"
 
-    restricted = (await load_classification_policy(db)).rules_for("restricted")
+    restricted = (await load_level_policy(db)).rules_for("restricted")
     assert apply_overrides(restricted, {"seat_allowed": True}).seat_allowed is restricted.seat_allowed, "never widens"
 
 

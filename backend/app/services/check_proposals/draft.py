@@ -37,7 +37,7 @@ def _stack_tools(stack: str) -> dict[str, Any]:
 
 
 def task(signature: dict[str, Any], stack: str) -> str:
-    from ..content_security.untrusted_fence import fenced_untrusted, new_fence
+    from ..content_fencing.untrusted import fenced_untrusted, new_fence
     from ..redaction_policy import redact_secret_text
 
     fence = new_fence()

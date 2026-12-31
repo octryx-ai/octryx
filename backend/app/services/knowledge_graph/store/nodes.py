@@ -26,16 +26,19 @@ async def _existing_node(
 ) -> KnowledgeGraphNode | None:
     node: KnowledgeGraphNode | None = None
     if resolve_by_alias and candidates:
-        alias_row = (
-            await db.execute(
-                select(KnowledgeGraphAlias).where(
-                    KnowledgeGraphAlias.project_scope == scope,
-                    KnowledgeGraphAlias.normalized_alias.in_(candidates),
-                )
+        matches = (await db.scalars(
+            select(KnowledgeGraphNode)
+            .join(KnowledgeGraphAlias, KnowledgeGraphAlias.node_id == KnowledgeGraphNode.id)
+            .where(
+                KnowledgeGraphAlias.project_scope == scope,
+                KnowledgeGraphAlias.normalized_alias.in_(candidates),
+                _project_filter(KnowledgeGraphNode.project_id, project_id),
+                KnowledgeGraphNode.node_type == node_type,
+                KnowledgeGraphNode.status == "active",
             )
-        ).scalars().first()
-        if alias_row is not None:
-            node = await db.get(KnowledgeGraphNode, alias_row.node_id)
+        )).unique().all()
+        if len(matches) == 1:
+            node = matches[0]
 
     if node is None:
         node = (

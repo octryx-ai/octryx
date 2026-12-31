@@ -1,4 +1,5 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { text, type Locale } from "../../i18n/index";
 
 export type ProjectOptionRow = {
   id: string;
@@ -142,7 +143,42 @@ export type AdminChannelsTabProps = {
   setChannelFormError: Dispatch<SetStateAction<string | null>>;
   getChannelIconColor: (pluginId: string) => string;
   renderChannelIcon: (pluginId: string) => ReactNode;
-  formatRelativeTime: (value: string | null | undefined) => string;
   readJson: ReadJsonFn;
   reloadChannelsTab: () => void;
 };
+
+export function channelKey(channel: AdminChannelRow): string {
+  return channel.id != null ? String(channel.id) : `${channel.plugin_id}-${channel.name}`;
+}
+
+/** Enabled, Running or Off, from the configured switch and the worker state. */
+export function channelState(channel: AdminChannelRow, locale: Locale = "en"): string {
+  if (!channel.enabled) return text(locale, "Off", "Aus");
+  return channel.status === "running" ? text(locale, "Running", "Läuft") : text(locale, "Enabled", "Aktiviert");
+}
+
+type DeliveryStatus = { label: string; tone: "neutral" | "info" | "problem" };
+
+const DELIVERY_STATUSES: Record<string, DeliveryStatus> = {
+  sent: { label: "Sent", tone: "neutral" },
+  pending: { label: "Pending", tone: "info" },
+  retrying: { label: "Retrying", tone: "info" },
+  failed: { label: "Failed", tone: "problem" },
+  dead_letter: { label: "Failed, no more retries", tone: "problem" },
+};
+
+const GERMAN_DELIVERY_LABELS: Record<string, string> = {
+  sent: "Gesendet",
+  pending: "Ausstehend",
+  retrying: "Wird erneut versucht",
+  failed: "Fehlgeschlagen",
+  dead_letter: "Fehlgeschlagen, keine weiteren Versuche",
+};
+
+// A delivery status in words with its one state colour; an unknown status reads as words.
+export function deliveryStatus(status: string, locale: Locale = "en"): DeliveryStatus {
+  const known = DELIVERY_STATUSES[status];
+  if (known) return { label: text(locale, known.label, GERMAN_DELIVERY_LABELS[status]), tone: known.tone };
+  const words = status.replace(/_/g, " ").trim();
+  return { label: words ? words.charAt(0).toUpperCase() + words.slice(1) : text(locale, "Unknown", "Unbekannt"), tone: "neutral" };
+}

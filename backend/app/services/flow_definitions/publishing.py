@@ -17,6 +17,7 @@ from ..workflow_runs.fragments.store import (
     report_with_composition,
     verify_composition_at_publish,
 )
+from ..workflow_runs.version_four_eyes import require_publish_four_eyes
 from .crud import get_flow_definition
 from .validation import validate_flow_definition
 
@@ -49,10 +50,9 @@ async def _publish_report(
     definition = dict(version.definition_json or {})
     report = validate_flow_definition(definition)
     from ..workflow_runs.phase_agents import with_phase_agent_errors
+    from ..workflow_runs.sources.post_targets import definition_post_errors
 
     report = await with_phase_agent_errors(db, definition, report)
-    from ..flows.post_targets import definition_post_errors
-
     # A Post names a place bound to this Workspace, under its ceiling: checked on every publish path.
     if post_errors := await definition_post_errors(db, definition, flow.project_id):
         report = {**report, "valid": False, "errors": list(report.get("errors") or []) + post_errors}
@@ -73,10 +73,8 @@ async def publish_flow_definition_version(
     shipped: bool = False,
     self_publish: bool = False,
 ) -> dict[str, Any]:
-    """Publish a draft. A phased workflow or fragment needs a second admin (``flow_publish_review``); ``shipped``
-    marks the platform's own publish of content it ships (seeders, fixtures), never a request's."""
-    from ..flow_publish_review import require_publish_four_eyes
-
+    # A phased workflow or fragment needs a second admin (``workflow_runs.version_four_eyes``); ``shipped`` marks the
+    # platform's own publish of content it ships (seeders, fixtures), never a request's.
     version, flow, fragment, composite = await _load_publishable(db, version_id)
     four_eyes = await require_publish_four_eyes(db, version, current_user, shipped=shipped, self_publish=self_publish)
     report = await _publish_report(db, version, flow, current_user, composite=composite)

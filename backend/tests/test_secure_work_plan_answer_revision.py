@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.agent.runtime.runtime_fallback import _chat_with_runtime_fallback
+from app.agent.runtime.runtime_chat import chat_with_runtime_fallback
 from app.models import Project, UserProject, WorkChangePlan, WorkItemWorkflowDefinition
 from app.services.secure_work.plans import clarification_answers as service
 from app.services.secure_work.plans.clarification_revision import revision_open_questions
@@ -212,7 +212,7 @@ async def test_real_runtime_exhaustion_is_a_503_without_provider_text(db):
                  "model": "plan-model", "priority": 1, "max_runtime_retries": 0, "max_malformed_retries": 0,
                  "max_context_retries": 0}]
 
-    chat = partial(_chat_with_runtime_fallback, get_provider_func=lambda **_kwargs: FailingClient())
+    chat = partial(chat_with_runtime_fallback, get_provider_func=lambda **_kwargs: FailingClient())
     with pytest.raises(HTTPException) as refused:
         await service.answer_plan_clarifications(
             db, change_plan_id=source.id, current_user=actor, expected_latest_version=1,

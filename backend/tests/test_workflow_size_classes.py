@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import copy
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.models import WorkflowRun
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_runs.graph import parse_phased_definition
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.size_class import classify_at_start, escalate, size_of
@@ -92,8 +91,7 @@ def test_a_rule_or_an_escalation_cycle_that_cannot_work_is_refused():
 
 
 def _seed(key: str) -> dict:
-    path = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
-    return next(item["definition"] for item in json.loads(path.read_text()) if item["key"] == key)
+    return next(item["definition"] for item in phased_seeds() if item["key"] == key)
 
 
 OE72 = SimpleNamespace(issue_type="bug", title="Mahlgrad startet bei 0.0 statt 15", labels_json=[],

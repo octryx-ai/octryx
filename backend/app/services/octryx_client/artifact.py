@@ -18,6 +18,7 @@ VENDORED_DIR = "_platform_scripts"
 PACKAGED = ("*.py", "*.json")
 VENDORED_SCRIPTS = ("ingest_claude_session.py", "mcp_session_ingest_common.py", "transcript_secrets.py",
                     "secret_patterns.py")
+NOTICES = ("LICENSE", "NOTICE")
 WHEEL_TAG = "py3-none-any"
 SOURCE_HASH_CHARS = 12
 _ZIP_DATE = (1980, 1, 1, 0, 0, 0)
@@ -101,7 +102,9 @@ def _record_hash(content: bytes) -> str:
 
 def _metadata(project: dict, version: str) -> bytes:
     lines = [
-        "Metadata-Version: 2.1",
+        "Metadata-Version: 2.4",
+        f"License-Expression: {project['license']}",
+        *(f"License-File: {name}" for name in NOTICES),
         f"Name: {project['name']}",
         f"Version: {version}",
         f"Summary: {project.get('description', '')}",
@@ -139,11 +142,13 @@ def build_artifact(client_dir: Path | None = None, scripts_dir: Path | None = No
     files = _sources(client_dir, scripts_dir)
     project = _project(client_dir)
     pyproject = (client_dir / "pyproject.toml").read_bytes()
-    version = f"{_base_version(files)}+{source_hash(files, pyproject)[:SOURCE_HASH_CHARS]}"
+    notices = [(name, (client_dir / name).read_bytes()) for name in NOTICES]
+    version = f"{_base_version(files)}+{source_hash(files + notices, pyproject)[:SOURCE_HASH_CHARS]}"
     distribution = re.sub(r"[-_.]+", "_", str(project["name"])).lower()
     dist_info = f"{distribution}-{version}.dist-info"
     entries = [
         *files,
+        *((f"{dist_info}/licenses/{name}", data) for name, data in notices),
         (f"{dist_info}/METADATA", _metadata(project, version)),
         (f"{dist_info}/WHEEL", (f"Wheel-Version: 1.0\nGenerator: octryx\nRoot-Is-Purelib: true\n"
                                 f"Tag: {WHEEL_TAG}\n").encode()),
@@ -166,7 +171,8 @@ _CACHE: dict[tuple, ClientArtifact] = {}
 
 
 def _signature(client_dir: Path, scripts_dir: Path) -> tuple:
-    paths = [client_dir / "pyproject.toml", *sorted(_packaged(client_dir / PACKAGE)),
+    paths = [*(client_dir / name for name in NOTICES), client_dir / "pyproject.toml",
+             *sorted(_packaged(client_dir / PACKAGE)),
              *(scripts_dir / name for name in VENDORED_SCRIPTS)]
     stats = []
     for path in paths:

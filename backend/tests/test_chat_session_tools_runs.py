@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.services.governed_default_tool_sets import governed_default_tool_set
+from app.services.mcp_parity_dispatch import SESSION_RUN_TOOLS
 from app.tools.context import ToolContext
 from tests.chat_session_tools_support import CHAT_STATE, _confirmed_again
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
@@ -30,7 +31,7 @@ async def test_a_chat_follows_its_run_and_decides_it_only_after_the_person_confi
                           project_id=workspace_id, session=chat)
     context = ToolContext(user_id=admin.id, project_ids=[workspace_id], roles=["admin"], session_id=chat.id,
                           project_config={}, db=db, agent_mode_key="diagnosis", capability_type="diagnosis",
-                          run_capability=dict(CHAT_STATE))
+                          run_capability=dict(CHAT_STATE), run_tools=SESSION_RUN_TOOLS)
 
     catalog = await execute_tool("workflow_catalog", {}, context)
     assert catalog["state"] == "ok" and catalog["workspace_id"] == workspace_id
@@ -64,7 +65,7 @@ async def test_a_chat_continues_only_its_own_run_and_an_mcp_http_caller_still_ne
     other_chat = await new_chat_session(db, admin, workspace_id)
     context = ToolContext(user_id=admin.id, project_ids=[workspace_id], roles=["admin"], session_id=other_chat.id,
                           project_config={}, db=db, agent_mode_key="diagnosis", capability_type="diagnosis",
-                          run_capability=dict(CHAT_STATE))
+                          run_capability=dict(CHAT_STATE), run_tools=SESSION_RUN_TOOLS)
     assert (await execute_tool("workflow_run_status", {}, context))["reason"] == "no_run_bound"
     held = await execute_tool("workflow_select", {"run_id": run.id}, context)
     followed = await _confirmed_again(db, admin.id, held, "workflow_select", {"run_id": run.id}, context)
@@ -74,7 +75,7 @@ async def test_a_chat_continues_only_its_own_run_and_an_mcp_http_caller_still_ne
     their_chat = await new_chat_session(db, await db.get(type(admin), member), workspace_id)
     theirs = ToolContext(user_id=member, project_ids=[workspace_id], roles=["member"], session_id=their_chat.id,
                          project_config={}, db=db, agent_mode_key="diagnosis", capability_type="diagnosis",
-                         run_capability=dict(CHAT_STATE))
+                         run_capability=dict(CHAT_STATE), run_tools=SESSION_RUN_TOOLS)
     held = await execute_tool("workflow_select", {"run_id": run.id}, theirs)
     refused = await _confirmed_again(db, member, held, "workflow_select", {"run_id": run.id}, theirs)
     assert refused["state"] in {"denied", "not_found"}
@@ -88,8 +89,8 @@ async def test_a_chat_continues_only_its_own_run_and_an_mcp_http_caller_still_ne
 
 
 def test_the_chat_set_offers_the_clients_run_steering():
+    from app.tool_definitions import get_tool_definition_metadata
     from app.tools.capability_requirements import tool_required_capability
-    from app.tools.definitions import get_tool_definition_metadata
 
     tools = set(governed_default_tool_set("diagnosis").tools)
     writes = {"workflow_select", "workflow_decide", "workflow_action_request"}
@@ -118,7 +119,7 @@ async def test_a_chat_reads_the_clients_knowledge_extras_freely_and_rates_an_ans
     await db.flush()
     context = ToolContext(user_id=admin.id, project_ids=[workspace_id], roles=["member"], session_id=chat.id,
                           project_config={}, db=db, agent_mode_key="diagnosis", capability_type="diagnosis",
-                          run_capability=dict(CHAT_STATE))
+                          run_capability=dict(CHAT_STATE), run_tools=SESSION_RUN_TOOLS)
 
     projects = await execute_tool("knowledge_projects", {}, context)
     assert [project["id"] for project in projects["projects"]] == [workspace_id], "bound to the chat's Workspace"
@@ -133,7 +134,7 @@ async def test_a_chat_reads_the_clients_knowledge_extras_freely_and_rates_an_ans
 
 
 def test_the_chat_set_offers_the_clients_knowledge_extras():
-    from app.tools.definitions import get_tool_definition_metadata
+    from app.tool_definitions import get_tool_definition_metadata
 
     extras = {"knowledge_sources", "knowledge_projects", "entity_search", "entity_neighbors", "knowledge_feedback"}
     assert extras <= set(governed_default_tool_set("diagnosis").tools)

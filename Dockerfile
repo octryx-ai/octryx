@@ -4,16 +4,18 @@
 # Java target built without it (or a plain target built with it) fails instead of shipping the
 # wrong toolchain.
 ARG RUNTIME_BASE=os-base
+ARG OCTRYX_PROVIDERS=all
 
-FROM node:22-slim AS chat-frontend-build
+FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS chat-frontend-build
 
 WORKDIR /app/frontend/chat
 
 COPY frontend/chat/package*.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY frontend/chat/ ./
-RUN mkdir -p /app/backend/app/web/static/chat \
+ARG OCTRYX_PROVIDERS
+RUN --mount=type=bind,source=backend/app/connector_packs,target=/app/backend/app/connector_packs,readonly mkdir -p /app/backend/app/web/static/chat \
     && npm run build \
     && rm -rf node_modules /root/.npm /root/.cache
 
@@ -33,7 +35,7 @@ RUN mkdir -p /app/backend/app/web/static/chat \
 # with "empty platform value from expression $BUILDPLATFORM" rather than building
 # something wrong; pass the builder's own platform explicitly in that case
 # (--build-arg BUILDPLATFORM=<os>/<arch>).
-FROM --platform=$BUILDPLATFORM python:3.12-slim AS python-deps
+FROM --platform=$BUILDPLATFORM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS python-deps
 
 # Pinned so two builds of the same commit export the same requirement set.
 ARG UV_VERSION=0.12.19
@@ -41,6 +43,13 @@ ARG UV_VERSION=0.12.19
 WORKDIR /export
 
 COPY backend/pyproject.toml backend/uv.lock ./
+COPY backend/office-sdk/pyproject.toml ./office-sdk/
+COPY backend/knowledge-sdk/pyproject.toml ./knowledge-sdk/
+COPY backend/code-intelligence-sdk/pyproject.toml ./code-intelligence-sdk/
+COPY backend/workflow-sdk/pyproject.toml ./workflow-sdk/
+COPY backend/review-sdk/pyproject.toml ./review-sdk/
+COPY backend/plugins-sdk/pyproject.toml ./plugins-sdk/
+COPY backend/connector-sdk/pyproject.toml ./connector-sdk/
 # Two exports, both from the same lock:
 #   requirements.txt       the runtime closure the image serves from (--no-dev), plus the
 #                          `knowledge` extra: the in-process embedding option (fastembed/ONNX)
@@ -52,14 +61,16 @@ COPY backend/pyproject.toml backend/uv.lock ./
 #                          unhashed, outside uv.lock and outside every audit -- which
 #                          is exactly the fresh resolution the lock removes.
 RUN pip install --no-cache-dir "uv==${UV_VERSION}" \
-    && uv export --locked --format requirements-txt --no-dev --extra knowledge --no-emit-project \
+    && uv export --locked --format requirements-txt --no-dev --extra knowledge --no-emit-project --no-emit-package octryx-workflow --no-emit-package octryx-review --no-emit-package octryx-plugins --no-emit-package octryx-connectors --no-emit-package octryx-knowledge --no-emit-package octryx-code-intelligence \
         -o /export/requirements.txt \
+    && uv export --locked --format requirements-txt --no-dev --extra knowledge --extra office --no-emit-package octryx-office --no-emit-project --no-emit-package octryx-workflow --no-emit-package octryx-review --no-emit-package octryx-plugins --no-emit-package octryx-connectors --no-emit-package octryx-knowledge --no-emit-package octryx-code-intelligence \
+        -o /export/office-requirements.txt \
     && uv export --locked --format requirements-txt --only-group build --no-emit-project \
         -o /export/build-requirements.txt
 
 # The OS layers every runtime image shares: runtime user, shell tools, AWS CLI. They come before
 # and independent of the Python dependency layers, so a lock change never rebuilds them.
-FROM python:3.12-slim AS os-base
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS os-base
 
 WORKDIR /app/backend
 
@@ -74,32 +85,18 @@ RUN groupadd --system --gid 10001 octryx \
     && useradd --system --uid 10001 --gid 10001 --home-dir /tmp --shell /usr/sbin/nologin octryx
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash curl ca-certificates git ripgrep unzip \
+    && apt-get install -y --no-install-recommends bash curl ca-certificates git ripgrep unzip fonts-dejavu-core \
     && arch="$(uname -m)" \
     && case "${arch}" in \
-        x86_64) aws_arch="x86_64" ;; \
-        aarch64|arm64) aws_arch="aarch64" ;; \
+        x86_64) aws_arch="x86_64"; aws_sha256="0a301c0340efc9c099938a41205bd11c29df8e130716497551e6d69a0c41ff4b" ;; \
+        aarch64|arm64) aws_arch="aarch64"; aws_sha256="663700dbba5c4ec99927bf5b05e136d57f58914f5cf19df19837a0b567d5064b" ;; \
         *) echo "Unsupported AWS CLI architecture: ${arch}" >&2; exit 1 ;; \
     esac \
-    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}.zip" -o /tmp/awscliv2.zip \
+    && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}-2.44.11.zip" -o /tmp/awscliv2.zip \
+    && echo "${aws_sha256}  /tmp/awscliv2.zip" | sha256sum -c - \
     && unzip -q /tmp/awscliv2.zip -d /tmp \
     && /tmp/aws/install \
     && rm -rf /tmp/aws /tmp/awscliv2.zip \
-    && rm -rf /var/lib/apt/lists/*
-
-# LibreOffice headless: the optional pixel-faithful render of Office documents (PDF/PNG preview, opt-in render
-# step of validate_office_document). It never runs with a network: the acceptance stack starts this image a
-# second time as the `office-render` sidecar (network_mode: none, no secrets; services/office/render_server.py)
-# and the API talks to it over a Unix socket. Without the sidecar the API renders only behind a no-network
-# wrapper (unshare --net), otherwise it reports office_preview_unavailable. Every conversion uses a locked-down
-# per-call profile (macros off, link updates never), rlimits, a timeout and a process-group kill
-# (services/office/render_sandbox.py). The Office tools and build scripts themselves run in-process on
-# python-docx, python-pptx and openpyxl (services/office/engine). Writer, Calc and Impress only (no
-# recommends: no Java, no GUI); DejaVu gives the renders and the Pillow flow diagrams a font.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress fonts-dejavu-core \
-    && soffice --version \
     && rm -rf /var/lib/apt/lists/*
 
 # The Java build toolchain (Temurin 25 JDK and Maven) that coding sessions run: a coding agent builds
@@ -116,6 +113,17 @@ RUN apt-get update \
     && apt-get update \
     && apt-get install -y --no-install-recommends temurin-25-jdk \
     && rm -rf /var/lib/apt/lists/*
+
+# Keep unselected provider source trees out of every final image layer.
+FROM os-base AS core-source
+COPY backend/ /app/backend/
+# Quarantine adapters before the runtime COPY, so the default image carries no SDK source layer.
+RUN mkdir -p /office && for part in app/services/office app/tools/office_impl app/tools/presentation_impl \
+        app/tools/document.py app/tools/presentation.py app/web/office_preview.py app/web/routers/panel_office*.py \
+        app/web/routers/chat_artifact_actions.py app/tool_definitions/office*.py app/tool_definitions/document.py \
+        app/tool_definitions/presentation.py app/services/prompt_catalog/seeds/office.py; do \
+        mkdir -p "/office/$(dirname "$part")" && mv "$part" "/office/$part" || exit 1; done
+RUN rm -rf /app/backend/office-sdk && find /app/backend/app/connector_packs -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
 
 # The locked Python closure, the application and its write roots, on the base RUNTIME_BASE names.
 # Written once for both bases; the two stages below pin which base a target family accepts.
@@ -151,12 +159,14 @@ RUN --mount=type=cache,id=octryx-pip,target=/var/cache/pip,sharing=locked \
     && python /tmp/ner/check.py \
     && rm -rf /tmp/ner
 
-COPY backend/ ./
+COPY --from=core-source /app/backend/ ./
 COPY --from=chat-frontend-build /app/backend/app/web/static/chat ./app/web/static/chat
 # Bytecode at build time: no import ever compiles at runtime (an import inside a request blocked the event loop).
-RUN python -m compileall -q -j 0 app
+# Local checkouts may have a restrictive umask. The runtime UID must read the packaged sources.
+RUN chmod a+rx . && chmod a+r alembic.ini && chmod -R a+rX app alembic && python -m compileall -q -j 0 app
 # The octryx-claude client the platform serves to its installers: the routes build the wheel from these
 # sources (app/services/octryx_client, read from /app/clients/octryx-claude) and fill the installer scripts.
+COPY clients/octryx-claude/LICENSE clients/octryx-claude/NOTICE /app/clients/octryx-claude/
 COPY clients/octryx-claude/pyproject.toml /app/clients/octryx-claude/pyproject.toml
 COPY clients/octryx-claude/octryx_claude/ /app/clients/octryx-claude/octryx_claude/
 COPY clients/octryx-claude/installer/ /app/clients/octryx-claude/installer/
@@ -171,7 +181,13 @@ COPY plugins/ /opt/octryx/plugin-examples/
 #      --no-build-isolation pip would build this project in a throwaway environment it
 #      populates by resolving [build-system].requires from PyPI on every build, which
 #      no lock, hash or audit covers.
-RUN pip install --no-cache-dir --no-deps --no-build-isolation . \
+ARG OCTRYX_PROVIDERS
+RUN --mount=type=bind,source=backend,target=/tmp/provider-source,readonly \
+    chmod -R a+rX /app/clients/octryx-claude /opt/octryx/plugin-examples \
+    && if [ "$OCTRYX_PROVIDERS" != none ]; then python /tmp/provider-source/scripts/build_connector_providers.py "$OCTRYX_PROVIDERS" --offline --out-dir /tmp/octryx-providers \
+    && pip install --no-index --no-deps /tmp/octryx-providers/*.whl; fi \
+    && rm -rf /tmp/octryx-providers \
+    && pip install --no-cache-dir --no-deps --no-build-isolation ./workflow-sdk ./review-sdk ./plugins-sdk ./connector-sdk ./knowledge-sdk ./code-intelligence-sdk . \
     && rm -rf build octryx.egg-info \
     && rm -rf /usr/local/lib/python3.12/site-packages/app/
 
@@ -180,7 +196,7 @@ RUN pip install --no-cache-dir --no-deps --no-build-isolation . \
 # resolve to /app/uploads, parsed knowledge documents to /app/research, and a few
 # data files (audit fallback, snapshots, report exports) to /app/backend/data. All of
 # them must exist and belong to the runtime user, or those features fail with a 500.
-RUN mkdir -p /app/data /app/data/provider_profiles /app/data/code-intelligence \
+RUN chmod -R a+rX scripts pyproject.toml && mkdir -p /app/data /app/data/provider_profiles /app/data/code-intelligence \
         /app/uploads /app/research /app/backend/data \
     && chown -R 10001:10001 /app/data /app/uploads /app/research /app/backend/data
 
@@ -235,5 +251,48 @@ RUN chmod +x /tmp/install-code-intelligence-tools.sh \
 USER 10001:10001
 
 CMD ["python", "-m", "app.code_indexer_main"]
+
+# Office authoring is opt-in. Rendering runs in a separate networkless container.
+FROM api AS api-office
+USER root
+COPY --from=core-source /office/ ./
+COPY --from=python-deps /export/office-requirements.txt /tmp/office-requirements.txt
+RUN --mount=type=bind,source=backend/office-sdk,target=/tmp/office-src,readonly \
+    chmod -R a+rX app && cp -R /tmp/office-src /tmp/office-sdk \
+    && pip install --no-cache-dir --require-hashes -r /tmp/office-requirements.txt \
+    && pip install --no-cache-dir --no-index --no-deps --no-build-isolation /tmp/office-sdk \
+    && rm -rf /tmp/office-sdk /tmp/office-requirements.txt
+USER 10001:10001
+
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS renderer-base
+RUN groupadd --system --gid 10001 octryx \
+    && useradd --system --uid 10001 --gid 10001 --home-dir /tmp --shell /usr/sbin/nologin octryx \
+    && install -d -o 10001 -g 10001 /run/octryx-render
+WORKDIR /srv
+COPY --chmod=0644 backend/app/services/office/render_server.py backend/app/services/office/render_sandbox.py ./renderer/
+ENV HOME=/tmp
+USER 10001:10001
+CMD ["python", "-m", "renderer.render_server"]
+
+FROM renderer-base AS office-render
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice-core-nogui libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+RUN chmod 0755 /srv/renderer
+USER 10001:10001
+
+FROM renderer-base AS artcraft-binaries
+USER root
+ARG TARGETARCH
+COPY docker/office/install_artcraft.py /tmp/
+RUN python /tmp/install_artcraft.py "$TARGETARCH"
+
+FROM renderer-base AS office-artcraft
+USER root
+RUN chmod 0755 /srv/renderer
+USER 10001:10001
+COPY --from=artcraft-binaries /export/ /usr/local/
+ENV OCTRYX_OFFICE_RENDERER=artcraft
 
 FROM api AS default

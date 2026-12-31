@@ -10,8 +10,8 @@ import time
 from typing import Any
 
 from app.services.error_facts import error_text
+from app.tool_contracts.results import safe_tool_error_message
 
-from ...tools.results import safe_tool_error_message
 from ._payloads import normalize_content_items, normalize_prompt_messages, tool_failure
 from .catalog_discovery import discover_mcp_prompts, discover_mcp_resources
 from .models import MCPPrompt, MCPResource, MCPServerConfig, MCPTool, OAuthConfig, TransportType

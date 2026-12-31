@@ -1,6 +1,6 @@
 import { StatusLabel } from "../../layout/StatusLabel";
-import { engineLabel } from "./engineModel";
-import "./engines.css";
+import { engineLabel } from "../../features/engines/engineModel";
+import "../../features/engines/engines.css";
 
 /** The coding engine of a job, next to its device and model: quiet (neutral), "Claude Code" for a job without one. */
 export function EngineBadge({ engine }: { engine: string | null | undefined }) {

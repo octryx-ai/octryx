@@ -17,8 +17,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...compatibility.storage import StoredScan
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -99,7 +100,7 @@ class WorkerOnboarding(WorkspaceBound, Base):
     worker = relationship("AgentWorker", back_populates="onboarding")
 
 
-class WorkerRuntimeState(WorkspaceBound, Base):
+class WorkerRuntimeState(StoredScan, WorkspaceBound, Base):
     __workspace_column__ = None
     __workspace_owners__ = {"worker_id": "agent_workers"}
     __tablename__ = "worker_runtime_state"
@@ -118,7 +119,6 @@ class WorkerRuntimeState(WorkspaceBound, Base):
     available_slots = Column(Integer, nullable=False, default=3)
     last_k8s_check = Column(DateTime, nullable=True)
     last_cost_check = Column(DateTime, nullable=True)
-    last_jira_scan = Column(DateTime, nullable=True)
     system_health_summary = Column(JSON, default=dict)
     tasks_completed_today = Column(Integer, nullable=False, default=0)
     incidents_resolved_today = Column(Integer, nullable=False, default=0)

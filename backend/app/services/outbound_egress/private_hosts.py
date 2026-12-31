@@ -9,11 +9,13 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
-from ..outbound_url_policy import ADDRESS_CLASS_POD_LOCAL, ADDRESS_CLASS_PUBLIC, classify_address, is_blocked_hostname
-from .connections import ALLOWLISTABLE_CONNECTIONS
+from app.connector_registry import providers
+from app.services.audit_trail.config_changes import record_admin_config_audit
 
-PRIVATE_HOST_ALLOWLIST_KEY = "egress.private_host_allowlist"
+from ..outbound_url_policy import ADDRESS_CLASS_POD_LOCAL, ADDRESS_CLASS_PUBLIC, classify_address, is_blocked_hostname
+from .allowlist_store import PRIVATE_HOST_ALLOWLIST_KEY, read_stored_allowlist, write_stored_allowlist
+from .connections import ALLOWLISTABLE_CONNECTIONS, CONNECTION_OUTBOUND_WEBHOOK
+
 AUDIT_ACTION_UPDATED = "egress.private_hosts.updated"
 AUDIT_RESOURCE_TYPE = "egress_private_host_allowlist"
 MAX_ENTRIES_PER_CONNECTION = 50
@@ -103,8 +105,13 @@ def parse_private_host_entry(raw: object) -> PrivateHostEntry:
     return PrivateHostEntry(host, port)
 
 
-def _checked_connection(connection: str) -> str:
-    if connection not in ALLOWLISTABLE_CONNECTIONS:
+def installed_connections() -> tuple[str, ...]:
+    return tuple(key for key in ALLOWLISTABLE_CONNECTIONS if key == CONNECTION_OUTBOUND_WEBHOOK or key in providers())
+
+
+def _checked_connection(connection: str, *, stored: bool = False) -> str:
+    # Keep dormant grants readable for storage updates, but never use them for requests.
+    if connection not in (ALLOWLISTABLE_CONNECTIONS if stored else installed_connections()):
         raise PrivateHostAllowlistError(REASON_CONNECTION_NOT_ALLOWLISTABLE)
     return connection
 
@@ -135,23 +142,19 @@ def _decode_stored(value: str | None) -> dict[str, list[PrivateHostEntry]]:
     decoded: dict[str, list[PrivateHostEntry]] = {}
     for connection, raw_entries in payload.items():
         try:
-            decoded[_checked_connection(str(connection))] = normalize_private_host_entries(raw_entries)
+            decoded[_checked_connection(str(connection), stored=True)] = normalize_private_host_entries(raw_entries)
         except PrivateHostAllowlistError:
             raise PrivateHostAllowlistError(REASON_ALLOWLIST_UNAVAILABLE) from None
     return decoded
 
 
 async def read_private_host_allowlist(db: AsyncSession) -> dict[str, list[str]]:
-    from ..system_config import get_system_config_value
-
-    stored = _decode_stored(await get_system_config_value(db, PRIVATE_HOST_ALLOWLIST_KEY))
-    return {name: [entry.display for entry in stored.get(name, [])] for name in ALLOWLISTABLE_CONNECTIONS}
+    stored = _decode_stored(await read_stored_allowlist(db))
+    return {name: [entry.display for entry in stored.get(name, [])] for name in installed_connections()}
 
 
 async def private_host_policy_keys(db: AsyncSession, connection: str) -> frozenset[str]:
-    from ..system_config import get_system_config_value
-
-    stored = _decode_stored(await get_system_config_value(db, PRIVATE_HOST_ALLOWLIST_KEY))
+    stored = _decode_stored(await read_stored_allowlist(db))
     return frozenset(entry.policy_key for entry in stored.get(_checked_connection(connection), []))
 
 
@@ -162,24 +165,17 @@ async def replace_private_host_entries(
     entries: object,
     actor_user_id: str,
 ) -> list[str]:
-    from ..system_config import get_system_config_value, set_system_config_value
-
     connection = _checked_connection(connection)
     normalized = normalize_private_host_entries(entries)
     try:
-        stored = _decode_stored(await get_system_config_value(db, PRIVATE_HOST_ALLOWLIST_KEY))
+        stored = _decode_stored(await read_stored_allowlist(db))
     except PrivateHostAllowlistError:
         stored = {}  # A corrupt stored value is replaced by the admin's validated one, and audited.
     before = [entry.display for entry in stored.get(connection, [])]
     after = [entry.display for entry in normalized]
     stored[connection] = normalized
     payload = {name: [entry.display for entry in items] for name, items in sorted(stored.items()) if items}
-    await set_system_config_value(
-        db,
-        key=PRIVATE_HOST_ALLOWLIST_KEY,
-        value=json.dumps(payload, sort_keys=True) if payload else None,
-        description="Admin-governed private host:port allowlist per on-prem connection type.",
-    )
+    await write_stored_allowlist(db, json.dumps(payload, sort_keys=True) if payload else None)
     record_admin_config_audit(
         db,
         actor_user_id=actor_user_id,

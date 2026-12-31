@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.models import AuditLog, FlowDefinition, FlowDefinitionVersion, FlowPostTarget, Project, WorkflowRun
 from app.services.workflow_runs.actions import perform_action
 from tests.flow_post_support import FLOWS, bound_target, flow_body, person, teams_bot  # noqa: F401 - fixture
@@ -23,9 +24,7 @@ async def _confirmed(db, user, flow: dict, headers: dict, client) -> WorkflowRun
 async def test_a_member_posts_the_approved_brief_to_the_channel_they_bound_and_publishes_that_flow_alone(
     client, db, tickets, gateway_model, teams_bot, monkeypatch,  # noqa: F811
 ):
-    import app.services.knowledge.episodes.policy as policy
-
-    monkeypatch.setattr(policy, "public_origin", lambda raw=None: "https://octryx.example.test")
+    monkeypatch.setattr(get_settings(), "platform_public_origin", "https://octryx.example.test")
     user, headers, workspace_id = await person(client, db, "member")
     target = await bound_target(db, workspace_id, user.id)
     created = await client.post(FLOWS, json=flow_body(workspace_id, post={"target": target}), headers=headers)
@@ -233,9 +232,9 @@ async def test_an_unclassified_workspace_is_told_so_and_another_workspaces_run_i
 async def test_a_post_names_who_answers_for_the_run_and_is_refused_when_nobody_does(
     client, db, tickets, gateway_model, teams_bot,  # noqa: F811
 ):
-    from sqlalchemy import update
+    from sqlalchemy import delete, update
 
-    from app.models import User
+    from app.models import ProjectUserRoleAssignment, Role, User, UserProject, UserRole
     from app.services.webhook_service_user import ACCOUNT_TYPE_WEBHOOK_SERVICE
 
     user, headers, workspace_id = await person(client, db, "member")
@@ -243,6 +242,12 @@ async def test_a_post_names_who_answers_for_the_run_and_is_refused_when_nobody_d
     flow = (await client.post(FLOWS, json=flow_body(workspace_id, approval=False, post={"target": target}),
                               headers=headers)).json()["flow"]
     user.account_type = ACCOUNT_TYPE_WEBHOOK_SERVICE  # a run no person requested: the Workspace's admin answers
+    # Such an account is the viewer of its one Workspace; without that binding it may not publish.
+    await db.execute(delete(UserRole).where(UserRole.user_id == user.id))
+    await db.execute(update(UserProject).where(UserProject.user_id == user.id).values(role="viewer"))
+    viewer = (await db.execute(select(Role.id).where(Role.name == "viewer"))).scalar_one()
+    db.add_all([UserRole(user_id=user.id, role_id=viewer),
+                ProjectUserRoleAssignment(user_id=user.id, project_id=workspace_id, role_name="viewer")])
     await db.flush()
     first = await client.post(f"{FLOWS}/{flow['id']}/run", headers=headers)
     assert first.status_code == 200, first.text

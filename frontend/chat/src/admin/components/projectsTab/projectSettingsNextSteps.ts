@@ -1,5 +1,5 @@
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
-import type { ProjectSettingsTab } from "./projectSettingsSections";
+import type { ProjectSettingsTab } from "../../../features/projectsTab/projectSettingsSections";
 
 // Guided next steps for the workspace overview. Every step is derived from a
 // field the backend already returns (missing kinds, blockers, empty lists);
@@ -66,7 +66,7 @@ const stateOf = (count: number | null): SetupStepState => (count === null ? "unk
 export function deriveWorkspaceSetupSteps(facts: WorkspaceSetupFacts): WorkspaceSetupStep[] {
   return [
     { key: "access", title: "Add members and roles", state: stateOf(facts.accessEntries), section: "access" },
-    { key: "connectors", title: "Connect a system such as Jira or Confluence", state: stateOf(facts.connectors), section: "connectors" },
+    { key: "connectors", title: "Connect a system", state: stateOf(facts.connectors), section: "connectors" },
     { key: "knowledge", title: "Add a Knowledge source and sync it", state: stateOf(facts.syncedSources), section: "knowledge" },
     { key: "models", title: "Allow the models this Workspace may use", state: stateOf(facts.allowedModels), section: "models" },
     { key: "agents", title: "Choose the agents and skills", state: "unknown", section: "agents" },

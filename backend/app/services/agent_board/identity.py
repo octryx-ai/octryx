@@ -13,8 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentPresence
-from ..agent_gateway.contract import HEADER_SESSION
-from ..agent_gateway.presence import session_key_hash
+from ..work_claims.agent_session import AGENT_SESSION_HEADER, session_key_hash
 from .claim_values import KIND_CHAT_SESSION, KIND_GATEWAY_SESSION, KIND_MCP_SESSION
 
 REASON_AGENT_SESSION_INVALID = "agent_session_invalid"
@@ -65,7 +64,7 @@ def identity_handler(run: IdentityRun, *, headers: Mapping[str, str] | None = No
 async def resolve_agent_identity(
     db: AsyncSession, *, user_id: str, grant_id: str | None, headers: Mapping[str, str]
 ) -> AgentIdentity:
-    raw = str(headers.get(HEADER_SESSION) or "").strip()
+    raw = str(headers.get(AGENT_SESSION_HEADER) or "").strip()
     if raw:
         try:
             session_key = str(uuid.UUID(raw))

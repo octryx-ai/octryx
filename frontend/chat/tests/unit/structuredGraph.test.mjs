@@ -13,9 +13,7 @@ import {
   buildSummary, citationLocation, displayValue, layerRows, reportNotice, reportSummary, runnerSummary, toggleLayer,
   variantsNote,
 } from "../../src/admin/components/workspaceKnowledge/structuredGraphModel.ts";
-import * as links from "../../src/chat/evidence/answerSourceLinks.ts";
-import * as api from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
-import * as request from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import * as i18n from "../../src/i18n/index.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -83,15 +81,16 @@ test("status and report wording is explicit about builds, gaps and redaction", (
   assert.equal(citationLocation(null), "citation not available to you");
 });
 
+// Its imports are the real modules, resolved from the component's own folder; i18n is the instance this file switches.
 function loadCitation() {
   const exports = {};
-  const source = fs.readFileSync(new URL("../../src/admin/components/entityGraph/EntityGraphCitation.tsx", import.meta.url), "utf8");
+  const file = new URL("../../src/admin/components/entityGraph/EntityGraphCitation.tsx", import.meta.url);
+  const requireFromSource = createRequire(file);
+  const source = fs.readFileSync(file, "utf8");
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     exports, window: { location: { origin: "https://local.test" } }, require(name) {
-      if (name.endsWith("answerSourceLinks")) return links;
-      if (name.endsWith("workspaceKnowledgeApi")) return api;
-      if (name.endsWith("workspaceKnowledgeRequest")) return request;
-      return require(name);
+      if (name.endsWith(".css")) return {};
+      return name.endsWith("/i18n/index") ? i18n : requireFromSource(name);
     },
   });
   return exports.EntityGraphCitation;
@@ -104,18 +103,22 @@ test("a structured citation shows its manual page or file line and opens the cap
     citation: "acme-orders-server-ini:conf/server.ini (rev 1, lines 1-30)", line: 29, source_id: "s", revision_id: "r",
     source_url: "https://git.example.com/conf/server.ini#L29",
   } })); });
-  const text = JSON.stringify(view.toJSON());
-  assert.match(text, /line /);
-  assert.match(text, /29/);
-  const anchors = view.root.findAllByType("a");
-  assert.equal(anchors[0].props.href, "/api/v1/workspaces/ws/knowledge/sources/s/revisions/r/original");
+  const place = () => view.root.findByProps({ className: "kg-evidence__place" }).children.join("");
+  const anchors = () => view.root.findAllByType("a");
+  assert.equal(place(), "line 29");
+  assert.equal(anchors()[0].props.href, "/api/v1/workspaces/ws/knowledge/sources/s/revisions/r/original");
+  assert.deepEqual(anchors().map((anchor) => anchor.children.join("")), ["Open captured source", "Original website"]);
+  try {
+    act(() => i18n.setLocale("de"));
+    assert.equal(place(), "Zeile 29");
+    assert.deepEqual(anchors().map((anchor) => anchor.children.join("")), ["Erfasste Quelle öffnen", "Originale Website"]);
+    assert.match(JSON.stringify(view.toJSON()), /acme-orders-server-ini:conf\/server\.ini \(rev 1, lines 1-30\)/, "the citation is data");
+  } finally { act(() => i18n.setLocale("en")); }
   act(() => view.unmount());
   act(() => { view = TestRenderer.create(createElement(Citation, { workspaceId: "ws", evidence: {
     citation: "Acme Orders Server 3.2 Manual (rev 1, p. 212)", page: 212, section: "4.4.12 Redis Connection",
   } })); });
-  const manual = JSON.stringify(view.toJSON());
-  assert.doesNotMatch(manual, /p\. ",?212/);  // the page already in the citation text is not repeated
-  assert.match(manual, /4\.4\.12 Redis Connection/);
+  assert.equal(place(), "§ 4.4.12 Redis Connection", "the page already in the citation text is not repeated");
   act(() => view.unmount());
 });
 

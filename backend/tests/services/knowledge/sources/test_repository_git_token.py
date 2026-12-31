@@ -19,8 +19,8 @@ from app.models import AuditLog, ConnectionWorkspace, ConnectorNamedConnection, 
 from app.models.project.knowledge_source_sync import KnowledgeSourceConnector
 from app.services.connector_auth.atlassian import resolve_credential
 from app.services.connector_auth.atlassian_modes import BITBUCKET
+from app.services.git_credentials.bitbucket import required_git_environment
 from app.services.knowledge.access.authorization import authorize_workspace
-from app.services.knowledge.sources.repository_access import RepositoryIdentity
 from app.services.knowledge.sources.repository_git_token import CheckedGitToken, check_git_token
 from app.services.knowledge.sources.sync.contract import ConnectorError
 from app.services.knowledge.sources.sync.git_clone import GitCloneReader
@@ -28,9 +28,9 @@ from app.services.knowledge.sources.sync.git_cloud import ConnectedGitConnection
 from app.services.knowledge.sources.sync.service_run import run_connector
 from app.services.named_connections.contract import named_secret_field
 from app.services.outbound_egress import egress_transport as real_egress_transport
+from app.services.registered_repositories import RepositoryIdentity
 from app.services.secret import set_secret_value
 from app.services.secret.crypto import decrypt_secret
-from app.tools.bitbucket_impl import _bitbucket_internal_core as core
 from app.tools.context import ToolContext
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
@@ -321,10 +321,10 @@ async def test_the_bitbucket_tools_git_environment_uses_the_workspaces_repositor
         return ToolContext(user_id=user_id, project_ids=[project_id], roles=[], session_id="s1",
                            project_config={**config, "project_id": project_id}, db=db)
 
-    run_env = await core._bitbucket_git_auth_env_async(context(workspace_id), CLONE_URL)
+    run_env = await required_git_environment(context(workspace_id), CLONE_URL)
     assert run_env["GIT_CONFIG_VALUE_" + str(int(run_env["GIT_CONFIG_COUNT"]) - 1)] == f"Authorization: Bearer {TOKEN}"
-    elsewhere = await core._bitbucket_git_auth_env_async(context(other_id), CLONE_URL)
+    elsewhere = await required_git_environment(context(other_id), CLONE_URL)
     assert elsewhere["GIT_CONFIG_VALUE_" + str(int(elsewhere["GIT_CONFIG_COUNT"]) - 1)] == (
         "Authorization: Bearer pat-0123456789"), "another Workspace signs in with the connection"
-    other_repo = await core._bitbucket_git_auth_env_async(context(workspace_id), f"{BASE}/scm/shop/other.git")
+    other_repo = await required_git_environment(context(workspace_id), f"{BASE}/scm/shop/other.git")
     assert TOKEN not in json.dumps(other_repo), "another repository never gets the token"

@@ -8,9 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, SessionHandover, User, WorkflowRun
+from ...runtime_lifecycle import get_platform_runtime
 from ...time_utils import ensure_utc
-from ..project.private_workspace import outside_foreign_private
-from ..session.handover_pool import STATUS_PENDING, pool_entries
+from ..session_contracts.handover import STATUS_PENDING
+from ..workspace_access.private_workspace import outside_foreign_private
 from .requests import action
 
 _PATH = "/api/v1/session-handovers"
@@ -47,7 +48,7 @@ async def _direct(db: AsyncSession, user: User) -> list[dict[str, Any]]:
 
 async def handover_entries(db: AsyncSession, user: User) -> list[dict[str, Any]]:
     entries = await _direct(db, user)
-    for entry in await pool_entries(db, user, runnable_only=True):
+    for entry in await get_platform_runtime().sessions.handovers.pool_entries(db, user, runnable_only=True):
         if entry["from_user_id"] == user.id:
             continue  # the holder's own run already asks them (its pause)
         entries.append({

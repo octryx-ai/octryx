@@ -5,13 +5,14 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from typing import Any
+from uuid import UUID
 
 from app.services.knowledge.embedding.catalog import EMBEDDING_SPACES
 from app.services.knowledge.evidence_index import operations as ops
 from app.services.knowledge.evidence_index.base import EvidenceIndexClient
 from app.services.knowledge.evidence_index.errors import EvidenceIndexContractError, EvidenceIndexUnavailableError
 from app.services.knowledge.evidence_index.values import checked_parameters
-from app.services.knowledge.identity.workspace import WorkspaceId
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.knowledge_evidence_text_support import _tokens
 
 _LEXICAL = frozenset(
@@ -29,6 +30,14 @@ _VECTOR = frozenset(
 )
 _SET_VECTOR = {ops.set_vector_operation(key): key for key in EMBEDDING_SPACES}
 _READ_VECTOR = {ops.read_vector_operation(key): key for key in EMBEDDING_SPACES}
+
+
+def _ledger_revision_id(key_prefix: str) -> str:
+    # A key holds the revision's UUID without dashes; the projector stores the ledger's own dashed id.
+    try:
+        return str(UUID(key_prefix))
+    except ValueError:
+        return key_prefix
 
 
 class FakeEvidenceIndex(EvidenceIndexClient):
@@ -60,11 +69,11 @@ class FakeEvidenceIndex(EvidenceIndexClient):
     def seed_evidence(self, workspace: str, spans: dict[str, str]) -> None:
         records = self.workspace_records(workspace)
         for evidence_key, body_text in spans.items():
-            revision_id, _, ordinal = evidence_key.partition(":")
+            revision, _, ordinal = evidence_key.partition(":")
             records[evidence_key] = {
                 "evidence_key": evidence_key,
                 "body_text": body_text,
-                "revision_id": revision_id,
+                "revision_id": _ledger_revision_id(revision),
                 "span_ordinal": int(ordinal),
                 "products": [],
                 "version": "",
@@ -86,7 +95,8 @@ class FakeEvidenceIndex(EvidenceIndexClient):
         checked = checked_parameters(spec, parameters)
         if self.unavailable:
             raise EvidenceIndexUnavailableError()
-        if operation_key in (_VECTOR | set(_SET_VECTOR) | set(_READ_VECTOR)) and not self.vectors:
+        vector_keys = _VECTOR | set(_SET_VECTOR) | set(_READ_VECTOR) | {ops.COUNT_REVISION_VECTORS}
+        if operation_key in vector_keys and not self.vectors:
             raise EvidenceIndexContractError()
         project_id = workspace.canonical
         self.requests.append((operation_key, project_id, dict(checked)))
@@ -130,14 +140,30 @@ class FakeEvidenceIndex(EvidenceIndexClient):
             record = records.get(params["evidence_key"])
             vector = (record or {}).get("vectors", {}).get(_READ_VECTOR[key])
             return ({"vector": list(vector)},) if vector is not None else ()
+        if key == ops.COUNT_REVISION_VECTORS:
+            return self._revision_vectors(records, params)
         if key in _VECTOR:
             return self._nearest(records, params)
         if key in _LEXICAL:
             return self._search(records, params)
         raise EvidenceIndexContractError()  # pragma: no cover - every registered key is dispatched
 
+    def _revision_vectors(self, records: dict, params: dict) -> tuple[dict[str, Any], ...]:
+        if params["space"] not in EMBEDDING_SPACES:
+            raise EvidenceIndexContractError()
+        counts: dict[str, dict[str, Any]] = {}
+        for record in records.values():
+            revision_id = record.get("revision_id")
+            if revision_id in params[ops.REVISIONS]:
+                row = counts.setdefault(revision_id, {"revision_id": revision_id, "total": 0, "searchable": 0})
+                row["total"] += 1
+                row["searchable"] += params["space"] in record.get("vectors", {}) and self._in_scope(record, params)
+        return tuple(counts.values())
+
     @staticmethod
     def _in_scope(record: dict, params: dict) -> bool:
+        if record.get("revision_id") in params.get(ops.EXCLUDED_REVISIONS, ()):
+            return False
         if not set(params["principals"]) & set(record.get("acl_keys") or []):
             return False
         if "products" in params and not set(params["products"]) & set(record.get("products") or []):

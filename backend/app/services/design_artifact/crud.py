@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import HTTPException
@@ -25,6 +26,9 @@ from app.services.design_artifact.support import (
 )
 
 from ...models import DesignArtifact, DesignArtifactTraceLink
+
+# Validates and writes one task, then returns its serialized form; the caller supplies it.
+CreateTaskFn = Callable[..., Awaitable[dict[str, Any]]]
 
 
 async def list_design_artifacts(
@@ -227,7 +231,7 @@ def _task_payload_from_artifact(
         },
         "max_concurrent_agents": int(raw_payload.get("max_concurrent_agents") or 3),
         "is_active": bool(raw_payload.get("is_active", True)),
-        # Required and validated by create_task; never defaulted here.
+        # Required and validated by create_task_func; never defaulted here.
         "dispatch_binding": raw_payload.get("dispatch_binding"),
     }
 
@@ -238,6 +242,7 @@ async def create_task_from_design_artifact(
     project_id: str,
     artifact_id: str,
     user_id: str,
+    create_task_func: CreateTaskFn,
     payload: dict[str, Any] | None = None,
 ) -> dict[str, object]:
     await project_exists(db, project_id)
@@ -245,13 +250,11 @@ async def create_task_from_design_artifact(
     if not artifact or str(artifact.project_id or "") != project_id:
         raise HTTPException(status_code=404, detail="Design artifact not found")
 
-    from app.services.admin.task._admin_task_management import create_task
-
     raw_payload = dict(payload or {})
     title = str(raw_payload.get("name") or artifact.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="Task name could not be derived from artifact")
-    task = await create_task(
+    task = await create_task_func(
         db,
         user_id=user_id,
         payload=_task_payload_from_artifact(artifact, raw_payload, project_id=project_id, title=title),

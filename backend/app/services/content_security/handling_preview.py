@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .handling import (
+from ..content_handling.plan import (
     ACTION_MASK,
     ACTION_NONE,
     ACTION_REFUSE,

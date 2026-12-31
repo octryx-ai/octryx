@@ -21,12 +21,12 @@ DAILY = {"blocks": [GATHER, COMPOSE, APPROVAL], "schedule": {"cron": "0 8 * * mo
 @pytest.fixture
 def answers(monkeypatch):
     import app.agent.providers as providers
-    import app.services.workflow_routing.proposal_model as proposal_model
     from app.services.model_gateway import dispatch_admission
+    from app.services.workspace_composition import runtime_choice
 
     state = SimpleNamespace(queue=[], calls=[], owners=[])
 
-    async def runtimes(_db, _project_id):
+    async def runtimes(_db, _project_id, **_kwargs):
         return [{"model": "company-default", "provider_name": "test", "driver": "litellm_gateway", "use_case_tags": []}]
 
     async def workspace_admission(_db, *, project_ids, owner, authorized_project_ids=None):
@@ -46,7 +46,7 @@ def answers(monkeypatch):
             return {"content": answer if isinstance(answer, str) else json.dumps(answer),
                     "usage": {"prompt_tokens": 700, "completion_tokens": 90}}
 
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", runtimes)
+    monkeypatch.setattr(runtime_choice, "configured_runtimes", runtimes)
     monkeypatch.setattr(dispatch_admission, "resolve_workspace_admission", workspace_admission)
     monkeypatch.setattr(providers, "get_provider", lambda **runtime: Client(**runtime))
     return state
@@ -131,7 +131,7 @@ async def test_generating_for_a_flow_saves_its_draft_and_never_publishes_it(clie
 async def test_generation_is_for_authors_with_a_description_and_says_when_no_model_is_set_up(
     client, db, tickets, answers, monkeypatch,  # noqa: F811
 ):
-    import app.services.workflow_routing.proposal_model as proposal_model
+    from app.services.workspace_composition import runtime_choice
 
     _member, headers, workspace_id = await _person(client, db, "member")
     _viewer, viewer_headers, _ = await _person(client, db, "viewer")
@@ -140,10 +140,10 @@ async def test_generation_is_for_authors_with_a_description_and_says_when_no_mod
     empty = await client.post(GENERATE, json={"workspace_id": workspace_id, "description": " "}, headers=headers)
     assert (empty.status_code, empty.json()["detail"]["code"]) == (422, "flow_description_required")
 
-    async def none(_db, _project_id):
+    async def none(_db, _project_id, **_kwargs):
         return []
 
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", none)
+    monkeypatch.setattr(runtime_choice, "configured_runtimes", none)
     unset = await client.post(GENERATE, json={"workspace_id": workspace_id, "description": "x"}, headers=headers)
     assert (unset.status_code, unset.json()["detail"]["code"]) == (409, "flow_generation_unavailable")
     assert answers.calls == []
@@ -153,11 +153,11 @@ async def test_generation_is_for_authors_with_a_description_and_says_when_no_mod
 async def test_generation_names_a_model_that_is_not_cleared_for_the_workspaces_data(
     client, db, tickets, answers, monkeypatch,  # noqa: F811
 ):
-    from app.services.model_gateway import dispatch_admission
-    from app.services.model_gateway.litellm.policy import (
+    from app.services.model_access.policy import (
         POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED,
         ModelAliasAccessDecision,
     )
+    from app.services.model_gateway import dispatch_admission
 
     async def not_cleared(_db, *, project_ids, owner, authorized_project_ids=None):
         return SimpleNamespace(decide=lambda alias: ModelAliasAccessDecision(
@@ -242,7 +242,7 @@ async def test_a_post_block_is_never_offered_and_one_answered_anyway_is_refused(
 
 @pytest.mark.asyncio
 async def test_a_description_the_content_handling_refuses_is_named_not_retried(client, db, tickets, answers):  # noqa: F811
-    from app.services.content_security.refusal import ContentPolicyRefusedError
+    from app.services.content_contract.refusal import ContentPolicyRefusedError
 
     _member, headers, workspace_id = await _person(client, db, "member")
     answers.queue = [ContentPolicyRefusedError(("secrets",), {})]

@@ -11,9 +11,10 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.models import Project, Session, ToolCall, User
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.knowledge.sources.repository_snapshot.snapshot_files import git_blob_sha1
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from tests.agent_gateway_hook_support import STATE_ROOT, confirm_hook_input, new_hook_key
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_runtime_support import set_evidence_runtime

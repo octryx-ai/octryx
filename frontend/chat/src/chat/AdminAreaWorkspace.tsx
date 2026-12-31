@@ -1,14 +1,21 @@
-import { Suspense, lazy } from "react";
+import { writeback } from "../providers/workNavigation";
+import { engineeringMenu } from "./coding/engineeringNavigation";
+import { Suspense } from "react";
 
 import { ChatErrorBoundary } from "./ChatErrorBoundary";
-import type { AdminAreaKey } from "../admin/config/adminPanelAreas";
-import type { AdminTab } from "../admin/types/adminPanelTypes.governance";
+import type { AdminAreaKey } from "../features/navigation/adminPanelAreas";
+import type { AdminTab } from "../features/governance/adminPanelTypes.governance";
 import type { ChatState } from "../types";
 import type { ProjectOption } from "../chatOptionTypes";
 import { LoadingState } from "../layout/LoadingState";
 import { AGENTS_AREA_ENTRIES } from "./agents/agentsAreaMenu";
 import { AgentsNavIcon } from "./agents/AgentsAreaNav";
-import type { AdminExternalNavEntry } from "../admin/components/AdminExternalNav";
+import type { AdminExternalNavEntry } from "../features/navigation/AdminExternalNav";
+import { AdminPanelContainer as AdminPanelSlot } from "../features/navigation/AdminPanelContainer";
+import { hasConnector } from "../features/connectors/connectorPresence";
+import { useInstalledConnectors } from "../features/connectors/installedConnectors";
+import { navGroupLabel } from "../features/navigation/navigationText";
+import { text, useLocale, type Locale } from "../i18n/index";
 import { RETURN_TO_CONNECTIONS } from "./navigation/adminReturn";
 
 // A link: the icon of the Connections entries that open a page of another area.
@@ -20,34 +27,35 @@ const LINK_ICON = (
 
 type OpenArea = (area: "agents" | "help" | "work" | "coding", params?: Record<string, string>) => void;
 
-// Repositories and Jira write-back left the Work menu for Admin › Connections (until the connection page holds
+// Repositories and write-back left the Work menu for Admin › Connections (until the connection page holds
 // them as sections); they still open in their own component, with a link back to Admin › Connections above them.
-function connectionPagesAsExternalNav(onOpenArea?: OpenArea): AdminExternalNavEntry[] {
-  return [
+// write-back exists only while its connector is installed.
+function connectionPagesAsExternalNav(canWriteBack: boolean, onOpenArea?: OpenArea): AdminExternalNavEntry[] {
+  const pages: AdminExternalNavEntry[] = [
     { group: "Connections", key: "coding:repositories", label: "Repositories", icon: LINK_ICON, position: "end",
       onSelect: () => onOpenArea?.("coding", { coding_view: "repositories", ...RETURN_TO_CONNECTIONS }) },
-    { group: "Connections", key: "work:writeback", label: "Jira write-back", icon: LINK_ICON, position: "end",
-      onSelect: () => onOpenArea?.("work", { work_view: "writeback", ...RETURN_TO_CONNECTIONS }) },
   ];
+  if (canWriteBack && writeback) {
+    pages.push({ group: "Connections", key: "work:writeback", label: writeback.label.en, icon: LINK_ICON, position: "end",
+      onSelect: () => onOpenArea?.("work", { work_view: "writeback", ...RETURN_TO_CONNECTIONS }) });
+  }
+  return pages;
 }
 
 // The Agents pages of the one Agents menu (agents/agentsAreaMenu.ts), listed in the builder's sidebar.
-function agentsPagesAsExternalNav(onOpenArea?: OpenArea): AdminExternalNavEntry[] {
+function agentsPagesAsExternalNav(locale: Locale, onOpenArea?: OpenArea): AdminExternalNavEntry[] {
   return AGENTS_AREA_ENTRIES.flatMap((entry) => entry.host === "agents" ? [{
-    group: entry.group, key: `agents:${entry.key}`, label: entry.label, icon: <AgentsNavIcon navKey={entry.key} />,
+    group: navGroupLabel(locale, entry.group), key: `agents:${entry.key}`, label: text(locale, entry.label, entry.de),
+    icon: <AgentsNavIcon navKey={entry.key} />,
     onSelect: () => onOpenArea?.("agents", { agents_view: entry.key }),
   }] : []);
 }
-
-const AdminPanel = lazy(async () => {
-  const module = await import("../admin/AdminPanelContainer");
-  return { default: module.AdminPanelContainer };
-});
 
 type AdminAreaWorkspaceProps = {
   area: AdminAreaKey;
   activeBranding: ChatState["branding"];
   adminPanelInitialTab: AdminTab;
+  pageVisit?: number;
   chatState: ChatState | null;
   currentUserId?: string;
   isAdmin?: boolean;
@@ -66,6 +74,7 @@ export function AdminAreaWorkspace({
   area,
   activeBranding,
   adminPanelInitialTab,
+  pageVisit,
   chatState,
   currentUserId,
   isAdmin = true,
@@ -75,21 +84,26 @@ export function AdminAreaWorkspace({
   projects,
   onOpenArea,
 }: AdminAreaWorkspaceProps) {
+  const locale = useLocale();
+  const installed = useInstalledConnectors(area === "admin" && isAdmin);
   // The setup guide is reached from the rail ("Setup n/7"), not from Admin's menu; Repositories
-  // and Jira write-back are views of Admin › Connections.
-  const externalNav = area === "workflows"
-    ? agentsPagesAsExternalNav(onOpenArea)
+  // and write-back are views of Admin › Connections.
+  const externalNav = isAdmin && area === "knowledge" && adminPanelInitialTab === "knowledge"
+    ? engineeringMenu(locale, (coding_view) => onOpenArea?.("coding", { coding_view }))
+    : area === "agents"
+    ? agentsPagesAsExternalNav(locale, onOpenArea)
     : area === "admin"
-      ? connectionPagesAsExternalNav(onOpenArea)
+      ? connectionPagesAsExternalNav(Boolean(writeback && hasConnector(installed, writeback.key)), onOpenArea)
       : undefined;
   return (
     <main className="admin-area-workspace">
       <Suspense fallback={<div className="admin-area-workspace__loading"><LoadingState label="this area" variant="page" /></div>}>
         <ChatErrorBoundary fallbackTitle="This page could not be displayed">
-          <AdminPanel
+          <AdminPanelSlot
             area={area}
             branding={activeBranding}
             initialTab={adminPanelInitialTab}
+            visit={pageVisit}
             projects={projects}
             currentUserId={currentUserId}
             isAdmin={isAdmin}

@@ -16,7 +16,7 @@ from ..background_worker_state import (
     record_background_worker_failure,
     record_background_worker_success,
 )
-from ..team_notification import create_notification
+from ..notification_outbox import create_notification
 from .access import reveal_stored_secret
 from .crypto import encrypt_secret
 

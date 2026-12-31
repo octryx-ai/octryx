@@ -1,4 +1,4 @@
-"""The Workspace's own Confluence/Jira connection: use the global one, or an own credential unit."""
+"""The Workspace's own external connection: use the global one, or an own credential unit."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import provider_policy
 from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 
 from ....models import Project
@@ -28,7 +29,7 @@ from .connection_unit import require_complete_unit as _require_complete_unit
 from .connection_unit import secret_status as _secret_status
 from .connection_unit import typed_secrets as _typed_secrets
 
-CONNECTION_CONNECTORS = frozenset({"confluence", "jira"})
+CONNECTION_CONNECTORS = frozenset(provider_policy.selected("WORKSPACE_CREDENTIALS"))
 SOURCE_GLOBAL = "global"
 SOURCE_WORKSPACE = "workspace"
 CODE_SOURCE_INVALID = "connection_source_invalid"

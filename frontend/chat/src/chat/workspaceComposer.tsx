@@ -1,5 +1,37 @@
 // The chat composer of the primary workspace, wired to the workspace state and handlers.
+import { ApprovalQueueBar } from "./ApprovalQueueBar";
+import { pendingDecisions } from "./approvalQueueModel";
 import { ComposerShell } from "./ComposerShell";
+import type { ComposerShellProps } from "./composerShellTypes";
+
+type ComposerKey = keyof ComposerShellProps;
+
+// The workspace state that reaches the composer under the same name, by what it is about.
+const DRAFT_KEYS = [
+  "composerValue", "setComposerValue", "handleComposerChange", "handleComposerKeyDown", "textareaRef",
+  "draftAttachments", "uploadingAttachments", "removeDraftAttachment", "uploadDraftFiles", "fileInputRef",
+  "composerDragActive", "setComposerDragActive", "slashCommand", "setSlashCommand", "editingMessage",
+] as const satisfies readonly ComposerKey[];
+
+const TURN_KEYS = [
+  "selectedSession", "selectedSessionIsRunning", "composerDisabled", "sending", "handleSend", "handleStop",
+  "generateTaskResult", "setGenerateTaskResult", "sttAvailable", "sttListening", "startSTT", "ttsEnabled", "showCanvas",
+] as const satisfies readonly ComposerKey[];
+
+const AGENT_KEYS = [
+  "atMention", "handleSelectAtAgent", "routingOverridesEnabled", "agentGroups", "selectedAgentGroupId",
+  "agentGroupPillLabel", "selectedAgentId", "setSelectedAgentId", "agentPillLabel",
+] as const satisfies readonly ComposerKey[];
+
+const RUN_OPTION_KEYS = [
+  "selectedRuntimeTargetId", "setSelectedRuntimeTargetId", "runtimePillLabel", "selectedProjectId", "projectPillLabel",
+  "selectedThinkingLevel", "setSelectedThinkingLevel", "workflowOptions", "selectedWorkflowKey", "setSelectedWorkflowKey",
+  "workflowPillLabel", "selectedWorkflowCapability",
+] as const satisfies readonly ComposerKey[];
+
+function pick<K extends ComposerKey>(source: Pick<ComposerShellProps, K>, keys: readonly K[]) {
+  return Object.fromEntries(keys.map((key) => [key, source[key]])) as Pick<ComposerShellProps, K>;
+}
 
 export function renderWorkspaceComposer(
   props: any,
@@ -7,41 +39,25 @@ export function renderWorkspaceComposer(
   agentNotice: { text: string; href: string } | null,
 ) {
   const {
-    selectedSession, chatState, selectedSessionIsRunning, runtimePillLabel, projectPillLabel, sending,
-    composerDisabled, editingMessage, handleCancelEditMessage, generateTaskResult, setGenerateTaskResult,
-    composerDragActive, setComposerDragActive, fileInputRef, uploadDraftFiles, slashCommand, SLASH_COMMANDS,
-    handleSend, handleStop, setComposerValue, setSlashCommand, atMention, routingOverridesEnabled,
-    setRoutingOverridesEnabled, setSelectedAgentId, setSelectedAgentGroupId,
-    agentGroups, selectedAgentGroupId, handleAgentGroupChange, agentGroupPillLabel, selectedAgentId,
-    agentPillLabel, filteredAgentOptions, handleSelectAtAgent, draftAttachments, uploadingAttachments,
-    removeDraftAttachment, textareaRef, composerValue, handleComposerChange, handleComposerKeyDown,
-    selectedRuntimeTargetId, setSelectedRuntimeTargetId, selectedProjectId, selectedThinkingLevel,
-    setSelectedThinkingLevel, workflowOptions, selectedWorkflowKey, setSelectedWorkflowKey,
-    workflowPillLabel, selectedWorkflowCapability, sttAvailable, sttListening, startSTT, showCanvas,
-    openCanvas, ttsEnabled,
+    selectedSession, chatState, handleCancelEditMessage, SLASH_COMMANDS, setRoutingOverridesEnabled, setSelectedAgentId,
+    setSelectedAgentGroupId, handleAgentGroupChange, filteredAgentOptions, openCanvas, displayTimeline,
   } = props;
+  const decisions = pendingDecisions({
+    timeline: displayTimeline,
+    approvals: chatState?.selectedApprovals,
+    proposal: selectedSession?.workflowProposal,
+  });
   return (
+    <>
+    <ApprovalQueueBar key={selectedSession?.id ?? "new"} decisions={decisions} />
     <ComposerShell
-      selectedSession={selectedSession}
+      {...pick(props, DRAFT_KEYS)}
+      {...pick(props, TURN_KEYS)}
+      {...pick(props, AGENT_KEYS)}
+      {...pick(props, RUN_OPTION_KEYS)}
       selectedSessionIsArchived={chatState?.selectedSessionIsArchived}
-      selectedSessionIsRunning={selectedSessionIsRunning}
-      editingMessage={editingMessage}
       onCancelEditMessage={handleCancelEditMessage}
-      generateTaskResult={generateTaskResult}
-      setGenerateTaskResult={setGenerateTaskResult}
-      composerDragActive={composerDragActive}
-      setComposerDragActive={setComposerDragActive}
-      composerDisabled={composerDisabled}
-      fileInputRef={fileInputRef}
-      uploadDraftFiles={uploadDraftFiles}
-      slashCommand={slashCommand}
       slashCommands={SLASH_COMMANDS}
-      handleSend={handleSend}
-      handleStop={handleStop}
-      setComposerValue={setComposerValue}
-      setSlashCommand={setSlashCommand}
-      atMention={atMention}
-      routingOverridesEnabled={routingOverridesEnabled}
       setRoutingOverridesEnabled={(enabled) => {
         setRoutingOverridesEnabled(enabled);
         if (!enabled) {
@@ -49,49 +65,18 @@ export function renderWorkspaceComposer(
           setSelectedAgentGroupId("");
         }
       }}
-      agentGroups={agentGroups}
-      selectedAgentGroupId={selectedAgentGroupId}
       setSelectedAgentGroupId={handleAgentGroupChange}
-      agentGroupPillLabel={agentGroupPillLabel}
-      selectedAgentId={selectedAgentId}
       selectedAgentSelectionSource={
         chatState?.selectedSession?.agentSelectionSource ??
         chatState?.selectedAgentSelectionSource ??
         ""
       }
-      setSelectedAgentId={setSelectedAgentId}
-      agentPillLabel={agentPillLabel}
       agentIdentity={shownAgent}
       agentNotice={agentNotice}
       chatAgentOptions={filteredAgentOptions}
-      handleSelectAtAgent={handleSelectAtAgent}
-      draftAttachments={draftAttachments}
-      uploadingAttachments={uploadingAttachments}
-      removeDraftAttachment={removeDraftAttachment}
-      textareaRef={textareaRef}
-      composerValue={composerValue}
-      handleComposerChange={handleComposerChange}
-      handleComposerKeyDown={handleComposerKeyDown}
-      selectedRuntimeTargetId={selectedRuntimeTargetId}
-      setSelectedRuntimeTargetId={setSelectedRuntimeTargetId}
       runtimeOptions={chatState?.runtimeOptions ?? []}
-      runtimePillLabel={runtimePillLabel}
-      selectedProjectId={selectedProjectId}
-      projectPillLabel={projectPillLabel}
-      selectedThinkingLevel={selectedThinkingLevel}
-      setSelectedThinkingLevel={setSelectedThinkingLevel}
-      workflowOptions={workflowOptions}
-      selectedWorkflowKey={selectedWorkflowKey}
-      setSelectedWorkflowKey={setSelectedWorkflowKey}
-      workflowPillLabel={workflowPillLabel}
-      selectedWorkflowCapability={selectedWorkflowCapability}
-      sttAvailable={sttAvailable}
-      sttListening={sttListening}
-      startSTT={startSTT}
-      showCanvas={showCanvas}
       openCanvas={() => openCanvas()}
-      ttsEnabled={ttsEnabled}
-      sending={sending}
     />
+    </>
   );
 }

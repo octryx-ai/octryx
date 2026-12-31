@@ -1,3 +1,5 @@
+import { presentation } from "../../../../../../providers/presentation";
+import { say } from "../../canvasText";
 // Plain words for the designer's side panel (owner: easy to understand, plain words, no raw values). Every closed
 // value the backend knows gets a sentence-case name; an unknown value falls back to readable words, never a code.
 
@@ -13,7 +15,13 @@ export const KIND_NAMES: Record<string, string> = {
   watch: "Wait for an event", approval: "Approval", sub_workflow: "Sub-workflow", review: "Independent review",
   pause: "Pause", parallel_work: "Parallel work",
 };
-export const kindName = from(KIND_NAMES);
+const KIND_NAMES_DE: Record<string, string> = {
+  start: "Start", phase: "Agentenschritt", gate: "Prüfung", decision: "Bedingung", outcome: "Ende",
+  platform_action: "Plattformaktion", user_conversation: "Frage an eine Person", user_confirmation: "Bestätigung",
+  watch: "Auf ein Ereignis warten", approval: "Freigabe", sub_workflow: "Unter-Workflow", review: "Unabhängige Prüfung",
+  pause: "Pause", parallel_work: "Parallele Arbeit",
+};
+export const kindName = (kind: string) => say(KIND_NAMES[kind] ?? words(kind), KIND_NAMES_DE[kind] ?? words(kind));
 
 export const CAPABILITY_NAMES: Record<string, string> = {
   read_only: "Read only — looks, changes nothing",
@@ -29,7 +37,9 @@ export const EXIT_NAMES: Record<string, string> = {
   not_testable_yet: "Not testable yet", delivered: "Delivered", done: "Done", blocked: "Blocked",
   done_with_exception: "Done with an exception",
   "pr.approved": "Pull request approved", "pr.merged": "Pull request merged", "pr.declined": "Pull request declined",
-  "ci.succeeded": "CI succeeded", "ci.failed": "CI failed", "jira.status": "Jira status changed",
+  "ci.absent": "No CI build reported after 10 minutes (optional)",
+  "ci.succeeded": "CI succeeded", "ci.failed": "CI failed",
+  ...presentation("triggerLabels"),
   "approval.decided": "Approval decided", yes: "Yes", no: "Otherwise", otherwise: "Otherwise",
 };
 export const exitName = from(EXIT_NAMES);

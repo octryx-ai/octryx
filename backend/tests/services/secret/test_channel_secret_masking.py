@@ -69,15 +69,17 @@ async def test_panel_never_returns_a_channel_secret_and_keeps_it_on_save(admin_c
 
 @pytest.mark.asyncio
 async def test_member_cannot_read_channel_configs(client, db):
-    db.add(
-        User(
-            username="channel-member",
-            email="channel-member@example.com",
-            password_hash=hash_password("testpass123"),
-            is_active=True,
-        )
+    from tests.policy_engine_support import grant_role
+
+    member = User(
+        username="channel-member",
+        email="channel-member@example.com",
+        password_hash=hash_password("testpass123"),
+        is_active=True,
     )
-    await db.commit()
+    db.add(member)
+    await db.flush()
+    await grant_role(db, member.id, "viewer")
     login = await client.post("/admin/login", data={"username": "channel-member", "password": "testpass123"})
     assert login.status_code == 303
 

@@ -77,7 +77,7 @@ async def test_the_api_explains_a_real_workspace(client, db, auth_user):
                         config={"data_policy": {"classification": "confidential"}})
     db.add_all([model, workspace])
     await db.commit()
-    await save_order(db, model_keys=[model.catalog_key], fallback="next", actor_id=auth_user.id)
+    await save_order(db, model_keys=[model.catalog_key], fallback="next", instance_default=None, actor_id=auth_user.id)
     await db.commit()
     headers = {"Authorization": f"Bearer {create_access_token(auth_user.id)}"}
 

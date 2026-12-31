@@ -9,9 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ControlPlaneRuntimeTarget, LLMModel, LLMProvider, Project
+from ..model_access.policy import effective_model_policy
 from ..model_catalog.contract import capabilities_of
 from ..model_gateway.data_policy.source import resolve_workspace_data_classification
-from ..model_gateway.litellm.policy import effective_model_policy
 from ..workspace_composition.assignment_policy import runtime_assignment_mode, selected_runtime_target_ids
 from ..workspace_composition.execution_view import (
     get_workspace_default_runtime_target_id,

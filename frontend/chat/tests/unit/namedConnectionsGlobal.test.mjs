@@ -15,11 +15,11 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { D, DESCRIPTORS } from "./namedConnectorDescriptors.mjs";
-import { formatDateTime } from "../../src/admin/utils/dateTime.ts";
+import { formatDateTime } from "../../src/features/format/dateTime.ts";
 import { authModeLabel, connectionTarget, deleteConsequence, lastTestText, usageLines } from "../../src/admin/components/namedConnections/namedConnectionsText.ts";
 import { namedConnectionsUrl, parseNamedConnections } from "../../src/admin/components/namedConnections/namedConnectionsParse.ts";
-import { configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
-import { reasonText } from "../../src/admin/components/workspaceKnowledge/connectorReasons.ts";
+import { configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
+import { reasonText } from "../../src/features/workspaceKnowledge/connectorReasons.ts";
 import { initialForm, resetScope, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
 
 const require = createRequire(import.meta.url);

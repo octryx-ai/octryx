@@ -33,7 +33,7 @@ def _reference(raw: dict[str, Any]) -> tuple[str, str] | None:
 
 async def bind_here(db, *, plugin, msg: dict, channel_id: str, project_id: str | None,
                     sender_user_id: str | None) -> str:
-    from ..flows.authoring import require_flow_author
+    from ..flow_access.authoring import require_flow_author
     from ..flows.post_targets import bind_channel
 
     if str(getattr(plugin, "plugin_id", "")) != TEAMS_PLUGIN_ID or str(msg.get("channel_type") or "") != "channel":

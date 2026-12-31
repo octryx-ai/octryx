@@ -6,27 +6,27 @@ from typing import Any
 
 import pytest
 
-from app.agent.runtime.attempt_admission import CHAIN_HALT_ERROR_CLASS
-from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIED_STATUS
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.fallback_policy import RUNTIME_FALLBACK_MODE_ALL_RUNTIMES
+from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIED_STATUS
+from app.agent.contracts.runtime_errors import (
     NON_FALLBACKABLE_RUNTIME_ERROR_CLASSES,
     RUNTIME_ERROR_ALIAS_DENIED,
     RUNTIME_ERROR_CONTRACT_VIOLATION,
     RUNTIME_ERROR_FALLBACK_VIOLATION,
 )
-from app.agent.runtime.runtime_fallback import _chat_with_runtime_fallback
-from app.agent.runtime.runtime_fallback_policy import RUNTIME_FALLBACK_MODE_ALL_RUNTIMES
+from app.agent.runtime.attempt_admission import CHAIN_HALT_ERROR_CLASS
+from app.agent.runtime.runtime_chat import chat_with_runtime_fallback
+from app.services.gateway_contract.errors import (
+    GATEWAY_STATE_CONFIGURATION_INVALID,
+    GATEWAY_STATE_FALLBACK_VIOLATION,
+    GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
+)
 from app.services.model_gateway.litellm import (
     LiteLLMGatewayError,
     ProjectModelAdmission,
     apply_model_policy_to_runtimes,
 )
 from app.services.model_gateway.litellm.client import ENDPOINT_DENIAL_REDIRECTED
-from app.services.model_gateway.litellm.errors import (
-    GATEWAY_STATE_CONFIGURATION_INVALID,
-    GATEWAY_STATE_FALLBACK_VIOLATION,
-    GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
-)
 from tests.model_gateway.conftest import (
     ALIAS,
     MESSAGES,
@@ -45,7 +45,7 @@ async def _run_chain(
     *,
     fallback_mode: str = RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
 ) -> tuple[dict, dict, list[dict[str, Any]]]:
-    return await _chat_with_runtime_fallback(
+    return await chat_with_runtime_fallback(
         runtimes,
         messages=MESSAGES,
         tools=None,

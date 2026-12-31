@@ -1,5 +1,5 @@
 // The workspace brand mark: the configured logo image or inline SVG, else the fallback label.
-import { sanitizeInlineSvgMarkup } from "./logoSvgSanitizer";
+import { sanitizeInlineSvgMarkup } from "../features/branding/logoSvgSanitizer";
 import { resolveBranding } from "./branding";
 
 type Branding = {

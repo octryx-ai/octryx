@@ -1,4 +1,4 @@
-"""Contract: ACL re-evaluation also on a resumed pass, and every ``get_link`` path check pinned (Cloud-shaped stub,
+"""Contract: ACL re-evaluation also on a resumed pass, and every ``_listing_path`` path check pinned (Cloud-shaped stub,
 no network)."""
 
 from __future__ import annotations
@@ -54,6 +54,7 @@ async def test_a_pass_a_scheduled_run_began_is_resumed(db) -> None:
 
 @pytest.mark.parametrize("next_link", [
     "/wiki/rest/api//content?cursor=x",
+    "/wiki/rest/api/%2e%2e/internal/admin?cursor=x",
     "/wiki/rest/api/../internal/admin?cursor=x",
     "/wiki/rest/api/content\\admin?cursor=x",
 ])

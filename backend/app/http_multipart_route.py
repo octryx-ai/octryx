@@ -21,7 +21,7 @@ from .multipart_admission_policy import (
     MAX_FORM_FILES,
     is_multipart_content_type,
 )
-from .services.api_key import authenticate_api_key
+from .services.api_key import API_KEY_PREFIX, authenticate_api_key
 from .services.auth.tokens import cookie_access_token, decode_token
 
 FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
@@ -35,7 +35,7 @@ async def _token_admits(db: AsyncSession, request: Request, token: str) -> bool:
     user = await db.get(User, user_id)
     if user is None or not user.is_active:
         return False
-    from .services.mobile.session import mobile_access_refusal  # noqa: PLC0415 - mobile builds on the auth stack
+    from .services.phone_access.session import mobile_access_refusal  # noqa: PLC0415 - mobile builds on the auth stack
 
     return not await mobile_access_refusal(db, token, user_id=user.id, method=request.method, path=request.url.path)
 
@@ -45,9 +45,10 @@ async def _token_admits(db: AsyncSession, request: Request, token: str) -> bool:
 # cookie is still a signed-in browser.
 async def verified_credential(request: Request) -> bool:
     scheme, _, bearer = str(request.headers.get("authorization") or "").partition(" ")
-    tokens = [token for token in (bearer.strip() if scheme.lower() == "bearer" else "", cookie_access_token(request))
-              if token]
-    raw_key = str(request.headers.get(API_KEY_HEADER) or "").strip()
+    credential = bearer.strip() if scheme.lower() == "bearer" else ""
+    bearer_key = credential if credential.startswith(API_KEY_PREFIX) else ""
+    raw_key = str(request.headers.get(API_KEY_HEADER) or "").strip() or bearer_key
+    tokens = [token for token in ("" if bearer_key else credential, cookie_access_token(request)) if token]
     if not tokens and not raw_key:
         return False
     sessions = request.app.dependency_overrides.get(get_db, get_db)()

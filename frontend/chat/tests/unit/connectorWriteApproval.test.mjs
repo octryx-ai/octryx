@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { connectorWriteStatus, connectorWriteView } from "../../src/chat/approval/connectorWriteView.ts";
+import { connectorWriteStatus, connectorWriteView } from "../../src/features/approval/connectorWriteView.ts";
 
 // The payload shape of backend/app/services/tool_approval/previews.py `_chat_write_preview` (test_chat_connector_writes).
 const PREVIEW = {

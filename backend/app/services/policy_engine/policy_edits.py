@@ -16,13 +16,13 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_IN_REVIEW,
     REVISION_STATE_PUBLISHED,
 )
+from ..policy_evaluation.engine import cedar_module
+from ..policy_evaluation.policy_text import index_statements, join_statements, split_statements
 from . import store
 from .builder import render
 from .builder_content import custom_categories
 from .builder_model import model_from_json
 from .custom_policies import custom_digest
-from .engine import cedar_module
-from .policy_text import index_statements, join_statements, split_statements
 
 EMPTY_VERSION = 0
 ERROR_IF_MATCH_REQUIRED = "policy_set_if_match_required"

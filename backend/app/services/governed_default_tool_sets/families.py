@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app import provider_policy
+
 from .model import ToolFamily
 
 _WORKFLOW_SELECTION = ToolFamily(
@@ -33,12 +35,7 @@ _WEB = ToolFamily("web", ("web_search", "web_fetch"))
 _CONNECTOR_READ = ToolFamily(
     "connector_read",
     (
-        "search_jira_tickets",
-        "get_jira_ticket",
-        "list_jira_projects",
-        "search_confluence",
-        "get_confluence_page",
-        "list_confluence_page_updates",
+        *provider_policy.entries("DEFAULT_READ"),
         "list_recent_bitbucket_commits",
         "get_bitbucket_pull_request",
         "aws_read_operation",
@@ -47,11 +44,11 @@ _CONNECTOR_READ = ToolFamily(
         "get_k8s_events",
     ),
 )
-# Without the Jira transitions and a PR list the model loops on tool_search; reads are free, chat set only.
+# Without transition reads and a PR list the model loops on tool_search; reads are free, chat set only.
 _CHAT_CONNECTOR_READ = ToolFamily(
     "connector_read_more",
     (
-        "list_jira_transitions",
+        *provider_policy.entries("MORE_CHAT_READ"),
         "list_bitbucket_pull_requests",
         "list_github_pull_requests",
         "get_github_pull_request",
@@ -63,7 +60,7 @@ _CHAT_CONNECTOR_READ = ToolFamily(
 _MCP_BRIDGE = ToolFamily("mcp_bridge", ("list_mcp_servers", "list_mcp_server_tools", "call_mcp_server_tool"))
 # Explicit command requests go through this governed tool so command policy decides; ``bash`` stays out
 _SHELL = ToolFamily("shell", ("run_cli_command",))
-# Platform-native work items (Workspaces without Jira plan in chat; the board has no create button).
+# Platform-native work items (Workspaces without external intake plan in chat; the board has no create button).
 _WORK_ITEMS = ToolFamily("work_items", ("work_item_create", "work_item_context", "work_item_note"))
 
 # The client's MCP reads the chat lacked; visibility drops a connector's tools until the Workspace activates it.
@@ -89,12 +86,9 @@ _OPS_READ = ToolFamily(
         "aws_topology_snapshot",
     ),
 )
-_SERVICENOW_READ = ToolFamily(
-    "servicenow_read",
-    ("get_servicenow_record", "list_servicenow_records", "list_servicenow_incidents", "list_servicenow_changes"),
-)
+_EXTRA_READ = tuple(ToolFamily(key, tools) for key, tools in provider_policy.entries("EXTRA_READ_FAMILIES"))
 _KNOWLEDGE_GRAPH = ToolFamily(
-    "knowledge_graph", ("graph_neighbors", "config_vs_manual", "ops_chain", "jira_release_status")
+    "knowledge_graph", ("graph_neighbors", "config_vs_manual", "ops_chain", *provider_policy.entries("GRAPH_READ"))
 )
 # Reads free; writes are confirmed per call in a chat (``tool_approval.gate``, rule ``chat_platform_write``).
 _WORK_LIFECYCLE = ToolFamily(

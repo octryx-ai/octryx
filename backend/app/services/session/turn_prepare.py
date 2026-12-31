@@ -8,18 +8,18 @@ from ...models import User
 from ..agent_mode import DEFAULT_AGENT_MODE_KEY
 from ..clarification_service import answer_open_clarification_with_reply
 from ..execution_profile_service import build_execution_profile
-from ..platform_agents.catalog import agent_mode_of
+from ..platform_agent_contracts.identity import agent_mode_of
 from ..policy_lists.live import refresh_live_policy_lists
+from ..session_contracts.thinking_levels import resolve_thinking_level
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
+from ..session_contracts.turn_request import PreparedTurn, TurnRequest
 from .turn_agent_selection import select_turn_agent
-from .turn_preparation import resolve_thinking_level
 from .turn_project_scope import (
     load_request_turn_session,
     require_project_member,
     resolve_turn_project_scope,
     turn_workspace_execution_view,
 )
-from .turn_refusals import TurnRefusalState, TurnRefusedError
-from .turn_request import PreparedTurn, TurnRequest
 from .turn_routing_resolution import resolve_turn_routing, selected_workflow_contract
 from .turn_runtime_selection import (
     initial_runtime_choice,

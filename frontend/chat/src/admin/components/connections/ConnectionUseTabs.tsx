@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { TimeText } from "../../utils/TimeText";
+import { TimeText } from "../../../features/format/TimeText";
 import { DataTable } from "../../../layout/DataTable";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
@@ -10,9 +10,9 @@ import { PairsEditor, ScheduleSelect, ScopeEditor } from "./ConnectionUseEditors
 import { STATUS_MAP_LABELS, WRITE_BACK_LABELS, type ConnectionDraft } from "./connectionDraft";
 import { scheduleText, type TicketState } from "./connectionTypes";
 import { connectionToolLabel, rulesHrefFor, scopeText, writeBackHrefFor, type ConnectionDetail, type Intake, type ToolLevel } from "./connectionsModel";
-import { addRepositoryFromConnectionHref } from "../workspaceKnowledge/sourceLinks";
-
-const GIT_CONNECTION_TYPES = new Set(["bitbucket", "github", "gitlab", "azure_devops"]);
+import { useInstalledConnectors } from "../../../features/connectors/installedConnectors";
+import { addRepositoryFromConnectionHref } from "../../../features/workspaceKnowledge/sourceLinks";
+import { GIT_CONNECTION_TYPES, GIT_SOURCE_KIND, isInstalled } from "../../config/installedProviders";
 
 type UseProps = {
   detail: ConnectionDetail; draft: ConnectionDraft; setDraft: (patch: Partial<ConnectionDraft>) => void;
@@ -175,6 +175,8 @@ export function AgentToolsTab({ detail, draft, setDraft, readOnly }: UseProps) {
 }
 
 export function RepositoriesTab({ detail }: { detail: ConnectionDetail }) {
+  const gitConnection = GIT_CONNECTION_TYPES.includes(detail.type);
+  const installed = useInstalledConnectors(gitConnection);
   return (
     <div className="connections__tab" data-testid="connection-tab-repositories">
       <DataTable<ConnectionDetail["repositories"][number]>
@@ -188,7 +190,7 @@ export function RepositoriesTab({ detail }: { detail: ConnectionDetail }) {
           { key: "branch", header: "Branch rule", render: (repo) => repo.branchRule || "—" },
         ]}
       />
-      {GIT_CONNECTION_TYPES.has(detail.type) ? (
+      {gitConnection && isInstalled(installed, detail.type) && isInstalled(installed, GIT_SOURCE_KIND) ? (
         <p className="connections__fact">
           <a href={addRepositoryFromConnectionHref("", detail.id)} data-testid="connection-add-repository">
             Add a repository from this connection

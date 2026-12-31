@@ -120,7 +120,7 @@ async def _role(db: AsyncSession, role, mine: dict[tuple[str, str], dict[str, An
 
 async def _mcp(db: AsyncSession, server, item: dict[str, Any], *, user: User,
                workspace_id: str | None) -> dict[str, Any]:
-    from ..mcp_server_registry import _audit_change
+    from ..mcp_server_registry import RegistrationChange, audit_registration_change
     from ..mcp_server_registry_config import validate_remote_url
 
     registration = await db.get(McpServerRegistration, item["id"])
@@ -134,7 +134,8 @@ async def _mcp(db: AsyncSession, server, item: dict[str, Any], *, user: User,
         registration.transport, registration.description = server.transport, server.description
         registration.updated_by, registration.revision = user.id, registration.revision + 1
         await db.refresh(registration, ["secret_bindings"])
-        await _audit_change(db, registration=registration, actor_user_id=user.id, action=ACTION_CONFIGURATION_UPDATED)
+        await audit_registration_change(db, registration, RegistrationChange(ACTION_CONFIGURATION_UPDATED),
+                                        actor_user_id=user.id)
         await _disconnect(registration.id)
     return {"kind": "mcp_server", "id": registration.id, "key": server.name, "created": True}
 

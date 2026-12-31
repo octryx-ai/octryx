@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { formatRelativeTime } from "../../utils/formatters";
+import { formatRelativeTime } from "../../../features/format/formatters";
+import { text, useLocale, type Locale } from "../../../i18n/index";
 import { AutomationIcon } from "../automation/AutomationIcon";
-import { AdminHeaderActions } from "../AdminHeaderSlot";
+import { AdminHeaderActions } from "../../../features/navigation/AdminHeaderSlot";
 import { DataTable, type DataTableColumn } from "../../../layout/DataTable";
-import { ActionMenu } from "../workflowSurfaces/ActionMenu";
+import { ActionMenu } from "../../../features/workflowSurfaces/ActionMenu";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import "../adminDetailFacts.css";
+import "../../../features/navigation/adminDetailFacts.css";
 import "../automation/automationPages.css";
 import { InboundEventRows } from "./InboundEventRows";
 import { InboundWebhookCreateDrawer } from "./InboundWebhookCreateDrawer";
 import { InboundWebhookDetailDrawer } from "./InboundWebhookDetailDrawer";
 import {
+  resultLabel,
+  sourceIsGone,
   stateLine,
   weekLine,
   type ActionOption,
@@ -20,14 +23,14 @@ import {
   type InboundWebhook,
 } from "./inboundWebhookModel";
 
-const STATE_LABELS: Record<InboundWebhook["state"], string> = {
-  active: "Active",
-  needs_setup: "Needs setup",
-  paused: "Paused",
-};
+const stateLabels = (locale: Locale): Record<InboundWebhook["state"], string> => ({
+  active: text(locale, "Active", "Aktiv"),
+  needs_setup: text(locale, "Needs setup", "Einrichtung nötig"),
+  paused: text(locale, "Paused", "Pausiert"),
+});
 
 // The table's columns; each renders from its webhook only.
-const COLUMNS: DataTableColumn<InboundWebhook>[] = [
+const webhookColumns = (locale: Locale): DataTableColumn<InboundWebhook>[] => [
   {
     key: "name",
     header: "Name",
@@ -40,28 +43,28 @@ const COLUMNS: DataTableColumn<InboundWebhook>[] = [
       </span>
     ),
   },
-  { key: "source", header: "Source", nowrap: true, render: (webhook) => webhook.source_label },
+  { key: "source", header: text(locale, "Source", "Quelle"), nowrap: true, render: (webhook) => webhook.source_label },
   { key: "workspace", header: "Workspace", nowrap: true, clip: "10rem", render: (webhook) => <span title={webhook.workspace_name}>{webhook.workspace_name}</span> },
   {
     // Cut with "…" so Last alert stays inside the page at 1280; the full line is the tooltip.
     key: "starts",
-    header: "Starts",
+    header: text(locale, "Starts", "Startet"),
     nowrap: true,
     clip: "16rem",
     render: (webhook) => {
-      const line = `${webhook.action?.name ?? "Nothing yet"} → ${webhook.result_to.label}`;
+      const line = `${webhook.action?.name ?? text(locale, "Nothing yet", "Noch nichts")} → ${resultLabel(webhook, locale)}`;
       return <span title={line}>{line}</span>;
     },
   },
   {
     key: "state",
-    header: "State",
+    header: text(locale, "State", "Zustand"),
     nowrap: true,
     render: (webhook) => {
-      const state = stateLine(webhook);
+      const state = stateLine(webhook, locale);
       return (
         <StatusLabel
-          label={STATE_LABELS[webhook.state] ?? state.text}
+          label={stateLabels(locale)[webhook.state] ?? state.text}
           tone={webhook.state === "needs_setup" ? "attention" : "neutral"}
           title={state.text}
           testId={`inbound-state-${webhook.id}`}
@@ -71,11 +74,11 @@ const COLUMNS: DataTableColumn<InboundWebhook>[] = [
   },
   {
     key: "last",
-    header: "Last alert",
+    header: text(locale, "Last alert", "Letzter Alarm"),
     nowrap: true,
     render: (webhook) => (
-      <span title={weekLine(webhook)}>
-        {webhook.last_event ? formatRelativeTime(webhook.last_event.received_at) : "None yet"}
+      <span title={weekLine(webhook, locale)}>
+        {webhook.last_event ? formatRelativeTime(webhook.last_event.received_at) : text(locale, "None yet", "Noch keiner")}
       </span>
     ),
   },
@@ -88,7 +91,7 @@ type Props = {
   readJson: ReadJson;
 };
 
-function useInboundWebhooks(readJson: ReadJson) {
+function useInboundWebhooks(readJson: ReadJson, locale: Locale) {
   const [webhooks, setWebhooks] = useState<InboundWebhook[]>([]);
   const [sources, setSources] = useState<InboundSource[]>([]);
   const [actions, setActions] = useState<ActionOption[]>([]);
@@ -118,10 +121,10 @@ function useInboundWebhooks(readJson: ReadJson) {
       setLoadError(null);
     } catch (err) {
       setLoadError(
-        err instanceof Error ? err.message : "Webhooks could not be loaded.",
+        err instanceof Error ? err.message : text(locale, "Webhooks could not be loaded.", "Webhooks konnten nicht geladen werden."),
       );
     }
-  }, [readJson]);
+  }, [readJson, locale]);
 
   useEffect(() => {
     void load();
@@ -136,7 +139,7 @@ function useInboundWebhooks(readJson: ReadJson) {
       setWebhooks((current) => current.map((item) => (item.id === next.id ? next : item)));
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Not saved.");
+      setLoadError(err instanceof Error ? err.message : text(locale, "Not saved.", "Nicht gespeichert."));
     }
   };
   return {
@@ -151,8 +154,10 @@ type InboundState = ReturnType<typeof useInboundWebhooks>;
 // result delivered. One table row per webhook, the latest alerts of all webhooks below; the flow itself is in the page
 // help (help/admin/webhooks.md).
 export function InboundWebhooksPage({ projects, readJson }: Props) {
-  const state = useInboundWebhooks(readJson);
-  const { webhooks, latest, openId, setOpenId, setRemoving, setCreating, loadError, toggle } = state;
+  const locale = useLocale();
+  const state = useInboundWebhooks(readJson, locale);
+  const { webhooks, sources, latest, openId, setOpenId, setRemoving, setCreating, loadError, toggle } = state;
+  const isGone = (webhook: InboundWebhook) => sourceIsGone(webhook, sources);
 
   return (
     <div className="automation-page">
@@ -164,14 +169,14 @@ export function InboundWebhooksPage({ projects, readJson }: Props) {
           onClick={() => setCreating(true)}
           data-testid="inbound-webhook-new"
         >
-          New webhook
+          {text(locale, "New webhook", "Neuer Webhook")}
         </button>
       </AdminHeaderActions>
       {loadError ? <div className="admin-panel__error">{loadError}</div> : null}
       {/* The webhooks as one compact table; a row opens its detail drawer (side panel). */}
       {loadError && webhooks.length === 0 ? null : (
         <DataTable<InboundWebhook>
-          label="Inbound webhooks"
+          label={text(locale, "Inbound webhooks", "Eingehende Webhooks")}
           testId="inbound-grid"
           rows={webhooks}
           rowKey={(webhook) => webhook.id}
@@ -181,30 +186,32 @@ export function InboundWebhooksPage({ projects, readJson }: Props) {
             <ActionMenu
               row={{ objectName: webhook.name }}
               items={[
-                { label: webhook.is_active ? "Pause" : "Resume", onSelect: () => void toggle(webhook) },
-                { label: "Remove…", danger: true, onSelect: () => { setRemoving(webhook.id); setOpenId(webhook.id); } },
+                ...(isGone(webhook) && !webhook.is_active ? [] : [{
+                  label: webhook.is_active ? text(locale, "Pause", "Pausieren") : text(locale, "Resume", "Fortsetzen"), onSelect: () => void toggle(webhook),
+                }]),
+                { label: text(locale, "Remove…", "Entfernen…"), danger: true, onSelect: () => { setRemoving(webhook.id); setOpenId(webhook.id); } },
               ]}
             />
           )}
+          // "New webhook" is the page's header action; the empty table does not repeat it.
           empty={{
-            text: "No inbound webhooks yet.",
-            action: { label: "New webhook", onClick: () => setCreating(true) },
+            text: text(locale, "No inbound webhooks yet.", "Noch keine eingehenden Webhooks."),
             testId: "inbound-webhooks-empty",
           }}
-          columns={COLUMNS}
+          columns={webhookColumns(locale)}
         />
       )}
       <div className="admin-panel__section-header">
-        <span>Latest alerts, all webhooks</span>
+        <span>{text(locale, "Latest alerts, all webhooks", "Neueste Alarme, alle Webhooks")}</span>
       </div>
       <InboundEventRows events={latest} showWebhook />
 
-      <InboundDrawers state={state} projects={projects} readJson={readJson} />
+      <InboundDrawers state={state} projects={projects} readJson={readJson} isGone={isGone} />
     </div>
   );
 }
 
-function InboundDrawers({ state, projects, readJson }: Props & { state: InboundState }) {
+function InboundDrawers({ state, projects, readJson, isGone }: Props & { state: InboundState; isGone: (webhook: InboundWebhook) => boolean }) {
   const { webhooks, setWebhooks, sources, actions, openId, setOpenId, removing, setRemoving, creating, setCreating, load } = state;
   const open = webhooks.find((webhook) => webhook.id === openId) ?? null;
   return (
@@ -235,6 +242,7 @@ function InboundDrawers({ state, projects, readJson }: Props & { state: InboundS
         webhook={open}
         initialConfirm={removing === open.id ? "remove" : null}
         source={sources.find((source) => source.key === open.source_type)}
+        sourceGone={isGone(open)}
         actions={actions}
         readJson={readJson}
         onChanged={(next) => {

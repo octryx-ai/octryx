@@ -1,0 +1,14 @@
+/* Workspace memory: page head, folded answer feedback and touch sizes. Tokens only. */
+.knowledge-memory__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.knowledge-memory__head > .admin-panel__hint { flex: 1 1 20rem; min-width: 0; margin: 0; }
+.knowledge-memory__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.knowledge-memory__feedback { min-width: 0; border-top: 1px solid var(--cs-border); }
+.knowledge-memory__feedback > summary {
+  padding: var(--ds-space-3) 0; color: var(--cs-ink); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-strong); cursor: pointer;
+}
+.knowledge-memory__feedback > summary:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+@media (max-width: 40rem) {
+  .knowledge-memory .admin-panel__input, .knowledge-memory .admin-panel__action-btn, .knowledge-memory .admin-panel__checkbox,
+  .knowledge-memory .knowledge-memory__link, .knowledge-memory__feedback > summary { min-height: var(--ds-control-touch); }
+}

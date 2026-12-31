@@ -38,12 +38,13 @@ export function TerminalPage({
             {session.branch ? ` · ${session.branch}` : ""}
           </p>
         </section>
-        {session.lastText ? (
-          <section className="m-panel">
-            <span className="m-eyebrow">Last answer</span>
-            <p className="m-ai">{session.lastText}</p>
-          </section>
-        ) : null}
+        <section className="m-panel">
+          <span className="m-eyebrow">Last answer</span>
+          {session.lastText ? <p className="m-ai">{session.lastText}</p> : <p className="m-muted">No answer yet.</p>}
+        </section>
+        <p className="m-muted">
+          This page only shows the session. Answer it in the terminal{session.device ? ` on ${session.device}` : ""}.
+        </p>
       </main>
     </div>
   );

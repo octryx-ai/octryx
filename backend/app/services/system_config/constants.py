@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from ...config import get_settings
+from app import provider_policy
+
+from ...connector_registry import provider_modules
 from ...runtime_limits import (
     DEFAULT_APPROX_CHARS_PER_TOKEN,
     DEFAULT_RUNTIME_REQUEST_TIMEOUT_SECONDS,
@@ -25,6 +27,7 @@ from ...runtime_limits import (
     MIN_TRACE_MAX_LIST_ITEMS,
     MIN_TRACE_MAX_STRING,
 )
+from ...tool_contracts.catalog import TOOL_NAMES_BY_DOMAIN
 
 AGENT_AUTH_LOGIN_MODE_KEY = "agent.auth_login_mode"
 AGENT_APPROX_CHARS_PER_TOKEN_KEY = "agent.approx_chars_per_token"
@@ -99,9 +102,8 @@ _DEFAULT_DOMAIN_TOOL_ALLOWLISTS: dict[str, list[str]] | None = None
 
 # Map domain → keywords that identify tools for that domain.
 _DOMAIN_KEYWORDS: dict[str, list[str]] = {
-    "jira": ["jira"],
+    **{key: [key] for key in provider_policy.selected("WORKSPACE_CREDENTIALS")},
     "bitbucket": ["bitbucket"],
-    "confluence": ["confluence"],
     "observability": ["grafana", "prometheus", "loki"],
     "kubernetes": ["k8s"],
     "mcp": ["mcp"],
@@ -110,37 +112,25 @@ _DOMAIN_KEYWORDS: dict[str, list[str]] = {
     "gcp": ["gcp"],
 }
 
+# The catalog domains whose tool names the keywords are matched against.
+_ALLOWLIST_CATALOG_DOMAINS = (
+    "connectors",
+    *provider_policy.selected("WORKSPACE_CREDENTIALS"),
+    "bitbucket",
+    "grafana",
+    "prometheus",
+    "loki",
+    "kubernetes",
+    "mcp",
+)
+
 
 def get_domain_tool_allowlists() -> dict[str, list[str]]:
     global _DEFAULT_DOMAIN_TOOL_ALLOWLISTS
     if _DEFAULT_DOMAIN_TOOL_ALLOWLISTS is not None:
         return _DEFAULT_DOMAIN_TOOL_ALLOWLISTS
 
-    # Import from definitions modules (pure dicts, no tool class imports)
-    from ...tools.definitions.bitbucket import get_bitbucket_definitions
-    from ...tools.definitions.confluence import get_confluence_definitions
-    from ...tools.definitions.connectors import get_connectors_definitions
-    from ...tools.definitions.grafana import get_grafana_definitions
-    from ...tools.definitions.jira import get_jira_definitions
-    from ...tools.definitions.kubernetes import get_kubernetes_definitions
-    from ...tools.definitions.loki import get_loki_definitions
-    from ...tools.definitions.mcp import get_mcp_definitions
-    from ...tools.definitions.prometheus import get_prometheus_definitions
-
-    # Collect all tool names from definition registries
-    all_tool_names: set[str] = set()
-    for getter in (
-        get_connectors_definitions,
-        get_jira_definitions,
-        get_bitbucket_definitions,
-        get_confluence_definitions,
-        get_grafana_definitions,
-        get_prometheus_definitions,
-        get_loki_definitions,
-        get_kubernetes_definitions,
-        get_mcp_definitions,
-    ):
-        all_tool_names.update(getter().keys())
+    all_tool_names = {name for domain in _ALLOWLIST_CATALOG_DOMAINS for name in TOOL_NAMES_BY_DOMAIN.get(domain, ())}
 
     result: dict[str, list[str]] = {}
     for domain, keywords in _DOMAIN_KEYWORDS.items():
@@ -155,139 +145,33 @@ def get_domain_tool_allowlists() -> dict[str, list[str]]:
     return result
 
 
-DEFAULT_SUMMARY_DOMAIN_TOOL_ALLOWLISTS: dict[str, list[str]] = {
-    "jira": [
-        "list_jira_projects",
-        "search_jira_tickets",
-        "get_jira_ticket",
-    ],
-    "bitbucket": [
-        "list_recent_bitbucket_commits",
-    ],
-    "confluence": [
-        "search_confluence",
-        # The recorded changes feed of the Confluence Source Sync (explicit needs_configuration without it).
-        "list_confluence_page_updates",
-    ],
-    "observability": [
-        "list_grafana_alerts",
-        "read_grafana_alert",
-        "query_prometheus",
-        "query_loki",
-    ],
-    "kubernetes": [
-        "get_k8s_events",
-        "get_pod_logs",
-        "list_failed_pods",
-        "get_k8s_deployments",
-        "list_k8s_namespaces",
-        "list_k8s_pods",
-        "describe_k8s_pod",
-        "list_k8s_services",
-        "list_k8s_nodes",
-        "get_k8s_configmap",
-        "list_k8s_ingresses",
-        "get_k8s_resource_usage",
-        "describe_k8s_deployment",
-        "describe_k8s_node",
-        "list_k8s_statefulsets",
-        "list_k8s_daemonsets",
-        "list_k8s_jobs",
-        "list_k8s_cronjobs",
-        "list_k8s_pvcs",
-        "list_k8s_endpoints",
-        "list_k8s_network_policies",
-        "list_k8s_hpas",
-        "list_k8s_secrets",
-    ],
-    "mcp": [
-        "list_mcp_servers",
-        "list_mcp_server_tools",
-        "call_mcp_server_tool",
-        "list_mcp_server_resources",
-        "read_mcp_server_resource",
-        "list_mcp_server_prompts",
-        "get_mcp_server_prompt",
-    ],
-}
+def _summary_policy():
+    allowed = {
+        "mcp": [
+            "list_mcp_servers",
+            "list_mcp_server_tools",
+            "call_mcp_server_tool",
+            "list_mcp_server_resources",
+            "read_mcp_server_resource",
+            "list_mcp_server_prompts",
+            "get_mcp_server_prompt",
+        ]
+    }
+    domains = {}
+    satisfying = {}
+    for policy in provider_modules("policy", point="tools.policy").values():
+        for domain, names in getattr(policy, "SUMMARY_TOOLS", {}).items():
+            allowed.setdefault(domain, []).extend(names)
+        for tool, groups in getattr(policy, "SUMMARY_DOMAINS", {}).items():
+            domains[tool] = set(groups)
+        for domain, names in getattr(policy, "SATISFIES", {}).items():
+            satisfying.setdefault(domain, set()).update(names)
+    return allowed, domains, satisfying
 
-DEFAULT_SUMMARY_TOOL_DOMAINS: dict[str, set[str]] = {
-    "list_jira_projects": {"jira"},
-    "search_jira_tickets": {"jira"},
-    "get_jira_ticket": {"jira"},
-    "list_recent_bitbucket_commits": {"bitbucket"},
-    "list_bitbucket_repositories": {"bitbucket"},
-    "list_bitbucket_commits": {"bitbucket"},
-    "get_bitbucket_commit_changes": {"bitbucket"},
-    "list_bitbucket_pull_requests": {"bitbucket"},
-    "get_bitbucket_pull_request": {"bitbucket"},
-    "get_bitbucket_diff": {"bitbucket"},
-    "list_confluence_pages": {"confluence"},
-    "get_confluence_page": {"confluence"},
-    "search_confluence": {"confluence"},
-    "list_confluence_page_updates": {"confluence"},
-    "list_grafana_alerts": {"observability"},
-    "read_grafana_alert": {"observability"},
-    "query_prometheus": {"observability"},
-    "query_loki": {"observability"},
-    "get_k8s_events": {"kubernetes"},
-    "get_pod_logs": {"kubernetes"},
-    "list_failed_pods": {"kubernetes"},
-    "get_k8s_deployments": {"kubernetes"},
-    "list_k8s_namespaces": {"kubernetes"},
-    "list_k8s_pods": {"kubernetes"},
-    "describe_k8s_pod": {"kubernetes"},
-    "list_k8s_services": {"kubernetes"},
-    "list_k8s_nodes": {"kubernetes"},
-    "get_k8s_configmap": {"kubernetes"},
-    "list_k8s_ingresses": {"kubernetes"},
-    "get_k8s_resource_usage": {"kubernetes"},
-    "describe_k8s_deployment": {"kubernetes"},
-    "describe_k8s_node": {"kubernetes"},
-    "list_k8s_statefulsets": {"kubernetes"},
-    "list_k8s_daemonsets": {"kubernetes"},
-    "list_k8s_jobs": {"kubernetes"},
-    "list_k8s_cronjobs": {"kubernetes"},
-    "list_k8s_pvcs": {"kubernetes"},
-    "list_k8s_endpoints": {"kubernetes"},
-    "list_k8s_network_policies": {"kubernetes"},
-    "list_k8s_hpas": {"kubernetes"},
-    "list_k8s_secrets": {"kubernetes"},
-}
 
-DEFAULT_SUMMARY_DOMAIN_SATISFYING_TOOLS: dict[str, set[str]] = {
-    "jira": {"list_jira_projects", "search_jira_tickets", "get_jira_ticket"},
-    "bitbucket": {"list_recent_bitbucket_commits"},
-    "confluence": {"search_confluence", "list_confluence_page_updates"},
-    "observability": {"list_grafana_alerts", "read_grafana_alert", "query_prometheus", "query_loki"},
-    "kubernetes": {
-        "get_k8s_events",
-        "get_pod_logs",
-        "list_failed_pods",
-        "get_k8s_deployments",
-        "list_k8s_namespaces",
-        "list_k8s_pods",
-        "describe_k8s_pod",
-        "list_k8s_services",
-        "list_k8s_nodes",
-        "get_k8s_configmap",
-        "list_k8s_ingresses",
-        "get_k8s_resource_usage",
-        "describe_k8s_deployment",
-        "describe_k8s_node",
-        "list_k8s_statefulsets",
-        "list_k8s_daemonsets",
-        "list_k8s_jobs",
-        "list_k8s_cronjobs",
-        "list_k8s_pvcs",
-        "list_k8s_endpoints",
-        "list_k8s_network_policies",
-        "list_k8s_hpas",
-        "list_k8s_secrets",
-    },
-}
+(DEFAULT_SUMMARY_DOMAIN_TOOL_ALLOWLISTS, DEFAULT_SUMMARY_TOOL_DOMAINS,
+ DEFAULT_SUMMARY_DOMAIN_SATISFYING_TOOLS) = _summary_policy()
 
-settings = get_settings()
 
 _TOOL_DOMAIN_EXPORTS = (
     DEFAULT_SUMMARY_DOMAIN_SATISFYING_TOOLS,

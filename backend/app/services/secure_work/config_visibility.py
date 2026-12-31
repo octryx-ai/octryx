@@ -9,15 +9,16 @@ from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import HTTPException
 
-from ..project.private_workspace import outside_foreign_private
-from ..tool_config.url_userinfo import carries_userinfo
+from ..url_userinfo import carries_userinfo
+from ..workspace_access.private_workspace import outside_foreign_private
+from .public_aliases import identifier_key_words
 
 MASK = "***"
 SECRET_MARKERS = ("credential", "secret", "token", "password", "passwd", "private", "hmac")
 AUTH_WORDS = {"auth", "authorization", "authentication", "basicauth", "apikey"}
 # ``<word>_key`` names an identifier, not a secret, after these words.
 IDENTIFIER_KEY_WORDS = {
-    "board", "cache", "epic", "field", "group", "idempotency", "issue", "item", "jira", "job", "lookup", "parent",
+    "board", "cache", "epic", "field", "group", "idempotency", "issue", "item", "job", "lookup", "parent",
     "partition", "pr", "primary", "project", "public", "row", "sort", "source", "space", "stage", "state", "work",
 }
 URL_FIELDS = ("base_url", "repository_url")
@@ -30,7 +31,8 @@ def is_secret_field(key: object) -> bool:
     words = [word for word in re.split(r"[^a-z0-9]+", name) if word]
     if AUTH_WORDS & set(words):
         return True
-    return any(word == "key" and (index == 0 or words[index - 1] not in IDENTIFIER_KEY_WORDS)
+    identifiers = IDENTIFIER_KEY_WORDS | identifier_key_words()
+    return any(word == "key" and (index == 0 or words[index - 1] not in identifiers)
                for index, word in enumerate(words))
 
 

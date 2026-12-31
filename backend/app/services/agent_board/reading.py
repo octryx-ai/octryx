@@ -11,8 +11,8 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentBoardAck, AgentBoardMessage
-from ..access_control import _user_is_admin
-from ..project.service import get_project_access_details
+from ..access_control import user_is_admin
+from ..workspace_access.memberships import get_project_access_details
 from .envelope import RECIPIENT_AGENT
 
 MAX_LIMIT = 100
@@ -42,7 +42,7 @@ class Addressee:
 
 async def addressee_for(db: AsyncSession, *, agent_hash: str, user_id: str, project_ids: Iterable[str]) -> Addressee:
     ids = set(project_ids)
-    if await _user_is_admin(db, user_id):
+    if await user_is_admin(db, user_id):
         admin = ids
     else:
         access = await get_project_access_details(user_id, db)

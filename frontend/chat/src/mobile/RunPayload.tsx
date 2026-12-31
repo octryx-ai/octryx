@@ -3,8 +3,8 @@
 // a confirm. A long text shows its first lines and opens in place with "Show all"; nothing is cut.
 
 import { useState } from "react";
-import { FOLD_AT, foldPreview } from "../chat/workflowRun/workflowRunModel";
-import { type PayloadView } from "../chat/workflowRun/workflowRunPayloadView";
+import { FOLD_AT, foldPreview } from "../features/workflowRun/workflowRunModel";
+import { type PayloadView } from "../features/workflowRun/workflowRunPayloadView";
 
 export function RunPayload({ view, showHeading = true }: { view: PayloadView | null; showHeading?: boolean }) {
   const [open, setOpen] = useState(false);

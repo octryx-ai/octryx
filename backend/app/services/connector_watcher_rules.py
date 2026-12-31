@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import (
+    AuditLog,
     ConnectorWatcher,
     ConnectorWatcherEvent,
     ConnectorWatcherRule,
@@ -14,20 +15,14 @@ from ..models import (
     User,
 )
 from .connector_watcher_rule_logic import (
-    _action_result,
-    _actions,
-    _audit,
-    _bounded_int,
-    _conditions,
-    _decision,
-    _event_context,
-    _event_context_from_payload,
-    _rule_matches_context,
+    evaluate_rule_for_payload,
+    matching_rules_for_event,
+    normalize_rule_definition,
     serialize_connector_watcher_rule,
     serialize_connector_watcher_rule_decision,
 )
 from .connector_watcher_scope import WatcherScope, require_record, require_write_scope, scope_filter
-from .secure_work.jira_values import blank_to_none, object_value, string_list
+from .secure_work.work_item_values import blank_to_none
 
 
 async def list_connector_watcher_rules(
@@ -107,16 +102,14 @@ async def test_connector_watcher_rule(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     rule = await _get_rule(db, rule_id, scope=scope)
-    context = _event_context_from_payload(payload)
-    matched, reasons = _rule_matches_context(rule, context)
-    actions = _actions(rule.actions_json)
+    evaluation = evaluate_rule_for_payload(rule, payload)
     return {
         "rule": serialize_connector_watcher_rule(rule),
-        "matched": matched,
-        "decision": _decision(actions) if matched else "not_matched",
-        "reasons": reasons,
-        "actions": actions if matched else [],
-        "action_results": [_action_result(action) for action in actions] if matched else [],
+        "matched": evaluation.matched,
+        "decision": evaluation.decision,
+        "reasons": evaluation.reasons,
+        "actions": evaluation.actions,
+        "action_results": evaluation.action_results,
     }
 
 
@@ -132,26 +125,19 @@ async def evaluate_connector_watcher_rules_for_event(
     )
     stmt = stmt.order_by(ConnectorWatcherRule.priority.asc(), ConnectorWatcherRule.name.asc())
     rules = (await db.execute(stmt)).scalars().all()
-    context = _event_context(watcher, event)
     decisions: list[ConnectorWatcherRuleDecision] = []
     summaries: list[dict[str, Any]] = []
-    for rule in rules:
-        matched, reasons = _rule_matches_context(rule, context)
-        if not matched:
-            continue
-        actions = _actions(rule.actions_json)
-        decision = _decision(actions)
-        results = [_action_result(action) for action in actions]
+    for rule, evaluation in matching_rules_for_event(rules, watcher=watcher, event=event):
         row = ConnectorWatcherRuleDecision(
             rule_id=rule.id,
             event_id=event.id,
             watcher_id=watcher.id,
             project_id=watcher.project_id,
-            decision=decision,
+            decision=evaluation.decision,
             matched=True,
-            actions_json=actions,
-            reasons_json=reasons,
-            action_results_json=results,
+            actions_json=evaluation.actions,
+            reasons_json=evaluation.reasons,
+            action_results_json=evaluation.action_results,
             audit_json={
                 "connector_name": watcher.connector_name,
                 "connector_instance": watcher.connector_instance,
@@ -212,27 +198,28 @@ async def _normalized_rule_payload(
     name = str(payload.get("name") or "").strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
-    actions = _actions(payload.get("actions"))
-    if not actions:
-        actions = [{"type": "audit_only"}]
-    return {
-        "project_id": project_id,
-        "name": name[:220],
-        "description": blank_to_none(payload.get("description")),
-        "connector_name": blank_to_none(payload.get("connector_name")),
-        "connector_instance": blank_to_none(payload.get("connector_instance")),
-        "event_types_json": string_list(payload.get("event_types")),
-        "conditions_json": _conditions(payload.get("conditions")),
-        "actions_json": actions,
-        "enforcement_json": object_value(payload.get("enforcement")),
-        "override_roles_json": string_list(payload.get("override_roles")),
-        "rate_limit_json": object_value(payload.get("rate_limit")),
-        "priority": _bounded_int(payload.get("priority"), default=100, low=0, high=10000),
-        "status": str(payload.get("status") or "draft").strip()[:80],
-        "is_active": bool(payload.get("is_active", True)),
-    }
+    return {"project_id": project_id, "name": name[:220], **normalize_rule_definition(payload)}
 
 
 async def _get_rule(db: AsyncSession, rule_id: str, *, scope: WatcherScope) -> ConnectorWatcherRule:
     # A foreign rule answers like a missing one (404).
     return require_record(await db.get(ConnectorWatcherRule, rule_id), scope, "Connector watcher rule not found")
+
+
+def _audit(
+    user_id: str,
+    action: str,
+    resource_type: str,
+    resource_id: str,
+    details: dict[str, Any],
+    *,
+    project_id: str | None,
+) -> AuditLog:
+    return AuditLog(
+        user_id=user_id,
+        action=action,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        project_id=project_id,
+        details=details,
+    )

@@ -198,7 +198,7 @@ def test_every_nudging_event_kind_is_one_the_platform_records():
     import re
     from pathlib import Path
 
-    from app.services.attention.stream import NUDGE_EVENT_KINDS
+    from app.services.workflow_run_contracts.nudge_events import NUDGE_EVENT_KINDS
 
     backend = Path(__file__).resolve().parents[1] / "app"
     literals = {m for path in backend.rglob("*.py") for m in re.findall(r'"([a-z_]+)"', path.read_text("utf-8"))}

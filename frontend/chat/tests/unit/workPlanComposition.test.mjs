@@ -48,7 +48,7 @@ function makeLoader(stubs) {
     cache.set(file, module);
     vm.runInNewContext(output, {
       module, exports: module.exports, window: globalThis.window, document: globalThis.document,
-      URL, URLSearchParams, console, require: (name) => resolve(name, path.dirname(file)),
+      URL, URLSearchParams, Event, console, require: (name) => resolve(name, path.dirname(file)),
     });
     return module.exports;
   };
@@ -75,7 +75,7 @@ function fullPlan(id, version, status) {
     id, work_item_id: ITEM.id, workflow_id: null, supersedes_plan_id: null, version, status, title: `Plan ${id}`,
     understood_request: `Request of ${id}`, assumptions: [], open_questions: [], affected_repositories: [], change_units: [],
     proposed_branches: [], planned_files: [], validation_plan: [], security_risks: [], reviewer_recommendations: [],
-    required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, jira_sync_preview: {},
+    required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, source_sync_preview: {},
     created_by: "u1", created_at: "2026-10-01T12:00:00", updated_at: `2026-10-01T12:0${version}:00`,
   };
 }
@@ -245,4 +245,33 @@ test("a slow plan load of the previous item never replaces the current item's pl
   assert.deepEqual(decided, ["plan-b1"], "the decision targets the current item's plan");
   act(() => view.unmount());
   delete globalThis.window;
+});
+
+test("switching work items discards the previous reviewer selection before new suggestions arrive", async () => {
+  const { useState } = await import("react");
+  const { workApi } = fakeBackend();
+  globalThis.window = fakeWindow("?area=work");
+  function Recommendations({ item }) {
+    const [loadedFor] = useState(item.id);
+    return createElement("span", { "data-reviewers-for": loadedFor });
+  }
+  const load = makeLoader({
+    "/workApi": workApi, "/workChangePlanApi": workApi, "/workCodingApi": workApi,
+    "/WorkReviewerRecommendations": { WorkReviewerRecommendations: Recommendations },
+  });
+  const { WorkItemDetailPanel } = load("WorkItemDetailPanel.tsx");
+  const panel = (id) => createElement(WorkItemDetailPanel, {
+    item: { ...ITEM, id }, workflows: [], mode: "page", onClose() {},
+  });
+  let view;
+  try {
+    await act(async () => { view = TestRenderer.create(panel("first")); });
+    const loadedFor = () => view.root.findByType(Recommendations).findByType("span").props["data-reviewers-for"];
+    assert.equal(loadedFor(), "first");
+    await act(async () => { view.update(panel("second")); });
+    assert.equal(loadedFor(), "second");
+  } finally {
+    act(() => view?.unmount());
+    delete globalThis.window;
+  }
 });

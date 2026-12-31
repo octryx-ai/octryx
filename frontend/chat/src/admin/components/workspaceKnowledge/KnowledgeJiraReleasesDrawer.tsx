@@ -1,5 +1,5 @@
-import type { SourceConnector } from "./connectorTypes";
-import type { ReleaseSyncState } from "./jiraReleasesContract";
+import type { SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
+import type { ReleaseSyncState } from "../../../features/workspaceKnowledge/jiraReleasesContract";
 import { draftFromBlock, newProductRow, unplacedErrors } from "./jiraReleasesModel";
 import type { FieldErrors, ReleasesDraft } from "./jiraReleasesModel";
 import { ReleaseProductsTable, ReleaseSectionsTable } from "./KnowledgeReleaseTables";

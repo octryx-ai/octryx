@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { appendPage, initialPaging, nextRequest, orderStreams, pagingFailed, readTranscriptList, readTranscriptPage, readTranscriptSettings, redactionSegments, retentionProblem, settingsChangeBody, settingsSaveErrors, streamLabel, transcriptFilterQuery } from "../../src/chat/transcripts/transcriptModel.ts";
+import { appendPage, initialPaging, nextRequest, orderStreams, pagingFailed, readTranscriptList, readTranscriptPage, readTranscriptSettings, redactionSegments, retentionProblem, settingsChangeBody, settingsSaveErrors, streamLabel, transcriptFilterQuery } from "../../src/features/transcripts/transcriptModel.ts";
 import { entryItems } from "../../src/chat/transcripts/transcriptEntryItems.ts";
 import { mergeItems } from "../../src/chat/transcripts/useTranscriptItems.ts";
 

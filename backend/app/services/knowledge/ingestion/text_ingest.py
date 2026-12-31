@@ -42,6 +42,7 @@ class IngestedSource:
     span_count: int
     created: bool
     object_created: bool
+    already_projected: bool = False
 
 
 def check_ingest_payload(runtime: object, authorized: object, data: object, max_bytes: int) -> None:
@@ -65,6 +66,7 @@ def ingested_source(revision: RegisteredRevision, stored: StoredObject, key: str
         span_count=revision.span_count,
         created=revision.created,
         object_created=stored.created,
+        already_projected=revision.already_projected,
     )
 
 

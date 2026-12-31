@@ -130,15 +130,18 @@ async def test_provider_failure_saves_nothing_and_echoes_no_provider_text(db):
     assert await _rows(db, item) == before
 
 
-async def test_an_invalid_model_answer_keeps_the_existing_502_and_saves_nothing(db):
+async def test_an_invalid_model_answer_keeps_the_existing_502_and_saves_only_its_usage(db):
     actor = await _admin(db)
     item = await _item(db)
     source = await _plan(db, item, actor, version=1)
-    before = await _rows(db, item)
+    plans, audits = await _rows(db, item)
     with pytest.raises(HTTPException) as refused:
         await _answer(db, source, actor, [], content="not json")
     assert refused.value.status_code == 502
-    assert await _rows(db, item) == before
+    assert await _rows(db, item) == (plans, audits + 1)
+    audit = (await db.execute(select(AuditLog).where(AuditLog.resource_id == item.id))).scalar_one()
+    assert audit.action == "secure_work.llm_work_plan_refused"
+    assert "Staging only." not in json.dumps(audit.details)
 
 
 @pytest.mark.parametrize("change", ["decided", "newer_version", "questions_edited"])
@@ -177,7 +180,8 @@ async def test_a_change_committed_during_generation_refuses_after_the_lock(db, c
     assert refused.value.status_code == 409
     assert refused.value.detail.startswith("plan_changed_during_generation: ")
     plans, audits = await _rows(db, item)
-    assert 3 not in [version for version, _ in plans] and audits == 0
+    assert 3 not in [version for version, _ in plans]
+    assert audits == 1, "only the usage of the refused answer"
     assert (1, "superseded") not in plans, "the source is never superseded by a refused answer"
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.knowledge.projection.recovery_vocabulary import (
+from app.services.projection_recovery_vocabulary import (
     RECOVERY_OPERATION_REQUEUE,
     RECOVERY_OPERATION_RETRY_NOW,
     RECOVERY_RESULT_NOT_RECOVERABLE,

@@ -1,4 +1,4 @@
-"""Every action at every platform enforcement point, resolved through the one plan (``content_security.handling``)."""
+"""Every action at every platform enforcement point, resolved through the one plan (``content_handling.plan``)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import pytest
 import app.services.content_security.model_call_outcome as model_call_module
 import app.services.content_security.model_call_scope as model_call_scope_module
 from app.models import Project, WorkspaceContentHandling
+from app.services.content_contract.refusal import ContentPolicyRefusedError
 from app.services.content_detection.masking import WITHHELD_TEXT
-from app.services.content_routing import tool_results as tool_results_module
-from app.services.content_security.handling import (
+from app.services.content_handling.plan import (
     ACTIONS,
     GATEWAY_KINDS,
     SHIPPED_DEFAULTS,
@@ -22,6 +22,7 @@ from app.services.content_security.handling import (
     plan_for,
     shipped_plan,
 )
+from app.services.content_routing import tool_results as tool_results_module
 from app.services.content_security.handling_points import POINTS, REROUTE_UNAVAILABLE
 from app.services.content_security.handling_preview import reroute_masked_at, reroute_unavailable
 from app.services.content_security.model_call_scope import (
@@ -29,8 +30,7 @@ from app.services.content_security.model_call_scope import (
     session_call,
     workspace_call,
 )
-from app.services.content_security.refusal import ContentPolicyRefusedError
-from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
+from app.services.gateway_contract.errors import LiteLLMGatewayError
 from app.services.security_analyzer import content_command
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.model_gateway.conftest import ALIAS
@@ -195,7 +195,7 @@ async def test_a_reroute_cedar_moves_off_its_route_is_refused_before_send(monkey
 
 
 async def test_a_cedar_denial_of_a_platform_call_is_its_one_record(monkeypatch):
-    from app.services.policy_engine import decision_log, shadow
+    from app.services.policy_evaluation import decision_log, shadow
     from tests.content_detection.test_content_notices import BLOCK
     from tests.policy_engine_support import use_custom_policies
 
@@ -325,7 +325,7 @@ async def test_an_unfinished_text_is_withheld_under_report(monkeypatch):
 
 
 async def test_an_unreadable_plan_refuses_the_call(monkeypatch):
-    from app.services.content_security.handling import ContentHandlingUnavailableError
+    from app.services.content_handling.plan import ContentHandlingUnavailableError
 
     async def broken(_workspace_id, _surface):
         raise ContentHandlingUnavailableError("ws")

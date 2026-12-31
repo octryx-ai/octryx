@@ -7,7 +7,11 @@ from ....db import get_db
 from ....models import FlowDefinition, User
 from ....services.access_control import require_existing_workspace
 from ....services.auth import get_current_user
-from ....services.flow_definitions import create_flow_definition, list_flow_definitions, validate_flow_definition
+from ....services.flow_definitions import (
+    create_flow_definition,
+    list_flow_definitions,
+    validate_flow_definition,
+)
 from ....services.flow_draft_service import save_flow_draft
 from ....services.notification_delivery import require_admin_user
 from ....services.workflow_generation import generate_workflow_draft_from_session

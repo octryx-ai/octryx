@@ -159,7 +159,7 @@ test("empty Workspace: one line with one action, no table, no box", async () => 
   const { KnowledgeRelationshipsPanel } = load("chat/knowledge/KnowledgeRelationshipsPanel.tsx");
   let tree;
   await act(async () => { tree = TestRenderer.create(createElement(KnowledgeRelationshipsPanel, {
-    workspaceId: "ws-empty", filter: { text: "", type: "", origin: "" }, entity: "",
+    workspaceId: "ws-empty", canManageSources: true, filter: { text: "", type: "", origin: "" }, entity: "",
     onSelectEntity() {}, onFacts() {}, onBusy() {}, onOpen: (tab) => opened.push(tab) })); });
   await act(async () => {});
   const line = byTestId(tree, "empty-line");
@@ -170,4 +170,42 @@ test("empty Workspace: one line with one action, no table, no box", async () => 
   assert.deepEqual(buttons.map((button) => text(button.children)), ["Open Sources"]);
   act(() => buttons[0].props.onClick());
   assert.deepEqual(opened, ["workspaceKnowledge"]);
+});
+
+test("without extracted relationships the page shows the notice and no filter form", async () => {
+  const fetch = async (url) => {
+    const body = String(url).endsWith("/products") ? { products: {} } : { episodes: 0, pending_revisions: 0, readable: false, extractable: false };
+    return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const href = "https://octryx.test/chat?area=knowledge&tab=knowledgeRelationships";
+  const window = { location: { href, search: new URL(href).search, origin: "https://octryx.test" }, history: { state: null, replaceState() {} },
+    addEventListener() {}, removeEventListener() {} };
+  const { KnowledgeExplorePage } = loader({ fetch, window, opened: [] })("chat/knowledge/explore/KnowledgeExplorePage.tsx");
+  let tree;
+  await act(async () => { tree = TestRenderer.create(createElement(KnowledgeExplorePage, props("list"))); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  assert.match(text(byTestId(tree, "empty-line")[0].children), /Relationships are not available/);
+  assert.equal(tree.root.findAllByType("form").length, 0);
+  assert.equal(tree.root.findAll((node) => node.type === "button" && node.props.role === "tab").length, 2, "List | Graph stay");
+  await act(async () => tree.unmount());
+});
+
+test("Explore includes descriptive relationships until the reader chooses only changes", async () => {
+  const fetch = async (url) => {
+    const body = String(url).endsWith("/products") ? { products: { guide: ["1.0"] } }
+      : String(url).endsWith("/graph") ? { episodes: 3, readable: true } : { facts: [], versions: [] };
+    return { ok: true, status: 200, headers: { get: () => "application/json" },
+      json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const load = loader({ fetch, window: { location: { origin: "https://octryx.test" } } });
+  const { KnowledgeRelationshipsPanel } = load("chat/knowledge/KnowledgeRelationshipsPanel.tsx");
+  let tree;
+  await act(async () => { tree = TestRenderer.create(createElement(KnowledgeRelationshipsPanel, {
+    workspaceId: "ws-docs", filter: { text: "java", type: "", origin: "" }, entity: "",
+    onSelectEntity() {}, onFacts() {}, onBusy() {}, onOpen() {} })); });
+  const toggle = () => tree.root.findByProps({ type: "checkbox" });
+  assert.equal(toggle().props.checked, false);
+  await act(async () => toggle().props.onChange({ target: { checked: true } }));
+  assert.equal(toggle().props.checked, true);
+  await act(async () => tree.unmount());
 });

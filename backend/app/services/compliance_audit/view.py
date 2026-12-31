@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project, User
 from ...models.security.compliance_audit import ComplianceAuditRecord
-from ..access_control import _user_is_admin, workspace_not_found
-from ..project.private_workspace import hidden_private_ids
-from ..project.service import get_project_access_details
+from ..access_control import user_is_admin, workspace_not_found
+from ..workspace_access.memberships import get_project_access_details
+from ..workspace_access.private_workspace import hidden_private_ids
 from .projection import project_details
 
 ADMIN_ROLES = frozenset({"admin", "owner"})
@@ -44,7 +44,7 @@ async def _administered_ids(db: AsyncSession, user_id: str) -> list[str]:
 async def audit_scope(
     db: AsyncSession, user_id: str, workspace_id: str | None, *, bound_workspace_id: str | None = None,
 ) -> AuditScope:
-    if await _user_is_admin(db, user_id):
+    if await user_is_admin(db, user_id):
         hidden = frozenset(await hidden_private_ids(db, user_id))
         allowed = None if bound_workspace_id is None else [bound_workspace_id]
         if workspace_id:

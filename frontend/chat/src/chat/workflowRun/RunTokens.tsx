@@ -12,6 +12,8 @@ import {
   tokenCount,
   tokenProfilePath,
   totalsText,
+  type TokenConsumer,
+  type TokenHint,
   type TokenProfile,
 } from "./runTokensModel";
 
@@ -53,58 +55,70 @@ export function RunTokensBody({ profile }: { profile: TokenProfile }) {
         ))}
       </ul>
       <ol className="run-tokens__phases" aria-label="Tokens per phase">
-        {bars.map(({ phase, total, width, segments }) => (
-          <li key={phase.phase} className="run-tokens__phase" data-testid="run-tokens-phase">
-            <div className="run-tokens__phase-head">
-              <span className="run-tokens__phase-name">{phase.phase}</span>
-              <span className="run-tokens__phase-total">{tokenCount(total)}</span>
-            </div>
-            <div
-              className="run-tokens__bar"
-              style={{ width: `${Math.max(width * 100, 2)}%` }}
-              role="img"
-              aria-label={segments.map((segment) => `${segment.label} ${tokenCount(segment.tokens)}`).join(", ")}
-            >
-              {segments.map((segment) => (
-                <span
-                  key={segment.key}
-                  className={`run-tokens__part run-tokens__part--${segment.key}`}
-                  style={{ width: `${segment.share * 100}%` }}
-                  title={`${segment.label}: ${tokenCount(segment.tokens)}`}
-                />
-              ))}
-            </div>
-            <div className="run-tokens__phase-meta">{phaseFacts(phase)}</div>
+        {bars.map((bar) => <PhaseBar key={bar.phase.phase} bar={bar} />)}
+      </ol>
+      {profile.consumers.length ? <TopConsumers consumers={profile.consumers} /> : null}
+      {profile.hints.length ? <SavingHints hints={profile.hints} /> : null}
+    </div>
+  );
+}
+
+function PhaseBar({ bar: { phase, total, width, segments } }: { bar: ReturnType<typeof phaseBars>[number] }) {
+  return (
+    <li className="run-tokens__phase" data-testid="run-tokens-phase">
+      <div className="run-tokens__phase-head">
+        <span className="run-tokens__phase-name">{phase.phase}</span>
+        <span className="run-tokens__phase-total">{tokenCount(total)}</span>
+      </div>
+      <div
+        className="run-tokens__bar"
+        style={{ width: `${Math.max(width * 100, 2)}%` }}
+        role="img"
+        aria-label={segments.map((segment) => `${segment.label} ${tokenCount(segment.tokens)}`).join(", ")}
+      >
+        {segments.map((segment) => (
+          <span
+            key={segment.key}
+            className={`run-tokens__part run-tokens__part--${segment.key}`}
+            style={{ width: `${segment.share * 100}%` }}
+            title={`${segment.label}: ${tokenCount(segment.tokens)}`}
+          />
+        ))}
+      </div>
+      <div className="run-tokens__phase-meta">{phaseFacts(phase)}</div>
+    </li>
+  );
+}
+
+function TopConsumers({ consumers }: { consumers: TokenConsumer[] }) {
+  return (
+    <section className="run-tokens__section">
+      <h4 className="run-tokens__title">Top consumers</h4>
+      <ol className="run-tokens__list" data-testid="run-tokens-consumers">
+        {consumers.map((consumer) => (
+          <li key={`${consumer.tool}:${consumer.label}`}>
+            <span className="run-tokens__label" title={consumer.label}>{consumer.label}</span>
+            <span className="run-tokens__value">{consumerText(consumer)}</span>
           </li>
         ))}
       </ol>
-      {profile.consumers.length ? (
-        <section className="run-tokens__section">
-          <h4 className="run-tokens__title">Top consumers</h4>
-          <ol className="run-tokens__list" data-testid="run-tokens-consumers">
-            {profile.consumers.map((consumer) => (
-              <li key={`${consumer.tool}:${consumer.label}`}>
-                <span className="run-tokens__label" title={consumer.label}>{consumer.label}</span>
-                <span className="run-tokens__value">{consumerText(consumer)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
-      {profile.hints.length ? (
-        <section className="run-tokens__section">
-          <h4 className="run-tokens__title">Where to save</h4>
-          <ul className="run-tokens__list run-tokens__hints" data-testid="run-tokens-hints">
-            {profile.hints.map((hint) => (
-              <li key={`${hint.rule}:${hint.text}`} data-rule={hint.rule}>
-                <span className="run-tokens__label">{hint.text}</span>
-                {hint.tokens ? <span className="run-tokens__value">{tokenCount(hint.tokens)} tokens</span> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
+    </section>
+  );
+}
+
+function SavingHints({ hints }: { hints: TokenHint[] }) {
+  return (
+    <section className="run-tokens__section">
+      <h4 className="run-tokens__title">Where to save</h4>
+      <ul className="run-tokens__list run-tokens__hints" data-testid="run-tokens-hints">
+        {hints.map((hint) => (
+          <li key={`${hint.rule}:${hint.text}`} data-rule={hint.rule}>
+            <span className="run-tokens__label">{hint.text}</span>
+            {hint.tokens ? <span className="run-tokens__value">{tokenCount(hint.tokens)} tokens</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

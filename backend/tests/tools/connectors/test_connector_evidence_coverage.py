@@ -35,10 +35,12 @@ def test_every_connector_read_tool_is_classified_exactly_once() -> None:
     reads = _connector_reads()
     unsourced = set(UNSOURCED_CONNECTOR_READS)
     linked = set(WEB_URL_LINKED_CONNECTOR_READS)
-    tables = (SOURCED_CONNECTOR_READS, linked, unsourced)
+    # Stored revision URLs are tested in test_knowledge_confluence_updates.
+    stored = {"list_confluence_page_updates"}
+    tables = (SOURCED_CONNECTOR_READS, linked, unsourced, stored)
     assert all(not a & b for i, a in enumerate(tables) for b in tables[i + 1 :]), "one table per tool"
-    assert reads - SOURCED_CONNECTOR_READS - linked - unsourced == set(), "classify every connector read tool"
-    assert (SOURCED_CONNECTOR_READS | linked | unsourced) - reads == set(), "no stale names in the tables"
+    assert reads - SOURCED_CONNECTOR_READS - linked - unsourced - stored == set(), "classify every connector read tool"
+    assert (SOURCED_CONNECTOR_READS | linked | unsourced | stored) - reads == set(), "no stale names in the tables"
     assert set(UNSOURCED_CONNECTOR_READS.values()) <= set(UNSOURCED_REASONS)
     assert all(len(text) > 40 for text in UNSOURCED_REASONS.values()), "every reason is justified"
 
@@ -94,11 +96,11 @@ async def test_an_api_web_url_on_a_foreign_host_is_never_a_source(monkeypatch) -
 
 @pytest.mark.asyncio
 async def test_linear_issues_link_only_through_the_public_api(monkeypatch) -> None:
-    async def fake_graphql(context, query, variables=None):
+    async def fake_graphql(context, query, variables=None, reads=False):
         node = {"id": "i1", "identifier": "OPS-1", "title": "Drill", "url": "https://linear.app/acme/issue/OPS-1"}
         return {"team": {"name": "Ops", "issues": {"nodes": [node]}}}
 
-    monkeypatch.setattr("app.tools.connectors.issues._linear_graphql", fake_graphql)
+    monkeypatch.setattr("app.tools.connectors.linear._linear_graphql", fake_graphql)
     public = _context(linear_api_key="k", linear_allowed_team_ids=["t1"])
     issue = (await _run("list_issues", {"team_id": "t1"}, public))["issues"][0]
     assert issue["source_url"] == "https://linear.app/acme/issue/OPS-1"

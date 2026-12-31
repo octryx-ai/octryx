@@ -1,3 +1,4 @@
+import { writeback } from "../../providers/workNavigation";
 import type { WorkNavKey } from "./workTypes";
 
 // `purpose` is one sentence; more belongs in help/work/<page>.md.
@@ -10,7 +11,7 @@ export const WORK_NAV_ITEMS: WorkNavItem[] = [
   { key: "board", label: "Work items", section: "Plan", purpose: "The Workspace's work items, from intake to done." },
   { key: "changePlans", label: "Plans", section: "Delivery", purpose: "Change plans for work items, and the ones waiting for review." },
   { key: "intake", label: "Intake", section: "Configure", purpose: "Which items flow into Work, when, and how their states map." },
-  { key: "writeback", label: "Jira write-back", section: "Configure", purpose: "What Work writes back to Jira when an item changes state." },
+  { key: "writeback", label: writeback?.label.en ?? "Write-back", section: "Configure", purpose: writeback?.purpose.en ?? "" },
 ];
 
 export function workNavItem(key: WorkNavKey): WorkNavItem {

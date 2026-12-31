@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import LLMModel, LLMProvider
 from ....time_utils import utc_now
 from ...model_catalog.sync import flag_vanished_models
-from ...model_gateway.cost_contract_pricing import (
+from ...model_cost.pricing import (
     apply_model_pricing_update,
     resolve_model_pricing_update,
 )

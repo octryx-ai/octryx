@@ -1,3 +1,4 @@
+import { writeback } from "../../providers/workNavigation";
 // State of the Work area: the data, the page in the address (nav, items mode, plans tab, plugin page), filters,
 // the sidebar preference, and the filtered items with the selected item's detail.
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
@@ -8,19 +9,23 @@ import { assigneeFilterOptions } from "./workPeople";
 import { readSidebarCollapsedPreference, storeSidebarCollapsedPreference } from "./workSidebarPreference";
 import type { WorkFilters as WorkFiltersValue, WorkNavKey } from "./workTypes";
 import type { WorkItem } from "./workItemTypes";
-import { EMPTY_WORK_FILTERS, filterWorkItems } from "./workUtils";
-import type { WorkEmptyAction } from "./workEmptyStates";
-import type { AdminTab } from "../../admin/types/adminPanelTypes.governance";
+import { filterWorkItems } from "./workUtils";
+import { useWorkFilters } from "./workFilterMemory";
+import { useWorkReturn } from "./workReturn";
+import { workListGap, type WorkEmptyAction } from "./workEmptyStates";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import { useWorkDetailSelection } from "./useWorkDetailSelection";
 import { useFullWorkItem } from "./useFullWorkItem";
 import { isWorkItemPage } from "./workDetailLink";
 import { workLocation, writeWorkView, type WorkItemsMode, type WorkPlansTab } from "./workNavRedirects";
-import { requestWorkspaceSettings } from "../../admin/components/projectsTab/workspaceSettingsLink";
+import { requestWorkspaceSettings } from "../../features/projectsTab/workspaceSettingsLink";
 import { useMyWork } from "./myWork/useMyWork";
-import { itemsInScope, needsChoice } from "./myWork/myWorkModel";
-import { usePluginSlots } from "../../admin/components/plugins/usePluginSlots";
-import { desktopFetch } from "../../admin/components/plugins/pluginUiApi";
-import { pagesOfArea } from "../../admin/components/plugins/pluginUiModel";
+import { itemsInScope, needsChoice, openingScope } from "./myWork/myWorkModel";
+import { lacksConnector } from "../../features/connectors/connectorPresence";
+import { useInstalledConnectors } from "../../features/connectors/installedConnectors";
+import { usePluginSlots } from "../../features/plugins/usePluginSlots";
+import { desktopFetch } from "../../features/plugins/pluginUiApi";
+import { pagesOfArea } from "../../features/plugins/pluginUiModel";
 import { readPluginPage, writePluginPage } from "./workNavRedirects";
 
 // Plans and Intake load their own data.
@@ -53,12 +58,15 @@ export function useWorkAreaNavigation(
   const { refresh } = data;
   // The address decides the first page: today's entries, the removed ones redirected (workNavRedirects.ts).
   const [initial] = useState(() => workLocation(window.location.search));
-  // A reader asked for a manager page (a link) lands on Work items instead of a refusal.
-  const [activeNav, setActiveNav] = useState<WorkNavKey>(
-    canManageWork || visibleToReader("work", initial.nav) ? initial.nav : "board");
+  const [requestedNav, setActiveNav] = useState<WorkNavKey>(initial.nav);
+  // A reader sees Work items instead of a manager page, whether a link, an action or a lost role led there.
+  const allowedNav: WorkNavKey = canManageWork || visibleToReader("work", requestedNav) ? requestedNav : "board";
+  // The write-back page belongs to its provider: without it Work items show; until that is known the address stays.
+  const installed = useInstalledConnectors(Boolean(writeback && allowedNav === "writeback"));
+  const activeNav: WorkNavKey = allowedNav === "writeback" && (!writeback || lacksConnector(installed, writeback.key)) ? "board" : allowedNav;
   const [itemsMode, setItemsMode] = useState<WorkItemsMode>(initial.itemsMode);
   const [plansTab, setPlansTab] = useState<WorkPlansTab>(initial.plansTab);
-  const [filters, setFilters] = useState<WorkFiltersValue>(EMPTY_WORK_FILTERS);
+  const [filters, setFilters] = useWorkFilters(workspaceId);
   const [reloadToken, setReloadToken] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsedPreference);
   const plugin = useWorkPluginPage(workspaceId);
@@ -74,6 +82,9 @@ export function useWorkAreaNavigation(
 
   const toggleSidebarCollapsed = () => toggleSidebarPreference(setSidebarCollapsed);
 
+  // The page's one refresh: the Work items, the problems line, the open item and the page's own list.
+  const refreshAll = () => { setReloadToken((token) => token + 1); void refresh(); };
+
   // Workspace settings → a section of the active Workspace (Connectors, Repositories, Access).
   function openWorkspaceSettings(section: "connectors" | "repositories" | "access") {
     if (workspaceId) requestWorkspaceSettings(workspaceId, section);
@@ -81,14 +92,13 @@ export function useWorkAreaNavigation(
   }
 
   function handleEmptyAction(action: WorkEmptyAction) {
-    if (action === "connectJira") openWorkspaceSettings("connectors");
+    if (action === "openConnectors") openWorkspaceSettings("connectors");
     else if (action === "openSyncSettings") setActiveNav("intake");
-    else { setActiveNav("board"); setItemsMode("table"); }
   }
 
   return {
-    data, initial, activeNav, setActiveNav, itemsMode, setItemsMode, plansTab, setPlansTab, filters, setFilters,
-    reloadToken, setReloadToken, sidebarCollapsed, plugin, toggleSidebarCollapsed, openWorkspaceSettings,
+    data, initial, installed, activeNav, setActiveNav, itemsMode, setItemsMode, plansTab, setPlansTab, filters, setFilters,
+    reloadToken, refreshAll, sidebarCollapsed, plugin, toggleSidebarCollapsed, openWorkspaceSettings,
     handleEmptyAction,
   };
 }
@@ -96,16 +106,23 @@ export function useWorkAreaNavigation(
 export function useWorkAreaItems(
   workspaceId: string,
   { items, loading, error }: { items: WorkItem[]; loading: boolean; error: string | null },
-  { filters, reloadToken, activeNav }: { filters: WorkFiltersValue; reloadToken: number; activeNav: WorkNavKey },
+  { filters, reloadToken, activeNav, handleEmptyAction }: {
+    filters: WorkFiltersValue; reloadToken: number; activeNav: WorkNavKey; handleEmptyAction: (action: WorkEmptyAction) => void;
+  },
+  workspacesKnown: boolean,
 ) {
-  const myWork = useMyWork(workspaceId);
+  const saved = useMyWork(workspaceId);
+  const myWork = { ...saved, scope: openingScope(saved.scope, saved.scopeChosen, saved.state, items) };
+  const gap = workListGap(items, filters, myWork.scope);
+  const onEmptyAction = (action: WorkEmptyAction) => (action === "showAllItems" ? myWork.setScope("all") : handleEmptyAction(action));
   const filteredItems = useMemo(() => itemsInScope(filterWorkItems(items, filters), myWork.scope, myWork.state),
     [items, filters, myWork.scope, myWork.state]);
   const askMyWork = needsChoice(myWork.scope, myWork.state, myWork.changing);
   const options = useMemo(() => workFilterOptions(items), [items]);
   const assigneeLabels = useMemo(() => assigneeFilterOptions(items).labels, [items]);
-  const detail = useWorkDetailSelection(items, reloadToken);
   const [detailRevision, setDetailRevision] = useState(0);
+  const detail = useWorkDetailSelection(workspacesKnown ? workspaceId : null, items, reloadToken, detailRevision);
+  useWorkReturn(workspaceId, detail.selectedItemId, detail.selectedPlanId);
   // Lean list rows: the detail reads the item itself (useFullWorkItem.ts), also when it is not in the loaded pages.
   const selectedItem = useFullWorkItem(detail.selectedItemId, detail.selection.item,
     items.some((entry) => entry.id === detail.selectedItemId), reloadToken + detailRevision);
@@ -113,10 +130,12 @@ export function useWorkAreaItems(
   // "Open as page": the same detail full width in place of the list (work_item_view=page).
   const location = typeof window === "undefined" ? { search: "", pathname: "/chat" } : window.location;
   const asPage = Boolean(selectedItem) && isWorkItemPage(location.search);
-  const ready = !loading && !error;
+  const settled = !loading && !error;
+  // A reload keeps the loaded items on screen, with their scroll position, folds and table page.
+  const ready = settled || items.length > 0;
   const showItems = ready && activeNav === "board" && !askMyWork;
   return {
-    myWork, filteredItems, askMyWork, options, assigneeLabels, detail, setDetailRevision, selectedItem, selfLoading,
-    location, asPage, ready, showItems,
+    myWork, filteredItems, askMyWork, options, assigneeLabels, detail, detailRevision, setDetailRevision, selectedItem,
+    selfLoading, location, asPage, settled, ready, showItems, gap, onEmptyAction,
   };
 }

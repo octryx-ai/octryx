@@ -8,10 +8,10 @@ import pytest
 import pytest_asyncio
 from fastapi import HTTPException
 
-from app.agent.runtime.runtime_errors import ProviderRuntimeError
+from app.agent.contracts.runtime_errors import ProviderRuntimeError
 from app.models import LLMProvider
 from app.models.runtime.llm_provider import LLMModel
-from app.services.admin.provider import _admin_provider_models, admin_provider_service
+from app.services.admin.provider import admin_provider_service, provider_model_edit
 from tests.admin_provider_service_contract_support import _assert_provider_audit_has_no_secret_values, _audit_log
 from tests.model_gateway.conftest import gateway_provider
 from tests.support.actor_users import ensure_actor_users
@@ -35,7 +35,7 @@ async def test_provider_model_add_update_and_sync_record_audit_logs(db):
     db.add(provider)
     await db.commit()
 
-    added = await _admin_provider_models.add_model(
+    added = await provider_model_edit.add_model(
         db,
         provider_id=provider.id,
         payload={
@@ -54,7 +54,7 @@ async def test_provider_model_add_update_and_sync_record_audit_logs(db):
     assert created_audit.details["operation"] == "add_model"
     assert created_audit.details["provider_id"] == provider.id
 
-    updated = await _admin_provider_models.update_model(
+    updated = await provider_model_edit.update_model(
         db,
         provider_id=provider.id,
         model_id=added["id"],

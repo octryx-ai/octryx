@@ -1,0 +1,170 @@
+/* Phone chats: status marks and words, the conversation to go on with, the Workspace names and the folded options. */
+
+/* A row's status: its shape and its words say it, the tone only repeats it. */
+.m-row-chat {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+}
+.m-chat-mark {
+  display: block;
+  flex: none;
+  margin-top: 2px;
+}
+.m-chat-status {
+  font-weight: var(--ds-weight-medium);
+}
+.m-chat-tone-info {
+  color: var(--ds-tone-info-ink);
+}
+.m-chat-tone-need {
+  color: var(--ds-tone-attention-ink);
+}
+.m-chat-tone-problem {
+  color: var(--ds-tone-problem-ink);
+}
+.m-chat-tone-quiet {
+  color: var(--cs-ink-muted);
+}
+.m-chat-tools {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+
+/* Home: the conversation to go on with. */
+.m-resume {
+  width: 100%;
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 20px;
+  gap: 12px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--m-radius);
+  background: var(--cs-surface-raised);
+  color: var(--cs-ink);
+  text-align: left;
+}
+.m-resume:active {
+  background: var(--cs-surface-sunken);
+}
+.m-resume .m-chat-mark {
+  align-self: start;
+}
+.m-resume-text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--ds-text-sm);
+}
+.m-resume-text > b {
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.m-resume-text > span:last-child {
+  color: var(--cs-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The active Workspace: named as such on the switch and in a chat's head. */
+.m-ws-text {
+  min-width: 0;
+  display: grid;
+  line-height: 1.2;
+  text-align: left;
+}
+.m-ws-eyebrow {
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-2xs);
+}
+.m-top-text .m-chat-workspace {
+  color: var(--cs-ink);
+  font-weight: var(--ds-weight-medium);
+}
+
+/* A new chat's choices; inside the form its field size applies on top. */
+.m-select {
+  min-height: var(--ds-control-touch);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--m-radius-md);
+  background: var(--cs-surface-raised);
+  color: var(--cs-ink);
+}
+
+/* A message's options, folded into one line. */
+.m-turn {
+  min-width: 0;
+}
+.m-turn > summary {
+  min-height: var(--ds-control-touch);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-sm);
+  list-style: none;
+  cursor: pointer;
+}
+.m-turn > summary::-webkit-details-marker {
+  display: none;
+}
+.m-turn > summary:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -2px;
+}
+.m-turn-label {
+  flex: none;
+}
+.m-turn-summary {
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-ink);
+  font-weight: var(--ds-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-turn-warn {
+  color: var(--ds-tone-attention-ink);
+}
+.m-turn[open] > summary .m-icon {
+  transform: rotate(180deg);
+}
+.m-turn-note {
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ds-tone-attention-ink);
+  font-size: var(--ds-text-sm);
+}
+/* Unfolded on a narrow phone the choices stand side by side only where they fit. */
+.m-turn .m-options {
+  flex-wrap: wrap;
+}
+.m-turn .m-options select {
+  flex: 1 1 8rem;
+}
+.m-form .m-turn {
+  border: 1px solid var(--cs-border);
+  border-radius: var(--m-radius-md);
+}
+.m-form .m-turn > :not(summary) {
+  margin: 0 12px 12px;
+}
+.m-form .m-turn > label {
+  display: block;
+  margin-bottom: 4px;
+}
+.m-form .m-turn > select {
+  width: calc(100% - 24px);
+}
+.m-form .m-turn-note {
+  padding: 0;
+}
+/* The reply grows with its text up to the composer's own limit. */
+.m-dock .m-compose textarea {
+  field-sizing: content;
+}

@@ -251,7 +251,7 @@ async def _clear_all_tables(db: AsyncSession) -> None:
 
 async def _switch_optional_workflows_on(db: AsyncSession) -> None:
     from app.models import FlowDefinition
-    from app.services.workflow_runs.seeding import AVAILABILITY_OPTIONAL, phased_seeds
+    from app.services.flow_definitions.seeding import AVAILABILITY_OPTIONAL, phased_seeds
 
     optional = {seed["key"] for seed in phased_seeds() if seed.get("availability") == AVAILABILITY_OPTIONAL}
     for flow in (await db.execute(select(FlowDefinition).where(FlowDefinition.key.in_(optional),
@@ -263,7 +263,7 @@ async def _switch_optional_workflows_on(db: AsyncSession) -> None:
 async def _publish_engineering_base(db: AsyncSession) -> None:
     from app.models import FlowDefinition
     from app.services.flow_definitions import create_flow_definition, publish_flow_definition_version
-    from app.services.workflow_runs.seeding import SEED_MARKER, definition_digest
+    from app.services.flow_seed_contract import SEED_MARKER, definition_digest
     from tests.specification_engineering_graph_support import base_seed
 
     admin = (await db.execute(select(User).where(User.username == "admin"))).scalar_one_or_none()
@@ -450,7 +450,7 @@ def _seed_policy_lists_per_test():
 
 @pytest.fixture(autouse=True)
 def _jira_api_versions_unlearned():
-    from app.tools.jira_impl._jira_api_versions import forget_api_versions
+    from app.services.jira_connector.api_versions import forget_api_versions
 
     forget_api_versions()
     yield

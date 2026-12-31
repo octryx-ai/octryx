@@ -9,11 +9,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.review_bot_metrics import count_trigger
 from ...models.integration.webhook import Webhook
 from ..data_access import background_viewer, run_as
 from ..data_access.read_filter import hidden_from_viewer
-from ..observability.review_bot_metrics import count_trigger
-from .events import PullRequestEvent, pull_request_event
+from ..pull_request_events import PullRequestEvent, pull_request_event
 from .starter import SKIPPED, TRIGGER_WEBHOOK, StartOutcome, admit, start_review
 
 logger = logging.getLogger(__name__)

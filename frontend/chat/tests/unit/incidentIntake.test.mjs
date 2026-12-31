@@ -15,9 +15,9 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
+import { serviceNowSourceView } from "../../src/chat/providers/servicenow/workSource.ts";
 import {
-  isServiceNowItem,
-  serviceNowSourceView,
+  isIncidentSource,
   sourceFilterOptions,
   sourceLabel,
   sourceMatches,
@@ -37,7 +37,6 @@ import {
 import {
   analysisSettingsError,
   analysisSettingsPayload,
-  intakeErrorText,
   readAnalysisSettings,
 } from "../../src/chat/work/incident/incidentSettingsModel.ts";
 import { EMPTY_WORK_FILTERS, filterWorkItems } from "../../src/chat/work/workUtils.ts";
@@ -89,17 +88,20 @@ const DISABLED = { status: 409, body: { detail: { state: "disabled", code: "serv
 
 // ---- source --------------------------------------------------------------------------------------
 
-test("sources: labels, filter options and matching; an empty source type is a Jira item", () => {
+test("sources: labels, filter options and matching; an item without a source is of no vendor", () => {
   assert.equal(sourceLabel("servicenow"), "ServiceNow");
   assert.equal(sourceLabel("JIRA"), "Jira");
-  assert.equal(sourceLabel(""), "Jira");
+  assert.equal(sourceLabel(""), "Unknown source");
+  assert.equal(sourceLabel("platform"), "Platform");
   assert.equal(sourceLabel("github"), "github");
-  assert.equal(isServiceNowItem(SN_ITEM), true);
-  assert.equal(isServiceNowItem(JIRA_ITEM), false);
+  assert.equal(isIncidentSource(SN_ITEM), true);
+  assert.equal(isIncidentSource(JIRA_ITEM), false);
   assert.deepEqual(json(sourceFilterOptions([SN_ITEM, JIRA_ITEM, { source_type: "" }])), {
-    values: ["jira", "servicenow"], labels: { jira: "Jira", servicenow: "ServiceNow" },
+    values: ["jira", "servicenow", "unknown"], labels: { jira: "Jira", servicenow: "ServiceNow", unknown: "Unknown source" },
   });
-  assert.equal(sourceMatches({ source_type: "" }, "jira"), true);
+  assert.equal(sourceMatches({ source_type: "" }, "jira"), false);
+  assert.equal(sourceMatches({ source_type: null }, "unknown"), true);
+  assert.equal(sourceMatches(JIRA_ITEM, "jira"), true);
   assert.equal(sourceMatches(SN_ITEM, "jira"), false);
   assert.equal(sourceMatches(SN_ITEM, ""), true);
   const filtered = filterWorkItems([SN_ITEM, JIRA_ITEM], { ...EMPTY_WORK_FILTERS, sourceType: "servicenow" });
@@ -211,24 +213,24 @@ const SETTINGS = {
 test("analysis settings: opt-in auto-analysis, a single Jira label, ask the reporter; the whole object is sent back", () => {
   assert.equal(readAnalysisSettings({}), null);
   const settings = readAnalysisSettings({ settings: SETTINGS, source: "workspace" });
-  assert.deepEqual(json(settings), { servicenowNewIncidents: false, jiraLabelOn: false, jiraLabel: "octryx", askReporter: false,
+  assert.deepEqual(json(settings), { newIncidents: false, issueLabelOn: false, issueLabel: "octryx", askReporter: false,
     runner: "governed", maxOutputTokens: "8192", modelPolicy: "analysis@1", maxCostUsd: 1, canEdit: true });
   assert.deepEqual(json(readAnalysisSettings(SETTINGS)), json(settings), "a bare settings object reads the same");
   assert.equal(readAnalysisSettings({ settings: SETTINGS, can_edit: false }).canEdit, false);
   assert.deepEqual(analysisSettingsPayload(settings), { ...SETTINGS });
-  assert.deepEqual(analysisSettingsPayload({ ...settings, jiraLabelOn: true, jiraLabel: " triage ", servicenowNewIncidents: true, askReporter: true }),
+  assert.deepEqual(analysisSettingsPayload({ ...settings, issueLabelOn: true, issueLabel: " triage ", newIncidents: true, askReporter: true }),
     { model_policy: "analysis@1", cost_cap_usd: 1, auto_analyze: { servicenow_new_incidents: true, jira_label: "triage" }, ask_reporter: true,
       runner: "governed", max_output_tokens: 8192 });
   const unset = readAnalysisSettings({ settings: { ...SETTINGS, model_policy: null, cost_cap_usd: 0 } });
   assert.deepEqual([unset.modelPolicy, unset.maxCostUsd], [null, null]);
   assert.deepEqual(analysisSettingsPayload(unset), { model_policy: null, auto_analyze: SETTINGS.auto_analyze, ask_reporter: false,
     runner: "governed", max_output_tokens: 8192 });
-  assert.equal(readAnalysisSettings({ auto_analyze: { jira_label: "X" } }).jiraLabelOn, true);
-  assert.match(analysisSettingsError({ ...settings, jiraLabelOn: true, jiraLabel: "two words" }), /one Jira label/);
-  assert.match(analysisSettingsError({ ...settings, jiraLabelOn: true, jiraLabel: "a,b" }), /one Jira label/);
-  assert.match(analysisSettingsError({ ...settings, jiraLabelOn: true, jiraLabel: "x".repeat(65) }), /one Jira label/);
-  assert.equal(analysisSettingsError({ ...settings, jiraLabelOn: false, jiraLabel: "two words" }), null);
-  assert.equal(analysisSettingsError({ ...settings, jiraLabelOn: true, jiraLabel: "PRJ" }), null);
+  assert.equal(readAnalysisSettings({ auto_analyze: { jira_label: "X" } }).issueLabelOn, true);
+  assert.match(analysisSettingsError({ ...settings, issueLabelOn: true, issueLabel: "two words" }), /one Jira label/);
+  assert.match(analysisSettingsError({ ...settings, issueLabelOn: true, issueLabel: "a,b" }), /one Jira label/);
+  assert.match(analysisSettingsError({ ...settings, issueLabelOn: true, issueLabel: "x".repeat(65) }), /one Jira label/);
+  assert.equal(analysisSettingsError({ ...settings, issueLabelOn: false, issueLabel: "two words" }), null);
+  assert.equal(analysisSettingsError({ ...settings, issueLabelOn: true, issueLabel: "PRJ" }), null);
 });
 
 // ---- rendered -----------------------------------------------------------------------------------
@@ -269,9 +271,13 @@ const windowStub = (search = "") => ({
   addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => {}, setTimeout: () => 0,
 });
 
+// Both work connectors are installed; the list itself is not one of the calls these tests count.
+const INSTALLED = { native: ["jira", "servicenow"].map((key) => ({ key, label: key, knowledge: true, tools: 1 })) };
+
 function server(answer) {
   const calls = [];
   const fetch = async (url, init = {}) => {
+    if (String(url).endsWith("/installed-connectors")) return { ok: true, status: 200, json: async () => INSTALLED };
     const call = { url: String(url), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
     const { status, body } = answer(call);
@@ -416,7 +422,7 @@ test("rendered write-back: a refused post says why and keeps the confirmation", 
 });
 
 test("rendered ServiceNow source: fields by name and the record link", async () => {
-  const { WorkItemServiceNowSource } = load("chat/work/incident/WorkItemServiceNowSource.tsx", { window: windowStub() });
+  const { WorkItemServiceNowSource } = load("chat/providers/servicenow/WorkItemServiceNowSource.tsx", { window: windowStub() });
   let view;
   act(() => { view = TestRenderer.create(createElement(WorkItemServiceNowSource, { item: SN_ITEM, projects: [{ id: "ws-1", name: "Ops" }] })); });
   try {
@@ -493,3 +499,10 @@ test("rendered analysis settings: without a model policy it says analyses need c
   } finally { act(() => gone.unmount()); }
 });
 
+
+test("editing the analysis runner preserves fields from an unavailable provider", () => {
+  const future = { events: ["created", "reopened"], enabled: false };
+  const auto_analyze = { ...SETTINGS.auto_analyze, future };
+  const read = readAnalysisSettings({ ...SETTINGS, auto_analyze });
+  assert.deepEqual(analysisSettingsPayload({ ...read, runner: "seat" }).auto_analyze, auto_analyze);
+});

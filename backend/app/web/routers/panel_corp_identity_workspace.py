@@ -16,7 +16,7 @@ from app.services.corp_identity.workspace import (
     require_profile,
     set_studio_locks,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -39,14 +39,14 @@ async def _view(db: AsyncSession, project_id: str) -> dict:
 
 @router.get("/chat/api/panel/workspaces/{project_id}/corp-identity")
 async def panel_workspace_corp_identity(project_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await _view(db, project_id))
 
 
 @router.put("/chat/api/panel/workspaces/{project_id}/corp-identity")
 async def panel_set_workspace_corp_identity(project_id: str, payload: dict, request: Request,
                                             db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     from app.services.admin.project.admin_project_config_service import merge_project_config
 
     try:
@@ -63,7 +63,7 @@ async def panel_set_workspace_corp_identity(project_id: str, payload: dict, requ
 
 @router.put("/chat/api/panel/corp-identities/{profile_id}/studio-locks")
 async def panel_set_studio_locks(profile_id: str, payload: dict, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     try:
         locks = await set_studio_locks(db, profile_id, payload.get("paths"))
     except CorporateIdentityError as error:

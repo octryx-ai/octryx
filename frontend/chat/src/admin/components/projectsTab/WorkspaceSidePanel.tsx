@@ -3,8 +3,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { SidePanel } from "../../../layout/SidePanel";
 import { StatusLabel } from "../../../layout/StatusLabel";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
-import { readJson } from "../../utils/adminPanelHelpers";
-import { connectorsApi } from "../workspaceKnowledge/connectorsApi";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { connectorsApi } from "../../../features/workspaceKnowledge/connectorsApi";
 import { workspaceGlance, type WorkspaceGlance } from "./workspaceGlance";
 import { workspaceListRow } from "./workspaceListRow";
 
@@ -50,7 +50,7 @@ export function WorkspaceSidePanel({ project, problems, onClose, onOpenSettings 
   const row = workspaceListRow(project);
   const subtitle = [project.is_default ? "Default workspace" : "", project.is_system ? "System" : "",
     row.classLabel !== "—" ? row.classLabel : ""].filter(Boolean).join(" · ");
-  const problemsHref = `/chat?area=admin&tab=adminProblems&workspace_id=${encodeURIComponent(project.id)}`;
+  const problemsHref = `/chat?area=operations&tab=adminProblems&workspace_id=${encodeURIComponent(project.id)}`;
 
   return (
     <SidePanel

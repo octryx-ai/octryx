@@ -11,7 +11,7 @@ import {
   resolveAdminAreaForTab,
   resolveAdminAreaTab,
   resolveAdminSidebarTab,
-} from "../../src/admin/config/adminPanelAreas.ts";
+} from "../../src/features/navigation/adminPanelAreas.ts";
 import {
   FALLBACK_CHOICES,
   TRACE_MARK,
@@ -26,7 +26,7 @@ import {
   selectionErrorText,
   taskPayload,
 } from "../../src/admin/components/modelSelection/modelSelectionContract.ts";
-import { ADMIN_ENTRIES, locateAdminPage } from "../../src/admin/config/adminEntries.ts";
+import { ADMIN_ENTRIES, locateAdminPage } from "../../src/features/navigation/adminEntries.ts";
 
 const model = (key, extra = {}) => ({
   catalog_key: key, display_name: key.toUpperCase(), provider: "Provider One", enabled: true, provider_active: true,

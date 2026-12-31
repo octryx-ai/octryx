@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...content_security.model_call_scope import workspace_call
+from ...content_contract.model_call_scope import workspace_call
 from ...model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 from ..memory.capture_model import CaptureModel, CaptureModelUnavailableError
 

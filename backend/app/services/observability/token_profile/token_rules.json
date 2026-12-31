@@ -1,5 +1,4 @@
 {
-  "chars_per_token": 4,
   "categories": [
     {"key": "system_and_tools", "label": "System prompt and tool definitions"},
     {"key": "prompt", "label": "Phase prompt"},

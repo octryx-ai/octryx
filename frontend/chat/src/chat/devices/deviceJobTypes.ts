@@ -1,4 +1,3 @@
-// Types of a thread's device jobs: the job, its stream events, approvals and live refusals.
 import type { Remedy } from "./remedyModel";
 
 export type JobEvent = { seq: number; type: string; body: Record<string, unknown> };
@@ -19,6 +18,8 @@ export type DeviceJob = {
   id: string;
   deviceId: string;
   deviceName: string;
+  /** The platform's marker: the job runs on (or waits for) the server runners, not a person's device. */
+  pool: boolean;
   folder: string;
   profile: string;
   /** The model the device reported for the turn; `null` until it did. */

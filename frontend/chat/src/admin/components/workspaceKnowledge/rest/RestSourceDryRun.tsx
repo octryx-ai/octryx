@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { connectorsApi } from "../connectorsApi";
-import type { ConnectorConfig } from "../connectorTypes";
+import { connectorsApi } from "../../../../features/workspaceKnowledge/connectorsApi";
+import type { ConnectorConfig } from "../../../../features/workspaceKnowledge/connectorTypes";
 import { StatusLabel } from "../../../../layout/StatusLabel";
-import { TimeText } from "../../../utils/TimeText";
-import { restRefusalOf } from "./restSourceRefusals";
-import { restSampleView } from "./restSourceSample";
-import type { Refusal } from "./restSourceRefusals";
-import type { RestSampleView } from "./restSourceSample";
+import { TimeText } from "../../../../features/format/TimeText";
+import { restRefusalOf } from "../../../../features/workspaceKnowledge/rest/restSourceRefusals";
+import { restSampleView } from "../../../../features/workspaceKnowledge/rest/restSourceSample";
+import type { Refusal } from "../../../../features/workspaceKnowledge/rest/restSourceRefusals";
+import type { RestSampleView } from "../../../../features/workspaceKnowledge/rest/restSourceSample";
 import { RestAclNotice } from "./RestSourceStatus";
 
 // The dry run of a REST source draft (`POST …/connectors/{key}/sample`): one page mapped to items as a sync would,

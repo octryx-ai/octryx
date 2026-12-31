@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
 import type { ChatState } from "../types";
 import {
   clearWorkspace,
+  dropCarriedWorkspace,
   loadOlderMessages,
   loadWorkspaceDirectory,
   refreshWorkspace,
@@ -20,6 +21,22 @@ type WorkspaceActionsArgs = {
   setError: Dispatch<SetStateAction<string | null>>;
   readJson: ReadJsonFn;
 };
+
+// Before paint, so the previous chat's files are never shown or acted on in the new one.
+function useDropCarriedWorkspace(
+  selectedSessionId: string | null,
+  workspace: ChatState["selectedWorkspace"] | null,
+  setChatState: WorkspaceActionsArgs["setChatState"],
+) {
+  const shown = useRef({ sessionId: selectedSessionId, workspace });
+  useLayoutEffect(() => {
+    const previous = shown.current;
+    shown.current = { sessionId: selectedSessionId, workspace };
+    if (previous.workspace && previous.sessionId !== selectedSessionId) {
+      dropCarriedWorkspace(setChatState, previous.workspace);
+    }
+  }, [selectedSessionId, setChatState, workspace]);
+}
 
 export function useWorkspaceActions({
   selectedSessionId,
@@ -41,6 +58,8 @@ export function useWorkspaceActions({
     loadWorkspaceDirectory(context, relativePath);
 
   const handleSearchWorkspace = async (query: string) => searchWorkspace(context, query);
+
+  useDropCarriedWorkspace(selectedSessionId, chatState?.selectedWorkspace ?? null, setChatState);
 
   useEffect(() => {
     if (!selectedSessionId) {

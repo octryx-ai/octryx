@@ -7,7 +7,7 @@ platform only applied the shape patterns of the session lessons, which name neit
 keys nor JSON fields. The launcher's whole-output rule for secret commands and credential files did not exist on
 the platform at all, so a batch that reached the platform any other way kept them.
 
-Stdlib only. The platform imports this file (``app/services/session_transcripts/redaction``) and so does the
+Stdlib only. The platform imports this file (``app/stored_masking``) and so does the
 launcher, through the copy the platform vendors into the client package (``octryx_claude/_platform_scripts``, like
 the finalize digest's redactor). The same rules therefore apply when the launcher sends a line, when the platform
 stores it and when the platform serves it:

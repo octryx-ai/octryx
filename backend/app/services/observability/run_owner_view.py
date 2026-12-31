@@ -33,7 +33,7 @@ def run_details_for_viewer(payload: dict[str, Any] | None, *, is_admin: bool) ->
 
 
 async def run_details_for_user(db: AsyncSession, user_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     return run_details_for_viewer(payload, is_admin=await is_global_admin(db, user_id))
 

@@ -14,13 +14,14 @@ from .handover_items import handover_entries
 from .run_items import finished_entries, run_entries
 from .running import running_runs
 from .session_items import device_approval_entries, question_entries, tool_approval_entries
+from .signals import signal_entries
 from .thresholds import threshold_entries
 
 MAX_ITEMS = 100
 _ORDER = {"action": 0, "warning": 1, "info": 2}
 
 
-async def attention(db: AsyncSession, user: User) -> dict[str, Any]:
+async def attention(db: AsyncSession, user: User, *, interactive: bool = False) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     items += await question_entries(db, user)
     items += await device_approval_entries(db, user)
@@ -33,6 +34,8 @@ async def attention(db: AsyncSession, user: User) -> dict[str, Any]:
     items += await turn_entries(db, user, dismissed)
     items += await threshold_entries(db, user)
     items += await activity_entries(db, user)  # a run loops or stands still, a device job stalls
+    if interactive and not any(item.get("severity") == "action" for item in items):
+        items += await signal_entries(db, user, dismissed)
     items.sort(key=lambda item: item.get("created_at") or "", reverse=True)
     items.sort(key=lambda item: _ORDER.get(str(item.get("severity")), 3))
     items = items[:MAX_ITEMS]

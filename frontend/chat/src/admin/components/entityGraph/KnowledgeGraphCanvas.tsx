@@ -2,7 +2,7 @@
 // clustered positions (kgLayout), colours, focus and label culling (kgView, entityGraphLabels) from pure modules.
 // Loaded on demand by EntityGraphCanvas, so the library is only fetched when a graph is drawn.
 //
-// Keyboard (on the canvas): Tab moves between entities, Enter selects, E loads the selection's neighbourhood,
+// Keyboard (on the canvas): Tab moves between entities, Enter or Space selects, E loads the selection's neighbourhood,
 // Escape clears the selection, + and − zoom, 0 fits, arrow keys pan.
 
 import { memo, type CSSProperties } from "react";
@@ -11,8 +11,11 @@ import {
   type Edge, type EdgeProps, type Node, type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useLocale } from "../../../i18n/index";
 import type { EntityGraphEdge, EntityGraphNode } from "./entityGraphTypes";
+import { CANVAS_TEXT } from "./kgCanvasText";
 import type { ClusterBox, Placed } from "./kgLayout";
+import type { RankedEntity } from "./entityGraphReading";
 import { slotColor } from "./kgView";
 import { trimmed, type KgClusterData, type KgEdgeData, type KgNodeData } from "./kgCanvasModel";
 import { useCanvasFitting, useCanvasFlow, useCanvasKeys, useCanvasLabels, useCanvasView } from "./kgCanvasHooks";
@@ -21,6 +24,8 @@ import "./knowledge-graph.css";
 export type CanvasProps = {
   nodes: EntityGraphNode[];
   edges: EntityGraphEdge[];
+  // The whole view's ranked entities: a neighbourhood then names its entities as the list does.
+  ranked?: RankedEntity[];
   positions: Map<string, Placed>;
   slots: Map<string, number>;
   selectedId: string;
@@ -35,6 +40,8 @@ export type CanvasProps = {
   faintIds?: Set<string>;
   // Type clusters of the layout: their names are written above them.
   clusters?: ClusterBox[];
+  // Display names of structure groups, when they differ from the group's key.
+  typeNames?: Map<string, string>;
   // Entities an Expand just added: highlighted for a moment.
   fresh?: Set<string>;
   // "full": the whole view with minimap; "ego": one entity's neighbourhood (phone), no minimap.
@@ -83,18 +90,21 @@ const KgCluster = memo(function KgCluster({ data }: NodeProps<Node<KgClusterData
 const nodeTypes = { kg: KgNode, kgCluster: KgCluster };
 const edgeTypes = { kg: KgEdge };
 
-function Canvas({ nodes, edges, positions, slots, selectedId, matches, fresh, viewKey, clusters, labelPool, fitIds, faintIds, mode = "full", onSelect, onExpand, onClear }: CanvasProps) {
+function Canvas({ nodes, edges, ranked, positions, slots, selectedId, matches, fresh, viewKey, clusters, labelPool, fitIds, faintIds, typeNames,
+  mode = "full", onSelect, onExpand, onClear }: CanvasProps) {
+  const locale = useLocale();
+  const labels = CANVAS_TEXT[locale];
   const canvas = useCanvasView(mode, nodes.length, fitIds);
   const { minimap, fit, wrapper, view, setView, setHoverId, setHoverEdgeId } = canvas;
   const { focus, focusEdgeCount } = useCanvasFitting(canvas, nodes, edges, viewKey, selectedId);
-  const placed = useCanvasLabels({ nodes, positions, clusters, labelPool, selectedId, matches, focus }, canvas);
+  const placed = useCanvasLabels({ nodes, ranked, positions, clusters, labelPool, selectedId, matches, focus, typeNames }, canvas);
   const { clusterNodes, flowNodes, flowEdges } = useCanvasFlow(
-    { nodes, edges, positions, slots, selectedId, matches, fresh, faintIds, focus, focusEdgeCount }, canvas, placed);
+    { nodes, edges, positions, slots, selectedId, matches, fresh, faintIds, focus, focusEdgeCount, typeNames, locale }, canvas, placed);
   const onKeyDown = useCanvasKeys({ onSelect, onExpand, onClear, selectedId }, canvas);
 
   return <div ref={wrapper} className={`kg-canvas kg-canvas--${mode}`} style={{ "--kg-zoom": view.zoom } as CSSProperties}
-    onKeyDown={onKeyDown} role="application"
-    aria-label="Knowledge graph. Tab to an entity, Enter selects it, E loads its neighbourhood, Escape clears, plus and minus zoom, 0 fits.">
+    onKeyDown={onKeyDown} role="application" tabIndex={0}
+    aria-label={labels.canvas}>
     <svg className="kg-canvas__defs" aria-hidden="true" width="0" height="0">
       <defs>
         <marker id="kg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -105,7 +115,7 @@ function Canvas({ nodes, edges, positions, slots, selectedId, matches, fresh, vi
     <ReactFlow nodes={[...clusterNodes, ...flowNodes] as Node[]} edges={flowEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       minZoom={0.1} maxZoom={3} fitView fitViewOptions={fit}
       nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} edgesFocusable={false}
-      onlyRenderVisibleElements={nodes.length > 400} proOptions={{ hideAttribution: true }}
+      onlyRenderVisibleElements={nodes.length > 400} proOptions={{ hideAttribution: true }} ariaLabelConfig={labels.flow}
       onMove={(_, next) => { if (Math.abs(next.zoom - view.zoom) > 0.02) setView(next); }}
       onMoveEnd={(_, next) => setView(next)} onInit={(instance) => setView(instance.getViewport())}
       onNodeClick={(_, node) => onSelect(node.id)} onNodeDoubleClick={(_, node) => onExpand(node.id)}
@@ -113,7 +123,7 @@ function Canvas({ nodes, edges, positions, slots, selectedId, matches, fresh, vi
       onEdgeMouseEnter={(_, edge) => setHoverEdgeId(edge.id)} onEdgeMouseLeave={() => setHoverEdgeId("")}
       onPaneClick={() => { if (selectedId) onClear(); }} zoomOnDoubleClick={false}>
       <Controls fitViewOptions={fit} showInteractive={false} position="bottom-right" />
-      {minimap ? <MiniMap position="top-right" pannable zoomable ariaLabel="Overview of the graph"
+      {minimap ? <MiniMap position="top-right" pannable zoomable ariaLabel={labels.minimap}
         nodeClassName={(node) => (node.type === "kgCluster" ? "kg-mini kg-mini--none" : `kg-mini kg-mini--${(node.data as KgNodeData).slot}`)} nodeStrokeWidth={0} /> : null}
     </ReactFlow>
   </div>;

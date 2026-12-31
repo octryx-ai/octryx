@@ -1,5 +1,6 @@
 // A workflow that runs in phases, as its editor shows it. Pure: the payload of
 // /api/v1/phased-workflows/{flow_id}, the labels of the closed node kinds and the addresses the editor uses.
+import { errorMessage, say, type CanvasMessage, type Words } from "./canvasText";
 
 export type PhasedNode = {
   id: string;
@@ -76,13 +77,19 @@ export const flowReviewPath = (versionId: string) =>
   `/api/v1/flows/versions/${encodeURIComponent(versionId)}/request-review`;
 
 // A refused publish in plain words: the author of a version does not publish it alone (four eyes, D2b2).
-export function publishProblem(error: unknown, fallback: string): string {
+export function publishProblem(error: unknown, fallback: CanvasMessage): CanvasMessage {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === "workflow_four_eyes") {
-    return "A second admin publishes this version. Use “Request publishing”; another admin then publishes it.";
+    return ["A second admin publishes this version. Use “Request publishing”; another admin then publishes it.",
+      "Diese Version veröffentlicht ein zweiter Admin. Wählen Sie „Veröffentlichung anfragen“; ein anderer Admin veröffentlicht sie dann."];
   }
-  return error instanceof Error ? error.message : fallback;
+  return errorMessage(error, fallback);
 }
+export const PUBLISH_FAILED: Words = ["The version could not be published.", "Die Version konnte nicht veröffentlicht werden."];
+export const publishedNotice = (version: number): Words => [
+  `Published version ${version}. New runs use it; running runs keep their version.`,
+  `Version ${version} veröffentlicht. Neue Läufe verwenden sie; laufende Läufe behalten ihre Version.`,
+];
 
 // The version's state for the designer's header: "draft", "in review" (D2b2) or "published".
 export function designerStatus(
@@ -180,19 +187,26 @@ export function publishable(view: PhasedView): boolean {
   );
 }
 
+const GERMAN_STATES: Record<string, string> = {
+  draft: "Entwurf", published: "Veröffentlicht", archived: "Archiviert", in_review: "In Prüfung",
+};
+
 // The version state, said once ("PUBLISHED V8 · PUBLISHED V8"): "Published v8", "Draft v9 · published v8",
 // "Draft v1 · not published yet".
 export function phasedStatusLabel(
   view: Pick<PhasedView, "version" | "version_status" | "published_version">,
 ): string {
-  const state = view.version_status ? view.version_status.charAt(0).toUpperCase() + view.version_status.slice(1) : "Version";
+  const status = view.version_status;
+  const state = status ? say(status.charAt(0).toUpperCase() + status.slice(1), GERMAN_STATES[status] ?? status) : "Version";
   const own = `${state} v${view.version}`;
   if (view.version_status === "published" && (view.published_version == null || view.published_version === view.version)) {
     return own;
   }
-  if (view.published_version == null) return view.version_status === "draft" ? `${own} · not published yet` : own;
+  if (view.published_version == null) {
+    return view.version_status === "draft" ? `${own} · ${say("not published yet", "noch nicht veröffentlicht")}` : own;
+  }
   if (view.published_version === view.version) return own;
-  return `${own} · published v${view.published_version}`;
+  return `${own} · ${say("published", "veröffentlicht")} v${view.published_version}`;
 }
 
 // Why Publish is disabled, in one short sentence; "" when it can be used.
@@ -200,13 +214,20 @@ export function publishBlockReason(
   view: Pick<PhasedView, "editable" | "version" | "version_status" | "validation_report">,
   state: { unsavedLayout?: boolean; busy?: boolean } = {},
 ): string {
-  if (!view.editable) return "Archived workflows cannot be published.";
-  if (state.unsavedLayout) return "Save or undo the moved boxes first.";
-  if (view.version_status !== "draft") return `No draft changes: v${view.version} is already ${view.version_status}.`;
+  if (!view.editable) return say("Archived workflows cannot be published.", "Archivierte Workflows können nicht veröffentlicht werden.");
+  if (state.unsavedLayout) {
+    return say("Save or undo the moved boxes first.", "Speichern Sie zuerst die verschobenen Boxen oder machen Sie das Verschieben rückgängig.");
+  }
+  if (view.version_status !== "draft") {
+    const status = GERMAN_STATES[view.version_status]?.toLowerCase() ?? view.version_status;
+    return say(`No draft changes: v${view.version} is already ${view.version_status}.`,
+      `Keine Änderungen im Entwurf: v${view.version} ist bereits ${status}.`);
+  }
   const errors = view.validation_report.errors.length;
   if (!view.validation_report.valid) {
-    return errors === 1 ? "Fix the problem listed above first." : `Fix the ${errors || ""} problems listed above first.`.replace("  ", " ");
+    return errors === 1 ? say("Fix the problem listed above first.", "Beheben Sie zuerst das oben genannte Problem.")
+      : say(`Fix the ${errors || ""} problems listed above first.`, `Beheben Sie zuerst die ${errors || ""} oben genannten Probleme.`).replace("  ", " ");
   }
-  if (state.busy) return "Working…";
+  if (state.busy) return say("Working…", "Wird bearbeitet…");
   return "";
 }

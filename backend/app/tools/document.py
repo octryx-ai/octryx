@@ -9,12 +9,12 @@ from typing import Any
 
 from .context import ToolContext
 from .document_impl._document_template import DocumentTemplateError, resolve_document_template
-from .presentation_impl._presentation_diagrams import evidence_diagram_images
-from .presentation_impl._presentation_evidence import (
+from .presentation_impl import (
     AWS_SNAPSHOT_TOOL,
     MAX_DIAGRAM_IMAGES,
     aws_snapshot_from_history,
     diagram_images_from_history,
+    evidence_diagram_images,
     externalized_snapshot_artifact_id,
     knowledge_facts_from_history,
     load_snapshot_artifact,
@@ -136,7 +136,7 @@ class CreateDocumentTool:
         quality_findings.extend(check_document_quality(plan, document_snapshot))
         warnings = list(diagram_warnings)
 
-        from .office_impl._office_core_helpers import _artifact_for_path
+        from .office_impl.workspace_files import artifact_for_path
 
         result: dict[str, Any] = {
             "status": "created",
@@ -158,7 +158,7 @@ class CreateDocumentTool:
             else "Document composed; no quality warnings."
         )
         if output_path.exists():
-            result["artifacts"] = [_artifact_for_path(context, output_path)]
+            result["artifacts"] = [artifact_for_path(context, output_path)]
         _logger.info(
             "create_document: blocks=%s images=%d facts=%d",
             result.get("block_count"),
@@ -221,9 +221,9 @@ def _evidence_sources(
 
 
 def _output_path(context: ToolContext, topic: str) -> Path:
-    from .office_impl._office_core_helpers import _resolve_path
+    from .office_impl.workspace_files import resolve_path
 
-    return _resolve_path(context, f"{_OUTPUT_DIR}/{_slug(topic)}.docx")
+    return resolve_path(context, f"{_OUTPUT_DIR}/{_slug(topic)}.docx")
 
 
 def _slug(topic: str) -> str:

@@ -5,7 +5,9 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from ...tools.definitions import get_all_definitions, get_tool_definition_metadata
+from ...tool_contracts.call_metadata import get_tool_call_metadata
+from ...tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from ...tool_contracts.metadata import get_tool_definition_metadata
 from .classes import run_capability_state
 
 CHAT_CONNECTOR_WRITES_KEY = "chat_connector_writes"
@@ -35,16 +37,18 @@ def chat_connector_write_permitted(tool_name: str, context: Any) -> bool:
 _OWN_POLICY_PLATFORM_WRITES = frozenset({"run_cli_command"})
 
 
-def chat_platform_write_needs_confirmation(tool_name: str, context: Any) -> bool:
+def chat_platform_write_needs_confirmation(
+    tool_name: str, context: Any, params: dict[str, Any] | None = None
+) -> bool:
     name = str(tool_name or "").strip()
-    metadata = get_tool_definition_metadata(name)
+    metadata = get_tool_call_metadata(name, params)
     return (chat_connector_writes_enabled(context) and metadata.owner_type not in CONNECTOR_WRITE_OWNERS
             and metadata.risk in {WRITE_RISK, "admin"} and name not in _OWN_POLICY_PLATFORM_WRITES)
 
 
 @lru_cache(maxsize=1)
 def chat_connector_write_tool_names() -> tuple[str, ...]:
-    return tuple(sorted(name for name in get_all_definitions() if is_chat_connector_write_tool(name)))
+    return tuple(sorted(name for name in BUILT_IN_TOOL_NAMES if is_chat_connector_write_tool(name)))
 
 
 __all__ = [

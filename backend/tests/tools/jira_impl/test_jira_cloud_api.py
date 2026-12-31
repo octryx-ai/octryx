@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 import app.tools.jira_impl._jira_query_search as search_module
-from app.tools.jira_impl._jira_cloud import adf_to_text, is_jira_cloud, rich_text_body, text_to_adf
+from app.services.jira_connector.api import adf_to_text, is_jira_cloud, rich_text_body, text_to_adf
 from app.tools.jira_impl._jira_query_search import SearchJiraTickets, SearchJiraUsers
 from app.tools.jira_impl._jira_query_ticket_actions import AddJiraComment, GetJiraTicket
 from app.tools.jira_impl._jira_ticket_tools import CreateJiraTicket, UpdateJiraTicket
@@ -51,7 +51,7 @@ def test_adf_round_trips_plain_text_and_reads_rich_documents():
 
 @pytest.mark.asyncio
 async def test_search_uses_search_jql_with_tokens_and_explicit_fields(cloud, monkeypatch):  # noqa: F811
-    import app.tools.jira_impl._jira_cloud as cloud_module
+    import app.services.jira_connector.api as cloud_module
 
     monkeypatch.setattr(cloud_module, "CLOUD_PAGE_SIZE", 2)
     result = await SearchJiraTickets().execute(

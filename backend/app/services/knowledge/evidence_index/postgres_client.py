@@ -11,9 +11,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...knowledge_contracts.errors import InvalidWorkspaceError
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..embedding.catalog import EMBEDDING_SPACES
-from ..identity.workspace import WorkspaceId
-from ..retrieval.errors import InvalidWorkspaceError
 from . import operations as ops
 from . import postgres_statements as sql
 from .base import EvidenceIndexClient
@@ -93,6 +93,8 @@ class PostgresEvidenceIndexClient(EvidenceIndexClient):
 
     def _statement(self, key: str, checked: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         values = dict(checked)
+        if key in sql.LEXICAL or key in sql.VECTOR_SCOPES:
+            values.setdefault(ops.EXCLUDED_REVISIONS, [])
         if key in sql.LEXICAL:
             return sql.LEXICAL[key], values
         if key in sql.VECTOR_SCOPES:
@@ -112,6 +114,12 @@ class PostgresEvidenceIndexClient(EvidenceIndexClient):
         if key in sql.READ_VECTOR_KEYS:
             values["space_key"] = sql.READ_VECTOR_KEYS[key]
             return sql.READ_VECTOR, values
+        if key == ops.COUNT_REVISION_VECTORS:
+            space = EMBEDDING_SPACES.get(values.pop("space"))
+            if space is None:
+                raise EvidenceIndexContractError()
+            values["space_key"] = space.key
+            return sql.COUNT_REVISION_VECTORS, values
         statements = {
             ops.UPSERT_EVIDENCE_SCOPED: sql.UPSERT_EVIDENCE,
             ops.DELETE_EVIDENCE: sql.DELETE_EVIDENCE,
@@ -128,6 +136,9 @@ class PostgresEvidenceIndexClient(EvidenceIndexClient):
         try:
             async with self._sessions() as session, session.begin():
                 await session.execute(text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}"))
+                if "vector" in values:
+                    # A generic plan can parse the bound vector once per candidate row.
+                    await session.execute(text("SET LOCAL plan_cache_mode = force_custom_plan"))
                 answer = await session.execute(text(statement), values)
                 result = tuple(dict(row) for row in answer.mappings().all()) if rows else int(answer.rowcount or 0)
         except SQLAlchemyError as error:

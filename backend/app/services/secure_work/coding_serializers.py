@@ -11,7 +11,7 @@ from ...models import (
     WorkCodingPipelineStage,
     WorkCodingReviewEvent,
 )
-from .jira_values import iso
+from .work_item_values import iso
 
 
 def serialize_coding_pipeline_config(row: WorkCodingPipelineConfig) -> dict[str, Any]:

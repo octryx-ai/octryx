@@ -12,40 +12,44 @@ type CorpIdentityAssetActionArgs = {
   loadCorpIdentityDetail: (profileId: string | null) => Promise<AdminCorpIdentityDetail | null>;
 };
 
-export function createCorpIdentityAssetActions({
+// Uploads the deck as multipart form data and returns the updated profile; a refusal carries the server's detail.
+async function uploadExampleDeck(profileId: string, file: File): Promise<AdminCorpIdentityDetail> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(
+    `/admin/chat/api/panel/corp-identities/${encodeURIComponent(profileId)}/example-deck`,
+    { method: "POST", credentials: "same-origin", body: form },
+  );
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const payload = (await response.json()) as { detail?: string };
+      detail = payload.detail || detail;
+    } catch {
+      // Keep status text fallback.
+    }
+    throw new Error(detail || "Example deck upload failed");
+  }
+  const payload = (await response.json()) as {
+    profile: AdminCorpIdentityDetail;
+  };
+  return payload.profile;
+}
+
+function createExampleDeckActions({
   readJson,
-  corpIdentityDetail,
   setCorpIdentitySelectedId,
   setCorpIdentityDetail,
   setCorpIdentityActionBusy,
   refreshCorpIdentities,
-  loadCorpIdentityDetail,
 }: CorpIdentityAssetActionArgs) {
   const handleAttachExampleDeck = async (profileId: string, file: File) => {
-    const form = new FormData();
-    form.append("file", file);
     setCorpIdentityActionBusy(`example:${profileId}`);
     try {
-      const response = await fetch(
-        `/admin/chat/api/panel/corp-identities/${encodeURIComponent(profileId)}/example-deck`,
-        { method: "POST", credentials: "same-origin", body: form },
-      );
-      if (!response.ok) {
-        let detail = response.statusText;
-        try {
-          const payload = (await response.json()) as { detail?: string };
-          detail = payload.detail || detail;
-        } catch {
-          // Keep status text fallback.
-        }
-        throw new Error(detail || "Example deck upload failed");
-      }
-      const payload = (await response.json()) as {
-        profile: AdminCorpIdentityDetail;
-      };
-      setCorpIdentitySelectedId(payload.profile.id);
-      setCorpIdentityDetail(payload.profile);
-      await refreshCorpIdentities(payload.profile.id);
+      const profile = await uploadExampleDeck(profileId, file);
+      setCorpIdentitySelectedId(profile.id);
+      setCorpIdentityDetail(profile);
+      await refreshCorpIdentities(profile.id);
     } finally {
       setCorpIdentityActionBusy(null);
     }
@@ -68,6 +72,20 @@ export function createCorpIdentityAssetActions({
     }
   };
 
+  return { handleAttachExampleDeck, handleClearExampleDeck };
+}
+
+function createTemplateActions({
+  readJson,
+  corpIdentityDetail,
+  setCorpIdentityDetail,
+  setCorpIdentityActionBusy,
+  refreshCorpIdentities,
+  loadCorpIdentityDetail,
+}: CorpIdentityAssetActionArgs) {
+  const templateUrl = (profileId: string, templateId: string) =>
+    `/admin/chat/api/panel/corp-identities/${encodeURIComponent(profileId)}/templates/${encodeURIComponent(templateId)}`;
+
   const handleUpdateTemplate = async (
     profileId: string,
     templateId: string,
@@ -75,13 +93,10 @@ export function createCorpIdentityAssetActions({
   ) => {
     setCorpIdentityActionBusy(`update:${templateId}`);
     try {
-      const detail = await readJson<AdminCorpIdentityDetail>(
-        `/admin/chat/api/panel/corp-identities/${encodeURIComponent(profileId)}/templates/${encodeURIComponent(templateId)}`,
-        {
-          method: "PUT",
-          body: JSON.stringify(updates),
-        },
-      );
+      const detail = await readJson<AdminCorpIdentityDetail>(templateUrl(profileId, templateId), {
+        method: "PUT",
+        body: JSON.stringify(updates),
+      });
       setCorpIdentityDetail(detail);
       await refreshCorpIdentities(profileId);
     } finally {
@@ -94,19 +109,13 @@ export function createCorpIdentityAssetActions({
     templateId: string,
     templateName: string,
   ) => {
-    if (
-      !window.confirm(
-        `Delete template "${templateName}" from this profile? The file will not be deleted.`,
-      )
-    ) {
+    const question = `Delete template "${templateName}" from this profile? The file will not be deleted.`;
+    if (!window.confirm(question)) {
       return;
     }
     setCorpIdentityActionBusy(`delete-tpl:${templateId}`);
     try {
-      await readJson<AdminCorpIdentityListResponse>(
-        `/admin/chat/api/panel/corp-identities/${encodeURIComponent(profileId)}/templates/${encodeURIComponent(templateId)}`,
-        { method: "DELETE" },
-      );
+      await readJson<AdminCorpIdentityListResponse>(templateUrl(profileId, templateId), { method: "DELETE" });
       await refreshCorpIdentities(profileId);
       if (corpIdentityDetail?.id === profileId) {
         await loadCorpIdentityDetail(profileId);
@@ -116,5 +125,9 @@ export function createCorpIdentityAssetActions({
     }
   };
 
-  return { handleAttachExampleDeck, handleClearExampleDeck, handleDeleteTemplate, handleUpdateTemplate };
+  return { handleDeleteTemplate, handleUpdateTemplate };
+}
+
+export function createCorpIdentityAssetActions(args: CorpIdentityAssetActionArgs) {
+  return { ...createExampleDeckActions(args), ...createTemplateActions(args) };
 }

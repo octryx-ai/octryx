@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, User, WorkItem
 from ...time_utils import utc_now
-from ..project import get_project_config, get_user_project_ids
+from ..project import get_project_config
+from ..workspace_access.memberships import get_user_project_ids
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +125,25 @@ async def create_platform_work_item(
     await _ingest_item_into_graph(db, item=item)
     await db.flush()
     return item
+
+
+async def open_platform_twin(
+    db: AsyncSession, *, project_id: str, title: Any, issue_type: Any = "task", epic_key: Any = ""
+) -> WorkItem | None:
+    # The oldest open item a create with these values would duplicate. The caller has checked access to the project.
+    wanted_title = str(title or "").strip()[:500]
+    if not wanted_title:
+        return None
+    epic = str(epic_key or "").strip() or None
+    query = select(WorkItem).where(
+        WorkItem.project_id == project_id,
+        WorkItem.source_type == PLATFORM_SOURCE_TYPE,
+        WorkItem.title == wanted_title,
+        WorkItem.issue_type == str(issue_type or "task").strip().lower(),
+        WorkItem.source_status == "open",
+        WorkItem.epic_key.is_(None) if epic is None else WorkItem.epic_key == epic,
+    ).order_by(WorkItem.created_at).limit(1)
+    return (await db.execute(query)).scalar_one_or_none()
 
 
 async def _require_platform_epic(db: AsyncSession, epic_key: str, project: str) -> None:
@@ -245,4 +265,5 @@ __all__ = [
     "add_work_item_note",
     "create_platform_work_item",
     "is_platform_work_item",
+    "open_platform_twin",
 ]

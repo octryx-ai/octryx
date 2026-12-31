@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
-import { TimeText } from "../../admin/utils/TimeText";
+import { useLocale } from "../../i18n/index";
+import { CodingTime } from "./CodingTime";
+import { detailText } from "./codingDetailGerman";
 import { STEP_STATE_LABEL, type CodingSectionKey, type CodingStepState } from "./codingSessionSteps";
 
 const STATE_TONE: Record<CodingStepState, string> = { done: "active", active: "running", problem: "danger", pending: "neutral",
@@ -27,19 +29,21 @@ export function CodingStepSection({
   onToggle: () => void;
   children: ReactNode;
 }) {
-  const stateLabel = state ? STEP_STATE_LABEL[state] : "";
+  const locale = useLocale();
+  const stateLabel = state ? detailText(locale, STEP_STATE_LABEL[state]) : "";
+  const shownTitle = detailText(locale, title);
   return (
     <section
       className={`coding-step ${state ? `is-${state}` : "is-section"}${open ? " is-open" : ""}`}
-      aria-label={state ? `${title}: ${stateLabel}` : title}
+      aria-label={state ? `${shownTitle}: ${stateLabel}` : shownTitle}
       data-testid={`coding-step-${sectionKey}`}
     >
       <button type="button" className="coding-step__head" aria-expanded={open} onClick={onToggle}>
         <span className="coding-step__marker" aria-hidden="true" />
-        <span className="coding-step__title">{title}</span>
+        <span className="coding-step__title">{shownTitle}</span>
         {state ? <span className={`work-badge work-badge--${STATE_TONE[state]}`}>{stateLabel}</span> : null}
-        <span className="coding-step__summary">{summary}</span>
-        {at ? <TimeText value={at} className="coding-step__time" /> : null}
+        <span className="coding-step__summary">{detailText(locale, summary)}</span>
+        {at ? <CodingTime value={at} className="coding-step__time" /> : null}
         <span className="coding-step__chevron" aria-hidden="true">{open ? "▾" : "▸"}</span>
       </button>
       {open ? <div className="coding-step__body">{children}</div> : null}

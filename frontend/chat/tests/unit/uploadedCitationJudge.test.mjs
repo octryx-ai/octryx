@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { originalContentUrl } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
-import { collectAnswerSources, safeSourceUrl } from "../../src/chat/evidence/answerSourceLinks.ts";
+import { originalContentUrl } from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import { collectAnswerSources, safeSourceUrl } from "../../src/features/evidence/answerSourceLinks.ts";
 
 test("the actual uploaded original route already appears in Sources when an answer links it", () => {
   const origin = "http://localhost:8090";

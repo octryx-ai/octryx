@@ -8,6 +8,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from octryx_knowledge.schema import SchemaRules
+
 from .profile_fields import (
     _bounded,
     _comment_prefixes,
@@ -58,12 +60,21 @@ _OPERATIONS = frozenset(
 )
 
 
-def load_profile(path: Path) -> StructuredProfile:
+def _read_document(path: Path) -> dict[str, Any]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise StructuredProfileError("structured profile: not a readable JSON document") from None
-    return parse_profile(raw)
+    if path == PROFILE_PATH:
+        from ..adapters.provider_hooks import record_providers
+
+        # Only the shipped template follows installed providers. Saved workspace scopes are explicit.
+        raw["layers"][LAYER_OPERATIONS]["connector_kinds"] = list(record_providers())
+    return raw
+
+
+def load_profile(path: Path) -> StructuredProfile:
+    return parse_profile(_read_document(path))
 
 
 def _document_parts(raw: object) -> dict[str, Any]:
@@ -169,7 +180,12 @@ def _operations_fields(parts: dict[str, Any]) -> dict[str, Any]:
 def parse_profile(raw: object, *, workspace_revision: int | None = None) -> StructuredProfile:
     if workspace_revision is not None and (type(workspace_revision) is not int or workspace_revision < 1):
         raise StructuredProfileError("structured profile: a workspace revision is a positive integer")
-    parts = _document_parts(raw)
+    document = raw.copy() if isinstance(raw, dict) else raw
+    try:
+        schema = SchemaRules.parse(document.pop("schema", {}) if isinstance(document, dict) else {})
+    except ValueError as error:
+        raise StructuredProfileError(f"structured profile: {error}") from None
+    parts = _document_parts(document)
     top = parts["top"]
     profile = StructuredProfile(
         key=top["key"],
@@ -180,6 +196,7 @@ def parse_profile(raw: object, *, workspace_revision: int | None = None) -> Stru
         **_configuration_fields(parts),
         **_operations_fields(parts),
         workspace_revision=workspace_revision,
+        schema=schema,
     )
     if len(profile.profile_id) > MAX_PROFILE_ID_CHARS:
         raise StructuredProfileError("structured profile: key and version make a profile id that is too long")
@@ -187,7 +204,7 @@ def parse_profile(raw: object, *, workspace_revision: int | None = None) -> Stru
 
 
 def default_profile_document() -> dict[str, Any]:
-    return json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    return _read_document(PROFILE_PATH)
 
 
 @cache

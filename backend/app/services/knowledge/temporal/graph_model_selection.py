@@ -8,19 +8,19 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...gateway_contract.driver import runtime_uses_gateway_driver
+from ...model_access.policy import (
+    MODEL_POLICY_CONFIG_KEY,
+    POLICY_REASON_ALLOW_ALL,
+    POLICY_REASON_EXPLICIT_ALLOW,
+    model_alias_access_decision,
+)
 from ...model_gateway.dispatch_admission import (
     REASON_CONTEXT_MISSING,
     REASON_CONTEXT_NOT_AUTHORIZED,
     REASON_CONTEXT_UNRESOLVABLE,
     admit_runtimes_for_dispatch,
 )
-from ...model_gateway.litellm.policy import (
-    MODEL_POLICY_CONFIG_KEY,
-    POLICY_REASON_ALLOW_ALL,
-    POLICY_REASON_EXPLICIT_ALLOW,
-    model_alias_access_decision,
-)
-from ...model_gateway.litellm.runtime_admission import runtime_uses_gateway_driver
 from .errors import GraphModelUnavailableError
 
 DISPATCH_OWNER = "knowledge_temporal_graph"

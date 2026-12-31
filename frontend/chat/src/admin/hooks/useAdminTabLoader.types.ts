@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AdminAgentMode, PanelAgent } from "../types/adminPanelTypes.agents";
 import type { AdminChannelRow as AdminChannel } from "../components/channelTypes";
-import type { AdminConnector, AdminDatabaseConnector, AdminDatabaseTool, AdminModel, AdminProvider, AdminToolCatalogEntry, AdminUser } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnector, AdminDatabaseConnector, AdminDatabaseTool, AdminModel, AdminProvider, AdminToolCatalogEntry, AdminUser } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { AdminCorpIdentityListResponse, AdminRuntime, AdminRuntimeSettings } from "../types/adminPanelTypes.runtimeCorp";
 import type { MCPCatalogEntry, MCPServer } from "../components/mcpTypes";
 import type {

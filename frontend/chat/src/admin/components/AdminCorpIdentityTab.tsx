@@ -1,10 +1,12 @@
 import { type ChangeEvent, useCallback, useMemo, useRef, useState } from "react";
+import { text as t, useLocale } from "../../i18n/index";
 import { CorpProfileDrawer } from "./corpIdentity/CorpProfileDrawer";
 import { CorpProfilesTable } from "./corpIdentity/CorpProfilesTable";
 import { RefreshIcon, UploadIcon } from "./corpIdentity/corpIdentityIcons";
 import "./corpIdentity/corpIdentity.css";
+import { LocalizedFileInput } from "./LocalizedFileInput";
 import { AdminPresentationFallbackSection } from "./AdminPresentationFallbackSection";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import { useAdminCorpIdentity } from "../hooks/useAdminCorpIdentity";
 import type { ProjectOption } from "../../chatOptionTypes";
 import { EmptyLine } from "../../layout/EmptyLine";
@@ -17,23 +19,24 @@ const TEMPLATE_TYPES = ".potx,.pptx,.dotx,.docx,.xltx,.xlsx";
 // Cancel + Create at the bottom right; the upload is the same call.
 function NewCorpProfilePanel({ busy, onCreate, onClose }: { busy: boolean; onCreate: (file: File) => void; onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null);
+  const locale = useLocale();
+  const fileLabel = t(locale, "Template file (PPTX, DOCX or XLSX)", "Vorlagendatei (PPTX, DOCX oder XLSX)");
   return (
-    <SidePanel title="New corporate identity profile" onClose={onClose} testId="corp-new-profile-panel"
+    <SidePanel title={t(locale, "New corporate identity profile", "Neues Erscheinungsbild-Profil")} onClose={onClose} testId="corp-new-profile-panel"
       footer={(
         <>
-          <button type="button" className="admin-panel__action-btn" onClick={onClose} data-testid="corp-new-profile-cancel">Cancel</button>
+          <button type="button" className="admin-panel__action-btn" onClick={onClose} data-testid="corp-new-profile-cancel">{t(locale, "Cancel", "Abbrechen")}</button>
           <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={!file || busy}
             onClick={() => { if (file) onCreate(file); }} data-testid="corp-new-profile-create">
-            {busy ? "Creating…" : "Create profile"}
+            {busy ? t(locale, "Creating…", "Wird erstellt…") : t(locale, "Create profile", "Profil erstellen")}
           </button>
         </>
       )}
     >
-      <FormSection title="Template">
+      <FormSection title={t(locale, "Template", "Vorlage")}>
         <label className="admin-panel__field">
-          <span>Template file (PPTX, DOCX or XLSX)</span>
-          <input type="file" accept={TEMPLATE_TYPES} data-testid="corp-new-profile-file"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setFile(event.target.files?.[0] ?? null)} />
+          <span>{fileLabel}</span>
+          <LocalizedFileInput label={fileLabel} accept={TEMPLATE_TYPES} testId="corp-new-profile-file" onFile={setFile} />
         </label>
       </FormSection>
     </SidePanel>
@@ -94,10 +97,11 @@ function useCorpIdentityPage() {
 
 /** The profile count with Refresh and "New profile from template". */
 function CorpIdentityHeader({ count, onRefresh, onNewProfile }: { count: number; onRefresh: () => void; onNewProfile: () => void }) {
+  const locale = useLocale();
   return (
     <div className="corp-header">
       <span className="corp-header__title">
-        Profiles ({count})
+        {t(locale, "Profiles (", "Profile (")}{count})
       </span>
       <div className="corp-header__actions">
         <button
@@ -106,7 +110,7 @@ function CorpIdentityHeader({ count, onRefresh, onNewProfile }: { count: number;
           onClick={onRefresh}
         >
           <RefreshIcon />
-          Refresh
+          {t(locale, "Refresh", "Aktualisieren")}
         </button>
         <button
           type="button"
@@ -115,7 +119,7 @@ function CorpIdentityHeader({ count, onRefresh, onNewProfile }: { count: number;
           data-testid="corp-new-profile"
         >
           <UploadIcon />
-          + New profile from template
+          {t(locale, "+ New profile from template", "+ Neues Profil aus Vorlage")}
         </button>
       </div>
     </div>
@@ -127,10 +131,13 @@ export function AdminCorpIdentityTab({ projects }: AdminCorpIdentityTabProps) {
     state, addingTemplateTo, setAddingTemplateTo, showNewProfile, setShowNewProfile, mergeInputRef, createProfile,
     handleMergeFileChange, selectedProfile, handleCloseDrawer,
   } = useCorpIdentityPage();
+  const locale = useLocale();
 
   return (
     <div className="admin-users">
-      <p className="admin-panel__hint" data-testid="corp-purpose">Used for generated documents and as the default look of the products specified in Spec Studio. Octryx's own look: Branding.</p>
+      <p className="admin-panel__hint" data-testid="corp-purpose">{t(locale,
+        "Used for generated documents and as the default look of the products specified in Spec Studio. Octryx's own look: Branding.",
+        "Gilt für erzeugte Dokumente und als Standardaussehen der im Spec Studio beschriebenen Produkte. Das Aussehen von Octryx selbst: Branding.")}</p>
       <AdminPresentationFallbackSection />
       {state.corpIdentityError ? <p role="alert">{state.corpIdentityError}</p> : null}
       {/* Hidden inputs */}
@@ -148,8 +155,8 @@ export function AdminCorpIdentityTab({ projects }: AdminCorpIdentityTabProps) {
         onNewProfile={() => setShowNewProfile(true)} />
 
       {state.corpIdentityProfiles.length === 0 ? (
-        <EmptyLine text="No corporate identity profiles yet."
-          action={{ label: "New profile from template", onClick: () => setShowNewProfile(true) }} testId="corp-empty" />
+        <EmptyLine text={t(locale, "No corporate identity profiles yet.", "Noch keine Erscheinungsbild-Profile.")}
+          action={{ label: t(locale, "New profile from template", "Neues Profil aus Vorlage"), onClick: () => setShowNewProfile(true) }} testId="corp-empty" />
       ) : (
         <CorpProfilesTable state={state} />
       )}

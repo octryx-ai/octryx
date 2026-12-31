@@ -1,3 +1,4 @@
+import { SERVICENOW_OIDC_FIELDS } from "../../src/admin/providers/servicenow/oidcFields.ts";
 // Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/oidcClientCredentials.test.mjs
 //
 // OpenID Connect client credentials as a connector sign-in method.
@@ -19,7 +20,6 @@ import { atlassianAuthSaveFields, storedAuthSummary } from "../../src/admin/comp
 import { atlassianAuthView } from "../../src/admin/components/connectorsTab/atlassianAuthView.ts";
 import { authModeFields, authOwnedFields } from "../../src/admin/components/connectorsTab/atlassianAuthModes.ts";
 import {
-  SERVICENOW_OIDC_FIELDS,
   atlassianOidcFields,
   testCodeHint,
   testResultHint,

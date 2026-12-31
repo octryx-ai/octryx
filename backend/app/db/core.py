@@ -5,17 +5,14 @@ from __future__ import annotations
 import asyncio
 import weakref
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Engine, event, text
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Session
+from sqlalchemy import Engine, event, text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import AsyncAdaptedQueuePool, NullPool
 
 from ..config import get_settings
-from ..services.data_access import read_filter
-from ..services.observability import agent_metrics
+from ..orm import Base
 from .sqlite import SQLITE_WAL_JOURNAL_SIZE_LIMIT_BYTES, startup_db_lock
 
 settings = get_settings()
@@ -39,10 +36,6 @@ async_session_factory = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 # A write that must commit apart from its caller (the secret-access audit row) never borrows a second connection from
@@ -80,39 +73,6 @@ def _dispose_independent_engine(engine: Engine) -> None:
         independent.sync_engine.dispose()
 
 
-def _coerce_aware_datetime_to_naive_utc(value: object) -> object:
-    if isinstance(value, datetime) and value.tzinfo is not None:
-        return value.astimezone(UTC).replace(tzinfo=None)
-    return value
-
-
-def _normalize_naive_datetime_columns(instance: object) -> None:
-    mapper = getattr(instance, "__mapper__", None)
-    if mapper is None:
-        return
-    for column_attr in mapper.column_attrs:
-        columns = getattr(column_attr, "columns", ())
-        if len(columns) != 1:
-            continue
-        column = columns[0]
-        if not isinstance(column.type, DateTime) or column.type.timezone:
-            continue
-        current_value = getattr(instance, column_attr.key, None)
-        normalized_value = _coerce_aware_datetime_to_naive_utc(current_value)
-        if normalized_value is not current_value:
-            setattr(instance, column_attr.key, normalized_value)
-
-
-agent_metrics.install()  # counts committed agent rows for /metrics (services/observability/agent_metrics.py)
-read_filter.install()
-
-
-@event.listens_for(Session, "before_flush")
-def _normalize_session_datetimes(session, _flush_context, _instances):
-    for instance in set(session.new).union(session.dirty):
-        _normalize_naive_datetime_columns(instance)
-
-
 def _configure_sqlite(dbapi_connection, _connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA journal_mode=WAL")
@@ -121,6 +81,24 @@ def _configure_sqlite(dbapi_connection, _connection_record):
     cursor.execute("PRAGMA busy_timeout=60000")
     cursor.execute(f"PRAGMA journal_size_limit={SQLITE_WAL_JOURNAL_SIZE_LIMIT_BYTES}")
     cursor.close()
+
+
+async def sqlite_transaction_connection(db: AsyncSession) -> AsyncConnection | None:
+    # Reuse the active SQLite transaction for a savepoint instead of contending with our own write lock.
+    if db.get_bind().dialect.name != "sqlite" or not db.in_transaction():
+        return None
+    connection = await db.connection()
+    raw = await connection.get_raw_connection()
+    return connection if raw.driver_connection.in_transaction else None
+
+
+async def ensure_savepoint_transaction(db: AsyncSession) -> None:
+    # SQLite can defer BEGIN past a first SAVEPOINT, making RELEASE commit the outer work.
+    if db.get_bind().dialect.name == "sqlite":
+        connection = await db.connection()
+        raw = await connection.get_raw_connection()
+        if not raw.driver_connection.in_transaction:
+            await connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def configure_sqlite_connections(engine: AsyncEngine) -> None:

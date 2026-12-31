@@ -11,7 +11,7 @@ import { makeLoader, text } from "./automationTestLoader.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cannotSignTimestamp, outcomeLabel, stateLine, timestampFixedReason, weekLine } from "../../src/admin/components/inboundWebhooks/inboundWebhookModel.ts";
+import { cannotSignTimestamp, outcomeLabel, outcomeStatusTone, resultLabel, stateLine, timestampFixedReason, weekLine } from "../../src/admin/components/inboundWebhooks/inboundWebhookModel.ts";
 
 const { act } = TestRenderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -132,13 +132,27 @@ test("every outcome reads in words and the time stays on one line", () => {
   // The alerts are a DataTable; the Received column keeps one line and the outcome is a StatusLabel.
   const rows = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),
     "../../src/admin/components/inboundWebhooks/InboundEventRows.tsx"), "utf8");
-  assert.match(rows, /key: "time",\s+header: "Received",\s+nowrap: true,/);
-  assert.match(rows, /<StatusLabel label=\{outcomeLabel\(event\.outcome\)\}/);
+  assert.match(rows, /key: "time",\s+header: text\(locale, "Received", "Empfangen"\),\s+nowrap: true,/);
+  assert.match(rows, /<StatusLabel label=\{outcomeLabel\(event\.outcome, locale\)\}/);
+});
+
+test("the empty inbound page offers New webhook once, in the header", async () => {
+  const readJson = async (url) => (url.endsWith("/catalog") ? { sources: SOURCES } : []);
+  const { InboundWebhooksPage } = makeLoader({ "/AutomationIcon": { AutomationIcon: () => null } })("admin/components/inboundWebhooks/InboundWebhooksPage.tsx");
+  let view;
+  await act(async () => { view = TestRenderer.create(createElement(InboundWebhooksPage, { projects: [], readJson })); });
+  assert.match(text(view.root), /No inbound webhooks yet\./);
+  assert.equal(view.root.findAll((node) => node.type === "button" && text(node).trim() === "New webhook").length, 1);
+});
+
+test("the inbound words have a German form; a channel keeps its own name", () => {
+  assert.equal(outcomeLabel("rejected_replay", "de"), "Duplikat");
+  assert.equal(weekLine(HOOK, "de"), "9 Alarme diese Woche · 3 als Wiederholung gruppiert");
+  assert.equal(resultLabel(HOOK), "Run history only");
+  assert.equal(resultLabel({ ...HOOK, result_to: { kind: "channel", label: "Ops room" } }, "de"), "Ops room");
 });
 
 test("an outcome's colour follows the one state scale: only exceptions are coloured", () => {
-  const { outcomeStatusTone } = makeLoader({ "/AutomationIcon": { AutomationIcon: () => null } })(
-    "admin/components/inboundWebhooks/InboundEventRows.tsx");
   assert.equal(outcomeStatusTone("completed"), "success");
   assert.equal(outcomeStatusTone("started"), "info");
   assert.equal(outcomeStatusTone("rejected_signature"), "problem");

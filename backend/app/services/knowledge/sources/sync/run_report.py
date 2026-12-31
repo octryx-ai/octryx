@@ -14,7 +14,7 @@ from .....models.project.knowledge_source_sync import (
     KnowledgeSourceConnector,
     KnowledgeSourceSyncItem,
 )
-from .contract import WITHHELD_REASONS
+from .contract import WITHHELD_REASONS, AclFacet
 from .cursor import SyncCursor
 from .incremental import MODE_FULL
 from .items import ConnectorRef
@@ -40,6 +40,7 @@ class RunReport:
     # once; a repeat of an unfinished one still keeps the header pass from counting as clean.
     handled: dict[str, str] = field(default_factory=dict)
     repeated_unfinished: int = 0
+    audiences: dict[str, AclFacet | None] = field(default_factory=dict, repr=False)
     # The space of an item and the connection of each space, when the connector reports them.
     scope_of: Callable[[str], str | None] | None = field(default=None, repr=False)
     scope_connections: dict[str, tuple[str, str]] = field(default_factory=dict)
@@ -73,6 +74,21 @@ class RunReport:
 
     def is_new(self, item: object) -> bool:
         return getattr(item, "external_id", None) not in self.handled
+
+    def conflicting_access(self, external_id: str, acl: AclFacet) -> bool:
+        previous = self.audiences.setdefault(external_id, acl)
+        if previous is None or previous == acl:
+            return False
+        # Neither listing takes precedence. Suppress the earlier title and replace its outcome once.
+        self.audiences[external_id] = None
+        outcome = self.handled.pop(external_id, None)
+        if outcome is not None:
+            self.counts[outcome] -= 1
+            bucket = self._scope_bucket(external_id)
+            if bucket is not None:
+                bucket[outcome] -= 1
+        self.outcomes[:] = [row for row in self.outcomes if row["external_id"] != external_id]
+        return True
 
     def repeats(self, external_id: str) -> bool:
         earlier = self.handled.get(external_id)

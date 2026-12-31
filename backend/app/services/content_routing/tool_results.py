@@ -6,21 +6,22 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..content_detection.examination import examine_text
-from ..content_detection.masking import WITHHELD_TEXT, PlaceholderSpans
-from ..content_detection.registry import combined_definitions, detector_set_for
-from ..content_detection.scanner import ScanReport, Segment
-from ..content_detection.vocabulary import SOURCE_TOOL_RESULT
-from ..content_security.handling import (
+from ..content_contract.handling import (
     PLATFORM_SESSION_WITHOUT_WORKSPACE,
     REASON_HANDLING_UNAVAILABLE,
     SURFACE_PLATFORM,
     ContentHandlingUnavailableError,
     PlatformScope,
 )
-from ..content_security.handling_store import content_handling_isolated
-from ..content_security.transport import mask_run
-from ..policy_engine.runtime import MODE_ENFORCE, current_runtime
+from ..content_detection.examination import examine_text
+from ..content_detection.masking import WITHHELD_TEXT, PlaceholderSpans
+from ..content_detection.registry import combined_definitions, detector_set_for
+from ..content_detection.scanner import ScanReport, Segment
+from ..content_detection.transport import mask_run
+from ..content_detection.vocabulary import SOURCE_TOOL_RESULT
+from ..content_handling.store import content_handling_isolated
+from ..policy_evaluation.runtime import current_runtime
+from ..policy_evaluation.runtime_state import MODE_ENFORCE
 from .conversation_state import load_state, remember
 from .decision import (
     REASON_CONTENT_POLICY_DENIED,

@@ -7,10 +7,10 @@ import re
 import time
 from collections.abc import Mapping
 
+from octryx_plugins.delivery import SIGNATURE_HEADER, TIMESTAMP_HEADER
+
 from ..inbound_alerts.signature import TIMESTAMP_TOLERANCE_SECONDS, sign_timestamped
 
-TIMESTAMP_HEADER = "x-octryx-timestamp"
-SIGNATURE_HEADER = "x-octryx-signature"
 _TIMESTAMP = re.compile(r"[0-9]{1,12}")
 SIGNATURE_INVALID = "signature_invalid"
 TIMESTAMP_OUTSIDE_WINDOW = "timestamp_outside_window"

@@ -134,7 +134,7 @@ async def test_a_removed_needs_auth_mark_is_kept_on_the_session_and_counted(clie
     # A device turn's launcher removes Claude Code's "needs authentication" mark for the platform server (a broken
     # turn's mark would hide the platform tools for ~15 minutes) and says so at registration.
     from app.models import Session
-    from app.services.agent_gateway.contract import SESSION_KEY_METADATA
+    from app.services.gateway_contract.agent import SESSION_KEY_METADATA
     from app.services.observability import device_report_metrics, workflow_metrics
 
     workflow_metrics.reset()

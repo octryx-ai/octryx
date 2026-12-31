@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import DeviceJob, Session, UsageEvent
-from .slots import child_task
+from ...session_contracts.child_tasks import child_task
 
 REASON_CHILD_BUDGET_EXHAUSTED = "child_budget_exhausted"
 

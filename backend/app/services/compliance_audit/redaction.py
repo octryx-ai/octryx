@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..model_gateway.inbound.secret_scan import contains_secret
 from ..redaction_policy import is_secret_setting_key, is_sensitive_key, looks_like_secret_value, setting_key_words
+from ..secret_scan import contains_secret
 
 REDACTED = "[REDACTED]"
 _KEY_FRAGMENTS = ("api_key", "credential", "password", "private_key", "secret", "token")

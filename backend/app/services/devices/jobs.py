@@ -8,9 +8,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceJob, UserDevice
+from ...runtime_lifecycle import get_platform_runtime
 from ...time_utils import utc_now
+from ..data_access.new_work_hold import HELD_CODE, new_work_held
+from ..runner_access.runner_tenant import close_other_tenants
+from ..session_contracts.child_tasks import child_stopped
 from .engine_state import resumable_from_snapshot
 from .job_events import _continue_run
+from .job_recovery import DELIVERED_TURN_STATES
 from .job_state import (
     ACTIVE_STATUSES,
     BUSY_STATUSES,
@@ -31,7 +36,6 @@ from .job_state import (
     _audit,
 )
 from .runner_pool import RUNNER_SERVICE_KIND
-from .runner_tenant import close_other_tenants
 
 
 async def active_job_count(db: AsyncSession, device_id: str) -> int:
@@ -42,12 +46,11 @@ async def active_job_count(db: AsyncSession, device_id: str) -> int:
 
 
 async def counted_job_count(db: AsyncSession, device_id: str) -> int:
-    from ..workflow_runs.teamwork.slots import slot_free_sessions
 
     sessions = [str(row) for row in (await db.execute(
         select(DeviceJob.session_id).where(DeviceJob.device_id == device_id, DeviceJob.status.in_(ACTIVE_STATUSES))
     )).scalars().all()]
-    free = await slot_free_sessions(db, sessions) if sessions else set()
+    free = await get_platform_runtime().device_workflows.slot_free_sessions(db, sessions) if sessions else set()
     return sum(1 for session_id in sessions if session_id not in free)
 
 
@@ -65,8 +68,12 @@ async def mark_lost_jobs(db: AsyncSession, *, device_id: str | None = None) -> l
                                     DeviceJob.disconnected_at <= cutoff)
     if device_id is not None:
         query = query.where(DeviceJob.device_id == device_id)
-    lost = list((await db.execute(query)).scalars().all())
+    # Locked and read again: a reconnect or an answer committed meanwhile wins.
+    lost = list((await db.execute(query.order_by(DeviceJob.id).with_for_update().execution_options(
+        populate_existing=True))).scalars().all())
     for job in lost:
+        if job.turn_state in DELIVERED_TURN_STATES:
+            job.stop_state = "pending"  # the device stops the turn should it come back with it
         job.status, job.status_reason, job.finished_at = STATUS_LOST, "device_offline", utc_now()
         _audit(db, actor_id=job.owner_user_id, action="device.job.lost", job=job, details={})
     for job in lost:
@@ -81,6 +88,9 @@ async def start_turn(
     permission_mode: str = "", effort: str = "", fresh_session: bool = False, resume_session_id: str = "",
     waiting: DeviceJob | None = None,
 ) -> DeviceJob:
+    # A turn that waited for a runner was checked before its claim (``runner_queue``) and is not refused here.
+    if waiting is None and await new_work_held(db, workspace_id, person_id=owner_user_id):
+        raise DeviceJobError(HELD_CODE, 409)
     previous = await thread_job(db, session_id) if waiting is None else await _ran_before(db, waiting)
     same_target = previous is not None and (previous.device_id, previous.folder, previous.profile) == (
         device.id, folder, profile)
@@ -173,7 +183,8 @@ async def request_stop(db: AsyncSession, job: DeviceJob, *, actor_id: str) -> No
         job.stop_state = "pending"
     _audit(db, actor_id=actor_id, action="device.job.stop_requested", job=job, details={"turn_id": job.turn_id})
     await db.flush()
-    await _child_stopped(db, job, "stopped_by_owner")
+    # A stopped child's batch is not reported back on its own: the stop must not restart the parent.
+    await child_stopped(db, job.session_id, "stopped_by_owner")
     if ended:
         await _turn_never_ran(db, job)
 
@@ -197,25 +208,18 @@ async def stop_active_jobs(db: AsyncSession, *, actor_id: str, reason: str,
         _audit(db, actor_id=actor_id, action="device.job.stop_requested", job=job, details={"reason": reason})
     await db.flush()
     for job in jobs:
-        await _child_stopped(db, job, reason)
+        await child_stopped(db, job.session_id, reason)
     for job in never_ran:
         # A mass stop (emergency, a switched-off pool) starts no queued sibling: its hold is not visible here yet.
         await _turn_never_ran(db, job, start_next=False)
     return jobs
 
 
-async def _child_stopped(db: AsyncSession, job: DeviceJob, reason: str) -> None:
-    # A stopped child's batch is not reported back on its own: the stop must not restart the parent.
-    from ..session.children.ended import child_stopped
-
-    await child_stopped(db, job.session_id, reason)
-
-
 async def _turn_never_ran(db: AsyncSession, job: DeviceJob, *, start_next: bool = True) -> None:
     # A stopped turn that never reached a device reports no end of its own.
-    from ..session.children.ended import child_turn_ended
 
-    await child_turn_ended(db, job.session_id, failed=True, start_next=start_next)
+    children = get_platform_runtime().sessions.children
+    await children.child_turn_ended(db, job.session_id, failed=True, start_next=start_next)
 
 
 __all__ = [

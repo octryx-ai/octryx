@@ -1,16 +1,51 @@
-"""Readers of the parts of a Bitbucket webhook payload: repository, pull request, commits, build, people."""
+"""Reads a Bitbucket webhook payload into its parts: repository, pull request, commits, build, people."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
-from .secure_work.jira_values import blank_to_none, object_value
+from .connector_watcher_values import without_empty_values
+from .secure_work.work_item_values import blank_to_none, object_value
+
+
+@dataclass(frozen=True, slots=True)
+class BitbucketEvent:
+    # A part the payload does not carry is empty; ref_change is the provider's raw entry.
+    repository: dict[str, Any]
+    pull_request: dict[str, Any]
+    ref_change: dict[str, Any]
+    commit: dict[str, Any]
+    commits: list[dict[str, Any]]
+    build: dict[str, Any]
+    comment: dict[str, Any]
+    reviewer: dict[str, Any]
+    actor: str | None
+
+    @property
+    def changed_branch(self) -> str | None:
+        return _short_ref(self.ref_change.get("refId") or self.ref_change.get("ref_id"))
+
+
+def read_bitbucket_event(payload: dict[str, Any]) -> BitbucketEvent:
+    ref_change = _first_ref_change(payload)
+    return BitbucketEvent(
+        repository=_payload_repository(payload),
+        pull_request=_pull_request(payload),
+        ref_change=ref_change,
+        commit=_commit(payload, ref_change=ref_change),
+        commits=_commits(payload),
+        build=_build(payload),
+        comment=_comment(payload),
+        reviewer=_reviewer(payload),
+        actor=_actor(payload),
+    )
 
 
 def _payload_repository(payload: dict[str, Any]) -> dict[str, Any]:
     repo = object_value(payload.get("repository") or payload.get("repo"))
     project = object_value(repo.get("project"))
-    return _drop_empty(
+    return without_empty_values(
         {
             "project_key": repo.get("project_key") or project.get("key"),
             "slug": repo.get("slug") or repo.get("name"),
@@ -24,7 +59,7 @@ def _pull_request(payload: dict[str, Any]) -> dict[str, Any]:
     pr = object_value(payload.get("pullRequest") or payload.get("pull_request") or payload.get("pr"))
     from_ref = object_value(pr.get("fromRef") or pr.get("from_ref"))
     to_ref = object_value(pr.get("toRef") or pr.get("to_ref"))
-    return _drop_empty(
+    return without_empty_values(
         {
             "id": str(pr.get("id")) if pr.get("id") is not None else None,
             "title": pr.get("title"),
@@ -42,7 +77,7 @@ def _pull_request(payload: dict[str, Any]) -> dict[str, Any]:
 def _repository_from_ref(ref: dict[str, Any]) -> dict[str, Any]:
     repo = object_value(ref.get("repository"))
     project = object_value(repo.get("project"))
-    return _drop_empty(
+    return without_empty_values(
         {
             "project_key": project.get("key") or repo.get("project_key"),
             "slug": repo.get("slug") or repo.get("name"),
@@ -64,7 +99,7 @@ def _commit(payload: dict[str, Any], *, ref_change: dict[str, Any]) -> dict[str,
     commits = _commits(payload)
     if not explicit and commits:
         explicit = object_value(commits[0])
-    return _drop_empty(
+    return without_empty_values(
         {
             "hash": (
                 explicit.get("hash")
@@ -85,7 +120,7 @@ def _commits(payload: dict[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         return []
     return [
-        _drop_empty(
+        without_empty_values(
             {
                 "hash": item.get("hash") or item.get("id"),
                 "message": item.get("message"),
@@ -100,7 +135,7 @@ def _commits(payload: dict[str, Any]) -> list[dict[str, Any]]:
 def _comment(payload: dict[str, Any]) -> dict[str, Any]:
     comment = object_value(payload.get("comment"))
     anchor = object_value(comment.get("anchor"))
-    return _drop_empty(
+    return without_empty_values(
         {
             "id": str(comment.get("id")) if comment.get("id") is not None else None,
             "text": comment.get("text"),
@@ -115,7 +150,7 @@ def _comment(payload: dict[str, Any]) -> dict[str, Any]:
 def _reviewer(payload: dict[str, Any]) -> dict[str, Any]:
     participant = object_value(payload.get("participant") or payload.get("reviewer"))
     user = object_value(participant.get("user")) if participant else {}
-    return _drop_empty(
+    return without_empty_values(
         {
             "name": user.get("name") or participant.get("name"),
             "display_name": user.get("displayName") or participant.get("display_name"),
@@ -134,7 +169,7 @@ def _reviewers(pr: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _build(payload: dict[str, Any]) -> dict[str, Any]:
     build = object_value(payload.get("build") or payload.get("build_status"))
-    return _drop_empty(
+    return without_empty_values(
         {
             "key": build.get("key") or payload.get("build_key"),
             "state": build.get("state") or payload.get("build_state"),
@@ -177,7 +212,3 @@ def _short_ref(value: Any) -> str | None:
     if not text:
         return None
     return str(text).removeprefix("refs/heads/")
-
-
-def _drop_empty(value: dict[str, Any]) -> dict[str, Any]:
-    return {key: current for key, current in value.items() if current not in (None, "", [], {})}

@@ -44,6 +44,32 @@ function Brand({ title }: { title: string }) {
   return <div className="mk-brand">{title}</div>;
 }
 
+function ItemBlock({ block, path }: { block: Block; path: string }) {
+  return (
+    <Mark path={path} name={block.title || "Item"} className="mk-item">
+      <div className="mk-art">{block.icon ? <Icon name={block.icon} size={24} /> : null}<span>{block.icon ? "" : block.art}</span></div>
+      <div className="mk-item__body">
+        <div className="mk-h2">{block.title}</div>
+        {block.meta ? <div className="mk-muted mk-small">{block.meta}</div> : null}
+        {block.badge ? <span className={`mk-chip mk-tone-${tone(block.badge_tone)}`}>{block.badge}</span> : null}
+      </div>
+      {block.icon && block.art ? <span className="mk-num mk-muted">{block.art}</span> : null}
+    </Mark>
+  );
+}
+
+function KpisBlock({ block, path }: { block: Block; path: string }) {
+  return (
+    <Mark path={path} name="Figures" className="mk-kpis">
+      {(block.items ?? []).map((item, i) => (
+        <div key={i} className="mk-kpi" data-mock-path={`${path}.${i}`} data-mock-name={item.label}>
+          <span className="mk-num mk-kpi__value">{item.value}</span><span className="mk-muted mk-small">{item.label}</span>
+        </div>
+      ))}
+    </Mark>
+  );
+}
+
 function BlockView({ block, path, onGo }: { block: Block; path: string; onGo?: (id: string) => void }): ReactNode {
   const text = block.text ?? "";
   switch (block.type) {
@@ -60,16 +86,7 @@ function BlockView({ block, path, onGo }: { block: Block; path: string; onGo?: (
       <Mark path={path} name="Row" className="mk-row">
         {(block.blocks ?? []).map((child, i) => <BlockView key={i} block={child} path={`${path}.${i}`} onGo={onGo} />)}
       </Mark>);
-    case "item": return (
-      <Mark path={path} name={block.title || "Item"} className="mk-item">
-        <div className="mk-art">{block.icon ? <Icon name={block.icon} size={24} /> : null}<span>{block.icon ? "" : block.art}</span></div>
-        <div className="mk-item__body">
-          <div className="mk-h2">{block.title}</div>
-          {block.meta ? <div className="mk-muted mk-small">{block.meta}</div> : null}
-          {block.badge ? <span className={`mk-chip mk-tone-${tone(block.badge_tone)}`}>{block.badge}</span> : null}
-        </div>
-        {block.icon && block.art ? <span className="mk-num mk-muted">{block.art}</span> : null}
-      </Mark>);
+    case "item": return <ItemBlock block={block} path={path} />;
     case "button": return (
       <Mark path={path} name={text || "Button"} className={`mk-btn${block.variant === "secondary" ? " mk-btn--secondary" : ""}`}>
         <span onClick={block.go && onGo ? () => onGo(block.go as string) : undefined}>{text}</span>
@@ -96,13 +113,7 @@ function BlockView({ block, path, onGo }: { block: Block; path: string; onGo?: (
       <Mark path={path} name={text} className="mk-big">
         <div className="mk-num mk-big__value">{text}</div>{block.sub ? <div className="mk-big__sub">{block.sub}</div> : null}
       </Mark>);
-    case "kpis": return (
-      <Mark path={path} name="Figures" className="mk-kpis">
-        {(block.items ?? []).map((item, i) => (
-          <div key={i} className="mk-kpi" data-mock-path={`${path}.${i}`} data-mock-name={item.label}>
-            <span className="mk-num mk-kpi__value">{item.value}</span><span className="mk-muted mk-small">{item.label}</span>
-          </div>))}
-      </Mark>);
+    case "kpis": return <KpisBlock block={block} path={path} />;
     case "empty": return (
       <Mark path={path} name={block.title || "Empty state"} className="mk-empty">
         <Icon name={block.icon} size={48} /><div className="mk-h2">{block.title}</div>

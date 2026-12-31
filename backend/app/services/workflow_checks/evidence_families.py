@@ -7,37 +7,26 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from ...tool_contracts.evidence_envelope import (
+    EMPTY,
+    ENVELOPE_TOOLS,
+    ENVELOPE_VERSION,
+    OK,
+    REFUSED,
+    STATUSES,
+    TOOL_FAMILY,
+    UNAVAILABLE,
+    evidence_envelope,
+    with_envelope,
+)
+from ..inbound_alert_contracts import EVIDENCE_FAMILIES as FAMILIES
 from .library import ToolUse
 
-FAMILIES = ("kubernetes", "logs", "metrics", "ci_deploy", "tickets", "knowledge")
-OK, EMPTY, UNAVAILABLE, REFUSED = "ok", "empty", "unavailable", "refused"
-STATUSES = (OK, EMPTY, UNAVAILABLE, REFUSED)
 # Not a record status: the per-family verdict of a family no record answered (or only out of scope).
 MISSING = "missing"
-ENVELOPE_VERSION = 1
 
-TOOL_FAMILY: dict[str, str] = {
-    "get_pod_logs": "kubernetes",
-    "list_failed_pods": "kubernetes",
-    "get_k8s_events": "kubernetes",
-    "query_loki": "logs",
-    "query_prometheus": "metrics",
-    "list_jenkins_builds": "ci_deploy",
-    "get_pipeline_logs": "ci_deploy",
-    "list_pipelines": "ci_deploy",
-    "aws_deployment_timeline": "ci_deploy",
-    "search_jira_tickets": "tickets",
-    "get_jira_ticket": "tickets",
-    "list_servicenow_incidents": "tickets",
-    "get_servicenow_record": "tickets",
-    "list_servicenow_changes": "tickets",
-    "knowledge_search": "knowledge",
-    "knowledge_read": "knowledge",
-}
 # The server tools that write their own envelope. Only theirs is trusted: any other tool's result could carry
 # an ``evidence`` key from remote content.
-ENVELOPE_TOOLS = frozenset({"get_pod_logs", "list_failed_pods", "get_k8s_events", "query_loki", "query_prometheus",
-                            "list_jenkins_builds"})
 # The families whose sources are scoped to the alert target; their records count only for the matching target.
 SCOPED_FAMILIES = frozenset({"kubernetes", "logs", "metrics", "ci_deploy"})
 WINDOWED_FAMILIES = frozenset({"logs", "metrics", "ci_deploy"})
@@ -50,25 +39,6 @@ _LIST_KEYS = ("builds", "incidents", "changes", "records", "issues", "tickets", 
 _RECORD_KEYS = ("record", "issue", "ticket", "content", "text", "logs")
 _META_KEYS = frozenset({"source", "query", "jql", "provider", "namespace", "pod", "container", "tail_lines",
                         "_prompt_result_source", "artifact_id", "evidence"})
-
-
-def evidence_envelope(family: str, status: str, *, target_id: str | None, namespace: str | None,
-                      window: dict | None, count: int, reason: str = "") -> dict:
-    window = window if isinstance(window, Mapping) else None
-    return {
-        "v": ENVELOPE_VERSION,
-        "family": family,
-        "status": status,
-        "target_id": target_id or None,
-        "namespace": namespace or None,
-        "window": {"start": window.get("start"), "end": window.get("end")} if window else None,
-        "count": max(0, int(count or 0)),
-        "reason": str(reason or "")[:200],
-    }
-
-
-def with_envelope(result: dict[str, Any], envelope: dict[str, Any]) -> dict[str, Any]:
-    return {"evidence": envelope, **{key: value for key, value in result.items() if key != "evidence"}}
 
 
 @dataclass(frozen=True)
@@ -252,37 +222,30 @@ def evaluate_families(records: Sequence[dict], *, required: Sequence[str], scope
     return FAILED, detail, unresolved, statuses
 
 
-def _alert_readers() -> tuple[Any, Any]:
-    from ..workflow_runs.alert_context import alert_target_of, alert_window_of
-
-    return alert_target_of, alert_window_of
-
-
 def alert_gate_scope(run: Any) -> dict[str, Any] | None:
-    target_of, window_of = _alert_readers()
-    target = target_of(run)
-    if not isinstance(target, Mapping):
+    from ..workflow_run_contracts.run_alert import alert_target_of, alert_window_of
+
+    if (target := alert_target_of(run)) is None:
         return None
     kubernetes = target.get("kubernetes") if isinstance(target.get("kubernetes"), Mapping) else {}
-    window = window_of(run)
+    window = alert_window_of(run)
     return {
         "target_id": _str(target.get("id") or target.get("target_id")),
         "namespace": _str(kubernetes.get("namespace")),
         "required_families": required_families_of(target),
-        "window": ({"start": _iso(window[0]), "end": _iso(window[1]) if window[1] else None} if window else None),
+        "window": {"start": _iso(window[0]), "end": _iso(window[1])} if window else None,
     }
 
 
 async def session_gate_scope(db: Any, session_id: str | None) -> dict[str, Any] | None:
-    from ..workflow_runs.records import active_run_for_session
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
 
     run = await active_run_for_session(db, session_id) if db is not None else None
     return alert_gate_scope(run) if run is not None else None
 
 
-def _iso(value: datetime) -> str:
-    moment = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
-    return moment.isoformat().replace("+00:00", "Z")
+def _iso(moment: datetime | None) -> str | None:
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z") if moment else None
 
 
 __all__ = [

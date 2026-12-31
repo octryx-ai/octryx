@@ -13,10 +13,11 @@ from ...db import core as db_core
 from ...db.lock_errors import is_sqlite_lock_error
 from ...models import DeviceJob, User
 from ...models import Session as AgentSession
+from ..session_contracts.turn_end import CompletedTurnHandler, UnfinishedTurnHandler
+from ..session_contracts.turn_refusals import TurnRefusal, TurnRefusalState, TurnRefusedError
+from ..session_contracts.turn_request import PreparedTurn, TurnRequest
 from . import turn_prepare
 from .turn_handoff import held_by_gate, runner_turn_kwargs
-from .turn_refusals import TurnRefusal, TurnRefusalState, TurnRefusedError
-from .turn_request import PreparedTurn, TurnRequest
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,10 @@ async def prepare_turn(request: TurnRequest, *, session_factory=None) -> Prepare
     return TurnRefusal(TurnRefusalState.PREPARATION_FAILED, "Unable to prepare chat turn")
 
 
-async def start_turn(request: TurnRequest, *, session_factory=None) -> PreparedTurn | TurnRefusal:
+async def start_turn(
+    request: TurnRequest, *, on_turn_unfinished: UnfinishedTurnHandler, on_turn_completed: CompletedTurnHandler,
+    session_factory=None,
+) -> PreparedTurn | TurnRefusal:
     from ..devices.chat_turn import DeviceTurnRefusal, start_device_turn
     from ..devices.jobs_channel import publish
 
@@ -63,7 +67,8 @@ async def start_turn(request: TurnRequest, *, session_factory=None) -> PreparedT
     if isinstance(prepared, TurnRefusal):
         return prepared
     async with session_factory() as db:
-        if await held_by_gate(db, prepared, session_factory=session_factory):
+        if await held_by_gate(db, prepared, session_factory=session_factory, on_turn_unfinished=on_turn_unfinished,
+                              on_turn_completed=on_turn_completed):
             return prepared
         started = await start_device_turn(db, user_id=request.user_id, wait_for_runner=True,
                                           **await runner_turn_kwargs(db, prepared))

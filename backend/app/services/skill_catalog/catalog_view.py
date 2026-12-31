@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Skill, SkillCategory, SkillSource, SkillVersion
 from ...models.runtime.governed_revision import REVISION_STATE_IN_REVIEW, REVISION_STATE_PUBLISHED
-from ..policy_engine.review import history_rows, review_view
+from ..governance.version_review import history_rows, review_view
 from .categories import subtree_ids
 from .extension import SURFACE_OCTRYX_CLAUDE, SURFACE_PLATFORM_CHAT
 from .lifecycle import OPEN_STATES

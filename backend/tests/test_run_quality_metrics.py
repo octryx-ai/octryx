@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
+from app.metrics import token_metrics
 from app.models import Project
 from app.services.code_style.store import set_workspace_profile
 from app.services.devices.hub import DeviceHub, device_hub
 from app.services.observability import agent_metrics, run_quality_metrics
-from app.services.observability.token_profile import metrics as token_metrics
 from app.services.workflow_runs.octryx.code_limits import STYLE_CHECK
 from app.services.workflow_runs.octryx.stop import run_stop
 from app.time_utils import utc_now

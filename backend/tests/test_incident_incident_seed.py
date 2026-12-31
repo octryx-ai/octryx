@@ -6,10 +6,10 @@ import copy
 
 import pytest
 
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_checks.evidence_families import OK, UNAVAILABLE, evidence_envelope, with_envelope
 from app.services.workflow_runs.graph_validation import validate_phased_definition
-from app.services.workflow_runs.seeding import phased_seeds
-from app.tools.definitions import get_tool_definition_metadata
+from app.tool_definitions import get_tool_definition_metadata
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.usefixtures("scripted_pool")

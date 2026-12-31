@@ -7,9 +7,9 @@ from sqlalchemy import select
 
 from app.models import FlowPostTarget
 from app.services.channel_router_runtime.post_here import bind_here, is_post_here
-from app.services.flows.self_publish import self_publishable
 from app.services.flows.templates import template_definition
 from app.services.workflow_runs.graph_validation import validate_phased_definition
+from app.services.workflow_runs.self_publish import self_publishable
 from app.services.workflow_runs.sources.contract import register_source, unregister_source
 from tests.flow_post_support import FLOWS, person, teams_channel
 from tests.flow_support import SOURCE, tickets  # noqa: F401 - fixture

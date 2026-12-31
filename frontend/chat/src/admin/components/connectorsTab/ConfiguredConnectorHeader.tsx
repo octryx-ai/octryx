@@ -1,6 +1,7 @@
+import { useLocale } from "../../../i18n/index";
 import type { ReactNode } from "react";
-import { useAdminNavigation } from "../../adminNavigation";
-import { openPolicies } from "../policyEngine/policyLinks";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { openPolicies } from "../../../features/policyEngine/policyLinks";
 import { usePolicyReferences } from "../policyEngine/usePolicyReferences";
 import {
   configuredConnectorStatus,
@@ -19,6 +20,7 @@ type ConfiguredConnectorHeaderProps = {
 
 /** The connector's icon (or its first letter), name and tool count. */
 function ConnectorCardHead({ connector, iconColor, icon }: { connector: any; iconColor: string; icon: ReactNode }) {
+  const locale = useLocale();
   return (
     <div className="automation-card__head">
       <div className="connector-card__icon" style={{ background: iconColor }}>
@@ -31,7 +33,7 @@ function ConnectorCardHead({ connector, iconColor, icon }: { connector: any; ico
       <div className="automation-card__titles">
         <div className="automation-card__name">{connector.label}</div>
         <div className="automation-card__sub">
-          {connector.tools.length} tool
+          {connector.tools.length}{locale === "de" ? " Werkzeug" : " tool"}
           {connector.tools.length === 1 ? "" : "s"}
         </div>
       </div>
@@ -46,6 +48,7 @@ function ConnectorCardBadges({ badgeClass, badgeText, policies, onPolicies }: {
   policies: number;
   onPolicies: () => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="automation-card__badges">
       <span
@@ -59,7 +62,7 @@ function ConnectorCardBadges({ badgeClass, badgeText, policies, onPolicies }: {
           type="button"
           className="connector-card__meta-badge"
           data-testid="connector-policies-badge"
-          title="Open the platform policies that name this connector"
+          title={locale === "de" ? "Plattformrichtlinien öffnen, die diese Verbindung verwenden" : "Open the platform policies that name this connector"}
           onClick={(event) => {
             event.stopPropagation();
             onPolicies();

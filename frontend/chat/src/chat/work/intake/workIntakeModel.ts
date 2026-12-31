@@ -1,5 +1,8 @@
-import { formatRelativeTime } from "../../../admin/utils/formatters";
-import type { IntakeConnection, IntakeSchedule, IntakeSource, IntakeSummary } from "./workIntakeTypes";
+import { intakeRules } from "../../../features/work/intake/workIntakeDraft";
+import { text, type Locale } from "../../../i18n/index";
+import type { IntakeConnection, IntakeSchedule, IntakeSource, IntakeSummary } from "../../../features/work/intake/workIntakeTypes";
+import { statusText } from "./intakeRunText";
+import { automationTitle, momentText, scheduleTitle } from "./intakeText";
 
 // Pure presentation of the intake overview (no React): the words the page shows for each value.
 
@@ -17,59 +20,61 @@ const AUTOMATION_LABELS: Record<string, string> = {
   human_only: "Humans only",
 };
 
-export function connectionLabel(connection: Pick<IntakeConnection, "name"> & Partial<IntakeConnection>): string {
-  const name = connection.name === "default" ? "Default connection" : connection.name;
+export function connectionLabel(connection: Pick<IntakeConnection, "name"> & Partial<IntakeConnection>, locale: Locale = "en"): string {
+  const name = connection.name === "default" ? text(locale, "Default connection", "Standardverbindung") : connection.name;
   return connection.scope === "global" ? `${name} (global)` : name;
 }
 
-export function scheduleLabel(schedule: IntakeSchedule): string {
-  if (schedule.preset === "custom") return `Custom: ${schedule.cron ?? ""}`.trim();
-  return SCHEDULE_LABELS[schedule.preset] ?? schedule.preset;
+export function scheduleLabel(schedule: IntakeSchedule, locale: Locale = "en"): string {
+  if (schedule.preset === "custom") return `${text(locale, "Custom", "Eigener Zeitplan")}: ${schedule.cron ?? ""}`.trim();
+  return scheduleTitle(schedule.preset, SCHEDULE_LABELS[schedule.preset] ?? schedule.preset, locale);
 }
 
-export function automationLabel(intake: Pick<IntakeSummary, "automation_mode" | "automation_labels">): string {
+export function automationLabel(intake: Pick<IntakeSummary, "automation_mode" | "automation_labels">, locale: Locale = "en"): string {
   const mode = intake.automation_mode || "needs_review";
-  const label = AUTOMATION_LABELS[mode] ?? mode;
+  const label = automationTitle(mode, AUTOMATION_LABELS[mode] ?? mode, locale);
   if (mode !== "direct" || !intake.automation_labels.length) return label;
-  return `${label} (label ${intake.automation_labels.join(", ")})`;
+  return `${label} (${text(locale, "label", "Label")} ${intake.automation_labels.join(", ")})`;
 }
-
-const list = (value: string[] | boolean | string | null | undefined) => (Array.isArray(value) ? value : []);
 
 /** A scalar the overview sends as stored (Custom REST's `operation`, `role`; backend); "" when unset. */
 const oneName = (value: string[] | boolean | string | null | undefined): string => (typeof value === "string" ? value.trim() : "");
 
-const SOURCE_LABELS: Record<string, string> = { jira: "Jira", servicenow: "ServiceNow", custom_rest: "Custom REST" };
+export const sourceLabel = (kind: string): string => kind === "custom_rest" ? "Custom REST" : intakeRules(kind)?.label ?? kind;
 
-/** A source kind in words ("custom_rest" → "Custom REST"). */
-export const sourceLabel = (kind: string): string => SOURCE_LABELS[kind] ?? kind;
-
-export function whatLabel(intake: Pick<IntakeSummary, "source_type" | "what">): string {
+export function whatLabel(intake: Pick<IntakeSummary, "source_type" | "what">, locale: Locale = "en"): string {
   const what = intake.what;
-  const parts: string[] = [];
-  if (intake.source_type === "jira") {
-    const projects = list(what.project_keys);
-    parts.push(projects.length ? `Project ${projects.join(", ")}` : "All allowed projects");
-    if (list(what.issue_types).length) parts.push(list(what.issue_types).join(", "));
-    if (list(what.labels_include).length) parts.push(`label ${list(what.labels_include).join(", ")}`);
-    if (list(what.labels_exclude).length) parts.push(`without ${list(what.labels_exclude).join(", ")}`);
-  } else if (intake.source_type === "custom_rest") {
+  const t = (english: string, german: string) => text(locale, english, german);
+  const parts = intakeRules(intake.source_type)?.describe(what, t) ?? [];
+  if (intake.source_type === "custom_rest") {
     const operation = oneName(what.operation);
     const role = oneName(what.role);
-    parts.push(operation ? `Operation ${operation}` : "No operation");
-    if (role) parts.push(`as ${role}`);
-  } else {
-    parts.push(list(what.tables).join(", ") || "incident");
-    if (list(what.excluded_states).length) parts.push(`excluding ${list(what.excluded_states).join(", ")}`);
+    parts.push(operation ? `Operation ${operation}` : t("No operation", "Keine Operation"));
+    if (role) parts.push(`${t("as", "als")} ${role}`);
   }
-  if (what.custom_query === true) parts.push("custom query");
+  if (!parts.length) parts.push(t("Read only", "Nur lesen"));
+  if (what.custom_query === true) parts.push(t("custom query", "eigene Abfrage"));
   return parts.join(" · ");
 }
 
-export function workSourcesSummary(sources: IntakeSource[]): string {
+const hasProblem = (intake: IntakeSummary) => intake.last_run_status === "failed" || !intake.connection.available;
+
+/** Intakes whose last run failed or whose connection is not available first; otherwise the given order. */
+export function problemIntakesFirst(intakes: IntakeSummary[]): IntakeSummary[] {
+  return intakes.filter(hasProblem).concat(intakes.filter((intake) => !hasProblem(intake)));
+}
+
+export function lastRunLabel(intake: Pick<IntakeSummary, "last_run_at" | "last_run_status">, locale: Locale = "en"): string {
+  if (!intake.last_run_status) return text(locale, "Not run yet", "Noch nicht gelaufen");
+  const when = momentText(intake.last_run_at, locale);
+  const status = statusText(intake.last_run_status, locale);
+  return when ? `${status} · ${when}` : status;
+}
+
+export function workSourcesSummary(sources: IntakeSource[], locale: Locale = "en"): string {
   const capable = sources.filter((source) => source.work_capable);
   const done = capable.filter((source) => source.work_state === "set_up").length;
-  return `${done} of ${capable.length} work sources set up`;
+  return text(locale, `${done} of ${capable.length} work sources set up`, `${done} von ${capable.length} Arbeitsquellen eingerichtet`);
 }
 
 /** The first work source that is connected and synced into Knowledge but has no intake. */
@@ -77,15 +82,16 @@ export function gapSource(sources: IntakeSource[]): IntakeSource | null {
   return sources.find((source) => source.work_state === "no_intake" && source.knowledge !== null) ?? null;
 }
 
-export function knowledgeLabel(source: IntakeSource): string | null {
+export function knowledgeLabel(source: IntakeSource, locale: Locale = "en"): string | null {
   if (!source.knowledge) return null;
-  const when = formatRelativeTime(source.knowledge.last_synced_at);
-  return when ? `synced ${when}` : "not synced yet";
+  const when = momentText(source.knowledge.last_synced_at, locale);
+  return when ? text(locale, `synced ${when}`, `synchronisiert: ${when}`) : text(locale, "not synced yet", "noch nicht synchronisiert");
 }
 
-export function workLabel(source: IntakeSource): string | null {
+export function workLabel(source: IntakeSource, locale: Locale = "en"): string | null {
   if (!source.work) return null;
-  const items = `${source.work.items} item${source.work.items === 1 ? "" : "s"}`;
-  const when = formatRelativeTime(source.work.last_run_at);
-  return when ? `${items} · last run ${when}` : items;
+  const { items: count } = source.work;
+  const items = text(locale, `${count} item${count === 1 ? "" : "s"}`, `${count} ${count === 1 ? "Eintrag" : "Einträge"}`);
+  const when = momentText(source.work.last_run_at, locale);
+  return when ? `${items} · ${text(locale, "last run", "letzter Lauf")} ${when}` : items;
 }

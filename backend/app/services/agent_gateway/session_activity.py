@@ -12,6 +12,7 @@ from ...models import AgentPresence, Project, Session, UserDevice
 from ...time_utils import utc_now
 from .engine_keys import ENGINE_CLAUDE_CODE, ENGINES, SESSION_ENGINE_KEY
 from .presence import session_key_hash
+from .session_lapse import resume
 
 ACTIVITY_WORKING = "working"
 ACTIVITY_APPROVAL = "approval"
@@ -46,7 +47,7 @@ async def note_activity(db: AsyncSession, session_key: str, activity: str, *, ti
 
 async def note_heartbeat(db: AsyncSession, session_key: str, *, user_id: str) -> None:
     row = (await db.execute(select(AgentPresence).where(AgentPresence.session_key == session_key))).scalar_one_or_none()
-    if row is None or row.stopped_at is not None or row.user_id != user_id:
+    if row is None or row.user_id != user_id or not await resume(db, row):
         return
     row.heartbeat_at = utc_now()
     await db.flush()

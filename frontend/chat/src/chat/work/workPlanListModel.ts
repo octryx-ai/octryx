@@ -1,4 +1,4 @@
-import type { WorkChangePlanListQuery } from "./workPlanListTypes";
+import type { WorkChangePlanListQuery, WorkChangePlanSummary } from "./workPlanListTypes";
 import { PLAN_STATUS_ORDER as STATUS_ORDER, planStatusLabel } from "./planStatus";
 
 // The review queue is the backend's queue=review; statuses are never mapped to queue membership here.
@@ -33,7 +33,20 @@ export function reviewDemandText(counts: Record<string, number>): string {
   return `${waiting} Change Plan${waiting === 1 ? " is" : "s are"} waiting for a reviewer decision.`;
 }
 
-export type WorkPlanEmptyState = { title: string; body: string; openWorkItems?: boolean };
+const waitingSince = (row: WorkChangePlanSummary) => Date.parse(row.updated_at || row.created_at || "") || 0;
+
+/** The longest waiting plan first. Only meaningful for a completely loaded queue. */
+export function oldestPlansFirst(rows: WorkChangePlanSummary[]): WorkChangePlanSummary[] {
+  return rows.slice().sort((left, right) => waitingSince(left) - waitingSince(right));
+}
+
+/** The plan to review after the open one left the queue (decided); null while the open plan still waits. */
+export function nextReviewPlanId(queue: WorkChangePlanSummary[], openPlanId: string | null): string | null {
+  if (!openPlanId || queue.some((row) => row.id === openPlanId)) return null;
+  return queue[0]?.id ?? null;
+}
+
+export type WorkPlanEmptyState ={ title: string; body: string; openWorkItems?: boolean };
 
 export function planListEmptyState(mode: WorkPlanListMode, filter: WorkPlanListFilter): WorkPlanEmptyState {
   if (mode === "reviews") {

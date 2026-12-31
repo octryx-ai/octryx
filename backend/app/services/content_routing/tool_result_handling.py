@@ -7,8 +7,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..content_security.handling import ACTION_MASK, ACTION_NONE, ACTION_REFUSE, ACTION_REPORT, HandlingPlan
-from ..content_security.record_types import ToolResultObligation
+from ..content_contract.decision_reasons import REASON_SCAN_UNFINISHED
+from ..content_contract.handling import ACTION_MASK, ACTION_NONE, ACTION_REFUSE, ACTION_REPORT
+from ..content_handling.plan import HandlingPlan
 from ..decisions.recorder import (
     GATE_CONTENT_SECURITY,
     OUTCOME_DENIED,
@@ -16,8 +17,8 @@ from ..decisions.recorder import (
     OUTCOME_REPORTED,
     build_gate_record,
 )
-from ..policy_engine.decision_log import record_decision
-from .decision import REASON_SCAN_UNFINISHED
+from ..policy_evaluation.decision_log import record_decision
+from .record_types import ToolResultObligation
 
 POINT_TOOL_RESULT = "tool_result"
 APPLIES_AT_MODEL_ENTRANCE = "model_entrance"

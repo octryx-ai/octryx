@@ -11,7 +11,6 @@ export const EMPTY_CATALOG: DesignerCatalog = {
 export const post = (body: unknown): RequestInit => ({
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 });
-export const message = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 export const typing = (target: EventTarget | null) => {
   const element = target as HTMLElement | null;
   return Boolean(element && (["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.isContentEditable));

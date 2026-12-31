@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..content_detection.vocabulary import CUSTOM_PREFIX, MASK_STYLES, MASK_TYPE_TOKEN, builtin_detector
-from .cedar_text import literal, string_set
-from .schema import ACTION_CALL_MODEL, ACTION_RECEIVE_TOOL_RESULT
+from ..policy_evaluation.cedar_text import literal, string_set
+from ..policy_evaluation.schema import ACTION_CALL_MODEL, ACTION_RECEIVE_TOOL_RESULT
 
 CONTENT_ACTIONS = (ACTION_CALL_MODEL, ACTION_RECEIVE_TOOL_RESULT)
 OUTCOMES = ("block", "mask", "reroute", "mask_reroute")

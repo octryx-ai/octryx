@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 from app.services.pr_review_bot.diff_lines import ADDED, CONTEXT, line_kind, parse_diff
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.render import MARKER, build_post
 from app.services.pr_review_bot.sync import head_event
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.verdict import parse_verdict
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pr_review_bot"

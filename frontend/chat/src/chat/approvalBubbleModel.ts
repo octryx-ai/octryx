@@ -1,9 +1,10 @@
 // An inline approval's text parts: the reason's summary, command and analyzers, the preview record and the status line.
 import type { ApprovalSummary } from "../chatDecisionTypes";
-import { formatChatShortDateTime } from "./chatTimestamp";
+import { text, type Locale } from "../i18n/index";
+import { chatDateTimeText } from "./chatTimeText";
 
-export function formatShortDateTime(value: string | null) {
-  return formatChatShortDateTime(value, value || "");
+export function formatShortDateTime(value: string | null, locale: Locale = "en") {
+  return chatDateTimeText(locale, value, value || "");
 }
 
 export function parseReason(value: string | null | undefined) {
@@ -41,15 +42,15 @@ export function readPreviewRecord(preview: ApprovalSummary["changePreview"]) {
   return payload as Record<string, unknown>;
 }
 
-export function approvalEyebrow(status: string) {
+export function approvalEyebrow(status: string, locale: Locale = "en") {
   if (status === "approved") {
-    return "Approval completed";
+    return text(locale, "Approval completed", "Genehmigung erteilt");
   }
   if (status === "rejected") {
-    return "Approval denied";
+    return text(locale, "Approval denied", "Genehmigung abgelehnt");
   }
   if (status === "expired") {
-    return "Approval timed out";
+    return text(locale, "Approval timed out", "Genehmigung abgelaufen");
   }
-  return "Human approval required";
+  return text(locale, "Human approval required", "Genehmigung erforderlich");
 }

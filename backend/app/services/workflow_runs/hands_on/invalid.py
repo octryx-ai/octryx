@@ -27,7 +27,7 @@ def invalid_result(result: dict[str, Any], reported: dict[str, Any]) -> dict[str
 
 
 async def record(db: AsyncSession, run: WorkflowRun, results: list[dict[str, Any]]) -> None:
-    from ...observability.hands_on_metrics import count_invalid
+    from ....metrics.hands_on_metrics import count_invalid
     from ..run_memory.store import remember
 
     for item in results:

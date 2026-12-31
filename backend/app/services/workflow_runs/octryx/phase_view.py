@@ -4,14 +4,33 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.tool_contracts.capability_requirements import (
+    CAPABILITY_CLASSES,
+    CAPABILITY_READ_ONLY,
+    capability_covers,
+    is_known_tool,
+    tool_required_capability,
+)
+from app.tool_contracts.surfaces import MCP_CHANGE_TOOLS
+from app.tool_contracts.visibility import string_list, tool_name_matches_any_pattern
+
 from ....models import WorkflowRun
-from .device_tools import device_tool_names
+from .device_tools import NATIVE_EQUIVALENT, device_tool_names
 
 
-def _tools(policy: dict[str, Any]) -> dict[str, Any]:
+def _tools(policy: dict[str, Any], capability_class: str = "") -> dict[str, Any]:
     allow, deny = list(policy.get("allowlist") or []), list(policy.get("denylist") or [])
-    return {"on_device": device_tool_names(allow, deny), "on_device_note": _text("device_tools_note"),
-            "allow": allow, "deny": deny}
+    # The engine's own tools (``NATIVE_EQUIVALENT``) keep their device rules; the others run on the session endpoint.
+    served = MCP_CHANGE_TOOLS.union(allow).difference(NATIVE_EQUIVALENT)
+    # Resolved here for the names the contract knows; the patterns travel along for those it does not.
+    patterns = string_list(policy.get("deny_patterns"))
+    deny += sorted(name for name in served.difference(deny) if tool_name_matches_any_pattern(name, patterns))
+    # Never names a tool above the phase's class: the session endpoint does not offer it there.
+    run_class = capability_class if capability_class in CAPABILITY_CLASSES else CAPABILITY_READ_ONLY
+    unoffered = [name for name in served
+                 if is_known_tool(name) and not capability_covers(run_class, tool_required_capability(name))]
+    return {"on_device": device_tool_names(allow, [*deny, *unoffered]), "on_device_note": _text("device_tools_note"),
+            "allow": allow, "deny": deny, **({"deny_patterns": patterns} if patterns else {})}
 
 
 def _text(name: str, **values: object) -> str:
@@ -23,7 +42,9 @@ def _text(name: str, **values: object) -> str:
 def _refresh_device_tools(contract: dict[str, Any]) -> None:
     tools = (contract.get("phase") or {}).get("tools")
     if isinstance(tools, dict):
-        contract["phase"]["tools"] = _tools({"allowlist": tools.get("allow"), "denylist": tools.get("deny")})
+        contract["phase"]["tools"] = _tools({"allowlist": tools.get("allow"), "denylist": tools.get("deny"),
+                                             "deny_patterns": tools.get("deny_patterns")},
+                                            str(contract["phase"].get("capability_class") or ""))
 
 
 def _phase(run: WorkflowRun, node: Any, *, browser: bool = False, research: int | None = None) -> dict[str, Any]:
@@ -41,7 +62,7 @@ def _phase(run: WorkflowRun, node: Any, *, browser: bool = False, research: int 
     return {
         "node_id": node.id, "title": node.title,
         "capability_class": str(contract.get("capability_class") or "read_only"),
-        "tools": _tools(policy),
+        "tools": _tools(policy, str(contract.get("capability_class") or "")),
         "path_rules": {"write": phase_write_patterns(node.config), "create": phase_create_patterns(node.config),
                        "protect_confirmed_tests": protects_confirmed_tests(node.config),
                        "write_tests": writes_tests(node.config)},

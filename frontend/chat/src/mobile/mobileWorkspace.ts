@@ -43,6 +43,13 @@ export function newChatWorkspace(workspace: string, workspaces: WorkspaceRef[]):
   return workspaces.find((item) => item.isDefault)?.id ?? workspaces[0]?.id ?? "";
 }
 
+/** Whether the list of Workspaces is known: empty after a finished load means the person has none. */
+export function workspacesLoadState(workspaces: WorkspaceRef[], loading: boolean, error: string): "loading" | "failed" | "ready" {
+  if (workspaces.length) return "ready";
+  if (loading) return "loading";
+  return error ? "failed" : "ready";
+}
+
 export function usageWorkspace(workspace: string, workspaces: WorkspaceRef[], newestChatWorkspace = ""): string {
   if (workspace) return workspace;
   return newestChatWorkspace || workspaces.find((item) => item.isDefault)?.id || workspaces[0]?.id || "";

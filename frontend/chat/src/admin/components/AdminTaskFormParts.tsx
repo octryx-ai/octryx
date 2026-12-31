@@ -53,7 +53,7 @@ export function TaskNameFields({ props }: Pick<PartProps, "props">) {
           value={taskFormName}
           onChange={(event) => setTaskFormName(event.target.value)}
           required
-          placeholder="e.g. Nightly Jira Sync"
+          placeholder="e.g. Nightly sync"
           className="connector-field__input"
         />
       </div>

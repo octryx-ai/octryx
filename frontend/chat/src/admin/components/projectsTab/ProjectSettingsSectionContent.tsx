@@ -1,8 +1,9 @@
+import { officeAvailable } from "../../../officeCapability";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
 import { CodeRepositoriesSection } from "../projectCodeSync/CodeRepositoriesSection";
-import { WorkspaceDataClassificationCard } from "../dataClassification/WorkspaceDataClassificationCard";
-import { agentsPolicyHref } from "../../../chat/agents/agentsFocus";
-import { useAdminNavigation } from "../../adminNavigation";
+import { WorkspaceDataClassificationCard } from "../../../features/dataClassification/WorkspaceDataClassificationCard";
+import { agentsPolicyHref } from "../../../features/agents/agentsFocus";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import { WorkspaceModelsSection } from "../workspaceModels/WorkspaceModelsSection";
 import { WorkspaceCodingSection } from "../workspaceSettings/WorkspaceCodingSection";
 import { WorkspaceRulesSection } from "../workspaceSettings/WorkspaceRulesSection";
@@ -27,8 +28,8 @@ import { ProjectSettingsOverview } from "./ProjectSettingsOverview";
 import { ProjectSkillsSection } from "./ProjectSkillsSection";
 import { ProjectVoiceSection } from "./ProjectVoiceSection";
 import { ProjectWorkflowProposalSection } from "./ProjectWorkflowProposalSection";
-import type { ProjectSettingsTab } from "./projectSettingsSections";
-import type { WorkspaceSettingsFocus } from "./workspaceSettingsLink";
+import type { ProjectSettingsTab } from "../../../features/projectsTab/projectSettingsSections";
+import type { WorkspaceSettingsFocus } from "../../../features/projectsTab/workspaceSettingsLink";
 
 type ProjectSettingsSectionContentProps = {
   ctx: Record<string, unknown>;
@@ -156,7 +157,7 @@ function RulesSection({ project, isAdmin, onOpenSection, focus, openAdminTab }: 
       <WorkspaceRulesSection projectId={project.id} projectName={project.name} onOpenSection={onOpenSection} />
       {focus === "classification" ? null : classificationCard}
       {/* The Corporate Identity the Spec Studio starts from. */}
-      <WorkspaceCorpIdentityCard projectId={project.id} isAdmin={isAdmin} />
+      {officeAvailable && <WorkspaceCorpIdentityCard projectId={project.id} isAdmin={isAdmin} />}
     </>
   );
 }

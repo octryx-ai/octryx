@@ -11,15 +11,16 @@ from ._work_item_tools import _chat_scope, _error, _require_db_and_user
 
 
 def client_handlers(identity: Any) -> dict[str, Any]:
+    from ...services.agent_board.claim_actions import work_claim_tool_handlers
     from ...services.agent_board.fencing import fenced_handlers
-    from ...services.mcp_agent_board_tools import board_tool_handlers
-    from ...services.mcp_agent_presence_tools import AGENT_PRESENCE_TOOL_HANDLERS
-    from ...services.mcp_secure_work_tools import MCP_SECURE_WORK_TOOL_HANDLERS
-    from ...services.mcp_work_claim_tools import work_claim_tool_handlers
-    from ...services.mcp_work_handoff_tools import handoff_tool_handlers
+    from ...services.agent_board.handoff_actions import handoff_tool_handlers
+    from ...services.agent_board.tool_handlers import board_tool_handlers
+    from ...services.agent_presence.listing import AGENT_PRESENCE_TOOL_HANDLERS
+    from ...services.secure_work.agent_actions.handlers import work_tool_handlers
+    from ...services.workflow_runs.work_item_start import start_work_item_run
 
     return {
-        **fenced_handlers(MCP_SECURE_WORK_TOOL_HANDLERS, identity=identity),
+        **fenced_handlers(work_tool_handlers(start_work_item_run), identity=identity),
         **board_tool_handlers(identity=identity),
         **work_claim_tool_handlers(identity=identity),
         **handoff_tool_handlers(identity=identity),
@@ -47,7 +48,7 @@ class _ClientWorkTool:
 
 class WorkItemFindTool(_ClientWorkTool):
     name = "work_item_find"
-    description = "Find a work item by Jira source key or platform id."
+    description = "Find a work item by source key or platform id."
 
 
 class WorkItemListTool(_ClientWorkTool):

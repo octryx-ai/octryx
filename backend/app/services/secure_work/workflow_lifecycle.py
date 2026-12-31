@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, User, WorkItemWorkflowDefinition
-from .jira_values import object_value, parse_datetime
+from .work_item_values import object_value, parse_datetime
 from .workflow_access import require_workflow_access
 
 CODE_STATE_UNKNOWN = "workflow_state_unknown"

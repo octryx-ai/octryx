@@ -16,8 +16,9 @@ from .work_role_model.surfaces import mcp_grant
 INSTRUCTIONS_KEY = "knowledge.mcp.instructions"
 
 
-def _instructions_seed() -> str:
-    return next(spec.seed for spec in KNOWLEDGE_SEEDS if spec.key == "knowledge.mcp.instructions")
+def startup_instructions() -> str:
+    # No Workspace is known yet; each connection gets its own text (``serve_connection_instructions``).
+    return next(spec.seed for spec in KNOWLEDGE_SEEDS if spec.key == INSTRUCTIONS_KEY)
 
 
 async def serve_connection_instructions(db: AsyncSession, bound_project_ids: Any, *, user_id: str | None = None

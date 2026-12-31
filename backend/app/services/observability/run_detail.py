@@ -13,8 +13,8 @@ from app.services.execution_profile_trace import TRACE_EXECUTION_PROFILE_KEY
 from ...models import AuditLog, Project, Session, ToolCall, TurnTrace, TurnTraceSummary, UsageEvent, User
 from ...time_utils import ensure_utc
 from ..redaction_policy import redact_secret_payload
+from ..run_records.summary import source_for_origin
 from .cost_states import cost_state_expression, run_cost_state
-from .run_summary import source_for_origin
 
 MAX_STEPS = 200
 MAX_TOOLS = 300

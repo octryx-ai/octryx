@@ -7,9 +7,9 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { AGENTS_AREA_ENTRIES } from "../../src/chat/agents/agentsAreaMenu.ts";
-import { SEAT_CARD_LABEL, readUrlAgentsView, seatCardHref } from "../../src/chat/agents/agentsFocus.ts";
-import { readUrlWorkspaceSection, workspaceSectionHref } from "../../src/admin/components/projectsTab/workspaceSettingsLink.ts";
-import { resolveAdminAreaTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { SEAT_CARD_LABEL, readUrlAgentsView, seatCardHref } from "../../src/features/agents/agentsFocus.ts";
+import { readUrlWorkspaceSection, workspaceSectionHref } from "../../src/features/projectsTab/workspaceSettingsLink.ts";
+import { resolveAdminAreaTab } from "../../src/features/navigation/adminPanelAreas.ts";
 
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../src");
 const source = (relative) => fs.readFileSync(path.join(SRC, relative), "utf8");
@@ -32,11 +32,11 @@ test("the Agents menu lists the seat card and Policy under Governance", () => {
 test("Workspace overview, Coding engine pointer and the platform matrix all lead to the seat card", () => {
   assert.match(source("admin/components/projectsTab/ProjectSettingsOverview.tsx"),
     /href=\{workspaceSectionHref\(project\.id, "classification"\)\} data-testid="workspace-seat-card-link">\{SEAT_CARD_LABEL\}/);
-  assert.match(source("chat/engines/EngineCards.tsx"), /href=\{seatCardHref\(projectId\)\} data-testid="engine-codex-seat-link"/);
+  assert.match(source("features/engines/EngineCards.tsx"), /href=\{seatCardHref\(projectId\)\} data-testid="engine-codex-seat-link"/);
   const matrix = source("admin/components/dataClassification/AdminClassificationPolicy.tsx");
   assert.match(matrix, /data-testid="classification-workspace-seats-hint"/);
   assert.match(matrix, /onClick=\{\(\) => openAdminTab\("projects"\)\}>Workspace<\/button>/);
-  assert.match(source("admin/components/dataClassification/WorkspaceDataClassificationCard.tsx"), /aria-label=\{SEAT_CARD_LABEL\}/);
+  assert.match(source("features/dataClassification/WorkspaceDataClassificationCard.tsx"), /aria-label=\{cardText\(locale, SEAT_CARD_LABEL\)\}/);
 });
 
 test("a Workspace detail deep link opens the named section; classification is Rules with the card on top", () => {

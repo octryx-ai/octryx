@@ -1,14 +1,17 @@
-"""Which Confluence instance an item was actually read from. The response's ``_links.base`` is never provenance; the
-run's connection is."""
+"""Bind provenance to the actual read connection, never a base URL in the response."""
 
 from __future__ import annotations
 
-from .....tools._confluence_instance import confluence_instance
+from ...adapters.provider_hooks import origin_providers
 from .contract import SourceItem
 
 
-def item_instance(item: SourceItem) -> str | None:
-    return confluence_instance(item.read_base) or None if item.read_base else None
+def item_instance(kind: str, item: SourceItem) -> str | None:
+    if not item.read_base:
+        return None
+    origin = origin_providers().get(kind)
+    normalize = getattr(origin, "instance", None)
+    return normalize(item.read_base) if normalize else None
 
 
 def scope_connection(scoped, space_key: str):

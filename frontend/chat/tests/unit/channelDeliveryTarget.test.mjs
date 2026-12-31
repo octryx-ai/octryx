@@ -10,7 +10,7 @@ import { describe, test } from "node:test";
 import {
   TEAMS_TARGET_EXAMPLES,
   describeTeamsTarget,
-} from "../../src/admin/components/channelDeliveryTarget.ts";
+} from "../../src/features/shell/channelDeliveryTarget.ts";
 
 const repoRoot = new URL("../../../../", import.meta.url);
 

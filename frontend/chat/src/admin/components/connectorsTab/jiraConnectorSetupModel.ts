@@ -1,4 +1,5 @@
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import { text as t, type Locale } from "../../../i18n/index";
 import { atlassianAuthSaveFields } from "./atlassianAuthModel";
 import { atlassianAuthView, atlassianUrlProblem } from "./atlassianAuthView";
 import type { AtlassianAuthView, AuthFieldError } from "./atlassianAuthView";
@@ -101,8 +102,8 @@ function chosenScope(connector: AdminConnector, draft: Record<string, string>, s
   return connector.configured ? "all" : "restricted";
 }
 
-export function jiraSetupView(connector: AdminConnector, draft: Record<string, string>): JiraSetupView {
-  const auth = atlassianAuthView("jira", connector, draft);
+export function jiraSetupView(connector: AdminConnector, draft: Record<string, string>, locale: Locale = "en"): JiraSetupView {
+  const auth = atlassianAuthView("jira", connector, draft, locale);
   const storedProjects = storedJiraProjects(connector);
   const scope = chosenScope(connector, draft, storedProjects);
   const projects = parseJiraProjects(String(draft[JIRA_PROJECTS_FIELD] ?? ""));
@@ -112,15 +113,18 @@ export function jiraSetupView(connector: AdminConnector, draft: Record<string, s
   if (scope === "restricted") {
     if (projects.invalid.length) {
       errors[JIRA_PROJECTS_FIELD] = {
-        message: `Not valid Jira project keys: ${projects.invalid.join(", ")}. A key starts with a letter and uses letters, digits or _.`,
+        message: t(locale, `Not valid Jira project keys: ${projects.invalid.join(", ")}. A key starts with a letter and uses letters, digits or _.`,
+          `Ungültige Jira-Projektschlüssel: ${projects.invalid.join(", ")}. Ein Schlüssel beginnt mit einem Buchstaben und besteht aus Buchstaben, Ziffern oder _.`),
         live: true,
       };
     } else if (!projects.keys.length) {
-      errors[JIRA_PROJECTS_FIELD] = { message: "Add at least one project key, or choose all projects.", live: false };
+      errors[JIRA_PROJECTS_FIELD] = { message: t(locale, "Add at least one project key, or choose all projects.",
+        "Geben Sie mindestens einen Projektschlüssel ein oder wählen Sie alle Projekte."), live: false };
     }
   } else if (broadening && draftText(draft, JIRA_DRAFT_CONFIRM_ALL) !== "true") {
     errors[JIRA_DRAFT_CONFIRM_ALL] = {
-      message: "Confirm that every project this account can access becomes reachable for the agents.",
+      message: t(locale, "Confirm that every project this account can access becomes reachable for the agents.",
+        "Bestätigen Sie, dass Agenten alle Projekte erreichen können, auf die dieses Konto Zugriff hat."),
       live: true,
     };
   }

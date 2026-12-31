@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { payloadView } from "../../src/chat/workflowRun/workflowRunPayloadView.ts";
+import { payloadView } from "../../src/features/workflowRun/workflowRunPayloadView.ts";
 
 const waiting = (output) => ({ kind: "awaiting_confirmation", payload: { shows: "composed_brief", output } });
 

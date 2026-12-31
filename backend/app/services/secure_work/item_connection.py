@@ -1,4 +1,4 @@
-"""The connection a Work item's own reads and write-backs use (Jira transitions/comments, ServiceNow work notes)."""
+"""The connection a Work item's own reads and write-backs use."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkItem, WorkItemSyncConfig
 from ..named_connections.service_config import ConnectionRefusalError, service_connection_config
+from ..project import service as project_service
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ def item_scope_key(item: WorkItem, connector: str) -> str:
 
     source = source_for(connector)
     if source is None:
-        # Never the ServiceNow fallback: a third source's write-back would be bound to a ServiceNow table
+        # Never another source's rule: the write-back would be bound to that source's key
         raise UnknownItemSourceError(f"no Work source {connector!r}")
     return source.scope_key(item)
 
@@ -42,9 +43,10 @@ async def work_item_connection_config(
         key = item_scope_key(item, connector)
     except UnknownItemSourceError:
         return {}, "source_unknown"
+    base = await project_service.get_project_config(item.project_id, db)
     try:
         served = await service_connection_config(
-            db, item.project_id, connector, keys=(key,) if key else (),
+            db, connector, base=base, keys=(key,) if key else (),
             explicit_connection=await _intake_connection(db, item),
         )
     except ConnectionRefusalError as refused:

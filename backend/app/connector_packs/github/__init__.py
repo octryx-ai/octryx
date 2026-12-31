@@ -1,0 +1,68 @@
+"""Provider contributions. Importing this manifest opens no connections."""
+
+from octryx_connectors.provider import Extension, Provider
+
+PROVIDER = Provider(
+    extensions=(
+        Extension("events.alert", "alerts"),
+        Extension("tools.policy", "policy"),
+        Extension("tools.catalog", "catalog"),
+        Extension("connections.settings", "settings"),
+        Extension("connections.descriptor", "connection"),
+        Extension("connections.accounts", "accounts"),
+        Extension("review.bot", "review_bot"),
+        Extension("review.events", "pull_request_events"),
+        Extension("workflow.scm", "workflow_scm"),
+        Extension("workflow.watch", "workflow_watch"),
+        Extension("code_intelligence.evidence", "issue_evidence"),
+    ),
+    scope_key="repositories",
+    repository=True,
+    repository_host="app.connector_packs.github.repository:HOST",
+    definitions=(23, "app.tool_definitions.github:get_github_definitions"),
+    admin_router="app.connector_packs.github.admin:router",
+    key="github",
+    label="GitHub",
+    connection_test="app.services.connector_test.wrappers:test_github_connection",
+    order=10,
+    preset="app.connector_packs.github.settings:PRESET",
+    descriptor="app.services.named_connections.descriptors.scm:GITHUB",
+    descriptor_order=6,
+    tools=(
+        (1088, "list_github_repositories", "app.tools.connectors.github:ListGitHubRepositoriesTool"),
+        (1089, "create_github_repository", "app.tools.connectors.github_repository_create:CreateGitHubRepositoryTool"),
+        (1090, "read_github_file", "app.tools.connectors.github_source_control:ReadGitHubFileTool"),
+        (1091, "list_github_branches", "app.tools.connectors.github_source_control:ListGitHubBranchesTool"),
+        (1092, "create_github_branch", "app.tools.connectors.github_source_control:CreateGitHubBranchTool"),
+        (
+            1093,
+            "prepare_github_repository",
+            "app.tools.connectors.github_repository_prepare:PrepareGitHubRepositoryTool",
+        ),
+        (
+            1094,
+            "commit_and_push_github_repository_branch",
+            "app.tools.connectors.github_repository_push:CommitAndPushGitHubRepositoryBranchTool",
+        ),
+        (1095, "list_github_pull_requests", "app.tools.connectors.github:ListGitHubPullRequestsTool"),
+        (1096, "get_github_pull_request", "app.tools.connectors.github_pull_requests:GetGitHubPullRequestTool"),
+        (1097, "create_github_pull_request", "app.tools.connectors.github_pull_requests:CreateGitHubPullRequestTool"),
+        (1098, "update_github_pull_request", "app.tools.connectors.github_pull_requests:UpdateGitHubPullRequestTool"),
+        (
+            1099,
+            "list_github_pull_request_heads",
+            "app.tools.connectors.github_pr_review:ListGitHubPullRequestHeadsTool",
+        ),
+        (1100, "get_github_commit_checks", "app.tools.connectors.github_commit_checks:GetGitHubCommitChecksTool"),
+        (
+            1101,
+            "post_github_pull_request_review",
+            "app.tools.connectors.github_pr_review:PostGitHubPullRequestReviewTool",
+        ),
+        (1102, "list_github_action_runs", "app.tools.connectors.github:ListGitHubActionRunsTool"),
+        (1103, "list_github_issues", "app.tools.connectors.github_issues:ListGitHubIssuesTool"),
+        (1104, "get_github_issue", "app.tools.connectors.github_issues:GetGitHubIssueTool"),
+        (1105, "create_github_issue", "app.tools.connectors.github_issues:CreateGitHubIssueTool"),
+        (1106, "update_github_issue", "app.tools.connectors.github_issues:UpdateGitHubIssueTool"),
+    ),
+)

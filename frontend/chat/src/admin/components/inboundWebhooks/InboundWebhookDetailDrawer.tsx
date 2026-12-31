@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
 import { SidePanel } from "../../../layout/SidePanel";
-import { ActionMenu } from "../workflowSurfaces/ActionMenu";
+import { ActionMenu } from "../../../features/workflowSurfaces/ActionMenu";
 import { InboundEventRows } from "./InboundEventRows";
 import { InboundWebhookConnect, InboundWebhookFlow } from "./InboundWebhookDetailSections";
 import { InboundWebhookSetup, InboundWebhookTestSection } from "./InboundWebhookSetupSections";
@@ -27,6 +27,8 @@ type Props = {
   onClose: () => void;
   // The row's ⋯ menu opens the panel with its remove confirmation already asked.
   initialConfirm?: "remove" | null;
+  // The source's connector is not installed: a record that can be paused and removed, not started or tested.
+  sourceGone?: boolean;
 };
 
 // The webhook's side panel (the shared SidePanel): flow, connect (URL +
@@ -39,6 +41,7 @@ export function InboundWebhookDetailDrawer({
   onChanged,
   onClose,
   initialConfirm = null,
+  sourceGone = false,
 }: Props) {
   const base = `/admin/chat/api/panel/webhooks/${webhook.id}`;
   const detail = useDetailState(source, initialConfirm);
@@ -59,20 +62,21 @@ export function InboundWebhookDetailDrawer({
       onClose={onClose}
       testId="inbound-webhook-panel"
       headerActions={<RemoveMenu name={webhook.name} busy={busy} onRemove={() => setConfirm("remove")} />}
-      footer={<PauseResumeButton active={webhook.is_active} busy={busy} save={save} />}
+      footer={sourceGone && !webhook.is_active ? undefined : <PauseResumeButton active={webhook.is_active} busy={busy} save={save} />}
     >
       <InboundWebhookFlow webhook={webhook} state={state} />
 
-      <InboundWebhookConnect webhook={webhook} rotated={rotated} busy={busy} save={save}
-        onRotate={() => setConfirm("rotate")} />
+      {sourceGone ? <p className="automation-muted" role="status" data-testid="inbound-source-gone">The connector of this source is not installed.</p> : (
+        <>
+          <InboundWebhookConnect webhook={webhook} rotated={rotated} busy={busy} save={save}
+            onRotate={() => setConfirm("rotate")} />
 
-      <InboundWebhookTestSection source={source} sample={sample} onSample={setSample} busy={busy}
-        onSend={() => void sendTest()} testResult={testResult} />
+          <InboundWebhookTestSection source={source} sample={sample} onSample={setSample} busy={busy}
+            onSend={() => void sendTest()} testResult={testResult} />
+        </>
+      )}
 
-      <section className="automation-drawer-section">
-        <h3>Recent alerts</h3>
-        <InboundEventRows events={events} />
-      </section>
+      <RecentAlerts events={events} />
 
       <InboundWebhookSetup webhook={webhook} workspaceActions={workspaceActions} busy={busy} error={error} save={save} />
 
@@ -86,6 +90,15 @@ export function InboundWebhookDetailDrawer({
         onRemove={() => void remove()}
       />
     </SidePanel>
+  );
+}
+
+function RecentAlerts({ events }: { events: InboundEvent[] }) {
+  return (
+    <section className="automation-drawer-section">
+      <h3>Recent alerts</h3>
+      <InboundEventRows events={events} />
+    </section>
   );
 }
 

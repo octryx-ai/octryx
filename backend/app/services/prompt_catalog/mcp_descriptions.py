@@ -9,10 +9,11 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import Tool as MCPTool
 
+from ..mcp_knowledge_descriptions import knowledge_mcp_descriptions
 from .contract import RISK_HIGH, PromptKeySpec
 from .prompt_set import PromptSet
 from .registry import prompt_key_registry
-from .tool_catalog import tool_description_key
+from .tool_catalog import built_in_tool_descriptions, tool_description_key
 from .tool_descriptions import catalog_override, resolved_tool_description
 
 MCP_AREA = "mcp"
@@ -113,7 +114,7 @@ class CatalogFastMCP(FastMCP):
         return tools
 
     def own_tool_names(self) -> frozenset[str]:
-        return frozenset(tool.name for tool in self._tool_manager.list_tools())
+        return frozenset(self.code_tool_descriptions())
 
     async def list_tools(self) -> list[MCPTool]:
         if self._bind_request is not None:
@@ -125,9 +126,6 @@ class CatalogFastMCP(FastMCP):
 
 
 def mcp_description_specs() -> tuple[PromptKeySpec, ...]:
-    from ..mcp_knowledge_protocol import build_knowledge_mcp_server
-
-    server = build_knowledge_mcp_server()
     return tuple(
         PromptKeySpec(
             key=mcp_description_key(name),
@@ -138,7 +136,7 @@ def mcp_description_specs() -> tuple[PromptKeySpec, ...]:
             description="Description of the Knowledge MCP tool as MCP clients see it in tools/list.",
             literal=True,
         )
-        for name, description in sorted(server.code_tool_descriptions().items())
+        for name, description in sorted(knowledge_mcp_descriptions(built_in_tool_descriptions()).items())
         if description
     )
 

@@ -22,6 +22,8 @@
   text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; text-align: left;
 }
 .knowledge-explore__link:hover { color: var(--text); }
+/* The row's hover tint takes the plain accent below 4.5:1; a link under the pointer keeps its own hover colour. */
+.ds-table__row.is-interactive:hover .knowledge-explore__link:not(:hover) { color: var(--accent-strong); }
 .knowledge-explore__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--ds-radius-sm); }
 
 .knowledge-explore__list { display: grid; gap: .5rem; }
@@ -31,3 +33,46 @@
    (the link may break anywhere elsewhere, here only between words). */
 .knowledge-explore__entity-table .knowledge-explore__with { width: 12rem; min-width: 10rem; }
 .knowledge-explore__entity-table .knowledge-explore__with .knowledge-explore__link { overflow-wrap: break-word; }
+
+/* The columns may shrink below their content, so a wide table or a long option never widens the filters above it. */
+.knowledge-explore, .knowledge-explore__list { grid-template-columns: minmax(0, 1fr); }
+
+/* Phone: filters stack at full width, and each row of both tables reads as a card with its labels beside the values.
+   The selectors outweigh the table widths the shared phone styles set at the same breakpoint. */
+@media (max-width: 40rem) {
+  .knowledge-explore__filters { flex: 1 1 100%; min-width: 0; }
+  .knowledge-explore__filters .knowledge-explore__field,
+  .knowledge-explore__options .admin-panel__field { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .knowledge-explore__field .admin-panel__input { width: 100%; min-width: 0; box-sizing: border-box; }
+  .knowledge-explore__options .admin-panel__checkbox { min-height: var(--ds-control-touch); }
+
+  .knowledge-explore .knowledge-explore__list .ds-table { position: relative; display: block; min-width: 0; }
+  .knowledge-explore__list .ds-table tbody { display: block; }
+  /* Kept for assistive technology; the visible labels come from the cells. */
+  .knowledge-explore__list .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .knowledge-explore__list .ds-table .ds-table__row {
+    display: block; padding: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--ds-line);
+  }
+  .knowledge-explore__list .ds-table .ds-table__row:last-child { border-bottom: 0; }
+  .knowledge-explore__list .ds-table .ds-table__row .ds-table__td {
+    display: block; width: auto; min-width: 0; height: auto; padding: var(--ds-space-1) 0; border: 0;
+    overflow: visible; white-space: normal; overflow-wrap: anywhere;
+  }
+  .knowledge-explore__list .ds-table .ds-table__row .ds-table__td:empty { display: none; }
+  .knowledge-explore__cell { position: relative; min-height: 1.5rem; padding-left: 6.5rem; line-height: 1.5rem; }
+  .knowledge-explore__cell::before {
+    content: attr(data-label); position: absolute; top: 0; left: 0; width: 6rem;
+    color: var(--ds-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-strong);
+  }
+  .knowledge-explore__list .knowledge-explore__statement { min-width: 0; }
+  .knowledge-explore__list .ds-table .ds-table__row .knowledge-explore__link { max-width: 100%; min-height: 1.5rem; overflow-wrap: anywhere; }
+  .knowledge-explore__list .knowledge-explore__mentions { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+
+  /* The entity panel's actions wrap, also with a long name in "Back to …". */
+  .knowledge-explore__list .ds-panel__footer,
+  .knowledge-explore__list .ds-panel__header-actions { flex-wrap: wrap; min-width: 0; }
+  .knowledge-explore__list .ds-panel__header-actions { flex-shrink: 1; }
+  .knowledge-explore__list .ds-panel .admin-panel__action-btn {
+    max-width: 100%; height: auto; min-height: var(--ds-control-touch); white-space: normal; overflow-wrap: anywhere;
+  }
+}

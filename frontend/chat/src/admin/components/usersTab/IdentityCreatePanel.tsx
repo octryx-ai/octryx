@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import { FormSection } from "../../../layout/FormSection";
 import { SidePanel } from "../../../layout/SidePanel";
 
@@ -22,6 +23,7 @@ type IdentityCreatePanelProps = {
 export function IdentityCreatePanel({
   title, section, formId, submitLabel, busyLabel, busy, error, onSubmit, onClose, testId, children,
 }: IdentityCreatePanelProps) {
+  const locale = useLocale();
   return (
     <SidePanel
       title={title}
@@ -29,7 +31,7 @@ export function IdentityCreatePanel({
       testId={testId}
       footer={(
         <>
-          <button type="button" className="admin-panel__action-btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="admin-panel__action-btn" onClick={onClose}>{t(locale, "Cancel", "Abbrechen")}</button>
           <button type="submit" form={formId} className="admin-panel__action-btn admin-panel__action-btn--primary" disabled={busy}
             data-testid={`${testId}-submit`}>
             {busy ? busyLabel : submitLabel}

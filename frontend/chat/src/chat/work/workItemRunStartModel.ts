@@ -1,4 +1,4 @@
-import type { RuntimeTargetChoices, RuntimeTargetOption } from "../workflowRun/runtimeTargetModel";
+import type { RuntimeTargetChoices, RuntimeTargetOption } from "../../features/workflowRun/runtimeTargetModel";
 
 // The location's sentence stands below its select, so the select's label is never cut.
 
@@ -31,7 +31,7 @@ export const ADVANCED_FIELDS = {
   repository: {
     label: "Repository",
     hint: "Leave empty to use the item's or the Workspace's repository.",
-    placeholder: "e.g. bitbucket:TEAM/payments-api",
+    placeholder: "e.g. provider:TEAM/payments-api",
   },
   branch: {
     label: "Branch to review",

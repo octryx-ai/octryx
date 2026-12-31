@@ -1,6 +1,6 @@
 // The repository picker of a connection: a debounced search and pages of repositories with Previous and Next.
 import { useEffect, useState } from "react";
-import { ACCESS_MODE_LABEL } from "./connectorTypes";
+import { ACCESS_MODE_LABEL } from "../../../features/workspaceKnowledge/connectorTypes";
 import { REPOSITORY_PAGE_SIZE, connectionRepositoriesApi } from "./connectionRepositoriesApi";
 import type { ConnectionRepository, RepositoryPage } from "./connectionRepositoriesApi";
 import { FIRST_PAGE, nextPage, previousPage, refusalReason } from "./connectionRepositoryModel";

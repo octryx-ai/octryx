@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Session, User, WorkflowRun, WorkflowRunSession
+from ...models import Session, User, WorkflowRun
 from ...models.runtime.secure_work import WorkItem
+from ..workflow_run_contracts.session_runs import run_for_session as run_for_session
 from .records import WorkflowRunError, active_run_for_session, bind_session, new_chat_session
 from .states import ACTIVE_STATUSES
 
@@ -21,7 +21,7 @@ async def new_bound_session(db: AsyncSession, run: WorkflowRun, user: User) -> S
 
 
 async def _name_thread(db: AsyncSession, run: WorkflowRun, metadata: dict[str, Any]) -> None:
-    from ..session.session_title import apply_run_title
+    from ..session_contracts.titles import apply_run_title
 
     item = await db.get(WorkItem, run.work_item_id) if run.work_item_id else None
     title = f"{item.source_key} {item.title}" if item is not None and item.source_key else (
@@ -46,13 +46,3 @@ async def _active_descendant(db: AsyncSession, run: WorkflowRun) -> WorkflowRun:
         seen.add(child.id)
         run = child
     return run
-
-
-async def run_for_session(db: AsyncSession, session_id: str) -> WorkflowRun | None:
-    return (await db.execute(
-        select(WorkflowRun)
-        .join(WorkflowRunSession, WorkflowRunSession.run_id == WorkflowRun.id)
-        .where(WorkflowRunSession.session_id == session_id, WorkflowRunSession.active.is_(True))
-        .order_by(WorkflowRunSession.linked_at.desc())
-        .limit(1)
-    )).scalar_one_or_none()

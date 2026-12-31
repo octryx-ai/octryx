@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.model_gateway.dispatch_owner_record import (
+from app.services.model_dispatch.owner_record import (
     DISPATCH_MODE_ADMITTED,
     DISPATCH_MODE_AUTHORITY,
     DISPATCH_MODE_CATALOG_ONLY,
     DISPATCH_MODES,
 )
-from app.services.model_gateway.dispatch_owners import (
+from app.services.model_dispatch.owners import (
     DISPATCH_OWNER_MODULES,
     DISPATCH_OWNERS,
     owners_for_mode,
@@ -33,7 +33,6 @@ pytestmark = pytest.mark.usefixtures("scripted_pool")
 _BOUNDARY_PREFIXES = (
     "app/services/model_gateway/",
     "app/agent/providers/",
-    "app/agent/runtime/runtime_admission_contract.py",
 )
 
 # Every way an owner may reach the admission authority. All of them live inside
@@ -61,7 +60,7 @@ def test_every_module_that_builds_or_dispatches_a_client_is_a_registered_owner()
     unregistered = {module: site for module, site in found.items() if module not in DISPATCH_OWNER_MODULES}
     assert not unregistered, (
         "These modules construct a provider client or dispatch a completion without being "
-        "registered in app/services/model_gateway/dispatch_owners.py:\n" + _formatted(unregistered)
+        "registered in app/services/model_dispatch/owners.py:\n" + _formatted(unregistered)
     )
 
 
@@ -171,13 +170,13 @@ _GATEWAY_EVASIONS = {
     ),
     "driver_from_constant": (
         "from app.agent.providers import get_provider\n"
-        "from app.services.model_gateway.litellm.runtime_admission import LITELLM_GATEWAY_DRIVER\n"
+        "from app.services.gateway_contract.driver import LITELLM_GATEWAY_DRIVER\n"
         "client = get_provider(provider_name='litellm', driver=LITELLM_GATEWAY_DRIVER)\n"
     ),
     "driver_from_qualified_constant": (
         "from app.agent.providers import get_provider\n"
-        "from app.services.model_gateway.litellm import runtime_admission\n"
-        "client = get_provider(driver=runtime_admission.LITELLM_GATEWAY_DRIVER)\n"
+        "from app.services.gateway_contract import driver\n"
+        "client = get_provider(driver=driver.LITELLM_GATEWAY_DRIVER)\n"
     ),
     "direct_driver_class": (
         "from app.agent.providers.litellm_gateway import LiteLLMGatewayClient\n"

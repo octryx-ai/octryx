@@ -12,6 +12,7 @@ from ....models.security.device import DEVICE_STATUS_ACTIVE, UserDevice
 from ....time_utils import utc_now
 from ...devices.chat_turn import EXECUTION_TARGET_METADATA_KEY, REFUSAL_MESSAGES
 from ...devices.dispatch_gate import folder_allowlisted, normalized_folder
+from ...devices.model_origin import DEFAULT, model_fields, model_origin, requested_target
 from ...devices.runner_pool import (
     POOL_DEVICE_ID,
     REASON_POOL_FORBIDDEN,
@@ -20,11 +21,16 @@ from ...devices.runner_pool import (
     resolve_runner,
     runners_online,
 )
+from ...workflow_run_contracts.execution import (
+    CONTEXT_KEY,
+    KIND_DEVICE,
+    KIND_SERVER,
+    KIND_TERMINAL,
+    KINDS,
+    stored_target,
+)
 from ..records import WorkflowRunError
 
-CONTEXT_KEY = "runtime_target"
-KIND_SERVER, KIND_DEVICE, KIND_TERMINAL = "server", "device", "terminal"
-KINDS = (KIND_SERVER, KIND_DEVICE, KIND_TERMINAL)
 KIND_AUTO = "auto"
 EVENT_SET = "runtime_target_set"
 _RECENT_RUNS = 20
@@ -47,11 +53,14 @@ def parse_target(raw: Any) -> dict[str, Any] | None:
         return {"kind": KIND_AUTO}
     if kind not in KINDS:
         raise _invalid(f"The runtime target's kind is one of {', '.join((KIND_AUTO, *KINDS))}.")
+    model = str(raw.get("model") or "").strip()[:200]
+    if kind == KIND_SERVER and model:
+        return {"kind": kind, "model": model}
     if kind != KIND_DEVICE:
         return {"kind": kind}
     device_id = str(raw.get("device_id") or "").strip()[:40]
     folder = normalized_folder(raw.get("folder"))
-    profile, model = str(raw.get("profile") or "").strip()[:20], str(raw.get("model") or "").strip()[:200]
+    profile = str(raw.get("profile") or "").strip()[:20]
     if device_id == POOL_DEVICE_ID:
         return {"kind": kind, "device_id": device_id, "folder": "", "pool": True, "profile": profile, "model": model}
     if not device_id or not folder:
@@ -66,9 +75,9 @@ def _refused(state: str, reason: str) -> WorkflowRunError:
 
 
 async def _on_pool(db: AsyncSession, *, user: User, project_id: str | None,
-                   provenance: dict[str, Any]) -> dict[str, Any]:
+                   provenance: dict[str, Any], model: str = "") -> dict[str, Any]:
     validated = await validate_target(db, user=user, project_id=project_id,
-                                      raw={"kind": KIND_DEVICE, "device_id": POOL_DEVICE_ID})
+                                      raw={"kind": KIND_DEVICE, "device_id": POOL_DEVICE_ID, "model": model})
     return {**dict(validated or {}), **provenance}
 
 
@@ -77,9 +86,10 @@ async def validate_target(db: AsyncSession, *, user: User, project_id: str | Non
     from ...devices.device_models import admitted_device_model
     from ...devices.device_policy import device_run_decision
 
-    target = parse_target(raw)
+    target = requested_target(parse_target(raw), raw)
     if target is None or target["kind"] == KIND_SERVER:  # the server's agents are its runners
-        return await _on_pool(db, user=user, project_id=project_id, provenance={"resolved_from": KIND_SERVER})
+        return await _on_pool(db, user=user, project_id=project_id, provenance={"resolved_from": KIND_SERVER},
+                              model=(target or {}).get("model", ""))
     if target is not None and target["kind"] == KIND_AUTO:
         from .auto import resolve_auto
 
@@ -103,8 +113,8 @@ async def validate_target(db: AsyncSession, *, user: User, project_id: str | Non
         if not target["model"]:  # a runner has no model of its own: the Workspace's first governed one
             from ...devices.chat_turn import pool_default_model
 
-            target["model"] = await pool_default_model(db, user_id=user.id, workspace_id=project_id or "",
-                                                       device_id=choice.device.id)
+            target.update(model_fields(await pool_default_model(
+                db, user_id=user.id, workspace_id=project_id or "", device_id=choice.device.id), origin=DEFAULT))
     device = await db.get(UserDevice, target["device_id"])
     runner = await is_pool_runner(db, device) and await pool_allowed(db, project_id)
     if device is None or (device.owner_user_id != user.id and not runner):
@@ -126,13 +136,13 @@ async def validate_target(db: AsyncSession, *, user: User, project_id: str | Non
                                                  device_id=device.id, model=target["model"])
     if refused:
         raise _refused(refused[0], refused[1])
-    mapped = {"model": model, "model_requested": target["model"]} if model != target["model"] else {}
-    return {**target, **mapped, "profile": profile, "device_name": device.name}
+    admitted = model_fields(model, origin=model_origin(target), requested=target["model"])
+    return {**target, **admitted, "profile": profile, "device_name": device.name}
 
 
-def stored_target(run: WorkflowRun | None) -> dict[str, Any] | None:
-    target = dict(run.context or {}).get(CONTEXT_KEY) if run is not None else None
-    return dict(target) if isinstance(target, dict) and target.get("kind") in KINDS else None
+def repeated_target(stored: dict[str, Any]) -> dict[str, Any]:
+    kept = ("kind", "device_id", "folder", "profile", "model", "model_origin", "model_default")
+    return {key: stored[key] for key in kept if stored.get(key)}
 
 
 def with_target(context: dict[str, Any] | None, target: dict[str, Any] | None, *, actor_id: str | None
@@ -148,7 +158,8 @@ def apply_to_thread(thread: Session | None, target: dict[str, Any] | None) -> No
     metadata = dict(thread.metadata_ or {})
     if target["kind"] == KIND_DEVICE:
         metadata[EXECUTION_TARGET_METADATA_KEY] = {key: target.get(key) or "" for key in
-                                                   ("device_id", "folder", "profile", "model")} | {"kind": KIND_DEVICE}
+                                                   ("device_id", "folder", "profile")} | {
+            "kind": KIND_DEVICE, **model_fields(target.get("model") or "", origin=model_origin(target))}
     else:
         metadata.pop(EXECUTION_TARGET_METADATA_KEY, None)
     thread.metadata_ = metadata
@@ -279,6 +290,6 @@ async def target_choices(db: AsyncSession, *, user: User, project_id: str | None
 
 
 __all__ = ["CONTEXT_KEY", "EVENT_SET", "KIND_AUTO", "KIND_DEVICE", "KIND_SERVER", "KIND_TERMINAL", "apply_to_thread",
-           "last_target", "option_key", "parse_target", "stored_target",
+           "last_target", "option_key", "parse_target", "repeated_target", "stored_target",
            "target_choices", "target_label", "target_options",
            "target_view", "validate_target", "with_target"]

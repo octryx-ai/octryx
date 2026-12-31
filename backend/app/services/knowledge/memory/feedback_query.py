@@ -12,13 +12,15 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_answer_feedback import KnowledgeAnswerFeedback, KnowledgeAnswerFeedbackAspect
-from ....models.project.knowledge_memory import KnowledgeMemoryItem
-from ...session.turn_execution_snapshot import safe_token
+from ....models.project.knowledge_memory import KnowledgeMemoryItem, MemoryAuthorClass
+from ....time_utils import utc_now
+from ...turn_execution_contract import safe_token
 from ..access.authorization import AuthorizedWorkspace
 from .errors import MemoryRefusedError
 from .feedback_contract import ASPECTS, RATINGS, VERDICTS
 from .presentation import session_link
 from .recall import usernames
+from .visibility import recallable
 
 MAX_LISTED = 200
 DEFAULT_LISTED = 50
@@ -106,25 +108,21 @@ async def list_feedback(db: AsyncSession, *, authorized: AuthorizedWorkspace, wh
     )
     aspects = await _aspects_by_feedback(db, [item.id for item in rows])
     item_ids = [item.memory_item_id for item in rows if item.memory_item_id]
-    states = (
-        dict(
-            (
-                await db.execute(
-                    select(KnowledgeMemoryItem.id, KnowledgeMemoryItem.state).where(
-                        KnowledgeMemoryItem.id.in_(item_ids)
-                    )
-                )
-            ).all()
+    memory: dict[str, tuple[str, str]] = {}
+    if item_ids:
+        found = await db.execute(
+            select(KnowledgeMemoryItem.id, KnowledgeMemoryItem.state, KnowledgeMemoryItem.author_class).where(
+                KnowledgeMemoryItem.id.in_(item_ids)
+            )
         )
-        if item_ids
-        else {}
-    )
+        memory = {item_id: (state, author_class) for item_id, state, author_class in found.all()}
     names = await usernames(db, {item.user_id for item in rows if item.user_id})
     return [
         {
             "id": item.id,
             "memory_item_id": item.memory_item_id,
-            "memory_state": states.get(item.memory_item_id),
+            "memory_state": memory.get(item.memory_item_id, (None, None))[0],
+            "author_class": memory.get(item.memory_item_id, (None, None))[1],
             "rating": item.rating,
             "liked": item.liked,
             "disliked": item.disliked,
@@ -145,9 +143,27 @@ async def list_feedback(db: AsyncSession, *, authorized: AuthorizedWorkspace, wh
     ]
 
 
+def _active_from(project_id: str, author_class: MemoryAuthorClass):
+    item = KnowledgeMemoryItem
+    return KnowledgeAnswerFeedback.memory_item_id.in_(
+        select(item.id).where(
+            item.project_id == project_id, item.author_class == author_class.value, recallable(utc_now())
+        )
+    )
+
+
 async def summarize_feedback(db: AsyncSession, *, authorized: AuthorizedWorkspace, where: FeedbackFilter) -> dict:
     row = KnowledgeAnswerFeedback
-    conditions = _filtered(authorized.project_id, where)
+    filtered = _filtered(authorized.project_id, where)
+    # The counts are evidence: a person's own, not withdrawn ratings. Agent submissions are reported beside them.
+    conditions = [*filtered, _active_from(authorized.project_id, MemoryAuthorClass.HUMAN_STATED)]
+    agent_reported = (
+        await db.execute(
+            select(func.count())
+            .select_from(row)
+            .where(*filtered, _active_from(authorized.project_id, MemoryAuthorClass.MODEL_INFERRED))
+        )
+    ).scalar_one()
     by_workflow: dict[str | None, dict[str, int]] = {}
     totals = dict.fromkeys(sorted(RATINGS), 0)
     for workflow_key, rating, count in (
@@ -174,6 +190,7 @@ async def summarize_feedback(db: AsyncSession, *, authorized: AuthorizedWorkspac
         "workspace_id": authorized.project_id,
         "total": sum(totals.values()),
         **totals,
+        "agent_reported": int(agent_reported),
         "by_workflow": [{"workflow_key": key, **counts} for key, counts in workflows],
         "by_aspect": [{"aspect": name, **counted[name]} for name in ASPECTS],
     }

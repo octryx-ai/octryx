@@ -18,7 +18,7 @@ export function Field({ label, path, errors, children }: { label: string; path: 
   );
 }
 
-const PLACEHOLDERS: Record<string, string> = { url: "e.g. https://acme.atlassian.net", email: "e.g. bot@example.com", list: "e.g. one, two" };
+const PLACEHOLDERS: Record<string, string> = { url: "e.g. https://system.example.com", email: "e.g. bot@example.com", list: "e.g. one, two" };
 
 export function AccessFields({ fields, descriptor, value, onChange, stored, readOnly, errors }: {
   fields: AccessField[]; descriptor: ConnectionType | null; value: AccessValue; onChange: (next: AccessValue) => void;

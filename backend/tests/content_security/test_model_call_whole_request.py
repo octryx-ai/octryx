@@ -9,9 +9,9 @@ import pytest
 
 import app.services.content_security.model_call_outcome as model_call_module
 import app.services.content_security.model_call_scope as model_call_scope_module
-from app.services.content_security.handling import plan_for
-from app.services.content_security.refusal import ContentPolicyRefusedError
-from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
+from app.services.content_contract.refusal import ContentPolicyRefusedError
+from app.services.content_handling.plan import plan_for
+from app.services.gateway_contract.errors import LiteLLMGatewayError
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.model_gateway.conftest import ALIAS
 

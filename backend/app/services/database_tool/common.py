@@ -5,8 +5,9 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.tool_contracts.context import ToolContext
+
 from ...models import DatabaseConnector, DatabaseQueryTool
-from ...tools.context import ToolContext
 from .runtime_policy import database_runtime_profile
 
 DATABASE_TOOL_PREFIX = "database_tool_"

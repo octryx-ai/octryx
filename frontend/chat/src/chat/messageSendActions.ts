@@ -4,14 +4,18 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ChatState } from "../types";
 import type { SelectedSession } from "../chatThreadTypes";
 import type { DraftAttachment } from "./useComposerInteractions.types";
-import { buildChatSearch } from "./appHelpers";
-import { readJson } from "./chatApiClient";
-import { buildChatSendBody } from "./chatSendPayload";
+import { buildChatSearch } from "../features/shell/appHelpers";
+import { readJson } from "../features/api/chatApiClient";
+import { buildChatSendBody, type MessageSendOptions } from "../features/composer/chatSendPayload";
 import { claimSend, draftSendKey, releaseSend, type SendGuard } from "./chatSendGuard";
-import { adoptNewThreadTarget, readExecutionTarget } from "./devices/executionTarget";
+import { trackSendOwnership } from "./sendOwnership";
+import type { EditingMessage } from "./storedMessageEdit";
+import {
+  adoptNewThreadTarget, readExecutionTarget, setExecutionTarget, spendModelPick,
+} from "../features/devices/executionTarget";
 import { postProposalAnswer } from "./workflowProposalAnswer";
 import { isGenerateCommand, runGenerateCommand, type GenerateTaskResult } from "./chatGenerateCommands";
-import type { buildWorkflowProposalDecision, MessageSendOptions } from "./run/workflowDecisionSend";
+import type { buildWorkflowProposalDecision } from "./run/workflowDecisionSend";
 
 type LoadOptions = {
   preserveTrace?: boolean;
@@ -23,10 +27,8 @@ export type MessageSendArgs = {
   setComposerValue: Dispatch<SetStateAction<string>>;
   draftAttachments: DraftAttachment[];
   setDraftAttachments: Dispatch<SetStateAction<DraftAttachment[]>>;
-  editingMessage: { id: string; content: string } | null;
-  setEditingMessage: Dispatch<
-    SetStateAction<{ id: string; content: string } | null>
-  >;
+  editingMessage: EditingMessage | null;
+  setEditingMessage: Dispatch<SetStateAction<EditingMessage | null>>;
   selectedSession: SelectedSession | null;
   selectedProjectId: string;
   selectedRuntimeTargetId: string;
@@ -52,6 +54,10 @@ export type MessageSendArgs = {
   ) => void;
   /** Held in a ref by the caller: survives re-renders, claimed synchronously. */
   sendGuard: SendGuard;
+  /** False once the composer shows another chat or workspace than when the send started. */
+  ownsDraft?: () => boolean;
+  /** Updates the chat lists only, for an answer whose chat is no longer shown. */
+  refreshThreadList?: () => void;
 };
 
 export type WorkflowProposalDecision = NonNullable<ReturnType<typeof buildWorkflowProposalDecision>>;
@@ -92,67 +98,79 @@ function withAttachments(prompt: string, draftAttachments: DraftAttachment[]): s
     : prompt;
 }
 
-function postMessage(
+async function postMessage(
   args: MessageSendArgs,
   promptWithAttachments: string,
   overridePrompt?: string,
   sendOptions?: MessageSendOptions,
 ): Promise<ChatState> {
   const { editingMessage, selectedSession, sendGuard } = args;
-  return editingMessage && selectedSession && !overridePrompt
-    ? readJson<ChatState>(
-        `/chat/api/sessions/${selectedSession.id}/messages/${editingMessage.id}/rerun`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            prompt: promptWithAttachments,
-          }),
-        },
-      )
-    : readJson<ChatState>("/chat/api/send", {
-        method: "POST",
-        body: JSON.stringify(
-          buildChatSendBody(
-            promptWithAttachments,
-            {
-              sessionId: selectedSession?.id ?? "",
-              projectId: args.selectedProjectId,
-              runtimeTargetId: args.selectedRuntimeTargetId,
-              thinkingLevel: args.selectedThinkingLevel,
-              routingOverridesEnabled: args.routingOverridesEnabled,
-              agentId: args.selectedAgentId,
-              workflowKey: args.selectedWorkflowKey,
-              executionTarget: readExecutionTarget(selectedSession?.id),
-            },
-            sendOptions,
-            draftSendKey(sendGuard),
-          ),
-        ),
-      });
+  if (editingMessage && selectedSession && !overridePrompt) {
+    return readJson<ChatState>(
+      `/chat/api/sessions/${selectedSession.id}/messages/${editingMessage.id}/rerun`,
+      { method: "POST", body: JSON.stringify({ prompt: promptWithAttachments }) },
+    );
+  }
+  const executionTarget = readExecutionTarget(selectedSession?.id);
+  const payload = buildChatSendBody(
+    promptWithAttachments,
+    {
+      sessionId: selectedSession?.id ?? "",
+      projectId: args.selectedProjectId,
+      runtimeTargetId: args.selectedRuntimeTargetId,
+      thinkingLevel: args.selectedThinkingLevel,
+      routingOverridesEnabled: args.routingOverridesEnabled,
+      agentId: args.selectedAgentId,
+      workflowKey: args.selectedWorkflowKey,
+      executionTarget,
+    },
+    sendOptions,
+  );
+  const body = { ...payload, idempotency_key: draftSendKey(sendGuard, JSON.stringify(payload)) };
+  const nextState = await readJson<ChatState>("/chat/api/send", { method: "POST", body: JSON.stringify(body) });
+  spendModelPick(selectedSession?.id, executionTarget);
+  return nextState;
 }
 
-function startSend(args: MessageSendArgs, prompt: string): boolean {
+function startSend(args: MessageSendArgs, prompt: string, fromComposer: boolean): boolean {
   if (!claimSend(args.sendGuard)) {
     return false;
   }
   args.setSending(true);
   args.setPendingPrompt(prompt);
-  args.setComposerValue("");
+  if (fromComposer) args.setComposerValue("");
   args.setError(null);
   args.setGenerateTaskResult(null);
   return true;
 }
 
-function failSend(args: MessageSendArgs, sendError: unknown, rawPrompt: string) {
-  releaseSend(args.sendGuard, { delivered: false });
+function endSending(args: MessageSendArgs) {
   args.setSending(false);
   args.setPendingPrompt(null);
+}
+
+// Only what was sent: files added or an edit opened while the send was running stay.
+function clearSentDraft(args: MessageSendArgs, sentFiles: DraftAttachment[], shown: boolean) {
+  args.setDraftAttachments((files) => files.filter((file) => !sentFiles.includes(file)));
+  args.setEditingMessage((edit) => (edit === args.editingMessage ? null : edit));
+  // The text the sent edit took the place of returns, unless something newer was written meanwhile.
+  const draft = args.editingMessage?.replacedDraft;
+  if (!draft) return;
+  if (shown) args.setComposerValue((current) => current || draft);
+  if (!window.localStorage.getItem(args.composerDraftKey)) window.localStorage.setItem(args.composerDraftKey, draft);
+}
+
+// Attachments and the edited message were never cleared, so they are still in their chat for the retry.
+function failSend(args: MessageSendArgs, sendError: unknown, rawPrompt: string | null, stillShown: () => boolean) {
+  releaseSend(args.sendGuard, { delivered: false });
+  endSending(args);
   args.setError(
     sendError instanceof Error
       ? sendError.message
       : "Failed to send message",
   );
-  args.setComposerValue(rawPrompt);
+  if (rawPrompt === null) return;
+  if (stillShown()) args.setComposerValue(rawPrompt);
   window.localStorage.setItem(args.composerDraftKey, rawPrompt);
 }
 
@@ -161,7 +179,9 @@ export async function sendMessage(
   overridePrompt?: string,
   sendOptions?: MessageSendOptions,
 ) {
-  const { draftAttachments, selectedSession, sendGuard } = args;
+  const { selectedSession, sendGuard } = args;
+  const fromComposer = overridePrompt === undefined;
+  const draftAttachments = fromComposer ? args.draftAttachments : [];
   const rawPrompt = overridePrompt ?? args.composerValue.trim();
   const prompt =
     rawPrompt ||
@@ -180,24 +200,36 @@ export async function sendMessage(
     return;
   }
 
-  if (!startSend(args, prompt)) {
+  if (!startSend(args, prompt, fromComposer)) {
     return;
   }
   const promptWithAttachments = withAttachments(prompt, draftAttachments);
-  rememberSubmittedPrompt(args, prompt);
+  if (fromComposer) rememberSubmittedPrompt(args, prompt);
+  const stillShown = trackSendOwnership(selectedSession?.id, args.ownsDraft);
+  const sentTarget = readExecutionTarget(selectedSession?.id);
 
   try {
     const nextState = await postMessage(args, promptWithAttachments, overridePrompt, sendOptions);
     releaseSend(sendGuard, { delivered: true });
+    if (!stillShown()) {
+      endSending(args);
+      if (fromComposer && (draftAttachments.length > 0 || args.editingMessage)) clearSentDraft(args, draftAttachments, false);
+      // The created chat keeps its device; the pick of the new chat now on screen is not taken over.
+      const createdId = selectedSession ? null : nextState.selectedSession?.id;
+      if (createdId && sentTarget.kind === "device") setExecutionTarget(createdId, { ...sentTarget, modelChosen: false });
+      args.refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({
       sessionId: nextState.selectedSession?.id ?? null,
     });
     args.applyState(nextState, search, { preserveTrace: true });
     if (!selectedSession) adoptNewThreadTarget(nextState.selectedSession?.id);
-    args.setDraftAttachments([]);
-    args.setEditingMessage(null);
+    endSending(args);
+    // A retry or workflow choice sent its own prompt: an open edit and the unsent text it replaced stay.
+    if (fromComposer) clearSentDraft(args, draftAttachments, true);
   } catch (sendError) {
-    failSend(args, sendError, rawPrompt);
+    failSend(args, sendError, fromComposer ? rawPrompt : null, stillShown);
   }
 }
 
@@ -219,13 +251,19 @@ export async function answerWorkflowProposal(
   }
   setSending(true);
   setError(null);
+  const stillShown = trackSendOwnership(args.selectedSession?.id, args.ownsDraft);
   try {
     const nextState = await postProposalAnswer(decision.path, decision.body);
+    if (!stillShown()) {
+      setSending(false);
+      args.refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({
       sessionId: nextState.selectedSession?.id ?? null,
     });
     args.applyState(nextState, search, { preserveTrace: true });
-    if (onCard) setSending(false);
+    setSending(false);
   } catch (decisionError) {
     setSending(false);
     const message = decisionError instanceof Error

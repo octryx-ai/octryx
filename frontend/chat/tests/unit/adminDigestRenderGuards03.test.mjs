@@ -38,13 +38,13 @@ test("engineering packs: header, pack rows, the builder form and its runs; empty
   assert.match(text(view.root), /jdk21, jdk25/);
   assert.match(text(view.root), /Target version required/);
   assert.equal(view.root.findAllByType("input").length > 0, true);
-  assert.equal(digest(view), "d7fc39df5469b5c413d70143ae00b9d0f0cb41780cc6731ca348ac732a748e36");
+  assert.equal(digest(view), "4f667f478024506933b2171f28fde40b3f774744de9ba3ace288e0924e620cda");
   const empty = await mount(path, "AdminEngineeringKnowledgePacksPanel", {
     ctx: packsCtx({ engineeringKnowledgePacks: [], engineeringKnowledgeBuildRuns: [], engineeringKnowledgeError: null, engineeringKnowledgeBusy: true }),
   });
   assert.match(text(empty.root), /No Engineering Knowledge Packs yet/);
   assert.match(text(empty.root), /No builder runs yet/);
-  assert.equal(digest(empty), "10b240a30ef8ee5a28181f303dc229ac9e5e89e83b0a9a08e7f84fd734929ca3");
+  assert.equal(digest(empty), "890456c6329587607872c82d334ea79a8def7c7e585963651cad18e04a80217a");
 });
 
 // --- Inbound webhook drawer -----------------------------------------------------------------------------------------
@@ -100,7 +100,7 @@ test("configured connector card: a guided (Confluence) card, a plain card and th
   const guided = connectorOf("confluence", ["confluence_url", "confluence_auth_mode"], { confluence_url: "https://wiki.acme.test" });
   const view = await mount(path, "ConfiguredConnectorCard", { connector: guided, ctx: ctx("confluence") }, options);
   assert.match(text(view.root), /Test saved connection/);
-  assert.equal(digest(view), "73519a1b3f8ec46fbe6d35227354aadee294374814638ad8441a703732020a2f");
+  assert.equal(digest(view), "d390850034d44cf6d0801952e98240100be1baa52cefb0ea791575a8b2c6fa23");
   const plain = connectorOf("sentry", ["base_url"], { base_url: "https://x.test" });
   const card = await mount(path, "ConfiguredConnectorCard", { connector: plain, ctx: ctx("sentry") }, options);
   assert.match(text(card.root), /sentry connector/);
@@ -133,11 +133,11 @@ test("content security: overview and approved models tabs", async () => {
   const view = await mount("admin/components/contentSecurity/ContentSecurityPage.tsx", "ContentSecurityPage", {}, { globals: { fetch: srv.fetch } });
   await tick();
   assert.match(text(view.root), /1 content policy/);
-  assert.equal(digest(view), "45bdfdd8595619f2b5b90eeb72f626005e62e7a011a91665c475b5fbcd037624");
+  assert.equal(digest(view), "b82cd1d6f318f890f91200e6f49aab3c236610648dd49ba016311e01d9b1daf1");
   const tab = (id) => view.root.findAll((node) => typeof node.type === "string" && node.props["data-testid"] === `subtab-${id}`)[0];
   await act(async () => tab("models").props.onClick());
   assert.equal(byId(view.root, "content-models")[0].findAllByType("tr").length, 3);
-  assert.equal(digest(view), "707fe8620ea77f4972eb0d08a9e7c58e5bfa5843eb3a6d398a96f99e970d24dc");
+  assert.equal(digest(view), "2901ddcc89d70534f7903410f379a752fa762df4ccabe5cedd76d3509c58f2dd");
 });
 
 // --- Action card: header, dependencies, step list, runs -------------------------------------------------------------
@@ -213,8 +213,8 @@ test("channel config fields: every field type, secrets with and without a stored
   const view = await mount(path, "AdminChannelConfigFields", props);
   assert.deepEqual(labels(view.root, "admin-form-field__label").length, 7);
   assert.equal(view.root.findAll((node) => node.props.type === "password" && typeof node.type === "string").length, 3);
-  assert.equal(digest(view), "4024b3cbfd48de037b5d441bcd64ae4502a731094c17ddaca7d4cbfa69bbf752");
+  assert.equal(digest(view), "467aca5651ffbd47d4ce419a1edfa16bf618e9644800ebe01b832b1b4e85679a");
   const raw = await mount(path, "AdminChannelConfigFields", { ...props, configFields: [] });
   assert.equal(raw.root.findAllByType("textarea").length, 1);
-  assert.equal(digest(raw), "3a6e4ab22ebe3ce64d132352ea4cc4e2c0efa6b0b2a062934e12960cc11e3175");
+  assert.equal(digest(raw), "f7ff1dda171e8461e29833feb1c197c503e7225bff37a747e7663ebdb7dbb285");
 });

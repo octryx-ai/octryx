@@ -9,26 +9,27 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_cookie_policy import ACCESS_TOKEN_COOKIE, PHONE_ACCESS_COOKIE
+from app.services.authorization.authority import is_global_admin
 
 from ....db import get_db
 from ....http_security import API_KEY_HEADER, validate_same_origin_request
 from ....models import MobileDevice, User
 from ....services.access_control import get_project_role_for_user
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.agent_gateway.session_activity import open_sessions
 from ....services.agent_gateway.usage_read import own_gateway_usage
 from ....services.auth import get_current_user
 from ....services.devices.local_sessions import LocalSessionError, list_for_owner, take_over
-from ....services.devices.login_validity import (
+from ....services.login_state.device_validity import (
     REASON_VALIDITY_INVALID,
     login_validity,
     login_validity_text,
     set_login_validity,
 )
-from ....services.mobile.contract import REASON_NOT_PAIRED
-from ....services.mobile.devices import list_phones, owned_phone, phone_refusal, revoke_phone, serialize_phone
+from ....services.mobile.devices import list_phones, owned_phone, revoke_phone, serialize_phone
 from ....services.mobile.push import phone_subscription, push_state, set_rules, subscribe, unsubscribe
 from ....services.mobile.session import request_phone_id
+from ....services.phone_access.contract import REASON_NOT_PAIRED
+from ....services.phone_access.phones import phone_refusal
 from ._mobile_http import _NO_STORE, _refusal
 
 router = APIRouter()

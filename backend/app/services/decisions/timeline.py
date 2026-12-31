@@ -8,8 +8,6 @@ from typing import Any
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.approval.decision_texts import decision_rule_text, decision_what
-
 from ...models import (
     ChangePreview,
     PolicyDecisionCounter,
@@ -20,7 +18,8 @@ from ...models import (
     User,
 )
 from ...time_utils import ensure_utc, utc_now
-from ..approval.presentation import approval_texts
+from ..change_preview.presentation import approval_texts
+from .decision_texts import decision_rule_text, decision_what
 from .recorder import GATE_CEDAR, GATE_CONTENT_ROUTING, GATE_DEVICE_JOB, GATES
 
 WINDOW_HOURS = (24, 168, 720)

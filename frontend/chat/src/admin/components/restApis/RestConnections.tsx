@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { AdminDetailFacts } from "../AdminDetailFacts";
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
+import { AdminDetailFacts } from "../../../features/navigation/AdminDetailFacts";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
 import { ConnectionForm } from "./RestConnectionForm";
 import {
   deleteConnection,
@@ -16,8 +16,8 @@ import { WORKSPACE_WINS } from "./restOperationsModel";
 import { connectionAuthFields, schemeLabel, type ConnectionField } from "./restAuthModel";
 import { connectionOwnerText, missingText } from "./restConnectionsModel";
 import { restErrorView } from "./restErrorsModel";
-import { FormError, Mono } from "./restApisParts";
-import type { Workspace } from "./RestApisPage";
+import { FormError, Mono } from "../../../features/restApis/restApisParts";
+import type { Workspace } from "./restWorkspace";
 
 // The connections of one API: the platform one and Workspace ones, each with its base URL and the technical account
 // for the API's authentication. Secrets are write-only: the page shows Set / Not set, Replace and Clear.

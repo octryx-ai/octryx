@@ -9,8 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentPresence, Session, ToolCall
+from ..agent_gateway.session_lapse import is_open
 from ..redaction_policy import redact_secret_text
-from .seat_session import READ_TOOLS, SESSION_TOOLS, TOOL_CALL_SOURCE_MCP_SERVER, pinned_item_id
+from ..work_item_lookup import pinned_item_id
+from .seat_session import READ_TOOLS, SESSION_TOOLS, TOOL_CALL_SOURCE_MCP_SERVER
 
 REASON_ANALYSIS_TOOL_NOT_ALLOWED = "analysis_tool_not_allowed"
 MAX_EVIDENCE_EXCERPT_CHARS = 4_000
@@ -42,7 +44,7 @@ async def pinned_analysis(db: AsyncSession, session_key: str | None) -> PinnedAn
     session = await db.get(Session, presence.session_id)
     if pinned_item_id(session) is None:
         return None
-    return PinnedAnalysis(str(session.id), str(presence.user_id), presence.stopped_at is None)
+    return PinnedAnalysis(str(session.id), str(presence.user_id), await is_open(db, presence))
 
 
 def analysis_tool_refusal(pinned: PinnedAnalysis | None, tool_name: str) -> dict[str, str] | None:

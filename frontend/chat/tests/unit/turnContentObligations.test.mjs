@@ -15,10 +15,20 @@ import { parseTurnExecutionSummary } from "../../src/chat/run/turnExecutionSumma
 import { buildSummaryFixture } from "../e2e/turnExecutionSummaryFixtures.mjs";
 
 const VALUE = "4000123412341234";
-const NOTICES_SOURCE = readFileSync(
-  new URL("../../../../backend/app/services/content_routing/notices.py", import.meta.url),
-  "utf8",
-);
+const CONTENT_CONTRACT = new URL("../../../../backend/app/services/content_contract/", import.meta.url);
+const contractSource = (name) => readFileSync(new URL(`${name}.py`, CONTENT_CONTRACT), "utf8");
+const NOTICES_SOURCE = contractSource("notices");
+
+// A `REASONS` member is a literal, a constant of notices.py, or one it imports from a sibling module.
+function backendReason(member) {
+  if (/^"[a-z_]+"$/.test(member)) return member.slice(1, -1);
+  const imported = [...NOTICES_SOURCE.matchAll(/^from \.([a-z_]+) import (.+)$/gm)]
+    .find((match) => match[2].split(",").some((name) => name.trim() === member));
+  const owner = imported ? contractSource(imported[1]) : NOTICES_SOURCE;
+  const value = new RegExp(`^${member} = "([a-z_]+)"$`, "m").exec(owner);
+  assert.ok(value, `unresolved backend reason: ${member}`);
+  return value[1];
+}
 const ROUTED = {
   source: "model", kind: "mask_reroute", reason: "content_obligation_applied", applied: true,
   found: { email: 1, phone: 1 }, masked: 2, policies: ["personal-data-approved-model"],
@@ -27,8 +37,8 @@ const ROUTED = {
 
 test("the closed reasons match the backend notices", () => {
   const block = NOTICES_SOURCE.match(/REASONS = frozenset\(\{([\s\S]*?)\}\)/)[1];
-  const backend = [...block.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
-  assert.deepEqual([...backend, "content_obligation_applied"].sort(), [...CONTENT_OBLIGATION_REASONS].sort());
+  const backend = block.split(",").map((member) => member.trim()).filter(Boolean).map(backendReason);
+  assert.deepEqual(backend.sort(), [...CONTENT_OBLIGATION_REASONS].sort());
 });
 
 test("a masked and routed request reads like the mock, with the Why? link to its decision", () => {

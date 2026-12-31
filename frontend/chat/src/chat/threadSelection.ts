@@ -45,6 +45,16 @@ export function selectedThreadCount(selection: ThreadSelection): number {
   return Object.keys(selection.ids).length + scoped;
 }
 
+/** Selected chats the list does not show now; a scope is hidden when its Workspace is not listed. */
+export function hiddenSelectedCount(selection: ThreadSelection, visibleIds: string[], visibleProjectIds: string[]): number {
+  const visible = new Set(visibleIds);
+  const ids = Object.fromEntries(Object.entries(selection.ids).filter(([id]) => !visible.has(id)));
+  const scopes = Object.fromEntries(
+    Object.entries(selection.scopes).filter(([projectId]) => !visibleProjectIds.includes(projectId)),
+  );
+  return selectedThreadCount({ ids, scopes });
+}
+
 export function toggleThread(selection: ThreadSelection, thread: ThreadRef): ThreadSelection {
   const scope = selection.scopes[thread.projectId];
   if (scope) {

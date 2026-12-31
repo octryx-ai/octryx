@@ -6,10 +6,10 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from octryx_workflow import Location, TurnHandle
 from sqlalchemy import select
 
 from app.models import DeviceJob, UserDevice
-from app.services.devices.chat_turn import DeviceTurnStarted
 from app.services.workflow_runs.octryx import continuation
 from app.services.workflow_runs.runtime_target import target as target_module
 
@@ -30,10 +30,11 @@ def scripted_pool(monkeypatch) -> list[DeviceJob]:
     scripted_target = {"kind": "device", "device_id": RUNNER_ID, "folder": POOL_FOLDER, "pool": True,
                        "profile": "governed", "model": "team-coder"}
 
-    async def on_pool(db, *, user, project_id, provenance):
+    async def on_pool(db, *, user, project_id, provenance, model=""):
         await _runner_device(db, user.id)
         # Like the pool: a fresh folder on the runner for each run.
-        return {**scripted_target, "folder": f"{POOL_FOLDER}-{uuid.uuid4().hex[:8]}", **provenance}
+        return {**scripted_target, "model": model or scripted_target["model"],
+                "folder": f"{POOL_FOLDER}-{uuid.uuid4().hex[:8]}", **provenance}
 
     async def validate(db, *, user, project_id, raw, repository=None):
         parsed = target_module.parse_target(raw)
@@ -54,7 +55,8 @@ def scripted_pool(monkeypatch) -> list[DeviceJob]:
         db.add(job)
         await db.flush()
         offered.append(job)
-        return DeviceTurnStarted(session=thread, job_id=job.id)
+        return TurnHandle(session_id=thread.id, job_id=job.id, turn_id=job.turn_id,
+                          engine="claude_code", location=Location.SERVER)
 
     from app.services.workflow_runs.workspace import preparation
 
@@ -97,15 +99,20 @@ def scripted_turns(monkeypatch) -> dict:
     state: dict = {"answers": [], "default": "done", "calls": []}
 
     async def run_pool_turn(db, *, user_id, prompt, session_id="", project_id="", timeout=0.0, target=None,
-                            rerun_message=None):
+                            rerun=None):
         session = await db.get(Session, session_id) if session_id else None
         if session is None:
             session = Session(user_id=user_id, project_id=project_id or None, status="active", origin="device_chat",
                               metadata_={})
             db.add(session)
             await db.flush()
-        asked = rerun_message or Message(session_id=session.id, role="user", content=prompt)
-        db.add(asked)
+        if rerun is not None:
+            await rerun(db, session, prompt, user_id)
+            asked = await db.scalar(select(Message).where(Message.session_id == session.id, Message.role == "user")
+                                    .order_by(Message.created_at.desc()).limit(1))
+        else:
+            asked = Message(session_id=session.id, role="user", content=prompt)
+            db.add(asked)
         script = state["answers"].pop(0) if state["answers"] else state["default"]
         answer = await script(prompt) if callable(script) else str(script)
         db.add(Message(session_id=session.id, role="assistant", content=answer))

@@ -11,10 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import AgentPresence, AuditLog, User
-from ....services.access_control import _user_is_admin, require_existing_workspace
+from ....services.access_control import require_existing_workspace, user_is_admin
 from ....services.agent_board.automation import request_handoffs_for_presence
-from ....services.agent_gateway.presence import STATE_ACTIVE, STATE_LIMIT_REACHED, session_key_hash
+from ....services.agent_presence.entries import STATE_ACTIVE
 from ....services.auth import get_current_user
+from ....services.work_claims.agent_session import STATE_LIMIT_REACHED, session_key_hash
 from ....time_utils import utc_now
 
 router = APIRouter()
@@ -35,7 +36,7 @@ async def set_presence_limit(
 ) -> dict[str, Any]:
     if not test_hooks_enabled():
         raise HTTPException(status_code=404, detail="Not Found")
-    if not await _user_is_admin(db, current_user.id):
+    if not await user_is_admin(db, current_user.id):
         raise HTTPException(status_code=403, detail="Platform admin required")
     project_id, agent_hash, pct = body.get("project_id"), body.get("agent_hash"), body.get("seven_day_pct")
     await require_existing_workspace(db, current_user.id, project_id if isinstance(project_id, str) else None)

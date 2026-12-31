@@ -27,6 +27,7 @@ SEAT_CALL_PURPOSES = frozenset({REVIEW_PURPOSE, FLOW_GENERATION_PURPOSE})
 CALL_TIMEOUT_SECONDS = 300
 POLL_SECONDS = 2.0
 FINISHED_JOB_STATUSES = ("rejected", "failed", "device_lost", "closed")
+FAILED_TURN_STATES = ("rejected", "cancelled", "failed")
 SEAT_TURN_PROMPT = ("A tool-less model call on this seat. The launcher fetches the request from the platform and "
                     "answers it with one model call.")
 
@@ -84,8 +85,7 @@ async def choose_seat(db: AsyncSession, candidates: list[tuple[UserDevice, str]]
 
 async def person_seat(db: AsyncSession, person: User, *, engine: str) -> tuple[UserDevice, str] | str:
     # Only the person's own devices: the server runner pool never serves a seat call.
-    from ..workflow_runs.review.seat_person import folderless_devices
-    from ..workflow_runs.runtime_target.auto import seat_exhausted
+    from .seat_availability import folderless_devices, seat_exhausted
 
     if await seat_exhausted(db, person.id):
         return "seat_usage_limit"
@@ -139,6 +139,17 @@ async def finish_call(db: AsyncSession, job: DeviceJob, thread: Session, *, time
         await db.commit()
 
 
+def _ended_call(job: DeviceJob, thread: Session, turn_id: str | None) -> dict[str, Any] | None:
+    if job.turn_id != turn_id or job.status in FINISHED_JOB_STATUSES or job.turn_state in FAILED_TURN_STATES:
+        raise SeatCallError(f"seat_turn_failed:{job.status_reason or job.status}")
+    if job.turn_state != "done":
+        return None
+    answer = dict(thread.metadata_ or {}).get(ANSWER_KEY)
+    if isinstance(answer, dict) and answer.get("turn_id") == turn_id:
+        return answer
+    raise SeatCallError(f"seat_turn_failed:{job.status_reason or 'no_answer'}")
+
+
 async def _wait(db: AsyncSession, job: DeviceJob, thread: Session, *, timeout: float,
                 sleep: Callable[[float], Awaitable[Any]], clock: Callable[[], float],
                 beat: Beat | None, release: bool) -> dict[str, Any]:
@@ -154,18 +165,13 @@ async def _wait(db: AsyncSession, job: DeviceJob, thread: Session, *, timeout: f
         if beat is not None and clock() - last_beat >= beat[0]:
             last_beat = clock()
             await beat[1]()
-        await db.refresh(job)
+        expired = clock() >= deadline
+        # Locked at the deadline: an answer committed meanwhile is taken, and only this call's turn is stopped.
+        await db.refresh(job, with_for_update=True if expired else None)
         await db.refresh(thread)
-        answer = dict(thread.metadata_ or {}).get(ANSWER_KEY)
-        mine = isinstance(answer, dict) and answer.get("turn_id") == turn_id
-        if job.turn_id != turn_id or job.status in FINISHED_JOB_STATUSES or job.turn_state in ("rejected",
-                                                                                               "cancelled"):
-            raise SeatCallError(f"seat_turn_failed:{job.status_reason or job.status}")
-        if job.turn_state == "done":
-            if mine:
-                return answer
-            raise SeatCallError(f"seat_turn_failed:{job.status_reason or 'no_answer'}")
-        if clock() >= deadline:
+        if (answer := _ended_call(job, thread, turn_id)) is not None:
+            return answer
+        if expired:
             with contextlib.suppress(DeviceJobError):
                 await request_stop(db, job, actor_id=job.owner_user_id)
             await db.commit()

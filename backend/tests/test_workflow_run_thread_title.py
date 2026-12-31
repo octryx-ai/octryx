@@ -6,7 +6,7 @@ import pytest
 
 from app.models import WorkItem
 from app.services.devices.hub import device_hub
-from app.services.session.session_title import apply_prompt_title, apply_user_title
+from app.services.session_contracts.titles import apply_prompt_title, apply_user_title
 from app.services.workflow_runs.records import bind_session, new_chat_session
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.workflow_run_octryx_continuation_support import _device_run

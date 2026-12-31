@@ -1,9 +1,21 @@
 // Last-activity time of a chat row and its time section (WP chat sidebar).
 // Sections: Today / Yesterday / Previous 7 days / Earlier, by local calendar day.
 
+import { text, type Locale } from "../i18n/index";
+
+/** Section keys; `threadSectionText` gives the shown name. */
 export const THREAD_TIME_SECTIONS = ["Today", "Yesterday", "Previous 7 days", "Earlier"] as const;
 
 export type ThreadTimeSection = (typeof THREAD_TIME_SECTIONS)[number];
+
+const GERMAN_SECTIONS: Record<"Pinned" | ThreadTimeSection, string> = {
+  Pinned: "Angeheftet", Today: "Heute", Yesterday: "Gestern", "Previous 7 days": "Letzte 7 Tage", Earlier: "Früher",
+};
+const LANGUAGE_TAGS: Record<Locale, string> = { en: "en-GB", de: "de-DE" };
+
+export function threadSectionText(label: "Pinned" | ThreadTimeSection, locale: Locale): string {
+  return text(locale, label, GERMAN_SECTIONS[label]);
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,34 +55,58 @@ export function threadTimeSection(value: string | null | undefined, now: Date = 
 }
 
 /** `15:28`, `Yesterday`, `Tue`, `30 Sept` — the short form next to the title. */
-export function threadTimeLabel(value: string | null | undefined, now: Date = new Date()): string {
+export function threadTimeLabel(value: string | null | undefined, now: Date = new Date(), locale: Locale = "en"): string {
   const date = parse(value);
   if (!date) {
     return "";
   }
+  const tag = LANGUAGE_TAGS[locale];
   const section = threadTimeSection(value, now);
   if (section === "Today") {
-    return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(tag, { hour: "2-digit", minute: "2-digit" });
   }
   if (section === "Yesterday") {
-    return "Yesterday";
+    return threadSectionText(section, locale);
   }
   if (section === "Previous 7 days") {
-    return date.toLocaleDateString("en-GB", { weekday: "short" });
+    return date.toLocaleDateString(tag, { weekday: "short" });
   }
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return date.toLocaleDateString(tag, { day: "numeric", month: "short" });
+}
+
+/** The row's time, clear without its section label: `15:28`, `Tue 14:05`, `30 Sept`, `30 Sept 2025`. */
+export function threadRowTime(value: string | null | undefined, now: Date = new Date(), locale: Locale = "en") {
+  const date = parse(value);
+  if (!date) {
+    return null;
+  }
+  const tag = LANGUAGE_TAGS[locale];
+  const section = threadTimeSection(value, now);
+  const clock = date.toLocaleTimeString(tag, { hour: "2-digit", minute: "2-digit" });
+  let label = clock;
+  if (section === "Earlier") {
+    label = threadTimeLabel(value, now, locale);
+    if (date.getFullYear() !== now.getFullYear()) {
+      label = `${label} ${date.getFullYear()}`;
+    }
+  } else if (section !== "Today") {
+    label = `${date.toLocaleDateString(tag, { weekday: "short" })} ${clock}`;
+  }
+  return { label, iso: date.toISOString(), full: date.toLocaleString(tag, { dateStyle: "full", timeStyle: "short" }) };
 }
 
 export type ThreadSection<T> = { label: "Pinned" | ThreadTimeSection; threads: T[] };
 
-/** Pinned first, then Today / Yesterday / Previous 7 days / Earlier by last activity; empty sections are left out. */
+/** Pinned first, then the time sections, each newest first; empty sections are left out. */
 export function sectionThreads<T extends { isPinned?: boolean; lastActivityAt?: string | null; startedAt?: string | null }>(
   threads: T[],
   now: Date = new Date(),
 ): ThreadSection<T>[] {
-  const pinned = threads.filter((thread) => thread.isPinned);
+  const activeAt = (thread: T) => parse(thread.lastActivityAt ?? thread.startedAt)?.getTime() ?? 0;
+  const recent = [...threads].sort((a, b) => activeAt(b) - activeAt(a));
+  const pinned = recent.filter((thread) => thread.isPinned);
   const buckets = new Map<ThreadTimeSection, T[]>(THREAD_TIME_SECTIONS.map((label) => [label, []]));
-  for (const thread of threads) {
+  for (const thread of recent) {
     if (!thread.isPinned) {
       buckets.get(threadTimeSection(thread.lastActivityAt ?? thread.startedAt, now))?.push(thread);
     }

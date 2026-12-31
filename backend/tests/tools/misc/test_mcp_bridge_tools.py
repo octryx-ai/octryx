@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.services.mcp_governance.resource_identity import MCP_RESOURCE_POLICY_NAME
-from app.tools.definitions.mcp import get_mcp_definitions
+from app.tool_definitions.mcp import get_mcp_definitions
 from app.tools.mcp_resource_bridge import (
     GetMcpServerPromptTool,
     ListMcpServerPromptsTool,

@@ -7,15 +7,15 @@ import uuid
 
 import pytest
 
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.objects.keys import workspace_object_prefix
 from app.services.knowledge.objects.source_object import SourceObjectRef
-from app.services.knowledge.retrieval.errors import (
-    InvalidRetrievalRequestError,
+from app.services.knowledge.retrieval.errors import InvalidRetrievalRequestError
+from app.services.knowledge_contracts.errors import (
     InvalidWorkspaceError,
     RetrievalFailureState,
     WorkspaceRequiredError,
 )
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.services.knowledge.retrieval.knowledge_contracts_support import WS, _SneakyStr, _SubWorkspace
 
 

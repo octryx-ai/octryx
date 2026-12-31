@@ -13,8 +13,8 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { useAdminTaskCoreActions } from "../../src/admin/hooks/useAdminTaskCoreActions.ts";
-import { readJson } from "../../src/admin/utils/adminPanelHelpers.ts";
-import { SecretRebindRequiredError } from "../../src/admin/secretRebind/secretRebindModel.ts";
+import { readJson } from "../../src/features/format/adminPanelHelpers.ts";
+import { SecretRebindRequiredError } from "../../src/features/navigation/secretRebind/secretRebindModel.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -136,7 +136,7 @@ function loadAdmin(relative) {
   const cache = new Map();
   const resolve = (name, dir) => {
     if (name.endsWith(".css")) return {};
-    if (name.endsWith("/utils/adminPanelHelpers")) return { readJson: () => new Promise(() => {}) };
+    if (name.endsWith("/adminPanelHelpers")) return { readJson: () => new Promise(() => {}) };
     if (name.startsWith(".")) {
       const base = path.resolve(dir, name);
       for (const ext of [".tsx", ".ts"]) if (fs.existsSync(base + ext)) return load(base + ext);

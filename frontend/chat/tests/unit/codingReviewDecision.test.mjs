@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import * as model from "../../src/chat/coding/codingReviewDecisionModel.ts";
+import { withoutRuns } from "./codingChangesSupport.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -52,6 +53,7 @@ function makeLoader(stubs) {
 
 const apiCalls = [];
 const loadModule = makeLoader({
+  ...withoutRuns,
   "/work/workApi": { createCodingReviewEvent: async (...args) => { apiCalls.push(args); return { id: "api" }; } },
   "@monaco-editor/react": { Editor: () => null, DiffEditor: () => null },
 });

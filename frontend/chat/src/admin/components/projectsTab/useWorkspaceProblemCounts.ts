@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { loadAdminProblems } from "../problems/problemsApi";
+import { loadAdminProblems } from "../../../features/problems/problemsApi";
 import { problemCountsByWorkspace } from "./workspaceListRow";
 import type { WorkspaceProblemCounts } from "../AdminProjectsSummarySection";
 

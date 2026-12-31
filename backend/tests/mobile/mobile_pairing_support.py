@@ -17,8 +17,8 @@ CONFIRM = "/api/v1/mobile/pairings/{}/confirm"
 
 async def _mac_headers(db, user, *, scopes=None) -> dict[str, str]:
     from app.models import RefreshToken
-    from app.services.agent_gateway.contract import GATEWAY_AUDIENCE
     from app.services.oauth_provider import mint_access_token
+    from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
     from tests.devices.device_support import GATEWAY_LOGIN_SCOPES, oauth_client
 
     client_row = await oauth_client(db)

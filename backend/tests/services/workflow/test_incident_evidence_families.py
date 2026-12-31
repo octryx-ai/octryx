@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from app.services.workflow_checks import evidence_families as families
 from app.services.workflow_checks.evidence_families import (
     EMPTY,
     MISSING,
@@ -154,13 +152,12 @@ def test_evidence_count_is_unchanged_for_historic_versions():
     assert evaluate_check(check, TurnEvidence(tools=uses[:1])).outcome == FAILED
 
 
-def test_the_gate_scope_comes_from_the_runs_target_and_window(monkeypatch):
-    run = SimpleNamespace(context={})
+def test_the_gate_scope_comes_from_the_runs_target_and_window():
     target = {"id": "checkout", "kubernetes": {"namespace": "shop", "connection_id": None},
               "required_families": ["metrics", "dns"]}
-    start = datetime(2026, 10, 15, 9, 30, tzinfo=UTC)
-    monkeypatch.setattr(families, "_alert_readers", lambda: (lambda _run: target, lambda _run: (start, None)))
+    run = SimpleNamespace(context={"alert_target": target,
+                                   "alert": {"window": {"start": "2026-10-15T11:30:00+02:00", "end": None}}})
     assert alert_gate_scope(run) == {"target_id": "checkout", "namespace": "shop", "required_families": ["metrics"],
                                      "window": {"start": "2026-10-15T09:30:00Z", "end": None}}
-    monkeypatch.setattr(families, "_alert_readers", lambda: (lambda _run: None, lambda _run: None))
-    assert alert_gate_scope(run) is None
+    assert alert_gate_scope(SimpleNamespace(context={"alert_target": target}))["window"] is None
+    assert alert_gate_scope(SimpleNamespace(context={})) is None

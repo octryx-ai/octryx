@@ -1,5 +1,5 @@
 import type { WorkspaceDiagnosticsWarning } from "../../../types/workspaceCompositionTypes";
-import type { ProjectSettingsTab } from "../projectSettingsSections";
+import type { ProjectSettingsTab } from "../../../../features/projectsTab/projectSettingsSections";
 import { presentWorkspaceDiagnostic } from "../workspaceDiagnosticsPresenter";
 
 // Workspace diagnostics: each warning reads as impact + fix with a link to

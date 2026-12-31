@@ -18,7 +18,7 @@ ERROR_EVIDENCE = "I am seeing a stack trace: the simulation failed with a SQLSer
 
 
 _ROUTING_MODULES = (
-    "app/web/_helpers/chat_turn_prepare.py",
+    "app/web/chat/turn_start.py",
     "app/services/session/turn_prepare.py",
     "app/services/session/turn_routing_resolution.py",
     "app/services/session/turn_runtime_selection.py",

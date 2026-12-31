@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ..devices.device_runs_keys import DEVICE_RUNS_KEY, DeviceRunsPolicyError, normalize_device_runs
+from ..device_contracts.device_runs_keys import DEVICE_RUNS_KEY, DeviceRunsPolicyError, normalize_device_runs
+from ..work_claims.handoff_policy import HANDOFF_POLICY_KEY, HandoffPolicyError, normalize_handoff_policy
 from .engine_keys import ENGINES_KEY, EnginePolicyError, normalize_engine_section
-from .handoff_policy_keys import HANDOFF_POLICY_KEY, HandoffPolicyError, normalize_handoff_policy
 from .policy_keys import (
     _BUDGET_KEYS,
     _PERMISSION_KEYS,

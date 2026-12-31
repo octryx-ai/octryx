@@ -14,7 +14,8 @@ from ....schemas.core.workspace_ref import WorkspaceId
 from ....services.access_control import require_existing_workspace
 from ....services.auth.admin_principal import get_current_admin_user
 from ....services.error_facts import error_text
-from ....services.speaker.diarization import _speaker_profiles, enroll_speaker, get_enrolled_speakers, set_hf_token
+from ....services.speaker.diarization import enroll_speaker, set_hf_token
+from ....services.speaker.profile_store import get_enrolled_speakers, remove_profile
 
 # Admin-only: voice profiles and the process-wide HuggingFace token are platform configuration.
 router = APIRouter(
@@ -81,12 +82,8 @@ async def remove_speaker(
 ) -> dict:
     """Remove an enrolled speaker."""
     await require_existing_workspace(db, user.id, project_id)
-    if project_id in _speaker_profiles:
-        before = len(_speaker_profiles[project_id])
-        _speaker_profiles[project_id] = [p for p in _speaker_profiles[project_id] if p.name != name]
-        after = len(_speaker_profiles[project_id])
-        if before > after:
-            return {"status": "removed", "speaker_name": name}
+    if remove_profile(project_id, name):
+        return {"status": "removed", "speaker_name": name}
     raise HTTPException(status_code=404, detail=f"Speaker '{name}' not found in project")
 
 

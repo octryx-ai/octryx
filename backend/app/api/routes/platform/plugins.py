@@ -15,7 +15,7 @@ from ....db import get_db
 from ....models import User
 from ....models.runtime.plugin_install import SCOPE_PLATFORM, STATUS_ACTIVE, STATUS_DISABLED, PluginInstall
 from ....schemas.core.workspace_ref import WorkspaceId
-from ....services.access_control import _user_is_admin, get_project_role_for_user, require_project_access
+from ....services.access_control import get_project_role_for_user, require_project_access, user_is_admin
 from ....services.auth import get_current_user
 from ....services.data_access import bind_request_viewer
 from ....services.plugins import image
@@ -34,7 +34,7 @@ class Activate(BaseModel):
 
 
 async def _may_install(db: AsyncSession, user: User, scope: str, workspace_id: str | None) -> None:
-    if await _user_is_admin(db, user.id):
+    if await user_is_admin(db, user.id):
         return
     if scope == SCOPE_PLATFORM:
         raise HTTPException(403, detail={"code": "plugin_platform_admin_only",
@@ -60,7 +60,7 @@ def _refused(error: Exception) -> HTTPException:
 
 
 async def _visible(db: AsyncSession, user: User, row: PluginInstall) -> None:
-    if row.scope == SCOPE_PLATFORM or await _user_is_admin(db, user.id):
+    if row.scope == SCOPE_PLATFORM or await user_is_admin(db, user.id):
         return
     if await get_project_role_for_user(db, user.id, row.workspace_id) is None:
         raise HTTPException(404, detail={"code": "plugin_not_found", "message": "Plugin install not found."})
@@ -71,15 +71,15 @@ async def list_installs(workspace_id: str | None = None, user: User = Depends(ge
                         db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     query = select(PluginInstall).order_by(PluginInstall.name)
     if workspace_id:
-        if not await _user_is_admin(db, user.id) and await get_project_role_for_user(db, user.id, workspace_id) is None:
+        if not await user_is_admin(db, user.id) and await get_project_role_for_user(db, user.id, workspace_id) is None:
             raise HTTPException(404, detail={"code": "workspace_not_found", "message": "Workspace not found."})
         query = query.where(or_(PluginInstall.workspace_id == workspace_id, PluginInstall.scope == SCOPE_PLATFORM))
-    elif not await _user_is_admin(db, user.id):
+    elif not await user_is_admin(db, user.id):
         raise HTTPException(403, detail={"code": "plugin_list_needs_workspace",
                                          "message": "Name the Workspace (workspace_id)."})
     rows = [row for row in (await db.execute(query)).scalars().all()
             if not (workspace_id and image.is_image_part(row))]  # a Workspace sees its activation, not the image's part
-    platform_admin = await _user_is_admin(db, user.id)
+    platform_admin = await user_is_admin(db, user.id)
     role = await get_project_role_for_user(db, user.id, workspace_id) if workspace_id else None
     viewer = {"is_platform_admin": platform_admin,
               "can_install": platform_admin or role in {"admin", "owner"},
@@ -92,7 +92,7 @@ async def list_available(workspace_id: str | None = None, user: User = Depends(g
                          db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """The plugins of the Octryx image and, with ``workspace_id``, whether each is on there. Members see the list,
     admins switch."""
-    platform_admin = await _user_is_admin(db, user.id)
+    platform_admin = await user_is_admin(db, user.id)
     role = await get_project_role_for_user(db, user.id, workspace_id) if workspace_id else None
     if workspace_id and role is None and not platform_admin:
         raise HTTPException(404, detail={"code": "workspace_not_found", "message": "Workspace not found."})
@@ -145,7 +145,7 @@ async def deactivate(plugin_key: str, body: Activate, user: User = Depends(get_c
 async def image_plugins(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """What the last start did with the image's plugin folder (platform admins): per entry available (new),
     upgraded, unchanged, enabled, disabled (missing from the image) or failed with its reason."""
-    if not await _user_is_admin(db, user.id):
+    if not await user_is_admin(db, user.id):
         raise HTTPException(403, detail={"code": "plugin_platform_admin_only",
                                          "message": "Only a platform admin sees the image's plugin folder."})
     report = image.LAST_REPORT

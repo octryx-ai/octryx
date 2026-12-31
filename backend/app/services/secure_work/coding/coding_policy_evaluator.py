@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from ....models import WorkChangePlan, WorkCodingPolicy, WorkItem
-from ..jira_values import string_list
+from ..work_item_values import string_list
 
 POLICY_TYPES = {
     "file_line_threshold",

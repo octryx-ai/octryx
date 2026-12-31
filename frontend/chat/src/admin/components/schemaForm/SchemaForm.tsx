@@ -1,3 +1,4 @@
+import { SchemaField } from "./SchemaField";
 import { useId, useMemo } from "react";
 
 import "./schemaForm.css";
@@ -40,7 +41,7 @@ export function SchemaForm({
             ))}
           </ul>
         ) : null}
-        <SchemaObjectBody pointer="" schema={rootObject} value={value} onChange={onChange} hidden={hiddenFields} />
+        <SchemaObjectBody Field={SchemaField} pointer="" schema={rootObject} value={value} onChange={onChange} hidden={hiddenFields} />
       </div>
     </SchemaFormContext.Provider>
   );

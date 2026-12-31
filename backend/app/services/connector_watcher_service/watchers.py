@@ -13,7 +13,7 @@ from ...models import ConnectorWatcher, User
 from ...services.secret import get_secret_value, set_secret_value
 from ..connector_watcher_polling import UnsupportedPollingTriggerError, normalize_connector_watcher_polling_config
 from ..connector_watcher_scope import WatcherScope, require_write_scope, scope_filter
-from ..secure_work.jira_values import blank_to_none, object_value, string_list
+from ..secure_work.work_item_values import blank_to_none, object_value, string_list
 from .common import WATCHER_MODES, _audit, _get_watcher, _retry_policy
 from .serialize import serialize_connector_watcher
 
@@ -115,11 +115,18 @@ async def _normalized_watcher_payload(
         polling_config = normalize_connector_watcher_polling_config(polling, mode=mode)
     except UnsupportedPollingTriggerError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    provider = str(payload.get("provider_type") or "generic").strip().lower()
+    if provider.startswith("sdk."):
+        from app.connector_registry import packages
+
+        package = packages().get(provider[4:])
+        if not package or not package.events:
+            raise HTTPException(422, "Unknown connector event source")
     normalized = {
         "project_id": project_id,
         "connector_name": connector_name[:200],
         "connector_instance": str(payload.get("connector_instance") or "default").strip()[:220],
-        "provider_type": str(payload.get("provider_type") or "generic").strip().lower()[:80],
+        "provider_type": provider[:80],
         "name": name[:220],
         "description": blank_to_none(payload.get("description")),
         "mode": mode,

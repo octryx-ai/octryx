@@ -11,9 +11,11 @@ from ....db import get_db
 from ....services.devices import tree_archive
 from ....services.devices.credential import resolve_device_credential
 from .device_session_state import router as session_state_router
+from .device_wip_permission import router as wip_permission_router
 
 router = APIRouter(tags=["device-archives"])
 router.include_router(session_state_router)
+router.include_router(wip_permission_router)
 
 
 async def _device_id(request: Request, db: AsyncSession) -> str | None:

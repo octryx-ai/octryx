@@ -14,9 +14,9 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { jiraEffectText, transitionRefusal, transitionResultText } from "../../src/chat/work/workTransitionModel.ts";
+import { sourceEffectText, transitionRefusal, transitionResultText } from "../../src/chat/work/workTransitionModel.ts";
 import { workStateFilterLabels, workStateLabel } from "../../src/chat/work/workBoardColumns.ts";
-import { readJson } from "../../src/admin/utils/adminPanelHelpers.ts";
+import { readJson } from "../../src/features/format/adminPanelHelpers.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -53,17 +53,17 @@ test("a refusal names the offers once: the sentence without the raw list, the li
   const inactive = transitionRefusal(await refusalFrom(409, { code: "workflow_inactive", message: "Workflow is inactive" }));
   assert.match(inactive.text, /^This workflow is deactivated, so it cannot move items\./);
   assert.equal(inactive.stale, true, "the preview is discarded");
-  const scope = transitionRefusal(await refusalFrom(409, { state: "refused", reason: "scope_not_allowed" }));
+  const scope = transitionRefusal(await refusalFrom(409, { state: "refused", reason: "scope_not_allowed" }), "jira");
   assert.match(scope.text, /outside the Workspace's allowed Jira projects, so nothing was written to Jira\./);
 });
 
 test("results and the timeline say when labels could not be added", () => {
   const execution = { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: false, labels_applied: [], labels_failed: true };
-  assert.equal(transitionResultText("Development", { jira_sync_preview: { execution } }),
+  assert.equal(transitionResultText("Development", { source_sync_preview: { execution } }, "jira"),
     "Moved to Development. Jira: transition “Start” → In Arbeit; no comment posted; the labels could not be added.");
-  assert.equal(jiraEffectText({ dry_run: false, jira_sync_preview: { execution } }),
+  assert.equal(sourceEffectText({ dry_run: false, source_sync_preview: { execution } }, "jira"),
     "Jira: transition “Start” → In Arbeit, the labels could not be added.");
-  assert.equal(jiraEffectText({ dry_run: false, jira_sync_preview: { execution: { ...execution, labels_failed: false, labels_applied: ["octryx"] } } }),
+  assert.equal(sourceEffectText({ dry_run: false, source_sync_preview: { execution: { ...execution, labels_failed: false, labels_applied: ["octryx"] } } }, "jira"),
     "Jira: transition “Start” → In Arbeit, labels applied: octryx.");
 });
 
@@ -118,7 +118,7 @@ function load(relative, extra = {}) {
 const ITEM = { id: "wi-6", project_id: "ws-1", source_type: "jira", source_key: "BRD-6", title: "x", work_state: "development", sync_state: "updated" };
 const PREVIEW = {
   valid: true, workflow_id: "wf-1", work_item_id: "wi-6", source_key: "BRD-6", from_state: "development", to_state: "qa_signoff", reason: "",
-  jira_sync_preview: { mode: "dry_run", will_mutate_jira: true, transition: "Start QA sign-off", target_status: null, effects_hash: "h",
+  source_sync_preview: { mode: "dry_run", will_mutate_source: true, transition: "Start QA sign-off", target_status: null, effects_hash: "h",
     effects: [{ kind: "status", value: "Start QA sign-off", transition: "Start QA sign-off", target_status: null }] },
   conflict: { has_conflict: false },
 };
@@ -149,11 +149,11 @@ test("rendered: heading, what is written and actions are separate lines; a 409 s
 
 test("rendered: the timeline shows human state labels", async () => {
   const fetch = async () => ({ ok: true, status: 200, json: async () => ({ items: [
-    { id: "e1", from_state: "development", to_state: "qa_signoff", dry_run: false, jira_sync_preview: {}, conflict: {}, created_at: "2026-10-05T10:00:00Z" },
+    { id: "e1", from_state: "development", to_state: "qa_signoff", dry_run: false, source_sync_preview: {}, conflict: {}, created_at: "2026-10-05T10:00:00Z" },
   ] }) });
   const { WorkItemStateTimeline } = load("chat/work/WorkItemStateTimeline.tsx", { fetch });
   let view;
-  await act(async () => { view = TestRenderer.create(createElement(WorkItemStateTimeline, { workItemId: "wi-6", workflows: [WORKFLOW] })); });
+  await act(async () => { view = TestRenderer.create(createElement(WorkItemStateTimeline, { workItemId: "wi-6", sourceType: "jira", workflows: [WORKFLOW] })); });
   assert.match(text(byTestId(view, "state-timeline")[0]), /^Development → QA sign-off · applied/);
   act(() => view.unmount());
 });

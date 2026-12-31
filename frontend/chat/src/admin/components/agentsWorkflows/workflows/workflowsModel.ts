@@ -1,5 +1,8 @@
 // Agents & workflows → Workflows: the workflows that run in phases, with class, scope and use. Pure parsing; the
 // page renders it.
+import { checkTypeLabel } from "../../../../features/agentsWorkflows/canvas/checkTypeLabels";
+import { text as localized, type Locale } from "../../../../i18n/index";
+
 export const WORKFLOWS_OVERVIEW_PATH = "/api/v1/phased-workflows/overview";
 
 // When a listed workflow last changed (its latest version) and who saved that version; null when unknown.
@@ -65,12 +68,15 @@ export function readWorkflowsOverview(raw: unknown): WorkflowsOverview {
 
 export type ScopeFilter = "all" | "global" | "workspace";
 
-export function statusLabel(row: Pick<FlowWorkflowRow, "status" | "version">): string {
+export const isDraft = ({ status }: Pick<FlowWorkflowRow, "status">): boolean =>
+  status !== "published" && status !== "retired" && status !== "archived";
+
+export function statusLabel(row: Pick<FlowWorkflowRow, "status" | "version">, locale: Locale = "en"): string {
   const version = row.version ? ` v${row.version}` : "";
-  if (row.status === "published") return `Published${version}`;
-  if (row.status === "retired") return "Retired";
-  if (row.status === "archived") return "Archived";
-  return `Draft${version}`;
+  if (isDraft(row)) return `${localized(locale, "Draft", "Entwurf")}${version}`;
+  if (row.status === "retired") return localized(locale, "Retired", "Zurückgezogen");
+  if (row.status === "archived") return localized(locale, "Archived", "Archiviert");
+  return `${localized(locale, "Published", "Veröffentlicht")}${version}`;
 }
 
 // Check results: one row per checked turn, in platform chat or at octryx-claude's Stop.
@@ -93,7 +99,11 @@ const RUNTIME_LABELS: Record<string, string> = {
   replay: "Replay",
   canvas: "Canvas",
 };
-const STATE_LABELS: Record<string, string> = { passed: "Passed", not_verified: "Not verified", stop_blocked: "Stop blocked" };
+const STATE_LABELS: Record<string, [english: string, german: string]> = {
+  passed: ["Passed", "Bestanden"],
+  not_verified: ["Not verified", "Nicht bestätigt"],
+  stop_blocked: ["Stop blocked", "Stop blockiert"],
+};
 
 function readCheckResult(raw: unknown): CheckResultRow {
   const row = record(raw);
@@ -122,15 +132,17 @@ export function readCheckResults(raw: unknown): CheckResultRow[] {
 }
 
 export const runtimeLabel = (runtime: string): string => RUNTIME_LABELS[runtime] ?? runtime;
-export const checkStateLabel = (state: string): string => STATE_LABELS[state] ?? state;
+export function checkStateLabel(state: string, locale: Locale = "en"): string {
+  const labels = STATE_LABELS[state];
+  return labels ? localized(locale, ...labels) : state;
+}
 
-// The first failed blocking check (else the first failed one), as the table's "Failed check" cell.
-export function failedCheckLabel(row: CheckResultRow): string {
+// The first failed blocking check (else the first failed one), as the table's "Reason" cell.
+export function failedCheckLabel(row: CheckResultRow, typeLabel: (type: string) => string = checkTypeLabel): string {
   const failed = row.results.filter((check) => check.outcome === "failed");
   const first = failed.find((check) => check.blocking) ?? failed[0];
-  return first ? first.description || first.type : "";
+  return first ? first.description || typeLabel(first.type) : "";
 }
 
 /** Switches a workflow on or off (platform admins; backend flow_activation): only new starts change. */
 export const flowActivePath = (flowId: string) => `/api/v1/flows/${encodeURIComponent(flowId)}/active`;
-export const ACTIVE_SWITCH_HINT = "A workflow that is off cannot be started; runs already going keep running.";

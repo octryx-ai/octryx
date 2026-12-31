@@ -1,8 +1,9 @@
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import { text as t, type Locale } from "../../../i18n/index";
 import {
-  OIDC_TEXT,
   atlassianOidcFields,
   oidcSaveFields,
+  oidcText,
 } from "./oidcClientCredentialsModel";
 import {
   authModeField,
@@ -39,22 +40,23 @@ export function atlassianAuthSaveFields(
   return body;
 }
 
-const inSentence = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
-
 export function storedAuthSummary(
   product: AtlassianProduct,
   connector: AdminConnector,
+  locale: Locale = "en",
 ): string {
   const stored = storedAuthMode(product, connector);
-  if (stored === "none") return "No sign-in method is saved yet.";
+  if (stored === "none") return t(locale, "No sign-in method is saved yet.", "Noch keine Anmeldemethode gespeichert.");
   if (stored === "unknown")
-    return "The saved sign-in method is not recognised.";
-  const fields = authModeFields(product, stored);
+    return t(locale, "The saved sign-in method is not recognised.", "Die gespeicherte Anmeldemethode ist unbekannt.");
+  // German nouns keep their capital inside a sentence.
+  const inSentence = (label: string) => (locale === "de" ? label : label.charAt(0).toLowerCase() + label.slice(1));
+  const fields = authModeFields(product, stored, locale);
   const tokenUrl = atlassianOidcFields(product).tokenUrl;
   const missing = [
     stored === "oidc_client_credentials" &&
       !text(connector.public_fields?.[tokenUrl]) &&
-      inSentence(OIDC_TEXT.tokenUrlLabel),
+      inSentence(oidcText(locale).tokenUrlLabel),
     fields.principal &&
       !text(connector.public_fields?.[fields.principal]) &&
       inSentence(fields.principalLabel),
@@ -64,8 +66,9 @@ export function storedAuthSummary(
   const where =
     stored === "cloud_api_token"
       ? "Atlassian Cloud"
-      : `Own instance · ${fields.label}`;
+      : `${t(locale, "Own instance", "Eigene Instanz")} · ${fields.label}`;
   return missing.length
-    ? `Saved: ${where}, incomplete (missing ${missing.join(" and ")}).`
-    : `Saved: ${where}.`;
+    ? t(locale, `Saved: ${where}, incomplete (missing ${missing.join(" and ")}).`,
+      `Gespeichert: ${where}, unvollständig (es fehlt: ${missing.join(" und ")}).`)
+    : t(locale, `Saved: ${where}.`, `Gespeichert: ${where}.`);
 }

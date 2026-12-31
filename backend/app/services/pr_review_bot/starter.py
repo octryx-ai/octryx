@@ -10,14 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
+from ..pull_request_events import PullRequestEvent
+from ..review_bot_contracts import CONTEXT_KEY
 from .bot_user import ensure_review_bot_user
-from .events import PullRequestEvent
 from .settings import repository_record, settings_of
 
 logger = logging.getLogger(__name__)
 
 WORKFLOW_KEY = "pr-review-bot"
-CONTEXT_KEY = "pr_review"
 STARTED, ALREADY_REVIEWED, SKIPPED = "started", "already_reviewed", "skipped"
 TRIGGER_WEBHOOK, TRIGGER_SYNC, TRIGGER_COMMAND = "webhook", "sync", "command"
 # A pull request Octryx opened or pushed onto (``instant``): reviewed at once when the bot is on with any trigger.

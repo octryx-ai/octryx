@@ -1,6 +1,6 @@
 // Change plans for a Work item and the decisions taken on them.
 import type { WorkChangeUnit, WorkReviewerCandidate } from "./workPullRequestTypes";
-import type { WorkTransitionPreview } from "./workSyncWorkflowTypes";
+import type { WorkTransitionPreview } from "../../features/work/workSyncWorkflowTypes";
 
 export type WorkChangePlanStatus =
   | "draft"
@@ -33,7 +33,7 @@ export type WorkChangePlan = {
   rollback_plan: string;
   trace_refs: Array<Record<string, unknown>>;
   evidence: Record<string, unknown>;
-  jira_sync_preview: WorkTransitionPreview["jira_sync_preview"] & {
+  source_sync_preview: WorkTransitionPreview["source_sync_preview"] & {
     target_state?: string;
     source?: string;
     comment_body?: string;
@@ -59,7 +59,7 @@ export type WorkChangePlanDecision = {
   to_status: string;
   reason: string;
   required_changes: string[];
-  jira_sync_preview: WorkChangePlan["jira_sync_preview"];
+  source_sync_preview: WorkChangePlan["source_sync_preview"];
   evidence: Record<string, unknown>;
   created_at?: string | null;
 };

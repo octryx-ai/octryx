@@ -9,12 +9,12 @@ import app.tools.bitbucket_impl._bitbucket_delivery as delivery
 import app.tools.bitbucket_impl._bitbucket_internal_network as _bitbucket_internal_network
 import app.tools.bitbucket_impl._bitbucket_sync_repo as sync_repo
 from app.models import WorkflowRun
+from app.services.git_credentials.bitbucket import required_git_environment
 from app.services.knowledge.sources.sync.git_cloud import git_repository_connection
 from app.services.repository_bootstrap.providers import create_bitbucket_repository
 from app.services.workflow_runs.attention import inbox_items
 from app.tools.bitbucket_impl._bitbucket_cloud import CloudApiError, cloud_credentials
 from app.tools.bitbucket_impl._bitbucket_delivery import AddBitbucketPullRequestComment, GetBitbucketBuildStatuses
-from app.tools.bitbucket_impl._bitbucket_internal_core import _bitbucket_git_auth_env_async
 from app.tools.bitbucket_impl._bitbucket_repository_base import ReadBitbucketFile
 from app.tools.context import ToolContext
 from app.tools.jira_impl._jira_user_email import matching_accounts
@@ -60,10 +60,10 @@ async def test_1_a_pr_id_or_commit_with_path_segments_never_reaches_a_rest_path(
 
 async def test_2_a_cloud_push_goes_to_the_bound_repository_and_the_token_only_to_its_host(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
-        await _bitbucket_git_auth_env_async(_context(CLOUD), "https://evil.example.test/acme/payments.git")
+        await required_git_environment(_context(CLOUD), "https://evil.example.test/acme/payments.git")
     with pytest.raises(ValueError):
-        await _bitbucket_git_auth_env_async(_context(SERVER), "https://evil.example.test/scm/P/r.git")
-    assert (await _bitbucket_git_auth_env_async(_context(SERVER), "https://bb.example.test/scm/P/r.git"))
+        await required_git_environment(_context(SERVER), "https://evil.example.test/scm/P/r.git")
+    assert (await required_git_environment(_context(SERVER), "https://bb.example.test/scm/P/r.git"))
 
     repo = tmp_path / "var" / "repos" / "acme" / "payments"
     (repo / ".git").mkdir(parents=True)

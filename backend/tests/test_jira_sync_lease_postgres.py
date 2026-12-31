@@ -27,7 +27,7 @@ async def _sync(url: str, monkeypatch: pytest.MonkeyPatch, *, fails: bool) -> tu
         async with maker() as db:
             await seed_database(db)
             admin = (await db.execute(select(User).where(User.username == "admin"))).scalar_one()
-            config = WorkItemSyncConfig(name="Desk", source_type="jira", created_by=admin.id)
+            config = WorkItemSyncConfig(name="Desk", source_type="jira", created_by=admin.id, is_active=True)
             db.add(config)
             await db.commit()
             config_id = config.id

@@ -9,9 +9,10 @@ from typing import Any
 from sqlalchemy import text
 
 from app.models import OAuthGrant, Project
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
 from app.services.auth import create_access_token
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 
 REGISTER = "/api/v1/agent-gateway/sessions/register"

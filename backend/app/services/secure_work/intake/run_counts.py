@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..automation_eligibility import automation_policy_for_sync_config
-from ..jira_values import object_value
+from ..work_item_values import object_value
 
 
 def _has(labels: list[str], candidates: list[str]) -> bool:

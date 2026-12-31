@@ -1,7 +1,8 @@
-import { workflowClass, workflowClassLabel, workflowOptionTitle, workflowStepsText } from "./workflowClass";
+import { useLocale, type Locale } from "../../i18n/index";
 import { WorkflowIcon } from "../ChatShellIcons";
-import { AUTOMATIC_LABEL } from "./automaticWorkflow";
 import type { ComposerShellProps } from "../composerShellTypes";
+import { choiceCopy, workflowClassText, workflowStepsLine, workflowTitleText } from "./composerChoiceCopy";
+import { workflowClass } from "./workflowClass";
 
 type ModeOfWorkPillProps = Pick<
   ComposerShellProps,
@@ -15,56 +16,55 @@ type ModeOfWorkPillProps = Pick<
 
 // The display names the explicit choice, or — for Automatic — what the
 // platform or model chose and why (workflowPillLabel carries that reason).
-function pillText({ workflowOptions, selectedWorkflowKey, workflowPillLabel }: ModeOfWorkPillProps) {
+function pillText({ workflowOptions, selectedWorkflowKey, workflowPillLabel }: ModeOfWorkPillProps, locale: Locale) {
+  const copy = choiceCopy(locale);
   const selectedOption = workflowOptions.find((option) => option.key === selectedWorkflowKey);
   const explicitTitle = selectedWorkflowKey
-    ? (selectedOption ? workflowOptionTitle(selectedOption, workflowOptions) : selectedWorkflowKey)
+    ? (selectedOption ? workflowTitleText(selectedOption, workflowOptions, locale) : selectedWorkflowKey)
     : null;
-  const displayLabel = explicitTitle ?? (workflowPillLabel || AUTOMATIC_LABEL);
+  const displayLabel = explicitTitle ?? (workflowPillLabel || copy.automatic);
   // The selected workflow's class badge and its steps (strict | guided) in the tooltip.
   const selectedClass = selectedWorkflowKey ? workflowClass(selectedOption) : "";
-  const stepsText = workflowStepsText(selectedOption);
-  const tooltip = [`Workflow for the next message: ${displayLabel}`, stepsText].filter(Boolean).join("\n");
+  const stepsText = workflowStepsLine(selectedOption, locale);
+  const tooltip = [copy.workflowForNext(displayLabel), stepsText].filter(Boolean).join("\n");
   return { displayLabel, selectedOption, selectedClass, stepsText, tooltip };
 }
 
-function ModeBadge({ selectedClass, capability }: {
+function ModeBadge({ selectedClass, capability, locale }: {
   selectedClass: string;
   capability: ModeOfWorkPillProps["selectedWorkflowCapability"];
+  locale: Locale;
 }) {
+  const copy = choiceCopy(locale);
   return selectedClass ? (
     <span className={`composer-pill__badge composer-pill__badge--${selectedClass}`} data-workflow-class={selectedClass}>
-      {workflowClassLabel(selectedClass)}
+      {workflowClassText(selectedClass, locale)}
     </span>
   ) : capability ? (
-    <span
-      className={`composer-pill__badge composer-pill__badge--${capability}`}
-    >
-      {capability === "diagnosis"
-        ? "Diagnosis"
-        : "Change"}
+    <span className={`composer-pill__badge composer-pill__badge--${capability}`}>
+      {capability === "diagnosis" ? copy.diagnosis : copy.change}
     </span>
   ) : null;
 }
 
-function WorkflowChoices({ workflowOptions, selectedWorkflowKey }: Pick<ModeOfWorkPillProps, "workflowOptions" | "selectedWorkflowKey">) {
+function WorkflowChoices({ workflowOptions, selectedWorkflowKey, locale }:
+  Pick<ModeOfWorkPillProps, "workflowOptions" | "selectedWorkflowKey"> & { locale: Locale }) {
+  const copy = choiceCopy(locale);
+  const missing = selectedWorkflowKey && !workflowOptions.some((option) => option.key === selectedWorkflowKey);
   return (
-    <optgroup label="Workflows">
-      <option value="">{AUTOMATIC_LABEL}</option>
-      {selectedWorkflowKey &&
-      !workflowOptions.some(
-        (option) => option.key === selectedWorkflowKey,
-      ) ? (
+    <optgroup label={copy.workflows}>
+      <option value="">{copy.automatic}</option>
+      {missing ? (
         <option value={selectedWorkflowKey} disabled>
-          {selectedWorkflowKey} · unavailable in this Workspace
+          {selectedWorkflowKey} · {copy.unavailableHere}
         </option>
       ) : null}
       {workflowOptions.map((option) => (
         <option key={option.key} value={option.key}>
-          {workflowOptionTitle(option, workflowOptions)}
+          {workflowTitleText(option, workflowOptions, locale)}
           {option.selection === "no_workflow"
             ? ""
-            : ` · ${workflowClassLabel(workflowClass(option)) || "Change"}`}
+            : ` · ${workflowClassText(workflowClass(option), locale) || copy.change}`}
         </option>
       ))}
     </optgroup>
@@ -83,7 +83,9 @@ export function ModeOfWorkPill(props: ModeOfWorkPillProps) {
     setSelectedWorkflowKey,
     selectedWorkflowCapability,
   } = props;
-  const { displayLabel, selectedOption, selectedClass, stepsText, tooltip } = pillText(props);
+  const locale = useLocale();
+  const copy = choiceCopy(locale);
+  const { displayLabel, selectedOption, selectedClass, stepsText, tooltip } = pillText(props, locale);
 
   return (
     <label
@@ -94,22 +96,22 @@ export function ModeOfWorkPill(props: ModeOfWorkPillProps) {
       <span className="composer-pill__display">
         <WorkflowIcon />
         {/* A caption names the choice, so "Automatic" here never reads like the model pill's. */}
-        <span className="composer-pill__caption">Workflow</span>
+        <span className="composer-pill__caption">{copy.workflow}</span>
         <span className="composer-pill__text">{displayLabel}</span>
-        <ModeBadge selectedClass={selectedClass} capability={selectedWorkflowCapability} />
+        <ModeBadge selectedClass={selectedClass} capability={selectedWorkflowCapability} locale={locale} />
         {stepsText ? (
           <span className="composer-pill__revision" data-workflow-steps="">
-            {`· ${selectedOption?.steps?.length ?? 0} steps`}
+            {`· ${copy.stepCount(selectedOption?.steps?.length ?? 0)}`}
           </span>
         ) : null}
       </span>
       <select
-        aria-label="Workflow"
+        aria-label={copy.workflow}
         value={selectedWorkflowKey}
         disabled={composerDisabled}
         onChange={(event) => setSelectedWorkflowKey(event.target.value)}
       >
-        <WorkflowChoices workflowOptions={workflowOptions} selectedWorkflowKey={selectedWorkflowKey} />
+        <WorkflowChoices workflowOptions={workflowOptions} selectedWorkflowKey={selectedWorkflowKey} locale={locale} />
       </select>
     </label>
   );

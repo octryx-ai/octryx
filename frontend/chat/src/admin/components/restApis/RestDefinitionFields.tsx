@@ -3,7 +3,7 @@ import { AUTH_SCHEMES, definitionAuthFields } from "./restAuthModel";
 import { CSRF_FETCH_PATH_HINT, CSRF_HEADER, CSRF_HEADER_HINT, CSRF_HINT, CSRF_LABEL, csrfApplies, serverRowOfIndex, withScheme } from "./restOdataModel";
 import { fieldError, type RestErrorView } from "./restErrorsModel";
 import { type DefinitionEditDraft } from "./restDefinitionDraftsModel";
-import { Field } from "./restApisParts";
+import { Field } from "../../../features/restApis/restApisParts";
 
 type Context = {
   // Whether the API has write operations (null: not known yet, as when it is entered by hand) and is OData; the CSRF

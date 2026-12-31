@@ -8,8 +8,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compatibility.knowledge import ticket_fields
 from app.services.git_intelligence.git_output import RunGitFn, git_command_failure, redacted_git_output
-from app.services.git_intelligence.helpers import JIRA_TICKET_RE, find_repo_root, parse_commit_blocks
+from app.services.git_intelligence.helpers import TICKET_RE, find_repo_root, parse_commit_blocks
 
 
 def _classify_commits(
@@ -25,7 +26,7 @@ def _classify_commits(
             "date": commit["authored_at"],
             "message": commit["subject"],
             "files": commit["files"][:10],
-            "jira": next(iter(JIRA_TICKET_RE.findall(commit["subject"])), None),
+            **ticket_fields(next(iter(TICKET_RE.findall(commit["subject"])), None)),
         }
         subject = commit["subject"].lower()
         if subject.startswith("fix") or "bug" in subject:

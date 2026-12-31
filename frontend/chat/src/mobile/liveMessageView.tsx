@@ -1,6 +1,6 @@
 // One chat message of a live session: the person's message with its delivery state, or the session's answer.
 
-import { MarkdownRenderer } from "../chat/MarkdownRenderer";
+import { MarkdownRenderer } from "../features/markdown/MarkdownRenderer";
 import { liveDeliveryLabel, type LiveMessage } from "./mobileLiveSessions";
 import { shortTime } from "./mobileUsageModel";
 import { copy, theme } from "./mobileChatBrowser";

@@ -11,7 +11,7 @@ process.env.TZ = "Europe/Zurich";
 
 import assert from "node:assert/strict";
 
-import { formatDateTime } from "../../src/admin/utils/dateTime.ts";
+import { formatDateTime } from "../../src/features/format/dateTime.ts";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -102,7 +102,7 @@ test("allowance bars: only for a sent percentage, clamped, toned at 80 and 100, 
   assert.equal(allowanceBar("5h", 12, "2026-10-05T14:00:00Z", NOW).resets, `resets ${formatDateTime("2026-10-05T14:00:00Z")}`);
   assert.equal(allowanceBar("5h", 12, "2026-10-05T11:00:00Z", NOW).resets, "resets now");
   const clients = readPresence({ items: [MEMBER_ITEM, { ...MEMBER_ITEM, id: "pe-2", session_key_hash: "h-2", state: "limit_reached" }] });
-  assert.equal(presenceSummary(clients), "2 connected · 1 working now · 1 at their allowance limit");
+  assert.equal(presenceSummary(clients), "2 open sessions · 1 reported active · 1 at their allowance limit");
   assert.equal(presenceSummary([]), "No agent client is connected to this Workspace.");
   assert.equal(presenceErrorText(Object.assign(new Error("Forbidden"), { status: 403 })).kind, "forbidden");
   assert.equal(presenceErrorText(Object.assign(new Error("Not Found"), { status: 404 })).text, "Only members of this Workspace can see its agents.");
@@ -308,8 +308,8 @@ test("Agents menu: the Work/Coding second-level menu, grouped, one active entry,
     // One Agents area; E6 took the board, claims and the Workspace rules pages out of the menu (they
     // still open by link, see below). The builder pages open in the admin shell.
     assert.deepEqual(navState(view), {
-      sections: ["Clients", "Build", "Governance", "Reference"],
-      entries: ["Connected clients", "Install octryx-claude", "Agents", "Workflows", "Skills", "Seats & data classification", "Policy", "Tools"],
+      sections: ["Clients", "Governance", "Build", "Reference"],
+      entries: ["Connected clients", "Install octryx-claude", "Seats & data classification", "Policy", "Agents", "Skills", "Tools"],
       active: ["Connected clients"], current: ["Connected clients"],
     });
     assert.deepEqual(header(view), { eyebrow: "Agents · Clients", title: "Connected clients" });
@@ -382,7 +382,7 @@ test("Agents: bell and notification deep links still open the board and the clai
   }
 });
 
-test("Connected clients: one row per person and device, active now by default; All adds the stopped ones", async () => {
+test("Connected clients: one row per person and device, open sessions by default; All adds the stopped ones", async () => {
   const { AgentsConnectedClients } = load("chat/agents/AgentsConnectedClients.tsx");
   const person = (id, name, state) => readClient({ ...MEMBER_ITEM, id: `pe-${id}`, session_key_hash: `s-${id}`,
     user: { id, display_name: name }, state });
@@ -392,7 +392,7 @@ test("Connected clients: one row per person and device, active now by default; A
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AgentsConnectedClients, { clients })); });
   assert.equal(clientRowsOf(view).length, 2);
-  assert.equal(text(tabOf(view, "active")), "Active now2");
+  assert.equal(text(tabOf(view, "active")), "Open sessions2");
   assert.equal(text(tabOf(view, "all")), "All4");
   await act(async () => { tabOf(view, "all").props.onClick(); });
   assert.equal(clientRowsOf(view).length, 4);
@@ -424,6 +424,7 @@ test("Connected clients: a person's device is removed from the ⋯ menu after a 
   const remove = view.root.find((node) => node.type === "button" && text(node) === "Remove…");
   await act(async () => { remove.props.onClick(); });
   assert.ok(text(view.root).includes("Remove Anna on MacBook?"));
+  assert.match(text(view.root), /local terminal may still be running/);
   const confirm = view.root.find((node) => node.type === "button" && text(node) === "Remove Anna on MacBook");
   await act(async () => { confirm.props.onClick(); });
   assert.deepEqual(removed, ["pe-1"]);

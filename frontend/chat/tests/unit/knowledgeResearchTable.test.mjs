@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { transpileModule, ModuleKind, JsxEmit } from "typescript";
-import { webSearchApi } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import { webSearchApi } from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
 import { providerSummary, researchActions, researchSourceRow } from "../../src/chat/knowledge/researchSourceRows.ts";
 
 registerHooks({
@@ -89,17 +89,17 @@ test("the provider summary carries the status", () => {
   assert.equal(providerSummary({ ...OVERVIEW.provider, state: "rate_limited" }).stateLabel, "Rate limited");
 });
 
-async function mount() {
+async function mount(overview = OVERVIEW, mayAuthor = true) {
   const original = { ...webSearchApi };
   const originalWindow = globalThis.window;
   globalThis.window = { location: { origin: "http://localhost" } };
   const calls = [];
-  webSearchApi.overview = () => Promise.resolve(OVERVIEW);
+  webSearchApi.overview = () => Promise.resolve(overview);
   webSearchApi.decide = (...args) => { calls.push(["decide", ...args]); return Promise.resolve(OVERVIEW); };
   webSearchApi.remove = (...args) => { calls.push(["remove", ...args]); return Promise.resolve(OVERVIEW); };
   webSearchApi.canary = (...args) => { calls.push(["canary", ...args]); return Promise.resolve({ provider: "tavily", healthy: true, reason: "" }); };
   let view;
-  await act(async () => { view = TestRenderer.create(createElement(KnowledgeResearchSourcesPanel, { workspaceId: "ws-1", mayAuthor: true })); });
+  await act(async () => { view = TestRenderer.create(createElement(KnowledgeResearchSourcesPanel, { workspaceId: "ws-1", mayAuthor })); });
   return { view, calls, restore: () => { act(() => view.unmount()); Object.assign(webSearchApi, original); globalThis.window = originalWindow; } };
 }
 
@@ -160,6 +160,22 @@ test("the page explains nothing: mode, provider check and diagnostics stay; the 
   } finally { restore(); }
 });
 
+test("a missing provider is said once, with a visible setup button for authors only", async () => {
+  const missing = { ...OVERVIEW, provider: { name: null, state: "needs_configuration", quarantine_reason: null, data_policy_class: null } };
+  const setup = (view) => view.root.findAll((node) => node.type === "button" && text(node) === "Set up search provider");
+  const author = await mount(missing);
+  try {
+    assert.equal(author.view.root.findAllByType("details").length, 0);
+    assert.equal(text(author.view.root).match(/No search provider is configured/g).length, 1);
+    assert.equal(setup(author.view)[0].props["aria-expanded"], false);
+    await act(async () => setup(author.view)[0].props.onClick());
+    assert.match(text(author.view.root.findByProps({ "data-testid": "research-provider-steps" })), /TAVILY_API_KEY/);
+    assert.deepEqual(author.calls, []);
+  } finally { author.restore(); }
+  const reader = await mount(missing, false);
+  try { assert.equal(setup(reader.view).length, 0); } finally { reader.restore(); }
+});
+
 test("Add website is a side panel with labelled fields and Cancel + the decision at the bottom", async () => {
   const { view, restore } = await mount();
   try {
@@ -173,3 +189,15 @@ test("Add website is a side panel with labelled fields and Cancel + the decision
   } finally { restore(); }
 });
 
+
+test("German research labels leave source information and platform permissions intact", () => {
+  const german = { ...context, locale: "de" };
+  const proposal = researchSourceRow(SOURCES[0], german);
+  assert.equal(proposal.reason, SOURCES[0].reason);
+  assert.equal(proposal.pattern, SOURCES[0].pattern);
+  assert.equal(proposal.stateLabel, "Zu prüfen");
+  assert.deepEqual(proposal.actions.map((action) => action.label), ["Freigeben", "Sperren", "Entfernen"]);
+  const platform = researchSourceRow(SOURCES[3], german);
+  assert.deepEqual(platform.actions, []);
+  assert.equal(platform.readOnlyNote, "Nur Plattform-Admins");
+});

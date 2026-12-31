@@ -10,8 +10,8 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.models import Project, Task, TaskRun, User
 from app.time_utils import utc_now
-from app.web._helpers import chat_state as branding_module
-from app.web._helpers.auth import _get_user_from_cookie
+from app.web.branding import store as branding_module
+from app.web.cookie_principal import principal_id_from_request
 from tests.conftest import ADMIN_PASSWORD
 
 
@@ -22,7 +22,7 @@ def test_load_branding_config_logs_and_falls_back_on_invalid_json(tmp_path, monk
     monkeypatch.setattr(get_settings(), "branding_enabled", True)
 
     with caplog.at_level(logging.ERROR):
-        result = branding_module._load_branding_config()
+        result = branding_module.load_branding_config()
 
     assert result == {"app_name": "Octryx", "logo_url": "", "logo_svg": "", "enabled": True}
     assert any("Failed to load branding config" in message for message in caplog.messages)
@@ -34,7 +34,7 @@ def test_get_user_from_cookie_logs_invalid_token(caplog):
         headers = {}
 
     with caplog.at_level(logging.WARNING):
-        result = _get_user_from_cookie(FakeRequest())
+        result = principal_id_from_request(FakeRequest())
 
     assert result is None
     assert any("Failed to decode auth token" in message for message in caplog.messages)

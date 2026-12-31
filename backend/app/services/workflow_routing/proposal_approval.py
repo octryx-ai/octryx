@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Approval
 from ...models import Session as AgentSession
+from ..workflow_selection.resolution_states import WORKFLOW_PROPOSAL_KEY
+from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from .proposal_decision import (
     DECISION_APPLY,
     DECISION_SKIP,
@@ -23,8 +26,6 @@ from .proposal_decision import (
     RESULT_STARTED,
     pending_workflow_proposal,
 )
-from .proposal_states import WORKFLOW_PROPOSAL_KEY
-from .workflow_selection import ROUTING_RESOLUTION_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ async def request_workflow_proposal_approval(db: AsyncSession, *, session_id: st
     existing = await _find(db, session_id=session_id, proposal_id=proposal_id)
     if existing is not None:
         return existing
-    from ..session.turn_approval_state import hold_turn_for_approval
+    from ..session_contracts.paused_turns import hold_turn_for_approval
     from .phased_start import approval_text, attach_start_draft
     from .proposal_decision import _pending_message_text
 
@@ -101,9 +102,9 @@ async def decide_workflow_proposal_approval(
     user_id: str,
     proposal_id: str,
     answer: str,
+    decide_session_approval: Callable[..., Awaitable[Approval]],
     session_factory=None,
 ) -> ProposalApprovalResult:
-    from ..session.approval_decision import decide_session_approval
 
     clean_answer = str(answer or "").strip().lower()
     clean_proposal_id = str(proposal_id or "").strip()
@@ -154,7 +155,7 @@ async def resume_workflow_proposal_approval(
     if decision not in {_APPROVED, _REJECTED}:
         await db.commit()
         return True
-    from ..session.turn_approval_state import TurnNotResumable, take_paused_turn
+    from ..session_contracts.paused_turns import TurnNotResumable, take_paused_turn
 
     held = await take_paused_turn(db, session, approval_id=approval.id)
     if isinstance(held, TurnNotResumable):

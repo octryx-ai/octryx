@@ -14,19 +14,19 @@ from app.schemas.admin.admin_engineering_knowledge_panel import (
     EngineeringKnowledgePackAssignmentRequest,
     EngineeringKnowledgePackRejectRequest,
 )
-from app.services.admin.engineering_knowledge._admin_engineering_knowledge_graph import (
-    get_engineering_knowledge_graph_entity,
+from app.services.admin.engineering_knowledge.knowledge_graph_review import (
     review_engineering_knowledge_graph_node,
     upsert_engineering_knowledge_graph_edge,
     upsert_engineering_knowledge_graph_node,
 )
-from app.services.admin.engineering_knowledge._admin_engineering_knowledge_versions import (
+from app.services.admin.engineering_knowledge.knowledge_pack_versions import (
     assign_engineering_knowledge_pack_version,
     publish_engineering_knowledge_pack_version,
     reject_engineering_knowledge_pack_version,
     search_engineering_knowledge_pack_version_retrieval,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.services.engineering_knowledge import inspect_engineering_knowledge_entity
+from app.web.route_security import require_admin_api
 
 from ...services.engineering_knowledge.workspace_scope import require_scope_workspaces
 
@@ -39,7 +39,7 @@ async def panel_upsert_engineering_knowledge_graph_node(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_scope_workspaces(db, admin.id, scope_type=payload.scope_type, scope_id=payload.scope_id,
                                    workspace_id=payload.workspace_id)
     return JSONResponse(
@@ -57,7 +57,7 @@ async def panel_upsert_engineering_knowledge_graph_edge(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_scope_workspaces(db, admin.id, scope_type=payload.scope_type, scope_id=payload.scope_id)
     return JSONResponse(
         await upsert_engineering_knowledge_graph_edge(
@@ -77,10 +77,10 @@ async def panel_get_engineering_knowledge_graph_entity(
     include_related: bool = True,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_scope_workspaces(db, admin.id, scope_type=scope_type, scope_id=scope_id)
     return JSONResponse(
-        await get_engineering_knowledge_graph_entity(
+        await inspect_engineering_knowledge_entity(
             db,
             entity_ref=entity_ref,
             scope_type=scope_type,
@@ -97,7 +97,7 @@ async def panel_review_engineering_knowledge_graph_node(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await review_engineering_knowledge_graph_node(
             db,
@@ -114,7 +114,7 @@ async def panel_publish_engineering_knowledge_pack_version(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await publish_engineering_knowledge_pack_version(db, version_id=version_id, admin_id=admin.id)
     )
@@ -127,7 +127,7 @@ async def panel_reject_engineering_knowledge_pack_version(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await reject_engineering_knowledge_pack_version(
             db,
@@ -147,11 +147,12 @@ async def panel_search_engineering_knowledge_pack_version_retrieval(
     limit: int = 20,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await search_engineering_knowledge_pack_version_retrieval(
             db,
             version_id=version_id,
+            admin_id=admin.id,
             query=query,
             record_kind=record_kind,
             limit=limit,
@@ -166,7 +167,7 @@ async def panel_assign_engineering_knowledge_pack_version(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_scope_workspaces(db, admin.id, scope_type=payload.scope_type, scope_id=payload.scope_id,
                                    workspace_id=payload.workspace_id)
     return JSONResponse(

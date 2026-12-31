@@ -15,7 +15,7 @@ from ....models.project.knowledge_evidence import (
     KnowledgeSourceRevision,
 )
 from ....models.project.knowledge_source_acl import KnowledgeSourceAcl, KnowledgeSourceAclPrincipal
-from ...content_security.untrusted_fence import fenced_untrusted, new_fence
+from ...content_fencing.untrusted import fenced_untrusted, new_fence
 from ...knowledge.access.authorization import authorize_workspace
 from ...knowledge.ledger.errors import EvidenceLedgerError
 from ...knowledge.ledger.reading import read_span_window

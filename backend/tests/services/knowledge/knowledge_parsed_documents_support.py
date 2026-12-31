@@ -8,7 +8,7 @@ import httpx
 
 from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.ingestion.docling_client import DoclingSandboxConfig, DoclingSandboxParser
-from app.services.knowledge.ingestion.parser_port import ParserIdentity, TaskStatus
+from app.services.knowledge.ingestion.parser_port import ConversionStatus, ParsedDocument, ParserIdentity, TaskStatus
 from app.services.knowledge.ingestion.sandboxed_ingest import ingest_sandboxed_source
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
@@ -81,8 +81,8 @@ class FakeSandbox:
     async def poll(self, task_ref: str) -> TaskStatus:
         return self.polls.pop(0)
 
-    async def result(self, task_ref: str) -> dict:
-        return _document()
+    async def result(self, task_ref: str) -> ParsedDocument:
+        return ParsedDocument(_document(), ConversionStatus.COMPLETE)
 
 
 async def _setup(db, sandbox: FakeSandbox):

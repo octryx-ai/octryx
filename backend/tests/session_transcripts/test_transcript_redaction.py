@@ -8,10 +8,10 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Session, SessionTranscriptChunk
-from app.services.agent_gateway.contract import SESSION_KEY_METADATA
-from app.services.artifact_store import service as artifact_service
-from app.services.session_transcripts.redaction import redact_entry
+from app.services.artifact_store import StoredObject
+from app.services.gateway_contract.agent import SESSION_KEY_METADATA
 from app.services.session_transcripts.store import encode_lines, object_location
+from app.stored_masking import redact_entry
 from tests.session_transcripts.test_session_transcripts import (
     BATCH,
     READ,
@@ -134,8 +134,7 @@ async def test_both_incidents_are_redacted_on_reading_whatever_the_store_holds(c
         first = 1 + 2 * index
         location = object_location("filesystem", project_id=workspace, session_id=session.id, stream="main",
                                    first_line=first)
-        artifact_service._write_artifact_object(backend="filesystem", location=location,
-                                                payload_bytes=encode_lines(lines))
+        await StoredObject("filesystem", location).write(encode_lines(lines))
         db.add(SessionTranscriptChunk(project_id=workspace, session_id=session.id, owner_user_id=owner,
                                       claude_session_id="raw-session", stream="main", first_line=first,
                                       last_line=first + 1, line_count=2, byte_size=1, storage_backend="filesystem",

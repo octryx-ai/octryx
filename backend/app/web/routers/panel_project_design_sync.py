@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._research import (
+from app.schemas.admin.admin_panel import (
     DesignArtifactTaskCreateRequest,
     DesignCheckpointSyncRequest,
     DesignReleaseSyncRequest,
@@ -38,7 +38,7 @@ from app.services.admin.project.admin_project_quality_design import (
 from app.services.admin.project.admin_project_quality_design import (
     upsert_project_design_trace_sync_template_entry as admin_upsert_project_design_trace_sync_template_entry,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -51,7 +51,7 @@ async def panel_create_project_task_from_design_artifact(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    current_user = await _require_admin_api(request, db)
+    current_user = await require_admin_api(request, db)
     await require_existing_workspace(db, current_user.id, project_id)
     return JSONResponse(
         await admin_create_project_task_from_design_artifact(
@@ -71,7 +71,7 @@ async def panel_sync_project_design_releases(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await admin_sync_project_design_releases(
@@ -89,7 +89,7 @@ async def panel_sync_project_design_checkpoints(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await admin_sync_project_design_checkpoints(
@@ -108,7 +108,7 @@ async def panel_run_project_design_trace_sync_workflow(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await admin_run_project_design_trace_sync_workflow(
@@ -128,7 +128,7 @@ async def panel_create_project_design_trace_sync_workflow_task(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await create_project_design_trace_sync_workflow_task_instance(
@@ -148,7 +148,7 @@ async def panel_upsert_project_design_trace_sync_template(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await admin_upsert_project_design_trace_sync_template_entry(
@@ -166,7 +166,7 @@ async def panel_delete_project_design_trace_sync_template(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(
         await admin_delete_project_design_trace_sync_template_entry(
@@ -184,6 +184,6 @@ async def panel_delete_project_design_trace_link(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, project_id)
     return JSONResponse(await admin_delete_project_design_trace_link(db, link_id=link_id))

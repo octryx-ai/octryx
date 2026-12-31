@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { chatSessionHref } from "../workflowRun/workflowRunModel";
+import { chatSessionHref } from "../../features/workflowRun/workflowRunModel";
 import { cancelChildSessions, loadChildSessions } from "./childSessionsClient";
 import {
   CHILDREN_POLL_MS, costText, isActive, stateLabel, summaryText, type ChildSession,
 } from "./childSessionsModel";
 
 type Props = { sessionId?: string; refreshKey: string };
+
+function ChildSessionRow({ child }: { child: ChildSession }) {
+  return (
+    <li data-testid="child-session">
+      <a href={chatSessionHref(child.sessionId)}>{child.title}</a>{" "}
+      <span>{stateLabel(child.state)}{child.readOnly ? " · read-only" : ""} · {costText(child)}</span>
+      {child.paths.length ? <div className="sk-sub">Changes only {child.paths.join(", ")}</div> : null}
+      {child.reason ? <div className="sk-sub">{child.reason}</div> : null}
+      {child.report ? (
+        <details><summary>Report</summary><pre>{child.report}</pre></details>
+      ) : null}
+    </li>
+  );
+}
 
 // The child sessions this thread started on the server runners: state, cost against budget, report, Cancel.
 export function ChildSessionsPanel({ sessionId, refreshKey }: Props) {
@@ -54,17 +68,7 @@ export function ChildSessionsPanel({ sessionId, refreshKey }: Props) {
         ) : null}
       </div>
       <ul>
-        {children.map((child) => (
-          <li key={child.sessionId} data-testid="child-session">
-            <a href={chatSessionHref(child.sessionId)}>{child.title}</a>{" "}
-            <span>{stateLabel(child.state)}{child.readOnly ? " · read-only" : ""} · {costText(child)}</span>
-            {child.paths.length ? <div className="sk-sub">Changes only {child.paths.join(", ")}</div> : null}
-            {child.reason ? <div className="sk-sub">{child.reason}</div> : null}
-            {child.report ? (
-              <details><summary>Report</summary><pre>{child.report}</pre></details>
-            ) : null}
-          </li>
-        ))}
+        {children.map((child) => <ChildSessionRow key={child.sessionId} child={child} />)}
       </ul>
       {children.some((child) => child.reportWithheld) ? (
         <p className="sk-sub">Stopped: the reports were not sent to this chat. They are shown here.</p>

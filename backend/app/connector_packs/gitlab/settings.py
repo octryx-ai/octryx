@@ -1,0 +1,33 @@
+PRESET = {
+    "label": "GitLab",
+    "description": "GitLab API access for projects, merge requests, issues and GitLab CI pipelines.",
+    "fields": [
+        "gitlab_url",
+        "gitlab_token",
+        "gitlab_group",
+        "gitlab_allowed_projects",
+    ],
+    "secret_fields": ["gitlab_token"],
+    "tools": [
+        {"name": "list_gitlab_projects", "description": "List configured GitLab projects"},
+        {"name": "list_gitlab_merge_requests", "description": "List merge requests of an allowed project"},
+        {"name": "list_gitlab_pipelines", "description": "List GitLab CI pipelines"},
+        {"name": "list_gitlab_merge_request_heads", "description": "Open merge requests with their head commits"},
+        {"name": "post_gitlab_merge_request_review", "description": "Post the Octryx review on a merge request"},
+        {"name": "get_gitlab_commit_checks", "description": "CI results (pipeline jobs, commit statuses) of a commit"},
+        {"name": "get_job_logs", "description": "Get GitLab CI job logs"},
+        {"name": "get_pipeline_logs", "description": "Aggregate GitLab pipeline job logs"},
+        {"name": "trigger_workflow", "description": "Trigger a GitLab pipeline"},
+        {"name": "retry_job", "description": "Retry a GitLab CI job"},
+        {"name": "cancel_pipeline", "description": "Cancel a GitLab pipeline"},
+        {"name": "list_artifacts", "description": "List GitLab CI artifacts"},
+        {"name": "get_artifact", "description": "Get GitLab CI artifact metadata"},
+        {"name": "get_test_results", "description": "Summarize GitLab test results"},
+    ],
+    "example": {
+        "gitlab_url": "https://gitlab.example.com",
+        "gitlab_token": "gitlab-access-token",
+        "gitlab_group": "sample-app",
+        "gitlab_allowed_projects": ["sample/api", "sample/platform"],
+    },
+}

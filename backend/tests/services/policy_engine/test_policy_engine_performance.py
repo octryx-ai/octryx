@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import pytest
 
+from app.services.agent_gateway.gateway_point import gateway_query
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.data_classification.policy_rules import LevelRules
@@ -16,10 +17,7 @@ from app.services.model_gateway.data_policy.classification import (
     WorkspaceDataClassification,
 )
 from app.services.model_gateway.litellm.project_admission import build_project_model_admission
-from app.services.policy_engine import engine
 from app.services.policy_engine.custom_policies import check_custom_policies
-from app.services.policy_engine.entities import principal_entities
-from app.services.policy_engine.gateway_point import gateway_query
 from app.services.policy_engine.points import (
     POINT_GATEWAY_TOOL_CHECK,
     POINT_MODEL_ADMISSION,
@@ -31,8 +29,10 @@ from app.services.policy_engine.points import (
     seat_query,
     tool_query,
 )
-from app.services.policy_engine.runtime import set_policy_runtime
-from app.services.policy_engine.shadow import (
+from app.services.policy_evaluation import engine
+from app.services.policy_evaluation.entities import principal_entities
+from app.services.policy_evaluation.runtime import set_policy_runtime
+from app.services.policy_evaluation.shadow import (
     OUTCOME_CUSTOM,
     OUTCOME_MATCH,
     LegacyDecision,

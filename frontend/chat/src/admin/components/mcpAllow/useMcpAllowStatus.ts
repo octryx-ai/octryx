@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { MCP_ALLOW_API, readStatus } from "./mcpAllowContract";
 import type { ServerStatus } from "./mcpAllowContract";
 

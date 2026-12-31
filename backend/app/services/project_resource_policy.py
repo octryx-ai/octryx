@@ -10,6 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import CodeRepository, Project
+from ..models.project.knowledge_source_sync import KnowledgeSourceConnector
+from .registered_repositories import registered_access_mode
+from .repository_identity import SNAPSHOT_PROVIDER, central_source_id, run_reference
 
 RepositoryOperation = Literal["read", "branch", "write", "pr", "index", "migration"]
 
@@ -153,26 +156,20 @@ def _matches_repository_reference(repo: CodeRepository, references: set[str]) ->
     return False
 
 
-SNAPSHOT_PROVIDER = "knowledge_snapshot"
-
-
 async def _snapshot_record(db: AsyncSession, project_ids: list[str], provider: str,
                            references: set[str]) -> CodeRepository | None:
     # Its own operation policy decides: the record carries no provider or remote of its own.
-    from ..models.project.knowledge_source_sync import KnowledgeSourceConnector
-    from .workflow_routing.phased_start_repository import run_reference
-
     repos = list((await db.execute(select(CodeRepository).where(
         CodeRepository.project_id.in_(project_ids), CodeRepository.provider == SNAPSHOT_PROVIDER,
         CodeRepository.is_active.is_(True)))).scalars())
     for repo in repos:
-        source_id = str(dict(normalize_mapping(repo.config_json).get("central_source") or {}).get("connector_id") or "")
+        source_id = central_source_id(normalize_mapping(repo.config_json))
         source = await db.get(KnowledgeSourceConnector, source_id) if source_id else None
         if source is None or source.project_id not in project_ids:
             continue
-        ref = run_reference(repo, {source.id: source}) or ""
-        kind, _, path = ref.partition(":")
         scope = source.scope if isinstance(source.scope, dict) else {}
+        ref = run_reference(repo.name, repo.provider, source_scope=scope, source_key=source.connector_key) or ""
+        kind, _, path = ref.partition(":")
         remote = urlparse(str(scope.get("remote") or "")).path.strip("/").lower().removesuffix(".git")
         if kind == provider and {path.lower(), remote} & references:
             return repo
@@ -222,8 +219,6 @@ async def require_project_repository_operation(
     # A repository the Workspace registered through a connection (Knowledge › Add repository) counts too
     # (otherwise scm.create_branch on a registered read_write repository is "not configured"). Its access
     # mode decides: read_only allows reading only, read_write every operation.
-    from .knowledge.sources.repository_access import registered_access_mode
-
     mode = await registered_access_mode(db, normalized_project_ids, references)
     if mode == "read_write" or (mode == "read_only" and operation == "read"):
         return

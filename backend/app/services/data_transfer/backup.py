@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DataExportJob, DataImportJob, Project, Skill, User
 from ..error_facts import error_text
-from ..export_package import _upsert_skill_from_package
+from ..export_package import upsert_skill_from_package
 
 BACKUP_TYPE = "admin_config_backup"
 
@@ -29,7 +29,7 @@ async def restore_skill_rows(
                 outcome["skills_kept"].append(name)
                 success += 1
                 continue
-            await _upsert_skill_from_package(
+            await upsert_skill_from_package(
                 db, current_user=current_user, entity=entity, overwrite_existing=overwrite_skills, name_override=None
             )
             outcome["skills_overwritten" if exists else "skills_created"].append(name)

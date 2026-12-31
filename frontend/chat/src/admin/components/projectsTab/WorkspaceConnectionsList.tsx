@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { useAdminNavigation } from "../../adminNavigation";
-import { TimeText } from "../../utils/TimeText";
-import { DataTable } from "../../../layout/DataTable";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { TimeText } from "../../../features/format/TimeText";
+import { DataTable, type DataTableColumn } from "../../../layout/DataTable";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { StatusLabel } from "../../../layout/StatusLabel";
 import { listConnections, loadConnectionTypes, type ListResult } from "../connections/connectionsApi";
@@ -10,6 +10,17 @@ import { typeLabel, type ConnectionType } from "../connections/connectionTypes";
 import { connectionAddress, stateWord, usesText, type ConnectionRow } from "../connections/connectionsModel";
 
 export const WORKSPACE_CONNECTIONS_PENDING = "Connections arrive with the central configuration.";
+
+const connectionColumns = (types: ConnectionType[]): DataTableColumn<ConnectionRow>[] => [
+  { key: "name", header: "Name", grow: true, minWidth: "12rem", render: (row) => row.name },
+  { key: "type", header: "Type", nowrap: true, render: (row) => typeLabel(row.type, types) },
+  { key: "state", header: "State", nowrap: true, render: (row) => {
+    const word = stateWord(row.state);
+    return <StatusLabel label={word.label} tone={word.tone} title={row.stateReason || undefined} />;
+  } },
+  { key: "uses", header: "Uses", nowrap: true, render: (row) => usesText(row.uses) },
+  { key: "tested", header: "Last tested", nowrap: true, render: (row) => <TimeText value={row.lastTestedAt} mode="recent" fallback="Never" /> },
+];
 
 // Workspace › Data › Connectors: the connections available in this Workspace, read-only, from
 // the central connections API with the Workspace filter. They are set up and changed in Admin › Connections; a row
@@ -60,16 +71,7 @@ export function WorkspaceConnectionsList({ workspaceId }: { workspaceId: string 
           rowKey={(row) => row.id}
           onOpen={openConnection}
           empty={{ text: "No connection is available in this Workspace.", action: { label: "Manage in Admin › Connections", onClick: manage } }}
-          columns={[
-            { key: "name", header: "Name", grow: true, minWidth: "12rem", render: (row) => row.name },
-            { key: "type", header: "Type", nowrap: true, render: (row) => typeLabel(row.type, types) },
-            { key: "state", header: "State", nowrap: true, render: (row) => {
-              const word = stateWord(row.state);
-              return <StatusLabel label={word.label} tone={word.tone} title={row.stateReason || undefined} />;
-            } },
-            { key: "uses", header: "Uses", nowrap: true, render: (row) => usesText(row.uses) },
-            { key: "tested", header: "Last tested", nowrap: true, render: (row) => <TimeText value={row.lastTestedAt} mode="recent" fallback="Never" /> },
-          ]}
+          columns={connectionColumns(types)}
         />
       )}
     </section>

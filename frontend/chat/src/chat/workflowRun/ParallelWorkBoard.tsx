@@ -1,7 +1,7 @@
 import { StatusLabel } from "../../layout/StatusLabel";
-import { workItemRows, workPlanned, workSummary, type TeamWork } from "./teamworkModel";
-import { chatSessionHref } from "./workflowRunModel";
-import { type RunNode } from "./workflowRunTypes";
+import { workItemRows, workPlanned, workSummary, type TeamWork } from "../../features/workflowRun/teamworkModel";
+import { chatSessionHref } from "../../features/workflowRun/workflowRunModel";
+import { type RunNode } from "../../features/workflowRun/workflowRunTypes";
 
 type ParallelWorkBoardProps = {
   work: TeamWork | null | undefined;

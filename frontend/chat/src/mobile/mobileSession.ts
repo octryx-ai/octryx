@@ -52,6 +52,9 @@ export type PhoneSession = {
   access_expires_in: number;
 };
 
+/** The platform refused the phone's credential (as opposed to not being reachable). */
+export const isSignedOut = (reason: unknown) => (reason as Partial<MobileError> | null)?.status === 401;
+
 let current: Promise<PhoneSession> | null = null;
 const signedOutListeners = new Set<() => void>();
 
@@ -70,7 +73,7 @@ export function startSession(): Promise<PhoneSession> {
   return current;
 }
 
-/** Any authenticated API; a 401 renews the session once, a refused session signs the phone out. */
+/** Any authenticated API; a 401 renews the session once, only a refused session signs the phone out. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     return await request<T>(path, init);
@@ -79,7 +82,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       await startSession();
     } catch (refused) {
-      signedOutListeners.forEach((listener) => listener());
+      if (isSignedOut(refused)) signedOutListeners.forEach((listener) => listener());
       throw refused;
     }
     return request<T>(path, init);

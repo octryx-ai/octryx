@@ -10,11 +10,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User
+from ..audit_trail.request_scope import record_verified_actor
 from ..data_access import bind_request_viewer
-from ..oauth_provider.resource import resolve_oauth_resource_context
-from ..project import get_user_project_ids
-from .contract import (
-    GATEWAY_AUDIENCE,
+from ..gateway_contract.agent import (
     HEADER_SESSION,
     HEADER_WORK_ITEM,
     HEADER_WORKFLOW_RUN,
@@ -32,6 +30,10 @@ from .contract import (
     STATE_NEEDS_CONFIGURATION,
     STATE_UNAUTHORIZED,
 )
+from ..oauth_provider.audiences import GATEWAY_AUDIENCE
+from ..oauth_provider.resource import resolve_oauth_resource_context
+from ..workspace_access.access_decision import active_identity, decision
+from ..workspace_access.memberships import get_user_project_ids
 
 _MAX_WORK_ITEM_CHARS = 120
 
@@ -92,10 +94,10 @@ async def _resolve_workspace(
             requested = bound_project_ids[0]
         else:
             return "", GatewayRefusal(STATE_NEEDS_CONFIGURATION, REASON_WORKSPACE_NOT_SELECTED)
-    if bound_project_ids is not None and requested not in bound_project_ids:
-        return "", GatewayRefusal(STATE_DENIED, REASON_WORKSPACE_NOT_AUTHORIZED)
-    # A grant may be unbound: membership is checked on every call, so a removed member loses access at once.
-    if requested not in set(await get_user_project_ids(user_id, db)):
+    bound = bound_project_ids is None or requested in bound_project_ids
+    member = bound and await active_identity(db, user_id) and requested in await get_user_project_ids(user_id, db)
+    if not decision(user_id, requested, "gateway.invoke", allowed=member,
+                    refusal="workspace_unavailable" if bound else "outside_grant").allowed:
         return "", GatewayRefusal(STATE_DENIED, REASON_WORKSPACE_NOT_AUTHORIZED)
     return requested, None
 
@@ -117,7 +119,7 @@ async def resolve_gateway_login(db: AsyncSession, headers: Mapping[str, str]) ->
 
 
 async def _acting_user(db: AsyncSession, user: User, context: Any, requested: str, session_key: str = "") -> User:
-    from ..devices.runner_identity import is_runner_account, runner_turn_owner  # noqa: PLC0415
+    from ..runner_access.runner_identity import is_runner_account, runner_turn_owner  # noqa: PLC0415
 
     if not is_runner_account(user):
         return user
@@ -170,6 +172,7 @@ async def identity_for_login(
     )
     if refusal is not None:
         return refusal
+    record_verified_actor(user.id)
     return GatewayIdentity(
         user=user,
         grant_id=context.grant_id,

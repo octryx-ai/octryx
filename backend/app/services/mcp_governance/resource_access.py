@@ -6,7 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from ...tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
+
 from ..mcp_workspace_context import resolve_workspace_context
 from ..tool_approval.gate import enforce_tool_approval
 from .resource_audit import (

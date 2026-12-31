@@ -14,17 +14,17 @@ from app.tools.evidence_fields import source_fields
 
 from ...services.change_preview import build_command_change_preview
 from ...services.execution_runtime.foreign_build_guard import runtime_refusal
+from ...services.html_markdown import html_to_markdown
 from ...services.outbound_egress.public_web import public_web_client
 from ...services.outbound_url_policy import OutboundURLPolicyError
 from ...services.process_output_redaction import redact_process_output
-from ..markup import html_to_markdown
 from ._runtime_cli_helpers import _command_resolution_error, _resolve_effective_command, _truncate, _workspace_root
 from ._runtime_cli_script_resolution import _maybe_resolve_script_command
 from ._runtime_command_policy import _policy_block_result
-from ._runtime_cwd_resolution import _resolve_cwd
 from ._runtime_execution_resolution import _resolve_execute_with_runtime
 from ._runtime_web_evidence import html_title
 from ._runtime_web_fetch_formatting import format_web_fetch_content
+from .cwd_resolution import resolve_cwd
 
 # web_fetch: a connection that cannot be opened is tried again after these pauses.
 FETCH_RETRY_DELAYS = (1.0, 3.0)
@@ -85,7 +85,7 @@ class BashTool:
             return {"kind": "shell", "title": "Shell command", "summary": "", "details": ["No command provided."]}
         requested_cwd = str(params.get("cwd") or "").strip() or None
         try:
-            cwd = _resolve_cwd(context.workspace_root, requested_cwd)
+            cwd = resolve_cwd(context.workspace_root, requested_cwd)
         except ValueError:
             cwd = _workspace_root(context)
         return build_command_change_preview(self.name, command, cwd=str(cwd))
@@ -99,7 +99,7 @@ class BashTool:
         timeout_sec = int(params.get("timeout_sec") or 120)
 
         try:
-            cwd = _resolve_cwd(context.workspace_root, requested_cwd)
+            cwd = resolve_cwd(context.workspace_root, requested_cwd)
         except ValueError as e:
             return {"error": str(e)}
 

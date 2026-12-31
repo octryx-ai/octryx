@@ -1,4 +1,4 @@
-import { knowledgeBase } from "../../../admin/components/workspaceKnowledge/workspaceKnowledgeRequest";
+import { knowledgeBase } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 import type { DocumentDiff, DocumentView } from "./documentViewModel";
 import { originalErrorText } from "./documentViewModel";
 

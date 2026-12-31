@@ -15,13 +15,19 @@ from ..process_output_redaction import redact_process_output
 from . import command_audit as _audit
 from . import foreign_build_guard as _guard
 from . import server_env as _server_env
-from .config import ExecutionRuntimeConfig, resolve_execution_runtime_config
+from .config import (
+    ALLOWED_EXECUTION_RUNTIME_PROVIDERS,
+    ExecutionRuntimeConfig,
+    InvalidRuntimeConfigurationError,
+    resolve_execution_runtime_config,
+)
 from .contracts import ExecutionRuntimeMount, ExecutionRuntimeResult
 from .docker import _run_docker_command_impl
 from .host import _run_host_command_impl
 
 ExecutionRuntimeUnavailableError = _BaseRuntimeError
 
+INVALID_CONFIGURATION = "invalid_runtime_configuration"
 RUNTIME_UNAVAILABLE_CODE = "execution_runtime_unavailable"
 
 
@@ -52,12 +58,23 @@ async def execute_with_runtime(
     guard_foreign_build: bool = True,
 ) -> ExecutionRuntimeResult:
     """Run ``command`` on the platform's runtime (host or docker); the output comes back redacted."""
-    audit = None
-    host_kwargs: dict[str, Any] = {}
     if guard_foreign_build:
         refusal = await _foreign_build_refusal(command, cwd, shell)
         if refusal is not None:
             return refusal
+    resolve_config = resolve_config_fn or resolve_execution_runtime_config
+    try:
+        config = await resolve_config(db, project_config=project_config)
+        if not isinstance(config.provider, str) or config.provider not in ALLOWED_EXECUTION_RUNTIME_PROVIDERS:
+            raise InvalidRuntimeConfigurationError("Invalid runtime configuration: execution_runtime_provider.")
+    except InvalidRuntimeConfigurationError as exc:
+        if guard_foreign_build:
+            await _record_refusal(command, INVALID_CONFIGURATION)
+        return ExecutionRuntimeResult(exit_code=None, stdout="", stderr=str(exc), timed_out=False,
+                                      metadata={"refused": INVALID_CONFIGURATION})
+    audit = None
+    host_kwargs: dict[str, Any] = {}
+    if guard_foreign_build:
         try:
             audit = await _audit.record(command, verdict="executed", where="execute_with_runtime")
         except _audit.CommandAuditUnavailableError:
@@ -70,11 +87,18 @@ async def execute_with_runtime(
     else:
         env = _server_env.with_git_hardening(env)  # the platform's own git runs nothing of a working copy either
     result = await _execute_dispatched(
-        db=db, project_config=project_config, command=command, cwd=cwd, workspace_root=workspace_root,
-        timeout_sec=timeout_sec, shell=shell, env=env, mounts=mounts, resolve_config_fn=resolve_config_fn,
+        config=config, command=command, cwd=cwd, workspace_root=workspace_root,
+        timeout_sec=timeout_sec, shell=shell, env=env, mounts=mounts,
         host_command_fn=host_command_fn, docker_command_fn=docker_command_fn, host_kwargs=host_kwargs)
     await _audit.record_exit(audit, result.exit_code, timed_out=result.timed_out)
     return result
+
+
+async def _record_refusal(command: list[str] | str, reason: str) -> None:
+    try:
+        await _audit.record(command, verdict="refused", where="execute_with_runtime", reason=reason)
+    except _audit.CommandAuditUnavailableError:
+        pass  # refused either way
 
 
 async def _foreign_build_refusal(command: list[str] | str, cwd: Path, shell: bool) -> ExecutionRuntimeResult | None:
@@ -87,11 +111,7 @@ async def _foreign_build_refusal(command: list[str] | str, cwd: Path, shell: boo
     _guard.logger.warning(
         "foreign_build_guard refused a runtime command: class=%s program=%s cwd=%s command=%r",
         verdict.command_class, verdict.program, str(cwd), shown[:300])
-    try:
-        await _audit.record(command, verdict="refused", where="execute_with_runtime",
-                            reason=_guard.SERVER_BUILD_NOT_ALLOWED)
-    except _audit.CommandAuditUnavailableError:
-        pass  # refused either way
+    await _record_refusal(command, _guard.SERVER_BUILD_NOT_ALLOWED)
     return ExecutionRuntimeResult(
         exit_code=None, stdout="", stderr=_guard.SERVER_BUILD_MESSAGE, timed_out=False,
         metadata={"refused": _guard.SERVER_BUILD_NOT_ALLOWED, "foreign_build_guard": verdict.to_dict(),
@@ -118,8 +138,7 @@ def _base_metadata(config: ExecutionRuntimeConfig, *, cwd: Path, workspace_root:
 
 async def _execute_dispatched(
     *,
-    db: AsyncSession | None,
-    project_config: Mapping[str, Any] | None,
+    config: ExecutionRuntimeConfig,
     command: list[str] | str,
     cwd: Path,
     workspace_root: Path,
@@ -127,16 +146,13 @@ async def _execute_dispatched(
     shell: bool,
     env: Mapping[str, str] | None,
     mounts: list[ExecutionRuntimeMount] | None,
-    resolve_config_fn: Callable[..., Awaitable[ExecutionRuntimeConfig]] | None,
     host_command_fn: Callable[..., Awaitable[ExecutionRuntimeResult]] | None,
     docker_command_fn: Callable[..., Awaitable[ExecutionRuntimeResult]] | None,
     host_kwargs: dict[str, Any],
 ) -> ExecutionRuntimeResult:
-    resolve_config = resolve_config_fn or resolve_execution_runtime_config
     run_host_command = host_command_fn or _run_host_command_impl
     run_docker_command = docker_command_fn or _run_docker_command_impl
 
-    config = await resolve_config(db, project_config=project_config)
     base_metadata = _base_metadata(config, cwd=cwd, workspace_root=workspace_root, shell=shell)
     host_call: dict[str, Any] = {
         "command": command, "cwd": cwd, "timeout_sec": timeout_sec, "shell": shell, "env": env, **host_kwargs,

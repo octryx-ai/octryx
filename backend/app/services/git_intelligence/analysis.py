@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compatibility.knowledge import ticket_lists
 from app.services.git_intelligence.git_output import (
     RunGitFn,
     _changed_files_for_commit,
@@ -16,7 +17,7 @@ from app.services.git_intelligence.git_output import (
     redacted_git_output,
 )
 from app.services.git_intelligence.helpers import (
-    JIRA_TICKET_RE,
+    TICKET_RE,
     find_repo_root,
     parse_commit_blocks,
     resolve_repo_relative_path,
@@ -35,7 +36,7 @@ async def _scan_file_commits(
 ) -> tuple[Counter[str], Counter[str], set[str], int]:
     author_counter: Counter[str] = Counter()
     co_change_counter: Counter[str] = Counter()
-    jira_tickets: set[str] = set()
+    tickets: set[str] = set()
     recent_commits = 0
     for commit in commits:
         commit["files"] = await _changed_files_for_commit(
@@ -46,7 +47,7 @@ async def _scan_file_commits(
             project_config=project_config,
         )
         author_counter[commit["author_email"] or commit["author_name"]] += 1
-        jira_tickets.update(JIRA_TICKET_RE.findall(commit["subject"]))
+        tickets.update(TICKET_RE.findall(commit["subject"]))
         try:
             authored_at = datetime.fromisoformat(commit["authored_at"].replace("Z", "+00:00"))
         except ValueError:
@@ -57,7 +58,7 @@ async def _scan_file_commits(
             if changed != relative_path:
                 co_change_counter[changed] += 1
 
-    return author_counter, co_change_counter, jira_tickets, recent_commits
+    return author_counter, co_change_counter, tickets, recent_commits
 
 
 def _risk_signal(recent_commits: int) -> str:
@@ -98,7 +99,7 @@ async def git_file_intelligence_impl(
 
     commits = parse_commit_blocks(redacted_git_output(result))
     cutoff = datetime.now(UTC) - timedelta(days=days)
-    author_counter, co_change_counter, jira_tickets, recent_commits = await _scan_file_commits(
+    author_counter, co_change_counter, tickets, recent_commits = await _scan_file_commits(
         commits,
         repo_root=repo_root,
         relative_path=relative_path,
@@ -123,7 +124,7 @@ async def git_file_intelligence_impl(
             "last_commit_message": last_commit["subject"] if last_commit else None,
         },
         "co_changed_files": [{"file": path, "count": count} for path, count in co_change_counter.most_common(5)],
-        "jira_tickets": sorted(jira_tickets),
+        **ticket_lists(sorted(tickets)),
         "risk_signal": risk_signal,
     }
 

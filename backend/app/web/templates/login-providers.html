@@ -1,0 +1,19 @@
+        <div class="divider"><span data-de="oder">or</span></div>
+        <div class="provider-list">
+          {% for provider in oidc_providers %}
+          <a class="btn btn--default" data-sso-link target="_blank" rel="noopener" href="/api/v1/auth/oidc/start/{{ provider.id }}?target={{ (next or '/chat') | urlencode }}">
+            <span data-de="Weiter mit {{ provider.name }}">Continue with {{ provider.name }}</span>
+          </a>
+          {% endfor %}
+          <p class="helper" data-testid="sso-retry-hint"><span data-de="Wenn die Anmeldung beim Anbieter endet, kehre hierher zurück und wähle den Anbieter erneut.">If sign-in ends on your provider's page instead of Octryx, come back to this page and select the button again.</span></p>
+          <p class="helper"><span data-de="Anmeldung abgeschlossen?">Finished signing in?</span> <a class="link" data-testid="sso-resume" href="{{ next or '/chat' }}"><span data-de="Octryx öffnen">Open Octryx</span></a></p>
+        </div>
+  <script>
+    // An installed app opens a new tab in a browser that may not share its cookies: sign in inside the app there.
+    if (navigator.standalone || window.matchMedia("(display-mode: standalone)").matches) {
+      document.querySelectorAll("[data-sso-link]").forEach(function (link) {
+        link.removeAttribute("target");
+      });
+    }
+
+  </script>

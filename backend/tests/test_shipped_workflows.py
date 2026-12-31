@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app.models import FlowDefinition, FlowDefinitionVersion
-from app.services.workflow_runs.seeding import (
+from app.services.flow_definitions.seeding import (
     AVAILABILITY_OPTIONAL,
     phased_seeds,
     seed_phased_workflows,

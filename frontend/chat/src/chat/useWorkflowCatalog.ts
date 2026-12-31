@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { WorkflowOption } from "../chatOptionTypes";
-import { chatApiPath, readJson } from "./chatApiClient";
+import { chatApiPath, readJson } from "../features/api/chatApiClient";
 
 type Catalog = {
   workspaceId: string;

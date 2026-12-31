@@ -15,7 +15,7 @@ import {
   whatLabel,
   workSourcesSummary,
 } from "../../src/chat/work/intake/workIntakeModel.ts";
-import { connectorMonogram, hasBrandGlyph } from "../../src/admin/components/connectorMonogram.ts";
+import { connectorMonogram, hasBrandGlyph } from "../../src/features/shell/connectorMonogram.ts";
 import { button, byTestId, load, server, text } from "./workCodingSupport.mjs";
 
 const { act } = TestRenderer;
@@ -77,6 +77,9 @@ test("rendered: the overview, the gap note, the intake card and its run history;
   assert.doesNotMatch(text(view.root), /New Jira intake/);
   const card = byTestId(view, "intake-card")[0];
   assert.match(text(card), /via sn-prod/);
+  const headings = card.findAll((node) => /^h[1-6]$/.test(node.type)).map((node) => [node.type, text(node)]);
+  assert.deepEqual(headings, [["h2", "Claims incidents"], ["h3", "Run history"]],
+    "the intake's name follows the page's h1 and holds its run history");
   assert.match(text(card), /Every 15 min/);
   assert.match(text(card), /Suggest only/);
   const rows = byTestId(view, "intake-run");

@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Project, User
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import (
-    GATEWAY_AUDIENCE,
+from app.services.agent_gateway.identity import GatewayIdentity, GatewayRefusal, resolve_gateway_identity
+from app.services.gateway_actions.sessions import find_gateway_session, get_or_create_gateway_session
+from app.services.gateway_contract.agent import (
     REASON_SCOPE_MISSING,
     REASON_SESSION_HEADER_MISSING,
     REASON_SESSION_WORKSPACE_MISMATCH,
@@ -18,9 +19,8 @@ from app.services.agent_gateway.contract import (
     REASON_WORKSPACE_NOT_SELECTED,
     SCOPE_MODEL_INVOKE,
 )
-from app.services.agent_gateway.identity import GatewayIdentity, GatewayRefusal, resolve_gateway_identity
-from app.services.agent_gateway.sessions import find_gateway_session, get_or_create_gateway_session
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 
 
 async def _token(db: AsyncSession, *, scopes: list[str], resource: str | None = GATEWAY_AUDIENCE, project_ids=None):

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from app.metrics import review_bot_metrics as metrics
 from app.models import WorkflowRun
-from app.services.observability import review_bot_metrics as metrics
 from app.services.pr_review_bot import outcomes
 from app.services.pr_review_bot.incremental import reviewer_findings
 from tests.pr_review_bot_flow_support import _workspace

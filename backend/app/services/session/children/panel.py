@@ -8,14 +8,13 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...session_contracts.access import require_session_access
+from ...session_contracts.child_tasks import child_task, children_of
 from .budget import child_spend
 from .cancel import cancel_children
-from .slots import child_task, children_of
 
 
 async def children_panel(db: AsyncSession, *, session_id: str, user_id: str) -> dict[str, Any]:
-    from ..collaboration import require_session_access
-
     parent, _role = await require_session_access(db, session_id=session_id, user_id=user_id)
     rows = []
     for child in await children_of(db, parent.id):
@@ -44,8 +43,6 @@ def panel_session_ids(body: Mapping[str, Any]) -> list[str] | None:
 
 async def cancel_from_panel(db: AsyncSession, *, session_id: str, user_id: str,
                             session_ids: list[str] | None) -> dict[str, Any]:
-    from ..collaboration import require_session_access
-
     parent, _role = await require_session_access(db, session_id=session_id, user_id=user_id, require_write=True)
     answer = await cancel_children(db, parent=parent, user_id=user_id, session_ids=session_ids)
     await db.commit()

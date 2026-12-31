@@ -10,16 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .....models import Session
 from .....models.project.knowledge_source_sync import ITEM_STATE_INGESTED, KnowledgeSourceConnector
+from ....platform_links import public_origin
 from ...access.authorization import AuthorizedWorkspace, authorize_tool_workspace
 from ...code import repository_index
-from ...episodes.policy import public_origin
 from ...ingestion.code_ingest import ingest_code_source, prepared_code_text
 from ...ledger.errors import EvidenceLedgerError
 from ...runtime import get_evidence_runtime
 from ..sync.cursor import SyncCursor
 from ..sync.git_paths import language_of
-from ..sync.git_repository import external_id_of
 from ..sync.items import ConnectorRef, load_item, new_item, source_key_for
+from ..sync.snapshot_identity import external_id_of
 from .binding import LINKS_HOST, SnapshotRefusal, valid_commit
 from .classification import content_outcome, max_snapshot_file_bytes
 from .labels import file_title, repository_label
@@ -76,6 +76,8 @@ async def _ingest_one(
             display_title=file_title(repository_label(dict(opened.connector.scope or {})), path),
             data=data,
             created_by=user_id,
+            products=ref.products,
+            version=ref.version,
             source_url=_source_url(opened, authorized.project_id, ref.connector_key, path, blob),
             language=language,
             path=path,

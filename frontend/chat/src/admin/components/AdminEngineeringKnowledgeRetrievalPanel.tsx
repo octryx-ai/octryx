@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { text as t, useLocale } from "../../i18n/index";
+import { codeText } from "./engineeringKnowledgeCodeText";
 import type {
   EngineeringKnowledgePackVersion,
   EngineeringKnowledgeRetrievalSearchPayload,
@@ -32,7 +34,8 @@ function retrievalIndexReport(version: EngineeringKnowledgePackVersion) {
 type IndexReport = ReturnType<typeof retrievalIndexReport>;
 
 function RetrievalIndexFacts({ index }: { index: IndexReport }) {
-  const kindCounts = index?.record_kind_counts || {};
+  const locale = useLocale();
+  const kindCounts =index?.record_kind_counts || {};
   return (
     <div
       style={{
@@ -45,9 +48,10 @@ function RetrievalIndexFacts({ index }: { index: IndexReport }) {
       }}
     >
       <span>
-        Status: {index?.active ? "active" : index?.status || "not indexed"}
+        Status: {index?.active || index?.status ? codeText(locale, index.active ? "active" : index.status ?? "")
+          : t(locale, "not indexed", "nicht indexiert")}
       </span>
-      <span>Records: {index?.indexed_record_count ?? 0}</span>
+      <span>{t(locale, "Records: ", "Datensätze: ")}{index?.indexed_record_count ?? 0}</span>
       {Object.entries(kindCounts).map(([kind, count]) => (
         <span key={kind} className="admin-panel__badge">
           {kind} {count}
@@ -66,6 +70,7 @@ type SearchBarProps = Pick<Props, "version" | "loading" | "onSearch"> & {
 };
 
 function RetrievalSearchBar({ version, loading, onSearch, index, query, setQuery, recordKind, setRecordKind }: SearchBarProps) {
+  const locale = useLocale();
   return (
     <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.45rem" }}>
       <input
@@ -85,11 +90,11 @@ function RetrievalSearchBar({ version, loading, onSearch, index, query, setQuery
         value={recordKind}
         onChange={(event) => setRecordKind(event.target.value)}
       >
-        <option value="all">All</option>
-        <option value="fact">Facts</option>
-        <option value="item">Items</option>
-        <option value="source">Sources</option>
-        <option value="pack">Pack</option>
+        <option value="all">{t(locale, "All", "Alle")}</option>
+        <option value="fact">{t(locale, "Facts", "Fakten")}</option>
+        <option value="item">{t(locale, "Items", "Einträge")}</option>
+        <option value="source">{t(locale, "Sources", "Quellen")}</option>
+        <option value="pack">{t(locale, "Pack", "Paket")}</option>
       </select>
       <button
         type="button"
@@ -98,18 +103,20 @@ function RetrievalSearchBar({ version, loading, onSearch, index, query, setQuery
         disabled={loading || !index?.active}
         onClick={() => void onSearch(version.id, query, recordKind)}
       >
-        {loading ? "Searching..." : "Search"}
+        {loading ? t(locale, "Searching...", "Suche läuft…") : t(locale, "Search", "Suchen")}
       </button>
     </div>
   );
 }
 
 function RetrievalRecords({ result }: { result: EngineeringKnowledgeRetrievalSearchPayload }) {
+  const locale = useLocale();
+  const none = t(locale, "none", "keine");
   return (
     <div style={{ display: "grid", gap: "0.45rem", marginTop: "0.55rem" }}>
       {result.records.length === 0 ? (
         <div style={{ fontSize: "var(--ds-text-xs)", color: "var(--text-muted)" }}>
-          No indexed records matched this query.
+          {t(locale, "No indexed records matched this query.", "Kein indexierter Datensatz passt zu dieser Suche.")}
         </div>
       ) : (
         result.records.map((record) => (
@@ -134,7 +141,7 @@ function RetrievalRecords({ result }: { result: EngineeringKnowledgeRetrievalSea
             <div
               style={{ marginTop: "0.4rem", color: "var(--text-muted)" }}
             >
-              {record.summary || record.content || "No preview available."}
+              {record.summary || record.content || t(locale, "No preview available.", "Keine Vorschau verfügbar.")}
             </div>
             <div
               style={{
@@ -143,9 +150,8 @@ function RetrievalRecords({ result }: { result: EngineeringKnowledgeRetrievalSea
                 color: "var(--text-muted)",
               }}
             >
-              Source: {record.source_key || "none"} · URI:{" "}
-              {record.canonical_uri || record.source_uri || "none"} ·
-              Archive: {record.archive_path || "none"}
+              {t(locale, "Source: ", "Quelle: ")}{record.source_key || none} · URI:{" "}
+              {record.canonical_uri || record.source_uri || none}{t(locale, " · Archive: ", " · Archiv: ")}{record.archive_path || none}
             </div>
           </details>
         ))
@@ -160,13 +166,14 @@ export function AdminEngineeringKnowledgeRetrievalPanel({
   result,
   onSearch,
 }: Props) {
+  const locale = useLocale();
   const [query, setQuery] = useState("migration");
   const [recordKind, setRecordKind] = useState("fact");
   const index = retrievalIndexReport(version);
 
   return (
     <div style={{ marginTop: "0.55rem" }}>
-      <p className="user-edit-panel__section-label">Retrieval Index</p>
+      <p className="user-edit-panel__section-label">{t(locale, "Retrieval Index", "Suchindex")}</p>
       <RetrievalIndexFacts index={index} />
       <RetrievalSearchBar version={version} loading={loading} onSearch={onSearch} index={index} query={query} setQuery={setQuery}
         recordKind={recordKind} setRecordKind={setRecordKind} />

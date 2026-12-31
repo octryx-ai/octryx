@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import PolicyDecisionCounter
-from ..policy_engine.decision_log import flush_decision_log, pending_records
+from ..policy_evaluation.decision_log import flush_decision_log, pending_records
 from .recorder import restore_allow_counts, take_allow_counts
 
 logger = logging.getLogger(__name__)

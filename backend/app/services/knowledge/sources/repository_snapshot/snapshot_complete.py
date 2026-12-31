@@ -16,8 +16,9 @@ from ...code import repository_index
 from ...code.codebase import HEAD_PUSHED
 from ..sync.cursor import SyncCursor
 from ..sync.git_config import HEAD_COMMIT, HEAD_DIRTY
-from ..sync.git_repository import external_id_of
+from ..sync.git_products import refresh_repository_products
 from ..sync.items import ConnectorRef, load_item, retire_item
+from ..sync.snapshot_identity import external_id_of
 from .binding import SnapshotRefusal
 from .protocol_types import CompleteRequest, CompleteResponse
 from .snapshot_pass import REASON_NO_OPEN_PASS, _open_snapshot, _Pass, _store_cursor, _writable_pass
@@ -47,6 +48,7 @@ async def complete_snapshot_pass(
     index = await repository_reads.load_repository_index(
         db, connector_id=connector.id, head_commit=opened.head_commit
     )
+    await refresh_repository_products(db, project_id=workspace_id, connector_id=connector.id)
     scope = _move_head(connector, opened)
     counts = {
         "files_indexed": index.file_count,

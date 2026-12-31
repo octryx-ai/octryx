@@ -1,0 +1,31 @@
+/* Workspace settings: the overview's two Foundry lists side by side while they fit, with compact rows. */
+.workspace-overview__lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 37rem), 1fr));
+  align-items: start;
+  gap: 1rem 1.5rem;
+  min-width: 0;
+}
+
+.workspace-overview__lists > * {
+  min-width: 0;
+}
+
+.workspace-overview__lists .fdy-list {
+  font-size: var(--ds-text-sm);
+}
+
+.workspace-overview__lists .fdy-list__heading,
+.workspace-overview__lists .fdy-list__cell {
+  padding-block: 0.375rem;
+}
+
+.workspace-settings__source {
+  overflow-wrap: anywhere;
+}
+
+/* Focused by script after a link in the content opened the section. */
+.project-settings-content:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

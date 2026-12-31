@@ -55,41 +55,6 @@
     margin-left: auto;
   }
 
-  .composer-action-button--options {
-    flex: 0 0 auto;
-    min-height: 2rem;
-    border-color: var(--border);
-    border-radius: var(--ds-radius-pill);
-    padding: 0.25rem 0.75rem;
-  }
-
-  .composer__compact-options {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    max-height: 38vh;
-    overflow-y: auto;
-    margin-top: 0.1rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border-soft);
-  }
-
-  .composer__compact-options .composer__command-controls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.25rem;
-  }
-
-  .composer__compact-options .composer-pill {
-    width: 100%;
-    max-width: none;
-    min-height: 2.1rem;
-  }
-
-  .composer__compact-options .composer__utility-actions {
-    gap: 0.25rem;
-  }
-
   .composer__footer--compact .composer__hint-row {
     justify-content: flex-start;
     gap: 0.5rem;

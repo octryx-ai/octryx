@@ -10,7 +10,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..model_gateway.cost_contract import (
+from ..model_cost.contract import (
     COST_STATUS_CATALOG_PRICING_UNPRICED,
     resolve_governed_usage_cost,
 )

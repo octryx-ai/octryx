@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
+from tests.guards._name_resolution import ResolvedNames, absolute_target, argument
 from tests.guards._support import BACKEND
 
 PACKAGE = "app"
@@ -31,6 +32,7 @@ class ModuleIndex:
     trees: dict[str, ast.Module] = field(default_factory=dict)
     packages: set[str] = field(default_factory=set)
     paths: dict[str, str] = field(default_factory=dict)
+    names: dict[str, ResolvedNames] = field(default_factory=dict)
 
     @property
     def app_modules(self) -> set[str]:
@@ -42,6 +44,8 @@ class ModuleIndex:
 
 def module_name(relative: Path) -> str:
     parts = list(relative.with_suffix("").parts)
+    if parts[:2] == ["app", "connector_packs"] and parts[3:4] == ["runtime"]:
+        parts = ["app", *parts[4:]]
     if parts[-1] == "__init__":
         parts.pop()
     return ".".join(parts)
@@ -53,6 +57,8 @@ def index_sources(sources: Mapping[str, str]) -> ModuleIndex:
         path = Path(relative)
         in_package = path.parts[0] == PACKAGE
         name = module_name(path) if in_package else f"{ENTRY_FILE_PREFIX}{relative}"
+        if name in index.paths:
+            raise ValueError(f"Duplicate runtime module {name} in {relative} and {index.paths[name]}")
         index.trees[name] = ast.parse(text, filename=relative)
         index.paths[name] = relative
         if in_package and path.name == "__init__.py":
@@ -76,6 +82,13 @@ def resolve_relative(index: ModuleIndex, module: str, level: int, name: str | No
     return f"{base}.{name}" if name else base
 
 
+def resolved_names(index: ModuleIndex, module: str) -> ResolvedNames:
+    if module not in index.names:
+        index.names[module] = ResolvedNames(
+            index.trees[module], lambda level, name: resolve_relative(index, module, level, name))
+    return index.names[module]
+
+
 def _is_type_checking(node: ast.AST) -> bool:
     test = node.test if isinstance(node, ast.If) else None
     return isinstance(test, ast.Name | ast.Attribute) and ast.unparse(test).endswith("TYPE_CHECKING")
@@ -97,22 +110,16 @@ def call_name(node: ast.Call) -> str:
     return func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
 
 
-def _literal(call: ast.Call, position: int, keyword: str) -> ast.expr | None:
-    if len(call.args) > position:
-        return call.args[position]
-    return next((item.value for item in call.keywords if item.arg == keyword), None)
-
-
 def literal_import_targets(index: ModuleIndex, module: str, call: ast.Call) -> set[str] | None:
-    name = _literal(call, 0, "name")
+    name = argument(call, 0, "name")
     if not isinstance(name, ast.Constant) or not isinstance(name.value, str):
         return None
     target: str = name.value
-    if call_name(call) == "import_module":
-        dots = len(target) - len(target.lstrip("."))
-        return {resolve_relative(index, module, dots, target.lstrip(".") or None) if dots else target}
+    if resolved_names(index, module).loader(call) == "import_module":
+        loaded = absolute_target(call, lambda level, name: resolve_relative(index, module, level, name))
+        return {loaded} if loaded else None
     # __import__(name, globals, locals, fromlist, level): the from-list names submodules of the named one.
-    level, fromlist = _literal(call, 4, "level"), _literal(call, 3, "fromlist")
+    level, fromlist = argument(call, 4, "level"), argument(call, 3, "fromlist")
     if level is not None and not (isinstance(level, ast.Constant) and type(level.value) is int):
         return None
     names: list[str] = []
@@ -151,6 +158,7 @@ def static_edges(index: ModuleIndex, module: str) -> set[str]:
     if module in GENERATED_SCRIPT_SOURCES:
         for text in _emitted_script_text(index.trees[module]):
             edges.update(_embedded_imports(text))
+    names = resolved_names(index, module)
     for node in _walk_runtime(index.trees[module]):
         if isinstance(node, ast.Import):
             edges.update(alias.name for alias in node.names)
@@ -158,7 +166,7 @@ def static_edges(index: ModuleIndex, module: str) -> set[str]:
             base = resolve_relative(index, module, node.level, node.module) if node.level else node.module or ""
             edges.add(base)
             edges.update(f"{base}.{alias.name}" for alias in node.names)
-        elif isinstance(node, ast.Call) and call_name(node) in LITERAL_IMPORT_CALLS:
+        elif isinstance(node, ast.Call) and names.loader(node) in LITERAL_IMPORT_CALLS:
             edges.update(literal_import_targets(index, module, node) or ())
     return {edge for edge in edges if edge in index.trees}
 

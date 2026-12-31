@@ -8,9 +8,9 @@ from fastapi import HTTPException
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .mcp_governed_knowledge_tools import mcp_caller
+from app.tool_contracts.surfaces import PHASE_RUN_TOOLS
 
-PHASE_RUN_TOOLS = frozenset({"workflow_run_status", "workflow_action_request"})
+from .mcp_governed_knowledge_tools import mcp_caller
 
 
 async def outside_run_phase(
@@ -24,17 +24,18 @@ async def outside_run_phase(
 async def run_phase_allowed(
     server: FastMCP, db: AsyncSession, workspace_id: str, authenticated_context: Any
 ) -> set[str] | None:
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
     from ..models import User
-    from .mcp_workflow_run_session import _gateway
+    from .mcp_calling_session import calling_session
     from .workflow_runs.octryx.contract import run_contract
-    from .workflow_runs.records import active_run_for_session
 
     try:
         caller = mcp_caller(server.get_context(), authenticated_context)
     except (HTTPException, ValueError):
         return None
     user = await db.get(User, caller.user_id) if caller.user_id else None
-    gateway = await _gateway(db, caller, user, workspace_id) if user is not None else None
+    gateway = await calling_session(db, caller, user, workspace_id) if user is not None else None
     run = await active_run_for_session(db, gateway.id) if gateway is not None else None
     if run is None or run.status != "running":
         return None

@@ -8,7 +8,8 @@ from types import MappingProxyType
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..governed_default_tool_sets import GovernedToolSet
+from ..governed_default_tool_sets import GOVERNED_DEFAULT_TOOL_SETS, GovernedToolSet, publish_default_tool_sets
+from ..model_family_policy import read_weak_coding_families_from
 from .default_tool_sets import DEFAULT_TOOL_SET_SPECS, tool_set_from_state
 from .model_capabilities import MODEL_CAPABILITIES_SPEC
 from .records import PolicyListSpec, PolicyListState, read_policy_list_states, state_from_raw
@@ -60,13 +61,21 @@ def live_policy_lists() -> LivePolicyLists:
 async def refresh_live_policy_lists(db: AsyncSession) -> LivePolicyLists:
     global _live
     _live = _build(await read_policy_list_states(db, ALL_POLICY_LIST_SPECS))
+    publish_default_tool_sets(_live.default_tool_sets)
     return _live
 
 
 def reset_live_policy_lists() -> None:
     global _live
     _live = None
+    publish_default_tool_sets(GOVERNED_DEFAULT_TOOL_SETS)
 
+
+def _live_weak_coding_families() -> tuple[str, ...]:
+    return live_policy_lists().weak_coding_model_families
+
+
+read_weak_coding_families_from(_live_weak_coding_families)
 
 __all__ = [
     "ALL_POLICY_LIST_SPECS",

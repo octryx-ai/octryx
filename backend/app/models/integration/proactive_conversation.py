@@ -1,4 +1,4 @@
-"""Model for tracking proactive Teams conversations bound to Jira tickets."""
+"""Model for tracking proactive Teams conversations bound to external tickets."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import uuid
 from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 

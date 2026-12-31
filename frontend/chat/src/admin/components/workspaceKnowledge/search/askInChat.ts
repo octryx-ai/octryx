@@ -1,19 +1,20 @@
-import { writeComposerPrefill } from "../../../../chat/composerPrefill";
-import type { EvidenceHit } from "../workspaceKnowledgeTypes";
-import { hitPlace, hitSourceUrl } from "./searchFacets";
+import { writeComposerPrefill } from "../../../../features/composer/composerPrefill";
+import type { EvidenceHit } from "../../../../features/workspaceKnowledge/workspaceKnowledgeTypes";
+import { hitSourceUrl } from "../../../../features/workspaceKnowledge/search/searchFacets";
+import { text, type Locale } from "../../../../i18n/index";
+import { placeText } from "./searchText";
 
 export const MAX_DRAFT_SOURCES = 5;
 
-export function askInChatDraft(query: string, hits: EvidenceHit[]): string {
+export function askInChatDraft(query: string, hits: EvidenceHit[], locale: Locale = "en"): string {
   const sources = hits.slice(0, MAX_DRAFT_SOURCES).map((hit, index) => {
-    const place = hitPlace(hit);
+    const place = placeText(locale, hit);
     const url = hitSourceUrl(hit);
     return `${index + 1}. ${hit.source_title}${place ? ` (${place})` : ""}${url ? ` — ${url}` : ""}`;
   });
   const question = query.trim();
-  return sources.length
-    ? `${question}\n\nUse these sources from the Knowledge search:\n${sources.join("\n")}`
-    : question;
+  const intro = text(locale, "Use these sources from the Knowledge search:", "Diese Quellen aus der Wissenssuche verwenden:");
+  return sources.length ? `${question}\n\n${intro}\n${sources.join("\n")}` : question;
 }
 
 export function askInChatHref(workspaceId: string): string {
@@ -23,7 +24,9 @@ export function askInChatHref(workspaceId: string): string {
 type DraftStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 // composerPrefill keys the draft by Workspace, so the composer finds it whatever runtime and mode it boots with.
-export function prepareAskInChat(workspaceId: string, query: string, hits: EvidenceHit[], store: DraftStore | null): string {
-  writeComposerPrefill(store, workspaceId, askInChatDraft(query, hits));
+export function prepareAskInChat(
+  workspaceId: string, query: string, hits: EvidenceHit[], store: DraftStore | null, locale: Locale = "en",
+): string {
+  writeComposerPrefill(store, workspaceId, askInChatDraft(query, hits, locale));
   return askInChatHref(workspaceId);
 }

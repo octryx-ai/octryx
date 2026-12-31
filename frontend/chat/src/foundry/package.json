@@ -1,0 +1,16 @@
+{
+  "name": "@octryx/foundry-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Foundry source components for TypeScript hosts",
+  "peerDependencies": { "react": "^18.2.0" },
+  "exports": {
+    "./contracts": "./contracts.ts",
+    "./registry": "./registry.ts",
+    "./list": "./StandardList.ts",
+    "./form": "./StandardForm.ts",
+    "./table": "./TableFrame.ts",
+    "./*.css": "./*.css"
+  }
+}

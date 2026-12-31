@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, flush, load, render, text } from "./renderGuardHarness.mjs";
 import { gapText, readGenerated } from "../../src/chat/work/flows/flowEditorModel.ts";
-import { payloadView } from "../../src/chat/workflowRun/workflowRunPayloadView.ts";
+import { payloadView } from "../../src/features/workflowRun/workflowRunPayloadView.ts";
 
 const KINDS = { kinds: [
   { kind: "gather", title: "Read from a source", max_count: 8, produces: ["gathered_items"], consumes: [],

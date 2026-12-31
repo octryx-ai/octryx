@@ -6,10 +6,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from .execution_gate_contract import ExecutionGateDecision
 from .execution_profile_service import build_execution_profile
 from .run_capability.declared import SOURCE_WORKER_PROFILE
 from .run_capability.worker_profiles import worker_run_capability
-from .session.execution_gate import ExecutionGateDecision, evaluate_execution_gate
+from .session.execution_gate import evaluate_execution_gate
 
 logger = logging.getLogger(__name__)
 

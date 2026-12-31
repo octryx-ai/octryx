@@ -9,10 +9,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ...models import ConnectorNamedConnection
 from ...models.runtime.named_connection import GLOBAL_SCOPE_KEY
 from ...time_utils import utc_now
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 from ..admin.project.connection_unit import refuse
 from ..admin.project.named_connection_unit import (
     kept_secret_view,

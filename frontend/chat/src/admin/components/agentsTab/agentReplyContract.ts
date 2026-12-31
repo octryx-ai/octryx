@@ -24,6 +24,28 @@ const hasExactKeys = (
 const isPrimitive = (value: unknown): value is ReplyPrimitive =>
   PRIMITIVES.includes(value as ReplyPrimitive);
 
+/** A property's primitive type, alone or as a list of it; null for any other shape. */
+function parsePropertyType(
+  property: Record<string, unknown>,
+): Pick<ReplyField, "type" | "list"> | null {
+  if (
+    hasExactKeys(property, ["type"], ["type"]) &&
+    isPrimitive(property.type)
+  ) {
+    return { type: property.type, list: false };
+  }
+  if (
+    hasExactKeys(property, ["type", "items"], ["type", "items"]) &&
+    property.type === "array" &&
+    isRecord(property.items) &&
+    hasExactKeys(property.items, ["type"], ["type"]) &&
+    isPrimitive(property.items.type)
+  ) {
+    return { type: property.items.type, list: true };
+  }
+  return null;
+}
+
 /** The saved fields, or null when the value is outside the contract this form can represent. */
 function parseJsonObjectContract(
   value: Record<string, unknown>,
@@ -58,30 +80,12 @@ function parseJsonObjectContract(
   for (const name of names) {
     const property = schema.properties[name];
     if (!FIELD_NAME_PATTERN.test(name) || !isRecord(property)) return null;
-    let type: ReplyPrimitive;
-    let list = false;
-    if (
-      hasExactKeys(property, ["type"], ["type"]) &&
-      isPrimitive(property.type)
-    ) {
-      type = property.type;
-    } else if (
-      hasExactKeys(property, ["type", "items"], ["type", "items"]) &&
-      property.type === "array" &&
-      isRecord(property.items) &&
-      hasExactKeys(property.items, ["type"], ["type"]) &&
-      isPrimitive(property.items.type)
-    ) {
-      type = property.items.type;
-      list = true;
-    } else {
-      return null;
-    }
+    const valueType = parsePropertyType(property);
+    if (!valueType) return null;
     fields.push({
       ...newReplyField(),
       name,
-      type,
-      list,
+      ...valueType,
       required: required.includes(name),
     });
   }

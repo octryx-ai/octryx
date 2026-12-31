@@ -5,8 +5,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.web._helpers.api_guards import _require_admin_api
-from app.web._helpers.workspace_artifacts import _office_template_import_root, _office_template_upload_root
+from app.services.workspace_root_service import office_template_import_root, office_template_upload_root
+from app.web.route_security import require_admin_api
 
 from ...http_multipart_route import BoundedFormRoute
 from .panel_corp_identities import router as panel_corp_identities_router
@@ -22,7 +22,7 @@ async def panel_upload_office_template(
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.disk_hygiene import run_backend_disk_hygiene
     from ...services.office.storage import (
         OfficeTemplateUploadTooLargeError,
@@ -34,8 +34,8 @@ async def panel_upload_office_template(
             file_name=file.filename or "template.bin",
             read_chunk=file.read,
             close_file=file.close,
-            upload_root=_office_template_upload_root(),
-            import_root=_office_template_import_root(),
+            upload_root=office_template_upload_root(),
+            import_root=office_template_import_root(),
         )
         # Upload should remain available even if stale package cleanup is skipped.
         try:
@@ -61,7 +61,7 @@ async def panel_preview_office_disk_hygiene(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.disk_hygiene import collect_backend_disk_hygiene_plan
 
     return JSONResponse(
@@ -78,7 +78,7 @@ async def panel_run_office_disk_hygiene(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.disk_hygiene import run_backend_disk_hygiene
 
     return JSONResponse(

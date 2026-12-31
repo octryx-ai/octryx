@@ -13,11 +13,11 @@ from sqlalchemy.orm import selectinload
 
 from ...models import AgentWorker, User, WorkerEscalation, WorkerLearning, WorkerMonitorEvent, WorkerReport, WorkerShift
 from ..team_notification import create_notification
+from ..worker_shift.utils import local_day_so_far
 from .utils import (
     _admin_targets,
     _extract_learnings,
     _get_worker,
-    _report_window,
     _require_admin,
     _serialize_learning,
     _serialize_report,
@@ -32,7 +32,7 @@ async def generate_worker_report(
     worker: AgentWorker,
     report_type: str = "daily",
 ) -> dict[str, Any]:
-    period_start, period_end = _report_window(worker)
+    period_start, period_end = local_day_so_far(worker)
     existing = (
         await db.execute(
             select(WorkerReport)
@@ -242,7 +242,7 @@ async def process_due_worker_reports(session_factory: async_sessionmaker[AsyncSe
         )
         for worker in workers:
             counters["workers_checked"] += 1
-            period_start, _ = _report_window(worker)
+            period_start, _ = local_day_so_far(worker)
             existing = (
                 await db.execute(
                     select(WorkerReport.id).where(

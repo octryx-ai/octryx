@@ -9,8 +9,8 @@ import test from "node:test";
 
 import {
   codexModelsActions, codexModelsChangeLoosens, codexModelsValueText, codexSeatModelsBody, readCodexSeatModels,
-} from "../../src/admin/components/dataClassification/codexSeatModelsModel.ts";
-import { seatSettingErrorText } from "../../src/admin/components/dataClassification/seatPolicyModel.ts";
+} from "../../src/features/dataClassification/codexSeatModelsModel.ts";
+import { seatSettingErrorText } from "../../src/features/dataClassification/seatPolicyModel.ts";
 
 const LIMITS = { maxModels: 20, maxModelIdChars: 100 };
 

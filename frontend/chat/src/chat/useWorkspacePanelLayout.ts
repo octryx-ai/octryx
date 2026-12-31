@@ -40,6 +40,31 @@ function readInitialWorkspacePanelWidth() {
     : clampWorkspacePanelWidth(DEFAULT_WORKSPACE_PANEL_WIDTH);
 }
 
+// Follows the pointer from the start of a drag until the button is released.
+function trackPanelResize(startX: number, startWidth: number, onWidth: (width: number) => void) {
+  const previousCursor = document.body.style.cursor;
+  const previousUserSelect = document.body.style.userSelect;
+
+  document.body.style.cursor = "col-resize";
+  document.body.style.userSelect = "none";
+
+  const handlePointerMove = (moveEvent: MouseEvent) => {
+    onWidth(clampWorkspacePanelWidth(
+      startWidth - (moveEvent.clientX - startX),
+    ));
+  };
+
+  const handlePointerUp = () => {
+    document.body.style.cursor = previousCursor;
+    document.body.style.userSelect = previousUserSelect;
+    window.removeEventListener("mousemove", handlePointerMove);
+    window.removeEventListener("mouseup", handlePointerUp);
+  };
+
+  window.addEventListener("mousemove", handlePointerMove);
+  window.addEventListener("mouseup", handlePointerUp);
+}
+
 export function useWorkspacePanelLayout({ open }: { open: boolean }) {
   const [panelWidth, setPanelWidth] = useState(readInitialWorkspacePanelWidth);
 
@@ -81,30 +106,7 @@ export function useWorkspacePanelLayout({ open }: { open: boolean }) {
       return;
     }
     event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = panelWidth;
-    const previousCursor = document.body.style.cursor;
-    const previousUserSelect = document.body.style.userSelect;
-
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-
-    const handlePointerMove = (moveEvent: MouseEvent) => {
-      const nextWidth = clampWorkspacePanelWidth(
-        startWidth - (moveEvent.clientX - startX),
-      );
-      setPanelWidth(nextWidth);
-    };
-
-    const handlePointerUp = () => {
-      document.body.style.cursor = previousCursor;
-      document.body.style.userSelect = previousUserSelect;
-      window.removeEventListener("mousemove", handlePointerMove);
-      window.removeEventListener("mouseup", handlePointerUp);
-    };
-
-    window.addEventListener("mousemove", handlePointerMove);
-    window.addEventListener("mouseup", handlePointerUp);
+    trackPanelResize(event.clientX, panelWidth, setPanelWidth);
   };
 
   return {

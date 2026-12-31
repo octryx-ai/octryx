@@ -3,6 +3,8 @@ the seat observers)."""
 
 from __future__ import annotations
 
+import json
+
 _BOUNDARIES = (b"\r\n\r\n", b"\n\n")
 
 
@@ -21,7 +23,8 @@ def split_sse_event(buffer: bytes) -> tuple[bytes, bytes] | None:
 def sse_event_fields(raw: bytes) -> tuple[str, str]:
     name = ""
     data_lines: list[str] = []
-    for line in raw.decode("utf-8", errors="replace").splitlines():
+    # Unicode separators inside a JSON string are payload. SSE only recognizes CR and LF.
+    for line in raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         if line.startswith("event:"):
             name = line[6:].strip()
         elif line.startswith("data:"):
@@ -29,4 +32,15 @@ def sse_event_fields(raw: bytes) -> tuple[str, str]:
     return name, "\n".join(data_lines)
 
 
-__all__ = ["split_sse_event", "sse_event_fields"]
+# What a stream left without a closing blank line: its last event when the data arrived whole, nothing when it was cut.
+def last_sse_event(raw: bytes) -> bytes:
+    _name, data = sse_event_fields(raw)
+    if data != "[DONE]":
+        try:
+            json.loads(data)
+        except ValueError:
+            return b""
+    return raw.rstrip(b"\r\n") + b"\n\n"
+
+
+__all__ = ["last_sse_event", "split_sse_event", "sse_event_fields"]

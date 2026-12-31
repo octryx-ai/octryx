@@ -10,14 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.services.export_package import (
-    _serialize_agent_content,
-    _serialize_skill_content,
-    _serialize_task_content,
+    serialize_agent_content,
+    serialize_skill_content,
+    serialize_task_content,
 )
 
 from ...models import AgentDefinition, Project, Skill, Task
 from ...models.agent.skill_catalog import SKILL_KIND_SKILL
-from ..project.private_workspace import PRIVATE_ACCESS_MODE
+from ..workspace_access.private_workspace import PRIVATE_ACCESS_MODE
 
 ADMIN_CONFIG_INCLUDED_SECTIONS = ["project_config", "tasks", "agents", "skills"]
 ADMIN_CONFIG_EXCLUDED_SECTIONS = [
@@ -68,7 +68,7 @@ async def _build_project_backup_payload(db: AsyncSession, *, project_id: str) ->
         .order_by(Skill.name.asc())
     )
     skill_rows = (await db.execute(published_skills)).scalars().all()
-    skills = [content for row in skill_rows if (content := await _serialize_skill_content(db, row)) is not None]
+    skills = [content for row in skill_rows if (content := await serialize_skill_content(db, row)) is not None]
 
     return {
         "format_version": 1,
@@ -85,8 +85,8 @@ async def _build_project_backup_payload(db: AsyncSession, *, project_id: str) ->
             "template_metadata": project.template_metadata or {},
             "is_system": bool(project.is_system),
         },
-        "tasks": [await _serialize_task_content(db, row) for row in task_rows],
-        "agents": [_serialize_agent_content(row) for row in agent_rows],
+        "tasks": [await serialize_task_content(db, row) for row in task_rows],
+        "agents": [serialize_agent_content(row) for row in agent_rows],
         "skills": skills,
     }
 
@@ -123,7 +123,7 @@ async def _build_definition_export_payload(
             "format_version": 1,
             "export_type": export_type,
             "project_id": project_id,
-            "tasks": [await _serialize_task_content(db, row) for row in rows],
+            "tasks": [await serialize_task_content(db, row) for row in rows],
         }
 
     stmt = (
@@ -137,5 +137,5 @@ async def _build_definition_export_payload(
         "format_version": 1,
         "export_type": export_type,
         "project_id": project_id,
-        "agents": [_serialize_agent_content(row) for row in rows],
+        "agents": [serialize_agent_content(row) for row in rows],
     }

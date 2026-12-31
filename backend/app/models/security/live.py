@@ -6,7 +6,7 @@ import secrets
 
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 LIVE_OUT = "out"

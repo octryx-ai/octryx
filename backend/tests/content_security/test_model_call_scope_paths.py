@@ -53,18 +53,18 @@ async def test_control_the_shipped_default_sends_the_address(monkeypatch):
 
 
 async def test_chat_pre_turn_task_extraction(client, db, monkeypatch):
-    from app.web._helpers import chat_turn_start
+    from app.web.chat import task_generation
 
     workspace = await _workspace(db)
     harness, runtime = _captured(monkeypatch)
-    monkeypatch.setattr(chat_turn_start, "gate", lambda *_args: None)
+    monkeypatch.setattr(task_generation, "gate", lambda *_args: None)
 
     async def client_kwargs(_db, _provider):
         return {"driver": DIRECT, "provider_name": "direct"}
 
-    monkeypatch.setattr(chat_turn_start, "build_provider_client_kwargs_async", client_kwargs)
+    monkeypatch.setattr(task_generation, "build_provider_client_kwargs_async", client_kwargs)
     session = SimpleNamespace(id=str(uuid.uuid4()), project_id=workspace, user_id=None)
-    await chat_turn_start._dispatch_task_extraction(
+    await task_generation._dispatch_task_extraction(
         db, session=session, candidates=[(SimpleNamespace(id="p", name="direct"), runtime["model"])],
         snapshot=SimpleNamespace(for_ref=lambda *_args: None), scope=None,
         llm_messages=[{"role": "user", "content": PROMPT}])
@@ -73,34 +73,35 @@ async def test_chat_pre_turn_task_extraction(client, db, monkeypatch):
 
 async def test_workflow_proposal_model(client, db, monkeypatch):
     from app.services.workflow_routing import proposal_model
+    from app.services.workspace_composition import runtime_choice
 
     workspace = await _workspace(db)
     harness, runtime = _captured(monkeypatch)
 
-    async def workspace_runtimes(_db, project_id):
+    async def configured(_db, project_id, **_kwargs):
         assert project_id == workspace
         return [dict(runtime)]
 
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", workspace_runtimes)
+    monkeypatch.setattr(runtime_choice, "configured_runtimes", configured)
     model = await proposal_model.governed_proposal_model(db, project_id=workspace)
     await model.answer(system="Pick a workflow.", user=PROMPT)
     _stored_action_applied(harness)
 
 
 async def test_company_workflow_review(client, db, monkeypatch):
-    from app.services.workflow_routing import proposal_model
     from app.services.workflow_runs.review import model as review_model
+    from app.services.workspace_composition import runtime_choice
 
     workspace = await _workspace(db)
     harness, runtime = _captured(monkeypatch)
 
-    async def workspace_runtimes(_db, _project_id):
+    async def configured(_db, _project_id, **_kwargs):
         return [dict(runtime)]
 
     async def chosen(_db, _runtimes, _model):
         return []
 
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", workspace_runtimes)
+    monkeypatch.setattr(runtime_choice, "configured_runtimes", configured)
     monkeypatch.setattr(review_model, "_chosen_model_runtimes", chosen)
     model = await review_model.company_review_model(db, project_id=workspace, model=runtime["model"])
     await model.answer(system="Review the run.", user=PROMPT)

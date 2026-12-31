@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.services.model_gateway.litellm.errors import (
+from app.services.gateway_contract.errors import (
     GATEWAY_STATE_CAPABILITY_NOT_PROVEN,
     GATEWAY_STATE_FALLBACK_VIOLATION,
 )

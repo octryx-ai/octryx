@@ -1,227 +1,179 @@
-"""Deterministic native code graph extraction orchestration."""
+"""Read an authorized repository snapshot from disk for the portable graph assembly."""
 
 from __future__ import annotations
 
-import hashlib
-from collections import defaultdict
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from app.services.code_intelligence.graph_file_metadata import build_file_extraction_metadata
-from app.services.code_intelligence.graph_imports import (
-    build_module_index,
-    extract_import_targets,
-    language_for_file_item,
-    resolve_import_target,
-)
-from app.services.code_intelligence.graph_language_extractors import extract_calls, extract_routes, extract_symbols
-from app.services.code_intelligence.graph_primitives import file_id, unresolved_reference
-from app.services.code_intelligence.storage_runtime import _coerce_list
+from octryx_code_intelligence.contract_evidence import attach_indexed_routes
+from octryx_code_intelligence.external_analysis import external_code_graph
+from octryx_code_intelligence.graph_assembly import code_graph
+from octryx_code_intelligence.resources import MAX_FILE_CHARS, MAX_SQL_CHARS, MAX_TOTAL_CHARS
+from octryx_code_intelligence.sql_manifest import SQL_PLAN_PATH, load_sql_plan
+from octryx_code_intelligence.sql_plan import SqlPlan
+
+from .resource_diagnostics import summarize_resource_diagnostics, unresolved_resource_count
+from .storage_runtime import _coerce_list
+
+if TYPE_CHECKING:
+    from .graph_external import ExternalInputs
 
 
-def build_native_code_graph_payload(*, repo_root: Path, snapshot: dict[str, Any]) -> dict[str, Any]:
-    file_items = [item for item in _coerce_list(snapshot.get("files")) if isinstance(item, dict)]
-    module_index = build_module_index(file_items)
-    nodes: list[dict[str, Any]] = []
-    edges: list[dict[str, Any]] = []
-    unresolved: list[dict[str, Any]] = []
-    symbol_index: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    symbol_by_id: dict[str, dict[str, Any]] = {}
-    file_texts: dict[str, str] = {}
-
-    for item in file_items:
-        relative_path = str(item.get("path") or "").strip()
-        if not relative_path:
-            continue
-        language = str(item.get("language") or "").strip() or "unknown"
-        text = _read_text(repo_root / relative_path)
-        file_texts[relative_path] = text
-        nodes.append(_file_node(relative_path=relative_path, language=language, text=text, item=item))
-        for symbol in extract_symbols(relative_path=relative_path, language=language, text=text):
-            nodes.append(symbol)
-            symbol_by_id[symbol["id"]] = symbol
-            _index_symbol(symbol_index, symbol)
-            edges.extend(_symbol_edges(relative_path, symbol))
-
-    for relative_path, text in file_texts.items():
-        language = language_for_file_item(file_items, relative_path)
-        _append_import_edges(
-            edges=edges,
-            unresolved=unresolved,
-            relative_path=relative_path,
-            language=language,
-            text=text,
-            module_index=module_index,
+def build_native_code_graph_payload(
+    *, repo_root: Path, snapshot: dict[str, Any], external_inputs: ExternalInputs | None = None
+) -> dict[str, Any]:
+    # Extract the graph. With ``external_inputs``, incomplete or conflicting input raises ``ValueError``.
+    files = [item for item in _coerce_list(snapshot.get("files")) if isinstance(item, dict) and item.get("path")]
+    sources = {
+        item["path"]: _contained_path(repo_root, item["path"], kind="source").read_text(
+            encoding="utf-8-sig", errors="replace"
         )
-        for route in extract_routes(relative_path=relative_path, language=language, text=text, symbol_index=symbol_index):
-            nodes.append(route["node"])
-            edges.append(route["edge"])
-        _append_call_edges(
-            edges=edges,
-            unresolved=unresolved,
-            relative_path=relative_path,
-            language=language,
-            text=text,
-            symbol_index=symbol_index,
-            symbol_by_id=symbol_by_id,
-        )
-
+        for item in files
+    }
+    resources = _coerce_list(snapshot.get("graph_resources"))
+    if snapshot.get("graph_sql_plan_omitted"):
+        raise ValueError("SQL plan exists but is not an authorized, readable resource")
+    if external_inputs is not None and external_inputs.sql_plan is not None:
+        if any(item["path"] == SQL_PLAN_PATH for item in resources):
+            raise ValueError("Host SQL plan conflicts with the repository SQL plan")
+    resource_texts, warnings, plan = _read_resources(repo_root, resources)
+    if snapshot.get("graph_scan_incomplete"):
+        warnings.append("repository scan omitted oversized or unreadable input")
+    if external_inputs is not None:
+        if warnings:
+            raise ValueError("External analysis requires complete repository inputs")
+        graph = _external_graph(files, sources, resources, resource_texts, plan=plan, external=external_inputs)
+    elif plan is not None:
+        graph = _planned_graph(files, sources, resources, resource_texts, plan=plan)
+    else:
+        graph = code_graph(files, sources, resources, resource_texts)
+    if not snapshot.get("graph_scan_incomplete"):
+        attach_indexed_routes(graph["nodes"], sources)
+    diagnostics, warning_sample = summarize_resource_diagnostics(
+        graph.get("resource_diagnostics"), graph["warnings"], local_warnings=warnings
+    )
+    if external_inputs is not None and diagnostics["scan_incomplete"]:
+        raise ValueError("External analysis did not complete")
     return {
+        "nodes": graph["nodes"],
+        "edges": graph["edges"],
+        "unresolved_references": graph["unresolved_references"],
+        "resource_diagnostics": diagnostics,
+        "resource_warnings": warning_sample,
         "backend": "code_graph",
         "extractor": "native",
-        "node_count": len(nodes),
-        "edge_count": len(_dedupe_edges(edges)),
-        "unresolved_reference_count": len(unresolved),
-        "nodes": _dedupe_nodes(nodes),
-        "edges": _dedupe_edges(edges),
-        "unresolved_references": unresolved,
+        "node_count": len(graph["nodes"]),
+        "edge_count": len(graph["edges"]),
+        "unresolved_reference_count": len(graph["unresolved_references"]) + unresolved_resource_count(diagnostics),
+        **({"external_digest": external_inputs.digest} if external_inputs is not None else {}),
     }
 
 
-def _file_node(*, relative_path: str, language: str, text: str, item: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "id": file_id(relative_path),
-        "kind": "file",
-        "label": relative_path,
-        "language": language,
-        "path": relative_path,
-        "line_count": int(item.get("line_count") or _line_count(text)),
-        "size_bytes": int(item.get("size_bytes") or len(text.encode("utf-8"))),
-        "metadata": {
-            "extractor": "native",
-            "content_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest() if text else "",
-            **build_file_extraction_metadata(relative_path=relative_path, language=language, text=text),
-        },
-    }
-
-
-def _index_symbol(symbol_index: dict[str, list[dict[str, Any]]], symbol: dict[str, Any]) -> None:
-    label = str(symbol.get("label") or "").lower()
-    symbol_index[label].append(symbol)
-    qualified = str(symbol.get("qualified_name") or "").lower()
-    if qualified and qualified != label:
-        symbol_index[qualified].append(symbol)
-
-
-def _symbol_edges(relative_path: str, symbol: dict[str, Any]) -> list[dict[str, Any]]:
-    edges = [
-        {
-            "source": file_id(relative_path),
-            "target": symbol["id"],
-            "kind": "defines",
-            "label": str(symbol.get("label") or ""),
-            "confidence": "EXTRACTED",
-            "metadata": {"extractor": str(symbol.get("backend") or "native")},
-        }
-    ]
-    parent_id = str(symbol.get("parent_id") or "")
-    if parent_id:
-        edges.append(
-            {
-                "source": parent_id,
-                "target": symbol["id"],
-                "kind": "contains",
-                "label": str(symbol.get("label") or ""),
-                "confidence": "EXTRACTED",
-                "metadata": {"extractor": str(symbol.get("backend") or "native")},
-            }
-        )
-    return edges
-
-
-def _append_import_edges(
+def _external_graph(
+    files: list[dict[str, Any]],
+    sources: dict[str, str],
+    resources: list[dict[str, Any]],
+    resource_texts: dict[str, str],
     *,
-    edges: list[dict[str, Any]],
-    unresolved: list[dict[str, Any]],
-    relative_path: str,
-    language: str,
-    text: str,
-    module_index: dict[str, str],
-) -> None:
-    for target in extract_import_targets(text, language=language):
-        resolved_path = resolve_import_target(
-            target,
-            language=language,
-            module_index=module_index,
-            source_path=relative_path,
-        )
-        if resolved_path:
-            edges.append(
-                {
-                    "source": file_id(relative_path),
-                    "target": file_id(resolved_path),
-                    "kind": "imports",
-                    "label": target,
-                    "confidence": "EXTRACTED",
-                    "metadata": {"extractor": "native_imports"},
-                }
-            )
-        else:
-            unresolved.append(unresolved_reference(relative_path, target, "import", 0, "import_target_not_found"))
-
-
-def _append_call_edges(
-    *,
-    edges: list[dict[str, Any]],
-    unresolved: list[dict[str, Any]],
-    relative_path: str,
-    language: str,
-    text: str,
-    symbol_index: dict[str, list[dict[str, Any]]],
-    symbol_by_id: dict[str, dict[str, Any]],
-) -> None:
-    for call in extract_calls(relative_path=relative_path, language=language, text=text, symbol_by_id=symbol_by_id):
-        candidates = symbol_index.get(str(call["target"]).lower(), [])
-        if len(candidates) == 1:
-            edges.append(
-                {
-                    "source": call["source"],
-                    "target": candidates[0]["id"],
-                    "kind": "calls",
-                    "label": call["target"],
-                    "confidence": "EXTRACTED",
-                    "metadata": {"extractor": call["extractor"], "line": call["line"]},
-                }
-            )
-        elif candidates:
-            unresolved.append(unresolved_reference(relative_path, call["target"], "call", call["line"], "ambiguous_call_target"))
-        else:
-            unresolved.append(unresolved_reference(relative_path, call["target"], "call", call["line"], "call_target_not_found"))
-
-
-def _read_text(path: Path) -> str:
+    plan: SqlPlan | None,
+    external: ExternalInputs,
+) -> dict[str, Any]:
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
+        if external.sql_plan is not None:
+            plan = load_sql_plan(external.sql_plan, resource_texts)
+        graph = external_code_graph(
+            files,
+            sources,
+            resources,
+            resource_texts,
+            config=external.config,
+            profile=external.profile,
+            schemas=external.schemas,
+            sql_plan=plan,
+        )
+        virtual = set(graph["external_context"]["paths"])
+        for node in graph["nodes"]:
+            if node.get("path") in virtual:
+                metadata = node.setdefault("metadata", {})
+                metadata.pop("content_sha256", None)
+                metadata["external_schema"] = True
+        return graph
+    except ValueError:
+        pass  # Raised below, so the original error and the input it may name are not chained.
+    raise ValueError("Graph extraction failed with the configured external inputs")
 
 
-def _line_count(text: str) -> int:
-    return text.count("\n") + 1 if text else 0
+def _planned_graph(*inputs: Any, plan: SqlPlan) -> dict[str, Any]:
+    try:
+        return code_graph(*inputs, sql_plan=plan, planned_sql_only=True)
+    except ValueError:
+        pass  # Raised below, so the original error and the path it may name are not chained.
+    raise ValueError("Graph extraction failed with an active SQL plan")
 
 
-def _dedupe_nodes(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    seen: set[str] = set()
-    result: list[dict[str, Any]] = []
-    for node in nodes:
-        node_id = str(node.get("id") or "")
-        if not node_id or node_id in seen:
-            continue
-        seen.add(node_id)
-        result.append(node)
-    return result
+def _contained_path(root: Path, path: str, *, kind: str) -> Path:
+    absolute = root / path
+    if absolute.is_symlink() or not absolute.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"invalid {kind} path")
+    return absolute
 
 
-def _dedupe_edges(edges: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    seen: set[tuple[str, str, str]] = set()
-    result: list[dict[str, Any]] = []
-    for edge in edges:
-        key = (str(edge.get("source") or ""), str(edge.get("target") or ""), str(edge.get("kind") or ""))
-        if not all(key) or key in seen:
-            continue
-        seen.add(key)
-        result.append(edge)
-    return result
+def _read_resources(root: Path, resources: list[dict[str, Any]]) -> tuple[dict[str, str], list[str], SqlPlan | None]:
+    # Read plan inputs first, then remaining resources. Preserve snapshot order in the result.
+    reader = _ResourceReader(root, resources)
+    plan = None
+    if any(item["path"] == SQL_PLAN_PATH for item in resources):
+        text = reader.get(SQL_PLAN_PATH)
+        if text is None:
+            raise ValueError("SQL plan could not be read completely")
+        plan = load_sql_plan(text, reader)
+    texts, warnings = reader.read_all()
+    return texts, warnings, plan
 
 
-__all__ = ["build_native_code_graph_payload"]
+class _ResourceReader(Mapping[str, str]):
+    # Read listed resources on first lookup, each at most once, within the shared input limit.
+    # Looking up a path that is not listed or could not be read completely raises ``KeyError``.
+
+    def __init__(self, root: Path, resources: list[dict[str, Any]]) -> None:
+        self._root = root
+        self._sizes: dict[str, int] = {item["path"]: item["size_bytes"] for item in resources}
+        self._remaining = MAX_TOTAL_CHARS
+        self._texts: dict[str, str] = {}
+        self._warnings: dict[str, str] = {}
+
+    def __getitem__(self, path: str) -> str:
+        listed = self._sizes[path]
+        if path not in self._texts and path not in self._warnings:
+            self._read(path, listed)
+        return self._texts[path]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._sizes)
+
+    def __len__(self) -> int:
+        return len(self._sizes)
+
+    def read_all(self) -> tuple[dict[str, str], list[str]]:
+        # Read what is left in list order and return the result of ``_read_resources``.
+        # A path still competes with other deployment suffixes when its contents cannot be scanned.
+        texts = {path: self.get(path, "") for path in self._sizes}
+        return texts, [self._warnings[path] for path in self._sizes if path in self._warnings]
+
+    def _read(self, path: str, listed: int) -> None:
+        absolute = _contained_path(self._root, path, kind="resource")
+        limit = MAX_SQL_CHARS if absolute.suffix.lower() == ".sql" else MAX_FILE_CHARS
+        if not 0 <= listed <= min(self._remaining, limit):
+            self._warnings[path] = f"file only, resource input limit reached: {path}"
+            return
+        self._remaining -= listed
+        try:
+            with absolute.open("rb") as stream:
+                data = stream.read(listed + 1)
+            if len(data) != listed:
+                self._warnings[path] = f"file only, resource size changed: {path}"
+            else:
+                self._texts[path] = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+        except (OSError, UnicodeError):
+            self._warnings[path] = f"unreadable resource: {path}"

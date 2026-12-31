@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, Session
-from app.web._helpers import chat_thread_visibility
+from app.web.chat import _thread_visibility as chat_thread_visibility
 
 
 def _counting_admin_check(monkeypatch) -> list[str]:

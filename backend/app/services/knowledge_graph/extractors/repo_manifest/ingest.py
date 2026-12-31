@@ -6,8 +6,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...store import replace_claims_of_type, upsert_node
-from ..common import slugify
+from ...store import replace_claims_of_type
+from ..named_identity import upsert_repository_node
 from .containers import _ingest_containers, _pipeline_claims
 from .deployments import _ingest_helm_charts, _ingest_k8s_images
 from .libraries import _ingest_libraries
@@ -21,15 +21,7 @@ async def ingest_repository_manifest(
     if not repository:
         return None
     source_ref = f"repo:{repository}"
-    repo_node = await upsert_node(
-        db,
-        project_id=project_id,
-        node_type="repository",
-        node_key=slugify(f"repo-{repository}"),
-        display_name=repository,
-        description="",
-        aliases=[repository, repository.split("/")[-1]],
-    )
+    repo_node = await upsert_repository_node(db, project_id=project_id, repository=repository)
     scope = {
         "project_id": project_id, "record": record, "repo_node": repo_node, "repository": repository,
         "source_ref": source_ref,

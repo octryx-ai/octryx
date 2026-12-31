@@ -7,7 +7,8 @@ from sqlalchemy import select
 
 from app.models import FlowDefinition
 from app.models.runtime.flow_definition import FlowDefinitionVersion
-from app.services.workflow_runs.seeding import definition_digest, seed_phased_workflows
+from app.services.flow_definitions.seeding import seed_phased_workflows
+from app.services.flow_seed_contract import definition_digest
 from tests.phased_seed_definitions import seed_definitions
 from tests.phased_workflow_fixtures import admin_user
 

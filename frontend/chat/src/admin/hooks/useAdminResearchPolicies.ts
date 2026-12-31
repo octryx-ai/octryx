@@ -5,7 +5,7 @@ import type {
   WorkspaceResearchPolicyPayload,
 } from "../types/researchPolicyTypes";
 import type { ProjectOption } from "../../chatOptionTypes";
-import { useActiveWorkspace } from "../../chat/useActiveWorkspace";
+import { useActiveWorkspace } from "../../features/workspace/useActiveWorkspace";
 import { EMPTY_POLICY_PAYLOAD } from "./researchPolicyDrafts";
 import { useResearchWorkspaceAssignment } from "./useResearchWorkspaceAssignment";
 import {
@@ -14,8 +14,9 @@ import {
   useResearchPolicySelection,
   useResearchPolicyVersionActions,
 } from "./researchPolicyHooks";
+import type { ResearchPolicyState } from "./researchPolicyState.types";
 
-function useResearchPolicyState(projects: ProjectOption[]) {
+function useResearchPolicyState(projects: ProjectOption[]): ResearchPolicyState {
   const [payload, setPayload] =
     useState<ResearchPolicyListPayload>(EMPTY_POLICY_PAYLOAD);
   const [workspacePolicy, setWorkspacePolicy] =
@@ -46,8 +47,6 @@ function useResearchPolicyState(projects: ProjectOption[]) {
     notice, setNotice,
   };
 }
-
-export type ResearchPolicyState = ReturnType<typeof useResearchPolicyState>;
 
 // The fields the tab reads; internal setters (payload, loading, saving, error, notice) stay private.
 function researchPolicyView(s: ResearchPolicyState) {

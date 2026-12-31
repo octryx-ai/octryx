@@ -18,7 +18,11 @@ async function mount(workspaceId, status, body, stored = {}) {
   function Probe() { current = useMyWork(workspaceId); return null; }
   await act(async () => { view = TestRenderer.create(createElement(Probe)); });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-  return { get: () => current, stored, done: () => { act(() => view.unmount()); Object.assign(globalThis, previous); } };
+  const switchTo = (next) => act(async () => {
+    workspaceId = next;
+    view.update(createElement(Probe));
+  });
+  return { get: () => current, switchTo, stored, done: () => { act(() => view.unmount()); Object.assign(globalThis, previous); } };
 }
 
 test("the page opens on My work, also before the person said who they are in Jira", async () => {
@@ -49,3 +53,27 @@ test("a server that cannot keep who the person is in Jira opens on all items", a
   assert.equal(view.get().scope, "all");
   view.done();
 });
+
+for (const operation of ["choose", "clear"]) {
+  test(`a late ${operation} cannot replace the identity in another Workspace`, async () => {
+    const view = await mount("first", 200, { source_type: "jira", account_id: "a" });
+    try {
+      let finish;
+      globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+      let pending;
+      act(() => { pending = view.get()[operation]("old"); });
+      globalThis.fetch = async () => ({ status: 200, json: async () => ({ source_type: "jira", account_id: "b" }) });
+      await view.switchTo("second");
+      const expected = view.get().state;
+      assert.equal(expected.kind, "set");
+      await act(async () => {
+        finish({ status: 200, json: async () => ({ source_type: "jira", account_id: "old" }) });
+        await pending;
+      });
+      assert.deepEqual(view.get().state, expected);
+      assert.equal(view.get().busy, false);
+    } finally {
+      view.done();
+    }
+  });
+}

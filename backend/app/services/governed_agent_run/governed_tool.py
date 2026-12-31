@@ -6,8 +6,9 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from ...tools.context import ToolContext
-from ...tools.definitions import get_tool_definition_metadata
+from app.tool_contracts.context import ToolContext
+from app.tool_contracts.metadata import get_tool_definition_metadata
+
 from ...tools.registry import TOOL_REGISTRY, execute_tool
 from ..tool_approval.rules import tool_approval_requirement
 from .refusals import denied, failed, needs_configuration

@@ -83,6 +83,8 @@ def stub_world(monkeypatch):
     def transport(*_args, inner=None, **_kwargs):
         return inner or state.transport()
 
+    import app.connector_packs.confluence.health as confluence_health
+    import app.connector_packs.jira.health as jira_health
     import app.services.connector_test.collab as collab
     import app.services.secure_work.jira.jira_connector as intake
     import app.services.secure_work.jira.jira_state_sync as state_sync
@@ -90,7 +92,8 @@ def stub_world(monkeypatch):
     import app.tools.connectors.common as connector_common
     import app.tools.jira_impl._jira_query_metadata as jira_metadata
 
-    modules = (oidc_tokens, collab, confluence_access, connector_common, jira_metadata, sync_egress, intake, state_sync)
+    modules = (oidc_tokens, collab, confluence_health, jira_health, confluence_access, connector_common, jira_metadata,
+               sync_egress, intake, state_sync)
     for module in modules:
         monkeypatch.setattr(module, "egress_transport", transport)
     yield state

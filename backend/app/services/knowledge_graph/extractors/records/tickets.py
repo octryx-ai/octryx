@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...store import upsert_edge, upsert_node
 from ..common import slugify
+from ..named_identity import upsert_named_node
 from .people import ingest_person_identity
 
 
@@ -59,12 +60,11 @@ async def _link_components(
         component = str(component).strip()
         if not component:
             continue
-        component_node = await upsert_node(
+        component_node = await upsert_named_node(
             db,
             project_id=project_id,
             node_type="component",
-            node_key=slugify(component),
-            display_name=component,
+            name=component,
             description=f"Component {component}",
         )
         await upsert_edge(

@@ -20,7 +20,13 @@ from app.services.knowledge.ingestion.ocr_choice import (
     registered_version,
     text_layer_share,
 )
-from app.services.knowledge.ingestion.parser_port import ParserError, ParserState, TaskStatus
+from app.services.knowledge.ingestion.parser_port import (
+    ConversionStatus,
+    ParsedDocument,
+    ParserError,
+    ParserState,
+    TaskStatus,
+)
 from app.services.knowledge.projection.parse_step import MAX_PARSE_WAIT_ENV, max_parse_wait
 from app.services.knowledge.projection.projector import EvidenceProjector
 from app.time_utils import utc_now
@@ -139,8 +145,9 @@ def test_the_ocr_setting_is_part_of_the_recorded_parser_version():
 
 @dataclasses.dataclass
 class ScannedSandbox(FakeSandbox):
-    async def result(self, task_ref: str) -> dict:
-        return _probe({page: None for page in range(1, 21)}) if task_ref == "task-1" else _document()
+    async def result(self, task_ref: str) -> ParsedDocument:
+        content = _probe({page: None for page in range(1, 21)}) if task_ref == "task-1" else _document()
+        return ParsedDocument(content, ConversionStatus.COMPLETE)
 
 
 async def _drive(db, projector, runs: int) -> None:

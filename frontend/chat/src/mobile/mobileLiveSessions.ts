@@ -1,5 +1,5 @@
 // Live Claude Code sessions on the person's Macs and the delivery state of their messages.
-import { engineLabel } from "../chat/engines/engineModel";
+import { engineLabel } from "../features/engines/engineModel";
 import { folderName } from "./mobileDeviceChats";
 import { liveText } from "./mobilePayloadValues";
 

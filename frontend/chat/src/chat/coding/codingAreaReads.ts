@@ -145,6 +145,7 @@ export function loadSessionDetail(refs: CodingReadRefs, selectedId: string, sett
   let cancelled = false;
   const started = ++refs.reviewReads.current;
   setDetailLoading(true);
+  setError(null);
   loadCodingSessionDetail(selectedId)
     .then((nextDetail) => {
       if (!cancelled) applyDetail(refs, selectedId, started, nextDetail, setters);

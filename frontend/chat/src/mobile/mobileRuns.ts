@@ -2,10 +2,10 @@
 // steps. Pure; the state words and tones come from the web's run models, so the phone and the desktop read the same.
 
 import type { StatusTone } from "../layout/StatusLabel";
-import { runWorkflowName } from "../chat/workflowRun/runBarModel";
+import { runWorkflowName } from "../chat/workflowRun/api";
 import { workflowRunLine, type RunLine } from "./engineSeatModel";
-import { runStatusLabel } from "../chat/workflowRun/workflowRunStatus";
-import { type RunNode, type WorkflowRun } from "../chat/workflowRun/workflowRunTypes";
+import { runStatusLabel } from "../features/workflowRun/workflowRunStatus";
+import { type RunNode, type WorkflowRun } from "../features/workflowRun/workflowRunTypes";
 
 export type RunListRow = {
   id: string;
@@ -107,6 +107,10 @@ export function runCounts(rows: RunListRow[]): Record<RunFilter, number> {
     all: rows.length,
   };
 }
+
+/** What waits for a person first; otherwise the platform's order. */
+export const waitingFirst = (rows: RunListRow[]): RunListRow[] =>
+  [...rows].sort((a, b) => Number(b.needsYou) - Number(a.needsYou));
 
 /** The tab a person lands on: what waits for them, else what is going on, else everything. */
 export function defaultRunFilter(rows: RunListRow[]): RunFilter {

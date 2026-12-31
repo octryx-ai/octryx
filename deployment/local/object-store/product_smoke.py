@@ -14,7 +14,7 @@ What it proves against a real server rather than a double:
    product reports ``created=False`` without ever issuing a ``HeadObject``;
 3. a verified read returns exactly the stored bytes;
 4. Workspace partitioning: identical bytes in two Workspaces are two objects,
-   and a foreign or out-of-bucket reference answers ``not_found`` locally,
+   and a foreign Workspace reference answers ``outside_partition`` locally,
    without a request;
 5. an absent object answers ``not_found``, a mismatch between stored bytes and
    the content address answers ``integrity_violation``;
@@ -26,9 +26,7 @@ What it proves against a real server rather than a double:
    ``PutObject`` and ``GetObject``;
 9. the operator-owned reconciliation capability lists exactly one
    Workspace's key prefix, never the bucket; reports the content address, size and
-   write time of each object; pages deterministically; deletes one key and refuses a
-   foreign one without a request; and its identity — which holds no ``Read`` grant —
-   cannot read Workspace bytes at all.
+   write time of each object. Its identity cannot read, write or delete objects.
 
 Run it through ``./fixture.sh``, which starts the runtime, generates the
 test-only credentials and cleans everything up afterwards.
@@ -96,7 +94,7 @@ def _load_product():
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(_BACKEND))
     try:
-        import app.services.knowledge as knowledge
+        import app.services.knowledge_contracts.workspace as knowledge
         import app.services.knowledge.objects as objects
     except ImportError as error:
         # A missing module name is a fixed identifier, never secret data.
@@ -110,15 +108,15 @@ def _load_product():
     if not is_within(origin, _PRODUCT_PACKAGE.resolve()):
         raise SmokeError("product import: package does not come from this checkout")
     # The boundary must still own exactly these actions: two for the immutable store and
-    # two for the operator-owned maintenance capability, plus configuration.
+    # one for the operator-owned maintenance capability, plus configuration.
     operations = {member.value for member in objects.KnowledgeObjectOperation}
-    if operations != {"configuration", "put_object", "get_object", "list_objects", "delete_object"}:
+    if operations != {"configuration", "put_object", "get_object", "list_objects"}:
         raise SmokeError("product import: the operation taxonomy changed; update this smoke")
     # The two capabilities must stay separate classes: the store may never grow a delete.
     forbidden = ("delete_one", "list_workspace", "delete_object", "list_objects_v2")
     if any(hasattr(objects.KnowledgeObjectStore, name) for name in forbidden):
         raise SmokeError("product import: the immutable store gained a maintenance operation")
-    if any(hasattr(objects.KnowledgeObjectMaintenance, name) for name in ("get_verified", "put_if_absent")):
+    if any(hasattr(objects.KnowledgeObjectMaintenance, name) for name in ("get_verified", "put_if_absent", "delete_one", "delete_object")):
         raise SmokeError("product import: the maintenance capability gained a content operation")
     report_pass("product import: Knowledge object package from this checkout")
     return knowledge, objects
@@ -181,7 +179,9 @@ class SmokeContext:
         return self.knowledge.WorkspaceId.parse(raw)
 
     def reference(self, bucket: str, key: str, content_sha256: str):
-        return self.knowledge.SourceObjectRef(
+        from app.services.knowledge.objects.source_object import SourceObjectRef
+
+        return SourceObjectRef(
             bucket=bucket, key=key, content_sha256=content_sha256
         )
 
@@ -294,16 +294,13 @@ async def _immutable_write(context: SmokeContext) -> None:
         "isolation: another Workspace reading this object",
         lambda: store.get_verified(workspace_2, first.ref),
         objects,
-        objects.KnowledgeObjectNotFoundError,
-    )
-    out_of_bucket = context.reference(UNRELATED_BUCKET, first.ref.key, first.ref.content_sha256)
-    await _expect_state(
-        "isolation: a reference to another bucket",
-        lambda: store.get_verified(workspace_1, out_of_bucket),
-        objects,
-        objects.KnowledgeObjectNotFoundError,
+        objects.KnowledgeObjectOutsidePartitionError,
     )
     context.assert_wire("wire (isolation refusals)", BUCKET, ())
+    restored = context.reference(UNRELATED_BUCKET, first.ref.key, first.ref.content_sha256)
+    if await store.get_verified(workspace_1, restored) != STORED:
+        raise SmokeError("restore: the configured bucket returned different bytes")
+    context.assert_wire("wire (restored reference)", BUCKET, ("GetObject",))
 
 
 async def _absent_and_corrupt(context: SmokeContext) -> None:

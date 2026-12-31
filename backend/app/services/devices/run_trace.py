@@ -11,11 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import DeviceJob, DeviceJobEvent, Message, TurnTrace
 from ...models import Session as AgentSession
 from ...time_utils import utc_now
-from ..observability.run_summary import device_run_key, run_summary_fields, summary_row
+from ..device_contracts.jobs import GATEWAY_JOB_KEY
+from ..run_records.summary import device_run_key, run_summary_fields, summary_row
 
 DEVICE_PROVIDER = "device"
 # A gateway session's device job and turn (metadata keys, set at the launcher's registration for that turn).
-GATEWAY_JOB_KEY = "device_job_id"
+
 GATEWAY_TURN_KEY = "device_turn_id"
 # The idempotency key of a device turn's answer row: marks it as the device's and names its job and turn.
 DEVICE_ANSWER_KEY = "device_job:"

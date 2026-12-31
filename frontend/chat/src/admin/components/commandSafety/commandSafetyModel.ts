@@ -1,3 +1,5 @@
+import { text as t, type Locale } from "../../../i18n/index";
+
 export type Check = { key: string; label: string; description: string; outcomes: string[]; enabled: boolean };
 export type LlmRisk = { timeout_seconds: number; review_threshold: number; deny_threshold: number; review_model: string };
 export type Lists = { always_deny_patterns: string[]; commands: string[]; git: string[]; kubectl: string[]; operators: string[] };
@@ -77,26 +79,46 @@ export const OUTCOME_TEXT: Record<string, { text: string; tone: string }> = {
   ask: { text: "Ask a person", tone: "report" },
 };
 
-/** Why the gate cannot be saved, one line each; empty when it can. */
-export function gateProblems(settings: GateSettings): string[] {
-  const problems: string[] = [];
-  if (!settings.checks.some((check) => check.enabled)) problems.push("Keep at least one check on.");
+/** Why the gate cannot be saved; `field` is the test id of the control that settles it. */
+export type GateIssue = { text: string; field: string };
+
+export function gateIssues(settings: GateSettings, locale: Locale = "en"): GateIssue[] {
+  const issues: GateIssue[] = [];
+  if (!settings.checks.some((check) => check.enabled)) {
+    issues.push({ text: t(locale, "Keep at least one check on.", "Lassen Sie mindestens eine Prüfung eingeschaltet."), field: `command-check-${settings.checks[0]?.key ?? ""}` });
+  }
   const { timeout_seconds: timeout, review_threshold: review, deny_threshold: deny } = settings.llm;
-  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 60) problems.push("The timeout is a whole number of seconds from 1 to 60.");
-  if (![review, deny].every((value) => Number.isInteger(value) && value >= 0 && value <= 100)) problems.push("Scores are whole numbers from 0 to 100.");
-  if (deny < review) problems.push("“Block from score” cannot be below “Ask a person from score”.");
-  return problems;
+  const isScore = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100;
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 60) {
+    issues.push({ text: t(locale, "The timeout is a whole number of seconds from 1 to 60.", "Das Zeitlimit ist eine ganze Zahl von 1 bis 60 Sekunden."),
+      field: "command-timeout_seconds" });
+  }
+  if (!isScore(review) || !isScore(deny)) {
+    issues.push({ text: t(locale, "Scores are whole numbers from 0 to 100.", "Punktzahlen sind ganze Zahlen von 0 bis 100."),
+      field: isScore(review) ? "command-deny_threshold" : "command-review_threshold" });
+  }
+  if (deny < review) {
+    issues.push({ text: t(locale, "“Block from score” cannot be below “Ask a person from score”.",
+      "„Blockieren ab Punktzahl“ darf nicht unter „Eine Person fragen ab Punktzahl“ liegen."), field: "command-deny_threshold" });
+  }
+  return issues;
 }
 
-const CODE_TEXT: Record<string, string> = {
-  command_safety_no_check: "keep at least one check on",
-  command_safety_deny_below_review: "the block score cannot be below the ask score",
-  command_safety_invalid: "a value is out of range",
+export const gateProblems = (settings: GateSettings): string[] => gateIssues(settings).map((issue) => issue.text);
+
+const CODE_TEXT: Record<string, [string, string]> = {
+  command_safety_no_check: ["keep at least one check on", "mindestens eine Prüfung muss eingeschaltet bleiben"],
+  command_safety_deny_below_review: ["the block score cannot be below the ask score",
+    "die Punktzahl zum Blockieren darf nicht unter der Punktzahl zum Nachfragen liegen"],
+  command_safety_invalid: ["a value is out of range", "ein Wert liegt ausserhalb des erlaubten Bereichs"],
 };
 
-export function saveErrorText(error: unknown): string {
+export function saveErrorText(error: unknown, locale: Locale = "en"): string {
   const record = isRecord(error) ? error : {};
-  if (record.status === 403) return "Not saved: only platform admins change command safety.";
-  const code = text(record.code);
-  return `Not saved: ${CODE_TEXT[code] ?? (text(record.message) || "the request was refused")}.`;
+  if (record.status === 403) {
+    return t(locale, "Not saved: only platform admins change command safety.", "Nicht gespeichert: Nur Plattform-Admins ändern die Befehlssicherheit.");
+  }
+  const known = CODE_TEXT[text(record.code)];
+  const reason = known ? t(locale, known[0], known[1]) : text(record.message) || t(locale, "the request was refused", "die Anfrage wurde abgelehnt");
+  return t(locale, `Not saved: ${reason}.`, `Nicht gespeichert: ${reason}.`);
 }

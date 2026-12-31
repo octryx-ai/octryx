@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 
+import { useLocale, type Locale } from "../../i18n/index";
+import { planStatusText } from "../work/workPlansText";
+import { detailText } from "./codingDetailGerman";
+import { momentText } from "./codingDetailText";
 import { createCodingReviewEvent } from "../work/workCodingApi";
 import type { WorkChangePlan } from "../work/workChangePlanTypes";
 import type { WorkChangeUnit } from "../work/workPullRequestTypes";
@@ -63,14 +67,27 @@ async function recordReviewDecision(ctx: {
   }
 }
 
+function planLine(locale: Locale, plan: WorkChangePlan | null): string {
+  if (!plan) return detailText(locale, "no plan");
+  return locale === "de" ? `Plan v${plan.version} · ${planStatusText(locale, plan.status)}`
+    : `plan v${plan.version} · ${plan.status.replaceAll("_", " ")}`;
+}
+
+// The repository and branch in a unit's label are data; only the words around them change.
+function subjectText(locale: Locale, subject: Subject): string {
+  return locale === "de" && subject.changeUnitId ? subject.label.replace(/^Change Unit /, "Änderungseinheit ")
+    : detailText(locale, subject.label);
+}
+
 function DecisionHeading({ latestPlan }: { latestPlan: WorkChangePlan | null }) {
+  const locale = useLocale();
   return (
     <>
       <div className="coding-review__section-heading">
-        <span>Review decision</span>
-        <strong>{latestPlan ? `plan v${latestPlan.version} · ${latestPlan.status.replaceAll("_", " ")}` : "no plan"}</strong>
+        <span>{detailText(locale, "Review decision")}</span>
+        <strong>{planLine(locale, latestPlan)}</strong>
       </div>
-      {latestPlan ? null : <p>No Change Plan is attached, so there is nothing to review yet.</p>}
+      {latestPlan ? null : <p>{detailText(locale, "No Change Plan is attached, so there is nothing to review yet.")}</p>}
     </>
   );
 }
@@ -98,54 +115,55 @@ function DecisionForm(props: DecisionFormProps) {
     latestPlan, subjects, subjectValue, setSubjectValue, decision, setDecision, note, setNote, saving, subject, error, canRecord,
     recordDecision, recorded,
   } = props;
+  const locale = useLocale();
   return (
-    <section className="coding-review__form" aria-label="Review decision">
+    <section className="coding-review__form" aria-label={detailText(locale, "Review decision")}>
       <DecisionHeading latestPlan={latestPlan} />
       <label>
-        Subject
+        {detailText(locale, "Subject")}
         <select
           value={subjectValue}
           disabled={!latestPlan || saving}
           onChange={(event) => setSubjectValue(event.target.value)}
         >
-          {subjects.length > 1 ? <option value="">Choose the Change Unit</option> : null}
+          {subjects.length > 1 ? <option value="">{detailText(locale, "Choose the Change Unit")}</option> : null}
           {subjects.map((entry) => (
             <option key={entry.value} value={entry.value}>
-              {entry.label}
+              {subjectText(locale, entry)}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Decision
+        {detailText(locale, "Decision")}
         <select
           value={decision}
           disabled={!latestPlan || saving}
           onChange={(event) => setDecision(event.target.value as ReviewDecision | "")}
         >
-          <option value="">Choose a decision</option>
+          <option value="">{detailText(locale, "Choose a decision")}</option>
           {REVIEW_DECISION_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {detailText(locale, option.label)}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Note
+        {detailText(locale, "Note")}
         <textarea
           value={note}
           disabled={!latestPlan || saving}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Optional: what you reviewed or what must change."
+          placeholder={detailText(locale, "Optional: what you reviewed or what must change.")}
         />
       </label>
       {subject?.changeUnitId && !subject.marker ? (
-        <p className="coding-review__error">This Change Unit's state is not loaded; reload before recording a decision.</p>
+        <p className="coding-review__error">{detailText(locale, "This Change Unit's state is not loaded; reload before recording a decision.")}</p>
       ) : null}
-      {error ? <p className="coding-review__error" role="alert">{error}</p> : null}
+      {error ? <p className="coding-review__error" role="alert">{detailText(locale, error)}</p> : null}
       <button type="button" onClick={() => void recordDecision()} disabled={!canRecord || saving}>
-        {saving ? "Recording…" : "Record decision"}
+        {detailText(locale, saving ? "Recording…" : "Record decision")}
       </button>
       {recorded.length > 0 ? <RecordedDecisions recorded={recorded} subjects={subjects} /> : null}
     </section>
@@ -153,13 +171,18 @@ function DecisionForm(props: DecisionFormProps) {
 }
 
 function RecordedDecisions({ recorded, subjects }: { recorded: ReturnType<typeof decisionsForPlan>; subjects: Subject[] }) {
+  const locale = useLocale();
+  const subjectOf = (changeUnitId: string | null) => {
+    const subject = subjects.find((candidate) => candidate.changeUnitId === changeUnitId);
+    return subject ? subjectText(locale, subject) : detailText(locale, "Earlier subject");
+  };
   return (
-      <ul aria-label="Recorded review decisions">
+      <ul aria-label={detailText(locale, "Recorded review decisions")}>
         {recorded.map((entry) => (
           <li key={entry.id}>
-            <strong>{entry.reviewer}</strong> · {decisionLabel(entry.decision)} ·{" "}
-            {subjects.find((candidate) => candidate.changeUnitId === entry.changeUnitId)?.label ?? "Earlier subject"}
-            {entry.createdAt ? ` · ${entry.createdAt}` : ""}
+            <strong>{entry.reviewer}</strong> · {detailText(locale, decisionLabel(entry.decision))} ·{" "}
+            {subjectOf(entry.changeUnitId)}
+            {entry.createdAt ? ` · ${momentText(locale, entry.createdAt)}` : ""}
           </li>
         ))}
       </ul>

@@ -1,4 +1,5 @@
-import { knowledgeBase, request } from "../workspaceKnowledgeRequest";
+import { knowledgeBase, request } from "../../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
+import { text, type Locale } from "../../../../i18n/index";
 
 // Only evidence keys are sent: the server rereads them with the reader's own access.
 
@@ -38,13 +39,16 @@ export function readKnowledgeAnswer(payload: unknown): KnowledgeAnswer {
   return { state, sentences, cited_keys: [...new Set(sentences.flatMap((sentence) => sentence.cites))] };
 }
 
-export function answerStateText(state: AnswerState): string {
+export function answerStateText(state: AnswerState, locale: Locale = "en"): string {
   switch (state) {
     case "ok": return "";
-    case "no_answer": return "No answer from these passages.";
-    case "needs_configuration": return "No short answer: no model is set up for this Workspace yet.";
-    case "denied": return "No short answer: this Workspace's data may not be sent to a model.";
-    default: return "No short answer right now. The passages below are the result.";
+    case "no_answer": return text(locale, "No answer from these passages.", "Keine Antwort aus diesen Textstellen.");
+    case "needs_configuration": return text(locale, "No short answer: no model is set up for this Workspace yet.",
+      "Keine Kurzantwort: für diesen Workspace ist noch kein Modell eingerichtet.");
+    case "denied": return text(locale, "No short answer: this Workspace's data may not be sent to a model.",
+      "Keine Kurzantwort: Daten dieses Workspace dürfen nicht an ein Modell gesendet werden.");
+    default: return text(locale, "No short answer right now. The passages below are the result.",
+      "Gerade keine Kurzantwort. Die Textstellen unten sind das Ergebnis.");
   }
 }
 
@@ -52,6 +56,16 @@ export type AnswerMarker = { key: string; number: number | null };
 
 export function answerMarkers(cites: string[], numberOf: ReadonlyMap<string, number>): AnswerMarker[] {
   return cites.map((key) => ({ key, number: numberOf.get(key) ?? null }));
+}
+
+// Each cited page once, in the order the answer cites it: passages of one page share its number.
+export function citedSources(sentences: AnswerSentence[], numberOf: ReadonlyMap<string, number>): AnswerMarker[] {
+  const cited: AnswerMarker[] = [];
+  for (const marker of sentences.flatMap((sentence) => answerMarkers(sentence.cites, numberOf))) {
+    const known = cited.some((entry) => entry.key === marker.key || (marker.number !== null && entry.number === marker.number));
+    if (!known) cited.push(marker);
+  }
+  return cited;
 }
 
 export async function requestKnowledgeAnswer(

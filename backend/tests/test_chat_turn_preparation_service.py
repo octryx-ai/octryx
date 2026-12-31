@@ -5,7 +5,7 @@ from app.services.session.turn_preparation import (
     resolve_initial_runtime_selection,
     resolve_thinking_level,
 )
-from app.services.session.turn_refusals import TurnRefusalState, TurnRefusedError
+from app.services.session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 
 
 def test_resolve_initial_runtime_selection_accepts_known_requested_runtime():

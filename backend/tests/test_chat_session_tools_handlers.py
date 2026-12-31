@@ -11,7 +11,7 @@ from tests.chat_session_tools_support import ACTIVE, CHAT_STATE, _confirmed_agai
 
 @pytest.fixture
 def handler_calls(monkeypatch):
-    from app.services import mcp_secure_work_tools
+    from app.services.secure_work.agent_actions.handlers import WORK_ACTION_HANDLERS
 
     calls: list[tuple[str, dict]] = []
 
@@ -22,7 +22,7 @@ def handler_calls(monkeypatch):
         return handler
 
     for name in ("work_item_list", "work_item_transition"):
-        monkeypatch.setitem(mcp_secure_work_tools.MCP_SECURE_WORK_TOOL_HANDLERS, name, recorder(name))
+        monkeypatch.setitem(WORK_ACTION_HANDLERS, name, recorder(name))
     return calls
 
 
@@ -95,8 +95,8 @@ async def test_a_chat_transition_runs_the_clients_handler_only_after_the_person_
 
 @pytest.mark.asyncio
 async def test_a_chat_claims_as_its_own_agent_and_a_client_session_then_sees_it_held(db, member_chat):
+    from app.services.agent_board.claim_actions import work_claim_tool_handlers
     from app.services.agent_board.identity import chat_session_identity
-    from app.services.mcp_work_claim_tools import work_claim_tool_handlers
     from app.tools.registry import execute_tool
     from tests.agent_board.support import agent, scope_for
 
@@ -122,8 +122,8 @@ async def test_a_chat_claims_as_its_own_agent_and_a_client_session_then_sees_it_
 
 @pytest.mark.asyncio
 async def test_a_chat_cannot_write_through_another_agents_claim(db, member_chat, monkeypatch):
-    from app.services import mcp_secure_work_tools
-    from app.services.mcp_work_claim_tools import work_claim_tool_handlers
+    from app.services.agent_board.claim_actions import work_claim_tool_handlers
+    from app.services.secure_work.agent_actions.handlers import WORK_ACTION_HANDLERS
     from tests.agent_board.support import agent, scope_for
 
     m = member_chat
@@ -138,7 +138,7 @@ async def test_a_chat_cannot_write_through_another_agents_claim(db, member_chat,
         ran.append(arguments)
         return {"ok": True}
 
-    monkeypatch.setitem(mcp_secure_work_tools.MCP_SECURE_WORK_TOOL_HANDLERS, "work_item_transition", transition)
+    monkeypatch.setitem(WORK_ACTION_HANDLERS, "work_item_transition", transition)
     answer = await _confirmed(db, m["anna"], "work_item_transition",
                               {"work_item": item.id, "to_state": "in_progress"}, m["context"])
     assert answer["status_code"] == 409 and "claimed_by_other" in answer["error"] and ran == []
@@ -164,7 +164,7 @@ async def test_a_chat_posts_hands_off_and_asks_for_a_takeover_each_confirmed(db,
     read = await execute_tool("work_item_handoff_read", {"work_item_id": mine.id}, m["context"])
     assert read["handoff"]["sections"]["goal"] == "Fix the login redirect"
 
-    from app.services.mcp_work_claim_tools import work_claim_tool_handlers
+    from app.services.agent_board.claim_actions import work_claim_tool_handlers
     from tests.agent_board.support import agent, scope_for
 
     ben, scope = await scope_for(db, m["ben"])
@@ -177,8 +177,8 @@ async def test_a_chat_posts_hands_off_and_asks_for_a_takeover_each_confirmed(db,
 
 
 def test_the_chat_set_offers_the_clients_coordination_tools():
+    from app.tool_definitions import get_tool_definition_metadata
     from app.tools.capability_requirements import tool_required_capability
-    from app.tools.definitions import get_tool_definition_metadata
 
     tools = set(governed_default_tool_set("diagnosis").tools)
     reads = {"board_read", "who_is_working_on", "agent_presence_list", "work_item_handoff_read",

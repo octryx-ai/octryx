@@ -93,7 +93,7 @@ test("the emergency stop panel lists what stops, asks for a reason and a platfor
     emergencyStop: async (...args) => { calls.push(["stop", ...args]); return "Stopped 1 run"; },
   };
   const { EmergencyStopPanel } = loadStubbed("admin/components/operations/EmergencyStop.tsx", ["/SidePanel", "/DataTable", "/TimeText"], {},
-    { "./operationsApi": api, "/useConfirmAction": { useConfirmAction: () => ({ ask() {}, dialog: null }) } });
+    { "/operationsApi": api, "/useConfirmAction": { useConfirmAction: () => ({ ask() {}, dialog: null }) } });
   const stopped = [];
   const view = await createAsync(createElement(EmergencyStopPanel, { label: "Stop everything", workspaceId: "", onClose() {},
     onStopped: (result) => stopped.push(result) }));
@@ -117,7 +117,7 @@ test("the emergency stop panel lists what stops, asks for a reason and a platfor
 
   const failing = { loadStopPreview: async () => { throw new Error("nope"); }, emergencyStop: async () => { throw new Error("denied"); } };
   const { EmergencyStopPanel: Failing } = loadStubbed("admin/components/operations/EmergencyStop.tsx", ["/SidePanel", "/DataTable", "/TimeText"], {},
-    { "./operationsApi": failing, "/useConfirmAction": { useConfirmAction: () => ({ ask() {}, dialog: null }) } });
+    { "/operationsApi": failing, "/useConfirmAction": { useConfirmAction: () => ({ ask() {}, dialog: null }) } });
   const broken = await createAsync(createElement(Failing, { label: "Stop", workspaceId: "w1", onClose() {}, onStopped() {} }));
   includesAll(text(broken.root), ["nope", "Stop everything"]);
   assert.equal(byTestId(broken, "ops-stop-platform-warning").length, 0);
@@ -134,7 +134,7 @@ test("the held-starts notice names the hold, offers Resume or the platform view,
   });
   const confirm = { "/useConfirmAction": { useConfirmAction: () => ({ ask: (options) => asked.push(options), dialog: null }) } };
   const hold = { scope: "workspace", by: "Ann", at: "2026-01-01T00:00:00Z", reason: "Incident" };
-  const { HeldStarts } = loadStubbed("admin/components/operations/EmergencyStop.tsx", ["/TimeText"], {}, { "./operationsApi": load(hold), ...confirm });
+  const { HeldStarts } = loadStubbed("admin/components/operations/EmergencyStop.tsx", ["/TimeText"], {}, { "/operationsApi": load(hold), ...confirm });
   const view = await createAsync(createElement(HeldStarts, { workspaceId: "w1", workspaceName: "Harbor", reloadKey: 0, isPlatformAdmin: false,
     onShowPlatform: () => shown.push(1), onResumed: (result) => shown.push(result) }));
   includesAll(text(view.root), ["New starts are held.", "Incident", "Resume…"]);
@@ -150,7 +150,7 @@ test("the held-starts notice names the hold, offers Resume or the platform view,
 
   const platformHold = { scope: "platform", by: "Bob", at: null, reason: "" };
   const { HeldStarts: Platform } = loadStubbed("admin/components/operations/EmergencyStop.tsx", ["/TimeText"], {},
-    { "./operationsApi": load(platformHold), ...confirm });
+    { "/operationsApi": load(platformHold), ...confirm });
   const platform = await createAsync(createElement(Platform, { workspaceId: "w1", workspaceName: "Harbor", reloadKey: 0, isPlatformAdmin: true,
     onShowPlatform: () => shown.push("platform"), onResumed() {} }));
   assert.equal(byTestId(platform, "ops-held-platform").length, 1);
@@ -159,7 +159,7 @@ test("the held-starts notice names the hold, offers Resume or the platform view,
   assert.equal(shown.at(-1), "platform");
 
   const { HeldStarts: Free } = loadStubbed("admin/components/operations/EmergencyStop.tsx", ["/TimeText"], {},
-    { "./operationsApi": { loadNewStartsHeld: async () => ({ held: false, hold: null }) }, ...confirm });
+    { "/operationsApi": { loadNewStartsHeld: async () => ({ held: false, hold: null }) }, ...confirm });
   const free = await createAsync(createElement(Free, { workspaceId: "w1", workspaceName: "Harbor", reloadKey: 0, isPlatformAdmin: true,
     onShowPlatform() {}, onResumed() {} }));
   assert.equal(free.toJSON(), null);
@@ -208,7 +208,7 @@ const pluginSettings = {
 test("the plugin settings form renders each control, saves the changed values, and shows facts to readers", async () => {
   const saves = [];
   const api = { loadPluginSettings: async () => pluginSettings, savePluginSettings: async (id, values) => { saves.push([id, values]); return pluginSettings; } };
-  const { PluginSettingsForm } = loadStubbed("admin/components/plugins/PluginSettingsForm.tsx", [], {}, { "./pluginUiApi": api });
+  const { PluginSettingsForm } = loadStubbed("admin/components/plugins/PluginSettingsForm.tsx", [], {}, { "/pluginUiApi": api });
   const view = await createAsync(createElement(PluginSettingsForm, { installId: "i1", canEdit: true }));
   includesAll(text(view.root), ["Mode", "Verbose", "Talks more", "Token (optional)", "Limit (optional)", "Name (optional)", "Save settings"]);
   assert.equal(all(view, "select").length, 1);
@@ -222,11 +222,11 @@ test("the plugin settings form renders each control, saves the changed values, a
   assert.equal(saves.length, 1);
   includesAll(text(view.root), ["Saved."]);
 
-  const { PluginSettingsForm: Reader } = loadStubbed("admin/components/plugins/PluginSettingsForm.tsx", [], {}, { "./pluginUiApi": api });
+  const { PluginSettingsForm: Reader } = loadStubbed("admin/components/plugins/PluginSettingsForm.tsx", [], {}, { "/pluginUiApi": api });
   const reader = await createAsync(createElement(Reader, { installId: "i1", canEdit: false }));
   assert.deepEqual(all(reader, "dd").map((node) => text(node)), ["a", "Yes", "Set", "5", "Not set"]);
   const { PluginSettingsForm: Empty } = loadStubbed("admin/components/plugins/PluginSettingsForm.tsx", [], {},
-    { "./pluginUiApi": { loadPluginSettings: async () => { throw new Error("gone"); } } });
+    { "/pluginUiApi": { loadPluginSettings: async () => { throw new Error("gone"); } } });
   assert.equal(all(await createAsync(createElement(Empty, { installId: "i1", canEdit: true })), "p")[0].props.role, "alert");
   assert.deepEqual(buttons(reader), []);
 });

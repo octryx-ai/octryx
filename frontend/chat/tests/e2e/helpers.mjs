@@ -80,7 +80,11 @@ export async function openWorkspaceArea(page, name) {
     if (await waitOutRateLimit(page)) await page.reload({ waitUntil: "domcontentloaded" });
     return;
   }
-  const areaButton = page.getByRole("navigation", { name: "Workspace areas" }).getByRole("button", { name, exact: true });
+  const rail = page.getByRole("navigation", { name: "Workspace areas" });
+  const areaButton = rail.getByRole("button", { name, exact: true });
+  await expect(rail).toBeVisible();
+  // The bar pins four areas; every other one is in "All areas".
+  if (!(await areaButton.isVisible())) await rail.getByTestId("area-switcher").click();
   await expect(areaButton).toBeVisible();
   await areaButton.click();
   if (await waitOutRateLimit(page)) {

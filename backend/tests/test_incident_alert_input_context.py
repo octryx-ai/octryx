@@ -8,15 +8,9 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from app.scheduler.execution.inbound_alert_turn import alert_prompt, alert_prompt_fields, alert_session_metadata
-from app.services.inbound_alerts.normalize import normalize_alert
-from app.services.workflow_runs.alert_context import (
-    ALERT_CONTEXT_VERSION,
-    alert_of,
-    alert_run_context,
-    alert_target_of,
-    alert_window,
-    alert_window_of,
-)
+from app.services.inbound_alert_format import normalize_alert
+from app.services.workflow_run_contracts.run_alert import alert_of, alert_target_of, alert_window_of
+from app.services.workflow_runs.alert_context import ALERT_CONTEXT_VERSION, alert_run_context, alert_window
 from tests.services.channels.test_incident_alert_input_normalize import ALERTMANAGER_V034
 
 NOW = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)

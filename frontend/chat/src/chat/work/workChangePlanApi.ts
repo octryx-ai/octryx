@@ -1,5 +1,5 @@
 // Work API calls for change units, reviewer choice and change plans.
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type { WorkChangePlan, WorkChangePlanDecision } from "./workChangePlanTypes";
 import type { WorkChangeUnit, WorkReviewerOverride, WorkReviewerRecommendationPayload } from "./workPullRequestTypes";
 

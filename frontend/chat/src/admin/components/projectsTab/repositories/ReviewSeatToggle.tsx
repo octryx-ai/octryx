@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { ToggleRow } from "../../settingsKit/SettingsKit";
+import { ToggleRow } from "../../../../features/settingsKit/SettingsKit";
 import { REVIEW_SEAT_SUB, REVIEW_SEAT_TITLE } from "./prReviewBotLimits";
 import { call, workspacePath } from "./reviewBotApi";
 

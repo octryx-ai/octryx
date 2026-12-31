@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { connectorsApi } from "../connectorsApi";
-import type { SourceConnector } from "../connectorTypes";
-import { TimeText } from "../../../utils/TimeText";
-import { aclNotice, restStatus } from "./restSourceSample";
-import type { AclState } from "./restSourceSample";
-import { ACL_NOTICE_ASK, ACL_NOTICE_LINK, knowledgeSourcesAccess } from "../sourceAcl/knowledgeSourcesAccess";
-import { sourceAclHref } from "../sourceLinks";
+import { connectorsApi } from "../../../../features/workspaceKnowledge/connectorsApi";
+import type { SourceConnector } from "../../../../features/workspaceKnowledge/connectorTypes";
+import { TimeText } from "../../../../features/format/TimeText";
+import { aclNotice, restStatus } from "../../../../features/workspaceKnowledge/rest/restSourceSample";
+import type { AclState } from "../../../../features/workspaceKnowledge/rest/restSourceSample";
+import { useLocale } from "../../../../i18n/index";
+import { aclNoticeAsk, knowledgeSourcesAccess } from "../sourceAcl/knowledgeSourcesAccess";
+import { sourceAclTitle } from "../sourceAcl/sourceAclModel";
+import { sourceAclHref } from "../../../../features/workspaceKnowledge/sourceLinks";
 import "./rest-source.css";
 
 // The REST lines of a source's status (`GET …/connectors/{key}`): what it reads and as whom, who finds the
@@ -19,7 +21,8 @@ export function RestAclNotice({ acl, workspaceId, isPlatformAdmin, newTab = fals
   // In the source form: the switch opens in a new tab, so the draft stays.
   newTab?: boolean;
 }) {
-  const notice = aclNotice(acl);
+  const locale = useLocale();
+  const notice = aclNotice(acl, locale);
   if (!notice) return null;
   const access = knowledgeSourcesAccess(isPlatformAdmin);
   return (
@@ -29,8 +32,8 @@ export function RestAclNotice({ acl, workspaceId, isPlatformAdmin, newTab = fals
       <p>
         {access.aclNotice === "link" ? (
           <a className="rest-source__notice-link" href={sourceAclHref(workspaceId)} data-testid="rest-source-acl-link"
-            {...(newTab ? { target: "_blank", rel: "noreferrer noopener" } : {})}>{ACL_NOTICE_LINK}</a>
-        ) : ACL_NOTICE_ASK}{access.aclNotice === "link" ? "." : ""} {notice.alternative}
+            {...(newTab ? { target: "_blank", rel: "noreferrer noopener" } : {})}>{sourceAclTitle(locale)}</a>
+        ) : aclNoticeAsk(locale)}{access.aclNotice === "link" ? "." : ""} {notice.alternative}
       </p>
     </div>
   );

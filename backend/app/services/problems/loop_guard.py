@@ -8,12 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.devices.job_state import ACTIVE_STATUSES
+from app.services.workflow_run_contracts.lifecycle import STATUS_RUNNING, STATUS_WAITING
 
 from ...models import DeviceJob, WorkflowRun, WorkflowRunSession
 from ...time_utils import utc_now
 from ..workflow_runs.limits import pause_run
 from ..workflow_runs.records import WorkflowRunError, lock_run
-from ..workflow_runs.states import STATUS_RUNNING, STATUS_WAITING
 from . import activity
 from .model import CollectContext
 

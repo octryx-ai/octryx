@@ -9,9 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session as ChatSession
-from ...models.runtime.product_run import RUN_END_REASONS, RUN_STATES, ProductRun, ProductRunAttempt
-from ..product_run.states import RESERVED_STATES
-from ..product_run.turn_stamp import STAMP_BOUND, STAMP_UNSCOPED, read_product_run_stamp
+from ...models.runtime.product_run import RESERVED_STATES, RUN_END_REASONS, RUN_STATES, ProductRun, ProductRunAttempt
+from ..product_run_contracts.turn_stamp import STAMP_BOUND, STAMP_UNSCOPED, read_product_run_stamp
 from .turn_execution_snapshot import closed_value
 
 RUN_IDENTITY_KINDS = ("product_run", "unscoped_turn", "compat_turn", "unresolved")

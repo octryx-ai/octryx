@@ -16,17 +16,20 @@ type ResearchPolicyStructuredEditorProps = {
   onSpecDraftChange: (value: string) => void;
 };
 
+// The parsed draft, or an empty spec with the reason it could not be parsed.
+function readSpecDraft(specDraft: string): { spec: Record<string, unknown>; parseError: string } {
+  try {
+    return { spec: parsePolicySpecDraft(specDraft), parseError: "" };
+  } catch (error) {
+    return { spec: {}, parseError: error instanceof Error ? error.message : "Invalid JSON spec." };
+  }
+}
+
 export function ResearchPolicyStructuredEditor({
   specDraft,
   onSpecDraftChange,
 }: ResearchPolicyStructuredEditorProps) {
-  let spec: Record<string, unknown> = {};
-  let parseError = "";
-  try {
-    spec = parsePolicySpecDraft(specDraft);
-  } catch (error) {
-    parseError = error instanceof Error ? error.message : "Invalid JSON spec.";
-  }
+  const { spec, parseError } = readSpecDraft(specDraft);
 
   const setPath = (path: string[], value: unknown) => {
     if (parseError) return;

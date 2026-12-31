@@ -54,7 +54,7 @@ async def run_pre_tool_use(
     # The person's work roles add their phase shell rules on top of the Workspace's Command safety.
     exec_config = with_role_commands(await get_effective_exec_policy_config(db, project_id=session.project_id),
                                      await effective_permission(db, session.user_id, session.project_id))
-    from ...devices.device_runs_keys import device_runs_section, tool_defaults
+    from ...device_contracts.device_runs_keys import device_runs_section, tool_defaults
     from ..plan_scope import expensive_classes, scope_state
 
     section = device_runs_section(getattr(policy, "raw", None) or {})

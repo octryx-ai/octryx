@@ -9,8 +9,10 @@ from typing import Any
 from app.services.agent_gateway.command_strict import strict_argv
 
 from ...agent_gateway.capability import FILE_MUTATION_TOOLS, PLATFORM_MCP_TOOL_PREFIX, within_root
-from ...agent_gateway.command_match import segment_matches, writes_by_redirection
+from ...agent_gateway.native_equivalents import native_tool_denied
 from ...agent_gateway.tool_check import ToolDecision, allowed_by_default, candidate_paths, runs_shell
+from ...command_analysis.command_match import segment_matches
+from ...command_analysis.command_parser import writes_by_redirection
 from ...work_role_model.commands import role_command_allowed
 from ..protected_paths import KIND_CONFIRMED_TEST, path_matches, protected_kind, protected_message
 from ..run_texts import run_text
@@ -160,8 +162,6 @@ def _hard_core(command: str, cwd: str, root: str | None) -> ToolDecision | None:
 
 def _agent_tools_deny(phase: dict[str, Any], tool_name: str) -> ToolDecision | None:
     # The explicit NATIVE_EQUIVALENTS table, never a name heuristic.
-    from ...agent_tools_deny import native_tool_denied
-
     if tool_name.startswith(PLATFORM_MCP_TOOL_PREFIX):
         platform_name = tool_name.removeprefix(PLATFORM_MCP_TOOL_PREFIX)
         if platform_name in set(phase["tools"].get("deny") or []):

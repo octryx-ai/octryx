@@ -5,13 +5,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._connectors import (
+from app.schemas.admin.admin_panel import (
     MCPCatalogInstallRequest,
     MCPServerCreateRequest,
     MCPServerUpdateRequest,
 )
-from app.web._helpers.api_guards import _require_admin_api
-from app.web._helpers.context_runtime import _MCP_CATALOG
+from app.services.mcp_server_catalog import server_catalog
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 from .panel_branding_voice import router as panel_branding_voice_router
@@ -25,7 +25,7 @@ async def panel_mcp_list_servers(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_queries import list_mcp_servers
 
@@ -40,7 +40,7 @@ async def panel_mcp_catalog(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_queries import list_mcp_catalog
 
@@ -49,7 +49,7 @@ async def panel_mcp_catalog(
             db,
             workspace_id=workspace_id,
             mcp_client_manager=mcp_client_manager,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
         )
     )
 
@@ -60,7 +60,7 @@ async def panel_mcp_add_server(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_queries import serialize_mcp_server
@@ -81,7 +81,7 @@ async def panel_mcp_install_catalog_server(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_queries import serialize_mcp_server
@@ -91,7 +91,7 @@ async def panel_mcp_install_catalog_server(
         db,
         slug=slug,
         body=payload.model_dump(exclude_none=True),
-        catalog=_MCP_CATALOG,
+        catalog=server_catalog(),
         actor_user_id=admin.id,
     )
     return JSONResponse(await serialize_mcp_server(registration, mcp_client_manager=mcp_client_manager))
@@ -105,7 +105,7 @@ async def panel_mcp_update_server(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_queries import serialize_mcp_server
@@ -116,7 +116,7 @@ async def panel_mcp_update_server(
         name=name,
         workspace_id=workspace_id,
         body=payload.model_dump(exclude_none=True),
-        catalog=_MCP_CATALOG,
+        catalog=server_catalog(),
         actor_user_id=admin.id,
         mcp_client_manager=mcp_client_manager,
     )
@@ -130,14 +130,14 @@ async def panel_mcp_server_readiness(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...services.mcp_server_registry import mcp_server_readiness
 
     registration, readiness = await mcp_server_readiness(
         db,
         name=name,
         workspace_id=workspace_id,
-        catalog=_MCP_CATALOG,
+        catalog=server_catalog(),
     )
     return JSONResponse({"name": registration.name, **readiness.public()})
 
@@ -149,7 +149,7 @@ async def panel_mcp_connect(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_connections import connect_mcp_server
@@ -159,7 +159,7 @@ async def panel_mcp_connect(
             db,
             name=name,
             workspace_id=workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=admin.id,
             mcp_client_manager=mcp_client_manager,
         )
@@ -173,7 +173,7 @@ async def panel_mcp_disconnect(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_connections import disconnect_mcp_server
@@ -196,7 +196,7 @@ async def panel_mcp_delete_server(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_connections import delete_mcp_server
@@ -219,7 +219,7 @@ async def panel_mcp_list_tools(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_connections import list_mcp_server_tools
 

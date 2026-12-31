@@ -6,8 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
 from app.services.error_facts import error_facts
-from app.web._context import templates
-from app.web._helpers.page_admin_guard import LoginRequiredError, require_page_admin
+from app.web.context import templates
+from app.web.login_redirect import login_redirect
+from app.web.page_admin_guard import LoginRequiredError, require_page_admin
 
 router = APIRouter()
 
@@ -17,7 +18,7 @@ async def plugins_page(request: Request, db: AsyncSession = Depends(get_db)):
     try:
         user = await require_page_admin(request, db)
     except LoginRequiredError:
-        return RedirectResponse(url="/chat/login", status_code=303)
+        return login_redirect(request)
 
     try:
         from ...plugins.core.manager import get_all_discovered_plugins, load_plugins

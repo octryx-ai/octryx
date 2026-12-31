@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from app.tool_contracts.connector_ownership import SERVICE_ONLY_TOOLS
+
 from .agent_definition_snapshot import normalize_step_config
 from .agent_definition_validation_issues import ValidationIssue
 
@@ -13,7 +16,7 @@ from .agent_definition_validation_issues import ValidationIssue
 #: structurally valid because rejecting them would make publication stricter
 #: than dispatch; their execution stays gated by ``tool_access_policy`` and
 #: ``mcp_access_policy`` at dispatch time. This is an enumerated allowance, not
-#: an open-ended fallback: anything outside these prefixes and the registry is
+#: an open-ended fallback: anything outside these prefixes and the catalog is
 #: an ``unknown_tool`` error.
 DYNAMIC_TOOL_PREFIXES: tuple[str, ...] = ("run_flow_", "mcp__", "database_tool_", "rest__")
 
@@ -22,10 +25,7 @@ MAX_STEP_TYPE_LENGTH = 50
 
 def known_tool_names() -> frozenset[str]:
     # The same set the agent builder offers as ``tool_options``, so validation never rejects an offered tool.
-    from ..tools.definitions.connector_ownership import SERVICE_ONLY_TOOLS
-    from ..tools.registry import TOOL_REGISTRY
-
-    return frozenset(TOOL_REGISTRY.keys() - SERVICE_ONLY_TOOLS)
+    return BUILT_IN_TOOL_NAMES - SERVICE_ONLY_TOOLS
 
 
 def is_known_tool(tool_name: str, *, registry_names: frozenset[str]) -> bool:
@@ -35,6 +35,10 @@ def is_known_tool(tool_name: str, *, registry_names: frozenset[str]) -> bool:
     if name in registry_names:
         return True
     return any(name.startswith(prefix) and len(name) > len(prefix) for prefix in DYNAMIC_TOOL_PREFIXES)
+
+
+def validate_definition_steps(steps: list[Any]) -> list[ValidationIssue]:
+    return [*_validate_step_order(steps), *_validate_steps(steps)]
 
 
 def _validate_step_order(steps: list[Any]) -> list[ValidationIssue]:

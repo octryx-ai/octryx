@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from app.models import Project, UserProject, WorkItem
 from app.models.runtime.team_facts import OutcomeFactDaily
-from app.services.observability.team_facts import add_facts
+from app.services.team_facts.store import add_facts
 from app.time_utils import utc_now
 from tests.devices.device_support import user_named
 from tests.policy_engine_support import bearer

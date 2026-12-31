@@ -211,7 +211,7 @@ async def test_automatic_runs_skip_closed_items_and_wait_24_hours(db, monkeypatc
 
 
 def test_the_runner_dispatches_under_its_own_registered_owner():
-    from app.services.model_gateway.dispatch_owners import DISPATCH_OWNERS
+    from app.services.model_dispatch.owners import DISPATCH_OWNERS
 
     owner = DISPATCH_OWNERS[governed_run.DISPATCH_OWNER]
     assert owner.module == "app/services/work_item_analysis/governed_run.py" and owner.requires_admission

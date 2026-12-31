@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { SelectedWorkspace, WorkspaceFileEntry } from "../chatWorkspaceTypes";
+import { withFileOrigins, type FileOrigins } from "./workspaceFileOrigins";
 import { relativeParent } from "./workspaceSidePanelHelpers";
 
 export type WorkspaceTab = "files" | "changes";
@@ -26,6 +27,9 @@ export function useWorkspaceSidePanelState(rootPath: string | undefined) {
     setSelectedPaths([]);
     setLoadingDirectories({});
     setBulkMode(false);
+    setQuery("");
+    setSearchResults([]);
+    setExpandedPaths({});
   }, [rootPath]);
 
   return {
@@ -58,17 +62,15 @@ function groupByParent(displayedFiles: WorkspaceFileEntry[]) {
 }
 
 export function useWorkspaceSidePanelLists(
-  workspace: SelectedWorkspace | null | undefined,
+  workspace: (SelectedWorkspace & { fileOrigins?: FileOrigins }) | null | undefined,
   loweredQuery: string,
   searchResults: WorkspaceFileEntry[],
   selectedPaths: string[],
 ) {
-  const displayedFiles = useMemo(() => {
-    if (loweredQuery) {
-      return searchResults;
-    }
-    return workspace?.files ?? [];
-  }, [loweredQuery, searchResults, workspace?.files]);
+  const displayedFiles = useMemo(
+    () => withFileOrigins(loweredQuery ? searchResults : workspace?.files ?? [], workspace?.fileOrigins),
+    [loweredQuery, searchResults, workspace?.files, workspace?.fileOrigins],
+  );
 
   const filteredChanges = useMemo(() => {
     const changes = workspace?.changes ?? [];

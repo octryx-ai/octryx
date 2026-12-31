@@ -153,7 +153,7 @@ async def test_splunk_tools_cover_search_saved_searches_alerts_and_index_stats(m
         }
 
     monkeypatch.setattr("app.tools.connectors.splunk._splunk_export_search", fake_splunk_export_search)
-    monkeypatch.setattr("app.tools.connectors.newrelic._splunk_export_search", fake_splunk_export_search)
+    monkeypatch.setattr("app.tools.connectors.splunk._splunk_export_search", fake_splunk_export_search)
     monkeypatch.setattr("app.tools.connectors.splunk._splunk_json", fake_splunk_json)
 
     context = ToolContext(

@@ -14,13 +14,16 @@ VECTOR_TABLE = "knowledge_evidence_vectors"
 _ACL = " AND acl_keys && CAST(:principals AS text[])"
 _PRODUCTS = " AND products && CAST(:products AS text[])"
 _VERSION = " AND version = :version"
+# In the scan, so an omitted revision never takes a place under the row bound. An empty list omits nothing.
+_NOT_EXCLUDED = " AND revision_id <> ALL(CAST(:excluded_revisions AS text[]))"
 _ONE = (
     f"SELECT evidence_key, body_text FROM {INDEX_TABLE}, plainto_tsquery('simple', :term) AS q "
-    "WHERE project_id = :project_id AND body_tsv @@ q"
+    "WHERE project_id = :project_id AND body_tsv @@ q" + _NOT_EXCLUDED
 )
 _TWO = (
     f"SELECT evidence_key, body_text FROM {INDEX_TABLE}, plainto_tsquery('simple', :term_a) AS qa, "
     "plainto_tsquery('simple', :term_b) AS qb WHERE project_id = :project_id AND body_tsv @@ qa AND body_tsv @@ qb"
+    + _NOT_EXCLUDED
 )
 _ONE_ORDER = " ORDER BY ts_rank_cd(body_tsv, q) DESC, evidence_key LIMIT :cap"
 _TWO_ORDER = " ORDER BY ts_rank_cd(body_tsv, qa && qb) DESC, evidence_key LIMIT :cap"
@@ -57,7 +60,8 @@ def vector_search(dimensions: int, scope: str) -> str:
         f"(CAST(v.embedding AS {typed}) <=> CAST(CAST(:vector AS text) AS {typed})) AS distance "
         f"FROM {VECTOR_TABLE} AS v JOIN {INDEX_TABLE} AS i "
         "ON i.project_id = v.project_id AND i.evidence_key = v.evidence_key "
-        "WHERE v.project_id = :project_id AND v.space_key = :space_key"
+        "WHERE v.project_id = :project_id AND v.space_key = :space_key "
+        "AND i.revision_id <> ALL(CAST(:excluded_revisions AS text[]))"
         + scope
         + " ORDER BY distance, i.evidence_key LIMIT :k"
     )
@@ -91,8 +95,20 @@ READ_VECTOR = (
     f"SELECT CAST(embedding AS text) AS vector FROM {VECTOR_TABLE} "
     "WHERE project_id = :project_id AND space_key = :space_key AND evidence_key = :evidence_key"
 )
+COUNT_REVISION_VECTORS = (
+    "SELECT i.revision_id AS revision_id, count(*) AS total, "
+    "count(*) FILTER (WHERE v.evidence_key IS NOT NULL" + _I_ACL + ") AS searchable "
+    f"FROM {INDEX_TABLE} AS i LEFT JOIN {VECTOR_TABLE} AS v "
+    "ON v.project_id = i.project_id AND v.evidence_key = i.evidence_key AND v.space_key = :space_key "
+    "WHERE i.project_id = :project_id AND i.revision_id = ANY(CAST(:revisions AS text[])) GROUP BY i.revision_id"
+)
 VECTOR_TABLE_PRESENT = f"SELECT to_regclass('{VECTOR_TABLE}') IS NOT NULL AS present"
 
 SET_VECTOR_KEYS = MappingProxyType({ops.set_vector_operation(key): key for key in EMBEDDING_SPACES})
 READ_VECTOR_KEYS = MappingProxyType({ops.read_vector_operation(key): key for key in EMBEDDING_SPACES})
-VECTOR_KEYS = frozenset(VECTOR_SCOPES) | frozenset(SET_VECTOR_KEYS) | frozenset(READ_VECTOR_KEYS)
+VECTOR_KEYS = (
+    frozenset(VECTOR_SCOPES)
+    | frozenset(SET_VECTOR_KEYS)
+    | frozenset(READ_VECTOR_KEYS)
+    | frozenset({ops.COUNT_REVISION_VECTORS})
+)

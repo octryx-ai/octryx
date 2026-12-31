@@ -44,6 +44,11 @@ class TestCommandOutcome:
                 "command": str(command or "")[:300], "excerpt": str(excerpt or "")[-MAX_EXCERPT:]}
 
 
+def reports_tests(text: str) -> bool:
+    # A runner's summary, or a test module it could not collect: the runner itself started.
+    return any(pattern.search(text) for pattern in (*_SUMMARIES, _COLLECTION))
+
+
 def _exit_code(text: str, result: Mapping[str, Any]) -> int | None:
     raw = result.get("exit_code", result.get("returncode"))
     if type(raw) is int:
@@ -143,4 +148,4 @@ def reclassify(uses: Iterable[Any], prefixes: Iterable[Iterable[str]]) -> tuple[
 
 
 __all__ = ["ENVIRONMENT", "NOT_RUN", "NOT_RUN_TOOL", "RAN", "TestCommandOutcome", "classify",
-           "environment_failure", "reclassify", "runner_not_started"]
+           "environment_failure", "reclassify", "reports_tests", "runner_not_started"]

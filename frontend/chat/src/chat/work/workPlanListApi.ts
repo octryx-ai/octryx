@@ -1,4 +1,4 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type { WorkItem } from "./workItemTypes";
 import type { WorkChangePlanList, WorkChangePlanListQuery } from "./workPlanListTypes";
 

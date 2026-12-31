@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from app.services.outbound_egress import connection_rule, egress_transport
+from app.services.outbound_egress import connection_rule, egress_transport, is_read_method, require_write_answer
 
 from ...services.request_analysis import (
     effective_limit_from_request_analysis,
@@ -117,6 +117,19 @@ def _headers_with_basic(
     return headers
 
 
+async def _send(method: str, url: str, *, connection: str, timeout: int, reads: bool, auth: httpx.Auth | None = None,
+                **request: Any) -> httpx.Response:
+    # ``reads``: a query sent as POST. Any other write is sent once and answered by its own response.
+    follows = reads or is_read_method(method)
+    async with httpx.AsyncClient(
+        timeout=timeout, follow_redirects=follows, transport=egress_transport(connection), auth=auth
+    ) as client:
+        response = await client.request(method, url, **request)
+    if not follows:
+        require_write_answer(response)
+    return response
+
+
 async def _http_json(
     method: str,
     url: str,
@@ -126,12 +139,11 @@ async def _http_json(
     json_body: dict[str, Any] | None = None,
     timeout: int = 30,
     connection: str,
+    reads: bool = False,
     auth: httpx.Auth | None = None,
 ) -> Any:
-    async with httpx.AsyncClient(
-        timeout=timeout, follow_redirects=True, transport=egress_transport(connection), auth=auth
-    ) as client:
-        response = await client.request(method, url, headers=headers, params=params, json=json_body)
+    response = await _send(method, url, connection=connection, timeout=timeout, reads=reads, auth=auth,
+                           headers=headers, params=params, json=json_body)
     if response.status_code >= 400:
         log_refusal(connection, method, url, response)
     response.raise_for_status()
@@ -155,11 +167,12 @@ async def _http_form_json(
     form_data: dict[str, Any] | None = None,
     timeout: int = 30,
     connection: str,
+    reads: bool = False,
 ) -> Any:
     request_headers = dict(headers or {})
     request_headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, transport=egress_transport(connection)) as client:
-        response = await client.request(method, url, headers=request_headers, params=params, data=form_data)
+    response = await _send(method, url, connection=connection, timeout=timeout, reads=reads,
+                           headers=request_headers, params=params, data=form_data)
     response.raise_for_status()
     if not response.content:
         return {}
@@ -175,10 +188,10 @@ async def _http_response(
     json_body: dict[str, Any] | None = None,
     timeout: int = 30,
     connection: str,
+    reads: bool = False,
 ) -> httpx.Response:
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, transport=egress_transport(connection)) as client:
-        response = await client.request(method, url, headers=headers, params=params, json=json_body)
-    return response
+    return await _send(method, url, connection=connection, timeout=timeout, reads=reads,
+                       headers=headers, params=params, json=json_body)
 
 
 async def _http_text(
@@ -190,9 +203,10 @@ async def _http_text(
     json_body: dict[str, Any] | None = None,
     timeout: int = 30,
     connection: str,
+    reads: bool = False,
 ) -> str:
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, transport=egress_transport(connection)) as client:
-        response = await client.request(method, url, headers=headers, params=params, json=json_body)
+    response = await _send(method, url, connection=connection, timeout=timeout, reads=reads,
+                           headers=headers, params=params, json=json_body)
     response.raise_for_status()
     return response.text
 

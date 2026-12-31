@@ -25,26 +25,6 @@ from tests.support.dev_launcher_test_support import requires_process_tools
 pytestmark = [requires_process_tools, requires_alembic]
 
 
-MIGRATION_METADATA_IMPORT = "from app.db.migration_metadata import load_migration_metadata"
-
-
-def _take_metadata_from_migration_metadata(sandbox: Sandbox) -> None:  # noqa: F811
-    env_py = sandbox.backend / "alembic" / "env.py"
-    source = env_py.read_text(encoding="utf-8")
-    if MIGRATION_METADATA_IMPORT not in source:
-        lines = source.splitlines(keepends=True)
-        source = "".join(
-            line for line in lines if not line.startswith(("from app.db import", "from app.models import"))
-        )
-        source = source.replace(
-            "from alembic import context\n", f"from alembic import context\n{MIGRATION_METADATA_IMPORT}\n"
-        )
-        source = source.replace("target_metadata = Base.metadata", "target_metadata = load_migration_metadata()")
-    assert MIGRATION_METADATA_IMPORT in source and "target_metadata = load_migration_metadata()" in source
-    assert "from app.models import" not in source
-    env_py.write_text(source, encoding="utf-8")
-
-
 def _remove_versions(sandbox: Sandbox) -> str:  # noqa: F811
     shutil.rmtree(sandbox.versions)
     return f"'alembic heads' listed no revision because {sandbox.versions} is missing."
@@ -103,23 +83,19 @@ def test_database_is_shown_literally(sandbox: Sandbox) -> None:  # noqa: F811
     assert_went_on_to_the_frontend_build(sandbox, result)
 
 
-def test_env_py_taking_its_metadata_from_migration_metadata_migrates(sandbox: Sandbox) -> None:  # noqa: F811
-    # The env.py imports the models behind app.db.migration_metadata; the sandbox must follow.
-    _take_metadata_from_migration_metadata(sandbox)
+def test_env_py_loads_the_platform_and_the_mash_master_models_and_migrates(sandbox: Sandbox) -> None:  # noqa: F811
     record = sandbox.checkout / "data" / "metadata-loads"
 
     result = sandbox.run(SANDBOX_METADATA_RECORD=str(record))
 
     assert "Database is at Alembic head r2" in result.stdout
     # Loaded by env.py for the upgrade and again for the check of the current revision.
-    assert record.read_text(encoding="utf-8").splitlines() == ["loaded", "loaded"]
+    assert record.read_text(encoding="utf-8").splitlines() == ["app.models", "app.mash.master.models"] * 2
     assert sandbox.revisions_in_database() == ["r2"]
     assert_went_on_to_the_frontend_build(sandbox, result)
 
 
-def test_env_py_taking_its_metadata_from_migration_metadata_names_the_model_frame(sandbox: Sandbox) -> None:  # noqa: F811
-    _take_metadata_from_migration_metadata(sandbox)
-
+def test_a_model_import_failing_in_env_py_names_the_model_frame(sandbox: Sandbox) -> None:  # noqa: F811
     result = sandbox.run(SANDBOX_LIBRARY_FAILS="1")
 
     reason = "'alembic upgrade head' exited with status 1; the database is not at the Alembic head."

@@ -11,9 +11,9 @@ from sqlalchemy import select
 from app.models import WorkflowRun
 from app.services.pr_review_bot import sync as bot_sync
 from app.services.pr_review_bot import webhook as bot_webhook
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.settings import BotSettings, store_settings
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.runner import run_due_reviews
 from tests.pr_review_bot_flow_support import (  # noqa: F401
     FIXTURES,

@@ -61,7 +61,7 @@ async def test_the_author_requests_a_review_and_a_second_admin_publishes(client,
 async def test_the_author_cannot_publish_without_review_and_a_seed_marker_does_not_exempt(client, db):
     author = await make_admin(db)
     await db.commit()
-    from app.services.workflow_runs.seeding import SEED_MARKER, definition_digest
+    from app.services.flow_seed_contract import SEED_MARKER, definition_digest
 
     definition = result_definition()
     version = await _draft(client, author, definition, runtime_settings={

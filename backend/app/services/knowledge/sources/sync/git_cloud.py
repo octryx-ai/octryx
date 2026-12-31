@@ -7,15 +7,18 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
+
 from .....models.project.knowledge_source_sync import CONNECTOR_KIND_GIT_REPOSITORY
 from ....connector_auth.atlassian import AtlassianCredential
 from ....named_connections.resolver import with_secrets
 from ....named_connections.route_planner import plan_route
 from ....project.service import get_project_config
+from ....repository_hosts import HOST_BITBUCKET_DATACENTER
 from .connections import PublicGitConnection, merged_tool_config
 from .contract import REASON_CONNECTION_NOT_CONFIGURED, REASON_CONNECTION_NOT_CONFIGURED_FOR_SCOPE, ConnectorError
 from .git_config import FETCH_REMOTE_GIT, HOST_KIND
-from .git_hosts import HOST_BITBUCKET_DATACENTER, parse_repository_url
+from .git_hosts import parse_repository_url
 
 _PROBE_TOOL = "get_bitbucket_build_statuses"  # a read the Bitbucket connector routes by repository
 
@@ -77,6 +80,8 @@ async def git_repository_connection(
     location = parse_repository_url(remote, known_host_only=True)
     if location.host is None or not location.host.credential_connector:
         return PublicGitConnection()
+    if location.host.credential_connector not in providers():
+        raise ConnectorError(REASON_CONNECTION_NOT_CONFIGURED)
     workspace, repo = (part.lower() for part in location.path.split("/", 1))
     config = await _bitbucket_cloud_config(db, project_id, workspace, repo)
     email = str(config.get("bitbucket_username") or "").strip()

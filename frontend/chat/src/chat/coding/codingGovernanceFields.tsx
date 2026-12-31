@@ -1,5 +1,7 @@
 // Labelled form fields of the Coding governance editors: JSON, text, select, checkboxes and known-value lists.
+import { useLocale } from "../../i18n/index";
 import { jsonFieldError, type JsonFieldKind } from "./codingGovernanceForm";
+import { pipelineText } from "./governance/deliveryPipelineGerman";
 
 export function JsonField({
   label,
@@ -14,13 +16,14 @@ export function JsonField({
   kind: JsonFieldKind;
   onChange: (value: string) => void;
 }) {
+  const locale = useLocale();
   const error = jsonFieldError(value, kind);
   return (
     <label className={`coding-policy-editor__field coding-gov-field ${error ? "is-invalid" : ""}`}>
       <span>{label}</span>
       <textarea value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} aria-invalid={Boolean(error)} />
       <small className="coding-gov-help">{help}</small>
-      {error ? <small className="coding-gov-error">{error}</small> : null}
+      {error ? <small className="coding-gov-error">{pipelineText(locale, error)}</small> : null}
     </label>
   );
 }

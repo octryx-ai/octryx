@@ -8,16 +8,19 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...office.template import normalize_office_template_library
-from ...session.workspace import save_session_workspace_settings
-from ...session.workspace_storage import normalize_workspace_storage_backend, normalize_workspace_storage_prefix
-from ...session.workspace_sync import save_workspace_sync_policy_settings
+from ...config_contracts.office_templates import normalize_office_template_library
+from ...config_contracts.session_workspace import (
+    normalize_workspace_storage_backend,
+    normalize_workspace_storage_prefix,
+)
+from ...config_store.values import set_system_config_value
+from ...session_workspace.workspace import save_session_workspace_settings
+from ...session_workspace.workspace_sync import save_workspace_sync_policy_settings
 from ...system_config import (
     AGENT_OFFICE_TEMPLATE_LIBRARY_KEY,
     AGENT_SESSION_WORKSPACE_STORAGE_BACKEND_KEY,
     AGENT_SESSION_WORKSPACE_STORAGE_BUCKET_KEY,
     AGENT_SESSION_WORKSPACE_STORAGE_PREFIX_KEY,
-    set_system_config_value,
 )
 
 _SYNC_POLICY_FIELDS = (

@@ -151,8 +151,8 @@ async def test_removing_a_flow_removes_its_schedule_and_keeps_its_runs(client, d
 
 def test_only_the_closed_read_only_shape_is_self_publishable_and_the_generic_path_keeps_four_eyes(tickets):  # noqa: F811
     from app.services.flow_publish_review import needs_four_eyes
-    from app.services.flows.self_publish import self_publishable
     from app.services.flows.templates import template_definition
+    from app.services.workflow_runs.self_publish import self_publishable
 
     brief = template_definition("daily_brief", {"sources": [{"step": "a", "source": SOURCE}]})
     assert self_publishable(brief)

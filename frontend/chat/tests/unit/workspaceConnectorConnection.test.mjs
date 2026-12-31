@@ -18,7 +18,7 @@ import TestRenderer from "react-test-renderer";
 import { connectionDraft, connectionUrl, ownConnectionReady, parseConnection } from "../../src/admin/components/projectsTab/workspaceConnectionModel.ts";
 import { connectionLoadFailure, globalConnectionNote, testResultText } from "../../src/admin/components/projectsTab/workspaceConnectionMessages.ts";
 import { rebindFocusField, rebindRefusalOf, rebindRefusalText } from "../../src/admin/components/projectsTab/workspaceConnectionRebind.ts";
-import { readJson as adminReadJson } from "../../src/admin/utils/adminPanelHelpers.ts";
+import { readJson as adminReadJson } from "../../src/features/format/adminPanelHelpers.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -221,7 +221,7 @@ test("a saved own connection tests without retyping its secret; switching back t
 
 test("Save access carries enablement and allowlists only; an own connection counts as runtime-ready", async () => {
   const { ProjectConnectorSettingsSection } = load("admin/components/projectsTab/ProjectConnectorSettingsSection.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const access = {
     connector_name: "confluence", label: "Confluence", description: "", limit_fields: ["confluence_allowed_spaces", "confluence_allowed_pages"],
     global_configured: false, global_active: false, project_enabled: true, project_limits: { confluence_allowed_spaces: ["DEMO"] },
@@ -253,7 +253,7 @@ test("Save access carries enablement and allowlists only; an own connection coun
 
 test("a Workspace Bitbucket served by its named connection needs no global entry and is never 'Global setup required'", async () => {
   const { ProjectConnectorSettingsSection } = load("admin/components/projectsTab/ProjectConnectorSettingsSection.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const { DESCRIPTORS } = await import("./namedConnectorDescriptors.mjs");
   const access = {
     connector_name: "bitbucket", label: "Bitbucket", description: "", limit_fields: ["bitbucket_allowed_repos"],
@@ -408,7 +408,7 @@ test("rendered R1: a refused save says the same and focuses the secret field", a
 
 test("rendered R2: a refused access save shows the server's message in its panel", async () => {
   const { ProjectConnectorSettingsSection } = load("admin/components/projectsTab/ProjectConnectorSettingsSection.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const access = {
     connector_name: "confluence", label: "Confluence", description: "", limit_fields: ["confluence_allowed_spaces"],
     global_configured: true, global_active: true, project_enabled: true, project_limits: {}, inherited_limits: {},

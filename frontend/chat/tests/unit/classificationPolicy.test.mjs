@@ -21,14 +21,14 @@ import {
   RULE_COLUMNS,
   policyLoadErrorText,
   readClassificationPolicy,
-} from "../../src/admin/components/dataClassification/classificationPolicyModel.ts";
+} from "../../src/features/dataClassification/classificationPolicyModel.ts";
 import { cellDisplay, cellOptions, cellValue, matrixRows, setCell as setMatrixCell } from "../../src/admin/components/dataClassification/classificationMatrixRows.ts";
 import { draftBarText, readVersions, versionErrorText } from "../../src/admin/components/dataClassification/classificationVersionsModel.ts";
 import { budgetLines, readWorkspacePolicy, ruleLines, seatText, toolRuleLine } from "../../src/chat/agents/workspacePolicyModel.ts";
-import { agentsPolicyHref, readUrlAgentsView } from "../../src/chat/agents/agentsFocus.ts";
-import { effectLines, readWorkspaceClassification } from "../../src/admin/components/dataClassification/dataClassificationModel.ts";
-import { seatClassificationRefusal, seatReasonText, seatSwitchDisabled } from "../../src/admin/components/dataClassification/dataClassificationSeat.ts";
-import { ADMIN_AREA_CONFIGS, resolveAdminAreaForTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { agentsPolicyHref, readUrlAgentsView } from "../../src/features/agents/agentsFocus.ts";
+import { effectLines, readWorkspaceClassification } from "../../src/features/dataClassification/dataClassificationModel.ts";
+import { seatClassificationRefusal, seatReasonText, seatSwitchDisabled } from "../../src/features/dataClassification/dataClassificationSeat.ts";
+import { ADMIN_AREA_CONFIGS, resolveAdminAreaForTab } from "../../src/features/navigation/adminPanelAreas.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -71,7 +71,7 @@ test("the matrix left the navigation for a hidden page of Admin › Rules (E6); 
   // Rules opens on Policies; the not yet served rule list (adminRules) is no page.
   assert.deepEqual(governance.tabs.map((tab) => [tab.id, tab.adminOnly ?? false]),
     [["cedarPolicies", false], ["policyTestBench", false],
-      ["approvalRule", true], ["policies", false], ["commandSafety", false], ["contentSecurity", false],
+      ["researchPolicies", true], ["approvalRule", true], ["policies", false], ["commandSafety", false], ["contentSecurity", false],
       ["classificationPolicy", false]]);
   // Policy UX: the test bench is a tab of the Policies page (a hidden route); decisions live in Observability.
   assert.ok(governance.tabs.filter((tab) => tab.id !== "cedarPolicies").every((tab) => tab.hidden && tab.parent === "cedarPolicies"));
@@ -80,7 +80,7 @@ test("the matrix left the navigation for a hidden page of Admin › Rules (E6); 
   const { AGENTS_NAV_ITEMS } = load("chat/agents/AgentsAreaNav.tsx");
   assert.deepEqual(json(AGENTS_NAV_ITEMS.filter((item) => item.section === "Governance").map((item) => [item.key, item.label])),
     [["classification", "Seats & data classification"], ["policy", "Policy"]]);
-  const tabs = fs.readFileSync(path.join(SRC, "admin/config/areaPagesAdminTabs.tsx"), "utf8");
+  const tabs = fs.readFileSync(path.join(SRC, "features/navigation/areaPagesAdminTabs.tsx"), "utf8");
   assert.match(tabs, /id: "classificationPolicy",\s+label: "Classification",\s+icon:/, "the sidebar has its icon");
   const content = fs.readFileSync(path.join(SRC, "admin/components/AdminPanelContent.tsx"), "utf8");
   assert.match(content, /case "classificationPolicy":\s+return renderLazyTab\(<AdminClassificationPolicy isAdmin=\{isAdmin\} \/>\);/);
@@ -88,7 +88,7 @@ test("the matrix left the navigation for a hidden page of Admin › Rules (E6); 
 
 test("no level name of the platform is written into the matrix or the policy view", () => {
   for (const file of [
-    "admin/components/dataClassification/classificationPolicyModel.ts",
+    "features/dataClassification/classificationPolicyModel.ts",
     "admin/components/dataClassification/AdminClassificationPolicy.tsx",
     "admin/components/dataClassification/useClassificationPolicyState.ts",
     "admin/components/dataClassification/ClassificationPolicyDrawers.tsx",
@@ -515,7 +515,7 @@ test("rendered Data classification card: links to the Policy view for everyone, 
     assert.deepEqual(byTestId(member, "classification-links")[0].findAllByType("button").map(text), ["See this Workspace's policy"]);
   } finally { act(() => member.unmount()); }
   // Outside the Agents area (Workspace settings) the Policy link is an address.
-  const card = load("admin/components/dataClassification/WorkspaceDataClassificationCard.tsx", {
+  const card = load("features/dataClassification/WorkspaceDataClassificationCard.tsx", {
     fetch: server((call) => (call.url.endsWith("/seat-mode") ? { status: 200, body: { seat_mode: "forbidden" } }
       : { status: 200, body: { effective: "team", source: "workspace", levels: [{ value: "team" }], can_edit: true } })).fetch, window: windowStub() });
   let settings;

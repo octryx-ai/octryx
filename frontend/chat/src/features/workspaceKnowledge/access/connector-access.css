@@ -1,0 +1,36 @@
+/* Knowledge › Sources: the source access overview. Table and labels come from src/layout. Tokens only. */
+.connector-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-2); }
+.connector-access p { margin: 0; font-size: var(--ds-text-sm); line-height: var(--ds-leading); }
+.connector-access > a { justify-self: start; font-size: var(--ds-text-sm); }
+.connector-access .connector-access__muted { color: var(--muted); font-size: var(--ds-text-xs); }
+.connector-access__filter,
+.connector-access__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.connector-access__actions { flex-wrap: nowrap; justify-content: flex-end; }
+.connector-access__filter .admin-panel__action-btn[aria-pressed="true"] {
+  border-color: var(--border-strong); background: var(--surface-overlay-hover); color: var(--text);
+}
+.connector-access__actions .admin-panel__action-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.connector-access__source { display: grid; gap: var(--ds-space-1); min-width: 9rem; overflow-wrap: anywhere; }
+.connector-access__findings { display: grid; gap: var(--ds-space-2); min-width: 14rem; margin: 0; padding: var(--ds-space-2) 0; list-style: none; }
+.connector-access__findings > li { display: grid; justify-items: start; gap: var(--ds-space-1); }
+
+@media (pointer: coarse), (max-width: 40rem) {
+  .connector-access .admin-panel__action-btn { min-height: var(--ds-control-touch); }
+}
+
+/* Phone: each source reads as a card with the column names beside the counts. */
+@media (max-width: 40rem) {
+  .connector-access .ds-table-wrap .ds-table,
+  .connector-access .ds-table tbody { display: block; }
+  .connector-access .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .connector-access .ds-table .ds-table__row { display: block; padding: var(--ds-space-3); border-bottom: 1px solid var(--ds-line); }
+  .connector-access .ds-table .ds-table__row:last-child { border-bottom: 0; }
+  .connector-access .ds-table .ds-table__row .ds-table__td {
+    display: block; width: auto; height: auto; padding: var(--ds-space-1) 0; border: 0; white-space: normal; text-align: left;
+  }
+  .connector-access__cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-2); }
+  .connector-access__cell::before { content: attr(data-label); color: var(--muted); font-size: var(--ds-text-xs); overflow-wrap: anywhere; }
+  .connector-access__source,
+  .connector-access__findings { min-width: 0; }
+  .connector-access__actions { flex-wrap: wrap; justify-content: flex-start; }
+}

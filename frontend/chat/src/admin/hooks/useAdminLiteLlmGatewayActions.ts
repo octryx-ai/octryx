@@ -1,6 +1,6 @@
 import { boundedAdminErrorText } from "../components/providerTab/litellmGatewayContract";
 import type { Dispatch, SetStateAction } from "react";
-import type { AdminProvider } from "../types/adminPanelTypes.usersProviders";
+import type { AdminProvider } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { GatewayCreatePayload, GatewayUpdatePayload } from "../components/providerTab/litellmGatewayTypes";
 import type { ReadJsonFn } from "./useAdminTabLoader.types";
 

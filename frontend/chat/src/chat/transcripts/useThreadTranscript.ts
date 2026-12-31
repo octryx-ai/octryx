@@ -1,6 +1,6 @@
 import type { ChatMessage, SelectedSession } from "../../chatThreadTypes";
-import { useTranscriptViewer } from "./TranscriptButton";
 import { useThreadDeviceJobIds, useTranscriptItems } from "./useTranscriptItems";
+import { useTranscriptViewer } from "./useTranscriptViewer";
 
 export function isDeviceThread(selectedSession: SelectedSession | null, runsOnDevice: boolean, messages: ChatMessage[]): boolean {
   const gatewaySession = selectedSession?.agentType === "external_agent";

@@ -2,10 +2,12 @@
 phase shell rules; all inert while the Workspace switch is off."""
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from mcp.server.auth.provider import AccessToken
 from sqlalchemy import select
 
 from app.models import Session as AgentSession
@@ -24,8 +26,6 @@ from app.services.workflow_runs.work_roles import work_role_members
 from app.tools.context import ToolContext
 from tests.chat_connector_writes_support import CHAT_STATE, EPIC, JIRA
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
-
-pytestmark = pytest.mark.asyncio
 
 
 def _grant(*roles: HeldRole, enforced: bool = True) -> WorkRoleGrant:
@@ -61,6 +61,7 @@ async def _assign(db, workspace, user_id, key, *, switch=True):
 
 
 
+@pytest.mark.asyncio
 async def test_the_chat_names_why_it_has_no_tools_and_a_trusted_role_is_announced():
     messages = [{"role": "system", "content": "base"}, {"role": "user", "content": "create the epic"}]
     noted = with_prompt_note(messages, prompt_note(_grant()))
@@ -99,6 +100,7 @@ async def chat(db, monkeypatch):
     return context, calls
 
 
+@pytest.mark.asyncio
 async def test_a_chat_call_outside_the_roles_is_refused_by_name_and_does_not_run(chat):
     from app.tools.registry import execute_tool
 
@@ -109,6 +111,7 @@ async def test_a_chat_call_outside_the_roles_is_refused_by_name_and_does_not_run
     assert nothing["code"] == "work_role_none" and "Workspace admin" in nothing["error"] and calls == []
 
 
+@pytest.mark.asyncio
 async def test_a_trusted_role_writes_without_the_per_call_card_and_an_untrusted_one_is_asked(chat):
     from app.tools.registry import execute_tool
 
@@ -141,23 +144,25 @@ def test_delivery_is_granted_per_connection():
 
 # --- client (MCP) -------------------------------------------------------------------------------------------------
 
+@pytest.mark.asyncio
 async def test_the_client_lists_and_calls_only_what_the_roles_grant(db, monkeypatch):
     from app.services import mcp_knowledge_protocol
 
     workspace, member = await _seeded(db)
     await db.commit()
 
-    async def connection_workspace(server, session):
-        return workspace
+    token = AccessToken(token="test", client_id=member, scopes=[mcp_knowledge_protocol.WORK_MCP_SCOPE],
+                        resource=json.dumps({"bound_project_ids": [workspace]}))
+    request = SimpleNamespace(scope={"user": SimpleNamespace(access_token=token)}, headers={})
+    context = SimpleNamespace(request_context=SimpleNamespace(request=request))
 
     @asynccontextmanager
     async def test_session():
         yield db
 
-    monkeypatch.setattr(mcp_knowledge_protocol, "_connection_workspace", connection_workspace)
-    monkeypatch.setattr(mcp_knowledge_protocol, "_connection_user", lambda server: member)
     monkeypatch.setattr(mcp_knowledge_protocol, "async_session_factory", test_session)
     server = mcp_knowledge_protocol.build_knowledge_mcp_server()
+    monkeypatch.setattr(server, "get_context", lambda: context)
     before = {tool.name for tool in await server.visible_tools()}
     assert "work_item_create" in before, "switch off: nothing changes"
 
@@ -175,6 +180,7 @@ async def test_the_client_lists_and_calls_only_what_the_roles_grant(db, monkeypa
 
 # --- deciders and the product-owner gate -------------------------------------------------------------------------
 
+@pytest.mark.asyncio
 async def test_the_po_gate_checks_the_function_not_a_role_name(db):
     workspace, member = await _seeded(db)
     user = await db.get(User, member)
@@ -189,6 +195,7 @@ async def test_the_po_gate_checks_the_function_not_a_role_name(db):
     assert await po_function_refusal(db, run, user) is None
 
 
+@pytest.mark.asyncio
 async def test_function_deciders_validate_and_seed_role_keys_resolve_through_the_new_assignments(db):
     assert validate_decider_config({"decider": "function:decide_as_po"}) == ""
     assert validate_decider_config({"decider": "function:Not Valid"}) != ""

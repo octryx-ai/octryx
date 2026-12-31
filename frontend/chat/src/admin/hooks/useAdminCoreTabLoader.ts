@@ -1,12 +1,12 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { AdminProvider, AdminToolCatalogEntry, AdminUser } from "../types/adminPanelTypes.usersProviders";
+import type { AdminProvider, AdminToolCatalogEntry, AdminUser } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { AdminProjectQuality } from "../types/projectQualityTypes";
 import {
   DEFAULT_PAGINATION_LIMIT,
   resolvePaginationLimit,
   resolvePaginationOffset,
 } from "../utils/adminPagination";
-import { isObjectRecord } from "../utils/adminPanelHelpers";
+import { isObjectRecord } from "../../features/format/adminPanelHelpers";
 
 type ReadJsonFn = <T>(input: RequestInfo, init?: RequestInit) => Promise<T>;
 

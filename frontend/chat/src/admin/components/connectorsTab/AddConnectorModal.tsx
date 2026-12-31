@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { text as t, useLocale } from "../../../i18n/index";
 import { SidePanel } from "../../../layout/SidePanel";
 import {
   connectorCredentialSummary,
+  connectorDescription,
   connectorToolCount,
   sortConnectorCatalog,
 } from "./connectorCatalog";
@@ -25,6 +27,7 @@ function ConnectorCatalogOptions({ connectors, colors, icons, onChoose }: {
   icons: Record<string, ReactNode>;
   onChoose: (connector: ConnectorTemplate) => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="admin-option-list">
       {sortConnectorCatalog(
@@ -54,11 +57,11 @@ function ConnectorCatalogOptions({ connectors, colors, icons, onChoose }: {
                   {connector.label}
                 </div>
                 <div className="admin-option-card__desc">
-                  {connector.description}
+                  {connectorDescription(connector.description, locale)}
                 </div>
                 <div className="admin-option-card__desc">
-                  {connectorCredentialSummary(connector)} ·{" "}
-                  {connectorToolCount(connector)}
+                  {connectorCredentialSummary(connector, locale)} ·{" "}
+                  {connectorToolCount(connector, locale)}
                 </div>
               </div>
             </button>
@@ -70,6 +73,7 @@ function ConnectorCatalogOptions({ connectors, colors, icons, onChoose }: {
 
 /** The search over the connectors not yet configured. */
 function ConnectorCatalogSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const label = t(useLocale(), "Search connectors", "Connectors suchen");
   return (
     <label className="thread-search thread-search--inline">
       <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -82,8 +86,8 @@ function ConnectorCatalogSearch({ value, onChange }: { value: string; onChange: 
         onChange={(e) =>
           onChange(e.target.value)
         }
-        placeholder="Search connectors"
-        aria-label="Search connectors"
+        placeholder={label}
+        aria-label={label}
       />
     </label>
   );
@@ -99,9 +103,10 @@ function AddConnectorBody({ available, search, setSearch, filtered, colors, icon
   icons: Record<string, ReactNode>;
   onChoose: (connector: ConnectorTemplate) => void;
 }) {
+  const locale = useLocale();
   return available === 0 ? (
     <div className="admin-panel__empty-state">
-      All available connectors are already configured.
+      {t(locale, "All available connectors are already configured.", "Alle verfügbaren Connectors sind bereits konfiguriert.")}
     </div>
   ) : (
     <>
@@ -111,7 +116,7 @@ function AddConnectorBody({ available, search, setSearch, filtered, colors, icon
       />
       {filtered.length === 0 ? (
         <div className="admin-panel__empty-state">
-          No connectors match your search.
+          {t(locale, "No connectors match your search.", "Keine passenden Connectors gefunden.")}
         </div>
       ) : (
         <ConnectorCatalogOptions
@@ -137,12 +142,13 @@ export function AddConnectorModal({ ctx }: AddConnectorModalProps) {
     setShowAddConnector,
     showAddConnector,
   } = ctx as Record<string, any>;
+  const locale = useLocale();
 
   return (
     <>
       {showAddConnector && (
         <SidePanel
-          title="Add connector"
+          title={t(locale, "Add connector", "Connector hinzufügen")}
           onClose={() => setShowAddConnector(false)}
           testId="connector-add-panel"
           footer={(
@@ -151,7 +157,7 @@ export function AddConnectorModal({ ctx }: AddConnectorModalProps) {
               className="admin-panel__action-btn"
               onClick={() => setShowAddConnector(false)}
             >
-              Cancel
+              {t(locale, "Cancel", "Abbrechen")}
             </button>
           )}
         >

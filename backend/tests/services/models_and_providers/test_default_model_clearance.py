@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, LLMModel, LLMProvider, User
-from app.services.knowledge.projection import workspace_classification_values as defaults
+from app.services.data_classification.instance_default import forget_admin_default, instance_default_for
 from app.services.model_catalog.default_clearance import AUDIT_ACTION, cleared_level
 from app.services.model_catalog.update import update_catalog_model
-from app.services.model_selection.platform_order import save_order
+from app.services.model_selection import platform_order
 from app.services.system_config.values import set_system_config_value
 
 pytestmark = pytest.mark.asyncio
@@ -21,7 +21,13 @@ DEFAULT_KEY = "knowledge.default_data_classification"
 def known_default_reset() -> Iterator[None]:
     # instance_default_for remembers an admin-set default per process; no test may leave one behind.
     yield
-    defaults._known_admin_default.clear()
+    forget_admin_default()
+
+
+async def save_order(db, **order) -> None:
+    # As the admin route saves it: with the Instance default in force.
+    instance_default, _state, _source = await instance_default_for(db)
+    await platform_order.save_order(db, instance_default=instance_default, **order)
 
 
 async def _models(db, *clearances: str | None) -> list[LLMModel]:
@@ -85,8 +91,8 @@ async def test_an_instance_default_of_none_clears_nothing(db):
 
 
 async def test_a_gateway_alias_is_never_cleared_above_the_class_it_declares(db):
+    from app.services.gateway_contract.alias_catalog import GATEWAY_CONFIG_KEY
     from app.services.model_catalog.alias_mirror import alias_entries
-    from app.services.model_gateway.litellm.alias_catalog import GATEWAY_CONFIG_KEY
 
     await set_system_config_value(db, key=DEFAULT_KEY, value="confidential")
     alias = f"route-{uuid.uuid4().hex[:6]}"
@@ -113,8 +119,8 @@ def test_a_default_above_what_a_model_may_be_cleared_for_takes_the_highest_model
 async def test_a_refusal_for_a_model_the_catalog_already_clears_is_not_named_as_not_cleared(db):
     from types import SimpleNamespace
 
+    from app.services.model_access.policy import POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED
     from app.services.model_catalog.not_cleared import not_cleared
-    from app.services.model_gateway.litellm.policy import POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED
     from app.services.model_gateway.litellm.runtime_admission import ADMISSION_DENIAL_KEY
     from tests.factories import make_project
 

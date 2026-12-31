@@ -1,5 +1,5 @@
 // PR review bot › the panel's option texts and hints. Data only.
-import type { BotStatusPolicy, BotTrigger } from "./prReviewBotModel";
+import type { BotStatusPolicy, BotTrigger } from "./prReviewBotTypes";
 
 export const TRIGGER_OPTIONS: Record<BotTrigger, { title: string; desc: string; short: string; recommended?: boolean }> = {
   off: { title: "Off", desc: "Nothing is reviewed or posted on this repository.", short: "Off" },
@@ -15,8 +15,8 @@ export const STATUS_OPTIONS: Record<BotStatusPolicy, { title: string; desc: stri
   gate: { title: "Required check", short: "Required check",
     desc: "The status fails when the review finds a blocking problem (high or medium)." },
 };
-export const GATE_HINT = "It blocks a merge only where the repository's branch protection (or GitLab's \"Pipelines must "
-  + "succeed\") requires the octryx/review status.";
+export const GATE_HINT = "It blocks a merge only where the repository's branch protection (or its Git host's merge "
+  + "checks) requires the octryx/review status.";
 
 export const BOT_INTRO = "Octryx reviews the pull requests of these repositories with its independent reviewer: one "
   + "summary comment, inline comments and the octryx/review status. It never approves, pushes or merges.";

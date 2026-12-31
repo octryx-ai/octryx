@@ -8,15 +8,17 @@ from collections.abc import Awaitable, Callable
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_evidence import OUTBOX_OPERATION_RETIRE_REVISION
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..access.source_acl import span_marker_for_revision
 from ..evidence_index.operations import DELETE_EVIDENCE, UPSERT_EVIDENCE_SCOPED
-from ..identity.workspace import WorkspaceId
+from ..ingestion.spans import derive_evidence_key
 from ..ledger.citations import load_revision_scope, load_spans
 from ..ledger.errors import EvidenceLedgerContractError
 from ..runtime import EvidenceRuntime
 from .acl_marker import converge_acl_marker
 from .outbox_lease import ClaimedProjection
 from .span_bodies import PURPOSE_INDEX, projected_span_texts
+from .span_replacement import revision_is_wanted
 
 
 async def project_span_batch(
@@ -35,6 +37,10 @@ async def project_span_batch(
         # A committed revision always has spans; an empty set means the ledger
         # and the outbox disagree, which must not be reported as success.
         raise EvidenceLedgerContractError()
+    first = int(spans[0].span_ordinal)
+    if first > cursor + 1:
+        replaced = range(cursor + 1, min(first, cursor + 1 + max_spans))
+        return await _delete_replaced(runtime, workspace, claim, replaced, hold_lease=hold_lease)
     batch = spans[:max_spans]
     projected = 0
     last_ordinal = cursor
@@ -45,10 +51,33 @@ async def project_span_batch(
     for span in batch:
         if not await hold_lease():
             return projected, last_ordinal, True
+        if retiring and await revision_is_wanted(db, claim.project_id, claim.revision_id):
+            # A late retirement: the source says this revision again, and its projection owns these rows now.
+            return projected, last_ordinal, False
         await _write_span(runtime, workspace, span, retiring=retiring, scope=scope)
         projected += 1
         last_ordinal = int(span.span_ordinal)
     return projected, last_ordinal, len(spans) > len(batch)
+
+
+async def _delete_replaced(
+    runtime: EvidenceRuntime,
+    workspace: WorkspaceId,
+    claim: ClaimedProjection,
+    ordinals: range,
+    *,
+    hold_lease: Callable[[], Awaitable[bool]],
+) -> tuple[int, int, bool]:
+    # Ordinals before the first span belong to passages a complete parse replaced (span_replacement.py). The ledger
+    # already refuses them; their index rows go too, so they take no candidate places. Idempotent.
+    last_ordinal = claim.projected_through_ordinal
+    for ordinal in ordinals:
+        if not await hold_lease():
+            break
+        key = derive_evidence_key(claim.revision_id, ordinal)
+        await runtime.runtime_client.run(workspace, DELETE_EVIDENCE, {"evidence_key": key})
+        last_ordinal = ordinal
+    return 0, last_ordinal, True
 
 
 async def _span_scope(

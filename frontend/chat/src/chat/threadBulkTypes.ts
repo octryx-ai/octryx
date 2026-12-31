@@ -1,5 +1,6 @@
 // Types of the thread bulk-action hook: its inputs, the confirm dialog and the undo toast.
 import type { ThreadBulkResult } from "./threadBulkActions";
+import type { RefreshThreadListFn } from "./threadChangeRefresh";
 import type { ThreadBulkAction, ThreadSelection } from "./threadSelection";
 
 type ReadJsonFn = <T>(input: string, init?: RequestInit) => Promise<T>;
@@ -16,12 +17,14 @@ export type ThreadBulkDialog = {
   /** Unloaded chats covered by scopes (the "not loaded yet" note). */
   notLoaded: number;
   preview: ThreadBulkResult | null;
+  /** The server's message; empty when there is none, then the dialog names the failed step. */
   error: string | null;
   running: boolean;
 };
 
 export type ThreadBulkToast = {
-  text: string;
+  action: ThreadBulkAction;
+  result: ThreadBulkResult;
   undoIds: string[];
   secondsLeft: number;
 };
@@ -29,6 +32,7 @@ export type ThreadBulkToast = {
 export type ThreadBulkArgs = {
   readJson: ReadJsonFn;
   loadState: LoadStateFn;
+  refreshThreadList?: RefreshThreadListFn;
   canDeleteThreads: boolean;
   threadSearchQuery: string;
   selectedSessionId: string | null;

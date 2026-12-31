@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session, User, WorkflowRun
 from ....time_utils import utc_now
+from ...devices.model_origin import model_fields, model_origin
 from ..records import WorkflowRunError, main_session_id, record_event
 from ..states import ACTIVE_STATUSES, STATUS_RUNNING, STATUS_WAITING, WAITING_DEVICE
 from .target import KIND_DEVICE, KIND_SERVER, apply_to_thread, stored_target, validate_target, with_target
@@ -67,7 +68,7 @@ def _keeping_model(raw: Any, previous: dict[str, Any] | None) -> Any:
         return raw
     if str(raw.get("kind") or "") != KIND_DEVICE or str(raw.get("model") or "").strip():
         return raw
-    return {**raw, "model": model}
+    return {**raw, **model_fields(model, origin=model_origin(previous))}
 
 
 async def _refuse_server_build(db: AsyncSession, run: WorkflowRun, target: dict[str, Any], *, actor_id: str) -> None:

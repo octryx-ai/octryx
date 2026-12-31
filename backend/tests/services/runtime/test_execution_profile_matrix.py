@@ -8,10 +8,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.models import CodeRepository
+from app.services.execution_gate_contract import EXECUTION_PROFILE_STATUS_ALLOWED
 from app.services.execution_profile_service import build_execution_profile
-from app.services.execution_profile_status import (
-    EXECUTION_PROFILE_STATUS_ALLOWED,
-)
 from app.services.project_resource_policy import repository_operation_policy, require_repository_operation
 from app.services.tool_access_policy import tool_project_policy_decision
 from app.tools.visibility import tool_visibility_decision

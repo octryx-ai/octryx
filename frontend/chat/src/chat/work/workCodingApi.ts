@@ -1,5 +1,5 @@
 // Work API calls for coding pipelines, CI/CD traces and findings, coding review events and the coding audit.
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type { WorkCicdFindingsPayload, WorkCicdPipelineTracesPayload } from "./workCicdTypes";
 import type { WorkCodingPipelineConfig, WorkCodingPipelineTrace } from "./workCodingPipelineTypes";
 import type { WorkCodingAuditEvent, WorkCodingAuditReport, WorkCodingReviewEvent, WorkCodingReviewEventsPayload } from "./workCodingReviewTypes";

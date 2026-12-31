@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
 from app.services.devices.job_state import STATUS_RUNNING
 from app.services.devices.registry_values import DeviceRegistryError
 from app.services.devices.registry_view import serialize_device
@@ -17,11 +18,9 @@ from app.services.devices.registry_view import serialize_device
 from ....db import get_db
 from ....models import DeviceJob, User, UserDevice
 from ....models.security.oauth_provider import OAuthGrant
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.agent_gateway.identity import GatewayRefusal, bearer_token, resolve_gateway_login
 from ....services.auth import get_current_user
 from ....services.devices.contract import (
-    DEVICE_AUDIENCE,
     REASON_DEVICE_NOT_FOUND,
     REASON_LOGIN_REQUIRED,
     STATE_DENIED,
@@ -30,7 +29,6 @@ from ....services.devices.contract import (
 )
 from ....services.devices.credential import devices_needing_login, resolve_device_credential
 from ....services.devices.hub import device_live_state, device_revoked, devices_paused
-from ....services.devices.login_validity import login_expires_at, login_validity
 from ....services.devices.registry import (
     list_devices,
     narrow_folders,
@@ -41,6 +39,8 @@ from ....services.devices.registry import (
     set_paused,
 )
 from ....services.devices.renewal import renew_device_credential
+from ....services.login_state.device_validity import login_expires_at, login_validity
+from ....services.oauth_provider.audiences import DEVICE_AUDIENCE
 
 router = APIRouter(tags=["devices"])
 

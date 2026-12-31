@@ -41,7 +41,7 @@ FAILED_TASK_RUNTIME_STOPPED_REASON = "agent_turn_runtime_stopped"
 FAILED_TASK_RUNTIME_STOPPED_POLICY_NAME = "runtime_stopped"
 # A content policy refused the content the Action's turn would send (for example a
 # hostile alert read through a tool). The same content matches again on every rerun: a permanent refusal, terminal at
-# once. Set only from the turn's typed failure class (``content_security.refusal``), never from the error text.
+# once. Set only from the turn's typed failure class (``content_contract.turn_error``), never from the error text.
 FAILED_TASK_CONTENT_BLOCKED_STATUS = "content_blocked"
 FAILED_TASK_CONTENT_BLOCKED_REASON = "agent_turn_content_blocked"
 FAILED_TASK_CONTENT_BLOCKED_POLICY_NAME = "content_blocked"
@@ -69,25 +69,12 @@ _SECRET_VALUE_PATTERN = re.compile(
     r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+|((?:ghp_|gho_|github_pat_|glpat-|sk-)[A-Za-z0-9._-]+)"
 )
 
-_KEYWORD_CONNECTOR_MAP = {
-    "jira": "jira",
-    "confluence": "confluence",
-    "bitbucket": "bitbucket",
-    "k8s": "kubernetes",
-    "kubernetes": "kubernetes",
-    "grafana": "grafana",
-    "prometheus": "prometheus",
-    "loki": "loki",
-    "servicenow": "servicenow",
-    "elasticsearch": "elasticsearch",
-    "notion": "notion",
-    "sharepoint": "sharepoint",
-    "github": "github",
-    "gitlab": "gitlab",
-    "aws": "aws",
-    "azure": "azure",
-    "gcp": "gcp",
-}
+def _breaker_terms():
+    from app.connector_registry import provider_modules
+
+    policies = provider_modules("policy", point="tools.policy")
+    rules = sorted((module.BREAKER_TERMS, key) for key, module in policies.items() if hasattr(module, "BREAKER_TERMS"))
+    return {term: key for (_, terms), key in rules for term in terms}
 
 
 @dataclass
@@ -145,7 +132,7 @@ def infer_connector_name(tool_name: str) -> str | None:
     normalized = str(tool_name or "").strip().lower()
     if normalized.startswith("mcp__"):
         return "mcp"
-    for keyword, connector_name in _KEYWORD_CONNECTOR_MAP.items():
+    for keyword, connector_name in _breaker_terms().items():
         if keyword in normalized:
             return connector_name
     return None

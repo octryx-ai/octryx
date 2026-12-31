@@ -15,7 +15,7 @@ from tests.phased_workflow_fixtures import publish_phased
 from tests.policy_engine_support import bearer
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 
-pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("scripted_pool")]
+pytestmark = pytest.mark.usefixtures("scripted_pool")
 
 DEFINITION = {
     "execution_kind": "phased",
@@ -56,6 +56,7 @@ def _pass(tmp_path, node_id: str, files: dict[str, bytes], *, age: float = 0) ->
     os.utime(folder, (stamp, stamp))
 
 
+@pytest.mark.asyncio
 async def test_a_reader_lists_the_last_pass_and_reads_one_screenshot(client, db, tmp_path):
     run, requester, _ = await _run(db, tmp_path)
     _pass(tmp_path, "review", {"old.png": PNG})
@@ -75,6 +76,7 @@ async def test_a_reader_lists_the_last_pass_and_reads_one_screenshot(client, db,
     assert other.status_code == 404
 
 
+@pytest.mark.asyncio
 async def test_a_server_run_lists_the_working_copy_folder(client, db, tmp_path):
     run, requester, _ = await _run(db, tmp_path)
     folder = tmp_path / "test-reports" / "screenshots"
@@ -85,12 +87,14 @@ async def test_a_server_run_lists_the_working_copy_folder(client, db, tmp_path):
                                   "node_id": "implement"}]
 
 
+@pytest.mark.asyncio
 async def test_a_run_without_screenshots_lists_none(client, db, tmp_path):
     run, requester, _ = await _run(db, tmp_path)
     listed = await client.get(f"/api/v1/workflow-runs/{run.id}/screens", headers=bearer(requester.id))
     assert listed.status_code == 200 and listed.json() == {"screens": []}
 
 
+@pytest.mark.asyncio
 async def test_someone_outside_the_workspace_sees_no_screenshot(client, db, tmp_path):
     run, _, outsider = await _run(db, tmp_path)
     _pass(tmp_path, "implement", {"recipe-list.png": PNG})
@@ -102,6 +106,7 @@ async def test_someone_outside_the_workspace_sees_no_screenshot(client, db, tmp_
 
 @pytest.mark.parametrize("name", ["..", ".entry", "..%2F..%2Fsecret.png", "%2E%2E", "..%5Csecret.png",
                                   "a%5C..%5Csecret.png"])
+@pytest.mark.asyncio
 async def test_a_name_never_leaves_the_screenshot_folder(client, db, tmp_path, name):
     run, requester, _ = await _run(db, tmp_path)
     _pass(tmp_path, "implement", {"recipe-list.png": PNG})
@@ -113,6 +118,7 @@ async def test_a_name_never_leaves_the_screenshot_folder(client, db, tmp_path, n
         assert refused.status_code in (400, 404)
 
 
+@pytest.mark.asyncio
 async def test_a_dotted_or_backslashed_name_is_refused_before_any_lookup(client, db, tmp_path):
     run, requester, _ = await _run(db, tmp_path)
     for name in (".entry", "a%5Cb.png"):
@@ -120,6 +126,7 @@ async def test_a_dotted_or_backslashed_name_is_refused_before_any_lookup(client,
         assert refused.status_code == 400 and refused.json()["detail"]["code"] == "invalid_name"
 
 
+@pytest.mark.asyncio
 async def test_a_new_entry_of_the_phase_shows_only_its_own_screenshots(client, db, tmp_path):
     from app.services.workflow_runs.review.screens import store
 

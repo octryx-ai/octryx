@@ -1,19 +1,20 @@
 // Stricter Workspace overrides of classification matrix rows.
-import type { Rules } from "./classificationPolicyModel";
+import type { Rules } from "../../../features/dataClassification/classificationPolicyModel";
+import { text as t, type Locale } from "../../../i18n/index";
 import { cellDisplay, cellOptions, type MatrixRow } from "./classificationMatrixRows";
 import { isRecord, text } from "./classificationValueReaders";
 
 // ---- stricter Workspace overrides ---------------------------------------------------------------
 
 /** The rows a Workspace may override, and which of their values are stricter than (or equal to) the level's. */
-export function overrideOptions(row: MatrixRow, levelValue: unknown): { value: unknown; text: string; allowed: boolean; level: boolean }[] {
+export function overrideOptions(row: MatrixRow, levelValue: unknown, locale: Locale = "en"): { value: unknown; text: string; allowed: boolean; level: boolean }[] {
   const order = row.options.map((option) => option.value);
   const strictness = (value: unknown) => {
     if (row.rule === "transcript_retention_days") return value === null ? -1 : 100_000 - Number(value);
     return order.indexOf(value);
   };
   const levelRank = strictness(levelValue);
-  return cellOptions(row, levelValue).map((option) => ({
+  return cellOptions(row, levelValue, locale).map((option) => ({
     value: option.value, text: option.text, allowed: strictness(option.value) >= levelRank, level: option.value === levelValue,
   }));
 }
@@ -45,9 +46,12 @@ export function setOverride(overrides: Rules, row: MatrixRow, value: unknown, le
   return next;
 }
 
-export function overrideChips(rows: MatrixRow[], overrides: Rules): string[] {
+/** The overrides as short phrases; German keeps the capitals its nouns need. */
+export function overrideChips(rows: MatrixRow[], overrides: Rules, locale: Locale = "en"): string[] {
   return overrideRows(rows).flatMap((row) => {
     const value = overrideValue(row, overrides);
-    return value === undefined ? [] : [`${row.label}: ${cellDisplay(row, value).text.toLowerCase()}`];
+    if (value === undefined) return [];
+    const shown = cellDisplay(row, value, locale).text;
+    return [`${row.label}: ${t(locale, shown.toLowerCase(), shown)}`];
   });
 }

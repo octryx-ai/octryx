@@ -116,7 +116,7 @@ async def working_copy_root(db: Any, run: WorkflowRun) -> Path | None:
     if local_path:
         return Path(local_path).resolve()
     from ...models import Session
-    from ..session.workspace import resolve_session_workspace_root
+    from ..session_workspace.workspace import resolve_session_workspace_root
     from .records import main_session_id
 
     session_id = await main_session_id(db, run)

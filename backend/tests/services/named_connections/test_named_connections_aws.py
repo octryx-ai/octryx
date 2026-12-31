@@ -12,8 +12,9 @@ from sqlalchemy import select
 from app.models import AuditLog
 from app.services.admin.project.named_connection_service import save_named
 from app.services.admin.project.named_connection_view import list_named
-from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS, McpCaller, run_governed_mcp_tool
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS, GOVERNED_MCP_TOOLS, run_governed_mcp_tool
 from app.services.named_connections.routes_model import (
     NAMED_CONNECTIONS_KEY,
     NamedConnectionRoutes,
@@ -134,7 +135,8 @@ async def test_the_admin_api_needs_keys_a_role_or_the_opt_in(db) -> None:
     opt_in = await save_named(db, connector="aws", project_id=workspace_id, actor_id=None, payload={
         "name": "platform", "bound_scopes": [OTHER], "aws_region": "eu-west-1", "allow_platform_credentials": True})
     assert opt_in["fields"]["allow_platform_credentials"] is True
-    listed = json.dumps(await list_named(db, connector="aws", project_id=workspace_id))
+    listed = json.dumps(await list_named(db, connector="aws", project_id=workspace_id,
+                                         knowledge_usage=knowledge_connector_usage))
     assert "fake-secret-key-1" not in listed and "AKIAEXAMPLE" not in listed and "_secret_ref" not in listed
 
 

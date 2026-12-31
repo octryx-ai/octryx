@@ -36,13 +36,13 @@ _DOCS = (" The accepted specification (spec) is an input: describe its user stor
 
 
 def base_seed() -> dict[str, Any]:
-    from app.services.workflow_runs.seeding import compiled_seed
+    from app.services.flow_definitions.seeding import compiled_seed
 
     return compiled_seed(json.loads(BASE_SEED_PATH.read_text(encoding="utf-8")))
 
 
 def _base() -> dict[str, Any]:
-    from app.services.workflow_runs.seeding import definition_digest
+    from app.services.flow_seed_contract import definition_digest
 
     seed = base_seed()
     if definition_digest(seed["definition"]) != BASE_DIGEST:

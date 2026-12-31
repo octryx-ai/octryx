@@ -8,8 +8,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.models import Task
-from app.scheduler.dispatch.cron_schedule import require_schedulable_cron
-from app.services.admin.task import _admin_task_management as admin_tasks
+from app.services.admin.task import task_authoring as admin_tasks
+from app.services.cron_schedules import require_schedulable_cron
 from app.services.task_schedule_authoring import require_task_schedule
 from tests.action_agent_binding_support import bound_action_fields
 from tests.support.task_schedule_validation_support import _admin, _detail, _project, _task_count

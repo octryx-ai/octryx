@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import uuid
 from pathlib import Path
 from typing import Any
 
 from ..artifact_store import service as artifact_store
+from ..artifact_store.objects import object_exists, read_object, write_object
 from .archive_paths import default_engineering_knowledge_archive_base_path
 
 
@@ -33,39 +36,49 @@ def write_engineering_archive_bytes(
     payload: bytes,
     *,
     content_type: str = "application/octet-stream",
+    archive_base_path: Path | None = None,
     s3_client_factory=None,
     gcs_client_factory=None,
 ) -> str:
-    backend = engineering_archive_backend()
     normalized = _normalize_relative_path(relative_path)
-    if backend == "filesystem":
-        target = engineering_archive_filesystem_path(normalized)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(payload)
+    if engineering_archive_backend() == "filesystem":
+        _replace_file(engineering_archive_filesystem_path(normalized, archive_base_path=archive_base_path), payload)
         return normalized
-    object_key = engineering_archive_object_key(normalized)
-    if backend == "s3":
-        bucket = artifact_store.artifact_store_bucket()
-        if not bucket:
-            raise RuntimeError("artifact_store_bucket is required when artifact_store_backend=s3")
-        client_factory = s3_client_factory or artifact_store._build_s3_client
-        client_factory().put_object(Bucket=bucket, Key=object_key, Body=payload, ContentType=content_type)
-        return normalized
-    if backend == "gcs":
-        bucket_name = artifact_store.artifact_store_bucket()
-        if not bucket_name:
-            raise RuntimeError("artifact_store_bucket is required when artifact_store_backend=gcs")
-        client_factory = gcs_client_factory or artifact_store._build_gcs_client
-        client_factory().bucket(bucket_name).blob(object_key).upload_from_string(
-            payload,
-            content_type=content_type,
-        )
-        return normalized
-    raise RuntimeError(f"Unsupported artifact store backend: {backend}")
+    write_object(
+        engineering_archive_object_key(normalized),
+        payload,
+        content_type=content_type,
+        s3_client_factory=s3_client_factory,
+        gcs_client_factory=gcs_client_factory,
+    )
+    return normalized
 
 
-def write_engineering_archive_text(relative_path: str, content: str, *, content_type: str = "text/plain") -> str:
-    return write_engineering_archive_bytes(relative_path, content.encode("utf-8"), content_type=content_type)
+def archive_engineering_content(
+    directory: str,
+    name: str,
+    payload: bytes,
+    *,
+    content_type: str = "application/octet-stream",
+    archive_base_path: Path | None = None,
+) -> str:
+    # The content names its own folder: other content never lands on a path a committed row points to, so a rollback
+    # leaves every archived source as its row describes it.
+    path = f"{directory}/{hashlib.sha256(payload).hexdigest()}/{name}"
+    return write_engineering_archive_bytes(
+        path, payload, content_type=content_type, archive_base_path=archive_base_path
+    )
+
+
+def _replace_file(target: Path, payload: bytes) -> None:
+    # A reader, or a crash in between, meets the whole old file or the whole new one.
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(f".{uuid.uuid4().hex}.partial")
+    try:
+        partial.write_bytes(payload)
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def read_engineering_archive_bytes(
@@ -75,24 +88,14 @@ def read_engineering_archive_bytes(
     s3_client_factory=None,
     gcs_client_factory=None,
 ) -> bytes:
-    backend = engineering_archive_backend()
     normalized = _normalize_relative_path(relative_path)
-    if backend == "filesystem":
+    if engineering_archive_backend() == "filesystem":
         return engineering_archive_filesystem_path(normalized, archive_base_path=archive_base_path).read_bytes()
-    object_key = engineering_archive_object_key(normalized)
-    if backend == "s3":
-        bucket = artifact_store.artifact_store_bucket()
-        if not bucket:
-            raise RuntimeError("artifact_store_bucket is required when artifact_store_backend=s3")
-        client_factory = s3_client_factory or artifact_store._build_s3_client
-        return client_factory().get_object(Bucket=bucket, Key=object_key)["Body"].read()
-    if backend == "gcs":
-        bucket_name = artifact_store.artifact_store_bucket()
-        if not bucket_name:
-            raise RuntimeError("artifact_store_bucket is required when artifact_store_backend=gcs")
-        client_factory = gcs_client_factory or artifact_store._build_gcs_client
-        return client_factory().bucket(bucket_name).blob(object_key).download_as_bytes()
-    raise RuntimeError(f"Unsupported artifact store backend: {backend}")
+    return read_object(
+        engineering_archive_object_key(normalized),
+        s3_client_factory=s3_client_factory,
+        gcs_client_factory=gcs_client_factory,
+    )
 
 
 def read_engineering_archive_text(relative_path: str, *, archive_base_path: Path | None = None) -> str:
@@ -109,28 +112,17 @@ def engineering_archive_exists(
     s3_client_factory=None,
     gcs_client_factory=None,
 ) -> bool:
-    backend = engineering_archive_backend()
     normalized = _normalize_relative_path(relative_path)
-    if backend == "filesystem":
+    if engineering_archive_backend() == "filesystem":
         return engineering_archive_filesystem_path(normalized, archive_base_path=archive_base_path).is_file()
     try:
-        if backend == "s3":
-            bucket = artifact_store.artifact_store_bucket()
-            if not bucket:
-                return False
-            client_factory = s3_client_factory or artifact_store._build_s3_client
-            client_factory().head_object(Bucket=bucket, Key=engineering_archive_object_key(normalized))
-            return True
-        if backend == "gcs":
-            bucket_name = artifact_store.artifact_store_bucket()
-            if not bucket_name:
-                return False
-            client_factory = gcs_client_factory or artifact_store._build_gcs_client
-            blob = client_factory().bucket(bucket_name).blob(engineering_archive_object_key(normalized))
-            return bool(blob.exists())
-    except Exception:
+        return object_exists(
+            engineering_archive_object_key(normalized),
+            s3_client_factory=s3_client_factory,
+            gcs_client_factory=gcs_client_factory,
+        )
+    except Exception:  # an unreachable or unconfigured store holds no usable archive
         return False
-    return False
 
 
 def _normalize_relative_path(value: Any) -> str:

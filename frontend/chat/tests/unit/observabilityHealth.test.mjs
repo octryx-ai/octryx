@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { listAdminAreaTabRefs } from "../../src/admin/config/adminPanelAreas.ts";
+import { listAdminAreaTabRefs } from "../../src/features/navigation/adminPanelAreas.ts";
 import { countByStatus, HEALTH_BADGES, worstStatus } from "../../src/admin/components/observability/healthModel.ts";
 
 const row = (status) => ({ component: status, status, since: null, last_check: null, detail: "", link: null });

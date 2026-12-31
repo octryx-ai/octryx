@@ -8,7 +8,6 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .mcp_governance.capability_policy import (
-    _HIDDEN_BINDING_STATUS,
     DEFAULT_MCP_CAPABILITY_RISK,
     MCP_CAPABILITY_POLICY_NAME,
     MCP_CAPABILITY_REVIEW_STATE_NEEDS_REVIEW,
@@ -106,16 +105,14 @@ def _bound_decision(
             capability_state="needs_review",
             scopes=capability.scopes,
         )
-    if not capability.is_enabled or capability.binding_status == _HIDDEN_BINDING_STATUS:
+    if not capability.is_enabled or capability.is_hidden:
         return McpCapabilityDecision(
             server_name=normalized_server,
             tool_name=normalized_tool,
             allowed=False,
             reason="mcp_capability_disabled",
             risk=capability.risk,
-            matched_rule=(
-                "binding_status_hidden" if capability.binding_status == _HIDDEN_BINDING_STATUS else "binding_disabled"
-            ),
+            matched_rule="binding_status_hidden" if capability.is_hidden else "binding_disabled",
             capability_state="bound",
             scopes=capability.scopes,
         )

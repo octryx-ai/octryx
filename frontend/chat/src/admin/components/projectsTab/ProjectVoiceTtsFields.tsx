@@ -16,6 +16,41 @@ type ProjectVoiceTtsFieldsProps = {
   providerVoices: string[];
 };
 
+function TtsProviderField({
+  ttsProvider, setTtsProvider, hasAnyProvider, installedProviders,
+}: Pick<ProjectVoiceTtsFieldsProps, "ttsProvider" | "setTtsProvider" | "hasAnyProvider" | "installedProviders">) {
+  return (
+    <div className="admin-form-field">
+      <label className="admin-form-field__label">Provider</label>
+      <select
+        className="user-edit-panel__select"
+        value={ttsProvider}
+        onChange={(e) => setTtsProvider(e.target.value)}
+      >
+        {!hasAnyProvider && (
+          <option value="openai">
+            OpenAI (not configured globally)
+          </option>
+        )}
+        {installedProviders.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+      {!hasAnyProvider && (
+        <p
+          className="admin-panel__hint"
+          style={{ fontSize: "var(--ds-text-xs)", marginTop: "0.25rem" }}
+        >
+          No voice provider is configured yet. Add credentials under
+          Runtime → Voice.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ProjectVoiceTtsFields({
   ttsProvider, setTtsProvider, ttsVoice, setTtsVoice, ttsSpeed, setTtsSpeed,
   hasAnyProvider, installedProviders, providerVoices,
@@ -28,34 +63,12 @@ export function ProjectVoiceTtsFields({
         gap: "0.75rem",
       }}
     >
-      <div className="admin-form-field">
-        <label className="admin-form-field__label">Provider</label>
-        <select
-          className="user-edit-panel__select"
-          value={ttsProvider}
-          onChange={(e) => setTtsProvider(e.target.value)}
-        >
-          {!hasAnyProvider && (
-            <option value="openai">
-              OpenAI (not configured globally)
-            </option>
-          )}
-          {installedProviders.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        {!hasAnyProvider && (
-          <p
-            className="admin-panel__hint"
-            style={{ fontSize: "var(--ds-text-xs)", marginTop: "0.25rem" }}
-          >
-            No voice provider is configured yet. Add credentials under
-            Runtime → Voice.
-          </p>
-        )}
-      </div>
+      <TtsProviderField
+        ttsProvider={ttsProvider}
+        setTtsProvider={setTtsProvider}
+        hasAnyProvider={hasAnyProvider}
+        installedProviders={installedProviders}
+      />
 
       {providerVoices.length > 0 && (
         <div className="admin-form-field">

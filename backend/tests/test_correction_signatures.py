@@ -9,8 +9,9 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
+from app.metrics import correction_metrics
 from app.models import CorrectionSignature, Project, User, UserProject, WorkflowRun
-from app.services.observability import agent_metrics, correction_metrics
+from app.services.observability import agent_metrics
 from app.services.workflow_runs import corrections
 from app.services.workflow_runs.corrections import signature
 
@@ -107,12 +108,12 @@ async def test_every_source_keeps_its_correction_and_a_switched_off_source_none(
                                    missing_proofs=["T2 (tests/test_cart.py::test_vat)"], base_errors=[])
     await corrections.refused_call(db, run, "protected_path", "Edit: .env", "Edit: shop/settings.example")
 
-    from app.services.pr_review_bot import seat_choice
+    from app.services import review_seats
 
     async def linked(_db, _repository, author, _author_id=""):
         return [mara] if author == "mara-gh" else []
 
-    monkeypatch.setattr(seat_choice, "linked_users", linked)
+    monkeypatch.setattr(review_seats, "linked_users", linked)
     comment = SimpleNamespace(repository="github:octryx/demo-shop", pr_id="7", comment_id="c1", author="mara-gh",
                               author_id="", body="Please keep the prices in cents as integers here, mara-gh.")
     await corrections.pr_comment(db, project.id, comment)

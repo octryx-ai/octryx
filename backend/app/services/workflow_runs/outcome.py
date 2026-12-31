@@ -59,7 +59,7 @@ async def _key(db: AsyncSession, run: WorkflowRun) -> dict[str, str]:
 
 
 async def _add(db: AsyncSession, run: WorkflowRun, day: date, key: dict[str, str], **increments: Any) -> None:
-    from ..observability.team_facts import add_facts
+    from ..team_facts.store import add_facts
 
     await add_facts(db, OutcomeFactDaily, workspace_id=run.project_id, day=day, key=key, **increments)
 

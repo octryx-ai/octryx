@@ -9,15 +9,16 @@ from functools import partial
 from typing import Any
 
 from ...runtime_limits import DEFAULT_APPROX_CHARS_PER_TOKEN
+from ..content_detection.chat_masking import mask_chat_messages
 from ..content_detection.examination import RequestBudget
 from ..content_detection.masking import PlaceholderSpans
 from ..content_detection.registry import detector_set_for
-from ..content_security.format_chat_messages import mask_chat_messages
-from ..model_gateway.litellm.alias_catalog import CAPABILITY_TOOLS
-from ..model_gateway.litellm.errors import GATEWAY_STATE_CONTENT_POLICY_DENIED, LiteLLMGatewayError
-from ..policy_engine.runtime import MODE_ENFORCE, current_runtime
-from ..policy_engine.schema import ENTITY_AGENT_SESSION, ROUTE_GOVERNED
-from ..policy_engine.shadow import LegacyDecision
+from ..gateway_contract.alias_entry import CAPABILITY_TOOLS
+from ..gateway_contract.errors import GATEWAY_STATE_CONTENT_POLICY_DENIED, LiteLLMGatewayError
+from ..policy_evaluation.runtime import current_runtime
+from ..policy_evaluation.runtime_state import MODE_ENFORCE
+from ..policy_evaluation.schema import ENTITY_AGENT_SESSION, ROUTE_GOVERNED
+from ..policy_evaluation.shadow import LegacyDecision
 from ..prompt_catalog import render_prompt
 from .conversation_state import CHAT_CONVERSATION, load_state, remember
 from .decision import (

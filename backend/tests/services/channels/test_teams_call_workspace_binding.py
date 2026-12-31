@@ -8,7 +8,7 @@ import pytest
 from app.api.routes.channels.teams_calling import call_audio_ws
 from app.models import ChannelConfig
 from app.services.project.private_workspace import ensure_private_workspace
-from app.services.teams_calling.audio_ws_token import issue_call_audio_token, revoke_call_audio_token
+from app.services.teams_call_state.audio_ws_token import issue_call_audio_token, revoke_call_audio_token
 from tests.devices.device_support import user_named
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.services.channels.test_teams_call_audio_token import _AudioSocket

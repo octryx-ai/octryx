@@ -1,7 +1,7 @@
 // What an agent declares besides its texts. The capability ceiling caps the
 // class a workflow may give it (it never grants), the default workflow applies when a turn names the agent and no
 // workflow, and the execution mode names the agent's work-item envelope (coding delivery).
-import type { CapabilityClass } from "../agentsWorkflows/awBadges";
+import type { CapabilityClass } from "../agentsWorkflows/badgeLabels";
 
 export type ExecutionMode = "" | "coding_delivery";
 

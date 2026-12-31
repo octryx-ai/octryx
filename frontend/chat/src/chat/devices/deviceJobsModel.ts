@@ -1,4 +1,4 @@
-import { readableModelName } from "./modelNames";
+import { readableModelName } from "../../features/engines/modelNames";
 import { readRemedy } from "./remedyModel";
 import type { DeviceJob, JobApproval, JobDenial, JobEvent } from "./deviceJobTypes";
 
@@ -37,6 +37,7 @@ export function readJob(raw: unknown, previous?: DeviceJob): DeviceJob | null {
     id: text(item.id),
     deviceId: text(item.device_id),
     deviceName: text(item.device_name) || previous?.deviceName || "your device",
+    pool: typeof item.pool === "boolean" ? item.pool : previous?.pool ?? false,
     folder: text(item.folder),
     profile: text(item.profile),
     model: text(item.model) || null,
@@ -79,7 +80,8 @@ export function applyJobEvent(jobs: DeviceJob[], payload: Record<string, unknown
       ? approvals.map((item) => (item.id === approval.id ? approval : item))
       : [...approvals, approval];
   }
-  const merged = { ...incoming, deviceName: incoming.deviceName, engine: incoming.engine ?? previous?.engine ?? null, events, approvals,
+  // Live events do not carry the pool marker; the job keeps the one it was listed with.
+  const merged = { ...incoming, pool: incoming.pool || (previous?.pool ?? false), deviceName: incoming.deviceName, engine: incoming.engine ?? previous?.engine ?? null, events, approvals,
     denials: previous?.denials ?? [] };
   return previous ? jobs.map((job) => (job.id === merged.id ? merged : job)) : [...jobs, merged];
 }

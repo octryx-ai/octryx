@@ -8,12 +8,13 @@ from app.services import servicenow_scripted
 from app.services.connector_auth import atlassian_modes, servicenow
 from app.services.connector_auth.atlassian import resolve_credential
 from app.services.connector_auth.servicenow import resolve_servicenow_auth
-from app.services.connector_auth.types import (
-    AtlassianAuthMode,
-    AtlassianProduct,
-    AtlassianScheme,
+from app.services.connector_auth.servicenow_types import (
     ServiceNowAuthMode,
     ServiceNowScheme,
+)
+from app.services.connector_auth.types import (
+    AtlassianAuthMode,
+    AtlassianScheme,
 )
 from app.services.servicenow_connector_types import (
     ApiStyle,
@@ -33,7 +34,7 @@ TOKEN_URL = "https://idp.example.test/token"
 
 def test_the_auth_literals_are_the_modes_and_schemes_the_code_uses():
     assert set(get_args(AtlassianAuthMode)) == set(atlassian_modes.AUTH_MODES)
-    assert set(get_args(AtlassianProduct)) == set(atlassian_modes.MODE_FIELDS)
+    assert {"confluence", "jira", "bitbucket"} == set(atlassian_modes.MODE_FIELDS)
     assert set(get_args(AtlassianScheme)) == {atlassian_modes.SCHEME_BASIC, atlassian_modes.SCHEME_BEARER,
                                               atlassian_modes.SCHEME_OIDC}
     assert set(get_args(ServiceNowAuthMode)) == set(servicenow.AUTH_MODES)
@@ -54,7 +55,7 @@ def test_the_auth_literals_are_the_modes_and_schemes_the_code_uses():
 def test_a_resolved_atlassian_credential_names_a_closed_mode_and_scheme(connector, settings):
     credential = resolve_credential(connector, settings)
     assert credential is not None
-    assert credential.connector in get_args(AtlassianProduct)
+    assert credential.connector in atlassian_modes.MODE_FIELDS
     assert credential.mode in get_args(AtlassianAuthMode) and credential.scheme in get_args(AtlassianScheme)
 
 

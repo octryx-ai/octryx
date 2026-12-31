@@ -8,10 +8,10 @@ import json
 
 import pytest
 
+from app.services.flow_definitions.seeding import SEEDS_PATH
 from app.services.workflow_runs.octryx.phase_rules import _path_decision
 from app.services.workflow_runs.path_rules import PROTECT_CONFIRMED_TESTS, WRITE_TESTS
 from app.services.workflow_runs.protected_paths import path_matches, protected_kind
-from app.services.workflow_runs.seeding import SEEDS_PATH
 from app.services.workflow_runs.size_class.merge import merged_config
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 

@@ -51,6 +51,7 @@
 
 .work-area__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 0.75rem;
   min-height: 0;
@@ -63,11 +64,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-width: 0;
-}
-
-.work-area__content-grid.has-detail {
-  grid-template-columns: minmax(0, 1fr) clamp(24rem, 31vw, 34rem);
-  align-items: start;
 }
 
 .work-area__content-main {

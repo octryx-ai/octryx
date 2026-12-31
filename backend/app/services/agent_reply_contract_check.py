@@ -6,9 +6,7 @@ import json
 import math
 from typing import Any
 
-from .agent_reply_contract_model import matches_named
 from .agent_reply_contract_schema import (
-    _SCHEMA_NAME,
     KIND_JSON_OBJECT,
     KIND_TEXT,
     REASON_CONTRACT_INVALID,
@@ -17,7 +15,7 @@ from .agent_reply_contract_schema import (
     STATUS_SATISFIED,
     STATUS_VIOLATED,
     ReplyContractError,
-    _named_schema,
+    matches_reply_contract,
     normalize_reply_contract,
 )
 from .agent_reply_contract_types import ReplyCheck
@@ -77,7 +75,6 @@ def check_reply(contract: Any, reply: Any) -> ReplyCheck | None:
         return _result(STATUS_VIOLATED, REASON_NOT_JSON)
     if not isinstance(value, dict):
         return _result(STATUS_VIOLATED, REASON_SCHEMA_MISMATCH)
-    schema = _named_schema(normalized)
-    if not matches_named(value, _SCHEMA_NAME, {_SCHEMA_NAME: schema}):
+    if not matches_reply_contract(value, normalized):
         return _result(STATUS_VIOLATED, REASON_SCHEMA_MISMATCH)
     return _result(STATUS_SATISFIED, None)

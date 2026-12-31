@@ -39,7 +39,11 @@ The modules are grouped by dominant responsibility and imported in a fixed order
 
 - `thread-card.css`
   - thread card shell and title row
-  - status, pin, and counter chips
+  - pin and counter chips
+
+- `thread-status.css`
+  - status icon of a chat row
+  - status filter above the chat list
 
 - `thread-card-menu.css`
   - thread row action menu
@@ -135,6 +139,10 @@ The modules are grouped by dominant responsibility and imported in a fixed order
   - composer pills
   - send button
 
+- `composer-settings.css`
+  - folded message settings: one-line summary and panel
+  - touch sizes of the message actions
+
 - `trace-drawer.css`
   - trace drawer
   - turn diff presentation
@@ -150,7 +158,7 @@ The modules are grouped by dominant responsibility and imported in a fixed order
 - `chat-compact-shell.css`
   - narrow-viewport chat workspace
   - compact header, scrollable turn-context chips, header overflow menu
-  - phone composer surface and its options disclosure
+  - phone composer surface
 
 - `admin-panel-core.css`
   - import entrypoint for admin panel styling

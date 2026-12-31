@@ -1,4 +1,4 @@
-"""A session's turn ended or was stopped: a child records its task and answer and gives its slot to a queued sibling;
+"""A session's turn ended: a child records its task and answer and gives its slot to a queued sibling;
 the children's reports go to the parent once none of them runs or waits."""
 
 from __future__ import annotations
@@ -8,9 +8,10 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session
-from .limits import STATE_CANCELLED, STATE_FAILED, STATE_FINISHED, STATE_RUNNING
+from ...session_contracts.child_limits import STATE_CANCELLED, STATE_FAILED, STATE_FINISHED, STATE_RUNNING
+from ...session_contracts.child_tasks import child_task, set_task
 from .report import record_result, report_when_done
-from .slots import child_task, set_task, start_queued, waits_for_approval
+from .slots import start_queued, waits_for_approval
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +41,4 @@ async def _report(db: AsyncSession, parent_id: str) -> None:
         logger.exception("children.report_failed parent=%s", parent_id)
 
 
-async def child_stopped(db: AsyncSession, session_id: str, reason: str) -> None:
-    child = await db.get(Session, session_id)
-    if child_task(child) is not None:
-        set_task(child, stopped=reason)
-
-
-__all__ = ["child_stopped", "child_turn_ended"]
+__all__ = ["child_turn_ended"]

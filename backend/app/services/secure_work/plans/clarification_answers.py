@@ -26,6 +26,7 @@ from .clarification_revision import (
 )
 from .llm_work_plan import (
     ChatFunc,
+    LlmPlanDraft,
     RuntimeResolverFunc,
     dispatch_llm_work_plan,
     store_llm_work_plan,
@@ -37,6 +38,7 @@ from .plan_write_lock import (
     lock_work_item_for_plan_write,
     reread_plan,
 )
+from .refused_answer import record_refused_answer
 
 AUDIT_ACTION = "secure_work.work_plan_clarification_answered"
 
@@ -89,6 +91,46 @@ def _actor_label(user: User) -> str | None:
     return label[:200] or None
 
 
+def _clarification_evidence(
+    source: WorkChangePlan,
+    user: User,
+    *,
+    answered_at: datetime,
+    bound: list[dict[str, Any]],
+    carried: list[str],
+    context_record: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "source_plan_id": source.id,
+        "source_version": source.version,
+        "prompt_section": CLARIFICATION_PROMPT_SECTION,
+        "answered_by": user.id,
+        "answered_by_label": _actor_label(user),
+        "answered_at": answered_at.isoformat(),
+        "answers": bound,
+        "unanswered_question_indexes": unanswered_indexes(source, bound),
+        "carried_open_questions": carried,
+        "source_context": context_record,
+    }
+
+
+async def _version_conflict_refusal(
+    db: AsyncSession, *, item: WorkItem, current_user: User, draft: LlmPlanDraft
+) -> HTTPException:
+    # The failed flush already ended the transaction. Closing it releases its locks and makes the rows readable.
+    await db.rollback()
+    await db.refresh(item)
+    await db.refresh(current_user)
+    await record_refused_answer(
+        db, item=item, current_user=current_user, response=draft.response, runtime=draft.runtime
+    )
+    return refusal(
+        409,
+        "plan_version_conflict",
+        "Another version was saved at the same time. Nothing was saved; reload and retry.",
+    )
+
+
 async def answer_plan_clarifications(
     db: AsyncSession,
     *,
@@ -114,6 +156,7 @@ async def answer_plan_clarifications(
             db,
             item=item,
             workflow=workflow,
+            current_user=current_user,
             payload={},
             chat_func=chat_func,
             runtime_resolver_func=runtime_resolver_func,
@@ -134,6 +177,9 @@ async def answer_plan_clarifications(
         or _source_marker(current) != marker
         or await latest_plan_version(db, item.id) != source.version
     ):
+        await record_refused_answer(
+            db, item=item, current_user=current_user, response=draft.response, runtime=draft.runtime
+        )
         raise refusal(
             409,
             "plan_changed_during_generation",
@@ -146,18 +192,9 @@ async def answer_plan_clarifications(
     current.updated_by = current_user.id
     current.decided_by = current_user.id
     current.decided_at = now
-    clarification = {
-        "source_plan_id": current.id,
-        "source_version": current.version,
-        "prompt_section": CLARIFICATION_PROMPT_SECTION,
-        "answered_by": current_user.id,
-        "answered_by_label": _actor_label(current_user),
-        "answered_at": now.isoformat(),
-        "answers": bound,
-        "unanswered_question_indexes": unanswered_indexes(current, bound),
-        "carried_open_questions": carried,
-        "source_context": context_record,
-    }
+    clarification = _clarification_evidence(
+        current, current_user, answered_at=now, bound=bound, carried=carried, context_record=context_record
+    )
     try:
         row = await store_llm_work_plan(
             db,
@@ -180,9 +217,5 @@ async def answer_plan_clarifications(
     except IntegrityError as exc:
         if not is_plan_version_conflict(exc):
             raise
-        raise refusal(
-            409,
-            "plan_version_conflict",
-            "Another version was saved at the same time. Nothing was saved; reload and retry.",
-        ) from None
+        raise await _version_conflict_refusal(db, item=item, current_user=current_user, draft=draft) from None
     return serialize_change_plan(row)

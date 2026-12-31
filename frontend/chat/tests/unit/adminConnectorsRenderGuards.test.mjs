@@ -177,7 +177,7 @@ test("Engineering knowledge review: filters, counts, one fact row and its detail
     status: "active", scope_type: "platform", trust_level: "silver", classification: "internal", properties: {}, source_refs: [{}] };
   const payload = { items: [node], total: 1, stats: { status_counts: { active: 1 }, trust_counts: { silver: 1 } } };
   const view = await mount("admin/components/AdminEngineeringKnowledgeReviewPanel.tsx", "AdminEngineeringKnowledgeReviewPanel", {}, {
-    "/utils/adminPanelHelpers": { readJson: async () => payload },
+    "/adminPanelHelpers": { readJson: async () => payload },
   });
   assert.match(text(view.root), /Review queue/);
   assert.equal(ofType(view.root, "select").length, 4);

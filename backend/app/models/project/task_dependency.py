@@ -2,8 +2,8 @@ import uuid
 
 from sqlalchemy import Column, ForeignKey, Index, String
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 
 
 def uuid_pk() -> str:

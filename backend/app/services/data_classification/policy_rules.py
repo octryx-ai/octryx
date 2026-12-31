@@ -8,12 +8,14 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
+from app.compatibility.security import CLASSIFIED_PRODUCTS
+
 from ...models.security.data_classification import CLASSIFICATION_CONFIDENTIAL
-from ..model_gateway.data_policy.classification import DATA_CLASSIFICATION_ORDER, classification_rank
+from .levels import level_registry
 
 POLICY_MATRIX_CONFIG_KEY = "data_classification.policy_matrix"
 
-CONNECTOR_FAMILIES: tuple[str, ...] = ("servicenow", "jira", "confluence", "kubernetes", "aws", "bitbucket")
+CONNECTOR_FAMILIES: tuple[str, ...] = (*CLASSIFIED_PRODUCTS, "kubernetes", "aws", "bitbucket")
 ACCESS_NONE = "none"
 ACCESS_READ = "read"
 ACCESS_READ_WRITE = "read_write"
@@ -93,8 +95,9 @@ class LevelRules:
 
 
 def default_rules(level: str) -> LevelRules:
-    rank = classification_rank(level)
-    return LevelRules(seat_allowed=rank is not None and rank < classification_rank(CLASSIFICATION_CONFIDENTIAL))
+    registry = level_registry()
+    rank = registry.rank(level)
+    return LevelRules(seat_allowed=rank is not None and rank < registry.rank(CLASSIFICATION_CONFIDENTIAL))
 
 
 # Fail-closed rules for an unreadable stored matrix.
@@ -115,7 +118,7 @@ class ClassificationPolicy:
     overrides: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     updated_at: datetime | None = None
     updated_by: str | None = None
-    # ``{level: aliases}`` from the Model catalog clearance (``load_classification_policy`` fills every level);
+    # ``{level: aliases}`` from the Model catalog clearance (the model gateway's ``load_level_policy``);
     # a level absent here (or ``None``: no database read) does not narrow.
     derived_model_aliases: Mapping[str, tuple[str, ...]] | None = None
 
@@ -128,7 +131,7 @@ class ClassificationPolicy:
         return replace(rules, allowed_model_aliases=tuple(self.derived_model_aliases[level]))
 
     def levels(self) -> dict[str, LevelRules]:
-        return {level: self.rules_for(level) for level in DATA_CLASSIFICATION_ORDER}
+        return {level: self.rules_for(level) for level in level_registry().order}
 
     def model_allowlists(self) -> dict[str, frozenset[str]]:
         return {

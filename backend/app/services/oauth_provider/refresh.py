@@ -9,10 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.security.oauth_provider import OAuthClient, OAuthGrant, OAuthRefreshToken
 from ...time_utils import ensure_utc, utc_now, utc_now_aware
+from ..login_state.device_grant import device_grant_refusal
+from ..login_state.web_login import grant_login_alive
 from .flows import (
     OAuthFlowError,
     _issue_refresh_token,
-    _login_session_alive,
     _require_device_audience_binding,
     _token_response,
 )
@@ -47,11 +48,9 @@ async def refresh_with_token(
         raise OAuthFlowError("invalid_grant", "Refresh token expired")
     if grant.device_id:
         # A device grant is bound to its device registration, not to the web login session.
-        from ..devices.credential import device_grant_refusal
-
         if await device_grant_refusal(db, grant):
             raise OAuthFlowError("invalid_grant", "Device credential is no longer valid; enable the device again")
-    elif not await _login_session_alive(db, grant.platform_refresh_token_id):
+    elif not await grant_login_alive(db, grant):
         raise OAuthFlowError("invalid_grant", "Platform login session has ended; re-authorization required")
     _require_device_audience_binding(grant, resource)
 

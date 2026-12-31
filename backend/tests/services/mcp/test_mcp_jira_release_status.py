@@ -12,7 +12,8 @@ from app.api.routes.knowledge.mcp_knowledge import SUPPORTED_KNOWLEDGE_MCP_TOOLS
 from app.models import Project
 from app.services.knowledge.sources.sync import http as http_module
 from app.services.knowledge.sources.sync import jira_release_status as status_module
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS, READ_SCOPE, McpCaller, run_governed_mcp_tool
+from app.services.mcp_governed_dispatch import GOVERNED_MCP_TOOLS, run_governed_mcp_tool
+from app.services.mcp_governed_knowledge import READ_SCOPE, McpCaller
 from app.services.mcp_knowledge_ledger_tools import register_knowledge_ledger_tools
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
 from tests.knowledge_evidence_seed_support import seed_member

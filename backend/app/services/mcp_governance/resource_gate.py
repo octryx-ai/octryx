@@ -6,7 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ...tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
+
 from ..change_preview import build_change_request_fingerprint
 from ..mcp_workspace_context import WorkspaceContextResolution, resolve_workspace_context
 from ..tool_approval.rules import ToolApprovalSubject

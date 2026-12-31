@@ -1,4 +1,4 @@
-"""What a classification policy version changes, in words and in generated policies."""
+"""What a classification policy version changes, in words, and the policies its added rules stand for."""
 
 from __future__ import annotations
 
@@ -9,11 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project
-from ..model_gateway.data_policy.classification import (
-    DATA_CLASSIFICATION_ORDER,
-    DATA_POLICY_CONFIG_KEY,
-    declared_classification,
-)
+from ..data_policy_contract import DATA_POLICY_CONFIG_KEY, declared_classification
 from .effect_rules import (
     ALL_SERVERS,
     EFFECT_CATALOG,
@@ -23,7 +19,7 @@ from .effect_rules import (
     rules_from_content,
 )
 from .level_catalog import content_registry
-from .levels import candidate_registry
+from .levels import candidate_registry, level_registry
 from .policy_rules import CONNECTOR_FAMILIES, RULE_KEYS
 from .policy_version_content import content_policy
 
@@ -152,7 +148,7 @@ def _rule_lines(before: Mapping[str, Any], after: Mapping[str, Any], known: Any)
                       "after": after.get("default_level"),
                       "text": f"Level for new Workspaces: {before.get('default_level') or 'none'} → "
                               f"{after.get('default_level') or 'none'}"})
-    for level in DATA_CLASSIFICATION_ORDER:
+    for level in level_registry().order:
         if level not in known:
             continue  # an added level is one line ("Level … added"), its copied rules are not changes
         was, now = old.rules_for(level).to_dict(), new.rules_for(level).to_dict()
@@ -169,24 +165,6 @@ def _rule_lines(before: Mapping[str, Any], after: Mapping[str, Any], known: Any)
                               "text": f"{level} · {RULE_LABELS[rule]}: {value_text(rule, was[rule])} → "
                                       f"{value_text(rule, now[rule])}"})
     return lines
-
-
-def generated_policies(content: Mapping[str, Any]) -> list[dict[str, str]]:
-    from ..policy_engine.translator import matrix_policies
-
-    with candidate_registry(content_registry(content)):
-        generated = [{"id": item.policy_id, "text": item.text} for item in matrix_policies(content_policy(content))]
-    return generated + effect_policies(content)
-
-
-def policy_diff(before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, list[str]]:
-    old = {item["id"]: item["text"] for item in generated_policies(before)}
-    new = {item["id"]: item["text"] for item in generated_policies(after)}
-    return {
-        "added": sorted(set(new) - set(old)),
-        "removed": sorted(set(old) - set(new)),
-        "changed": sorted(key for key in set(old) & set(new) if old[key] != new[key]),
-    }
 
 
 async def workspace_levels(db: AsyncSession) -> list[tuple[str, str, str | None]]:
@@ -209,8 +187,7 @@ __all__ = [
     "RULE_LABELS",
     "affected_workspaces",
     "change_lines",
-    "generated_policies",
-    "policy_diff",
+    "effect_policies",
     "value_text",
     "workspace_levels",
 ]

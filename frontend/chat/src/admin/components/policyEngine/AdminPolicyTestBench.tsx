@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { text as t, useLocale, type Locale } from "../../../i18n/index";
 import { deleteTestCase, loadEntities, loadPickerEntities, loadTestCases, runTestBench, runTestCases, saveTestCase } from "./policyEngineApi";
 import { benchRequest, readBenchResult, readEntities, readTestCases, resourceField } from "./policyEngineBench";
-import { readTestReport, refusalText } from "./policyEngineVersions";
+import { readTestReport, refusalText } from "../../../features/policyEngine/policyEngineVersions";
 import type { BenchEntities, BenchForm, BenchResult, TestCase } from "./policyEngineBench";
-import type { TestReport } from "./policyEngineVersions";
-import { readPickerEntities } from "./policyCatalogModel";
-import type { NamedConnection } from "./policyCatalogModel";
+import type { TestReport } from "../../../features/policyEngine/policyEngineVersions";
+import { readPickerEntities } from "../../../features/policyEngine/policyCatalogModel";
+import type { NamedConnection } from "../../../features/policyEngine/policyCatalogModel";
 import { BenchAnswer, BenchCases, BenchQuestion } from "./AdminPolicyTestBenchParts";
 
 const EMPTY: BenchForm = { workspaceId: "", userId: "", action: "use_seat", value: "", tool: "", params: "", connection: "" };
-const SOURCES = [{ id: "published", label: "Published policies" }, { id: "draft", label: "Current draft" }];
+const sourcesOf = (locale: Locale) => [
+  { id: "published", label: t(locale, "Published policies", "Veröffentlichte Richtlinien") },
+  { id: "draft", label: t(locale, "Current draft", "Aktueller Entwurf") },
+];
 
 // The bench's catalog (entities, connections, saved cases), the question, the answer and the busy/message state.
 function usePolicyBench() {
@@ -96,46 +100,50 @@ function benchActions(bench: Bench, request: ReturnType<typeof benchRequest>["re
 // existing check decides. A question can be saved as a test case with its expected answer; saved cases run on every
 // draft save and block publishing when they fail.
 export function AdminPolicyTestBench() {
+  const locale = useLocale();
+  const sources = sourcesOf(locale);
   const bench = usePolicyBench();
   const { entities, connections, cases, form, setForm, source, setSource, result, setResult, report, name, setName, busy, message } = bench;
 
-  if (!entities) return message ? <p className="workspace-classification__message" role="alert">{message.text}</p> : <p className="admin-panel__hint" role="status">Loading…</p>;
+  if (!entities) return message ? <p className="workspace-classification__message" role="alert">{message.text}</p> : <p className="admin-panel__hint" role="status">{t(locale, "Loading…", "Wird geladen…")}</p>;
 
   const set = (patch: Partial<BenchForm>) => { setForm({ ...form, ...patch }); setResult(null); };
-  const built = benchRequest(form);
+  const built = benchRequest(form, locale);
   const field = resourceField(form.action);
   const { ask, act, runAll } = benchActions(bench, built.request);
   const denied = result?.decision === "deny";
 
   return (
     <div className="policies__pane" data-testid="policy-test-bench">
-      <section className="admin-panel__card" aria-label="Test bench">
+      <section className="admin-panel__card" aria-label={t(locale, "Test bench", "Prüfstand")}>
         <div className="admin-panel__section-header">
-          <span>Ask the policies</span>
-          <span className="work-badge work-badge--neutral">Against: {SOURCES.find((item) => item.id === source)?.label}</span>
+          <span>{t(locale, "Ask the policies", "Richtlinien befragen")}</span>
+          <span className="work-badge work-badge--neutral">{t(locale, "Against: ", "Gegen: ")}{sources.find((item) => item.id === source)?.label}</span>
         </div>
-        <p className="admin-panel__hint">Ask Cedar about a real Workspace and user. Nothing is executed and nothing is recorded.</p>
-        <BenchQuestion sources={SOURCES} source={source} setSource={setSource} field={field} form={form} set={set} entities={entities}
+        <p className="admin-panel__hint">{t(locale, "Ask Cedar about a real Workspace and user. Nothing is executed and nothing is recorded.",
+          "Fragen Sie Cedar zu einem echten Workspace und Benutzer. Nichts wird ausgeführt und nichts wird aufgezeichnet.")}</p>
+        <BenchQuestion sources={sources} source={source} setSource={setSource} field={field} form={form} set={set} entities={entities}
           connections={connections} />
         {built.problem ? <p className="admin-panel__hint" data-testid="bench-problem">{built.problem}</p> : null}
         <div className="policies__row">
           <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="bench-ask"
-            disabled={busy || !built.request} onClick={() => void ask()}>Ask</button>
+            disabled={busy || !built.request} onClick={() => void ask()}>{t(locale, "Ask", "Fragen")}</button>
           {result ? (
             <>
-              <span className={`work-badge ${denied ? "work-badge--danger" : "work-badge--active"}`} data-testid="bench-decision">{denied ? "Denied" : "Allowed"} — {result.principal} · {result.action} · {result.resource}</span>
-              {result.legacy ? <span className="policies__summary" data-testid="bench-legacy">existing check: {result.legacy.decision}{result.legacy.reason ? ` (${result.legacy.reason})` : ""}</span> : null}
+              <span className={`work-badge ${denied ? "work-badge--danger" : "work-badge--active"}`} data-testid="bench-decision">{denied ? t(locale, "Denied", "Verweigert") : t(locale, "Allowed", "Erlaubt")} — {result.principal} · {result.action} · {result.resource}</span>
+              {result.legacy ? <span className="policies__summary" data-testid="bench-legacy">{t(locale, "existing check: ", "bestehende Prüfung: ")}{result.legacy.decision}{result.legacy.reason ? ` (${result.legacy.reason})` : ""}</span> : null}
             </>
           ) : null}
         </div>
         {result ? (
           <BenchAnswer result={result} name={name} setName={setName} busy={busy} canSave={Boolean(built.request)}
-            onSave={() => void act(() => saveTestCase({ name: name.trim(), expected: result.decision, request: built.request }), "Test case saved.")} />
+            onSave={() => void act(() => saveTestCase({ name: name.trim(), expected: result.decision, request: built.request }),
+              t(locale, "Test case saved.", "Testfall gespeichert."))} />
         ) : null}
         {message ? <p className={message.ok ? "admin-panel__success" : "workspace-classification__message"} role={message.ok ? "status" : "alert"} data-testid="bench-message">{message.text}</p> : null}
       </section>
       <BenchCases cases={cases} report={report} busy={busy} onRunAll={() => void runAll()}
-        onDelete={(item) => void act(() => deleteTestCase(item.id), "Test case deleted.")} />
+        onDelete={(item) => void act(() => deleteTestCase(item.id), t(locale, "Test case deleted.", "Testfall gelöscht."))} />
     </div>
   );
 }

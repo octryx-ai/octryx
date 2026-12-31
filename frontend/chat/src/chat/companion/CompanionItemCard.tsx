@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { formatExactTime, formatRelative } from "../../admin/utils/dateTime";
-import { ActionMenu } from "../../admin/components/workflowSurfaces/ActionMenu";
+import { formatExactTime, formatRelative } from "../../features/format/dateTime";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
 import { requestActionNeededRefresh } from "../agents/actionNeededRefresh";
 import { sendAttentionAction } from "./companionApi";
 import { acceptedSessionId, isHandoverAccept } from "./companionHandoverModel";
-import { cardActions, cardParts, itemTitle } from "./companionLabels";
+import { cardActions, cardParts, itemTitle } from "../../features/companion/companionLabels";
 import { buildActionRequest, countdownText, secondsLeft } from "./companionModel";
-import { type AttentionAction, type AttentionItem } from "./companionTypes";
+import { type AttentionAction, type AttentionItem } from "../../features/companion/companionTypes";
 
 // One attention card: a short title, the text rendered as Markdown (no raw HTML), the
 // decisions as buttons; stop and abort in the ⋯ menu, their reason asked only after the choice. An answered card
@@ -30,6 +30,26 @@ export function CompanionMarkdown({ text }: { text: string }) {
         {text.trim()}
       </ReactMarkdown>
     </div>
+  );
+}
+
+// `busy` is the key of the action being sent; any send locks the form.
+function AnswerForm({ action, value, busy, onChange, onSubmit }: {
+  action: AttentionAction; value: string; busy: string | null; onChange: (value: string) => void; onSubmit: () => void;
+}) {
+  return (
+    <form className="octryx-panel__answer" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
+      <label className="admin-panel__field">
+        <span>{action.input?.label || action.label}</span>
+        <input type="text" className="admin-panel__input" value={value} placeholder={action.input?.placeholder}
+          required={action.input?.required} disabled={busy !== null} data-testid="octryx-answer-input"
+          onChange={(event) => onChange(event.target.value)} />
+      </label>
+      <button type="submit" className={`admin-panel__action-btn${TONE_CLASS[action.tone]}`} disabled={busy !== null}
+        data-testid="octryx-answer-send">
+        {busy === action.key ? "Sending…" : action.label}
+      </button>
+    </form>
   );
 }
 
@@ -57,18 +77,8 @@ function ItemActions({ item, onAnswered, onAccepted }: { item: AttentionItem; on
   };
 
   const field = (action: AttentionAction) => (
-    <form key={action.key} className="octryx-panel__answer" onSubmit={(event) => { event.preventDefault(); run(action); }}>
-      <label className="admin-panel__field">
-        <span>{action.input?.label || action.label}</span>
-        <input type="text" className="admin-panel__input" value={texts[action.key] ?? ""} placeholder={action.input?.placeholder}
-          required={action.input?.required} disabled={busy !== null} data-testid="octryx-answer-input"
-          onChange={(event) => setTexts((current) => ({ ...current, [action.key]: event.target.value }))} />
-      </label>
-      <button type="submit" className={`admin-panel__action-btn${TONE_CLASS[action.tone]}`} disabled={busy !== null}
-        data-testid="octryx-answer-send">
-        {busy === action.key ? "Sending…" : action.label}
-      </button>
-    </form>
+    <AnswerForm key={action.key} action={action} value={texts[action.key] ?? ""} busy={busy} onSubmit={() => run(action)}
+      onChange={(value) => setTexts((current) => ({ ...current, [action.key]: value }))} />
   );
   const buttons = decisions.filter((action) => action.input?.kind !== "text");
   const chosenAction = menu.find((action) => action.key === chosen) ?? null;

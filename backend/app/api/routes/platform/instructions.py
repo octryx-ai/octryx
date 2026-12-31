@@ -15,6 +15,7 @@ from app.services.instructions import review
 
 from ....db import get_db
 from ....models import User
+from ....services.approval_resolution.self_approval import self_approve_review
 from ....services.auth import get_current_user
 from ....services.instructions import lifecycle, views
 from ....services.worker.admin import require_admin
@@ -135,7 +136,9 @@ async def publish_version(
     version_id: str, body: PublishRequest, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     with _refusals():
-        version, gate = await review.publish(db, version_id=version_id, user=user, self_approve=body.self_approve)
+        version, gate = await review.publish(
+            db, version_id=version_id, user=user, self_approve=self_approve_review if body.self_approve else None,
+        )
         await db.commit()
     return {"version": views.serialize_version(version), "approval_gate": gate}
 

@@ -1,5 +1,8 @@
+import { confirmThreadChange } from "../features/workspace/workspaceDraft";
 import type { ThreadSummary } from "../chatThreadTypes";
-import { buildChatSearch, threadHref } from "./appHelpers";
+import { buildChatSearch } from "../features/shell/appHelpers";
+import { openChatId } from "./sendOwnership";
+import { refreshChangedThreads, type RefreshThreadListFn } from "./threadChangeRefresh";
 
 type ReadJsonFn = <T>(input: string, init?: RequestInit) => Promise<T>;
 
@@ -8,51 +11,71 @@ type LoadStateFn = (
   options?: { preserveTrace?: boolean; silent?: boolean },
 ) => Promise<void>;
 
-export function useThreadSidebarActions({
-  selectedSessionId,
-  selectedProjectId,
-  selectedRuntimeTargetId,
-  canDeleteThreads,
-  readJson,
-  loadState,
-  prepareNewThread,
-  beginComposerThreadSwitch,
-  focusComposer,
-}: {
+type NewThreadTarget = {
   selectedSessionId: string | null;
   selectedProjectId: string;
   selectedRuntimeTargetId: string;
-  canDeleteThreads: boolean;
-  readJson: ReadJsonFn;
   loadState: LoadStateFn;
+};
+
+type OpenThreadOptions = NewThreadTarget & {
   prepareNewThread?: () => void;
   beginComposerThreadSwitch?: (targetSessionId: string) => void;
   focusComposer?: () => void;
-}) {
-  const handleThreadSelect = async (thread: ThreadSummary) => {
+};
+
+type ChangeThreadOptions = NewThreadTarget & {
+  canDeleteThreads: boolean;
+  readJson: ReadJsonFn;
+  refreshThreadList?: RefreshThreadListFn;
+};
+
+const pushChatAddress = (search: string) => window.history.pushState({}, "", `/chat${search}`);
+
+const newThreadSearch = ({ selectedProjectId, selectedRuntimeTargetId }: NewThreadTarget) =>
+  buildChatSearch({
+    newThread: true,
+    projectId: selectedProjectId,
+    runtimeTargetId: selectedRuntimeTargetId,
+  });
+
+function openThreadActions(options: OpenThreadOptions) {
+  const { selectedSessionId, loadState, prepareNewThread, beginComposerThreadSwitch, focusComposer } = options;
+
+  // `openAddress` runs only after the confirmation, so a caller in another area changes nothing when it is cancelled.
+  const handleThreadSelect = async (
+    thread: Pick<ThreadSummary, "id">,
+    openAddress: (search: string) => void = pushChatAddress,
+  ) => {
+    if (thread.id !== selectedSessionId && !confirmThreadChange()) return;
     beginComposerThreadSwitch?.(thread.id);
-    const search = threadHref(thread);
-    window.history.pushState({}, "", `/chat${search}`);
+    const search = buildChatSearch({ sessionId: thread.id });
+    openAddress(search);
     await loadState(search, { preserveTrace: true });
   };
 
   const handleNewThread = async () => {
-    const search = buildChatSearch({
-      newThread: true,
-      projectId: selectedProjectId,
-      runtimeTargetId: selectedRuntimeTargetId,
-    });
+    const search = newThreadSearch(options);
     if (!selectedSessionId && window.location.search === search) {
       // Already on this unsent draft: "New chat" returns to it, it never opens a second one.
       focusComposer?.();
       return;
     }
+    if (!confirmThreadChange()) return;
     prepareNewThread?.();
     beginComposerThreadSwitch?.("");
     window.history.pushState({}, "", `/chat${search}`);
     await loadState(search);
     focusComposer?.();
   };
+
+  return { handleThreadSelect, handleNewThread };
+}
+
+function changeThreadActions(options: ChangeThreadOptions) {
+  const { selectedSessionId, canDeleteThreads, readJson, loadState, refreshThreadList } = options;
+  const refreshAfter = (thread: ThreadSummary) =>
+    refreshChangedThreads({ loadState, refreshThreadList, shownId: selectedSessionId, changedIds: [thread.id] });
 
   const handlePinThread = async (thread: ThreadSummary) => {
     await readJson<{ ok: boolean }>(
@@ -62,10 +85,7 @@ export function useThreadSidebarActions({
         body: JSON.stringify({}),
       },
     );
-    await loadState(window.location.search, {
-      preserveTrace: true,
-      silent: true,
-    });
+    await refreshAfter(thread);
   };
 
   /** Inline rename from the row: saves the title in place and never opens the chat. */
@@ -78,26 +98,7 @@ export function useThreadSidebarActions({
       method: "POST",
       body: JSON.stringify({ title: clean }),
     });
-    await loadState(window.location.search, {
-      preserveTrace: true,
-      silent: true,
-    });
-  };
-
-  const handleExportThread = (thread: ThreadSummary) => {
-    window.open(
-      `/chat/api/sessions/${thread.id}/export.pdf`,
-      "_blank",
-      "noopener,noreferrer",
-    );
-  };
-
-  const handleExportAnalysisThread = (thread: ThreadSummary) => {
-    window.open(
-      `/chat/api/sessions/${thread.id}/export.analysis.json`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    await refreshAfter(thread);
   };
 
   const handleDeleteThread = async (thread: ThreadSummary) => {
@@ -107,30 +108,39 @@ export function useThreadSidebarActions({
     await readJson<{ ok: boolean }>(`/chat/api/sessions/${thread.id}`, {
       method: "DELETE",
     });
-    const deletingSelected = selectedSessionId === thread.id;
-    if (deletingSelected) {
-      const search = buildChatSearch({
-        newThread: true,
-        projectId: selectedProjectId,
-        runtimeTargetId: selectedRuntimeTargetId,
-      });
+    if (openChatId(selectedSessionId) === thread.id) {
+      const search = newThreadSearch(options);
       window.history.replaceState({}, "", `/chat${search}`);
       await loadState(search);
       return;
     }
-    await loadState(window.location.search, {
-      preserveTrace: true,
-      silent: true,
-    });
+    await refreshAfter(thread);
   };
 
+  return { handlePinThread, handleRenameThread, handleDeleteThread };
+}
+
+const handleExportThread = (thread: ThreadSummary) => {
+  window.open(
+    `/chat/api/sessions/${thread.id}/export.pdf`,
+    "_blank",
+    "noopener,noreferrer",
+  );
+};
+
+const handleExportAnalysisThread = (thread: ThreadSummary) => {
+  window.open(
+    `/chat/api/sessions/${thread.id}/export.analysis.json`,
+    "_blank",
+    "noopener,noreferrer",
+  );
+};
+
+export function useThreadSidebarActions(options: OpenThreadOptions & ChangeThreadOptions) {
   return {
-    handleThreadSelect,
-    handleNewThread,
-    handlePinThread,
-    handleRenameThread,
+    ...openThreadActions(options),
+    ...changeThreadActions(options),
     handleExportThread,
     handleExportAnalysisThread,
-    handleDeleteThread,
   };
 }

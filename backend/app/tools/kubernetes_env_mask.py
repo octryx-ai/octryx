@@ -9,7 +9,7 @@ from typing import Any
 
 import yaml
 
-from .kubernetes_kubectl_flags import parse_kubectl_args
+from app.tool_contracts.kubectl_args import parse_kubectl_args
 
 MASK = "<set>"
 LAST_APPLIED = "kubectl.kubernetes.io/last-applied-configuration"

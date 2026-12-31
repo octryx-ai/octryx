@@ -1,25 +1,12 @@
 import { useState, type FormEvent } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
+import { formatDate } from "../../../features/format/dateTime";
+import { SidePanel } from "../../../layout/SidePanel";
 import { AdminIdentityGroupRlsEditor } from "./AdminIdentityGroupRlsEditor";
 import type { AdminIdentityGroupRow } from "./identityTypes";
-import { formatDate } from "../../utils/dateTime";
-
-function CloseIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      aria-hidden="true"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <path d="M5 5 15 15M15 5 5 15" />
-    </svg>
-  );
-}
+import { SectionNote } from "./userEditPanelParts";
 
 type AdminGroupEditPanelProps = {
   group: AdminIdentityGroupRow;
@@ -34,17 +21,19 @@ type AdminGroupEditPanelProps = {
   ) => void;
   onToggleGroup: (group: AdminIdentityGroupRow) => void;
   onDeleteGroup: (group: AdminIdentityGroupRow) => void;
+  // The last refused change; the panel shows it, not the page behind.
+  error?: string | null;
 };
-
 
 // The group's facts: members, status, data access attributes and creation date.
 function GroupInfoSection({ group }: { group: AdminIdentityGroupRow }) {
+  const locale = useLocale();
   return (
     <section className="user-edit-panel__section">
       <p className="user-edit-panel__section-label">Info</p>
       <div className="role-edit-panel__info-grid">
         <div className="role-edit-panel__info-item">
-          <span className="role-edit-panel__info-key">Members</span>
+          <span className="role-edit-panel__info-key">{t(locale, "Members", "Mitglieder")}</span>
           <span className="role-edit-panel__info-val">
             {group.member_count}
           </span>
@@ -54,19 +43,19 @@ function GroupInfoSection({ group }: { group: AdminIdentityGroupRow }) {
           <span
             className={`admin-panel__badge ${group.is_active ? "admin-panel__badge--active" : "admin-panel__badge--inactive"}`}
           >
-            {group.is_active ? "Active" : "Inactive"}
+            {group.is_active ? t(locale, "Active", "Aktiv") : t(locale, "Inactive", "Inaktiv")}
           </span>
         </div>
         <div className="role-edit-panel__info-item">
           <span className="role-edit-panel__info-key">
-            Data access attributes
+            {t(locale, "Data access attributes", "Datenzugriffsattribute")}
           </span>
           <span className="role-edit-panel__info-val">
             {group.rls_attributes.length}
           </span>
         </div>
         <div className="role-edit-panel__info-item">
-          <span className="role-edit-panel__info-key">Created</span>
+          <span className="role-edit-panel__info-key">{t(locale, "Created", "Erstellt")}</span>
           <span className="role-edit-panel__info-val">
             {group.created_at
               ? formatDate(group.created_at)
@@ -78,34 +67,48 @@ function GroupInfoSection({ group }: { group: AdminIdentityGroupRow }) {
   );
 }
 
-// Deactivate / reactivate, and delete (only a group without members).
+// Deactivate (after naming the members it reaches) / reactivate, and delete (only a group without members).
 function GroupStatusActions({ group, groupLoading, onToggleGroup, onDeleteGroup }: Pick<AdminGroupEditPanelProps, "group" | "groupLoading" | "onToggleGroup" | "onDeleteGroup">) {
+  const locale = useLocale();
+  const members = group.member_count;
+  const [confirming, setConfirming] = useState(false);
   return (
     <>
+      {confirming ? (
+        <ConfirmDialog title={t(locale, `Deactivate group ${group.name}?`, `Gruppe ${group.name} deaktivieren?`)}
+          confirmLabel={t(locale, `Deactivate ${group.name}`, `${group.name} deaktivieren`)} onCancel={() => setConfirming(false)}
+          onConfirm={() => { setConfirming(false); onToggleGroup(group); }}>
+          <p>
+            {t(locale,
+              `The group becomes inactive for its ${members} member${members === 1 ? "" : "s"} across the platform. Memberships and data access attributes stay, and you can reactivate it later.`,
+              `Die Gruppe wird plattformweit für ${members} ${members === 1 ? "Mitglied" : "Mitglieder"} inaktiv. Mitgliedschaften und Datenzugriffsattribute bleiben erhalten, und Sie können die Gruppe später wieder aktivieren.`)}
+          </p>
+        </ConfirmDialog>
+      ) : null}
       <section className="user-edit-panel__section">
         <div className="user-edit-panel__row">
           <button
             type="button"
             className="admin-panel__action-btn"
-            onClick={() => onToggleGroup(group)}
+            onClick={() => (group.is_active ? setConfirming(true) : onToggleGroup(group))}
             disabled={groupLoading === `toggle:${group.id}`}
           >
             {groupLoading === `toggle:${group.id}`
-              ? "Saving…"
+              ? t(locale, "Saving…", "Wird gespeichert…")
               : group.is_active
-                ? "Deactivate"
-                : "Reactivate"}
+                ? t(locale, "Deactivate", "Deaktivieren")
+                : t(locale, "Reactivate", "Wieder aktivieren")}
           </button>
         </div>
       </section>
 
       <section className="user-edit-panel__section">
-        <p className="user-edit-panel__section-label">Danger zone</p>
-        {group.member_count > 0 ? (
+        <p className="user-edit-panel__section-label">{t(locale, "Danger zone", "Gefahrenbereich")}</p>
+        {members > 0 ? (
           <p className="admin-panel__hint">
-            This group has {group.member_count} member
-            {group.member_count === 1 ? "" : "s"} and cannot be deleted.
-            Remove all members first.
+            {t(locale,
+              `This group has ${members} member${members === 1 ? "" : "s"} and cannot be deleted. Remove all members first.`,
+              `Diese Gruppe hat ${members} ${members === 1 ? "Mitglied" : "Mitglieder"} und kann nicht gelöscht werden. Entfernen Sie zuerst alle Mitglieder.`)}
           </p>
         ) : (
           <button
@@ -115,8 +118,8 @@ function GroupStatusActions({ group, groupLoading, onToggleGroup, onDeleteGroup 
             disabled={groupLoading === `delete:${group.id}`}
           >
             {groupLoading === `delete:${group.id}`
-              ? "Deleting…"
-              : "Delete group"}
+              ? t(locale, "Deleting…", "Wird gelöscht…")
+              : t(locale, "Delete group", "Gruppe löschen")}
           </button>
         )}
       </section>
@@ -129,15 +132,17 @@ function GroupDescriptionSection({ group, groupLoading, description, setDescript
   description: string;
   setDescription: (value: string) => void;
 }) {
+  const locale = useLocale();
   return (
     <section className="user-edit-panel__section">
-      <p className="user-edit-panel__section-label">Description</p>
+      <p className="user-edit-panel__section-label">{t(locale, "Description", "Beschreibung")}</p>
       <div className="user-edit-panel__row">
         <input
           className="user-edit-panel__select"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="What is this group for?"
+          aria-label={t(locale, "Group description", "Beschreibung der Gruppe")}
+          placeholder={t(locale, "What is this group for?", "Wofür ist diese Gruppe da?")}
         />
         <button
           type="button"
@@ -145,7 +150,7 @@ function GroupDescriptionSection({ group, groupLoading, description, setDescript
           onClick={() => onUpdateGroup(group, { description })}
           disabled={groupLoading === `update:${group.id}`}
         >
-          {groupLoading === `update:${group.id}` ? "Saving…" : "Save"}
+          {groupLoading === `update:${group.id}` ? t(locale, "Saving…", "Wird gespeichert…") : t(locale, "Save", "Speichern")}
         </button>
       </div>
     </section>
@@ -159,52 +164,31 @@ export function AdminGroupEditPanel({
   onUpdateGroup,
   onToggleGroup,
   onDeleteGroup,
+  error = null,
 }: AdminGroupEditPanelProps) {
+  const locale = useLocale();
   const [description, setDescription] = useState(group.description ?? "");
 
   return (
-    <div
-      className="user-edit-panel__backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <aside className="user-edit-panel">
-        <div className="user-edit-panel__header">
-          <div>
-            <p className="user-edit-panel__header-label">Edit group</p>
-            <h2 className="user-edit-panel__header-name">{group.name}</h2>
-          </div>
-          <button
-            type="button"
-            className="user-edit-panel__close"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <CloseIcon />
-          </button>
-        </div>
+    <SidePanel title={group.name} subtitle={t(locale, "Edit group", "Gruppe bearbeiten")} onClose={onClose} testId="group-edit-panel">
+      <SectionNote note={error ? { tone: "error", text: error } : null} />
+      <GroupInfoSection group={group} />
 
-        <div className="user-edit-panel__body">
-          <GroupInfoSection group={group} />
+      <GroupDescriptionSection group={group} groupLoading={groupLoading} description={description} setDescription={setDescription}
+        onUpdateGroup={onUpdateGroup} />
 
-          <GroupDescriptionSection group={group} groupLoading={groupLoading} description={description} setDescription={setDescription}
-            onUpdateGroup={onUpdateGroup} />
+      <section className="user-edit-panel__section">
+        <p className="user-edit-panel__section-label">{t(locale, "Data access attributes", "Datenzugriffsattribute")}</p>
+        <AdminIdentityGroupRlsEditor
+          group={group}
+          loading={groupLoading === `rls:${group.id}`}
+          onSave={(attributes) =>
+            onUpdateGroup(group, { rls_attributes: attributes })
+          }
+        />
+      </section>
 
-          <section className="user-edit-panel__section">
-            <p className="user-edit-panel__section-label">Data access attributes</p>
-            <AdminIdentityGroupRlsEditor
-              group={group}
-              loading={groupLoading === `rls:${group.id}`}
-              onSave={(attributes) =>
-                onUpdateGroup(group, { rls_attributes: attributes })
-              }
-            />
-          </section>
-
-          <GroupStatusActions group={group} groupLoading={groupLoading} onToggleGroup={onToggleGroup} onDeleteGroup={onDeleteGroup} />
-        </div>
-      </aside>
-    </div>
+      <GroupStatusActions group={group} groupLoading={groupLoading} onToggleGroup={onToggleGroup} onDeleteGroup={onDeleteGroup} />
+    </SidePanel>
   );
 }

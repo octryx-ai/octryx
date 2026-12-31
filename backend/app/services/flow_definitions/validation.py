@@ -6,6 +6,13 @@ from __future__ import annotations
 from typing import Any
 
 
+def draft_may_be_invalid(definition: dict[str, Any]) -> bool:
+    # Publishing and starting still need a valid version; a flow graph's draft can run as a trace, so it stays refused.
+    from ..workflow_runs.graph import is_phased_definition
+
+    return is_phased_definition(definition)
+
+
 def validate_flow_definition(definition: dict[str, Any]) -> dict[str, Any]:
     from ..workflow_runs.fragments.store import is_fragment
     from ..workflow_runs.graph import is_phased_definition

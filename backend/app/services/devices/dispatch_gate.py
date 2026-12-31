@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import posixpath
 from dataclasses import dataclass
-from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import UserDevice
 from ...models.security.device import DEFAULT_MAX_PARALLEL_JOBS, DEVICE_STATUS_ACTIVE
+from ...runtime_lifecycle import get_platform_runtime
+from ..device_contracts.folders import folder_allowlisted, normalized_folder
+from ..login_state.device_grant import REASON_DEVICE_REVOKED
 from .contract import (
     PROFILES,
     REASON_DEVICE_NOT_OWNER,
-    REASON_DEVICE_REVOKED,
     STATE_DENIED,
     STATE_NEEDS_CONFIGURATION,
 )
@@ -39,21 +39,6 @@ class DispatchDecision:
     @classmethod
     def deny(cls, state: str, reason: str, policy_decision_id: str | None = None) -> DispatchDecision:
         return cls(False, state, reason, policy_decision_id)
-
-
-def normalized_folder(value: Any) -> str:
-    text = str(value or "") if isinstance(value, str) else ""
-    if not text.startswith("/") or "\x00" in text or ".." in text.split("/") or len(text) > 500:
-        return ""
-    return posixpath.normpath(text)
-
-
-def folder_allowlisted(folder: str, allowlist: list[str]) -> bool:
-    for allowed in allowlist:
-        root = posixpath.normpath(str(allowed))
-        if folder == root or folder.startswith(root.rstrip("/") + "/"):
-            return True
-    return False
 
 
 async def check_device_dispatch(
@@ -120,9 +105,8 @@ async def _check_device_dispatch(
 
 
 async def _no_free_slot(db: AsyncSession, device: UserDevice, session_id: str | None) -> bool:
-    from ..workflow_runs.teamwork.slots import slot_free
 
-    if await slot_free(db, session_id):
+    if await get_platform_runtime().device_workflows.slot_free(db, session_id):
         return False
     return await counted_job_count(db, device.id) >= int(device.max_parallel_jobs or DEFAULT_MAX_PARALLEL_JOBS)
 

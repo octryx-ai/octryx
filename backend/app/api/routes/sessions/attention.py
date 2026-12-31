@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,12 +13,16 @@ from ....db import get_db
 from ....models import User, WorkflowRun
 from ....schemas.core.workspace_ref import WorkspaceId
 from ....services.access_control import require_visible_workspace
-from ....services.attention.dismissals import dismiss, dismissible
+from ....services.attention.dismissals import dismiss, dismissed_keys, dismissible
 from ....services.attention.jobs import SCOPES, job_detail, job_list
+from ....services.attention.personal import personal_queue
 from ....services.attention.service import attention
+from ....services.attention.signals import signal_entries
 from ....services.attention.stream import user_stream_manager
 from ....services.auth import decode_token, get_current_user
 from ....services.data_access import as_viewer, bind_request_viewer
+from ....services.knowledge.access.authorization import authorize_workspace
+from ....services.knowledge.ledger.errors import EvidenceLedgerError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/attention", tags=["attention"])
@@ -29,8 +33,41 @@ class DismissRequest(BaseModel):
 
 
 @router.get("")
-async def get_attention(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    return await attention(db, current_user)
+async def get_attention(request: Request, response: Response,
+                        current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    interactive = getattr(request.state, "api_key_id", None) is None
+    deferred = interactive and request.headers.get("x-octryx-defer-signals") == "1"
+    result = await attention(db, current_user, interactive=interactive and not deferred)
+    if deferred and not result["needs_you"]:
+        result["signals_pending"] = True
+    return result
+
+
+@router.get("/personal")
+async def get_personal(request: Request, response: Response, workspace_id: WorkspaceId = Query(max_length=36),
+                       decision_after: str | None = Query(default=None, max_length=180),
+                       current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    if getattr(request.state, "api_key_id", None) is not None:
+        raise HTTPException(status_code=403, detail="Interactive login required")
+    try:
+        auth = await authorize_workspace(db, current_user=current_user, workspace_id=workspace_id)
+    except EvidenceLedgerError:
+        raise HTTPException(status_code=404, detail="Workspace not found") from None
+    return await personal_queue(db, current_user, auth.project_id, decision_after=decision_after)
+
+
+@router.get("/signals")
+async def get_signals(request: Request, response: Response,
+                      workspace_id: WorkspaceId | None = Query(default=None, max_length=36),
+                      current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    if getattr(request.state, "api_key_id", None) is not None:
+        raise HTTPException(status_code=403, detail="Interactive login required")
+    status = {}
+    items = await signal_entries(db, current_user, await dismissed_keys(db, current_user), workspace_id, status=status)
+    return {"items": items, "count": len(items), **status}
 
 
 @router.get("/jobs")
@@ -66,7 +103,7 @@ async def post_test_fixtures(body: FixtureRequest, current_user: User = Depends(
                              db: AsyncSession = Depends(get_db)):
     """Acceptance fixtures (a question, a gate, a problem, a finished run) in a test Workspace; admins outside
     production only, harmless to answer (no model turn)."""
-    from ....services.attention.fixtures import FIXTURES_FLAG, FixtureError, fixtures_enabled, generate
+    from ....services.companion_fixtures import FIXTURES_FLAG, FixtureError, fixtures_enabled, generate
     from ....services.workflow_runs.records import WorkflowRunError
 
     if not fixtures_enabled():  # only where the deployment sets the flag explicitly
@@ -93,7 +130,7 @@ async def post_fixture_handover_response(body: FixtureHandoverResponse,
                                          current_user: User = Depends(get_current_user),
                                          db: AsyncSession = Depends(get_db)):
     """Acceptance only: the stub fixture member accepts or declines a handover addressed to it (flag, admin)."""
-    from ....services.attention.fixtures import FIXTURES_FLAG, FixtureError, fixtures_enabled, member_handover_response
+    from ....services.companion_fixtures import FIXTURES_FLAG, FixtureError, fixtures_enabled, member_handover_response
     from ....services.workflow_runs.records import WorkflowRunError
 
     if not fixtures_enabled():
@@ -144,8 +181,8 @@ async def attention_ws(websocket: WebSocket):
         await websocket.close(code=1008, reason=str(exc.detail))
         return
     bind_request_viewer(user_id)
-    await user_stream_manager.connect(user_id, websocket)
     try:
+        await user_stream_manager.connect(user_id, websocket)
         while True:
             message = await websocket.receive_json()  # {"watch": run_id}: job_changed nudges for a readable run
             message = message if isinstance(message, dict) else {}

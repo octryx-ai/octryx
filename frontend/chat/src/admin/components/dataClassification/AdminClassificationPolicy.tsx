@@ -1,5 +1,5 @@
-import { SubTabs } from "../settingsKit/SettingsKit";
-import "../settingsKit/settingsKit.css";
+import { SubTabs } from "../../../features/settingsKit/SettingsKit";
+import "../../../features/settingsKit/settingsKit.css";
 import { ClassificationChangesTab } from "./ClassificationChangesTab";
 import { ClassificationDraftBar } from "./ClassificationDraftBar";
 import { ClassificationHeader } from "./ClassificationHeader";
@@ -10,8 +10,9 @@ import { type CatalogLevel } from "./classificationLevelCatalog";
 import { type EffectRule } from "./classificationEffectsModel";
 import { type LevelRules } from "./classificationMatrixRows";
 import { overrideChips } from "./classificationOverridesModel";
-import { INVALID_STATE_TEXT } from "./classificationPolicyModel";
-import type { ClassificationPolicy } from "./classificationPolicyModel";
+import { cardText } from "../../../features/dataClassification/classificationGerman";
+import { invalidStateText } from "../../../features/dataClassification/classificationPolicyModel";
+import type { ClassificationPolicy } from "../../../features/dataClassification/classificationPolicyModel";
 import {
   decideClassificationVersion,
   discardClassificationDraft,
@@ -19,20 +20,21 @@ import {
   saveClassificationDraft,
   saveWorkspaceClassification,
   submitClassificationDraft,
-} from "./dataClassificationApi";
-import { readInstanceDefault } from "./dataClassificationModel";
-import "./dataClassification.css";
+} from "../../../features/dataClassification/dataClassificationApi";
+import { readInstanceDefault } from "../../../features/dataClassification/dataClassificationModel";
+import "../../../features/dataClassification/dataClassification.css";
 import {
   classificationRunner, classificationView, effectExtraRows, useClassificationPolicyState, type ClassificationPolicyState,
   type ClassificationTab, type ClassificationView,
 } from "./useClassificationPolicyState";
-import { useAdminNavigation } from "../../adminNavigation";
-import { SEAT_CARD_LABEL } from "../../../chat/agents/agentsFocus";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { SEAT_CARD_LABEL } from "../../../features/agents/agentsFocus";
+import { text as t, useLocale, type Locale } from "../../../i18n/index";
 
-const TABS: { id: ClassificationTab; label: string }[] = [
-  { id: "matrix", label: "Levels & rules" },
-  { id: "workspaces", label: "Workspaces" },
-  { id: "changes", label: "Changes" },
+const tabs = (locale: Locale): { id: ClassificationTab; label: string }[] => [
+  { id: "matrix", label: t(locale, "Levels & rules", "Stufen und Regeln") },
+  { id: "workspaces", label: t(locale, "Workspaces", "Arbeitsbereiche") },
+  { id: "changes", label: t(locale, "Changes", "Änderungen") },
 ];
 
 type Run = ReturnType<typeof classificationRunner>;
@@ -42,9 +44,11 @@ type SectionProps = { state: ClassificationPolicyState; view: ClassificationView
 function ClassificationDraftControls({ state, view, policy, run, saveDraft }: SectionProps & {
   saveDraft: (levels: LevelRules[], defaultLevel: string | null) => unknown;
 }) {
+  const locale = useLocale();
   const { instanceDefault, engineMode, busy, versions, setTab, load, setWorkspaces } = state;
   const { editable, draftDefault, publishedDefault, draftEditable, shown, draft } = view;
   const afterPublish = async () => { await load(); setWorkspaces(null); };
+  const discarded = draft?.state === "in_review" ? t(locale, "Review withdrawn.", "Prüfung zurückgezogen.") : t(locale, "Draft discarded.", "Entwurf verworfen.");
   return (
     <>
       {editable ? (
@@ -56,10 +60,12 @@ function ClassificationDraftControls({ state, view, policy, run, saveDraft }: Se
       ) : null}
       {editable && versions ? (
         <ClassificationDraftBar view={versions} busy={busy} onReview={() => setTab("changes")}
-          onSubmit={() => void run(() => submitClassificationDraft(null), "Submitted for review.")}
-          onDiscard={() => void run(() => discardClassificationDraft(), draft?.state === "in_review" ? "Review withdrawn." : "Draft discarded.")}
-          onApprove={() => void run(() => decideClassificationVersion(draft!.version, "approve"), "Published.").then((ok) => { if (ok) void afterPublish(); })}
-          onReject={() => void run(() => decideClassificationVersion(draft!.version, "reject"), "Sent back to the author.")} />
+          onSubmit={() => void run(() => submitClassificationDraft(null), t(locale, "Submitted for review.", "Zur Prüfung eingereicht."))}
+          onDiscard={() => void run(() => discardClassificationDraft(), discarded)}
+          onApprove={() => void run(() => decideClassificationVersion(draft!.version, "approve"), t(locale, "Published.", "Veröffentlicht."))
+            .then((ok) => { if (ok) void afterPublish(); })}
+          onReject={() => void run(() => decideClassificationVersion(draft!.version, "reject"),
+            t(locale, "Sent back to the author.", "An die verfassende Person zurückgegeben."))} />
       ) : null}
     </>
   );
@@ -71,6 +77,7 @@ function ClassificationMatrixSection({ state, view, openAdminTab }: {
   view: ClassificationView;
   openAdminTab: ReturnType<typeof useAdminNavigation>["openAdminTab"];
 }) {
+  const locale = useLocale();
   const { setLevelDrawer, setRuleDrawer, rows, published, setCell } = state;
   const { draftEditable, matrixLevels, shown } = view;
   return (
@@ -80,21 +87,31 @@ function ClassificationMatrixSection({ state, view, openAdminTab }: {
         {draftEditable ? (
           <div className="sk-row">
             <button type="button" className="admin-panel__action-btn" data-testid="classification-add-level" onClick={() => setLevelDrawer("add")}>
-              Add level
+              {t(locale, "Add level", "Stufe hinzufügen")}
             </button>
             <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="classification-add-rule"
               onClick={() => setRuleDrawer("add")}>
-              Add rule
+              {t(locale, "Add rule", "Regel hinzufügen")}
             </button>
           </div>
         ) : null}
       </div>
       <ClassificationMatrix levels={matrixLevels} rows={rows} rules={shown} published={published}
-        onCell={(level, row) => setCell({ level, row })} onLevel={(level) => setLevelDrawer(level)} extraRows={effectExtraRows(view, setRuleDrawer)} />
+        onCell={(level, row) => setCell({ level, row })} onLevel={(level) => setLevelDrawer(level)}
+        extraRows={effectExtraRows(view, setRuleDrawer, locale)} />
       <p className="sk-muted" data-testid="classification-workspace-seats-hint">
-        Per-Workspace seats and classification: open a{" "}
-        <button type="button" className="sk-link" onClick={() => openAdminTab("projects")}>Workspace</button>
-        {" "}› {SEAT_CARD_LABEL}.
+        {locale === "de" ? (
+          <>
+            Seats und Klassifizierung je Arbeitsbereich: Öffnen Sie einen{" "}
+            <button type="button" className="sk-link" onClick={() => openAdminTab("projects")}>Arbeitsbereich</button>
+          </>
+        ) : (
+          <>
+            Per-Workspace seats and classification: open a{" "}
+            <button type="button" className="sk-link" onClick={() => openAdminTab("projects")}>Workspace</button>
+          </>
+        )}
+        {" "}› {cardText(locale, SEAT_CARD_LABEL)}.
       </p>
     </div>
   );
@@ -102,14 +119,16 @@ function ClassificationMatrixSection({ state, view, openAdminTab }: {
 
 // The Workspaces tab (apply the default level, edit overrides) and the Changes tab (versions, roll back).
 function ClassificationTabs({ state, view, run }: Omit<SectionProps, "policy">) {
+  const locale = useLocale();
   const { tab, workspaces, busy, rows, setOverrideProblem, setOverrideFor, loadWorkspaces, setInstanceDefault, versions } = state;
   const { editable, levelLabel, levelColor, publishedDefault } = view;
+  const appliedLevel = levelLabel(publishedDefault ?? "");
   return (
     <>
       {editable && tab === "workspaces" ? (
         <ClassificationWorkspacesTab workspaces={workspaces} levelLabel={levelLabel} levelColor={levelColor} publishedDefault={publishedDefault}
           editable={editable} busy={busy}
-          overrideChips={(workspace) => overrideChips(rows, workspace.overrides ?? {})}
+          overrideChips={(workspace) => overrideChips(rows, workspace.overrides ?? {}, locale)}
           onEdit={(workspace) => { setOverrideProblem(null); setOverrideFor(workspace); }}
           onApply={(workspaceId) => void run(async () => {
             await saveWorkspaceClassification(workspaceId, publishedDefault);
@@ -117,11 +136,12 @@ function ClassificationTabs({ state, view, run }: Omit<SectionProps, "policy">) 
             const answer = await loadInstanceDefault();
             setInstanceDefault(readInstanceDefault(answer));
             return null;
-          }, `${levelLabel(publishedDefault ?? "")} applied.`)} />
+          }, t(locale, `${appliedLevel} applied.`, `${appliedLevel} angewendet.`))} />
       ) : null}
       {editable && versions && tab === "changes" ? (
         <ClassificationChangesTab view={versions} busy={busy}
-          onRollback={(version) => void run(() => decideClassificationVersion(version, "rollback"), `Version ${version} restored as a draft.`)} />
+          onRollback={(version) => void run(() => decideClassificationVersion(version, "rollback"),
+            t(locale, `Version ${version} restored as a draft.`, `Version ${version} als Entwurf wiederhergestellt.`))} />
       ) : null}
     </>
   );
@@ -132,12 +152,15 @@ function ClassificationTabs({ state, view, run }: Omit<SectionProps, "policy">) 
 // admin goes into the governed draft (draft → review → publish under the approval rule); everybody else reads the
 // published policy.
 export function AdminClassificationPolicy({ isAdmin = false }: { isAdmin?: boolean }) {
+  const locale = useLocale();
   const { openAdminTab } = useAdminNavigation();
   const state = useClassificationPolicyState(isAdmin);
   const { policy, problem, message, tab, setTab } = state;
 
   if (problem) return <p className="workspace-classification__message" role="alert" data-testid="policy-error">{problem}</p>;
-  if (!policy) return <p className="admin-panel__hint" role="status">Loading the classification policy…</p>;
+  if (!policy) {
+    return <p className="admin-panel__hint" role="status">{t(locale, "Loading the classification policy…", "Klassifizierungsrichtlinie wird geladen…")}</p>;
+  }
 
   const view = classificationView(state, policy);
   const { editable, catalog, shownRules } = view;
@@ -147,14 +170,15 @@ export function AdminClassificationPolicy({ isAdmin = false }: { isAdmin?: boole
     run(() => saveClassificationDraft({ levels, default_level: defaultLevel, level_catalog: levelCatalog, effect_rules: effectRules }), null);
 
   return (
-    <div className="sk-page" aria-label="Classification" data-testid="classification-policy">
+    <div className="sk-page" aria-label={t(locale, "Classification", "Klassifizierung")} data-testid="classification-policy">
       <ClassificationDraftControls state={state} view={view} policy={policy} run={run} saveDraft={saveDraft} />
-      {policy.state === "invalid" ? <p className="workspace-classification__message" role="alert" data-testid="policy-invalid">{INVALID_STATE_TEXT}</p> : null}
-      {!policy.canEdit ? <p className="sk-hint" data-testid="policy-readonly">Read-only: platform admins change the classification policy.</p> : null}
+      {policy.state === "invalid" ? <p className="workspace-classification__message" role="alert" data-testid="policy-invalid">{invalidStateText(locale)}</p> : null}
+      {!policy.canEdit ? <p className="sk-hint" data-testid="policy-readonly">{t(locale, "Read-only: platform admins change the classification policy.",
+        "Schreibgeschützt: Plattform-Admins ändern die Klassifizierungsrichtlinie.")}</p> : null}
       {message ? (
         <p className={message.ok ? "admin-panel__success" : "sk-err"} role={message.ok ? "status" : "alert"} data-testid="policy-message">{message.text}</p>
       ) : null}
-      {editable ? <SubTabs value={tab} tabs={TABS} onChange={setTab} label="Classification sections" /> : null}
+      {editable ? <SubTabs value={tab} tabs={tabs(locale)} onChange={setTab} label={t(locale, "Classification sections", "Bereiche der Klassifizierung")} /> : null}
       {tab === "matrix" || !editable ? <ClassificationMatrixSection state={state} view={view} openAdminTab={openAdminTab} /> : null}
       <ClassificationTabs state={state} view={view} run={run} />
       <ClassificationPolicyDrawers state={state} view={view} saveDraft={saveDraft} />

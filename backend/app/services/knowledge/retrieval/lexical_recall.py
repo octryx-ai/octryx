@@ -9,6 +9,7 @@ from itertools import combinations
 
 from ..access.acl_keys import PUBLIC_ACL_KEY, AclKey
 from ..evidence_index.operations import (
+    EXCLUDED_REVISIONS,
     SEARCH_EVIDENCE_LEXICAL,
     SEARCH_EVIDENCE_LEXICAL_PAIR,
     SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED,
@@ -75,6 +76,7 @@ class LexicalFetch:
     acl_keys: tuple[AclKey, ...] = (PUBLIC_ACL_KEY,)
     # The folded query term a tier-1 fetch serves (its raw spelling or its singular form).
     serves: str = ""
+    excluded_revisions: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if type(self.terms) is not tuple or len(self.terms) not in _OPERATIONS:
@@ -92,6 +94,8 @@ class LexicalFetch:
         parameters: dict[str, object] = dict(zip(_PARAMETER_NAMES[len(self.terms)], self.terms, strict=True))
         parameters["cap"] = cap
         parameters["principals"] = list(self.acl_keys)
+        if self.excluded_revisions:
+            parameters[EXCLUDED_REVISIONS] = list(self.excluded_revisions)
         if self.products:
             parameters["products"] = list(self.products)
             if self.version is not None:
@@ -104,6 +108,7 @@ def fetch_plan(
     products: tuple[str, ...] = (),
     version: str | None = None,
     acl_keys: tuple[AclKey, ...] = (PUBLIC_ACL_KEY,),
+    excluded_revisions: tuple[str, ...] = (),
 ) -> tuple[LexicalFetch, ...]:
     plan: list[LexicalFetch] = []
     for raw in fetch_terms(query_text):
@@ -111,7 +116,7 @@ def fetch_plan(
         singular = singular_of(folded)
         for spelling in (raw, singular):
             if spelling is not None and len(plan) < MAX_SINGLE_FETCHES:
-                plan.append(LexicalFetch((spelling,), products, version, acl_keys, folded))
+                plan.append(LexicalFetch((spelling,), products, version, acl_keys, folded, excluded_revisions))
     return tuple(plan)
 
 
@@ -126,7 +131,10 @@ def pair_plan(singles: Sequence[LexicalFetch], saturated: Sequence[bool]) -> tup
     over = [term for term, full in fills.items() if full]
     head = singles[0]
     pairs = [
-        LexicalFetch((spelling[a], spelling[b]), head.products, head.version, head.acl_keys)
+        LexicalFetch(
+            (spelling[a], spelling[b]), head.products, head.version, head.acl_keys,
+            excluded_revisions=head.excluded_revisions,
+        )
         for a, b in combinations(over, 2)
     ]
     return tuple(pairs[:MAX_PAIR_FETCHES])

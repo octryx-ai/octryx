@@ -1,16 +1,14 @@
-"""Connector activation state and the runtime-visible tool catalog derived from it."""
+"""Connector activation state and the runtime project config derived from it."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from app.tool_contracts.metadata import get_tool_definition_metadata
 
-from ....tools.definitions import get_tool_definition_metadata
-from ....tools.visibility import connector_activation_decision, tool_visibility_decision
-from ...connector_policy import list_connector_policies, normalize_connector_policy
-from ...tool_config import TOOL_CONFIG_PRESETS, get_tool_catalog, list_tool_configs
+from ....tools.visibility import connector_activation_decision
+from ...tool_config import TOOL_CONFIG_PRESETS
 
 _DEFAULT_ACTIVE_CONNECTORS = {"system"}
 
@@ -28,28 +26,6 @@ class ConnectorActivationState:
 
     def to_payload(self) -> dict[str, Any]:
         return asdict(self)
-
-
-def _tool_connector_names(connector_policies: dict[str, dict[str, Any]] | None = None) -> dict[str, set[str]]:
-    tool_connectors: dict[str, set[str]] = {}
-    for connector_name, preset in TOOL_CONFIG_PRESETS.items():
-        for tool in preset.get("tools", []):
-            tool_name = str(tool.get("name") or "").strip()
-            if tool_name:
-                tool_connectors.setdefault(tool_name, set()).add(connector_name)
-    for connector_name, policy in (connector_policies or {}).items():
-        for tool_name in policy.get("extra_tools") or []:
-            normalized_tool_name = str(tool_name or "").strip()
-            if normalized_tool_name:
-                tool_connectors.setdefault(normalized_tool_name, set()).add(connector_name)
-    return tool_connectors
-
-
-def _is_connector_only_catalog_entry(entry: dict[str, Any], connector_names: set[str]) -> bool:
-    if not connector_names:
-        return False
-    source_label = str(entry.get("source_label") or "").strip()
-    return not source_label or source_label == "connector" or source_label.startswith("connector:")
 
 
 def _runtime_connector_names_for_preset(connector_name: str, preset: dict[str, Any]) -> tuple[str, ...]:
@@ -183,11 +159,6 @@ def list_connector_activation_states(entries: list[Any]) -> list[dict[str, Any]]
     ]
 
 
-def _active_connector_names(entries: list[Any]) -> set[str]:
-    states = list_connector_activation_states(entries)
-    return {state["connector_name"] for state in states if state["is_runtime_visible"]}
-
-
 def build_connector_runtime_project_config(entries: list[Any]) -> dict[str, Any]:
     entry_map = {entry.tool_name: entry for entry in entries}
     runtime_config: dict[str, Any] = {}
@@ -204,52 +175,3 @@ def build_connector_runtime_project_config(entries: list[Any]) -> dict[str, Any]
     if disabled_runtime_connectors:
         runtime_config["disabled_connectors"] = sorted(set(disabled_runtime_connectors))
     return runtime_config
-
-
-async def list_tool_catalog_payload(db: AsyncSession) -> list[dict[str, Any]]:
-    config_entries = await list_tool_configs(db, None)
-    active_connectors = _active_connector_names(config_entries)
-    policy_entries = await list_connector_policies(db, None)
-    active_connector_policies = {
-        entry.connector_name: normalize_connector_policy(entry.policy if entry.policy else {})
-        for entry in policy_entries
-        if entry.is_active
-    }
-    runtime_project_config = build_connector_runtime_project_config(config_entries)
-    if active_connector_policies:
-        runtime_project_config["connector_policies"] = active_connector_policies
-    tool_connectors = _tool_connector_names(active_connector_policies)
-    visible_entries: list[dict[str, Any]] = []
-    for raw_entry in get_tool_catalog():
-        entry = dict(raw_entry)
-        if entry.get("enabled") is False:
-            continue
-        tool_name = str(entry.get("name") or "").strip()
-        connector_names = tool_connectors.get(tool_name, set())
-        active_entry_connectors = sorted(connector_names.intersection(active_connectors))
-        disabled_entry_connectors = sorted(
-            connector_name
-            for connector_name in active_entry_connectors
-            if tool_name in set(active_connector_policies.get(connector_name, {}).get("disabled_tools") or [])
-        )
-        active_entry_connectors = [
-            connector_name
-            for connector_name in active_entry_connectors
-            if connector_name not in disabled_entry_connectors
-        ]
-        runtime_visibility = tool_visibility_decision(tool_name, runtime_project_config)
-        if _is_connector_only_catalog_entry(entry, connector_names):
-            if not active_entry_connectors:
-                continue
-            if not runtime_visibility.visible:
-                continue
-            entry["connectors"] = [name for name in active_entry_connectors if name not in _DEFAULT_ACTIVE_CONNECTORS]
-        else:
-            entry["connectors"] = []
-        entry["runtime_visibility"] = runtime_visibility.to_dict()
-        entry["connector_visibility"] = {
-            "active_connectors": active_entry_connectors,
-            "disabled_connectors": disabled_entry_connectors,
-        }
-        visible_entries.append(entry)
-    return visible_entries

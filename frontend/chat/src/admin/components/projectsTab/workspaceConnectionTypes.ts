@@ -1,9 +1,5 @@
-import type { AtlassianProduct } from "../connectorsTab/atlassianAuthModes";
-
-export const CONNECTION_PRODUCTS: readonly AtlassianProduct[] = [
-  "confluence",
-  "jira",
-];
+/** The key of a provider whose pack lets a Workspace have its own connection. */
+export type ConnectionProduct = string;
 
 export type ConnectionMode = "global" | "own";
 export type ConnectionHealth = {

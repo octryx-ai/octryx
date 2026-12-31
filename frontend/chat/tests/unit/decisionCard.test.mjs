@@ -129,7 +129,7 @@ test("each task shows its status: a quiet check for done, labels only where some
 });
 
 test("a long answer folds to its first lines", async () => {
-  const { FOLD_AT, foldPreview } = await import("../../src/chat/workflowRun/workflowRunModel.ts");
+  const { FOLD_AT, foldPreview } = await import("../../src/features/workflowRun/workflowRunModel.ts");
   const text = Array.from({ length: 40 }, (_, index) => `line ${index}`).join("\n");
   const preview = foldPreview(text);
   assert.equal(preview.split("\n").length, 12);

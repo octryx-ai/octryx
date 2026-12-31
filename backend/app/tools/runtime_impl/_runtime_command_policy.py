@@ -13,7 +13,8 @@ from ...services.change_preview import (
     consume_change_preview_grant,
     upsert_change_preview,
 )
-from ...services.security_analyzer import SecurityAnalysisReport, analyze_security_risk
+from ...services.command_analysis.contract import SecurityAnalysisReport
+from ...services.security_analyzer import analyze_security_risk
 
 
 def _exec_policy_error_result(

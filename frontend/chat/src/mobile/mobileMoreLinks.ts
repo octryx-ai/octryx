@@ -1,10 +1,16 @@
 // The More tab's links: Macs, Seat, Session pool, Operations, My role and the plugin phone pages of the Workspace.
-import type { MobileTabScreenProps } from "./MobileTabScreen";
+import type { MyDevice } from "../features/devices/devicesModel";
+import type { PluginSlotEntry } from "../features/plugins/pluginUiModel";
+import type { Detail } from "./mobileDetailPages";
 
-export function moreLinks(
-  { devices, roleWorkspaceName, phonePages, openPage }: MobileTabScreenProps,
-  onlineMacs: number,
-) {
+type MoreLinksSource = {
+  devices: MyDevice[] | null;
+  roleWorkspaceName: string;
+  phonePages: PluginSlotEntry[];
+  openPage: (page: Detail) => void;
+};
+
+export function moreLinks({ devices, roleWorkspaceName, phonePages, openPage }: MoreLinksSource, onlineMacs: number) {
   return [
     {
       key: "macs",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { AREA_TAB_EVENT } from "../chat/areaNavigation";
+import { AREA_TAB_EVENT } from "../areaTabEvent";
 import { helpPageFromSearch } from "./helpDocs";
 
 const OPEN_EVENT = "octryx:open-page-help";

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...agent.providers import infer_provider_runtime
-from ...agent.providers.sampling_capabilities import model_accepts_temperature
-from ..model_gateway.litellm.alias_catalog import resolve_alias_admission
+from ...agent.contracts.provider_drivers import infer_provider_runtime
+from ...agent.contracts.sampling import model_accepts_temperature
+from ..gateway_contract.alias_catalog import resolve_alias_admission
 
 # Effective outcome for a target: what the provider client will actually send.
 EFFECTIVE_SENT = "sent"

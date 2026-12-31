@@ -13,9 +13,9 @@ from app.services.named_connections.routes_model import (
     ResolvedNamedConnection,
 )
 from app.services.named_connections.tool_routing import routed_execute
-from app.services.policy_engine.shadow import reset_shadow_state
+from app.services.policy_evaluation.shadow import reset_shadow_state
+from app.tool_definitions import get_all_definitions
 from app.tools.context import ToolContext
-from app.tools.definitions import get_all_definitions
 from tests.policy_engine_support import use_custom_policies
 
 WIKI = "https://wiki.example.test/wiki"

@@ -8,19 +8,19 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceJob, Session
-from ..session.children.limits import READ_ONLY_MODE
+from ..session_contracts.child_limits import READ_ONLY_MODE
 
 
 async def gateway_job(db: AsyncSession, session: Session) -> DeviceJob | None:
     # Stamped by the platform when the engine registered, for the job's own owner only (``stamp_gateway_session``).
-    from ..devices.run_trace import GATEWAY_JOB_KEY  # noqa: PLC0415
+    from ..device_contracts.jobs import GATEWAY_JOB_KEY  # noqa: PLC0415
 
     job_id = str(dict(session.metadata_ or {}).get(GATEWAY_JOB_KEY) or "")
     return await db.get(DeviceJob, job_id) if job_id else None
 
 
 async def with_job_mode(db: AsyncSession, session: Session, hook_input: dict[str, Any]) -> dict[str, Any]:
-    from ..session.children.slots import child_task  # noqa: PLC0415
+    from ..session_contracts.child_tasks import child_task  # noqa: PLC0415
     from .engine_keys import ENGINE_CODEX, SESSION_ENGINE_KEY  # noqa: PLC0415
 
     job = await gateway_job(db, session)

@@ -15,12 +15,13 @@ from ....services.auth import (
     create_refresh_token,
     get_current_user,
     revoke_refresh_token,
-    user_has_permission,
     verify_password,
 )
 from ....services.auth.audit import record_auth_audit_event
 from ....services.auth.login_mode import (
+    LOGIN_NOT_PERMITTED_DETAIL,
     PASSWORD_LOGIN_DISABLED_DETAIL,
+    login_permitted,
     password_login_disabled,
     record_password_login_refused,
 )
@@ -37,14 +38,14 @@ from ....services.oidc import (
     list_public_oidc_providers,
     refresh_access_token,
 )
-from ....web._helpers.api_guards import _enforce_same_origin_for_cookie_auth
+from ....web.route_security import enforce_same_origin_for_cookie_auth
 from .auth_users import role_names, user_response
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"], route_class=SelfAuthenticatedFormRoute)
 
 
 def _require_same_origin_refresh_cookie(request: Request) -> None:
-    _enforce_same_origin_for_cookie_auth(request, cookie_names=("refresh_token",))
+    enforce_same_origin_for_cookie_auth(request, cookie_names=("refresh_token",))
 
 
 async def _refuse_login(
@@ -76,10 +77,10 @@ async def _checked_login_user(db: AsyncSession, request: Request, form_data: OAu
                             username=form_data.username)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User is inactive")
 
-    if not await user_has_permission(db, user.id, resource="auth", action="login"):
+    if not await login_permitted(db, user.id):
         await _refuse_login(db, request, user_id=user.id, action="auth.login.blocked",
                             reason="missing_auth_login_permission", username=form_data.username)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Login is not permitted for this user")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=LOGIN_NOT_PERMITTED_DETAIL)
     return user
 
 

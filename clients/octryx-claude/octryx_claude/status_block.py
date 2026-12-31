@@ -55,12 +55,7 @@ def nothing_to_run_on(policy: Mapping[str, object], seat: SeatState) -> bool:
 
 
 def session_model(claude_args: Sequence[str], aliases: Mapping[str, str]) -> str:
-    model = ""
-    for index, arg in enumerate(claude_args):
-        if arg == "--model" and index + 1 < len(claude_args):
-            model = claude_args[index + 1]
-        elif arg.startswith("--model="):
-            model = arg.split("=", 1)[1]
+    model = model_picker.requested_model(claude_args, aliases)
     if model and valid_header_value(model):
         return f"{model} (from --model)"
     return str(aliases.get("main") or "")
@@ -116,7 +111,13 @@ def lines_for(state: LocalState, result: PlatformResult, codes: str, *, workspac
     seat = seat or seat_state_for(state, result)
     choice = profile_choice.choose_profile(requested, seat=seat) if ok else None
     company_models = model_picker.status_label(result.body, choice.profile) if choice is not None else ""
-    if choice is not None and model:
+    if upcoming and choice is not None and choice.profile == profile_choice.PROFILE_GOVERNED and model:
+        resolved = model_picker.governed_aliases(result.body, {"main": model})
+        if resolved:
+            model = resolved["main"]
+        else:
+            model = "unavailable" if no_company_model(result.body) else "selection required (use --model)"
+    elif choice is not None and model:
         model = admitted_note(result.body, choice.profile, model)
     unusable = ok and nothing_to_run_on(result.body, seat)
     lines = render(workspace_label=workspace, seat=seat,

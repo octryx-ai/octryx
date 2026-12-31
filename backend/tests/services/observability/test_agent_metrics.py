@@ -10,9 +10,10 @@ from decimal import Decimal
 import pytest
 
 from app.agent.providers.base import BaseLLMProvider
+from app.metrics import metric_types
 from app.models import Approval, ToolCall, UsageEvent, WorkflowRun
-from app.services.approval.resolution_service import decide_pending_approval
-from app.services.observability import agent_metrics, metric_types
+from app.services.observability import agent_metrics
+from app.services.workflow_runs.approvals import decide_pending_approval
 from app.time_utils import utc_now
 from tests.observability_support import admin_user, call_as, session_for, workspace
 

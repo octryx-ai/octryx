@@ -1,6 +1,5 @@
 // Starting (or restarting) the coding agent for the selected session from its latest approved plan.
 import { startCodingAgentExecution } from "./codingApi";
-import { blockedExecutionMessage } from "./codingExecutionNoticeModel";
 import { latestByVersion } from "./codingSessionValues";
 import type { CodingSessionSummary } from "./codingTypes";
 import type { CodingAreaState } from "./useCodingAreaSessions";
@@ -43,7 +42,7 @@ export async function startCodingAgent(
     state.setActiveTab("process");
     setExecutionNotice({
       title: "Coding agent was not started",
-      message: blockedExecutionMessage(result),
+      blocked: result,
       workUrl: result.work_url,
       codingUrl: result.coding_url,
     });

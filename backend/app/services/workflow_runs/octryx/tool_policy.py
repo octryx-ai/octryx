@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from app.services.agent_gateway.capability_session import EffectiveCapability
-from app.tools.capability_requirements import CAPABILITY_READ_ONLY
+from app.tool_contracts.capability_requirements import CAPABILITY_READ_ONLY
 
 from ....models import Session, WorkflowRun
 from ...agent_gateway.capability import (

@@ -14,7 +14,7 @@ import {
   formatRecent,
   formatRelative,
   timeOf,
-} from "../../src/admin/utils/dateTime.ts";
+} from "../../src/features/format/dateTime.ts";
 
 const NOW = Date.parse("2026-11-05T19:00:00Z");
 

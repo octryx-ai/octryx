@@ -14,7 +14,6 @@ from ..platform.catalog import DOCUMENTATION_ROUTES, PUBLISH_FEATURE, PUBLISH_SP
 from ..platform.dispatch import APPROVAL_PENDING, FAILED, SUCCEEDED, ToolOutcome
 from ..records import record_event
 from .auto_grant import _grant, _StopError
-from .auto_page_write import _bind_item, _parent_ok, _put
 from .auto_render import _item_link, _link, _page_link, _pr, markdown_storage
 from .spec_source import pushed_spec
 
@@ -30,6 +29,8 @@ def _skip(db: AsyncSession, run: WorkflowRun, reason: str, **detail: Any) -> tup
 
 async def _pages(db: AsyncSession, run: WorkflowRun, grant: dict[str, Any],
                  pages: list[tuple[str, str, Any, WorkItem | None]]) -> tuple[ToolOutcome, str]:
+    from .auto_page_write import _bind_item, _put
+
     written: list[str] = []
     failed: list[str] = []
     for slot, title, render, item in pages:
@@ -59,7 +60,9 @@ async def _pages(db: AsyncSession, run: WorkflowRun, grant: dict[str, Any],
 
 async def _guarded(db: AsyncSession, run: WorkflowRun, build: Any) -> tuple[ToolOutcome, str]:
     try:
-        grant, epic, story = await _grant(db, run)
+        grant, epic, story = await _grant(db, run)  # refuses first when the provider is not installed
+        from .auto_page_write import _parent_ok
+
         await _parent_ok(db, run, grant["target"])
         pages = await build(grant, epic, story)
     except _StopError as stop:

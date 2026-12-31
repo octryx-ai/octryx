@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from app.connector_packs.kubernetes.records import extract as extract_inventory
+from app.connector_packs.servicenow.records import extract as extract_servicenow
 from app.services.knowledge.structured import build as build_module
 from app.services.knowledge.structured.config_files import parse_ini
-from app.services.knowledge.structured.ops_records import extract_inventory, extract_servicenow
 from app.services.knowledge.structured.profile import PROFILE_PATH, load_profile, structured_profile
 from app.services.knowledge.structured.profile_types import StructuredProfileError
 from tests.services.knowledge.structured.test_structured_graph_operations import CITE, INVENTORY, JIRA

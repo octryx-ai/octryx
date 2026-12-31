@@ -1,38 +1,8 @@
-// Agent identity and guidance shown in the chat. The server projects `chatAgentGuidance` for
-// the bootstrap and the turn response (backend services/session/chat_agent_guidance.py); this module
-// is the one place that turns it, plus the unsent composer selection, into what the composer and the
-// empty chat display. Nothing here decides which agent runs or what it may do.
+// The server owns agent selection and permissions. The composer can also show an unsent choice.
 
-export type ChatAgentAvailability = "available" | "inactive" | "unavailable";
-export type ChatToolSurface = "none" | "governed" | "unknown";
+import type { ChatAgentAvailability, ChatAgentGuidance, ChatAgentIdentity, ChatToolSurface } from "../chatAgentTypes";
 
-export type ChatAgentIdentity = {
-  id: string;
-  name: string | null;
-  availability: ChatAgentAvailability;
-};
-
-export type ChatAgentGuidance = {
-  contractVersion: 1;
-  sessionId: string | null;
-  nextTurnAgent: ChatAgentIdentity | null;
-  nextTurnAgentSource:
-    | "session_binding"
-    | "launch_request"
-    | "none";
-  // The latest recorded turn: written when a turn is prepared, so it may have failed or still run.
-  lastTurnAgent: ChatAgentIdentity | null;
-  lastTurnSelectionSource: string | null;
-  toolSurface: ChatToolSurface;
-  contentSource:
-    | "published_revision"
-    | "live_draft_row"
-    | "needs_publication"
-    | "unknown";
-};
-
-// selected: the unsent explicit choice, sent with the next message.
-// bound: the server's next-turn agent for this chat.
+// selected is the unsent choice. bound is the agent the server assigned to the next turn.
 // latest_turn: display without guidance; the agent of the latest recorded turn, nothing more.
 export type ComposerAgentRole = "selected" | "bound" | "latest_turn";
 

@@ -1,10 +1,24 @@
 from __future__ import annotations
 
-from .access import (
-    channel_plugin_id as _channel_plugin_id,
+from ..notification_outbox import (
+    TEMPLATE_ENV,
+    enqueue_outbound_notification_deliveries,
+    enqueue_project_notification_deliveries,
+)
+from ..notification_outbox import (
+    delivery_allowed_by_preferences as _delivery_allowed_by_preferences,
+)
+from ..notification_outbox import (
+    notification_preferences as _notification_preferences,
+)
+from ..notification_outbox import (
+    render_template as _render_template,
+)
+from ..notification_outbox import (
+    select_template as _select_template,
 )
 from .access import (
-    notification_preferences as _notification_preferences,
+    channel_plugin_id as _channel_plugin_id,
 )
 from .access import (
     require_admin_user,
@@ -12,10 +26,8 @@ from .access import (
 from .access import (
     user_role_names as _user_role_names,
 )
-from .constants import ALLOWED_CHANNEL_TYPES, DELIVERY_RETRY_DELAYS_SECONDS, TEMPLATE_ENV
+from .constants import ALLOWED_CHANNEL_TYPES, DELIVERY_RETRY_DELAYS_SECONDS
 from .dispatch import (
-    enqueue_outbound_notification_deliveries,
-    enqueue_project_notification_deliveries,
     process_notification_delivery_batch,
 )
 from .dispatch import (
@@ -36,9 +48,6 @@ from .subscriptions import (
     send_test_delivery,
     upsert_notification_subscription,
 )
-from .subscriptions import (
-    delivery_allowed_by_preferences as _delivery_allowed_by_preferences,
-)
 from .templates import (
     delete_notification_template,
     list_notification_templates,
@@ -46,12 +55,6 @@ from .templates import (
 )
 from .templates import (
     normalize_channel_type as _normalize_channel_type,
-)
-from .templates import (
-    render_template as _render_template,
-)
-from .templates import (
-    select_template as _select_template,
 )
 from .templates import (
     validate_channel_config as _validate_channel_config,

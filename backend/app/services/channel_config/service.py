@@ -7,6 +7,7 @@ from ...models.integration.channel_config import ChannelConfig
 from ...models.json_text import safe_json_dict
 from ...models.project.project import Project
 from ...schemas.comms.channel_config import ChannelConfigResponse
+from ..flow_post_channels import release_channel
 from ..secret.release import release_unreferenced_secrets
 from .credentials import secret_refs, store_channel_secrets, stored_config
 from .service_user import deactivate_channel_service_user, ensure_channel_service_user
@@ -120,8 +121,6 @@ class ChannelConfigService:
         if config is None:
             return False
         await deactivate_channel_service_user(db, config.id)
-        from ..flows.post_targets import release_channel
-
         await release_channel(db, config.id)
         owned = secret_refs(stored_config(config.config)).values()
         await db.delete(config)

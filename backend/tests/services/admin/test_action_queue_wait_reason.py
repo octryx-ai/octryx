@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, Task, TaskQueueEntry, TaskRun, User
-from app.services.admin.task._admin_task_management import list_task_runs
 from app.services.admin.task._queue_wait_reason import QUEUE_WAIT_REASONS, queue_wait_reason
+from app.services.admin.task.task_run_control import list_task_runs
 from tests.conftest import ADMIN_PASSWORD
 
 DISPATCH_SOURCE = Path(__file__).resolve().parents[3] / "app" / "services" / "worker_pool" / "dispatch.py"

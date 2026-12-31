@@ -5,6 +5,8 @@ import type {
   SetStateAction,
 } from "react";
 
+import type { EditingMessage } from "./storedMessageEdit";
+
 export type AtMentionState = {
   open: boolean;
   query: string;
@@ -45,7 +47,8 @@ export type ComposerInteractionHandlers = {
   handleAgentGroupChange: (nextGroupId: string) => void;
   handleAgentSelection: (nextAgentId: string) => void;
   handleComposerKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  handleReuseMessage: (content: string) => void;
+  /** False when the person kept their unsent text instead. */
+  handleReuseMessage: (content: string) => boolean;
   handleEditMessage: (messageId: string, content: string) => void;
   handleCancelEditMessage: () => void;
 };
@@ -64,9 +67,8 @@ export type UseComposerInteractionsArgs = {
   composerDraftKey: string;
   textareaRef: MutableRefObject<HTMLTextAreaElement | null>;
   handleSend: (overridePrompt?: string) => Promise<void>;
-  setEditingMessage: Dispatch<
-    SetStateAction<{ id: string; content: string } | null>
-  >;
+  editingMessage: EditingMessage | null;
+  setEditingMessage: Dispatch<SetStateAction<EditingMessage | null>>;
   agentOptions: AgentOption[];
   selectedAgentId: string;
   setSelectedAgentId: Dispatch<SetStateAction<string>>;
@@ -79,4 +81,6 @@ export type UseComposerInteractionsArgs = {
   selectedSessionId: string | null;
   setDraftAttachments: Dispatch<SetStateAction<DraftAttachment[]>>;
   fileInputRef: MutableRefObject<HTMLInputElement | null>;
+  /** False once the composer shows another chat or workspace than when these args were made. */
+  ownsDraft?: () => boolean;
 };

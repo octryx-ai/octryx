@@ -6,7 +6,13 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-REDACTED_SECRET = "[redacted]"
+from ..secret_text import (
+    REDACTED_SECRET,
+    SENSITIVE_VALUE_PREFIXES,
+    looks_like_secret_value,
+    redact_embedded_credentials,
+    redact_secret_text,
+)
 
 SENSITIVE_KEY_MARKERS = (
     "access_key",
@@ -31,22 +37,6 @@ SENSITIVE_KEY_MARKERS = (
     "session_token",
     "token_secret",
 )
-SENSITIVE_VALUE_PREFIXES = (
-    "bearer ",
-    "basic ",
-    "gho_",
-    "ghp_",
-    "github_pat_",
-    "glpat-",
-    "sk-",
-    "xoxb-",
-    "xoxp-",
-)
-SENSITIVE_VALUE_MARKERS = (
-    "-----begin private key-----",
-    "-----begin rsa private key-----",
-    "aws_secret_access_key",
-)
 
 # Setting names whose value is a secret, judged by the name's last word (``KeystorePass``,
 # ``db.password``, ``Kennwort``, ``api-key``); camelCase, snake_case, kebab-case and dots all split.
@@ -58,45 +48,6 @@ SECRET_SETTING_LAST_WORDS = frozenset(
 )
 _KEY_WORD_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _KEY_WORD_SPLIT = re.compile(r"[^A-Za-z0-9]+")
-# Credentials embedded in a connection string: ``scheme://user:password@`` for any scheme (``jdbc:
-# postgresql://``, ``amqp://``) and the JDBC ``user/password@`` form (``jdbc:oracle:thin:scott/tiger@``).
-_CREDENTIAL_URL_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s:@]+:[^@\s/]+@")
-# A token as the user name without a password (``https://<token>@github.com/...``, the usual form of a Git token).
-_CREDENTIAL_HTTP_USER_RE = re.compile(r"(?i)\b(https?://)(?!\[redacted\]@)[^/\s:@]+@")  # not twice
-_CREDENTIAL_JDBC_SLASH_RE = re.compile(r"(?i)\b(jdbc:[a-z0-9]+(?::[a-z0-9]+)*:)[^\s/:@]+/[^\s@]+@")
-_AUTH_HEADER_RE = re.compile(r"(?i)\b(authorization\s*[:=]\s*)(bearer|basic)\s+[a-z0-9._~+/=-]{8,}")
-_AUTH_TOKEN_RE = re.compile(r"(?i)\b(bearer|basic)\s+[a-z0-9._~+/=-]{8,}")
-# A secret assigned to a name: the name may carry a prefix (``GITHUB_TOKEN``, ``DB_PASSWORD``, ``db.password``;
-# a plain word boundary misses them because ``_`` is a word character), be quoted (JSON ``"password": "…"``) or YAML
-# (``password: …``); the value may be quoted with spaces inside. ``max_tokens: 4096``, ``tokenizer=`` and a name
-# without a value are no secrets.
-_SECRET_NAMES = (r"api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|session[_-]?token|auth[_-]?token|"
-                 r"token|password|passwd|passphrase|secret|client[_-]?secret|private[_-]?key|secret[_-]?access[_-]?key")
-_SECRET_ASSIGNMENT_RE = re.compile(
-    r"(?i)(?<![\w.-])([\"']?[\w.-]*?(?:" + _SECRET_NAMES + r")[\"']?)(\s*[:=]\s*)"
-    # A quoted value honours escapes; an unquoted one runs to the next whitespace (``password=ab,cd`` is one value).
-    r"(\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|\S+)"
-)
-_PRIVATE_KEY_BLOCK_RE = re.compile(
-    r"(?is)-----begin [^-]*private key-----.*?(?:-----end [^-]*private key-----|\Z)"
-)
-
-
-def _known_token_patterns() -> list[re.Pattern[str]]:
-    # The one list the transcript rules and the launcher use too (``backend/scripts/secret_patterns.py``).
-    import importlib.util
-    from pathlib import Path
-
-    path = Path(__file__).resolve().parents[2] / "scripts" / "secret_patterns.py"
-    spec = importlib.util.spec_from_file_location("secret_patterns", path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("secret_patterns_missing")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.compiled()
-
-
-_KNOWN_TOKENS = _known_token_patterns()
 
 
 def is_sensitive_key(key: str) -> bool:
@@ -121,51 +72,8 @@ def is_secret_setting_key(key: str) -> bool:
     return is_sensitive_key(key) or is_sensitive_key("_".join(words))
 
 
-def has_embedded_credentials(value: Any) -> bool:
-    text = str(value or "")
-    return bool(_CREDENTIAL_URL_RE.search(text) or _CREDENTIAL_HTTP_USER_RE.search(text)
-                or _CREDENTIAL_JDBC_SLASH_RE.search(text))
-
-
-def redact_embedded_credentials(value: Any) -> tuple[str, int]:
-    text, url_hits = _CREDENTIAL_URL_RE.subn(lambda match: f"{match.group(1)}{REDACTED_SECRET}@", str(value or ""))
-    text, user_hits = _CREDENTIAL_HTTP_USER_RE.subn(lambda match: f"{match.group(1)}{REDACTED_SECRET}@", text)
-    text, jdbc_hits = _CREDENTIAL_JDBC_SLASH_RE.subn(lambda match: f"{match.group(1)}{REDACTED_SECRET}@", text)
-    return text, url_hits + user_hits + jdbc_hits
-
-
 def is_secret_setting(key: str, value: Any) -> bool:
     return is_secret_setting_key(key) or looks_like_secret_value(value)
-
-
-def looks_like_secret_value(value: Any) -> bool:
-    if not isinstance(value, str):
-        return False
-    normalized = value.strip().lower()
-    if not normalized:
-        return False
-    if any(prefix in normalized for prefix in SENSITIVE_VALUE_PREFIXES):
-        return True
-    if any(marker in normalized for marker in SENSITIVE_VALUE_MARKERS):
-        return True
-    return bool(
-        has_embedded_credentials(value) or _AUTH_TOKEN_RE.search(value) or _SECRET_ASSIGNMENT_RE.search(value)
-        or any(pattern.search(value) for pattern in _KNOWN_TOKENS)
-    )
-
-
-def redact_secret_text(value: Any, *, max_chars: int | None = None) -> str:
-    text = str(value or "").strip()
-    text = _PRIVATE_KEY_BLOCK_RE.sub(REDACTED_SECRET, text)
-    text, _hits = redact_embedded_credentials(text)
-    text = _AUTH_HEADER_RE.sub(lambda match: f"{match.group(1)}{match.group(2)} {REDACTED_SECRET}", text)
-    text = _AUTH_TOKEN_RE.sub(lambda match: f"{match.group(1)} {REDACTED_SECRET}", text)
-    text = _SECRET_ASSIGNMENT_RE.sub(lambda match: f"{match.group(1)}{match.group(2)}{REDACTED_SECRET}", text)
-    for pattern in _KNOWN_TOKENS:
-        text = pattern.sub(REDACTED_SECRET, text)
-    if max_chars is not None and len(text) > max_chars:
-        return f"{text[:max_chars]}...[truncated]"
-    return text
 
 
 def redact_secret_payload(
@@ -223,7 +131,7 @@ def redaction_matrix() -> dict[str, dict[str, str]]:
             "rule": "redact nested provider credential metadata before admin exposure",
         },
         "tool_results": {
-            "owner": "backend/app/tools/results.py",
+            "owner": "backend/app/tool_contracts/results.py",
             "entry_point": "safe_tool_error_message",
             "rule": "normalize bounded model-visible errors and redact credential-bearing text",
         },
@@ -249,7 +157,7 @@ __all__ = [
     "REDACTED_SECRET",
     "SECRET_SETTING_LAST_WORDS",
     "SENSITIVE_KEY_MARKERS",
-    "has_embedded_credentials",
+    "SENSITIVE_VALUE_PREFIXES",
     "is_secret_setting",
     "is_secret_setting_key",
     "is_sensitive_key",

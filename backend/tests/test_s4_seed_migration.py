@@ -12,11 +12,12 @@ from sqlalchemy import delete, select
 
 from app.models import FlowDefinition
 from app.models.runtime.flow_definition import FlowDefinitionVersion
-from app.services.workflow_runs import seeding
+from app.services.flow_definitions import seeding
+from app.services.flow_definitions.seeding import phased_seeds, seed_phased_workflows
+from app.services.flow_seed_contract import definition_digest
 from app.services.workflow_runs.fragments.compiler import compile_composite
 from app.services.workflow_runs.fragments.format import ResolvedFragment, parse_fragment
 from app.services.workflow_runs.handoff.contract import canonical_hash
-from app.services.workflow_runs.seeding import definition_digest, phased_seeds, seed_phased_workflows
 from tests.phased_workflow_fixtures import admin_user
 from tests.specification_engineering_graph_support import (
     BASE_DIGEST,

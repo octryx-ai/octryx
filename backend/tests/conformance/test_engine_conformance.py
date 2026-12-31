@@ -12,8 +12,8 @@ from app.models import User
 from app.services.ai_marking import MarkingFacts, marker_line
 from app.services.content_routing.gateway_outcome import GatewayOutcome
 from app.services.content_security.enforcement_inbound import InboundRequest, enforce_inbound
-from app.services.devices.device_runs_keys import DEFAULTS
-from app.services.policy_engine.schema import ROUTE_SEAT
+from app.services.device_contracts.device_runs_keys import DEFAULTS
+from app.services.policy_evaluation.schema import ROUTE_SEAT
 from app.services.workflow_runs.phase_outputs import OUTPUTS_KEY
 from app.services.workflow_runs.plan_scope import validate_change_plan
 from app.services.workflow_runs.records import main_session_id, new_chat_session, start_run

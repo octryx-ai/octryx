@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...config import get_settings
 from ...models import MobileDevice, MobilePushSubscription, User
 from ...time_utils import utc_now
-from .devices import phone_refusal
+from ..phone_access.phones import phone_refusal
 from .webpush import GONE, SENT, Subscription, endpoint_allowed, load_vapid_key, public_key_b64, send, unb64url
 
 logger = logging.getLogger(__name__)

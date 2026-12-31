@@ -70,6 +70,20 @@ def _route_action(request: Request) -> str:
     return f"{request.method} {_UUID_SEGMENT.sub('/{id}', request.url.path)}"
 
 
+async def _bearer_actor(db, request: Request, request_id: str | None) -> str:
+    # For a route that recorded no verified actor: the web token or API key is checked here.
+    auth_header = request.headers.get("authorization")
+    token = auth_header.split(" ", 1)[1] if auth_header and auth_header.startswith("Bearer ") else ""
+    if not token:
+        return _ANONYMOUS_AUDIT_USER_ID
+    try:
+        return await resolve_bearer_principal_user_id(db, token)
+    except Exception:
+        # Log anonymous requests too; invalid Bearer auth must not drop audit records.
+        _log_exception("Failed to decode token for audit middleware (request_id=%s)", request_id)
+        return _ANONYMOUS_AUDIT_USER_ID
+
+
 async def audit_middleware(request: Request, call_next):
     """Audit a mutating request that wrote no domain audit event itself (one event per change)."""
     scope = open_request_scope()
@@ -80,20 +94,15 @@ async def audit_middleware(request: Request, call_next):
     request_id = getattr(request.state, "request_id", None) or get_current_request_id()
 
     if request.method in ("POST", "PUT", "DELETE", "PATCH") and not scope["domain_events"]:
-        auth_header = request.headers.get("authorization")
-        token = auth_header.split(" ", 1)[1] if auth_header and auth_header.startswith("Bearer ") else ""
-        log_user_id = _ANONYMOUS_AUDIT_USER_ID
+        verified_actor = scope["verified_actor"]
+        log_user_id = verified_actor or _ANONYMOUS_AUDIT_USER_ID
         try:
             app = request.scope.get("app")
             session_factory = getattr(getattr(app, "state", None), "async_session_factory", async_session_factory)
             async with session_factory() as db:
                 claimed = None
-                if token:
-                    try:
-                        log_user_id = await resolve_bearer_principal_user_id(db, token)
-                    except Exception:
-                        # Log anonymous requests too; invalid Bearer auth must not drop audit records.
-                        _log_exception("Failed to decode token for audit middleware (request_id=%s)", request_id)
+                if verified_actor is None:
+                    log_user_id = await _bearer_actor(db, request, request_id)
                 if log_user_id != _ANONYMOUS_AUDIT_USER_ID and await db.get(User, log_user_id) is None:
                     # A signed token of a user with no row (removed, or never one): the row names who it claimed.
                     claimed, log_user_id = log_user_id, _ANONYMOUS_AUDIT_USER_ID

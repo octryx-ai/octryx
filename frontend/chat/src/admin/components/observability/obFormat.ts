@@ -1,10 +1,15 @@
-import { formatRelative } from "../../utils/dateTime";
+import { formatLocaleDateTime, formatLocaleNumber, getLocale, localTimeZone } from "../../../i18n/index";
+import { formatDateTime, formatRelative } from "../../../features/format/dateTime";
 
 // Formatting shared by the Observability pages. Unknown is a dash, never 0.
 
+export function checkedTime(value: string | null | undefined): string {
+  return getLocale() === "de" ? formatLocaleDateTime("de", value, localTimeZone(), "–") : formatDateTime(value);
+}
+
 export function formatTime(value: string | null | undefined): string {
   // Relative ("2 min ago"), the date and time after a week; zone-less server times are UTC.
-  return formatRelative(value, "–");
+  return getLocale() === "de" ? checkedTime(value) : formatRelative(value, "–");
 }
 
 // Unknown is not zero: a run without a measured start shows "–" (not measured).
@@ -19,6 +24,10 @@ export function formatDuration(ms: number | null | undefined): string {
 
 export function formatMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return "–";
+  if (getLocale() === "de") {
+    const digits = value >= 100 ? 0 : 2;
+    return formatLocaleNumber("de", value, { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
   return value >= 100
     ? `$${Math.round(value).toLocaleString()}`
     : `$${value.toFixed(2)}`;

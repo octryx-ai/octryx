@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import * as areas from "../../src/admin/config/adminPanelAreas.ts";
+import * as areas from "../../src/features/navigation/adminPanelAreas.ts";
 import {
   budgetShares,
   readEffectiveSetup,
@@ -25,7 +25,10 @@ function load(path) {
   }).outputText;
   vm.runInNewContext(compiled, {
     exports,
-    require: (name) => (name === "../awBadges" ? load("awBadges.tsx") : require(name)),
+    require: (name) => {
+      if (name === "../awBadges") return load("awBadges.tsx");
+      return name === "./badgeLabels" ? load("badgeLabels.ts") : require(name);
+    },
   });
   return exports;
 }
@@ -67,9 +70,9 @@ test("the query names only what was chosen", () => {
 });
 
 test("Effective setup left the navigation for Admin › Rules (E6); its links still open it in the Agents area", () => {
-  const ref = areas.listAdminAreaTabRefs("workflows").find((tab) => tab.id === "effectiveSetup");
+  const ref = areas.listAdminAreaTabRefs("agents").find((tab) => tab.id === "effectiveSetup");
   assert.equal(ref.hidden, true);
-  assert.equal(areas.resolveAdminAreaForTab("effectiveSetup"), "workflows");
+  assert.equal(areas.resolveAdminAreaForTab("effectiveSetup"), "agents");
 });
 
 test("the workflow part lists its evidence steps and tools", () => {

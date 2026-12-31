@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from importlib import import_module
 
+from app.connector_registry import provider_paths
+
+from .base import Tool, ToolResult, build_tool
 from .context import ToolContext
 
 __all__ = [
@@ -13,6 +16,9 @@ __all__ = [
     "get_all_tools_with_plugins",
     "execute_tool_with_plugins",
     "ToolContext",
+    "Tool",
+    "ToolResult",
+    "build_tool",
 ]
 
 
@@ -27,3 +33,5 @@ def __getattr__(name: str):
         registry = import_module(".registry", __name__)
         return getattr(registry, name)
     raise AttributeError(name)
+
+__path__.extend(provider_paths(__name__))

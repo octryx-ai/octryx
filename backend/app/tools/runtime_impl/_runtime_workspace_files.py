@@ -9,7 +9,7 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ...services.request_analysis import effective_limit_from_request_analysis
-from ...services.session.workspace_sync import sync_workspace_file_after_write
+from ...services.session_workspace.workspace_sync import sync_workspace_file_after_write
 from ...services.workspace_change_safety import (
     build_workspace_change_contract,
     capture_workspace_change_state,
@@ -17,9 +17,9 @@ from ...services.workspace_change_safety import (
     relative_change_path,
 )
 from ._runtime_cli_helpers import MAX_OUTPUT_CHARS, _ensure_repository_for_write, _workspace_root
-from ._runtime_cwd_resolution import _resolve_cwd
-from ._runtime_execution_events import build_execution_event
-from ._runtime_policy import evaluate_workspace_mutation_policy
+from .cwd_resolution import resolve_cwd
+from .execution_events import build_execution_event
+from .workspace_mutation_policy import evaluate_workspace_mutation_policy
 
 
 def _write_event(tool_name: str, target_change_path: str, workspace_root: Path, started_at: float, *, status: str,
@@ -93,7 +93,7 @@ class WriteWorkspaceFileTool:
             return {"error": "content must be a string"}
 
         try:
-            target_path = _resolve_cwd(
+            target_path = resolve_cwd(
                 context.workspace_root,
                 path_value,
                 context=context,
@@ -172,7 +172,7 @@ class WriteWorkspaceFileTool:
             content_type="text/plain; charset=utf-8",
         )
         if params.get("auto_check"):
-            from app.tools.code_impl._code_syntax import CheckFileSyntaxTool
+            from app.tools.code_impl import CheckFileSyntaxTool
 
             syntax = await CheckFileSyntaxTool().execute({"path": str(target_path)}, context)
             result["syntax_check"] = syntax
@@ -199,7 +199,7 @@ class ListWorkspaceDirectoryTool:
         )
 
         try:
-            target_path = _resolve_cwd(
+            target_path = resolve_cwd(
                 context.workspace_root,
                 path_value,
                 context=context,
@@ -250,7 +250,7 @@ class ReadWorkspaceFileTool:
         max_chars = max(200, min(int(params.get("max_chars") or MAX_OUTPUT_CHARS), 50000))
 
         try:
-            target_path = _resolve_cwd(
+            target_path = resolve_cwd(
                 context.workspace_root,
                 path_value,
                 context=context,

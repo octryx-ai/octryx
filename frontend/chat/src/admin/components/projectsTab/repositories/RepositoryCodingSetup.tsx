@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import "../../restApis/restApis.css"; // rst-field__error: the one field-level error line
+import "../../../../features/restApis/restApis.css"; // rst-field__error: the one field-level error line
 
 import {
   ENVIRONMENT_FILE_HINT,
@@ -12,7 +12,7 @@ import {
   environmentFileServerError,
   environmentFileText,
 } from "./environmentFileModel";
-import { loadCodingSetup, saveCodingSetup, sourceText, type CodingSetup, type WorkspaceRepository } from "./workspaceRepositoriesApi";
+import { loadCodingSetup, saveCodingSetup, sourceText, type CodingSetup, type WorkspaceRepository } from "../../../../features/projectsTab/repositories/workspaceRepositoriesApi";
 
 // The one placeholder vocabulary of branch rules (backend source_control/branch_naming.py); alias names work.
 export const BRANCH_RULE_HINT =

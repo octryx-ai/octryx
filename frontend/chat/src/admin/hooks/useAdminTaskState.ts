@@ -5,7 +5,8 @@ import type {
   PanelTaskRunRow,
 } from "../components/taskTypes";
 
-export function useAdminTaskState() {
+// The Actions list with its dependencies and runs, and the requests under way on them.
+function useTaskListState() {
   const [tasks, setTasks] = useState<PanelTaskRow[]>([]);
   const [taskDependencies, setTaskDependencies] = useState<
     Record<string, PanelTaskDependencyStateRow>
@@ -19,6 +20,30 @@ export function useAdminTaskState() {
   const [cancellingRun, setCancellingRun] = useState<string | null>(null);
   const [expandedRun, setExpandedRun] = useState<string | null>(null);
 
+  return {
+    cancellingRun,
+    setCancellingRun,
+    expandedRun,
+    setExpandedRun,
+    expandedTask,
+    setExpandedTask,
+    runsLoading,
+    setRunsLoading,
+    taskRunsErrors,
+    setTaskRunsErrors,
+    taskDependencies,
+    setTaskDependencies,
+    taskRuns,
+    setTaskRuns,
+    tasks,
+    setTasks,
+    triggeringTask,
+    setTriggeringTask,
+  };
+}
+
+// The create/edit form of an Action, and the drafts for adding a dependency.
+function useTaskFormState() {
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [editingTask, setEditingTask] = useState<PanelTaskRow | null>(null);
   const [taskFormName, setTaskFormName] = useState("");
@@ -40,22 +65,10 @@ export function useAdminTaskState() {
   >({});
 
   return {
-    cancellingRun,
-    setCancellingRun,
     editingTask,
     setEditingTask,
-    expandedRun,
-    setExpandedRun,
-    expandedTask,
-    setExpandedTask,
-    runsLoading,
-    setRunsLoading,
-    taskRunsErrors,
-    setTaskRunsErrors,
     setShowTaskForm,
     showTaskForm,
-    taskDependencies,
-    setTaskDependencies,
     taskDependencyCondition,
     setTaskDependencyCondition,
     taskDependencyTarget,
@@ -76,11 +89,11 @@ export function useAdminTaskState() {
     setTaskFormMaxIterations,
     taskFormName,
     setTaskFormName,
-    taskRuns,
-    setTaskRuns,
-    tasks,
-    setTasks,
-    triggeringTask,
-    setTriggeringTask,
   };
+}
+
+export function useAdminTaskState() {
+  const listState = useTaskListState();
+  const formState = useTaskFormState();
+  return { ...listState, ...formState };
 }

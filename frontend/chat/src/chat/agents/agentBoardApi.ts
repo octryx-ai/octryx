@@ -1,4 +1,4 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 
 // The agent board routes. Answers are parsed by agentBoardModel / actionNeededModel;
 // refusals keep their HTTP status and code on the error (readJson).

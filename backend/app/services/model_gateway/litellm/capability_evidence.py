@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .alias_catalog import (
+from ...gateway_contract.alias_entry import (
     CAPABILITY_REASONING,
     CAPABILITY_STRUCTURED_OUTPUT,
     CAPABILITY_TOOLS,

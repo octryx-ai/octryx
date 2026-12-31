@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...config_store.values import set_system_config_value
 from ...flows.generation_setting import apply_allow_seat_generation_setting
 from ...system_config import (
     AGENT_AUTH_LOGIN_MODE_KEY,
@@ -15,7 +16,6 @@ from ...system_config import (
     ARTIFACT_STORE_PREFIX_KEY,
     ARTIFACT_STORE_S3_ENDPOINT_URL_KEY,
     ARTIFACT_STORE_S3_REGION_KEY,
-    set_system_config_value,
 )
 from ._admin_runtime_fallback_policy import apply_runtime_fallback_mode_setting
 from ._admin_runtime_update_limits import (

@@ -156,3 +156,26 @@ async def test_the_lookup_tools_read_one_atlassian_account_by_its_id(monkeypatch
     assert [(user["account_id"], user["display_name"]) for user in found["users"]] == [(ACCOUNT, "Dev")]
     assert (await SearchBitbucketUsers().execute({"account_id": "1:" + "0" * 36}, context))["users"] == []
     assert "error" in await SearchBitbucketUsers().execute({"query": "dev"}, context)
+
+
+async def test_email_resolution_keeps_only_matching_routes_private(client, db, monkeypatch, auth_headers):
+    from app.services.linked_accounts import verification
+    from app.tools import registry
+
+    project = await make_project(db)
+    await db.commit()
+    monkeypatch.setattr(verification, "usable_connection_ids", lambda *_: ["east", "west", "offline"])
+
+    async def execute(tool, arguments, context):
+        if arguments["connection"] == "offline":
+            return {"error": "unavailable"}
+        return {"users": [{"account_id": ACCOUNT}] if arguments["connection"] == "west" else []}
+
+    monkeypatch.setattr(registry, "execute_tool_with_plugins", execute)
+    saved = await client.put("/api/v1/users/me/linked-accounts/atlassian", headers=auth_headers,
+                             json={"email": "user@example.test", "project_id": project.id,
+                                   "connections": ["east"]})
+    assert saved.status_code == 200
+    assert "connections" not in saved.json()["account"]["verification"]
+    row = (await db.scalars(select(UserLinkedAccount))).one()
+    assert row.verification_json["connections"] == ["west"]

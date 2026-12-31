@@ -1,7 +1,8 @@
-import { DataTable } from "../../layout/DataTable";
+import { text, useLocale, type Locale } from "../../i18n/index";
+import { DataTable, type DataTableColumn } from "../../layout/DataTable";
 import { StatusLabel } from "../../layout/StatusLabel";
-import type { AdminOutboundWebhookRow, ProjectOptionRow } from "./webhookTypes";
-import { ActionMenu } from "./workflowSurfaces/ActionMenu";
+import { lastDeliveryFailed, statusWords, type AdminOutboundWebhookRow, type ProjectOptionRow } from "./webhookTypes";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
 
 type AdminOutboundWebhookTableProps = {
   outboundWebhooks: AdminOutboundWebhookRow[];
@@ -14,10 +15,47 @@ type AdminOutboundWebhookTableProps = {
   selectedKey?: string | null;
 };
 
-/** A status code in words ("dead_letter" → "Dead letter"); an empty one reads as nothing. */
-export function statusWords(status: string | null | undefined): string {
-  const words = String(status ?? "").replace(/_/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+function webhookColumns(projects: ProjectOptionRow[], locale: Locale): DataTableColumn<AdminOutboundWebhookRow>[] {
+  return [
+    { key: "name", header: "Name", nowrap: true, render: (hook) => hook.name },
+    {
+      key: "url",
+      header: text(locale, "Target", "Ziel"),
+      grow: true,
+      render: (hook) => <span className="admin-channels__target-cell" title={hook.url_masked}>{hook.url_masked}</span>,
+    },
+    {
+      key: "scope",
+      header: "Workspace",
+      nowrap: true,
+      render: (hook) => projects.find((project) => project.id === hook.project_id)?.name || "Global",
+    },
+    {
+      key: "events",
+      header: text(locale, "Events", "Ereignisse"),
+      render: (hook) => {
+        const events = hook.event_types.join(", ");
+        return <span className="admin-channels__target-cell" title={events}>{events}</span>;
+      },
+    },
+    {
+      key: "state",
+      header: text(locale, "State", "Zustand"),
+      nowrap: true,
+      render: (hook) => <StatusLabel label={hook.is_active ? text(locale, "Active", "Aktiv") : text(locale, "Inactive", "Inaktiv")} tone="neutral" />,
+    },
+    {
+      key: "last",
+      header: text(locale, "Last delivery", "Letzte Zustellung"),
+      nowrap: true,
+      render: (hook) =>
+        hook.last_delivery_status ? (
+          <StatusLabel label={statusWords(hook.last_delivery_status, locale)} tone={lastDeliveryFailed(hook) ? "problem" : undefined} title={hook.last_error || undefined} />
+        ) : (
+          text(locale, "None yet", "Noch keine")
+        ),
+    },
+  ];
 }
 
 // The outbound webhooks as one compact table; a row opens its side panel (edit), the ⋯ menu holds
@@ -30,62 +68,26 @@ export function AdminOutboundWebhookTable({
   onDelete,
   selectedKey = null,
 }: AdminOutboundWebhookTableProps) {
+  const locale = useLocale();
+  // The ones whose last delivery failed come first.
+  const rows = [...outboundWebhooks].sort((left, right) => Number(lastDeliveryFailed(right)) - Number(lastDeliveryFailed(left)));
   return (
     <DataTable<AdminOutboundWebhookRow>
-      label="Outbound webhooks"
+      label={text(locale, "Outbound webhooks", "Ausgehende Webhooks")}
       testId="outbound-webhooks-table"
-      rows={outboundWebhooks}
+      rows={rows}
       rowKey={(hook) => hook.id}
       onOpen={onEdit}
       selectedKey={selectedKey}
-      empty={{ text: "No outbound webhooks configured yet." }}
-      columns={[
-        { key: "name", header: "Name", nowrap: true, render: (hook) => hook.name },
-        {
-          key: "url",
-          header: "Target",
-          grow: true,
-          render: (hook) => <span className="admin-channels__target-cell" title={hook.url_masked}>{hook.url_masked}</span>,
-        },
-        {
-          key: "scope",
-          header: "Workspace",
-          nowrap: true,
-          render: (hook) => projects.find((project) => project.id === hook.project_id)?.name || "Global",
-        },
-        {
-          key: "events",
-          header: "Events",
-          render: (hook) => {
-            const events = hook.event_types.join(", ");
-            return <span className="admin-channels__target-cell" title={events}>{events}</span>;
-          },
-        },
-        {
-          key: "state",
-          header: "State",
-          nowrap: true,
-          render: (hook) => <StatusLabel label={hook.is_active ? "Active" : "Inactive"} tone="neutral" />,
-        },
-        {
-          key: "last",
-          header: "Last delivery",
-          nowrap: true,
-          render: (hook) =>
-            hook.last_delivery_status ? (
-              <StatusLabel label={statusWords(hook.last_delivery_status)} title={hook.last_error || undefined} />
-            ) : (
-              "None yet"
-            ),
-        },
-      ]}
+      empty={{ text: text(locale, "No outbound webhooks configured yet.", "Noch keine ausgehenden Webhooks eingerichtet.") }}
+      columns={webhookColumns(projects, locale)}
       rowMenu={(hook) => (
         <ActionMenu
           row={{ objectName: hook.name }}
           items={[
-            { label: "Edit", onSelect: () => onEdit(hook) },
-            { label: hook.is_active ? "Disable" : "Enable", onSelect: () => void onToggleActive(hook) },
-            { label: "Delete…", danger: true, onSelect: () => onDelete(hook) },
+            { label: text(locale, "Edit", "Bearbeiten"), onSelect: () => onEdit(hook) },
+            { label: hook.is_active ? text(locale, "Disable", "Deaktivieren") : text(locale, "Enable", "Aktivieren"), onSelect: () => void onToggleActive(hook) },
+            { label: text(locale, "Delete…", "Löschen…"), danger: true, onSelect: () => onDelete(hook) },
           ]}
         />
       )}

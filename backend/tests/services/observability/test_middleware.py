@@ -17,14 +17,19 @@ from tests.support.middleware_support import _build_request
 async def test_request_context_middleware_sets_response_header_and_state():
     request = _build_request("/api/test", headers={"X-Request-ID": "req-123"})
 
-    async def next_handler(inner_request):
-        assert inner_request.state.request_id == "req-123"
-        return Response("ok", status_code=200)
+    events = []
 
-    response = await request_context_module.request_context_middleware(request, next_handler)
+    async def emit(event):
+        events.append(event)
 
-    assert response.status_code == 200
-    assert response.headers["X-Request-ID"] == "req-123"
+    async def next_handler(scope, receive, send):
+        assert scope["state"]["request_id"] == "req-123"
+        await Response("ok", status_code=200)(scope, receive, send)
+
+    await request_context_module.RequestContextMiddleware(next_handler)(request.scope, request.receive, emit)
+
+    assert events[0]["status"] == 200
+    assert dict(events[0]["headers"])[b"x-request-id"] == b"req-123"
 
 
 @pytest.mark.asyncio

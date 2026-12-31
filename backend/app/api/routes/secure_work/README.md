@@ -1,7 +1,7 @@
 # Secure Work routes
 
-The Secure Work REST: Work items, Change Units and plans, intake, coding pipelines, ServiceNow and the explicit Close.
-The rules live in `services/secure_work`.
+The Secure Work REST: Work items, Change Units and plans, intake, coding pipelines and the explicit Close.
+The rules live in `services/secure_work`; a provider's own routes come from its pack (`work_router`).
 
 ## Invariants
 

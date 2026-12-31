@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, Session
-from app.services.session.children.limits import CHILD_TASK_KEY, ORIGIN_CHILD, STATE_CANCELLED, STATE_RUNNING
+from app.services.session_contracts.child_limits import CHILD_TASK_KEY, ORIGIN_CHILD, STATE_CANCELLED, STATE_RUNNING
 
 
 @pytest.mark.asyncio

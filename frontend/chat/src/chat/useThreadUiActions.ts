@@ -1,4 +1,4 @@
-import { readJson } from "./chatApiClient";
+import { readJson } from "../features/api/chatApiClient";
 import { useThreadSidebarActions } from "./useThreadSidebarActions";
 
 export function useThreadUiActions({
@@ -7,6 +7,7 @@ export function useThreadUiActions({
   selectedRuntimeTargetId,
   canDeleteThreads,
   loadState,
+  refreshThreadList,
   setSelectedAgentId,
   setSelectedAgentGroupId,
   setRoutingOverridesEnabled,
@@ -21,27 +22,21 @@ export function useThreadUiActions({
     search?: string,
     options?: { preserveTrace?: boolean; silent?: boolean },
   ) => Promise<void>;
+  refreshThreadList?: () => void;
   setSelectedAgentId: (value: string) => void;
   setSelectedAgentGroupId: (value: string) => void;
   setRoutingOverridesEnabled: (enabled: boolean) => void;
   beginComposerThreadSwitch?: (targetSessionId: string) => void;
   focusComposer?: () => void;
 }) {
-  const {
-    handleThreadSelect,
-    handleNewThread,
-    handlePinThread,
-    handleRenameThread,
-    handleExportThread,
-    handleExportAnalysisThread,
-    handleDeleteThread,
-  } = useThreadSidebarActions({
+  return useThreadSidebarActions({
     selectedSessionId,
     selectedProjectId,
     selectedRuntimeTargetId,
     canDeleteThreads,
     readJson,
     loadState,
+    refreshThreadList,
     beginComposerThreadSwitch,
     focusComposer,
     prepareNewThread: () => {
@@ -50,14 +45,4 @@ export function useThreadUiActions({
       setRoutingOverridesEnabled(false);
     },
   });
-
-  return {
-    handleThreadSelect,
-    handleNewThread,
-    handlePinThread,
-    handleRenameThread,
-    handleExportThread,
-    handleExportAnalysisThread,
-    handleDeleteThread,
-  };
 }

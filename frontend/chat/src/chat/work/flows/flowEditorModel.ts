@@ -1,5 +1,7 @@
 // The flow editor's model: a flow is a straight line of blocks of the kinds the server lists (GET .../blocks). The
 // server compiles and checks the line; this file only reads its answers and keeps the line in order.
+import { text as inLocale, type Locale } from "../../../i18n/index";
+import { message, type Message } from "./flowText";
 import { readWhen, type When } from "./whenModel";
 import { flowPath, FLOWS_PATH } from "./workFlowsModel";
 
@@ -107,31 +109,36 @@ export function moveBlock(blocks: Block[], index: number, delta: -1 | 1): Block[
 export const removeBlock = (blocks: Block[], index: number) => blocks.filter((_block, at) => at !== index);
 
 // The blocks that make one of these, by their titles: what a person can add, not an internal name.
-const makers = (kinds: BlockKind[], names: string[]) => {
-  const titles = kinds.filter((kind) => kind.produces.some((name) => names.includes(name))).map((kind) => `'${kind.title}'`);
-  return titles.length ? titles.join(" or ") : names.join(", ");
+const makers = (kinds: BlockKind[], names: string[], locale: Locale) => {
+  const titles = kinds.filter((kind) => kind.produces.some((name) => names.includes(name)))
+    .map((kind) => inLocale(locale, `'${kind.title}'`, `„${kind.title}“`));
+  return titles.length ? titles.join(inLocale(locale, " or ", " oder ")) : names.join(", ");
 };
 
 // What a block needs that nothing before it makes, as the blocks to add: shown at once, the server still decides.
-export function missingInputs(kinds: BlockKind[], blocks: Block[]): Record<number, string[]> {
+export function missingInputs(kinds: BlockKind[], blocks: Block[], locale: Locale = "en"): Record<number, string[]> {
   const made = new Set<string>();
   const missing: Record<number, string[]> = {};
   blocks.forEach((block, index) => {
     const spec = kinds.find((item) => item.kind === block.kind);
-    const lacking = (spec?.consumes ?? []).filter((name) => !made.has(name)).map((name) => makers(kinds, [name]));
+    const lacking = (spec?.consumes ?? []).filter((name) => !made.has(name)).map((name) => makers(kinds, [name], locale));
     const any = spec?.consumesAny ?? [];
-    if (any.length && !any.some((name) => made.has(name))) lacking.push(makers(kinds, any));
+    if (any.length && !any.some((name) => made.has(name))) lacking.push(makers(kinds, any, locale));
     if (lacking.length) missing[index] = lacking;
     for (const name of spec?.produces ?? []) made.add(name);
   });
   return missing;
 }
 
-export const WINDOWS = [{ value: "-24h", label: "Last 24 hours" }, { value: "-72h", label: "Last 3 days" },
-  { value: "-7d", label: "Last 7 days" }];
+export const WINDOWS: { value: string; label: Message }[] = [
+  { value: "-24h", label: message("Last 24 hours", "Letzte 24 Stunden") },
+  { value: "-72h", label: message("Last 3 days", "Letzte 3 Tage") },
+  { value: "-7d", label: message("Last 7 days", "Letzte 7 Tage") }];
 
-export const publishedWord = (state: string) =>
-  state === "published" ? "Published: the next run uses it." : "Waiting for a second admin to review it; the flow runs its published version until then.";
+const PUBLISHED = message("Published: the next run uses it.", "Veröffentlicht: Der nächste Lauf verwendet diese Version.");
+const IN_REVIEW = message("Waiting for a second admin to review it; the flow runs its published version until then.",
+  "Wartet auf die Prüfung durch einen zweiten Admin; bis dahin läuft der Flow mit der veröffentlichten Version.");
+export const publishedWord = (state: string): Message => (state === "published" ? PUBLISHED : IN_REVIEW);
 
 export const generatePath = `${FLOWS_PATH}/generate`;
 export type Gap = { need: string; missing: string };
@@ -155,4 +162,5 @@ export function readGenerated(payload: unknown): Generated {
   };
 }
 
-export const gapText = (gap: Gap) => (gap.missing ? `${gap.need || "This"}: needs ${gap.missing}` : gap.need);
+export const gapText = (gap: Gap, locale: Locale = "en") => (gap.missing
+  ? inLocale(locale, `${gap.need || "This"}: needs ${gap.missing}`, `${gap.need || "Das"}: benötigt ${gap.missing}`) : gap.need);

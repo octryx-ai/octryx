@@ -11,10 +11,10 @@ from sqlalchemy import select
 
 from app.models import Project, TurnTrace, UsageEvent
 from app.services.agent_gateway.seat_policy_keys import BASELINE_SEAT_MODELS
-from app.services.model_gateway.inbound import governed_dispatch as inbound_service
+from app.services.gateway_requests import governed_dispatch as inbound_service
 from app.services.model_gateway.inbound import seat_upstream
 from app.services.model_gateway.inbound import upstream as inbound_upstream
-from app.services.policy_engine.shadow import decision_counters
+from app.services.policy_evaluation.shadow import decision_counters
 from tests.content_security.gateway_route_support import configure
 from tests.model_gateway.inbound_model_picker_support import (
     MODELS,

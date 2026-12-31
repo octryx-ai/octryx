@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import User
 from ....services.auth import get_current_user
+from ....services.data_classification.workspace_level import workspace_classification_view
 from ....services.knowledge.access.authorization import (
     WORKSPACE_WRITE_FORBIDDEN_DETAIL,
     WorkspaceWriteForbiddenError,
@@ -16,7 +17,6 @@ from ....services.knowledge.access.authorization import (
 )
 from ....services.knowledge.ledger.errors import EvidenceLedgerError, EvidenceStoreNotConfiguredError
 from ....services.knowledge.ledger.lifecycle import backfill_embeddings
-from ....services.knowledge.projection.workspace_classification_default import workspace_classification_view
 from ....services.knowledge.projection.workspace_provisioning import (
     STATE_NEEDS_CONFIGURATION,
     STATE_READY,

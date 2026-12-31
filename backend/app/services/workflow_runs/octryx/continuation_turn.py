@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_workflow import TurnHandle, TurnRefused
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session, WorkflowRun
@@ -17,9 +18,11 @@ from .turn_failures import ATTEMPT_RETRY
 from .turn_offered import offered_after_commit
 
 
-async def _start_continuation_turn(db: AsyncSession, run: WorkflowRun, marker: dict[str, Any], node: PhasedNode,
-                                   turn_node: PhasedNode, thread: Session, target: dict[str, Any], suffix: str) -> Any:
-    from ...devices.chat_turn import start_device_turn
+async def _start_continuation_turn(
+    db: AsyncSession, run: WorkflowRun, marker: dict[str, Any], node: PhasedNode,
+    turn_node: PhasedNode, thread: Session, target: dict[str, Any], suffix: str,
+) -> TurnHandle | TurnRefused:
+    from ..runtime_target.adapter import start_turn
 
     # A pass of the same phase resumes that phase's session: a fresh session costs minutes of re-orientation.
     resume, why = ("", "") if marker.get(FRESH_KEY) else await _resumable_session(db, run, turn_node, target)
@@ -34,10 +37,9 @@ async def _start_continuation_turn(db: AsyncSession, run: WorkflowRun, marker: d
     prompt = await _continuation_prompt(db, run, marker, node, turn_node, resume=resume, why=why, capped=capped)
     # The launcher may run the pipeline or the hands-on test first and end the job without an agent when they are
     # green; the prompt reaches the chat only when the turn really starts (``deferred_turn_message``).
-    return await start_device_turn(db, user_id=thread.user_id, prompt=prompt, target=target,
-                                   session_id=thread.id, fresh_session=not resume, resume_session_id=resume,
-                                   idempotency_key=f"{PROVENANCE}:{run.id}:{marker.get('entry')}{suffix}"[:100],
-                                   message_on_accept=True)
+    return await start_turn(
+        db, run, thread, prompt=prompt, target=target, resume_session_id=resume,
+        idempotency_key=f"{PROVENANCE}:{run.id}:{marker.get('entry')}{suffix}"[:100], message_on_accept=True)
 
 
 async def _continuation_prompt(db: AsyncSession, run: WorkflowRun, marker: dict[str, Any], node: PhasedNode,
@@ -78,17 +80,17 @@ def _turn_refused(db: AsyncSession, run: WorkflowRun, marker: dict[str, Any], no
 
 
 async def _turn_started(db: AsyncSession, run: WorkflowRun, marker: dict[str, Any], node: PhasedNode,
-                        started: Any) -> str:
-    from ....models import DeviceJob
+                        started: TurnHandle) -> str:
     from ....time_utils import utc_now
 
-    job = await db.get(DeviceJob, started.job_id)
     if marker.get(BUSY_SINCE_KEY):  # measured from the first refusal; a later refusal of this turn waits on from there
         from ...devices import busy_wait
 
         busy_wait.observe("phase", "ran", busy_wait.waited_seconds(marker[BUSY_SINCE_KEY]))
     _set_marker(run, {**marker, "state": STATE_STARTED, "job_id": started.job_id, "started_at": utc_now().isoformat(),
-                      "phase": node.kind == NODE_PHASE, "turn_id": job.turn_id if job is not None else None})
-    record_event(db, run, "device_continuation_started", node_id=node.id, detail={"job_id": started.job_id})
+                      "phase": node.kind == NODE_PHASE, "turn_id": started.turn_id,
+                      "engine": started.engine, "location": started.location.value})
+    record_event(db, run, "device_continuation_started", node_id=node.id, detail={
+        "job_id": started.job_id, "engine": started.engine, "location": started.location.value})
     await offered_after_commit(db, started.job_id)
     return started.job_id

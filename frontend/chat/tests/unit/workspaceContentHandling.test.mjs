@@ -11,7 +11,7 @@ import {
   actionText, aliasBody, aliasProblem, aliasText, choiceBody, choicePreviewLines, choiceProblem, choiceUnchanged,
   contentHandlingLoadErrorText, contentHandlingSaveErrorText, defaultOptionText, effectiveText, initialChoice, readContentHandling,
   readHandlingKind, reroutingKinds, shippedDefaultText, surfaceDefaultLines,
-} from "../../src/admin/components/contentSecurity/workspaceContentHandlingModel.ts";
+} from "../../src/features/contentSecurity/workspaceContentHandlingModel.ts";
 import { act, byTestId, change, click, render, server, text, tick } from "./settingsRenderHarness.mjs";
 
 // The enforcement points (backend `content_security.handling.POINTS`), shortened: what a configured action does at each.
@@ -249,7 +249,7 @@ test("error texts: each 422 code, 403, the shared 404 and anything else", () => 
   assert.equal(contentHandlingLoadErrorText(new Error("down")), "The sensitive content handling could not be loaded: down.");
 });
 
-const COMPONENT = "admin/components/contentSecurity/WorkspaceContentHandling.tsx";
+const COMPONENT = "features/contentSecurity/WorkspaceContentHandling.tsx";
 
 test("rendered for a member: the table, the default marker, the fixed rules, read-only", async () => {
   const srv = server(() => ({ status: 200, body: { ...ANSWER, can_edit: false } }));

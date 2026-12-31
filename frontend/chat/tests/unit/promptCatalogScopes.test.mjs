@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { promptTextsHref, readPromptScopeFromSearch } from "../../src/admin/editorLinks.ts";
 import {
   contextOf,
-  describePromptRefusal,
   effectiveText,
   parseScopeKey,
   placeholderMeanings,
@@ -13,6 +12,7 @@ import {
   sourceLabel,
   subGroupsOf,
 } from "../../src/admin/components/promptCatalog/promptCatalogModel.ts";
+import { describePromptRefusal } from "../../src/admin/components/promptCatalog/promptRefusals.ts";
 import { RegistryApiError } from "../../src/admin/components/governedRegistry/registryApi.ts";
 
 function template(scope_type, scope_id, version, body) {

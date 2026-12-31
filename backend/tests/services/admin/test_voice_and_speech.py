@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.admin.panel._admin_misc_speech import get_tts_masked_config, save_tts_masked_config
+from app.services.admin.panel.speech_settings import get_tts_masked_config, save_tts_masked_config
 from app.services.teams_calling import audio_pipeline
 
 

@@ -12,31 +12,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import User
 from ....services.access_control import require_project_scope
-from ....services.agent_gateway.contract import (
+from ....services.agent_gateway.engine_keys import ENGINE_CODEX, ENGINES, REASON_ENGINE_NOT_ALLOWED, SESSION_ENGINE_KEY
+from ....services.agent_gateway.engine_policy import effective_engine
+from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity, resolve_gateway_login
+from ....services.agent_gateway.presence import REASON_ALREADY_REGISTERED, register_session, session_key_hash
+from ....services.agent_gateway.presence_devices import remove_presence_entry
+from ....services.agent_gateway.seat_credential import HEADER_SEAT_CREDENTIAL, PROFILE_GOVERNED, PROFILE_SEAT
+from ....services.agent_gateway.seat_policy import workspace_seat_decision
+from ....services.agent_gateway.session_lapse import reopen
+from ....services.agent_presence.listing import list_presence
+from ....services.auth import get_current_user
+from ....services.devices.run_trace import stamp_gateway_session
+from ....services.gateway_actions.sessions import get_or_create_gateway_session
+from ....services.gateway_contract.agent import (
     GATEWAY_CLIENT,
     HEADER_GATEWAY_REASON,
     HEADER_GATEWAY_STATE,
     STATE_DENIED,
 )
-from ....services.agent_gateway.engine_keys import ENGINE_CODEX, REASON_ENGINE_NOT_ALLOWED, SESSION_ENGINE_KEY
-from ....services.agent_gateway.engine_policy import effective_engine
-from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity, resolve_gateway_login
-from ....services.agent_gateway.presence import (
-    REASON_ALREADY_REGISTERED,
-    list_presence,
-    register_session,
-    session_key_hash,
-)
-from ....services.agent_gateway.presence_devices import remove_presence_entry
-from ....services.agent_gateway.seat_credential import HEADER_SEAT_CREDENTIAL, PROFILE_GOVERNED, PROFILE_SEAT
-from ....services.agent_gateway.seat_policy import workspace_seat_decision
-from ....services.agent_gateway.sessions import get_or_create_gateway_session
-from ....services.auth import get_current_user
-from ....services.devices.run_trace import stamp_gateway_session
-from ....services.policy_engine.request_principal import load_seat_principal
-from ....services.project.service import get_project_access_details
+from ....services.policy_evaluation.request_principal import load_seat_principal
 from ....services.work_item_analysis.seat_session import pin_session, registration_refusal
 from ....services.workflow_runs.octryx.launch import device_run_answer, launch_answer
+from ....services.workspace_access.memberships import get_project_access_details
 
 router = APIRouter(tags=["agent-gateway"])
 
@@ -100,6 +97,18 @@ def _note_mcp_auth_cache_cleared(session, body: dict[str, Any]) -> None:
     device_report_metrics.mcp_auth_cache_cleared(profile if profile in (PROFILE_GOVERNED, PROFILE_SEAT) else "other")
 
 
+def _note_launcher(session, body: dict[str, Any]) -> None:
+    # The engine the launcher runs (the device job sits on the platform session, the model talks through this gateway
+    # session, so the run contract kept Claude's tool names for a Codex model), and whether it promised heartbeats.
+    if session.ended_at is not None:  # its presence expired and the same key registers again
+        reopen(session)
+    engine = body.get("engine")
+    noted = {**({SESSION_ENGINE_KEY: engine} if engine in ENGINES else {}),
+             **({"heartbeat_lease": True} if body.get("heartbeat_lease") is True else {})}
+    if noted:
+        session.metadata_ = {**dict(session.metadata_ or {}), **noted}
+
+
 async def _attach_run(db: AsyncSession, identity, session, answer: dict[str, Any], *, analysed,
                       job_id: str) -> JSONResponse | None:
     if analysed is not None:
@@ -139,12 +148,9 @@ async def register_gateway_session(request: Request, db: AsyncSession = Depends(
     if isinstance(session, GatewayRefusal):
         return _refusal(session.state, session.reason, session.http_status)
     answer = await register_session(db, identity=identity, session=session, body=body)
-    if not isinstance(answer, str) and body.get("engine") == ENGINE_CODEX:
-        # The engine the launcher runs (the device job sits on the platform session, the model
-        # talks through this gateway session, so the run contract kept Claude's tool names for a Codex model).
-        session.metadata_ = {**dict(session.metadata_ or {}), SESSION_ENGINE_KEY: ENGINE_CODEX}
     if isinstance(answer, str):
         return _refusal(STATE_DENIED, answer, 409 if answer == REASON_ALREADY_REGISTERED else 400)
+    _note_launcher(session, body)
     if body.get("mcp_auth_cache_cleared") is True:
         _note_mcp_auth_cache_cleared(session, body)
     from ....services.workflow_runs.review.seat_control import mark_review_session

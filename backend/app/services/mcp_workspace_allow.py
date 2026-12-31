@@ -9,11 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ..models import McpServerRegistration, Project
-from .admin.governance.admin_config_audit_service import record_admin_config_audit
 from .mcp_access_policy import MCP_POLICY_CONFIG_KEY, mcp_server_access_decision, selected_mcp_tools
 from .mcp_server_registry_config import registration_is_connected
-from .project.private_workspace import foreign_private_filter
+from .workspace_access.private_workspace import foreign_private_filter
 
 AUDIT_ACTION = "admin.mcp.workspace_allow_changed"
 MAX_SELECTED_TOOLS = 200

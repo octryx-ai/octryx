@@ -2,6 +2,7 @@
    Tokens only; page-level patterns (status card, draft bar, toolbar, choices, KPIs, timeline) reuse policies__*. */
 
 .skills__catalog{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:1rem;align-items:start}
+.skills__catalog>.skills__tree-toggle{display:none}
 .skills__tree{display:grid;gap:.05rem;position:sticky;top:0;padding:0.5rem;border:1px solid var(--border-soft);border-radius:var(--ds-radius-lg);background:var(--surface-overlay)}
 .skills__tree-item{display:flex;align-items:center;gap:0.5rem;width:100%;padding:0.25rem .5rem;border:0;border-radius:var(--ds-radius-md);background:transparent;color:var(--muted-strong);font-size: var(--ds-text-xs);text-align:left;cursor:pointer}
 .skills__tree-item:hover{background:var(--surface-overlay-strong);color:var(--text)}
@@ -81,7 +82,11 @@
 
 @media (max-width:760px){
   .skills__catalog,.skills__detail,.skills__editor,.skills__ws,.skills__3way{grid-template-columns:minmax(0,1fr)!important}
+  /* The categories sit above the list here: folded until asked for, so search and import come first. */
+  .skills__catalog>.skills__tree-toggle{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;min-height:var(--ds-control-touch);text-align:left;white-space:normal}
+  .skills__tree-toggle>span:first-child{min-width:0;overflow-wrap:anywhere}
   .skills__tree{position:static;display:flex;flex-wrap:wrap;gap:.25rem}
+  .skills__catalog>.skills__tree:not(.is-open){display:none}
   .skills__tree-item,.skills__tree-item--child{width:auto;padding:0.25rem 0.5rem;border:1px solid var(--border-soft);font-size: var(--ds-text-xs)}
   .skills__tree-count{margin-left:0.25rem}
   .skills__tree-label{width:100%}

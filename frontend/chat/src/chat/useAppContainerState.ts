@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 
 import type { ChatState } from "../types";
 import type { ToolArtifact } from "../chatThreadTypes";
-import type { AdminTab } from "../admin/types/adminPanelTypes.governance";
-import type { DraftAttachment } from "./useComposerInteractions.types";
-import type { WorkspaceArea } from "./workspaceAreas";
-import { readAreaTabFromSearch, workspaceAreaFromKey } from "./areaNavigation";
+import { useComposerHistory } from "./useComposerHistory";
+import { useAreaNavigationState } from "./useAreaNavigationState";
+import { composerDraftScope } from "./composerDraftOwnership";
+import { useScopedComposerDraft } from "./scopedComposerDraft";
+import { useScopedSendState } from "./scopedSendState";
 
 type ChatTheme = "dark" | "light";
 const CHAT_SIDEBAR_COLLAPSED_STORAGE_KEY =
@@ -32,22 +33,10 @@ function storeChatSidebarCollapsedPreference(collapsed: boolean) {
   }
 }
 
-// The area of the address; an unknown area key opens the chat.
-function readInitialWorkspaceArea(): WorkspaceArea {
-  try {
-    return workspaceAreaFromKey(new URL(window.location.href).searchParams.get("area")) ?? "chat";
-  } catch {
-    return "chat";
-  }
-}
 // The chat, its theme and the routing choices of the composer, and the open/closed state of header panels.
 function useChatRoutingState(chatThemeStorageKey: string) {
   const [chatState, setChatState] = useState<ChatState | null>(null);
   const [composerValue, setComposerValue] = useState("");
-  const [editingMessage, setEditingMessage] = useState<{
-    id: string;
-    content: string;
-  } | null>(null);
   const [chatTheme, setChatTheme] = useState<ChatTheme>(() => {
     const stored = window.localStorage.getItem(chatThemeStorageKey);
     return stored === "light" ? "light" : "dark";
@@ -66,7 +55,7 @@ function useChatRoutingState(chatThemeStorageKey: string) {
   const [taskErrorOpen, setTaskErrorOpen] = useState(false);
   const [workspacePanelOpen, setWorkspacePanelOpen] = useState(false);
   return {
-    chatState, setChatState, composerValue, setComposerValue, editingMessage, setEditingMessage, chatTheme,
+    chatState, setChatState, composerValue, setComposerValue, chatTheme,
     setChatTheme, selectedProjectId, setSelectedProjectId, selectedRuntimeTargetId, setSelectedRuntimeTargetId,
     selectedThinkingLevel, setSelectedThinkingLevel, selectedAgentGroupId,
     setSelectedAgentGroupId, selectedAgentId, setSelectedAgentId, routingOverridesEnabled,
@@ -76,25 +65,17 @@ function useChatRoutingState(chatThemeStorageKey: string) {
   };
 }
 
-// The shell: sidebar, area, admin start tab, rename dialog, thread search and the load/send state.
+// The shell: sidebar, area, admin start tab, rename dialog, thread search and the load state.
 function useChatShellState() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [chatSidebarCollapsed, setChatSidebarCollapsedState] = useState(
     readChatSidebarCollapsedPreference,
   );
-  const [activeArea, setActiveArea] =
-    useState<WorkspaceArea>(readInitialWorkspaceArea);
-  // The area resolver validates this against the active area.
-  const [adminPanelInitialTab, setAdminPanelInitialTab] = useState<AdminTab>(
-    () => (readAreaTabFromSearch(window.location.search) || "adminProblems") as AdminTab,
-  );
+  const { navigation, setNavigation } = useAreaNavigationState();
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const setChatSidebarCollapsed = (
     value: boolean | ((current: boolean) => boolean),
   ) => {
@@ -106,15 +87,14 @@ function useChatShellState() {
   };
 
   return {
-    sidebarOpen, setSidebarOpen, chatSidebarCollapsed, setChatSidebarCollapsed, activeArea, setActiveArea,
-    adminPanelInitialTab, setAdminPanelInitialTab, renameOpen, setRenameOpen, renameValue, setRenameValue,
-    threadSearchQuery, setThreadSearchQuery, loading, setLoading, sending, setSending, error, setError,
-    pendingPrompt, setPendingPrompt,
+    sidebarOpen, setSidebarOpen, chatSidebarCollapsed, setChatSidebarCollapsed, activeArea: navigation.area,
+    adminPanelInitialTab: navigation.tab, pageVisit: navigation.visit, setNavigation, renameOpen, setRenameOpen, renameValue, setRenameValue,
+    threadSearchQuery, setThreadSearchQuery, loading, setLoading,
   };
 }
 
 // The composer: mentions, slash commands, attachments, preview and the message history.
-function useComposerState(chatHistoryStorageKey: string) {
+function useComposerState(userId: string | undefined) {
   const [atMention, setAtMention] = useState<{
     open: boolean;
     query: string;
@@ -128,49 +108,33 @@ function useComposerState(chatHistoryStorageKey: string) {
     open: boolean;
     query: string;
   }>({ open: false, query: "" });
-  const [generateTaskResult, setGenerateTaskResult] = useState<{
-    taskName: string;
-    taskUrl: string;
-  } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [draftAttachments, setDraftAttachments] = useState<DraftAttachment[]>(
-    [],
-  );
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [composerDragActive, setComposerDragActive] = useState(false);
   const [previewArtifact, setPreviewArtifact] = useState<ToolArtifact | null>(
     null,
   );
-  const [composerHistory, setComposerHistory] = useState<string[]>(() => {
-    try {
-      return JSON.parse(
-        window.localStorage.getItem(chatHistoryStorageKey) || "[]",
-      ) as string[];
-    } catch {
-      return [];
-    }
-  });
+  const { chatHistoryStorageKey, composerHistory, setComposerHistory } = useComposerHistory(userId);
   const [composerHistoryIndex, setComposerHistoryIndex] = useState(-1);
   const composerNavigationDraftRef = useRef("");
   return {
-    atMention, setAtMention, slashCommand, setSlashCommand, generateTaskResult, setGenerateTaskResult, textareaRef,
-    fileInputRef, draftAttachments, setDraftAttachments, uploadingAttachments, setUploadingAttachments,
+    atMention, setAtMention, slashCommand, setSlashCommand, textareaRef,
+    fileInputRef, uploadingAttachments, setUploadingAttachments,
     composerDragActive, setComposerDragActive, previewArtifact, setPreviewArtifact, composerHistory,
     setComposerHistory, composerHistoryIndex, setComposerHistoryIndex, composerNavigationDraftRef,
+    chatHistoryStorageKey,
   };
 }
 
-export function useAppContainerState({
-  chatThemeStorageKey,
-  chatHistoryStorageKey,
-}: {
-  chatThemeStorageKey: string;
-  chatHistoryStorageKey: string;
-}) {
+export function useAppContainerState({ chatThemeStorageKey }: { chatThemeStorageKey: string }) {
+  const routing = useChatRoutingState(chatThemeStorageKey);
+  const scope = composerDraftScope(routing.chatState?.selectedSession?.id, routing.selectedProjectId);
   return {
-    ...useChatRoutingState(chatThemeStorageKey),
+    ...routing,
+    ...useScopedSendState(scope),
+    ...useScopedComposerDraft(routing.chatState?.currentUser?.id, scope),
     ...useChatShellState(),
-    ...useComposerState(chatHistoryStorageKey),
+    ...useComposerState(routing.chatState?.currentUser?.id),
   };
 }

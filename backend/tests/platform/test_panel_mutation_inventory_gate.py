@@ -8,12 +8,27 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
+from fastapi.params import Depends
+
+from app.connector_registry import providers, resolve
 from app.main import app
 from app.panel_csrf_policy import PANEL_PATH_MARKER, is_guarded_panel_path
-from app.web._helpers import api_guards
+from app.web import route_security
 from tests.support.panel_mutation_inventory_support import APPROVED_PRINCIPAL_GUARDS, guard_placement
 
-ROUTERS_DIR = Path(api_guards.__file__).resolve().parents[1] / "routers"
+ROUTERS_DIR = Path(route_security.__file__).resolve().parent / "routers"
+
+
+def _provider_modules():
+    owners = {}
+    for provider in providers().values():
+        if not provider.admin_router:
+            continue
+        router = resolve(provider.admin_router)
+        for route in router.routes:
+            if set(route.methods) - SAFE_METHODS and is_guarded_panel_path("/admin" + route.path):
+                owners[route.endpoint] = route.endpoint.__module__
+    return owners
 
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
@@ -100,13 +115,23 @@ class ServedMutation:
     handler: str
     module: str
     source: str
+    dependency_guard: str | None
 
     def __str__(self) -> str:
         return f"{self.module}::{self.handler} ({self.method} {self.path})"
 
 
+def _first_guard(endpoint):
+    for param in inspect.signature(endpoint).parameters.values():
+        if isinstance(param.default, Depends):
+            return next((name for name in APPROVED_PRINCIPAL_GUARDS
+                         if param.default.dependency is getattr(route_security, name)), None)
+    return None
+
+
 def _served_mutations() -> list[ServedMutation]:
     served: list[ServedMutation] = []
+    owners = _provider_modules()
     for route in app.routes:
         endpoint = getattr(route, "endpoint", None)
         methods = set(getattr(route, "methods", None) or []) - SAFE_METHODS
@@ -118,6 +143,10 @@ def _served_mutations() -> list[ServedMutation]:
         except (OSError, TypeError):  # pragma: no cover - not reachable today
             source_file, source = None, ""
         module = Path(source_file).name if source_file else "<unknown>"
+        if endpoint in owners:
+            module = owners[endpoint]
+        elif source_file and Path(source_file).resolve().parent != ROUTERS_DIR:
+            module = str(source_file)
         for method in sorted(methods):
             served.append(
                 ServedMutation(
@@ -126,6 +155,7 @@ def _served_mutations() -> list[ServedMutation]:
                     handler=getattr(endpoint, "__name__", "<unnamed>"),
                     module=module,
                     source=source,
+                    dependency_guard=_first_guard(endpoint),
                 )
             )
     return served
@@ -173,15 +203,18 @@ def test_every_served_panel_mutation_is_on_the_csrf_guarded_surface():
 
 
 def test_every_served_panel_mutation_comes_from_an_inventoried_module():
-    undeclared = sorted({f"{m.module}::{m.handler}" for m in GUARDED_MUTATIONS if m.module not in PANEL_MUTATION_MODULES})
+    declared = PANEL_MUTATION_MODULES | set(_provider_modules().values())
+    undeclared = sorted({f"{m.module}::{m.handler}" for m in GUARDED_MUTATIONS if m.module not in declared})
     assert undeclared == [], f"panel mutations from undeclared modules: {undeclared}"
-    missing = PANEL_MUTATION_MODULES - {m.module for m in GUARDED_MUTATIONS}
+    missing = declared - {m.module for m in GUARDED_MUTATIONS}
     assert missing == set(), (
         f"declared panel mutation modules that serve nothing: {sorted(missing)}. "
         "A module whose routes are no longer mounted must be removed from the declaration, "
         "not left in it — otherwise its routes could go unserved unnoticed."
     )
     for mutation in GUARDED_MUTATIONS:
+        if mutation.module in declared - PANEL_MUTATION_MODULES:
+            continue
         assert (ROUTERS_DIR / mutation.module).is_file(), f"{mutation} is not declared under {ROUTERS_DIR}"
 
 
@@ -190,7 +223,7 @@ def test_no_state_changing_route_in_an_inventoried_module_is_unclassified():
         {
             (m.method, m.path)
             for m in SERVED_MUTATIONS
-            if m.module in PANEL_MUTATION_MODULES
+            if m.module in PANEL_MUTATION_MODULES | set(_provider_modules().values())
             and not is_guarded_panel_path(m.path)
             and (m.method, m.path) not in KNOWN_UNGUARDED_MUTATIONS_IN_PANEL_MODULES
         }
@@ -198,17 +231,17 @@ def test_no_state_changing_route_in_an_inventoried_module_is_unclassified():
     assert unclassified == [], f"unclassified state-changing routes in panel modules: {unclassified}"
     stale = sorted(
         KNOWN_UNGUARDED_MUTATIONS_IN_PANEL_MODULES
-        - {(m.method, m.path) for m in SERVED_MUTATIONS if m.module in PANEL_MUTATION_MODULES}
+        - {(m.method, m.path) for m in SERVED_MUTATIONS if m.module in PANEL_MUTATION_MODULES | set(_provider_modules().values())}
     )
     assert stale == [], f"recorded unguarded routes that no longer exist: {stale}"
 
 
 def test_the_principal_guard_opens_every_served_panel_mutation_handler():
-    problems = [f"{mutation}: {guard_placement(mutation.source).problem}" for mutation in GUARDED_MUTATIONS if not guard_placement(mutation.source).ok]
+    problems = [f"{mutation}: {guard_placement(mutation.source, mutation.dependency_guard).problem}" for mutation in GUARDED_MUTATIONS if not guard_placement(mutation.source, mutation.dependency_guard).ok]
     assert problems == [], (
         "panel mutation handlers whose active-principal guard is not the first "
         f"executable statement: {sorted(set(problems))}. Open the handler with "
         f"`await <guard>(request, db)` using one of {sorted(APPROVED_PRINCIPAL_GUARDS)}."
     )
-    used = {guard_placement(m.source).guard for m in GUARDED_MUTATIONS}
+    used = {guard_placement(m.source, m.dependency_guard).guard for m in GUARDED_MUTATIONS}
     assert used <= APPROVED_PRINCIPAL_GUARDS and used, f"unexpected guard set: {sorted(used)}"

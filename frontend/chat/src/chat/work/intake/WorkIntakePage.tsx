@@ -1,32 +1,56 @@
 import { useEffect, useState } from "react";
 
-import { ConnectorBrandIcon } from "../../../admin/components/ConnectorBrandIcon";
 import { loadIntakeOverview } from "./workIntakeApi";
-import {
-  automationLabel,
-  connectionLabel,
-  gapSource,
-  knowledgeLabel,
-  scheduleLabel,
-  sourceLabel,
-  whatLabel,
-  workLabel,
-  workSourcesSummary,
-} from "./workIntakeModel";
-import type { IntakeOverview, IntakeSource, IntakeSummary } from "./workIntakeTypes";
-import { WorkIntakeRunHistory } from "./WorkIntakeRunHistory";
-import { WorkIntakeSetupDrawer, type IntakeSetupTarget } from "./WorkIntakeSetupDrawer";
-import { cardSyncLabel, workflowModeOf } from "./intakeSyncModel";
-import { previewIntake } from "./workIntakeSetupApi";
-import "./workIntake.css";
+import type { IntakeOverview, IntakeSummary } from "../../../features/work/intake/workIntakeTypes";
+import { failure as describeFailure, message, say, useFlowText, type Message } from "../flows/flowText";
+import { IntakeList } from "./IntakeCards";
+import { IntakeGapNotice, IntakeSourcesCard, type WorkIntakeActions } from "./IntakeSources";
+import type { IntakeSetupTarget } from "./useIntakeSetup";
+import { WorkIntakeSetupDrawer } from "./WorkIntakeSetupDrawer";
+import { workflowModeOf } from "../../../features/work/intake/intakeSyncModel";
+import { previewIntake } from "../../../features/work/intake/workIntakeSetupApi";
+import "../../../features/work/intake/workIntake.css";
 import { LoadingState } from "../../../layout/LoadingState";
 
-type WorkIntakeActions = {
-  onOpenConnectors: () => void;
-  onSetUp: (sourceKind: string) => void;
-  onEdit: (intake: IntakeSummary) => void;
-  onPreview: (intake: IntakeSummary) => void;
-};
+// What the setup drawer saved: the edited intake, or the one the list did not have before.
+type SavedIntake = { workspaceId: string; id: string | null; known: string[] };
+
+const isSaved = (saved: SavedIntake | null, workspaceId: string, intake: IntakeSummary) =>
+  saved?.workspaceId === workspaceId && (saved.id ? saved.id === intake.id : !saved.known.includes(intake.id));
+
+// The Workspace's overview. A reload keeps the page on screen; another Workspace starts empty.
+function useIntakeOverview(workspaceId: string, reload: string) {
+  const [loaded, setLoaded] = useState<{ workspaceId: string; overview: IntakeOverview } | null>(null);
+  const [error, setError] = useState<Message | null>(null);
+  useEffect(() => {
+    let active = true;
+    setError(null);
+    loadIntakeOverview(workspaceId)
+      .then((overview) => active && setLoaded({ workspaceId, overview }))
+      .catch((err) => active && setError(describeFailure(err, message("Could not load the intake overview.", "Die Eingänge konnten nicht geladen werden."))));
+    return () => {
+      active = false;
+    };
+  }, [workspaceId, reload]);
+  return { overview: loaded?.workspaceId === workspaceId ? loaded.overview : null, error };
+}
+
+// One preview at a time; its result becomes the page's notice.
+function useIntakePreview(workspaceId: string, setNotice: (notice: Message | null) => void, reloadPage: () => void) {
+  const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const preview = (intake: IntakeSummary) => {
+    if (previewingId !== null) return;
+    setNotice(null);
+    setPreviewingId(intake.id);
+    previewIntake(workspaceId, intake.id)
+      .then(() => setNotice(message(
+        `Preview of "${intake.name}" finished; nothing was written. See its run history.`,
+        `Vorschau für „${intake.name}“ abgeschlossen. Nichts wurde geschrieben. Details stehen im Laufverlauf.`)))
+      .catch((failure) => setNotice(describeFailure(failure, message("The preview failed.", "Die Vorschau ist fehlgeschlagen."))))
+      .finally(() => { setPreviewingId(null); reloadPage(); });
+  };
+  return { previewingId, preview };
+}
 
 // Work → Configure → Intake: which items flow from this Workspace's
 // connections into Work. Connections are declared in Workspace → Connectors; an intake only picks from them.
@@ -36,167 +60,62 @@ export function WorkIntakePage({ workspaceId, workspaceName, reloadKey, onOpenCo
   reloadKey?: string | number;
   onOpenConnectors: () => void;
 }) {
-  const [overview, setOverview] = useState<IntakeOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { locale, t } = useFlowText();
   const [setup, setSetup] = useState<IntakeSetupTarget | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedIntake | null>(null);
+  const [notice, setNotice] = useState<Message | null>(null);
   const [localReload, setLocalReload] = useState(0);
   const reload = `${reloadKey ?? ""}:${localReload}`;
+  const { overview, error } = useIntakeOverview(workspaceId, reload);
+  const reloadPage = () => setLocalReload((value) => value + 1);
+  const { previewingId, preview } = useIntakePreview(workspaceId, setNotice, reloadPage);
+  const openSetup = (target: IntakeSetupTarget) => { setNotice(null); setSaved(null); setSetup(target); };
   const actions: WorkIntakeActions = {
     onOpenConnectors,
-    onSetUp: (sourceKind) => { setNotice(null); setSetup({ sourceKind }); },
-    onEdit: (intake) => { setNotice(null); setSetup({ intakeId: intake.id }); },
-    onPreview: (intake) => {
-      setNotice(null);
-      previewIntake(workspaceId, intake.id)
-        .then(() => setNotice(`Preview of "${intake.name}" finished; nothing was written. See its run history.`))
-        .catch((failure) => setNotice(failure instanceof Error ? failure.message : "The preview failed."))
-        .finally(() => setLocalReload((value) => value + 1));
-    },
+    onSetUp: (sourceKind) => openSetup({ sourceKind }),
+    onEdit: (intake) => openSetup({ intakeId: intake.id }),
+    onPreview: preview,
   };
 
-  useEffect(() => {
-    let active = true;
-    setOverview(null);
-    setError(null);
-    loadIntakeOverview(workspaceId)
-      .then((next) => active && setOverview(next))
-      .catch((err) => active && setError(err instanceof Error ? err.message : "Could not load the intake overview."));
-    return () => {
-      active = false;
-    };
-  }, [workspaceId, reload]);
-
-  if (error) return <div className="work-area__error">{error}</div>;
-  if (!overview) return <LoadingState label="intake" variant="page" />;
-  const gap = gapSource(overview.sources);
+  const failure = error ? (
+    <div className="work-area__error" role="alert">
+      {say(locale, error)} <button type="button" className="work-area__button" onClick={reloadPage}>{t("Try again", "Erneut versuchen")}</button>
+    </div>
+  ) : null;
+  if (!overview) return failure ?? <LoadingState label={t("intake", "Eingang")} variant="page" />;
+  // The drawer saves a new intake before its preview, so a closed drawer can leave one that is not listed yet.
+  const finishSetup = (target: IntakeSetupTarget, done: boolean) => {
+    const id = "intakeId" in target ? target.intakeId : null;
+    if (done || !id) setSaved({ workspaceId, id, known: overview.intakes.map((intake) => intake.id) });
+    setSetup(null);
+    reloadPage();
+  };
   return (
     <div className="work-intake">
-      {notice ? <div className="work-note" role="status">{notice}</div> : null}
-      <p className="admin-panel__hint">
-        Which items flow from this Workspace's{" "}
-        <button type="button" className="work-link" onClick={actions.onOpenConnectors}>connections</button> into Work.
-      </p>
-      <section className="admin-panel__card">
-        <div className="admin-panel__section-header">
-          <span>Sources of {workspaceName}</span>
-          <span className="work-badge work-badge--neutral">{workSourcesSummary(overview.sources)}</span>
-        </div>
-        <div className="work-intake__overview" role="table" aria-label="Sources">
-          <div className="work-intake__row work-intake__row--head" role="row">
-            <span role="columnheader">Source</span><span role="columnheader">Connection</span>
-            <span role="columnheader">In Knowledge</span><span role="columnheader">In Work</span><span />
-          </div>
-          {overview.sources.map((source) => (
-            <SourceRow key={source.kind} source={source} actions={actions} />
-          ))}
-        </div>
-      </section>
-      {gap ? (
-        <div className="work-gap" role="status">
-          {gap.label} is connected and synced into Knowledge, but nothing flows into Work yet.{" "}
-          <button type="button" className="work-link" onClick={() => actions.onSetUp(gap.kind)}>
-            Set up {gap.label} intake
-          </button>
-        </div>
-      ) : null}
-      <section className="admin-panel__card" id="work-intake-list">
-        <div className="admin-panel__section-header">
-          <span>Intakes</span>
-          <button type="button" className="admin-panel__action-btn" onClick={() => actions.onSetUp("")}>+ New intake</button>
-        </div>
-        {overview.intakes.length ? overview.intakes.map((intake) => (
-          <IntakeCard key={intake.id} intake={intake} workspaceId={workspaceId} reloadKey={reload} actions={actions} />
-        )) : <p className="admin-panel__hint">No intake yet. Set one up from a connected source above.</p>}
-      </section>
+      {failure}
+      {notice ? <div className="work-note" role="status">{say(locale, notice)}</div> : null}
+      <IntakeIntro onOpenConnectors={onOpenConnectors} />
+      <IntakeSourcesCard sources={overview.sources} workspaceName={workspaceName} actions={actions} />
+      <IntakeGapNotice sources={overview.sources} actions={actions} />
+      <IntakeList intakes={overview.intakes} workspaceId={workspaceId} reloadKey={reload} actions={actions}
+        isSaved={(intake) => isSaved(saved, workspaceId, intake)} previewingId={previewingId} />
       {setup ? (
         <WorkIntakeSetupDrawer workspaceId={workspaceId} workspaceName={workspaceName} sources={overview.sources}
           workflowMode={workflowModeOf(overview.intakes)}
-          target={setup} onClose={() => setSetup(null)} onOpenConnectors={() => { setSetup(null); onOpenConnectors(); }}
-          onDone={(text) => { setSetup(null); setNotice(text); setLocalReload((value) => value + 1); }} />
+          target={setup} onClose={() => finishSetup(setup, false)} onOpenConnectors={() => { setSetup(null); onOpenConnectors(); }}
+          onDone={(text) => { finishSetup(setup, true); setNotice(text); }} />
       ) : null}
     </div>
   );
 }
 
-function SourceRow({ source, actions }: { source: IntakeSource; actions: WorkIntakeActions }) {
-  const connection = source.connections.length
-    ? <><span className="work-intake__ok">✓</span> {source.connections.map(connectionLabel).join(", ")}</>
-    : <span className="work-intake__no">✗ not connected</span>;
-  const knowledge = knowledgeLabel(source);
-  let work: JSX.Element;
-  let action: JSX.Element | null = null;
-  if (source.work_state === "not_a_work_source") {
-    work = <span className="work-intake__off">not a work source</span>;
-  } else if (source.work_state === "no_connection") {
-    work = <span className="work-intake__off">–</span>;
-    action = <button type="button" className="admin-panel__action-btn" onClick={actions.onOpenConnectors}>Connect</button>;
-  } else if (source.work_state === "set_up") {
-    work = <><span className="work-intake__ok">✓</span> {workLabel(source)}</>;
-    action = (
-      <button type="button" className="admin-panel__action-btn"
-        onClick={() => document.getElementById("work-intake-list")?.scrollIntoView({ behavior: "smooth" })}>
-        Open
-      </button>
-    );
-  } else {
-    work = <span className="work-intake__no">✗ no intake</span>;
-    action = (
-      <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary"
-        onClick={() => actions.onSetUp(source.kind)}>
-        Set up intake
-      </button>
-    );
-  }
+function IntakeIntro({ onOpenConnectors }: { onOpenConnectors: () => void }) {
+  const { t } = useFlowText();
   return (
-    <div className="work-intake__row" role="row" data-testid={`intake-source-${source.kind}`}>
-      <span className="work-intake__source" role="cell">
-        <ConnectorBrandIcon kind={source.kind} label={source.label} />
-        <b>{source.label}</b>
-      </span>
-      <span role="cell">{connection}</span>
-      <span role="cell">{knowledge ? <><span className="work-intake__ok">✓</span> {knowledge}</> : <span className="work-intake__off">–</span>}</span>
-      <span role="cell">{work}</span>
-      <span role="cell">{action}</span>
-    </div>
-  );
-}
-
-function IntakeCard({ intake, workspaceId, reloadKey, actions }: {
-  intake: IntakeSummary;
-  workspaceId: string;
-  reloadKey?: string | number;
-  actions: WorkIntakeActions;
-}) {
-  const connection = connectionLabel(intake.connection);
-  const sync = cardSyncLabel(intake);
-  return (
-    <div className="work-detail__section work-intake__intake" data-testid="intake-card">
-      <div className="work-intake__between">
-        <div className="work-intake__source">
-          <ConnectorBrandIcon kind={intake.source_type} label={sourceLabel(intake.source_type)} />
-          <div>
-            <div className="work-intake__name">{intake.name}</div>
-            <div className="work-intake__sub">via {connection}{intake.connection.available ? "" : " (not available)"}</div>
-          </div>
-        </div>
-        <div className="work-intake__actions">
-          <span className={`work-badge ${intake.is_active ? "work-badge--active" : "work-badge--neutral"}`}>
-            {intake.is_active ? "enabled" : "off"}
-          </span>
-          <button type="button" className="admin-panel__action-btn" onClick={() => actions.onPreview(intake)}>Preview</button>
-          <button type="button" className="admin-panel__action-btn" onClick={() => actions.onEdit(intake)}>Edit</button>
-        </div>
-      </div>
-      <div className="work-intake__kv">
-        <div><b>What</b>{whatLabel(intake)}</div>
-        <div><b>When</b>{scheduleLabel(intake.schedule)}</div>
-        <div><b>How</b>{automationLabel(intake)}</div>
-        <div data-testid="intake-card-sync"><b>Sync</b>{sync.text}{sync.own ? <span className="work-intake__muted">Set for this source</span> : null}</div>
-        <div><b>Connection</b>{connection}</div>
-      </div>
-      <h3>Run history</h3>
-      <WorkIntakeRunHistory workspaceId={workspaceId} intakeId={intake.id} reloadKey={reloadKey} />
-    </div>
+    <p className="admin-panel__hint">
+      {t("Which items flow from this Workspace's", "Welche Einträge aus den")}{" "}
+      <button type="button" className="work-link" onClick={onOpenConnectors}>{t("connections", "Verbindungen")}</button>{" "}
+      {t("into Work.", "dieses Workspace in den Arbeitsbereich übernommen werden.")}
+    </p>
   );
 }

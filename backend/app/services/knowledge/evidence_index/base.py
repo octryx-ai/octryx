@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..identity.workspace import WorkspaceId
+from ...knowledge_contracts.workspace import WorkspaceId
 
 
 class EvidenceIndexClient:

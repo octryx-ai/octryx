@@ -10,7 +10,7 @@ import pytest
 from app.services.content_detection.examination import RequestBudget
 from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_routing.tool_results import MAX_DEPTH, check_tool_result
-from app.tools.result_content import mcp_result_checked
+from app.services.mcp_result_content import mcp_result_checked
 from tests.content_detection.test_tool_results import MASK_RESULTS, _history_body
 from tests.model_gateway.test_inbound_anthropic_gateway import ROUTE
 from tests.policy_engine_support import use_custom_policies

@@ -7,10 +7,10 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from app.models import AgentWorker, FlowDefinition, Task, TaskStep, User
+from app.models import AgentWorker, FlowDefinition, Task, TaskStep, User, WorkerRuntimeState
 from app.scheduler import TaskScheduler
 from app.scheduler.dispatch.loop import _can_execute_locally_without_worker
-from app.services.admin.task import _admin_task_management as admin_tasks
+from app.services.admin.task import task_authoring as admin_tasks
 from tests.action_agent_binding_support import _dispatch, _entry, _scheduler
 from tests.scheduler.test_action_runtime_admission import _admin, _project, _run
 from tests.scripted_pool_support import (
@@ -122,17 +122,16 @@ async def test_selected_worker_still_wins_and_other_wait_reason_never_bypassed(d
     scheduler, started = _scheduler(db, monkeypatch)
     run = await scheduler.run_task_now(task.id, started_by=task.owner_id)
     worker = AgentWorker(project_id=task.project_id, name="Selected worker", role="SRE", is_active=True)
+    worker.runtime_state = WorkerRuntimeState(max_parallel_tasks=1, available_slots=1)
     db.add(worker)
     await db.flush()
-    claimed = []
+
     async def select_worker(*args, **kwargs):
         return worker, "selected"
-    async def claim(db_, *, worker, queue_entry, task_run):
-        claimed.append(worker.id)
-        queue_entry.assigned_to = worker.id
+
     monkeypatch.setattr(loop, "select_dispatch_worker", select_worker)
-    monkeypatch.setattr(loop, "claim_worker_assignment", claim)
-    assert await _dispatch(scheduler) == 1 and claimed == [worker.id]
+    assert await _dispatch(scheduler) == 1
+    assert worker.runtime_state.active_tasks_count == 1
     assert (await _entry(db, run["task_run_id"])).assigned_to == worker.id
     other, _ = await _bound(db)
     scheduler, started = _scheduler(db, monkeypatch)

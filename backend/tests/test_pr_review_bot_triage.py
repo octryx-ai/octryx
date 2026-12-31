@@ -34,7 +34,7 @@ BEFORE = {
 }
 AFTER = {
     "pay/totals.py": "def total(items):\n    if items:\n        x = sum(items)\n    return x\n    return 0\n",
-    "pay/fmt.py": "def f(a, b):\n    return a + b  # formatted\n",
+    "pay/fmt.py": "def f(a, b):\n    return a + b\n",
     "pay/lint.py": "import os  # noqa: F401\n",
     "web/cart.ts": "export  function cart(a) {  return a;  }\n",
     "deploy/app.yaml": "a:\n    b: 1\n",
@@ -70,7 +70,7 @@ async def test_only_surely_mechanical_changes_count(repo):
     root, base, head = repo
     reasons = {path: await mechanical_reason(root, base, path, head=head) for path in (
         "pay/totals.py", "pay/fmt.py", "pay/lint.py", "web/cart.ts", "deploy/app.yaml", "ci.yaml")}
-    assert reasons == {"pay/totals.py": "", "pay/fmt.py": "same Python syntax tree (formatting or comments only)",
+    assert reasons == {"pay/totals.py": "", "pay/fmt.py": "same Python syntax tree (formatting only)",
                        "pay/lint.py": "", "web/cart.ts": "whitespace only", "deploy/app.yaml": "",
                        "ci.yaml": "line endings only"}
     assert await mechanical_reason(root, base, "pay/new_name.py", old="pay/old_name.py", head=head) == (

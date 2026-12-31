@@ -5,16 +5,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ToolCall
-from ..prompt_catalog import render_prompt
-from .command_match import command_segments, segment_matches
-from .contract import (
+from ..gateway_contract.agent import (
     EXECUTION_OUTCOME_FAILED,
     EXECUTION_OUTCOME_SUCCEEDED,
     STATE_NEEDS_CONFIGURATION,
@@ -23,8 +20,9 @@ from .contract import (
     TOOL_CALL_STATUS_ERROR,
     TOOL_CALL_STATUS_SUCCESS,
 )
+from ..prompt_catalog import render_prompt
 from .policy import GatewayPolicy, VerificationConfig
-from .tool_check import shell_command
+from .recorded_calls import call_parameters, in_report_order, runs_command
 
 STATE_PASSED = "passed"
 STATE_BLOCKED = "blocked"
@@ -77,17 +75,8 @@ class VerificationResult:
         }
 
 
-def _parameters(row: ToolCall) -> dict[str, Any]:
-    return row.parameters if isinstance(row.parameters, dict) else {}
-
-
-def _order_key(row: ToolCall) -> tuple[datetime, int]:
-    block_index = _parameters(row).get("block_index")
-    return (row.created_at or datetime.min, block_index if type(block_index) is int else 0)
-
-
 def _is_gateway_row(row: ToolCall) -> bool:
-    return _parameters(row).get("source") == TOOL_CALL_SOURCE_GATEWAY
+    return call_parameters(row).get("source") == TOOL_CALL_SOURCE_GATEWAY
 
 
 def _is_green(row: ToolCall) -> bool:
@@ -101,7 +90,7 @@ def _is_failed(row: ToolCall) -> bool:
 
 
 def _execution_outcome(row: ToolCall) -> str | None:
-    executed = _parameters(row).get(TOOL_CALL_EXECUTED_KEY)
+    executed = call_parameters(row).get(TOOL_CALL_EXECUTED_KEY)
     outcome = executed.get("outcome") if isinstance(executed, dict) else None
     return outcome if outcome in (EXECUTION_OUTCOME_SUCCEEDED, EXECUTION_OUTCOME_FAILED) else None
 
@@ -118,16 +107,11 @@ def _test_reason(row: ToolCall) -> str:
 
 
 def _is_test(row: ToolCall, config: VerificationConfig) -> bool:
-    command = shell_command(row.tool_name, _parameters(row))
-    if command is None:
-        return False
-    segments = command_segments(command)
-    prefixes = (*config.test_command_prefixes, *COMMON_TEST_RUNNERS)
-    return bool(segments) and any(segment_matches(segment, prefix) for segment in segments for prefix in prefixes)
+    return runs_command(row, (*config.test_command_prefixes, *COMMON_TEST_RUNNERS))
 
 
 def _changed_path(row: ToolCall) -> str:
-    tool_input = _parameters(row).get("input")
+    tool_input = call_parameters(row).get("input")
     if not isinstance(tool_input, dict):
         return ""
     return str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
@@ -145,7 +129,7 @@ def evaluate_verification(policy: GatewayPolicy | None, rows: Sequence[ToolCall]
     config = policy.verification if policy is not None else None
     if config is None:
         return VerificationResult(STATE_NEEDS_CONFIGURATION, REASON_NOT_CONFIGURED, _detail(REASON_NOT_CONFIGURED))
-    ordered = sorted((row for row in rows if _is_gateway_row(row)), key=_order_key)
+    ordered = in_report_order(row for row in rows if _is_gateway_row(row))
     last_change = next(
         (index for index in range(len(ordered) - 1, -1, -1) if _is_code_change(ordered[index], config)),
         None,
@@ -160,7 +144,7 @@ def evaluate_verification(policy: GatewayPolicy | None, rows: Sequence[ToolCall]
             return VerificationResult(STATE_NOT_APPLICABLE, REASON_NO_TEST_SETUP, "", change_tool)
         return VerificationResult(STATE_BLOCKED, REASON_NO_TEST, _detail(REASON_NO_TEST), change_tool)
     last_test = tests[-1]
-    command = str(_parameters(last_test).get("command") or "")[:MAX_REPORTED_COMMAND_CHARS]
+    command = str(call_parameters(last_test).get("command") or "")[:MAX_REPORTED_COMMAND_CHARS]
     reason = _test_reason(last_test)
     if reason == REASON_GREEN_TEST:
         return VerificationResult(STATE_PASSED, REASON_GREEN_TEST, "", change_tool, command)

@@ -4,7 +4,7 @@ import type { WorkCicdFindingsPayload, WorkCicdPipelineTracesPayload } from "../
 import type { WorkCodingAuditReport, WorkCodingReviewEventsPayload } from "../work/workCodingReviewTypes";
 import type { WorkCodingPipelineTrace, WorkCodingWorkspace } from "../work/workCodingPipelineTypes";
 import type { WorkItem } from "../work/workItemTypes";
-import type { WorkStateEvent } from "../work/workSyncWorkflowTypes";
+import type { WorkStateEvent } from "../../features/work/workSyncWorkflowTypes";
 
 export type CodingSessionState =
   | "draft"

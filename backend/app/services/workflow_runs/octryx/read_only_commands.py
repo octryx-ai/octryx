@@ -5,7 +5,7 @@ from __future__ import annotations
 import posixpath
 import re
 
-from app.services.agent_gateway.command_tokens import Segment
+from app.services.command_analysis.command_tokens import Segment
 
 READ_ONLY: dict[str, frozenset[str]] = {
     "ls": frozenset(), "cat": frozenset(), "head": frozenset(), "tail": frozenset(), "wc": frozenset(),

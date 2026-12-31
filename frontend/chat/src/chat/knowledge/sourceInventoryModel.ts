@@ -1,5 +1,5 @@
-import { DEFAULT_SOURCE_LIMIT } from "../../admin/components/workspaceKnowledge/workspaceKnowledgeRequest";
-import type { KnowledgeSource, SourceDetail } from "../../admin/components/workspaceKnowledge/workspaceKnowledgeTypes";
+import { DEFAULT_SOURCE_LIMIT } from "../../features/workspaceKnowledge/workspaceKnowledgeRequest";
+import type { KnowledgeSource, SourceDetail } from "../../features/workspaceKnowledge/workspaceKnowledgeTypes";
 
 export const REVISION_LABELS: Record<string, string> = {
   registered: "Received, not indexed yet",
@@ -8,7 +8,12 @@ export const REVISION_LABELS: Record<string, string> = {
   tombstoned: "Removed from search",
 };
 
-export function revisionLabel(state: string): string {
+export function revisionLabel(state: string, locale = "en"): string {
+  if (locale === "de") {
+    const labels: Record<string, string> = { registered: "Empfangen, noch nicht indexiert", projected: "Indexiert",
+      superseded: "Frühere Revision", tombstoned: "Aus der Suche entfernt" };
+    return labels[state] ?? "Status nicht verfügbar";
+  }
   return REVISION_LABELS[state] ?? "Status unavailable";
 }
 
@@ -17,7 +22,14 @@ export function mayOpenOriginal(state: string): boolean {
   return state !== "tombstoned";
 }
 
-export function sourceListingSummary(loaded: number, hasMore: boolean, query: string): string {
+export function sourceListingSummary(loaded: number, hasMore: boolean, query: string, locale = "en"): string {
+  if (locale === "de") {
+    const term = query.trim();
+    if (!loaded) return term ? `Kein Titel oder Schlüssel passt zu „${term}“.` : "Noch keine Dokumente in diesem Workspace.";
+    const suffix = term ? ` zu „${term}“` : "";
+    return hasMore ? `Die neuesten ${loaded} Dokumente${suffix}. Laden Sie weitere, um ältere zu sehen.`
+      : `${loaded} ${loaded === 1 ? "Dokument" : "Dokumente"}${suffix}.`;
+  }
   const scope = query.trim() ? ` matching “${query.trim()}”` : "";
   if (!loaded) return query.trim() ? `No document title or key matches “${query.trim()}”.` : "No documents in this workspace yet.";
   return hasMore
@@ -51,12 +63,18 @@ export function mediaLabel(mediaType: string): string {
 }
 
 // Only PDF opens in the browser; the server sends everything else as a download.
-export function originalActionLabel(mediaType: string): string {
+export function originalActionLabel(mediaType: string, locale = "en"): string {
+  if (locale === "de") return mediaType === "application/pdf" ? "Original öffnen" : "Original herunterladen";
   return mediaType === "application/pdf" ? "Open original" : "Download original";
 }
 
-export function revisionSummary(count: number, latest: number | null): string {
+export function revisionSummary(count: number, latest: number | null, locale = "en"): string {
   const total = Math.max(0, Math.floor(Number(count) || 0));
+  if (locale === "de") {
+    if (!total) return latest === null ? "Keine Revisionen" : `Neueste #${latest}`;
+    const revisions = `${total} ${total === 1 ? "Revision" : "Revisionen"}`;
+    return latest === null || (total === 1 && latest === 1) ? revisions : `${revisions} · neueste #${latest}`;
+  }
   if (!total) return latest === null ? "No revisions" : `Latest #${latest}`;
   const counted = `${total} ${total === 1 ? "revision" : "revisions"}`;
   return latest === null || (total === 1 && latest === 1) ? counted : `${counted} · latest #${latest}`;
@@ -64,13 +82,13 @@ export function revisionSummary(count: number, latest: number | null): string {
 
 export type SourceRow = { id: string; title: string; key: string; revisions: string };
 
-export function sourceRow(source: KnowledgeSource): SourceRow {
+export function sourceRow(source: KnowledgeSource, locale = "en"): SourceRow {
   const key = source.source_key ?? "";
   return {
     id: source.source_id,
-    title: source.display_title?.trim() || key || "Untitled document",
+    title: source.display_title?.trim() || key || (locale === "de" ? "Dokument ohne Titel" : "Untitled document"),
     key,
-    revisions: revisionSummary(source.revision_count, source.latest_revision_ordinal),
+    revisions: revisionSummary(source.revision_count, source.latest_revision_ordinal, locale),
   };
 }
 

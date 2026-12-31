@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from app.connector_packs.confluence import review_spec
 from app.models import WorkflowRun, WorkItem
 from app.services.pr_review_bot import spec_context
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.render import build_post
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.runner import run_due_reviews
 from tests.pr_review_bot_flow_support import HEADERS, REVIEW, _payload, _tools, _workspace
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
@@ -54,8 +55,8 @@ def test_only_the_spec_sections_that_name_the_change_never_its_decisions():
 def test_confluence_links_and_page_bodies_are_read_as_sections():
     description = ("Spec: https://acme.atlassian.net/wiki/spaces/PAY/pages/12345/Totals and "
                    "https://wiki.acme.test/pages/viewpage.action?pageId=777 (twice: …pages/12345/x)")
-    assert spec_context.page_ids(description) == ["12345", "777"]
-    parts = spec_context.page_text("<h2>Totals</h2><p>The <b>total</b> rounds half up &amp; is in CHF.</p>")
+    assert review_spec.page_ids(description) == ["12345", "777"]
+    parts = review_spec.page_text("<h2>Totals</h2><p>The <b>total</b> rounds half up &amp; is in CHF.</p>")
     assert parts[-1][0] == "Totals" and "rounds half up & is in CHF" in parts[-1][1]
 
 
@@ -71,6 +72,13 @@ async def _run_with_ticket(db, description: str) -> WorkflowRun:
     db.add(run)
     await db.flush()
     return run
+
+
+
+async def test_missing_page_provider_never_reads_linked_pages(db, monkeypatch):
+    run = await _run_with_ticket(db, "https://example.org/wiki/spaces/A/pages/1234")
+    monkeypatch.setattr(spec_context, "provider_modules", lambda component, **kwargs: {})
+    assert await spec_context.linked_pages(db, run, {"total"}) == ([], [])
 
 
 async def test_a_confidential_workspace_reads_only_its_own_spaces(db, monkeypatch):
@@ -94,9 +102,9 @@ async def test_a_confidential_workspace_reads_only_its_own_spaces(db, monkeypatc
         return {"PAY"}
 
     monkeypatch.setattr("app.services.workflow_runs.platform.dispatch.dispatch_tool", dispatch)
-    monkeypatch.setattr(spec_context, "_confidential", confidential)
-    monkeypatch.setattr(spec_context, "_own_spaces", own)
-    found, notes = await spec_context.confluence_pages(db, run, {"total", "totals"})
+    monkeypatch.setattr(review_spec, "_confidential", confidential)
+    monkeypatch.setattr(review_spec, "_own_spaces", own)
+    found, notes = await spec_context.linked_pages(db, run, {"total", "totals"})
     assert [page["page"]["id"] for page in found] == ["1"] and "total rounds half up" in found[0]["text"]
     assert notes == ["Confluence page 2 left out: space HR is not this confidential Workspace's own"]
     assert asked == [("get_confluence_page", "1", "read_only"), ("get_confluence_page", "2", "read_only")]
@@ -104,8 +112,8 @@ async def test_a_confidential_workspace_reads_only_its_own_spaces(db, monkeypatc
     async def open_level(_db, _project_id):
         return False
 
-    monkeypatch.setattr(spec_context, "_confidential", open_level)
-    found, notes = await spec_context.confluence_pages(db, run, {"total"})
+    monkeypatch.setattr(review_spec, "_confidential", open_level)
+    found, notes = await spec_context.linked_pages(db, run, {"total"})
     assert [page["page"]["id"] for page in found] == ["1", "2"] and notes == []
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from sqlalchemy import select
@@ -12,6 +13,8 @@ from ....time_utils import utc_now
 from ..records import record_event
 from ..states import EVENT_RESUMED, EVENT_WAITING, STATUS_RUNNING, STATUS_WAITING, WAITING_DEVICE
 from .target import stored_target, target_label
+
+logger = logging.getLogger(__name__)
 
 # A phase turn that failed on a temporary model service error waits briefly, then runs once more by itself.
 REASON_MODEL_RETRY = "model_service_retry"
@@ -78,6 +81,13 @@ _REFUSED_WHAT_TO_DO = {
     "device_profile_not_allowed": "This profile is not allowed in the Workspace: choose another profile or Server",
     "folder_not_allowlisted": "Allow the folder on the device (octryx-claude device folders add <folder>), or "
                               "choose another folder",
+    "alert_turn_not_permitted": "The alert's automation identity may run only the read-only phases of its own "
+                                "delivery: check that the webhook, its Action and the Action's owner are active and "
+                                "unchanged, then send the alert again",
+    "inactive_identity": "The account this run's thread belongs to is inactive: an admin activates it, or someone "
+                         "with write access takes the run over",
+    "run_read_only": "The account this run's thread belongs to may only read the run: its requester, the Work item "
+                     "owner or an admin takes it over",
 }
 
 
@@ -128,36 +138,97 @@ def _gateway_down() -> bool:
     return bundled_down()
 
 
+async def _replace_offline_runner(db: AsyncSession, run: WorkflowRun, device: Any) -> bool:
+    from ....models import User, UserDevice
+    from ...devices.hub import device_hub
+    from ...devices.model_origin import DEFAULT, model_origin
+    from ...devices.runner_pool import is_pool_runner
+    from ..access import run_access
+    from ..records import WorkflowRunError, lock_run
+    from .switch import change_runtime
+
+    target = stored_target(run) or {}
+    if not target.get("pool") or target.get("profile") == "seat" or not await is_pool_runner(db, device):
+        return False
+    run = await lock_run(db, run)
+    waiting = dict((run.node_state or {}).get("waiting") or {})
+    if (run.status != STATUS_WAITING or run.waiting_kind != WAITING_DEVICE or waiting.get("refused")
+            or waiting.get("reason") != "device_offline" or _not_yet(waiting.get("retry_after"))
+            or stored_target(run) != target or waiting.get("device_id") != target.get("device_id")):
+        return False
+    old = await db.get(UserDevice, target["device_id"], populate_existing=True)
+    if old is not None and device_hub.reachable(old):
+        return False
+    owner = await db.get(User, run.requested_by) if run.requested_by else None
+    if not owner or not owner.is_active or await run_access(db, run, owner) != "write":
+        return False
+    # Reuse the policy, folder, preparation and session checks of an explicit switch.
+    try:
+        # The pool's own default is chosen anew: asking for it by name would turn it into a person's choice.
+        model = "" if model_origin(target) == DEFAULT else target.get("model")
+        await change_runtime(db, run, user=owner, raw={"kind": "server", "model": model})
+    except WorkflowRunError:
+        if run.status != STATUS_WAITING or stored_target(run) != target:
+            raise  # the run's savepoint rolls back a partially applied switch
+        return False
+    return True
+
+
+async def _resume_waiting_run(db: AsyncSession, run_id: str, device_id: str) -> bool:
+    from ....models import UserDevice
+    from ..octryx.continuation import continue_on_device
+    from ..records import lock_run
+
+    # Read again for every run: another run's rollback expired what it had changed.
+    run, device = await db.get(WorkflowRun, run_id), await db.get(UserDevice, device_id)
+    if run is None or device is None:
+        return False
+    waiting = dict(dict(run.node_state or {}).get("waiting") or {})
+    if waiting.get("device_id") != device_id:
+        return waiting.get("reason") == "device_offline" and await _replace_offline_runner(db, run, device)
+    if waiting.get("refused"):
+        return False  # a refused turn is not fixed by the device coming online: the person changes the runtime
+    if waiting.get("reason") == REASON_MODEL_GATEWAY and _gateway_down():
+        await _bounded_gateway_wait(db, run)
+        return False
+    if _not_yet(waiting.get("retry_after")):
+        return False
+    run = await lock_run(db, run)
+    if run.status != STATUS_WAITING or run.waiting_kind != WAITING_DEVICE:
+        return False
+    if dict((run.node_state or {}).get("waiting") or {}) != waiting:
+        return False
+    leave_waiting(db, run, cause="device_available")
+    await continue_on_device(db, run)
+    return True
+
+
 async def resume_for_device(db: AsyncSession, device_id: str) -> list[str]:
+    from ....db.core import ensure_savepoint_transaction
     from ....models.security.device import DEFAULT_MAX_PARALLEL_JOBS, UserDevice
     from ...devices.hub import device_hub
     from ...devices.jobs import counted_job_count
-    from ..octryx.continuation import continue_on_device
-    from ..records import lock_run
 
     device = await db.get(UserDevice, device_id)
     if device is None or device.paused or not device_hub.reachable(device):
         return []
     if await counted_job_count(db, device_id) >= int(device.max_parallel_jobs or DEFAULT_MAX_PARALLEL_JOBS):
         return []
-    rows = (await db.execute(select(WorkflowRun).where(
-        WorkflowRun.status == STATUS_WAITING, WorkflowRun.waiting_kind == WAITING_DEVICE))).scalars().all()
+    run_ids = (await db.execute(select(WorkflowRun.id).where(
+        WorkflowRun.status == STATUS_WAITING, WorkflowRun.waiting_kind == WAITING_DEVICE
+    ).order_by(WorkflowRun.created_at, WorkflowRun.id))).scalars().all()
+    if run_ids:
+        await ensure_savepoint_transaction(db)
     resumed: list[str] = []
-    for run in rows:
-        waiting = dict(dict(run.node_state or {}).get("waiting") or {})
-        if waiting.get("device_id") != device_id or waiting.get("refused"):
-            continue  # a refused turn is not fixed by the device coming online: the person changes the runtime
-        if waiting.get("reason") == REASON_MODEL_GATEWAY and _gateway_down():
-            await _bounded_gateway_wait(db, run)
+    for run_id in run_ids:
+        try:
+            async with db.begin_nested():  # the caller still commits; a failed run takes only its own changes back
+                moved = await _resume_waiting_run(db, run_id, device_id)
+        except Exception:  # noqa: BLE001 - one run that cannot resume never costs the others; the next check retries
+            logger.warning("workflow_run.device_resume_failed run=%s device=%s", run_id, device_id, exc_info=True)
             continue
-        if _not_yet(waiting.get("retry_after")):
-            continue
-        run = await lock_run(db, run)
-        if run.status != STATUS_WAITING or run.waiting_kind != WAITING_DEVICE:
-            continue
-        leave_waiting(db, run, cause="device_available")
-        await continue_on_device(db, run)
-        resumed.append(run.id)
+        if moved:
+            resumed.append(run_id)
     return resumed
 
 

@@ -55,6 +55,25 @@ async def _run_git(
     }
 
 
+async def _git_paths(args: list[str], *, cwd: Path) -> list[str]:
+    result = await _run_git(args, cwd=cwd)
+    return [line.strip() for line in result["stdout"].splitlines() if line.strip()] if result["exit_code"] == 0 else []
+
+
+async def git_untracked_paths(*, cwd: Path) -> list[str]:
+    return await _git_paths(["ls-files", "--others", "--exclude-standard"], cwd=cwd)
+
+
+async def git_changed_paths(*, cwd: Path) -> list[str]:
+    tracked = await _git_paths(["diff", "--name-only", "HEAD"], cwd=cwd)
+    return list(dict.fromkeys([*tracked, *await git_untracked_paths(cwd=cwd)]))
+
+
+async def git_tracked_diff(*, cwd: Path) -> str:
+    result = await _run_git(["diff", "--unified=0", "HEAD"], cwd=cwd)
+    return result["stdout"] if result["exit_code"] == 0 else ""
+
+
 async def git_file_intelligence(
     *,
     cwd: Path,

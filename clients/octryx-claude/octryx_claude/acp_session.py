@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from . import cli_launch, codex_cli, launch_process, profile_choice, seat_status
+from . import claude_lifecycle, cli_launch, codex_cli, launch_process, profile_choice, seat_status
 from .acp_store import History
 from .acp_updates import TurnView
 from .codex_driver import CodexDriver
@@ -84,9 +84,11 @@ def open_session(args: argparse.Namespace, state: LocalState, cwd: str) -> Edito
         session = cli_launch.open_session(args, [], state, "")
         if isinstance(session, int):
             raise SessionRefusedError(tee.refusal())
-        files = cli_launch.session_files(state, session, headless=False)
-        if isinstance(files, int):
-            raise SessionRefusedError(tee.refusal())
+        with claude_lifecycle.startup(state, session.context) as handed_over:
+            files = cli_launch.session_files(state, session, headless=False)
+            if isinstance(files, int):
+                raise SessionRefusedError(tee.refusal())
+            handed_over()  # governed_runtime owns the session from here
     session_key = session.context.session_key
     runtime = _governed(cli_launch.governed_runtime(args, state, session, session_key),
                         cli_launch.SessionNotStartedError)

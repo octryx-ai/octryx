@@ -1,7 +1,6 @@
 import type { SessionPullRequest, ThreadCodeIntelligenceStats, ThreadUsageStats } from "../../chatUsageTypes";
 import { StatsPopover } from "../StatsPopover";
 import {
-  BrainIcon,
   ContinueIcon,
   ErrorIcon,
   ExportIcon,
@@ -10,9 +9,12 @@ import {
   ThemeIcon,
   TraceIcon,
 } from "../ChatShellIcons";
+import { useLocale } from "../../i18n/index";
 import type { ChatLayoutMode } from "../responsive/chatLayoutBreakpoints";
 import { TranscriptIcon } from "../transcripts/TranscriptButton";
+import { headerCopy, type HeaderCopy } from "./headerText";
 import type { SessionPoolItem } from "./useSessionPool";
+import { buildExportItems, buildHandOverItems, buildLessonsItems, renderSessionMenus } from "./workspaceHeaderMenus";
 import {
   WorkspaceHeaderOverflowMenu,
   type WorkspaceHeaderMenuItem,
@@ -60,15 +62,15 @@ function renderErrorAction({
   selectedSessionIsArchived,
   selectedSessionIsRunning,
   onContinue,
-}: Props) {
+}: Props, copy: HeaderCopy) {
   return taskError ? (
     <div className="stats-popover-shell">
       <button
         type="button"
         className="icon-action-button icon-action-button--error"
-        aria-label="Show action error"
-        title={taskErrorSummary || "Show action error"}
-        data-tooltip="Show action error"
+        aria-label={copy.showError}
+        title={taskErrorSummary || copy.showError}
+        data-tooltip={copy.showError}
         onClick={() => setTaskErrorOpen((value) => !value)}
       >
         <ErrorIcon />
@@ -76,7 +78,7 @@ function renderErrorAction({
       {taskErrorOpen ? (
         <div className="stats-panel stats-panel--error">
           <div className="stats-panel__eyebrow">
-            <span>Action failed</span>
+            <span>{copy.actionFailed}</span>
           </div>
           <div className="stats-panel__error-summary">{taskErrorSummary}</div>
           <pre className="stats-panel__error-body">{taskError}</pre>
@@ -87,7 +89,7 @@ function renderErrorAction({
               onClick={onContinue}
             >
               <ContinueIcon />
-              <span>Retry</span>
+              <span>{copy.retry}</span>
             </button>
           ) : null}
         </div>
@@ -97,71 +99,43 @@ function renderErrorAction({
 }
 
 // Desktop names the action next to its icon ("Trace 2"); on phones the count sits on the icon.
-function renderTraceAction({ traceEventCount, onOpenTrace }: Props, labelled: boolean) {
+function renderTraceAction({ traceEventCount, onOpenTrace }: Props, labelled: boolean, copy: HeaderCopy) {
   return (
     <button
       type="button"
       className={`icon-action-button icon-action-button--trace${labelled ? " icon-action-button--labeled" : ""}`}
-      aria-label={`Open execution trace (${traceEventCount} events)`}
-      data-tooltip={labelled ? undefined : "Execution trace"}
+      aria-label={labelled ? `${copy.openTrace(traceEventCount)} · ${copy.trace} ${traceEventCount}` : copy.openTrace(traceEventCount)}
+      data-tooltip={labelled ? undefined : copy.executionTrace}
       onClick={onOpenTrace}
     >
       <TraceIcon />
-      {labelled ? <span>Trace</span> : null}
+      {labelled ? <span>{copy.trace}</span> : null}{" "}
       <span className={labelled ? "icon-action-button__count" : undefined}>{traceEventCount}</span>
     </button>
   );
 }
 
-function buildHandOverItems({ poolItem = null }: Props): WorkspaceHeaderMenuItem[] {
-  return poolItem ? [{ key: "pool", label: poolItem.label, icon: <ExportIcon />, onSelect: poolItem.onSelect, disabled: poolItem.disabled }] : [];
-}
-
-function buildLessonsItems({ lessonsItem = null }: Props): WorkspaceHeaderMenuItem[] {
-  return lessonsItem ? [{ key: "lessons", label: lessonsItem.label, icon: <BrainIcon />, onSelect: lessonsItem.onSelect,
-    disabled: lessonsItem.disabled }] : [];
-}
-
-function buildExportItems({ onExportEvidencePdf, onExportAnalysisJson, hasSelectedSession }: Props): WorkspaceHeaderMenuItem[] {
-  return [
-    {
-      key: "export-pdf",
-      label: "Export evidence PDF",
-      icon: <ExportIcon />,
-      onSelect: onExportEvidencePdf,
-      disabled: !hasSelectedSession,
-    },
-    {
-      key: "export-analysis",
-      label: "Export analysis JSON",
-      icon: <BrainIcon />,
-      onSelect: onExportAnalysisJson,
-      disabled: !hasSelectedSession,
-    },
-  ];
-}
-
 function buildPhoneOverflowItems(
   { workspaceOpen, onToggleWorkspace, onOpenTranscript = null, setStatsOpen, hasSelectedSession, statsOpen, chatTheme }: Props,
   exportItems: WorkspaceHeaderMenuItem[],
-  themeActionLabel: string,
+  copy: HeaderCopy,
   toggleTheme: () => void,
 ): WorkspaceHeaderMenuItem[] {
   return [
     {
       key: "workspace",
-      label: workspaceOpen ? "Hide working files" : "Open working files",
+      label: copy.toggleFiles(workspaceOpen),
       icon: <FolderIcon />,
       onSelect: onToggleWorkspace,
       active: workspaceOpen,
     },
     ...exportItems,
     ...(onOpenTranscript
-      ? [{ key: "transcript", label: "Open session transcript", icon: <TranscriptIcon />, onSelect: onOpenTranscript }]
+      ? [{ key: "transcript", label: copy.openTranscript, icon: <TranscriptIcon />, onSelect: onOpenTranscript }]
       : []),
     {
       key: "stats",
-      label: "Open chat statistics",
+      label: copy.openStatistics,
       icon: <StatsIcon />,
       onSelect: () => setStatsOpen((value) => !value),
       disabled: !hasSelectedSession,
@@ -169,40 +143,42 @@ function buildPhoneOverflowItems(
     },
     {
       key: "theme",
-      label: themeActionLabel,
+      label: copy.switchTheme(chatTheme),
       icon: <ThemeIcon theme={chatTheme} />,
       onSelect: toggleTheme,
     },
   ];
 }
 
-function renderFilesButton({ workspaceOpen, onToggleWorkspace }: Props) {
+function renderFilesButton({ workspaceOpen, onToggleWorkspace }: Props, copy: HeaderCopy) {
   return (
     <button
       type="button"
       className={`icon-action-button icon-action-button--labeled${workspaceOpen ? " icon-action-button--active" : ""}`}
-      aria-label={workspaceOpen ? "Hide working files" : "Open working files"}
+      aria-label={copy.toggleFiles(workspaceOpen)}
       aria-pressed={workspaceOpen}
       onClick={onToggleWorkspace}
     >
       <FolderIcon />
-      <span>Files</span>
+      <span>{copy.files}</span>
     </button>
   );
 }
 
-function renderStatsShell({ statsOpen, setStatsOpen, hasSelectedSession, stats, codeIntelligence, pullRequests }: Props) {
+function renderStatsShell(
+  { statsOpen, setStatsOpen, hasSelectedSession, stats, codeIntelligence, pullRequests }: Props, copy: HeaderCopy,
+) {
   return (
     <div className="stats-popover-shell">
       <button
         type="button"
         className={`icon-action-button icon-action-button--labeled${statsOpen ? " icon-action-button--active" : ""}`}
-        aria-label="Open chat statistics"
+        aria-label={`${copy.usage} · ${copy.openStatistics}`}
         disabled={!hasSelectedSession}
         onClick={() => setStatsOpen((value) => !value)}
       >
         <StatsIcon />
-        <span>Usage</span>
+        <span>{copy.usage}</span>
       </button>
       {statsOpen ? (
         <StatsPopover stats={stats} codeIntelligence={codeIntelligence} pullRequests={pullRequests} />
@@ -211,17 +187,17 @@ function renderStatsShell({ statsOpen, setStatsOpen, hasSelectedSession, stats, 
   );
 }
 
-function renderTranscriptButton(onOpenTranscript: (() => void) | null) {
+function renderTranscriptButton(onOpenTranscript: (() => void) | null, copy: HeaderCopy) {
   return onOpenTranscript ? (
     <button
       type="button"
       className="icon-action-button icon-action-button--labeled"
-      aria-label="Open session transcript"
+      aria-label={copy.openTranscript}
       data-testid="header-transcript"
       onClick={onOpenTranscript}
     >
       <TranscriptIcon />
-      <span>Transcript</span>
+      <span>{copy.transcript}</span>
     </button>
   ) : null;
 }
@@ -235,18 +211,18 @@ function renderTranscriptButton(onOpenTranscript: (() => void) | null) {
 export function WorkspaceHeaderActions(props: WorkspaceHeaderActionsProps) {
   const { layoutMode, chatTheme, setChatTheme, statsOpen, stats, codeIntelligence, pullRequests, onOpenTranscript = null } =
     props;
-  const themeActionLabel = `Switch to ${chatTheme === "dark" ? "light" : "dark"} theme`;
+  const copy = headerCopy(useLocale());
+  const themeActionLabel = copy.switchTheme(chatTheme);
   const toggleTheme = () =>
     setChatTheme((current) => (current === "dark" ? "light" : "dark"));
-  const errorAction = renderErrorAction(props);
-  const traceAction = (labelled: boolean) => renderTraceAction(props, labelled);
-  const exportItems = buildExportItems(props);
-  const handOverItems = buildHandOverItems(props);
-  const lessonsItems = buildLessonsItems(props);
+  const errorAction = renderErrorAction(props, copy);
+  const traceAction = (labelled: boolean) => renderTraceAction(props, labelled, copy);
+  const exportItems = buildExportItems(props, copy);
+  const handOverItems = buildHandOverItems(props.poolItem ?? null);
+  const lessonsItems = buildLessonsItems(props.lessonsItem ?? null);
 
   if (layoutMode === "phone") {
-    const overflowItems = buildPhoneOverflowItems(props, [...handOverItems, ...lessonsItems, ...exportItems], themeActionLabel,
-      toggleTheme);
+    const overflowItems = buildPhoneOverflowItems(props, [...handOverItems, ...lessonsItems, ...exportItems], copy, toggleTheme);
 
     return (
       <div className="workspace__actions workspace__actions--compact">
@@ -265,24 +241,14 @@ export function WorkspaceHeaderActions(props: WorkspaceHeaderActionsProps) {
   return (
     <div className="workspace__actions">
       {errorAction}
-      {renderFilesButton(props)}
+      {renderFilesButton(props, copy)}
+      {/* Same child position as the phone overflow menu, so an open menu stays open when the width changes. */}
       <WorkspaceHeaderOverflowMenu
         items={exportItems}
-        trigger={{ label: "Export", ariaLabel: "Export this chat", icon: <ExportIcon /> }}
+        trigger={{ label: copy.export, ariaLabel: copy.exportChat, icon: <ExportIcon /> }}
       />
-      {handOverItems.length ? (
-        <WorkspaceHeaderOverflowMenu
-          items={handOverItems}
-          trigger={{ label: "Hand over", ariaLabel: "Hand this chat over", icon: <ExportIcon /> }}
-        />
-      ) : null}
-      {lessonsItems.length ? (
-        <WorkspaceHeaderOverflowMenu
-          items={lessonsItems}
-          trigger={{ label: "Lessons", ariaLabel: "Lessons from this chat", icon: <BrainIcon /> }}
-        />
-      ) : null}
-      {renderStatsShell(props)}
+      {renderSessionMenus(handOverItems, lessonsItems, copy)}
+      {renderStatsShell(props, copy)}
       {layoutMode === "compact" ? (
         <button
           type="button"
@@ -295,7 +261,7 @@ export function WorkspaceHeaderActions(props: WorkspaceHeaderActionsProps) {
         </button>
       ) : null}
       <span className="workspace__actions-divider" aria-hidden="true" />
-      {renderTranscriptButton(onOpenTranscript)}
+      {renderTranscriptButton(onOpenTranscript, copy)}
       {traceAction(true)}
     </div>
   );

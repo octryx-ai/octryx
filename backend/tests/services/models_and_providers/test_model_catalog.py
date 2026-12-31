@@ -10,13 +10,12 @@ from sqlalchemy import select, update
 
 from app.models import AuditLog, LLMModel, LLMProvider, User
 from app.services.auth import create_access_token
-from app.services.data_classification.policy_matrix import load_classification_policy
-from app.services.model_catalog.clearance import cleared_aliases_by_level
 from app.services.model_catalog.contract import ModelCatalogError
 from app.services.model_catalog.sync import add_alias_for, add_selected, sync_catalog
 from app.services.model_catalog.update import AUDIT_ACTION, update_catalog_model
 from app.services.model_catalog.views import list_catalog
 from app.services.model_gateway.inbound.admission import InboundAdmission, admit_inbound_call
+from app.services.model_gateway.level_policy import cleared_aliases_by_level, load_level_policy
 from app.services.policy_engine.baseline import load_baseline
 from app.services.secret import set_secret_value
 from tests.factories import make_project
@@ -236,7 +235,7 @@ async def test_the_level_lists_are_derived_from_clearance_for_admission_and_ceda
     derived = await cleared_aliases_by_level(db)
     refused = await admit_inbound_call(db, workspace_id=workspace, alias=ALIAS, declares_tools=False)
     baseline = (await load_baseline(db)).text
-    matrix = await load_classification_policy(db)
+    matrix = await load_level_policy(db)
 
     assert derived["public"] == derived["internal"] == (ALIAS,) and derived["confidential"] == ()
     assert matrix.rules_for("internal").allowed_model_aliases == (ALIAS,)

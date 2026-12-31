@@ -8,7 +8,7 @@ from tests.codex_driver_support import codex_launch
 
 
 def test_a_refused_hook_key_starts_no_codex(launch_env, tmp_path, monkeypatch, capsys):
-    codex_launch(monkeypatch, tmp_path)
+    codex_launch(monkeypatch, tmp_path, launch_env=launch_env)
     monkeypatch.chdir(tmp_path)
     launch_env["hook_key"] = PlatformResult("refused", body={}, status_code=409, state="denied",
                                             reason="already_registered")
@@ -22,7 +22,7 @@ def test_a_refused_hook_key_starts_no_codex(launch_env, tmp_path, monkeypatch, c
 
 
 def test_an_unavailable_signer_starts_no_codex(launch_env, tmp_path, monkeypatch, capsys):
-    codex_launch(monkeypatch, tmp_path)
+    codex_launch(monkeypatch, tmp_path, launch_env=launch_env)
     monkeypatch.chdir(tmp_path)
 
     def unavailable(*_args):
@@ -39,7 +39,7 @@ def test_an_unavailable_signer_starts_no_codex(launch_env, tmp_path, monkeypatch
 
 
 def test_the_signer_and_heartbeat_run_while_codex_runs_and_close_after(launch_env, tmp_path, monkeypatch):
-    codex_launch(monkeypatch, tmp_path)
+    codex_launch(monkeypatch, tmp_path, launch_env=launch_env)
     monkeypatch.chdir(tmp_path)
     state = launch_env["state"]
     beats = []

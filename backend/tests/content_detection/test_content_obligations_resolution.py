@@ -19,7 +19,7 @@ from tests.policy_engine_support import use_custom_policies
 @pytest.mark.asyncio
 async def test_chat_masks_and_switches_alias_within_the_catalog(client):
     from app.services.content_routing.chat import apply_chat_content
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
     from app.services.prompt_catalog import prompt_set_scope
     from tests.model_gateway.conftest import verified_admission
 

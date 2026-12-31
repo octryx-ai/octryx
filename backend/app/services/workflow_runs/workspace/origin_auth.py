@@ -15,10 +15,11 @@ logger = logging.getLogger(__name__)
 
 
 async def origin_git_env(db: AsyncSession, run: WorkflowRun, root: Path | str) -> dict[str, str] | None:
-    from ....tools.bitbucket_impl._bitbucket_internal_core import _bitbucket_git_auth_env_async
+    from ...git_credentials.bitbucket import git_fetch_environment
     from ...named_connections.tool_routing import routed_execute
+    from ...repository_identity import parse_repository
     from ..platform.dispatch import tool_context
-    from ..platform.repo_ref import TOOLS, parse_repository
+    from ..platform.repo_ref import TOOLS
 
     ref = parse_repository(run.repository)
     if ref is None or ref.provider != "bitbucket":
@@ -28,10 +29,8 @@ async def origin_git_env(db: AsyncSession, run: WorkflowRun, root: Path | str) -
     if code != 0 or not url.lower().startswith(("https://", "http://")):
         return None
     async def execute(_params: dict[str, Any], routed: Any) -> dict[str, Any]:
-        try:
-            return {"env": await _bitbucket_git_auth_env_async(routed, url)}
-        except ValueError:
-            return {"error": "no_git_credential"}
+        env = await git_fetch_environment(routed, url)
+        return {"env": env} if env is not None else {"error": "no_git_credential"}
 
     try:
         context = await tool_context(db, run, "change", workspace_root=str(root))

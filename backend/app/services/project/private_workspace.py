@@ -1,97 +1,36 @@
-"""A person's private Workspace."""
+"""Creates a person's private Workspace and keeps its inherited policy current. Who may see one: ``workspace_access``,
+whose rules stay importable from here."""
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable
-from dataclasses import dataclass
 
-from sqlalchemy import and_, column, select, table
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Project, User, UserProject
+from ...models import AuditLog, Project, User, UserProject
 from ...time_utils import utc_now
+from ..workspace_access.private_workspace import (
+    OWNER_ROLE,
+    PRIVATE_ACCESS_MODE,
+    PrivateWorkspace,
+    foreign_private,
+    foreign_private_filter,
+    hidden_private_ids,
+    is_private,
+    outside_foreign_private,
+    owned_private_workspace,
+    owns_private_workspace,
+    private_project,
+    private_role,
+    refuse_foreign_private,
+    refuse_foreign_private_session,
+    without_foreign_private,
+)
 
-PRIVATE_ACCESS_MODE = "private"
 PRIVATE_SOURCE_TYPE = "private"
-OWNER_ROLE = "owner"
 DISPLAY_NAME = "Private"
 REASON_PRIVATE_WORKSPACE = "private_workspace"
-
-
-def is_private(project: Project | None) -> bool:
-    return project is not None and project.access_mode == PRIVATE_ACCESS_MODE
-
-
-def private_role(project: Project | None, user_id: str) -> str | None:
-    if not is_private(project):
-        return None
-    return OWNER_ROLE if project.owner_user_id and str(project.owner_user_id) == str(user_id) else None
-
-
-def foreign_private(project: Project | None, user_id: str) -> bool:
-    return is_private(project) and private_role(project, user_id) is None
-
-
-# Which Workspaces are private and whose, whoever reads: the Workspace filter hides other people's private Workspaces,
-# and a check that must tell them apart from shared ones cannot read them through it.
-_PRIVACY = table("projects", column("id"), column("access_mode"), column("owner_user_id"))
-_SESSION_WORKSPACE = table("sessions", column("id"), column("project_id"))
-
-
-@dataclass(frozen=True)
-class PrivateWorkspace:
-    id: str
-    owner_user_id: str | None
-    access_mode: str = PRIVATE_ACCESS_MODE
-
-
-async def private_project(db: AsyncSession, project_id: str) -> PrivateWorkspace | None:
-    if not project_id:
-        return None
-    row = (await db.execute(select(_PRIVACY.c.owner_user_id).where(
-        _PRIVACY.c.id == str(project_id), _PRIVACY.c.access_mode == PRIVATE_ACCESS_MODE))).first()
-    return PrivateWorkspace(str(project_id), row[0]) if row is not None else None
-
-
-def _foreign_private_ids(user_id: str):
-    return select(_PRIVACY.c.id).where(_PRIVACY.c.access_mode == PRIVATE_ACCESS_MODE,
-                                       (_PRIVACY.c.owner_user_id != str(user_id)) | _PRIVACY.c.owner_user_id.is_(None))
-
-
-async def hidden_private_ids(db: AsyncSession, user_id: str) -> set[str]:
-    return {str(row[0]) for row in (await db.execute(_foreign_private_ids(user_id))).all()}
-
-
-def outside_foreign_private(column, user_id: str):
-    return column.is_(None) | column.not_in(_foreign_private_ids(user_id))
-
-
-def foreign_private_filter(user_id: str):
-    return (Project.access_mode != PRIVATE_ACCESS_MODE) | and_(
-        Project.access_mode == PRIVATE_ACCESS_MODE, Project.owner_user_id == str(user_id))
-
-
-async def refuse_foreign_private(db: AsyncSession, project_id: str, user_id: str) -> bool:
-    return foreign_private(await private_project(db, project_id), user_id)
-
-
-async def refuse_foreign_private_session(db: AsyncSession, session_id: str | None, user_id: str) -> bool:
-    workspace_id = (await db.execute(select(_SESSION_WORKSPACE.c.project_id).where(
-        _SESSION_WORKSPACE.c.id == str(session_id)))).scalar_one_or_none() if session_id else None
-    return bool(workspace_id and await refuse_foreign_private(db, workspace_id, user_id))
-
-
-def without_foreign_private(project_ids: Iterable[str], hidden: set[str]) -> list[str]:
-    return [project_id for project_id in project_ids if project_id not in hidden]
-
-
-async def owned_private_workspace(db: AsyncSession, user_id: str) -> Project | None:
-    return (await db.execute(
-        select(Project).where(Project.access_mode == PRIVATE_ACCESS_MODE, Project.owner_user_id == str(user_id))
-        .order_by(Project.created_at).limit(1)
-    )).scalar_one_or_none()
 
 
 def _name(user: User) -> str:
@@ -135,34 +74,23 @@ async def sync_template_policy(db: AsyncSession, project: Project) -> bool:
 
 
 def _new(user: User, name: str) -> Project:
-    from ..trace_capture import ensure_default_trace_capture_config  # noqa: PLC0415
-
-    return Project(id=str(uuid.uuid4()), name=name, config=ensure_default_trace_capture_config({}), is_active=True,
-                   source_type=PRIVATE_SOURCE_TYPE,
+    return Project(id=str(uuid.uuid4()), name=name, config={}, is_active=True, source_type=PRIVATE_SOURCE_TYPE,
                    description="Your private Workspace. Only you can see it; platform admins cannot.",
                    is_system=False, access_mode=PRIVATE_ACCESS_MODE, owner_user_id=str(user.id))
 
 
 async def _create(db: AsyncSession, user: User, name: str) -> Project:
-    # Like every Workspace at creation (project_lifecycle_service): the Instance default classification level.
-    from ..knowledge.projection.workspace_classification_default import (  # noqa: PLC0415
-        new_workspace_default,
-        stamp_new_workspace_default,
-    )
+    from .workspace_initialization import insert_new_workspace  # noqa: PLC0415
 
-    default = await new_workspace_default(db)
-    project = _new(user, name)
-    async with db.begin_nested():
-        stamp_new_workspace_default(db, project, default, str(user.id))
-        db.add(project)
-        await db.flush()
-        db.add(UserProject(user_id=str(user.id), project_id=project.id, role=OWNER_ROLE, granted_by=str(user.id),
-                           granted_at=utc_now()))
-        await db.flush()
-    # Without an Instance default Workspace there is no template grant; a fresh install still needs a usable model.
-    from ..project_lifecycle_service import allow_all_cleared_models  # noqa: PLC0415
-
-    await allow_all_cleared_models(db, project.id, actor_id=str(user.id))
+    project, owner_id = _new(user, name), str(user.id)
+    membership = UserProject(user_id=owner_id, project_id=project.id, role=OWNER_ROLE, granted_by=owner_id,
+                             granted_at=utc_now())
+    await insert_new_workspace(db, project, membership=membership, actor_id=owner_id)
+    # The first model grant is audited like a later change of the Workspace's models.
+    db.add(AuditLog(user_id=owner_id, action="admin.workspace.models_updated", resource_type="workspace",
+                    resource_id=project.id,
+                    details={"before": None, "after": {"mode": "all_cleared"}, "source": "workspace_creation"}))
+    await db.flush()
     return project
 
 
@@ -170,8 +98,7 @@ async def ensure_private_workspace(db: AsyncSession, user: User) -> Project:
     existing = await owned_private_workspace(db, str(user.id))
     if existing is not None:
         return existing
-    if (await db.execute(select(_PRIVACY.c.id).where(_PRIVACY.c.access_mode == PRIVATE_ACCESS_MODE,
-                                                     _PRIVACY.c.owner_user_id == str(user.id)))).first():
+    if await owns_private_workspace(db, str(user.id)):
         # A parallel request of the same person may have committed it between the two reads: then it is visible now.
         existing = await owned_private_workspace(db, str(user.id))
         if existing is not None:

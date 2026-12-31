@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "octryx-connectors"
+version = "0.1.0a1"
+description = "Contracts for Octryx connector authors"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+octryx_connectors = ["py.typed"]
+
+[project.scripts]
+octryx-connector = "octryx_connectors.cli:main"

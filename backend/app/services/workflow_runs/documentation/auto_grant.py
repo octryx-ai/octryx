@@ -67,14 +67,14 @@ async def _inherited(db: AsyncSession, run: WorkflowRun, epic_key: str) -> dict[
 
 
 async def _current_target(db: AsyncSession, run: WorkflowRun, settings: DocumentationSettings) -> dict[str, str]:
-    from .target import ConnectionUnavailableError, _space_allowed, served_confluence
+    from .target import CONNECTION_MISSING, ConnectionUnavailableError, _space_allowed, served_page
 
     if not settings.parent_page_id:
         raise _StopError("no_parent_page")  # a grant covers one subtree, never the space root
     try:
-        served = await served_confluence(db, run, settings.space_key)
+        served = await served_page(db, run, settings.space_key)
     except ConnectionUnavailableError as error:
-        raise _StopError("no_confluence_connection", {"code": error.code}) from None
+        raise _StopError(CONNECTION_MISSING, {"code": error.code}) from None
     if not _space_allowed(served.config, settings.space_key):
         raise _StopError("space_not_allowed", {"space_key": settings.space_key, "connection": served.name})
     return {"workspace_id": str(run.project_id or ""), "space_key": settings.space_key,

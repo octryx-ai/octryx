@@ -50,6 +50,7 @@ def recall_entry(row: KnowledgeMemoryItem, *, recorded_by: str | None) -> dict[s
             "turn_ref": row.turn_ref,
             "recorded_at": _iso(row.created_at),
         },
+        "expires_at": _iso(row.expires_at),
     }
 
 

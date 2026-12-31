@@ -50,10 +50,11 @@ function loader(extra = {}) {
 }
 
 async function mountEmpty({ mayAuthor = true, search = "" } = {}) {
-  const listing = { connectors: [], may_author: mayAuthor, knowledge: { state: "unknown", outcome: null, checked_at: null } };
+  const listing = { connectors: [], may_author: mayAuthor, knowledge: { state: "unknown", outcome: null, checked_at: null },
+    native: [{ key: "confluence", label: "Confluence", knowledge: true, tools: 1 }] };
   const fetch = async () => ({ ok: true, status: 200, json: async () => listing });
   const load = loader({ fetch, window: { confirm: () => false, location: { search } } });
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const { KnowledgeConnectorsPanel } = load("admin/components/workspaceKnowledge/KnowledgeConnectorsPanel.tsx");
   const opened = [];
   let view;
@@ -77,7 +78,7 @@ test("an empty Workspace shows one line with Add source; one bright button, no f
 
 test("Add source opens the side panel: connect-first line, every field labelled, optional ones under a closed Advanced", async () => {
   const { view, opened } = await mountEmpty();
-  act(() => button(view, "Add source").props.onClick());
+  await act(async () => { button(view, "Add source").props.onClick(); });
   const [panel] = byTestId(view, "source-form-panel");
   assert.ok(panel, "the form opens in the side panel, not at the bottom of the page");
   assert.equal(panel.props.role, "dialog");
@@ -113,7 +114,7 @@ test("Add source opens the side panel: connect-first line, every field labelled,
 
 // The Repository explorer's empty line links here (sourceLinks.ts): the link opens Sources with Add source open.
 test("a link with ?source=new opens Sources with Add source open", async () => {
-  const { addSourceHref } = loader()("admin/components/workspaceKnowledge/sourceLinks.ts");
+  const { addSourceHref } = loader()("features/workspaceKnowledge/sourceLinks.ts");
   const href = addSourceHref("ws 1");
   assert.equal(href, "/chat?area=knowledge&tab=workspaceKnowledge&workspace_id=ws%201&source=new");
   const { view } = await mountEmpty({ search: new URL(href, "http://octryx.test").search });

@@ -15,6 +15,7 @@ from .engine_context import _WAIT, _context, _set_context
 from .graph import FAILED, PASSED, PhasedNode
 from .limits import pause_run
 from .records import record_event
+from .run_events import check_red
 from .states import EVENT_GATE
 from .test_runs import gate_fields
 
@@ -120,8 +121,6 @@ def _record_gate(db: AsyncSession, run: WorkflowRun, node: PhasedNode, phase_id:
                                                else {"detail_withheld": True})} for item in failed[:10]]}
            if value == FAILED else {})})
     if value == FAILED:
-        from ..flows.trigger_octryx import check_red
-
         check_red(db, run, kind="gate", node_id=node.id, name=node.title or node.id, head=gate["at"])
 
 

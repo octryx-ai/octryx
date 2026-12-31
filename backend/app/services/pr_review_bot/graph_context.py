@@ -150,12 +150,12 @@ async def callee_definitions(root: str, names: list[str], changed: set[str]) -> 
 
 
 async def authoring_run(db: AsyncSession, run: WorkflowRun, run_id: str) -> dict[str, Any]:
-    from ..workflow_runs.review.evidence import _test_facts, confirmed_contract
+    from ..workflow_runs.review.evidence import confirmed_test_facts
 
     author = await db.get(WorkflowRun, run_id) if run_id else None
     if author is None or author.project_id != run.project_id:
         return {}
-    text = _test_facts(author, await confirmed_contract(db, author))
+    text = await confirmed_test_facts(db, author)
     if text.strip():
         _add_section(run, f"the Octryx run {author.id[:8]} that opened this pull request: its confirmed acceptance "
                           "criteria and test facts", text)

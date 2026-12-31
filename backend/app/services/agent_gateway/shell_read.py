@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import posixpath
 import re
-import shlex
 
-from .command_match import raw_command_segments, writes_by_redirection
-from .stored_types import ShellRead
+from ..command_analysis.command_parser import raw_command_segments, writes_by_redirection
+from ..gateway_contract.shell_tools import unwrap
+from ..gateway_contract.stored_types import ShellRead
 from .tool_check import candidate_paths
 
 READ_FILE = "read_workspace_file"
@@ -16,7 +16,6 @@ LIST = "list_workspace_directory"
 GLOB = "glob_workspace_files"
 READERS = {"cat": READ_FILE, "head": READ_FILE, "tail": READ_FILE, "nl": READ_FILE, "wc": READ_FILE,
            "sed": READ_FILE, "grep": GREP, "rg": GREP, "ls": LIST, "tree": LIST, "find": GLOB}
-_SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
 # A command with several readers (``ls src && cat README.md``) counts as its strongest read: a file read is what a
 # phase's "the code was read" asks for (``read_workspace_file``).
 _STRENGTH = {LIST: 0, GLOB: 1, GREP: 2, READ_FILE: 3}
@@ -29,16 +28,6 @@ _VALUE_OPTIONS = {
     "tree": {"-L", "-I", "-P"}, "ls": set(), "cat": set(), "nl": set(), "wc": set(), "sed": set(),
 }
 _PATTERN_FIRST = frozenset({"grep", "rg"})
-
-
-def unwrap(command: str) -> str:
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        return command
-    if len(words) == 3 and posixpath.basename(words[0]) in _SHELLS and re.fullmatch(r"-[a-z]*c[a-z]*", words[1]):
-        return words[2]
-    return command
 
 
 def _paths(name: str, args: list[str]) -> list[str] | None:

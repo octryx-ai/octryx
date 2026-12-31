@@ -7,8 +7,8 @@ from enum import StrEnum
 
 from sqlalchemy import Column, DateTime, ForeignKey, Index, String, Text
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 

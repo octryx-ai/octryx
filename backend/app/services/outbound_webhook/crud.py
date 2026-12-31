@@ -16,8 +16,8 @@ from ...time_utils import utc_now
 from ..outbound_egress import CONNECTION_OUTBOUND_WEBHOOK, connection_rule
 from ..outbound_egress.target_check import check_connection_target
 from ..outbound_url_policy import REASON_UNRESOLVABLE_HOST, OutboundURLPolicyError
-from ..project.private_workspace import hidden_private_ids
 from ..secret import encrypt_secret
+from ..workspace_access.private_workspace import hidden_private_ids
 from .catalog import _normalize_event_types
 from .serialization import serialize_outbound_webhook, serialize_outbound_webhook_delivery
 

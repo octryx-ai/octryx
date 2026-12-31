@@ -6,10 +6,10 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from ..tools.context import ToolContext
-from ..tools.knowledge_evidence._scope import authorized_workspace
-from ..tools.runtime_impl._runtime_bash_web import WebFetchTool
-from ..tools.runtime_impl._runtime_web_search_tools import WebSearchTool
+from app.tool_contracts.context import ToolContext
+
+from ..tools.knowledge_evidence import authorized_workspace
+from ..tools.runtime_impl.web_tools import WebFetchTool, WebSearchTool
 from .mcp_extra_scope import WorkspaceBoundTool
 
 
@@ -30,7 +30,7 @@ class McpWebFetchTool:
 
 
 WEB_MCP_TOOLS: dict[str, Any] = {
-    "web_search": WorkspaceBoundTool(WebSearchTool()),
+    "web_search": WorkspaceBoundTool(WebSearchTool(), authorize=authorized_workspace),
     "web_fetch": McpWebFetchTool(),
 }
 

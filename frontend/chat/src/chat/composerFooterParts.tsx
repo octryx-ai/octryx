@@ -1,12 +1,18 @@
-// Parts of the composer footer: the routing pills, the utility actions, the send/stop button and the token insert
-// into the message at the cursor.
+// Parts of the composer footer: the message actions, the settings with their one-line summary, the send/stop button and
+// the token insert into the message at the cursor.
 import { SendIcon } from "./composerIcons";
 import { StopIcon } from "./ChatShellIcons";
 import { ComposerRoutingPills } from "./composer/ComposerRoutingPills";
 import { RunOnControls } from "./devices/RunOnControls";
-import { useExecutionTarget } from "./devices/executionTarget";
+import { useExecutionTarget } from "../features/devices/executionTarget";
+import { useLocale, type Locale } from "../i18n/index";
 import { ComposerUtilityActions } from "./composer/ComposerUtilityActions";
-import type { ComposerFooterControlsProps } from "./ComposerFooterControls";
+import { composerCopy, type ComposerCopy } from "./composer/composerCopy";
+import { workflowPillText } from "./composer/composerChoiceCopy";
+import { composerSettingsSummary } from "./composer/composerSettingsSummary";
+import { describeModelSelection, type ModelSelection } from "./composer/modelSelection";
+import { useRunDevice } from "./composer/useRunDevice";
+import type { ComposerFooterControlsProps } from "./composerFooterTypes";
 
 function insertComposerToken(
   { composerDisabled, textareaRef, composerValue, handleComposerChange }: ComposerFooterControlsProps,
@@ -37,29 +43,26 @@ function insertComposerToken(
   });
 }
 
-function renderSubmitButton({
-  selectedSessionIsRunning,
-  selectedSessionIsArchived,
-  sending,
-  composerValue,
-  draftAttachments,
-  handleStop,
-  handleSend,
-}: ComposerFooterControlsProps) {
+function submitTitle(props: ComposerFooterControlsProps, empty: boolean, copy: ComposerCopy) {
+  if (props.selectedSessionIsArchived) return copy.sendArchived;
+  if (props.selectedSessionIsRunning) return copy.stop;
+  if (props.sending) return copy.sending;
+  if (!empty) return copy.send;
+  return props.uploadingAttachments ? copy.sendUploading : copy.sendEmpty;
+}
+
+function renderSubmitButton(props: ComposerFooterControlsProps, copy: ComposerCopy) {
+  const { selectedSessionIsRunning, selectedSessionIsArchived, sending, handleStop, handleSend } = props;
+  const empty = !props.composerValue.trim() && props.draftAttachments.length === 0;
   return (
     <div className="composer__submit">
       <button
         type="button"
-        aria-label={selectedSessionIsRunning ? "Stop run" : "Send message"}
-        title={selectedSessionIsRunning ? "Stop run" : "Send message"}
+        aria-label={selectedSessionIsRunning ? copy.stop : copy.send}
+        aria-busy={sending}
+        title={submitTitle(props, empty, copy)}
         className={`send-button${selectedSessionIsRunning ? " send-button--stop" : ""}`}
-        disabled={
-          selectedSessionIsArchived ||
-          (selectedSessionIsRunning ? false : sending) ||
-          (!selectedSessionIsRunning &&
-            !composerValue.trim() &&
-            draftAttachments.length === 0)
-        }
+        disabled={selectedSessionIsArchived || (!selectedSessionIsRunning && (sending || empty))}
         onClick={() =>
           void (selectedSessionIsRunning ? handleStop() : handleSend())
         }
@@ -76,7 +79,7 @@ function renderSubmitButton({
   );
 }
 
-function renderRoutingPills(props: ComposerFooterControlsProps, deviceTarget: boolean) {
+function renderSettings(props: ComposerFooterControlsProps, deviceTarget: boolean, model: ModelSelection, workflowLabel: string) {
   const { selectedSession, selectedProjectId, projectPillLabel, composerDisabled } = props;
   return (
     <ComposerRoutingPills
@@ -84,7 +87,7 @@ function renderRoutingPills(props: ComposerFooterControlsProps, deviceTarget: bo
         workspaceName={projectPillLabel} composerDisabled={composerDisabled} />}
       hideServerOnly={deviceTarget}
       composerDisabled={composerDisabled}
-      runtimePillLabel={props.runtimePillLabel}
+      model={model}
       selectedRuntimeTargetId={props.selectedRuntimeTargetId}
       setSelectedRuntimeTargetId={props.setSelectedRuntimeTargetId}
       runtimeOptions={props.runtimeOptions}
@@ -93,22 +96,37 @@ function renderRoutingPills(props: ComposerFooterControlsProps, deviceTarget: bo
       workflowOptions={props.workflowOptions}
       selectedWorkflowKey={props.selectedWorkflowKey}
       setSelectedWorkflowKey={props.setSelectedWorkflowKey}
-      workflowPillLabel={props.workflowPillLabel}
+      workflowPillLabel={workflowLabel}
       selectedWorkflowCapability={props.selectedWorkflowCapability}
     />
   );
 }
 
-export function useComposerFooterParts(props: ComposerFooterControlsProps) {
-  const { selectedSession } = props;
+function useSettings(props: ComposerFooterControlsProps, settingsOpen: boolean, locale: Locale) {
+  const target = useExecutionTarget(props.selectedSession?.id);
+  const device = useRunDevice(target);
   // With a device target the Server-only pills (runtime model, mode of work) hide.
-  const deviceTarget = useExecutionTarget(selectedSession?.id).kind === "device";
+  const deviceTarget = target.kind === "device";
+  const model = describeModelSelection({
+    selectedId: props.selectedRuntimeTargetId, options: props.runtimeOptions, pillLabel: props.runtimePillLabel, locale,
+  });
+  const workflowLabel = workflowPillText(props.workflowPillLabel, props.selectedSession?.workflowProposal, locale);
+  return {
+    summary: composerSettingsSummary({
+      target, device, model, workflowLabel, locale, workflowOptions: props.workflowOptions,
+      selectedWorkflowKey: props.selectedWorkflowKey, thinkingLevel: props.selectedThinkingLevel,
+    }),
+    // A device target keeps its controls mounted while folded: they check the saved model against the device's models.
+    settings: settingsOpen || deviceTarget ? renderSettings(props, deviceTarget, model, workflowLabel) : null,
+  };
+}
 
+export function useComposerFooterParts(props: ComposerFooterControlsProps, settingsOpen = false) {
+  const locale = useLocale();
+  const { summary, settings } = useSettings(props, settingsOpen, locale);
   const insertToken = (token: string) => insertComposerToken(props, token);
 
-  const routingPills = renderRoutingPills(props, deviceTarget);
-
-  const utilityActions = (showAttach: boolean) => (
+  const messageActions = (
     <ComposerUtilityActions
       composerDisabled={props.composerDisabled}
       uploadingAttachments={props.uploadingAttachments}
@@ -116,13 +134,9 @@ export function useComposerFooterParts(props: ComposerFooterControlsProps) {
       sttAvailable={props.sttAvailable}
       sttListening={props.sttListening}
       startSTT={props.startSTT}
-      selectedSession={selectedSession}
-      showCanvas={props.showCanvas}
-      openCanvas={props.openCanvas}
       insertComposerToken={insertToken}
-      showAttach={showAttach}
     />
   );
 
-  return { routingPills, utilityActions, submitButton: renderSubmitButton(props) };
+  return { summary, settings, insertToken, messageActions, submitButton: renderSubmitButton(props, composerCopy(locale)) };
 }

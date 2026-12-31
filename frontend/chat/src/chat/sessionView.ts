@@ -1,6 +1,6 @@
 import type { ChatState } from "../types";
 import type { ThreadGroup } from "../chatThreadTypes";
-import { chatApiPath } from "./chatApiClient";
+import { chatApiPath } from "../features/api/chatApiClient";
 
 export type SessionView = Partial<ChatState> & { requestedSessionNotFound?: boolean };
 

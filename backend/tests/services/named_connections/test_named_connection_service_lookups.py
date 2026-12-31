@@ -131,13 +131,14 @@ async def test_a_single_rule_connector_runs_on_its_only_connection(db):
 
 async def test_a_service_resolves_the_connection_of_its_key_with_that_connections_secret(db):
     workspace_id = await _jira_workspace(db, ("Jira-A", OCTRYX, ["BRD"]), ("Jira-B", SECOND, ["OPS"]))
-    served = await service_connection_config(db, workspace_id, "jira", keys=("brd",))
+    base = await get_project_config(workspace_id, db)
+    served = await service_connection_config(db, "jira", base=base, keys=("brd",))
     assert (served.name, served.config["jira_url"], served.config["jira_token"]) == ("Jira-A", OCTRYX, "token-jira-a")
     assert served.config["jira_allowed_projects"] == ["BRD"]
     with pytest.raises(ConnectionRefusalError) as unserved:
-        await service_connection_config(db, workspace_id, "jira", keys=("RIVER",))
+        await service_connection_config(db, "jira", base=base, keys=("RIVER",))
     assert unserved.value.code == "connection_not_configured_for_scope"
     with pytest.raises(ConnectionRefusalError) as mismatch:
-        await service_connection_config(db, workspace_id, "jira", keys=("BRD",), explicit_connection="Jira-B")
+        await service_connection_config(db, "jira", base=base, keys=("BRD",), explicit_connection="Jira-B")
     assert mismatch.value.code == "connection_scope_mismatch"
     assert plan_connector("jira", await get_project_config(workspace_id, db)).refusal["code"] == "connection_ambiguous"

@@ -12,15 +12,13 @@ from sqlalchemy.exc import IntegrityError
 
 from ....models import CorrectionSignature, Project
 from ....time_utils import utc_now
+from ...check_proposal_store.signatures import WORKSPACE_WIDE, get_signature, view
 from . import signature
 
 CONFIG_KEY = "check_proposals"
 SETTING_KEYS = ("threshold", "approver_permission", "sources")
 RUN_LINK = "/chat?area=work&work_view=runs&run_id={run_id}"
 SESSION_LINK = "/chat?session_id={session_id}"
-# The repository of a correction made outside any repository (a person's session): it concerns the Workspace.
-WORKSPACE_WIDE = "*"
-
 _LOG = logging.getLogger(__name__)
 
 
@@ -84,8 +82,8 @@ async def capture(db: Any, project_id: str | None, repository: str | None, app: 
 
 async def _capture(db: Any, project_id: str, repository: str, app: str,
                    correction: Correction) -> CorrectionSignature | None:
-    from ...observability.agent_metrics import on_commit
-    from ...observability.correction_metrics import CAPTURED, OVER_THRESHOLD
+    from ....metrics.correction_metrics import CAPTURED, OVER_THRESHOLD
+    from ....metrics.hook import on_commit
 
     project = await db.get(Project, project_id)
     current = settings(project)
@@ -140,26 +138,13 @@ async def _capture(db: Any, project_id: str, repository: str, app: str,
 
 
 async def _updated(db: Any, signature_id: str) -> None:
-    import importlib
+    from ...check_proposal_store import signature_updated
 
-    try:
-        module = importlib.import_module("app.services.check_proposals")
-    except ImportError:
-        return
-    updated = getattr(module, "signature_updated", None)
-    if updated is None:
-        return
     try:
         async with db.begin_nested():
-            await updated(db, signature_id)
+            await signature_updated(db, signature_id)
     except Exception:  # noqa: BLE001 - a failed proposal never drops the correction
         _LOG.warning("check_proposal_update_failed", extra={"signature_id": signature_id}, exc_info=True)
-
-
-async def get_signature(db: Any, signature_id: str) -> dict[str, Any] | None:
-    """One signature in the contract's shape, or ``None``."""
-    row = await db.get(CorrectionSignature, signature_id)
-    return view(row) if row is not None else None
 
 
 async def _row(db: Any, project_id: str, repository: str, app: str, key: str) -> CorrectionSignature | None:
@@ -167,17 +152,6 @@ async def _row(db: Any, project_id: str, repository: str, app: str, key: str) ->
         CorrectionSignature.project_id == project_id, CorrectionSignature.repository == repository,
         CorrectionSignature.app == app, CorrectionSignature.signature_key == key,
     ).with_for_update())).scalar_one_or_none()
-
-
-def view(row: CorrectionSignature) -> dict[str, Any]:
-    """The contract's ``Signature`` shape."""
-    return {"id": row.id, "workspace_id": row.project_id, "repository": row.repository, "app": row.app,
-            "check_kind": row.check_kind, "kind_hint": row.kind_hint, "file_pattern": row.file_pattern,
-            "message": row.message, "repeats": int(row.repeats or 0),
-            "first_seen": row.first_seen.isoformat() if row.first_seen else None,
-            "last_seen": row.last_seen.isoformat() if row.last_seen else None,
-            "over_threshold_at": row.over_threshold_at.isoformat() if row.over_threshold_at else None,
-            "occurrences": list(row.occurrences or [])}
 
 
 __all__ = ["CONFIG_KEY", "SESSION_LINK", "WORKSPACE_WIDE", "Correction", "RUN_LINK", "capture", "get_signature",

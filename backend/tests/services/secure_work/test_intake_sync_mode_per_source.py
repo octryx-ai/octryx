@@ -25,7 +25,7 @@ async def _world(db, *, workflow_mode: str, intake_mode: str | None, source_type
     await db.flush()
     config = WorkItemSyncConfig(name="intake", project_id=project.id, source_type=source_type,
                                 sync_options_json={"sync_mode": intake_mode} if intake_mode else {},
-                                created_by=admin.id)
+                                is_active=True, created_by=admin.id)
     workflow = WorkItemWorkflowDefinition(
         name="flow", project_id=project.id, states_json=[], is_default=True, is_active=True,
         mappings_json={"done": {"source_status": "Done", "sync_back": True}},

@@ -8,16 +8,12 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
+from ..repository_identity import parse_repository
 from ..workflow_runs.platform.dispatch import dispatch_tool
-from ..workflow_runs.platform.repo_ref import parse_repository
+from .providers import BOTS, CI_TOOLS, NO_PROVIDER
 
 CI_FILE = "(CI)"
 _OWN = frozenset({"octryx/review", "octryx-review", "octryx review"})
-_BITBUCKET_STATES = {"SUCCESSFUL": "success", "FAILED": "failure", "STOPPED": "failure", "INPROGRESS": "pending"}
-# The CI tool per provider; GitHub's and GitLab's answer ``checks`` already in one shape, Bitbucket ``statuses``.
-CI_TOOLS = {"github": "get_github_commit_checks", "gitlab": "get_gitlab_commit_checks",
-            "bitbucket": "get_bitbucket_build_statuses"}
-_SHAPED = frozenset({"github", "gitlab"})
 
 
 @dataclass(slots=True)
@@ -25,15 +21,6 @@ class CiResult:
     findings: list[dict[str, Any]] = field(default_factory=list)
     pending: list[str] = field(default_factory=list)
     unread: str = ""  # why the CI could not be read ('' when it was)
-
-
-def _checks(provider: str, answer: dict[str, Any]) -> list[dict[str, str]]:
-    if provider in _SHAPED:
-        return [check for check in answer.get("checks") or [] if isinstance(check, dict)]
-    return [{"name": str(item.get("name") or item.get("key") or ""), "state": _BITBUCKET_STATES.get(
-        str(item.get("state") or "").upper(), "other"), "url": str(item.get("url") or ""),
-        "description": str(item.get("description") or ""), "key": str(item.get("key") or "")}
-        for item in answer.get("statuses") or [] if isinstance(item, dict)]
 
 
 def short(text: str, limit: int = 160) -> str:
@@ -45,8 +32,11 @@ def short(text: str, limit: int = 160) -> str:
 
 
 def ci_findings(provider: str, answer: dict[str, Any]) -> CiResult:
+    bot = BOTS.get(provider)
+    if bot is None:
+        return CiResult(unread=NO_PROVIDER)
     result = CiResult(unread=short(str(answer.get("check_runs_unread") or "")))
-    for check in _checks(provider, answer):
+    for check in bot.checks(answer):
         name = str(check.get("name") or "")
         if not name or name.lower() in _OWN or str(check.get("key") or "").lower() in _OWN:
             continue
@@ -65,7 +55,7 @@ def ci_findings(provider: str, answer: dict[str, Any]) -> CiResult:
 async def read_ci(db: AsyncSession, run: WorkflowRun, commit: str) -> CiResult:
     ref = parse_repository(run.repository)
     if ref is None or ref.provider not in CI_TOOLS or not commit:
-        return CiResult(unread="no GitHub, GitLab or Bitbucket repository")
+        return CiResult(unread=NO_PROVIDER)
     outcome = await dispatch_tool(db, run, CI_TOOLS[ref.provider], {**ref.args(), "commit": commit},
                                   capability_class="read_only")
     if not outcome.ok:
@@ -73,4 +63,4 @@ async def read_ci(db: AsyncSession, run: WorkflowRun, commit: str) -> CiResult:
     return ci_findings(ref.provider, outcome.result)
 
 
-__all__ = ["CI_FILE", "CI_TOOLS", "CiResult", "ci_findings", "read_ci"]
+__all__ = ["CI_FILE", "CiResult", "ci_findings", "read_ci"]

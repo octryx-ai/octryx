@@ -162,8 +162,9 @@
 .m-field input,
 .m-field textarea,
 .m-field select,
-.m-run-start select,
-.m-run-start input {
+select.m-run-start__control,
+input.m-run-start__control,
+.m-start-run-on select {
   width: 100%;
   min-height: 44px;
   padding: 0.75rem 12px;

@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 
 import type { ProjectOption } from "../../chatOptionTypes";
 
-import { writeAreaTabToUrl } from "../areaNavigation";
+import { writeAreaTabToUrl } from "../../features/navigation/areaNavigation";
+import { text, useLocale } from "../../i18n/index";
 import { MyNotificationsPage } from "../notifications/MyNotificationsPage";
 import { ProfilePage } from "../profile/ProfilePage";
 import { MyDevicesPage } from "./MyDevicesPage";
 import { onPersonalTab, readPersonalTab, takePendingPersonalTab } from "./personalSettingsTab";
 import type { PersonalTab } from "./personalSettingsTab";
-import "./devices.css";
+import "../../features/devices/devices.css";
 
 // My settings: the personal settings of the signed-in user, opened from the account menu: Profile
 // (linked accounts), Devices and Notifications (alerts about run and device problems). No placeholder entries without a working target.
@@ -39,10 +40,10 @@ function BellIcon() {
   );
 }
 
-const TABS: { key: PersonalTab; label: string; Icon: () => JSX.Element }[] = [
-  { key: "profile", label: "Profile", Icon: ProfileIcon },
-  { key: "devices", label: "Devices", Icon: DevicesIcon },
-  { key: "notifications", label: "Notifications", Icon: BellIcon },
+const TABS: { key: PersonalTab; en: string; de: string; Icon: () => JSX.Element }[] = [
+  { key: "profile", en: "Profile", de: "Profil", Icon: ProfileIcon },
+  { key: "devices", en: "Devices", de: "Geräte", Icon: DevicesIcon },
+  { key: "notifications", en: "Notifications", de: "Benachrichtigungen", Icon: BellIcon },
 ];
 
 const PAGES: Record<Exclude<PersonalTab, "profile">, (props: Record<string, never>) => JSX.Element> = {
@@ -62,26 +63,28 @@ export function PersonalSettingsWorkspace({ projects = [], fallbackWorkspaceId =
     writeAreaTabToUrl(tab === "devices" ? null : tab);
   }, [tab]);
 
+  const locale = useLocale();
+  const title = text(locale, "My settings", "Meine Einstellungen");
   const Page = tab === "profile" ? null : PAGES[tab];
   return (
-    <main className="admin-area-workspace" aria-label="My settings">
+    <main className="admin-area-workspace" aria-label={title}>
       <div className="admin-panel admin-panel--workspace admin-panel--area admin-panel--personal">
         <aside className="admin-panel__sidebar">
           <div className="admin-panel__sidebar-logo">
             <div className="admin-panel__sidebar-brand">
-              <span className="admin-panel__sidebar-title">Personal</span>
-              <span className="admin-panel__sidebar-subtitle">My settings</span>
+              <span className="admin-panel__sidebar-title">{text(locale, "Personal", "Persönlich")}</span>
+              <span className="admin-panel__sidebar-subtitle">{title}</span>
             </div>
           </div>
           <section className="admin-panel__tab-group">
-            <div className="admin-panel__tab-group-label">Account</div>
+            <div className="admin-panel__tab-group-label">{text(locale, "Account", "Konto")}</div>
             <div className="admin-panel__tab-tree">
-              {TABS.map(({ key, label, Icon }) => (
+              {TABS.map(({ key, en, de, Icon }) => (
                 <button key={key} type="button"
                   className={`admin-panel__tab ${tab === key ? "admin-panel__tab--active" : ""}`}
                   aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}>
                   <Icon />
-                  <span className="admin-panel__tab-label">{label}</span>
+                  <span className="admin-panel__tab-label">{text(locale, en, de)}</span>
                 </button>
               ))}
             </div>

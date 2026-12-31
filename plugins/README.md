@@ -87,6 +87,12 @@ contributes:
 
 ## Events that start flows
 
+The [Python SDK](../backend/plugins-sdk/README.md) validates decoded manifests and prepares signed requests.
+Install it from this checkout with `python -m pip install ./backend/plugins-sdk` from the repository root.
+Keep event IDs and subject IDs within 200 characters and trigger types within 40. The receiver rejects longer
+identifiers with `422 event_invalid`. A retry must reuse the event ID. Deduplication ends when the stored
+outbox record is removed.
+
 A plugin can push events that start a team's flows when something happens that no source lists (a mail arrives, a
 call ends). It declares them:
 
@@ -108,9 +114,29 @@ contributes:
   own callbacks with. The timestamp is accepted within 5 minutes.
 - Answers: `202 {"event_id", "duplicate"}` (the same `id` again is a duplicate, never a second start); `401`
   `signature_invalid` (also for an address that takes no events: unknown, switched off or without a secret) or, for a
-  correctly signed event only, `timestamp_outside_window`; `422` `trigger_type_unknown` or `event_invalid`; `413`
-  `event_too_large`.
+  correctly signed event only, `timestamp_outside_window`; `422` `trigger_type_unknown`, `schema_version_unsupported`
+  or `event_invalid`; `413` `event_too_large`.
 - The Workspace is always the install's own; an event is external content, so a flow it starts asks before it posts.
+
+When the meaning of an event's `data` changes, give it a schema version:
+
+```yaml
+    - {type: mail.received, subject_kind: mail, fields: [mailbox], schema_version: 2, accepts: [1]}
+```
+
+- The event names its version in the body (`"schema_version": 2`). Without one, a trigger and an event are version 1,
+  so existing plugins need no change. Versions are whole numbers from 1 to 1000; `accepts` lists up to 10 others the
+  plugin still takes.
+- Any other version is refused with `422 schema_version_unsupported`, never converted. A flow sees a version above 1 as
+  `_schema_version` in the event's `data`.
+- The same `id` stays a duplicate after an upgrade or a rollback. A retry of an event already taken (same `id`, `type`
+  and version) is answered as a duplicate even when the plugin no longer takes that type or version. Octryx keeps
+  events for 30 days after it dispatched them; an `id` sent again later counts as new.
+- Upgrade the plugin to a version that accepts both first, then the sender. Before a rollback, put the sender back
+  first.
+- An Octryx release that does not know `schema_version` and `accepts` refuses a manifest with them and switches the
+  plugin off at its start, which deletes the event secret. Before rolling Octryx itself back, put the plugin's earlier
+  version into the image.
 
 ## Check it
 
@@ -145,6 +171,25 @@ brings and may do. A Workspace admin (or a platform admin) switches a plugin on 
 - off: all of it is gone from that Workspace, nothing is deleted; on again brings it back with its settings;
 - other Workspaces see nothing of it until their admin switches it on.
 
+## Compatibility
+
+Four versions change independently. None is converted, and none stands in for another.
+
+| Contract | Version | Octryx accepts | Otherwise |
+|---|---|---|---|
+| Manifest | `apiVersion` | exactly `octryx.ai/plugin/v1`; unknown keys are refused | `manifest_api_version`, `manifest_unknown_key`; the package is skipped |
+| Event | `schema_version` per trigger, 1 when left out | the trigger's `schema_version` and the versions in `accepts` | `422 schema_version_unsupported` |
+| Artifact (folder or zip) | `version` for people, a SHA-256 digest of its files for Octryx | any valid package; a different digest is an upgrade or a rollback, even with the same `version` | the installed version stays on |
+| Client (`octryx-claude`) | `<release>+<source hash>`, in `GET /octryx-claude/version` | the package route serves the current build only | `404 package_version_not_served` |
+
+- `compatible` in the manifest is recorded, **not enforced**. Check the Octryx release yourself before you put a plugin
+  into the image.
+- A manifest cannot ask for a client version.
+- Events carry no files. Nested values in `data` (a list of attachments, for example) are dropped even when the field
+  is declared. Send a link or an ID instead.
+- Files next to a `SKILL.md` must be UTF-8 text without secrets; one that is not refuses the whole package.
+- The Teams app package (`bots/teams`) is separate: its manifest has Teams' own `manifestVersion`.
+
 ## A new image
 
 - A new version in the image upgrades the plugin at the next start, in every Workspace where it is on. An image
@@ -153,12 +198,13 @@ brings and may do. A Workspace admin (or a platform admin) switches a plugin on 
   it is on again where it was on. A Workspace whose admin switched it off stays off.
 - A plugin that fails the check or conflicts is skipped, and Octryx starts anyway. The reason is in the log and, for
   platform admins, in `GET /api/v1/plugins/image`.
+  A plugin that was already on stays on in its installed version, with its event secret and MCP token.
 - Start changes are recorded as made by the account `octryx-image-plugins`. That account is inactive: nobody can sign
   in with it.
 
 Whatever the old and the new version both bring is updated in place and keeps its id: a skill or workflow gets a new
-published version (the previous one stays in the history), roles get their new tools. Content that did not change
-gets no new version. Anything only the new version brings is added. Anything only the old version brought is
+published version (the previous one stays in the history), roles get their new tools. An upgrade also replaces changes
+an admin made to a plugin's role or its functions. A skill or workflow that did not change gets no new version. Anything only the new version brings is added. Anything only the old version brought is
 switched off and kept. Settings stay as they were. An upgrade waits (reason in the report) while an admin has an open
 draft of one of the plugin's skills: publish or discard it, and the next start upgrades.
 

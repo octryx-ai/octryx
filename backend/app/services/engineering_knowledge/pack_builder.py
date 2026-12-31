@@ -16,6 +16,7 @@ from ...models import (
 )
 from ...time_utils import utc_now
 from .manifest_export import export_engineering_knowledge_manifest
+from .pack_access import PackAccessError, PackActor, resolve_pack_actor
 from .pack_build_request import EngineeringKnowledgePackBuildRequest
 from .pack_builder_artifacts import _build_and_attach_evaluation_artifacts, _build_and_attach_evidence_artifacts
 from .pack_builder_items import _create_items_from_archived_sources
@@ -23,11 +24,11 @@ from .pack_builder_quality import _build_compatibility_facts, _evaluate_manifest
 from .pack_builder_records import (
     _apply_source_overrides,
     _block_build_run,
-    _create_pack_version,
-    _get_or_create_pack,
     _new_build_run,
+    _new_pack,
     _submit_for_review,
 )
+from .pack_drafts import add_draft_version, claim_pack
 from .source_ingestion import DEFAULT_MAX_DOWNLOAD_BYTES, ingest_engineering_knowledge_source
 from .source_ingestion_plan import generate_source_acquisition_plan
 
@@ -58,9 +59,10 @@ async def build_engineering_knowledge_pack_draft(
     allowed_roots: list[Path] | None = None,
     allow_network: bool = False,
     created_by_user_id: str | None = None,
+    actor: PackActor | None = None,
     max_download_bytes: int = DEFAULT_MAX_DOWNLOAD_BYTES,
 ) -> EngineeringKnowledgePackBuildResult:
-    """Build a review-first draft for an explicit, structured ``request``."""
+    """Build a draft under the invoking grant or, without one, the creator’s rights."""
     if not request.is_pack_build_request:
         raise ValueError("build_engineering_knowledge_pack_draft requires an explicit pack build request")
     build_run = _new_build_run(
@@ -84,9 +86,13 @@ async def build_engineering_knowledge_pack_draft(
     )
     build_run.source_plan = source_plan
     if not source_plan.get("sources"):
-        return await _block_without_source_plan(db, request, build_run)
+        message = "No source acquisition plan could be generated for the requested stack and versions."
+        return await _blocked_result(db, request, build_run, code="no_source_plan", message=message)
 
-    pack, pack_version = await _create_pack_rows(db, request, build_run, created_by_user_id)
+    try:
+        pack, pack_version = await _create_pack_rows(db, request, build_run, created_by_user_id, actor)
+    except PackAccessError as refusal:
+        return await _blocked_result(db, request, build_run, code=refusal.reason, message=str(refusal))
     await _ingest_planned_sources(
         db,
         request=request,
@@ -107,9 +113,18 @@ async def _create_pack_rows(
     request: EngineeringKnowledgePackBuildRequest,
     build_run: EngineeringKnowledgePackBuildRun,
     created_by_user_id: str | None,
+    actor: PackActor | None,
 ) -> tuple[EngineeringKnowledgePack, EngineeringKnowledgePackVersion]:
-    pack = await _get_or_create_pack(db, request=request, created_by_user_id=created_by_user_id)
-    pack_version = await _create_pack_version(db, pack=pack, request=request, created_by_user_id=created_by_user_id)
+    actor = actor or await resolve_pack_actor(db, created_by_user_id)
+    pack = await claim_pack(db, actor, _new_pack(request, created_by_user_id=created_by_user_id))
+    pack_version = await add_draft_version(
+        db,
+        pack=pack,
+        source_versions=request.source_versions,
+        target_versions=request.target_versions,
+        created_by_user_id=created_by_user_id,
+        workspace_id=actor.workspace_id,
+    )
     build_run.pack_id = pack.id
     build_run.pack_version_id = pack_version.id
     await db.flush()
@@ -143,17 +158,15 @@ async def _ingest_planned_sources(
     await db.flush()
 
 
-async def _block_without_source_plan(
+async def _blocked_result(
     db: AsyncSession,
     request: EngineeringKnowledgePackBuildRequest,
     build_run: EngineeringKnowledgePackBuildRun,
+    *,
+    code: str,
+    message: str,
 ) -> EngineeringKnowledgePackBuildResult:
-    blockers = [
-        {
-            "code": "no_source_plan",
-            "message": "No source acquisition plan could be generated for the requested stack and versions.",
-        }
-    ]
+    blockers = [{"code": code, "message": message}]
     _block_build_run(build_run, blockers)
     await db.flush()
     return EngineeringKnowledgePackBuildResult(request, build_run, None, None, {}, {}, blockers)

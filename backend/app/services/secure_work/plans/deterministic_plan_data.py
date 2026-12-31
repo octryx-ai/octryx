@@ -9,13 +9,16 @@ from ....models import (
     WorkItemChangeUnit,
     WorkItemWorkflowDefinition,
 )
-from ..jira_values import string_list
 from ..plan_serializers import serialize_change_unit
 from ..reviewers import MISSING_OWNERS
+from ..work_item_values import string_list
 from .acceptance_coverage import (
     derive_unit_acceptance_criteria,
+    functional_commands,
     normalize_acceptance_criteria,
 )
+
+SOURCE_OF_TRUTH = "The work item's source remains the source of truth for task status and sprint metadata."
 
 
 def _plan_data_from_inputs(
@@ -34,14 +37,18 @@ def _plan_data_from_inputs(
     ) or derive_unit_acceptance_criteria(change_units)
     security_risks = _security_risks(item, change_units, reviewer_payload)
     open_questions = _open_questions(change_units, reviewer_payload)
+    requested = functional_commands(string_list(payload.get("validation_plan")))
+    if len(change_units) > 1 or not requested:
+        open_questions += _functional_validation_questions(change_units, requested)
+    open_questions.extend(string_list(payload.get("open_questions")))
     reviewer_recommendations = list(reviewer_payload.get("recommendations") or [])[:5]
     return {
         "understood_request": str(
             payload.get("understood_request")
-            or f"{item.source_key}: {item.title}. {item.description or 'No Jira description captured.'}"
+            or f"{item.source_key}: {item.title}. {item.description or 'No source description captured.'}"
         ).strip(),
         "assumptions": string_list(payload.get("assumptions")) or _default_assumptions(item, workflow),
-        "open_questions": string_list(payload.get("open_questions")) or open_questions,
+        "open_questions": list(dict.fromkeys(open_questions)),
         "affected_repositories": affected_repositories,
         "change_units": change_units,
         "proposed_branches": [
@@ -102,7 +109,7 @@ def _expected_prs(change_units: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _default_assumptions(item: WorkItem, workflow: WorkItemWorkflowDefinition | None) -> list[str]:
     values = [
         "No repository files will be changed before this Change Plan is approved.",
-        "Jira remains the source of truth for task status and sprint metadata.",
+        SOURCE_OF_TRUTH,
     ]
     if workflow:
         values.append(f"Work Item state changes use workflow '{workflow.name}'.")
@@ -140,7 +147,7 @@ def _security_risks(
     risks: list[dict[str, Any]] = []
     labels = {str(value).lower() for value in [*(item.labels_json or []), *(item.components_json or [])]}
     if labels.intersection({"security", "runtime", "policy", "agent"}):
-        risks.append({"severity": "high", "risk": "Security/runtime relevant Jira labels require explicit approval."})
+        risks.append({"severity": "high", "risk": "Security/runtime relevant source labels require explicit approval."})
     for unit in change_units:
         missing = unit.get("missing_profile_fields") or []
         if missing:
@@ -173,6 +180,36 @@ def _open_questions(change_units: list[dict[str, Any]], reviewer_payload: dict[s
     for unit in change_units:
         if unit.get("missing_profile_fields"):
             questions.append(f"Complete repository profile metadata for {unit['repository_name']}.")
+    return questions
+
+
+def _functional_validation(unit: dict[str, Any]) -> str:
+    commands = string_list(unit.get("validation_commands"))
+    if functional_commands(commands):
+        return "configured"
+    return "whitespace_check_only" if commands else "missing"
+
+
+def _profile_test_commands(unit: dict[str, Any]) -> list[str]:
+    profile = dict((unit.get("reviewer_policy") or {}).get("command_profile") or {})
+    return functional_commands(string_list(profile.get("test_commands")))
+
+
+def _functional_validation_questions(
+    change_units: list[dict[str, Any]], requested: list[str],
+) -> list[str]:
+    questions: list[str] = []
+    for unit in change_units:
+        checks = functional_commands(string_list(unit.get("validation_commands")))
+        if checks and (not requested or set(checks).intersection(requested)):
+            continue
+        name, tests = unit["repository_name"], _profile_test_commands(unit)
+        questions.append(
+            f"The change unit for {name} runs none of the repository's test commands. "
+            f"Which should validate it: {', '.join(tests)}?"
+            if tests
+            else f"No functional test command is configured for {name}. Which command validates the change?"
+        )
     return questions
 
 
@@ -242,6 +279,8 @@ def _evidence(
                 "repository_profile_id": unit.get("repository_profile_id"),
                 "commands": dict((unit.get("reviewer_policy") or {}).get("command_profile") or {}),
                 "validation_commands": list(unit.get("validation_commands") or []),
+                "functional_validation": _functional_validation(unit),
+                "test_commands_configured": bool(_profile_test_commands(unit)),
                 "protected_paths": list((unit.get("reviewer_policy") or {}).get("protected_paths") or []),
                 "hotspot_files": list((unit.get("reviewer_policy") or {}).get("hotspot_files") or []),
                 "missing_profile_fields": list(unit.get("missing_profile_fields") or []),

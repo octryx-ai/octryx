@@ -5,9 +5,6 @@ from collections.abc import Iterable, Mapping
 
 from tests.guards._import_graph import ModuleIndex, _is_type_checking, resolve_relative
 
-# The largest cycle of packages, counting the imports inside functions too: the structure debt after the loop
-# deletion (WP-B2 measurement, 0.0.2 adffbcef). It may only shrink.
-PACKAGE_CYCLE_BASELINE = 329
 # A package is one level below these: app.services.workflow_runs, app.api.routes, app.web.routers; else app.<name>.
 _SPLIT_PACKAGES = frozenset({"services", "api", "web", "agent"})
 

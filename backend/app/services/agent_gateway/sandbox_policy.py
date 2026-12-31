@@ -6,6 +6,8 @@ import re
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..platform_links import public_origin
+
 MAX_DOMAINS = 200
 MAX_DOMAIN_CHARS = 253
 _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
@@ -21,8 +23,6 @@ class SandboxPolicyError(ValueError):
 
 
 def _platform_host() -> str | None:
-    from ..knowledge.episodes.policy import public_origin
-
     origin = public_origin()
     return (urlsplit(origin).hostname or "").lower() if origin else None
 
@@ -61,16 +61,17 @@ async def set_workspace_sandbox_domains(db: Any, *, project_id: str, domains: An
     from sqlalchemy import select
 
     from ...models import Project
-    from ..admin.project.admin_project_config_service import merge_project_config
+    from ..workspace_config.store import load_config_project
     from .policy_keys import AGENT_GATEWAY_POLICY_CONFIG_KEY, over_baseline
+    from .workspace_section import write_gateway_section
 
     config = (await db.execute(select(Project.config).where(Project.id == project_id))).scalar_one_or_none()
     stored = config.get(AGENT_GATEWAY_POLICY_CONFIG_KEY) if isinstance(config, dict) else None
     base = over_baseline(stored)
     base["sandbox"] = {"allowed_domains": domains}
-    await merge_project_config(
-        db, project_id=project_id, patch={AGENT_GATEWAY_POLICY_CONFIG_KEY: base}, actor_user_id=actor_user_id
-    )
+    project = await load_config_project(db, project_id)
+    await write_gateway_section(db, project=project, section=base, actor_id=actor_user_id)
+    await db.commit()
 
 
 __all__ = [

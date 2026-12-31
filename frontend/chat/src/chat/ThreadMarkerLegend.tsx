@@ -1,22 +1,19 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { text, useLocale } from "../i18n/index";
 import { PinIcon } from "./ChatShellIcons";
-import { ThreadMarker } from "./ThreadRowParts";
-import { THREAD_MARKERS } from "./threadSignalKind";
+import { ThreadStatusIcon } from "./ThreadStatusIcon";
+import { THREAD_STATUS_KINDS } from "./threadStatus";
+import { threadStatusHint, threadStatusLabel } from "./threadStatusText";
 import { LaptopIcon } from "./threadSidebarIcons";
 
-/** The ⓘ popover: what every row marker means (generated from THREAD_MARKERS). */
-export function ThreadMarkerLegend({
-  anchorRef,
-  onClose,
-}: {
-  anchorRef: RefObject<HTMLElement | null>;
-  onClose: () => void;
-}) {
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const anchor = anchorRef.current?.getBoundingClientRect();
-
+/** A press outside the popover and its trigger closes it; so does Esc, which returns the focus to the trigger. */
+function useLegendDismiss(
+  popoverRef: RefObject<HTMLElement | null>,
+  anchorRef: RefObject<HTMLElement | null>,
+  onClose: () => void,
+) {
   useEffect(() => {
     const onPointer = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -36,48 +33,59 @@ export function ThreadMarkerLegend({
       window.removeEventListener("mousedown", onPointer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [anchorRef, onClose]);
+  }, [popoverRef, anchorRef, onClose]);
+}
+
+/** The ⓘ popover: what every row marker means (generated from THREAD_STATUS_KINDS). */
+export function ThreadMarkerLegend({
+  anchorRef,
+  onClose,
+}: {
+  anchorRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
+  const locale = useLocale();
+  const title = text(locale, "Row markers", "Zeilensymbole");
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const anchor = anchorRef.current?.getBoundingClientRect();
+
+  useLegendDismiss(popoverRef, anchorRef, onClose);
 
   return createPortal(
     <div
       ref={popoverRef}
       className="thread-legend"
       role="dialog"
-      aria-label="Row markers"
+      aria-label={title}
       style={anchor ? { top: anchor.bottom + 6, left: Math.max(8, anchor.left - 8) } : undefined}
     >
-      <h3>Row markers</h3>
+      <h3>{title}</h3>
       <ul>
-        {THREAD_MARKERS.map((marker) => (
-          <li key={marker.kind}>
-            <ThreadMarker kind={marker.kind} />
+        {THREAD_STATUS_KINDS.map((kind) => (
+          <li key={kind}>
+            <span className={`thread-status thread-status--${kind}`} aria-hidden="true">
+              <ThreadStatusIcon kind={kind} />
+            </span>
             <span>
-              {marker.label}
-              <small>{marker.hint}</small>
+              {threadStatusLabel(kind, locale)}
+              <small>{threadStatusHint(kind, locale)}</small>
             </span>
           </li>
         ))}
-        <li>
-          <ThreadMarker kind="done" />
-          <span>
-            No marker
-            <small>Finished — nothing to do.</small>
-          </span>
-        </li>
         <li>
           <span className="thread-card__device thread-card__device--icon" aria-hidden="true">
             <LaptopIcon />
           </span>
           <span>
-            Device run
-            <small>Runs on one of your devices (Run on).</small>
+            {text(locale, "Device run", "Lauf auf einem Gerät")}
+            <small>{text(locale, "Runs on one of your devices (Run on).", "Läuft auf einem eigenen Gerät (Ausführen auf).")}</small>
           </span>
         </li>
         <li>
           <span className="thread-card__pin" aria-hidden="true">
             <PinIcon />
           </span>
-          <span>Pinned</span>
+          <span>{text(locale, "Pinned", "Angeheftet")}</span>
         </li>
       </ul>
     </div>,

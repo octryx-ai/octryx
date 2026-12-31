@@ -1,10 +1,12 @@
 // Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/searchStartModel.test.mjs
 //
-// UI check (K-Search): Knowledge › Search before the first search shows example questions made from the
-// workspace's sources and the sources with their state. The rules, without React.
+// UI check (K-Search): Knowledge › Search before the first search shows documents the server listed for this reader and
+// the sources with their state. The rules, without React.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { exampleQuestions, START_SOURCE_LIMIT, startSources } from "../../src/admin/components/workspaceKnowledge/search/searchStartModel.ts";
+import {
+  documentSuggestions, START_SOURCE_LIMIT, startSources, SUGGESTION_LIMIT,
+} from "../../src/admin/components/workspaceKnowledge/search/searchStartModel.ts";
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const synced = { state: "completed", started_at: "2026-11-09T10:00:00Z", finished_at: "2026-11-09T10:05:00Z" };
@@ -13,41 +15,39 @@ const connector = (key, kind, scope = {}, overrides = {}) => ({
   schedule: { enabled: true, interval_minutes: 60, instance_enabled: true }, running: false, last_run: synced, served_items: 5,
   ...overrides,
 });
-
-test("questions name each source the way a person would: a space, a project, a repository, a cluster", () => {
-  assert.deepEqual(exampleQuestions([
-    connector("c", "confluence", { spaces: ["ENG", "OPS"] }),
-    connector("j", "jira", { project_keys: ["PAY"] }),
-    connector("g", "git_repository", { remote: "https://bitbucket.example/scm/acme/billing-service.git" }),
-    connector("k", "kubernetes", { cluster: "dev-eu" }),
-  ]), ["What is documented in ENG?", "Which PAY issues are still open?", "How is billing-service configured?"]);
-  assert.deepEqual(exampleQuestions([connector("k", "kubernetes", { cluster: "dev-eu" })]), ["Which services run in dev-eu?"]);
-  assert.deepEqual(exampleQuestions([connector("x", "notion")]), ["What is in x?"]);
+const listed = (id, title, extra = {}) => ({
+  source_id: id, source_key: id, display_title: title, revision_count: 1, latest_revision_ordinal: 1, ...extra,
 });
 
-test("no question about a source with nothing to find yet, or a paused one; uploads fill up by their titles", () => {
-  const never = connector("n", "confluence", { spaces: ["NEW"] }, { last_run: null, served_items: 0 });
-  const paused = connector("p", "jira", { project_keys: ["OLD"] }, { state: "paused" });
-  const docs = [
-    { source_id: "1", source_key: "a", display_title: "Operations handbook.docx", revision_count: 1, latest_revision_ordinal: 1, origin: { type: "upload" } },
-    { source_id: "2", source_key: "b", display_title: "ENG page", revision_count: 1, latest_revision_ordinal: 1,
-      origin: { type: "connector", connector_kind: "confluence" } },
+test("suggestions are the listed titles in the server's order, unchanged; the search leaves a file ending out", () => {
+  const documents = [
+    listed("1", " Operations handbook.docx ", { origin: { type: "upload" } }),
+    listed("2", "Release 4.0", { origin: { type: "connector", connector_kind: "confluence" } }),
   ];
-  assert.deepEqual(exampleQuestions([never, paused], docs), ["What does Operations handbook say?"]);
-  assert.deepEqual(exampleQuestions([], []), []);
+  assert.deepEqual(documentSuggestions(documents), [
+    { key: "1", title: "Operations handbook.docx", query: "Operations handbook" },
+    { key: "2", title: "Release 4.0", query: "Release 4.0" },
+  ]);
+  assert.deepEqual(documentSuggestions([]), [], "without documents nothing is suggested");
 });
 
-test("at most three questions, never the same one twice", () => {
-  const many = ["A", "B", "C", "D"].map((space) => connector(space, "confluence", { spaces: [space] }));
-  assert.equal(exampleQuestions(many).length, 3);
-  assert.deepEqual(exampleQuestions([connector("1", "jira", { project_keys: ["X"] }), connector("2", "jira", { project_keys: ["X"] })]),
-    ["Which X issues are still open?"]);
+test("no suggestion for a document without a title or a stored version; never the same title twice; at most six", () => {
+  const documents = [listed("1", "  "), listed("2", "Pending", { revision_count: 0 }), listed("3", "Guide"), listed("4", "Guide")];
+  assert.deepEqual(documentSuggestions(documents).map((entry) => entry.key), ["3"]);
+  const many = Array.from({ length: 9 }, (_, index) => listed(String(index), `Page ${index}`));
+  assert.equal(documentSuggestions(many).length, SUGGESTION_LIMIT);
+});
+
+test("typing narrows the suggestions by title, whatever the case, before the limit applies", () => {
+  const documents = [...Array.from({ length: 9 }, (_, index) => listed(String(index), `Page ${index}`)), listed("r", "Rollback Runbook")];
+  assert.deepEqual(documentSuggestions(documents, " runBOOK ").map((entry) => entry.key), ["r"]);
+  assert.deepEqual(documentSuggestions(documents, "nothing"), []);
 });
 
 test("sources: the ones needing attention first, at most six, each with its state, last sync and reason", () => {
   const failed = connector("broken", "jira", {}, { last_run: { state: "failed", reason: "source_unauthorized" } });
   const rows = startSources([connector("ok", "confluence"), failed], true, NOW);
-  assert.deepEqual(rows.map((row) => [row.key, row.origin, row.state]), [["broken", "Jira", "Needs attention"], ["ok", "Confluence", "Up to date"]]);
+  assert.deepEqual(rows.map((row) => [row.key, row.kind, row.state]), [["broken", "jira", "Needs attention"], ["ok", "confluence", "Up to date"]]);
   assert.match(rows[0].reason, /credential/);
   assert.equal(rows[1].at, Date.parse("2026-11-09T10:05:00Z"));
   const eight = Array.from({ length: 8 }, (_, index) => connector(`s${index}`, "confluence"));

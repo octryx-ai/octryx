@@ -5,11 +5,14 @@ import os
 from logging.config import fileConfig
 from pathlib import Path
 
-from sqlalchemy import pool
+from sqlalchemy import make_url, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from alembic import context
-from app.db.migration_metadata import load_migration_metadata
+from alembic import command, context
+from app import models as _models  # noqa: F401 - registers the platform tables
+from app.db import Base
+from app.db.migration_retry import upgrade_with_reconnect
+from app.mash.master import models as _mash_master_models  # noqa: F401 - registers the MASH master tables
 
 config = context.config
 
@@ -20,7 +23,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Every model whose table the migrations own, including the MASH master models.
-target_metadata = load_migration_metadata()
+target_metadata = Base.metadata
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _ALEMBIC_INI_DIR = Path(config.config_file_name).resolve().parent if config.config_file_name else _REPO_ROOT
 
@@ -65,15 +68,27 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection):
+    if connection.dialect.name == "sqlite":
+        # SQLite's legacy driver does not start a transaction for DDL. Give Alembic one
+        # external transaction so a refusal also rolls back earlier steps of a downgrade.
+        with connection.begin():
+            connection.exec_driver_sql("BEGIN")
+            context.configure(connection=connection, target_metadata=target_metadata)
+            context.run_migrations()
+        return
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
+        # Two starting pods must not read the same old head and run its upgrade twice.
+        if connection.dialect.name == "postgresql":
+            connection.exec_driver_sql("SELECT pg_advisory_xact_lock(hashtext('octryx.schema'))")
         context.run_migrations()
 
 
 async def run_async_migrations() -> None:
     """Run migrations in 'online' async mode."""
     database_url = _configured_database_url()
-    config.set_main_option("sqlalchemy.url", database_url)
+    # ConfigParser interprets percent escapes in encoded credentials and Unix socket paths.
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     section = config.get_section(config.config_ini_section, {})
     section["sqlalchemy.url"] = database_url
     connectable = async_engine_from_config(
@@ -81,13 +96,27 @@ async def run_async_migrations() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-    await connectable.dispose()
+
+    try:
+        async with connectable.connect() as connection:
+            await connection.run_sync(do_run_migrations)
+    finally:
+        await connectable.dispose()
 
 
 def run_migrations_online() -> None:
-    asyncio.run(run_async_migrations())
+    # Only the absolute deployment target is safe to repeat after an uncertain commit.
+    options = config.cmd_opts
+    cmd = getattr(options, "cmd", None)
+    if (
+        cmd
+        and cmd[0] is command.upgrade
+        and options.revision == "head"
+        and make_url(_configured_database_url()).get_backend_name() == "postgresql"
+    ):
+        asyncio.run(upgrade_with_reconnect(run_async_migrations))
+    else:
+        asyncio.run(run_async_migrations())
 
 
 if context.is_offline_mode():

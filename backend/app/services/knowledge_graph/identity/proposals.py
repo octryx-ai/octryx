@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 import uuid
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import KnowledgeGraphNode, KnowledgeMergeProposal
 from ....time_utils import utc_now
 from ...knowledge_embedding.scoring import compute_semantic_similarity
 from ..store import normalize_alias
+from .links import are_separated
 
 # The package name keeps the log records under the identity logger.
 logger = logging.getLogger(__package__)
@@ -37,9 +38,11 @@ class _Proposer:
     ) -> None:
         if (keep.id, merge.id) in self.existing_pairs or keep.id == merge.id:
             return
+        if keep.project_id != merge.project_id or are_separated(keep, merge):
+            return
         proposal = KnowledgeMergeProposal(
             id=str(uuid.uuid4()),
-            project_id=self.project_id,
+            project_id=keep.project_id,
             keep_node_id=keep.id,
             merge_node_id=merge.id,
             signal=signal,
@@ -53,12 +56,12 @@ class _Proposer:
 
 
 def _propose_by_name(proposer: _Proposer, nodes: list[KnowledgeGraphNode], limit: int) -> None:
-    by_name: dict[tuple[str, str], list[KnowledgeGraphNode]] = {}
+    by_name: dict[tuple[str | None, str, str], list[KnowledgeGraphNode]] = {}
     for node in nodes:
-        key = (node.node_type, _name_key(node))
-        if key[1]:
+        key = (node.project_id, node.node_type, _name_key(node))
+        if key[2]:
             by_name.setdefault(key, []).append(node)
-    for (node_type, name), group in by_name.items():
+    for (_, node_type, name), group in by_name.items():
         if len(group) < 2:
             continue
         group.sort(key=lambda n: (n.created_at or utc_now(), n.id))
@@ -77,10 +80,10 @@ def _propose_by_name(proposer: _Proposer, nodes: list[KnowledgeGraphNode], limit
 
 def _propose_by_embedding(proposer: _Proposer, nodes: list[KnowledgeGraphNode], limit: int) -> None:
     embedded = [n for n in nodes if isinstance(n.embedding, list) and n.embedding]
-    by_type: dict[str, list[KnowledgeGraphNode]] = {}
+    by_type: dict[tuple[str | None, str], list[KnowledgeGraphNode]] = {}
     for node in embedded:
-        by_type.setdefault(node.node_type, []).append(node)
-    for node_type, group in by_type.items():
+        by_type.setdefault((node.project_id, node.node_type), []).append(node)
+    for (_, node_type), group in by_type.items():
         for i, a in enumerate(group):
             for b in group[i + 1 :]:
                 if _name_key(a) == _name_key(b):
@@ -111,7 +114,7 @@ async def propose_identity_merges(
     stmt = select(KnowledgeGraphNode).where(KnowledgeGraphNode.status == "active")
     if project_id is not None:
         stmt = stmt.where(
-            or_(KnowledgeGraphNode.project_id == project_id, KnowledgeGraphNode.project_id.is_(None))
+            KnowledgeGraphNode.project_id == project_id
         )
     if node_types:
         stmt = stmt.where(KnowledgeGraphNode.node_type.in_([str(t).strip().lower() for t in node_types]))

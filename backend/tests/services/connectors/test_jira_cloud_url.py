@@ -3,8 +3,10 @@ while every REST call goes to …/jira/rest/api/3/… and answers 404. Such a UR
 
 import pytest
 
-from app.services.connector_auth.atlassian_modes import CODE_JIRA_CLOUD_URL_WITH_PATH, AtlassianAuthConfigError
-from app.services.connector_auth.atlassian_validation import jira_cloud_url_problem, validate_auth_config
+from app.connector_packs.jira.signin import URL_ERROR as CODE_JIRA_CLOUD_URL_WITH_PATH
+from app.connector_packs.jira.signin import url_problem as jira_cloud_url_problem
+from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
+from app.services.connector_auth.atlassian_validation import validate_auth_config
 
 
 def test_a_jira_cloud_url_with_a_path_is_a_problem_and_the_site_root_is_not():

@@ -9,11 +9,13 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.runtime.code_intelligence import CodeRepository
+from ..pull_request_events import PullRequestEvent
+from ..repository_identity import parse_repository
 from . import bot_state
 from .commands import Reply, handle_comment, parse_command
 from .comment_events import CommentEvent, listed_comment
-from .events import PullRequestEvent
 from .providers import POST_TOOLS, pr_key
+from .reply_hold import HELD, deferred, suppressed
 from .settings import repository_of, settings_of
 
 logger = logging.getLogger(__name__)
@@ -27,11 +29,12 @@ def _now() -> datetime:
 
 async def list_repository(db: AsyncSession, record: CodeRepository, user_id: str, **extra: Any) -> dict[str, Any]:
     from ...tools.registry import execute_tool_with_plugins
-    from ..workflow_runs.platform.repo_ref import parse_repository
-    from .providers import LIST_TOOLS
+    from .providers import LIST_TOOLS, NO_PROVIDER
     from .sync import tool_context
 
     ref = parse_repository(repository_of(record))
+    if ref is None or ref.provider not in LIST_TOOLS:
+        raise RuntimeError(NO_PROVIDER)
     context = await tool_context(db, str(record.project_id), user_id)
     answer = await execute_tool_with_plugins(LIST_TOOLS[ref.provider], {**ref.args(), **extra}, context)
     if not isinstance(answer, dict) or answer.get("error") or not isinstance(answer.get("pull_requests"), list):
@@ -52,7 +55,6 @@ def _reply(db: AsyncSession, record: CodeRepository, user_id: str,
 
     async def send(arguments: dict[str, Any], *, commit: str = "", event: CommentEvent | None = None) -> Any:
         from ...tools.registry import execute_tool_with_plugins
-        from ..workflow_runs.platform.repo_ref import parse_repository
         from .sync import tool_context
 
         event = event or current.get("event")
@@ -61,6 +63,9 @@ def _reply(db: AsyncSession, record: CodeRepository, user_id: str,
         if pr is None or ref is None or ref.provider not in POST_TOOLS:
             return None
         context = await tool_context(db, str(record.project_id), user_id, capability="deliver")
+        held = await suppressed(db, record, user_id, event, reply.person_id)  # the last read before the write
+        if held is not None:
+            return held
         return await execute_tool_with_plugins(POST_TOOLS[ref.provider], {
             **ref.args(), pr_key(ref.provider): event.pr_id, "commit": commit or pr.head_sha, **arguments}, context)
 
@@ -72,13 +77,14 @@ def _reply(db: AsyncSession, record: CodeRepository, user_id: str,
     async def bound(arguments: dict[str, Any], *, commit: str = "") -> Any:
         return await send(arguments, commit=commit)
 
-    return Reply(post, bound), current
+    reply = Reply(post, bound)
+    return reply, current
 
 
 def reply_for(db: AsyncSession, record: CodeRepository, user_id: str, heads: dict[str, PullRequestEvent],
-              event: CommentEvent) -> Reply:
+              event: CommentEvent, person_id: str) -> Reply:
     reply, current = _reply(db, record, user_id, heads)
-    current["event"] = event
+    current["event"], reply.person_id = event, person_id
     return reply
 
 
@@ -103,6 +109,9 @@ async def act_on(db: AsyncSession, record: CodeRepository, user_id: str, comment
     permission, (reply, current) = _permission(db, record, user_id), _reply(db, record, user_id, heads)
     for event in comments:
         current["event"] = event
+        if await deferred(db, record, user_id, event):
+            counted[HELD] = counted.get(HELD, 0) + 1
+            continue
         outcome = await handle_comment(db, str(record.project_id), record, event, heads.get(event.pr_id),
                                        permission=permission, reply=reply)
         counted[outcome] = counted.get(outcome, 0) + 1
@@ -129,7 +138,8 @@ async def poll_comments(db: AsyncSession, record: CodeRepository, user_id: str,
                 and not event.comment_id.startswith("review-")]
     await _people_comments(db, str(record.project_id), [event for event in listed if event not in comments])
     counted = await act_on(db, record, user_id, comments, heads) if comments else {}
-    bot_state.set_cursor(record, started.isoformat())
+    if not counted.get(HELD):  # a held command is listed again until the stop is lifted
+        bot_state.set_cursor(record, started.isoformat())
     await db.commit()
     return counted
 

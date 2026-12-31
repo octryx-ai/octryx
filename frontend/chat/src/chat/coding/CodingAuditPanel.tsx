@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { text, useLocale } from "../../i18n/index";
+import { detailText } from "./codingDetailGerman";
+import { momentText, statusText } from "./codingDetailText";
 import { evaluateCodingQualityGates } from "../work/workCodingApi";
 import type { WorkCodingAuditReport, WorkCodingQualityGate } from "../work/workCodingReviewTypes";
 import type { CodingSessionSummary } from "./codingTypes";
@@ -15,6 +18,7 @@ export function CodingAuditPanel({
   report,
   fallbackBlocked,
 }: CodingAuditPanelProps) {
+  const locale = useLocale();
   const [currentReport, setCurrentReport] = useState<WorkCodingAuditReport | null>(report);
   const [evaluating, setEvaluating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +58,7 @@ export function CodingAuditPanel({
     <div className="coding-audit">
       <AuditHero summary={summary} evaluating={evaluating} evaluate={evaluate} />
 
-      {error ? <p className="coding-review__error">{error}</p> : null}
+      {error ? <p className="coding-review__error">{detailText(locale, error)}</p> : null}
 
       <AuditMetrics report={currentReport} />
 
@@ -68,11 +72,12 @@ export function CodingAuditPanel({
 }
 
 function GateCard({ gate }: { gate: WorkCodingQualityGate }) {
+  const locale = useLocale();
   return (
     <article className={`coding-audit-gate is-${gate.status}`}>
       <div>
         <strong>{gate.label}</strong>
-        <span>{gate.status}</span>
+        <span>{statusText(locale, gate.status)}</span>
       </div>
       <p>{gate.reason}</p>
     </article>
@@ -80,19 +85,21 @@ function GateCard({ gate }: { gate: WorkCodingQualityGate }) {
 }
 
 function AuditMetric({ label, value }: { label: string; value: string }) {
+  const locale = useLocale();
   return (
     <dl className="coding-audit-metric">
-      <dt>{label}</dt>
+      <dt>{detailText(locale, label)}</dt>
       <dd>{value}</dd>
     </dl>
   );
 }
 
 function AuditList({ label, values }: { label: string; values: string[] }) {
+  const locale = useLocale();
   return (
     <dl className="coding-audit-list">
-      <dt>{label}</dt>
-      <dd>{values.length ? values.join(", ") : "Not captured"}</dd>
+      <dt>{detailText(locale, label)}</dt>
+      <dd>{values.length ? values.join(", ") : detailText(locale, "Not captured")}</dd>
     </dl>
   );
 }
@@ -114,28 +121,30 @@ function AuditHero({ summary, evaluating, evaluate }: {
   evaluating: boolean;
   evaluate: () => Promise<void>;
 }) {
+  const locale = useLocale();
   return (
     <section className={`coding-audit__hero is-${summary?.status || "unknown"}`}>
       <div>
-        <div className="work-area__eyebrow">PR quality gates</div>
-        <h3>{summary?.status || "Unknown"}</h3>
+        <div className="work-area__eyebrow">{detailText(locale, "PR quality gates")}</div>
+        <h3>{summary?.status ? statusText(locale, summary.status) : detailText(locale, "Unknown")}</h3>
         <p>
-          {summary?.blocking || 0} blocking gates · {summary?.total || 0} total checks
+          {summary?.blocking || 0} {text(locale, "blocking gates", "blockierend")} · {summary?.total || 0} {text(locale, "total checks", "Prüfungen insgesamt")}
         </p>
       </div>
       <button type="button" onClick={() => void evaluate()} disabled={evaluating}>
-        {evaluating ? "Evaluating..." : "Evaluate gates"}
+        {detailText(locale, evaluating ? "Evaluating..." : "Evaluate gates")}
       </button>
     </section>
   );
 }
 
 function GateEvidence({ gates, blockingCount }: { gates: WorkCodingQualityGate[]; blockingCount: number }) {
+  const locale = useLocale();
   return (
     <section className="coding-audit__section">
       <div className="coding-review__section-heading">
-        <strong>Gate evidence</strong>
-        <span>{blockingCount ? `${blockingCount} blocking` : "no blocking gate"}</span>
+        <strong>{detailText(locale, "Gate evidence")}</strong>
+        <span>{blockingCount ? `${blockingCount} ${text(locale, "blocking", "blockierend")}` : detailText(locale, "no blocking gate")}</span>
       </div>
       <div className="coding-audit__gates">
         {gates.map((gate) => (
@@ -152,30 +161,32 @@ function AuditEmpty({ fallbackBlocked, evaluating, error, evaluate }: {
   error: string | null;
   evaluate: () => Promise<void>;
 }) {
+  const locale = useLocale();
   return (
     <section className="coding-audit coding-audit--empty">
       <div>
-        <div className="work-area__eyebrow">Policy & audit</div>
-        <h3>No audit report captured yet.</h3>
-        <p>Run a quality-gate evaluation to capture reviewable evidence for this Coding Session.</p>
+        <div className="work-area__eyebrow">{detailText(locale, "Policy & audit")}</div>
+        <h3>{detailText(locale, "No audit report captured yet.")}</h3>
+        <p>{detailText(locale, "Run a quality-gate evaluation to capture reviewable evidence for this Coding Session.")}</p>
       </div>
       {fallbackBlocked ? (
-        <p className="coding-detail__warning">Imported evidence already indicates a blocking condition.</p>
+        <p className="coding-detail__warning">{detailText(locale, "Imported evidence already indicates a blocking condition.")}</p>
       ) : null}
       <button type="button" onClick={() => void evaluate()} disabled={evaluating}>
-        {evaluating ? "Evaluating..." : "Evaluate gates"}
+        {detailText(locale, evaluating ? "Evaluating..." : "Evaluate gates")}
       </button>
-      {error ? <p className="coding-review__error">{error}</p> : null}
+      {error ? <p className="coding-review__error">{detailText(locale, error)}</p> : null}
     </section>
   );
 }
 
 function PrSummarySection({ prSummary }: { prSummary: NonNullable<WorkCodingAuditReport["pr_summary"]> }) {
+  const locale = useLocale();
   return (
     <section className="coding-audit__section">
       <div className="coding-review__section-heading">
-        <strong>Reviewer PR summary</strong>
-        <span>{prSummary.ready_to_open_pr ? "ready" : "not ready"}</span>
+        <strong>{detailText(locale, "Reviewer PR summary")}</strong>
+        <span>{detailText(locale, prSummary.ready_to_open_pr ? "ready" : "not ready")}</span>
       </div>
       <div className="coding-audit__pr">
         <h3>{prSummary.title}</h3>
@@ -191,10 +202,11 @@ function PrSummarySection({ prSummary }: { prSummary: NonNullable<WorkCodingAudi
 }
 
 function AuditTimeline({ report }: { report: WorkCodingAuditReport }) {
+  const locale = useLocale();
   return (
     <section className="coding-audit__section">
       <div className="coding-review__section-heading">
-        <strong>Audit timeline</strong>
+        <strong>{detailText(locale, "Audit timeline")}</strong>
         <span>{report.source_key}</span>
       </div>
       <ol className="coding-audit__timeline">
@@ -203,7 +215,8 @@ function AuditTimeline({ report }: { report: WorkCodingAuditReport }) {
             <div>
               <strong>{event.title}</strong>
               <small>
-                {event.kind} · {event.status || "recorded"} · {event.created_at || "no timestamp"}
+                {event.kind} · {statusText(locale, event.status || "recorded")} · {event.created_at
+                  ? momentText(locale, event.created_at) : detailText(locale, "no timestamp")}
               </small>
             </div>
             {event.summary ? <p>{event.summary}</p> : null}

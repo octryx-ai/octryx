@@ -1,9 +1,7 @@
+import type { AccessField } from "./accessFieldTypes";
 import { AUTH_KIND_LABELS } from "./authFields";
 
-export type AccessField = {
-  key: string; label: string; required: boolean; secret: boolean; kind: string; options: string[]; authKinds: string[];
-  placeholder?: string;
-};
+export type { AccessField } from "./accessFieldTypes";
 export type Binding = {
   label: string; plural: string; example: string; upper: boolean; pattern: string; allowlistField: string; servesUnlisted: boolean;
 };

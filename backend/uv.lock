@@ -595,11 +595,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.10"
+version = "4.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a1/cf/05bcdacabdc0aec7dc8e19d76281bd82325df62dae3b6430e9ba57397689/filelock-4.2.10.tar.gz", hash = "sha256:fcc3c0cb8bfe7f4b3bb0e231c04b15dbad068cb3c2515f343d8fde4dce93bd5d", size = 670595, upload-time = "2026-11-09T18:58:00.54Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/31/6a97257d2f6c287adae314ac5cdaf20fd89d700497daacbb16b9fa415b73/filelock-4.7.0.tar.gz", hash = "sha256:e8bd243a446fc6d5b72beaf66ea9c8fe861b9c9282cd22866c41e9899182c076", size = 776112, upload-time = "2026-12-18T23:46:05.467Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/90/5d0096a325aa0f83ba7a3968bfb485b67e32c947bdf9cd0fcb4b485be718/filelock-4.2.10-py3-none-any.whl", hash = "sha256:9479aaeb4db20b5a53e3da28493edd24720b66b8a0b84030aa56ccdf243d6857", size = 218040, upload-time = "2026-11-09T18:57:59.088Z" },
+    { url = "https://files.pythonhosted.org/packages/98/67/9a25620cfe8714d1cbc824dfa137726f51c3f96907d03481d59dc4b9a826/filelock-4.7.0-py3-none-any.whl", hash = "sha256:4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b", size = 250968, upload-time = "2026-12-18T23:46:03.958Z" },
 ]
 
 [[package]]
@@ -1210,14 +1210,14 @@ wheels = [
 
 [[package]]
 name = "mako"
-version = "1.3.12"
+version = "1.4.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "markupsafe" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/00/62/791b31e69ae182791ec67f04850f2f062716bbd205483d63a215f3e062d3/mako-1.3.12.tar.gz", hash = "sha256:9f778e93289bd410bb35daadeb4fc66d95a746f0b75777b942088b7fd7af550a", size = 400219, upload-time = "2026-04-28T19:01:08.512Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5a/09/e07c4b5579a79f4b16f8d4f29f6c54514ac787c4ad506b8c4f28a0e6b0bf/mako-1.4.3.tar.gz", hash = "sha256:cd6537fe88d5fec315c55c2f8529bc4ce7a9a352ad7db3eeaa6a66e2dd4ec37a", size = 412799, upload-time = "2026-09-22T20:54:31.509Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/b1/a0ec7a5a9db730a08daef1fdfb8090435b82465abbf758a596f0ea88727e/mako-1.3.12-py3-none-any.whl", hash = "sha256:8f61569480282dbf557145ce441e4ba888be453c30989f879f0d652e39f53ea9", size = 78521, upload-time = "2026-04-28T19:01:10.393Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/a0/053d6af3e8f871e0073b4a36732d9e65be77a72e5434c31b94f6af78a6bb/mako-1.4.3-py3-none-any.whl", hash = "sha256:723296007c870bfd6b3f0c3230dba7198096e5269297ebf5e4eff9e7ffa39d4f", size = 80164, upload-time = "2026-09-22T20:54:33.128Z" },
 ]
 
 [[package]]
@@ -1664,7 +1664,7 @@ wheels = [
 
 [[package]]
 name = "octryx"
-version = "0.0.3a0"
+version = "0.0.4a0"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
@@ -1688,7 +1688,12 @@ dependencies = [
     { name = "mako" },
     { name = "mcp" },
     { name = "msgpack" },
-    { name = "openpyxl" },
+    { name = "octryx-code-intelligence" },
+    { name = "octryx-connectors" },
+    { name = "octryx-knowledge" },
+    { name = "octryx-plugins" },
+    { name = "octryx-review" },
+    { name = "octryx-workflow" },
     { name = "opentelemetry-api" },
     { name = "pillow" },
     { name = "playwright" },
@@ -1698,10 +1703,8 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pygments" },
     { name = "pyjwt" },
-    { name = "python-docx" },
     { name = "python-dotenv" },
     { name = "python-multipart" },
-    { name = "python-pptx" },
     { name = "pyyaml" },
     { name = "redis" },
     { name = "rich" },
@@ -1719,6 +1722,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "mypy" },
+    { name = "octryx-office" },
     { name = "pip-audit" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -1728,6 +1732,13 @@ dev = [
 ]
 knowledge = [
     { name = "fastembed" },
+    { name = "onnxruntime" },
+    { name = "tokenizers" },
+]
+office = [
+    { name = "octryx-office" },
+    { name = "python-docx" },
+    { name = "python-pptx" },
 ]
 
 [package.dev-dependencies]
@@ -1745,6 +1756,9 @@ dev = [
     { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "vulture" },
+]
+review-tests = [
+    { name = "pytest" },
 ]
 
 [package.metadata]
@@ -1769,10 +1783,18 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1.0" },
     { name = "lxml", specifier = ">=6.1" },
     { name = "mako", specifier = ">=1.3.12" },
-    { name = "mcp", specifier = ">=1.28.1" },
+    { name = "mcp", specifier = ">=1.30.0,<2" },
     { name = "msgpack", specifier = ">=1.2.3" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11.2" },
-    { name = "openpyxl", specifier = ">=3.1.5,<4" },
+    { name = "octryx-code-intelligence", editable = "code-intelligence-sdk" },
+    { name = "octryx-connectors", editable = "connector-sdk" },
+    { name = "octryx-knowledge", editable = "knowledge-sdk" },
+    { name = "octryx-office", marker = "extra == 'dev'", editable = "office-sdk" },
+    { name = "octryx-office", marker = "extra == 'office'", editable = "office-sdk" },
+    { name = "octryx-plugins", editable = "plugins-sdk" },
+    { name = "octryx-review", editable = "review-sdk" },
+    { name = "octryx-workflow", editable = "workflow-sdk" },
+    { name = "onnxruntime", marker = "extra == 'knowledge'" },
     { name = "opentelemetry-api", specifier = ">=1.45.2" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pip-audit", marker = "extra == 'dev'", specifier = ">=2.10.0" },
@@ -1787,16 +1809,17 @@ requires-dist = [
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24.0" },
     { name = "pytest-timeout", marker = "extra == 'dev'", specifier = ">=2.3.1" },
     { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.6.0" },
-    { name = "python-docx", specifier = ">=1.2.0,<2" },
+    { name = "python-docx", marker = "extra == 'office'", specifier = ">=1.2.0,<2" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "python-multipart", specifier = ">=0.0.31" },
-    { name = "python-pptx", specifier = ">=1.0.2,<2" },
+    { name = "python-pptx", marker = "extra == 'office'", specifier = ">=1.0.2,<2" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "redis", specifier = ">=5.0.0" },
     { name = "rich", specifier = ">=13.0.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.7.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.0" },
     { name = "starlette", specifier = ">=1.3.1" },
+    { name = "tokenizers", marker = "extra == 'knowledge'" },
     { name = "tree-sitter", specifier = ">=0.25.0" },
     { name = "tree-sitter-java", specifier = ">=0.23.0" },
     { name = "typer", specifier = ">=0.12.0" },
@@ -1805,7 +1828,7 @@ requires-dist = [
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30.0" },
     { name = "websockets", specifier = ">=13.1" },
 ]
-provides-extras = ["dev", "knowledge"]
+provides-extras = ["office", "dev", "knowledge"]
 
 [package.metadata.requires-dev]
 build = [{ name = "setuptools", specifier = ">=84.1.0" }]
@@ -1821,6 +1844,66 @@ dev = [
     { name = "ruff", specifier = ">=0.7.0" },
     { name = "vulture", specifier = ">=2.14" },
 ]
+review-tests = [{ name = "pytest", specifier = ">=9.0.3" }]
+
+[[package]]
+name = "octryx-code-intelligence"
+version = "0.1.0a1"
+source = { editable = "code-intelligence-sdk" }
+
+[package.metadata]
+requires-dist = [
+    { name = "pyyaml", marker = "extra == 'delivery'", specifier = ">=6" },
+    { name = "tree-sitter", marker = "extra == 'java'", specifier = ">=0.25.0" },
+    { name = "tree-sitter-java", marker = "extra == 'java'", specifier = ">=0.23.0" },
+]
+provides-extras = ["delivery", "java"]
+
+[[package]]
+name = "octryx-connectors"
+version = "0.1.0a1"
+source = { editable = "connector-sdk" }
+
+[[package]]
+name = "octryx-knowledge"
+version = "0.1.0a1"
+source = { editable = "knowledge-sdk" }
+
+[[package]]
+name = "octryx-office"
+version = "0.1.0a1"
+source = { editable = "office-sdk" }
+dependencies = [
+    { name = "lxml" },
+    { name = "openpyxl" },
+    { name = "pillow" },
+    { name = "python-docx" },
+    { name = "python-pptx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lxml", specifier = ">=6.1" },
+    { name = "openpyxl", specifier = ">=3.1.5,<4" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "python-docx", specifier = ">=1.2.0,<2" },
+    { name = "python-pptx", specifier = ">=1.0.2,<2" },
+]
+
+[[package]]
+name = "octryx-plugins"
+version = "0.1.0a1"
+source = { editable = "plugins-sdk" }
+
+[[package]]
+name = "octryx-review"
+version = "0.1.0a1"
+source = { editable = "review-sdk" }
+
+[[package]]
+name = "octryx-workflow"
+version = "0.1.0a1"
+source = { editable = "workflow-sdk" }
 
 [[package]]
 name = "onnxruntime"
@@ -2002,11 +2085,11 @@ wheels = [
 
 [[package]]
 name = "pip"
-version = "26.1.2"
+version = "26.3.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/01/91/47e7d486260f618783899587af63ccf7980fb60245c3e63dd4571c6b57ad/pip-26.1.2.tar.gz", hash = "sha256:f49cd134c61cf2fd75e0ce2676db03e4054504a5a4986d00f8299ae632dc4605", size = 1840799, upload-time = "2026-05-31T17:33:58.56Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a0/8b/08f444d34df3d628402a0ab6ba23de930808fe69f56f4a6cd25aecbf7609/pip-26.3.1.tar.gz", hash = "sha256:ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79", size = 1934584, upload-time = "2026-12-10T06:47:35.631Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5d/95/6b5cb3461ea5673ba0995989746db58eb18b91b54dbf331e72f569540946/pip-26.1.2-py3-none-any.whl", hash = "sha256:382ff9f685ee3bc25864f820aa50505825f10f5458ffff07e30a6d96e5715cab", size = 1813144, upload-time = "2026-05-31T17:33:56.772Z" },
+    { url = "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl", hash = "sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb", size = 1951159, upload-time = "2026-12-10T06:47:33.919Z" },
 ]
 
 [[package]]

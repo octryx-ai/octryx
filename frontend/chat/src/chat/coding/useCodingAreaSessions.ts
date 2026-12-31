@@ -2,6 +2,7 @@
 import { useEffect, useMemo } from "react";
 
 import { sessionInQueue, type CodingQueueKey } from "./codingQueuePresenter";
+import { attentionFirst, knownFacets, matchesFacets } from "./codingSessionFilters";
 import type { useCodingAreaState } from "./useCodingAreaState";
 
 export type CodingAreaState = ReturnType<typeof useCodingAreaState>;
@@ -9,21 +10,23 @@ export type CodingAreaState = ReturnType<typeof useCodingAreaState>;
 export function useCodingAreaSessions(state: CodingAreaState, activeQueue: CodingQueueKey | null) {
   const { sessions, search, detail, reviewAudit, selectedId, setPinnedDetail, pinnedDetail, workItems } = state;
   const queueSessions = useMemo(
-    () => (activeQueue ? sessions.filter((session) => sessionInQueue(session, activeQueue)) : []),
+    () => (activeQueue ? attentionFirst(sessions.filter((session) => sessionInQueue(session, activeQueue))) : []),
     [activeQueue, sessions],
   );
+  const facets = useMemo(() => knownFacets(state.facets, sessions), [state.facets, sessions]);
   const filteredSessions = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
+    const narrowed = queueSessions.filter((session) => matchesFacets(session, facets));
     if (!normalizedSearch) {
-      return queueSessions;
+      return narrowed;
     }
-    return queueSessions.filter((session) =>
+    return narrowed.filter((session) =>
       [session.sourceKey, session.title, ...session.repositories, ...session.branches]
         .join(" ")
         .toLowerCase()
         .includes(normalizedSearch),
     );
-  }, [queueSessions, search]);
+  }, [queueSessions, search, facets]);
   const selectedSession = sessions.find((session) => session.id === selectedId) || null;
   // The detail shows only the audit report read for this item.
   const shownDetail = useMemo(
@@ -40,5 +43,5 @@ export function useCodingAreaSessions(state: CodingAreaState, activeQueue: Codin
     selectedSession && pinnedDetail && pinnedDetail.queue === activeQueue && pinnedDetail.id === selectedSession.id,
   );
   const selectedWorkItem = workItems.find((item) => item.id === selectedId) || null;
-  return { queueSessions, filteredSessions, selectedSession, shownDetail, keepDetail, selectedWorkItem };
+  return { facets, queueSessions, filteredSessions, selectedSession, shownDetail, keepDetail, selectedWorkItem };
 }

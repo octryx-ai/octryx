@@ -272,7 +272,7 @@ async def run_scheduled_checks(db: AsyncSession, *, force: bool = False) -> dict
                         title=f"Skill update ready for review: {skill.name} v{row.version}",
                         body=f"Upstream {status['latest_commit'][:8]}; "
                              f"{len((row.merge_report or {}).get('conflicts') or [])} conflict(s).",
-                        link="/chat?area=workflows&tab=skills")
+                        link="/chat?area=agents&tab=skills")
                 await db.commit()
                 summary["drafts"] += 1
             except SkillCatalogError as error:

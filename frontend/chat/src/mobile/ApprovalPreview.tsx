@@ -1,8 +1,8 @@
 // The approval preview at phone width: REST request, write plan, connector write or a generic command.
-import { REST_REQUEST_NOTE, restRequestLines, restRequestView } from "../chat/approval/restRequestView";
-import { connectorWriteView } from "../chat/approval/connectorWriteView";
-import { writePlanView } from "../chat/approval/writePlanView";
-import { RedactedText } from "../chat/redaction/RedactedText";
+import { REST_REQUEST_NOTE, restRequestLines, restRequestView } from "../features/approval/restRequestView";
+import { connectorWriteView } from "../features/approval/connectorWriteView";
+import { writePlanView } from "../features/approval/writePlanView";
+import { RedactedText } from "../features/redaction/RedactedText";
 import { bodyRows, foldedSize, type PhoneApproval } from "./phoneApprovals";
 import { PlanScope, Writes } from "./WritePlanApprovalCard";
 

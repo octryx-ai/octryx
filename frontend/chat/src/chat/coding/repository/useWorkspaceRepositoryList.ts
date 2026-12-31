@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   addRepositoryFromSource, loadRepositorySources, loadWorkspaceRepositories,
   type RepositorySource, type WorkspaceRepository,
-} from "../../../admin/components/projectsTab/repositories/workspaceRepositoriesApi";
+} from "../../../features/projectsTab/repositories/workspaceRepositoriesApi";
 
 // The Workspace's repository records and (for authors) its Knowledge git sources, and setting a source up as a record.
 export function useWorkspaceRepositoryList(workspace: string, mayAuthor: boolean) {

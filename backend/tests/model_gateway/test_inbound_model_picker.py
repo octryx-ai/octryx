@@ -10,10 +10,10 @@ import pytest
 from app.services.agent_gateway.policy_keys import AgentGatewayPolicyError
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
 from app.services.agent_gateway.seat_policy_keys import BASELINE_SEAT_MODELS
+from app.services.gateway_contract.alias_catalog import resolve_alias_admission
+from app.services.gateway_requests.seat_company import governed_headers
 from app.services.model_gateway.inbound.model_listing import PickerModel, company_alias, list_page
-from app.services.model_gateway.inbound.seat_company import governed_headers
-from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
-from app.services.policy_engine.shadow import decision_counters
+from app.services.policy_evaluation.shadow import decision_counters
 from tests.model_gateway.inbound_model_picker_support import MODELS, OPT_IN, SECOND, _alias, _ids, _workspace
 from tests.policy_engine_support import use_custom_policies
 

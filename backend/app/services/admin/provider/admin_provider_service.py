@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ....agent.providers import infer_provider_runtime, provider_supports_model_sync
+from ....agent.contracts.provider_drivers import infer_provider_runtime, provider_supports_model_sync
 from ....models import (
     ControlPlaneConfig,
     ControlPlaneRuntimeTarget,

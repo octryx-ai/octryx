@@ -222,8 +222,8 @@ async def test_a_confirmed_takeover_keeps_the_handoffs_lessons_once(client, db, 
     assert len(await _memories(db, board.ws)) == 3
 
     from app.services.knowledge.access.authorization import AuthorizedWorkspace
-    from app.services.knowledge.identity.workspace import WorkspaceId
     from app.services.knowledge.memory.recall import parse_recall_request, recall
+    from app.services.knowledge_contracts.workspace import WorkspaceId
 
     authorized = AuthorizedWorkspace(workspace=WorkspaceId.parse(board.ws), project_id=board.ws, role="member")
     found = await recall(db, authorized=authorized, user_id=board.ben,

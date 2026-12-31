@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.model_gateway.litellm.alias_catalog import config_contains_credential_material
+from app.services.gateway_contract.alias_catalog import config_contains_credential_material
 from app.services.model_gateway.litellm.content_logging import (
     CONTENT_LOGGING_DENIAL_ATTESTATION_MISSING,
     CONTENT_LOGGING_DENIAL_ATTESTED_ON_INVALID,

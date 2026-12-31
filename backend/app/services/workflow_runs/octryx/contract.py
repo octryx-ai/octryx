@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
 from hashlib import sha256
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
-from ...workspace_integrations.invocations.run_input import INVOCATION_INPUT_KEY
+from ...platform_links import public_origin, session_link
+from ...workflow_run_contracts.invocation_input import INVOCATION_INPUT_KEY
 from ..graph import NODE_GATE, NODE_PHASE, graph_for_run
 from ..hands_on.step import contract_view as hands_on_view
 from ..pipeline import contract_view as pipeline_view
@@ -32,8 +34,6 @@ def _loops(run: WorkflowRun, node_id: str) -> list[dict[str, Any]]:
 
 
 def run_link(run: WorkflowRun, session_id: str | None) -> str | None:
-    from ...knowledge.episodes.policy import public_origin, session_link
-
     origin = public_origin()
     return session_link(origin, session_id) if origin and session_id else None
 
@@ -107,6 +107,14 @@ def _session_node(run: WorkflowRun, session: Any, graph: Any) -> tuple[Any, Any,
     return node, item, idle, woken
 
 
+def _repository_reference(value: str | None) -> str | None:
+    from ...repository_identity import parse_repository
+
+    if not value or not re.fullmatch(r"[a-z]+:[\w.-]+(?:/[\w.-]+)+", value):
+        return None
+    return value if parse_repository(value) else None
+
+
 async def _base_contract(db: AsyncSession, run: WorkflowRun, graph: Any, node: Any, session: Any, *,
                          state: dict[str, Any], link: str | None, idle: Any) -> dict[str, Any]:
     from ..teamwork.item_sessions import item_preparation
@@ -117,6 +125,7 @@ async def _base_contract(db: AsyncSession, run: WorkflowRun, graph: Any, node: A
         "version": CONTRACT_VERSION,
         "run": {"id": run.id, "workflow_key": run.workflow_key, "workflow_version": run.workflow_version,
                 "status": run.status, "ticket_key": run.ticket_key, "branch": run.branch,
+                "repository": _repository_reference(run.repository),
                 "current_node": {"id": node.id, "kind": node.kind, "title": node.title} if node else None,
                 "entry": state.get("entry"), "entered_at": state.get("entered_at")},
         "link": link,

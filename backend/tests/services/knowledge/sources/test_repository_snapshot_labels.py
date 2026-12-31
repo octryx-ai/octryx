@@ -10,9 +10,9 @@ from sqlalchemy import select
 from app.config import Settings, get_settings
 from app.models import AuditLog
 from app.models.project.knowledge_evidence import KnowledgeEvidenceSource, KnowledgeEvidenceSpan
+from app.services.citation_format import markdown_citation
 from app.services.knowledge.projection import workspace_knowledge_state
 from app.services.knowledge.projection.workspace_provisioning import AUDIT_ACTION as ENABLE_AUDIT_ACTION
-from app.services.knowledge.retrieval.locator import markdown_citation
 from app.services.knowledge.sources.repository_snapshot import upload as upload_module
 from app.services.knowledge.sources.repository_snapshot.binding import bind_session_repository, repository_connector
 from app.services.knowledge.sources.repository_snapshot.classification import manifest_outcome

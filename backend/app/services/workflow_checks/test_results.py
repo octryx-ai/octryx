@@ -49,8 +49,9 @@ def test_run_from_tool(name: str, result: Any, *, source: str, command: str = ""
 
 
 def is_test_command(use: Any, prefixes: Iterable[Iterable[str]] = DEFAULT_TEST_PREFIXES) -> bool:
-    from ..agent_gateway.command_match import command_segments, segment_matches
-    from ..agent_gateway.tool_check import shell_command
+    from ..command_analysis.command_match import segment_matches
+    from ..command_analysis.command_parser import command_segments
+    from ..gateway_contract.shell_tools import shell_command
 
     command = shell_command(use.name, use.params)
     if command is None:
@@ -73,7 +74,7 @@ def test_run_from_use(use: Any, *, source: str,
 def is_change(use: Any, prefixes: Iterable[Iterable[str]] = DEFAULT_TEST_PREFIXES) -> bool:
     if use.name in CHANGE_TOOLS:
         return bool(use.succeeded)
-    from ..agent_gateway.tool_check import runs_shell
+    from ..gateway_contract.shell_tools import runs_shell
 
     return runs_shell(use.name) and not is_test_command(use, prefixes)
 

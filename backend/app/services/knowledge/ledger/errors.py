@@ -3,35 +3,13 @@ nothing internal reaches a payload or a log."""
 
 from __future__ import annotations
 
-from enum import StrEnum
+from ....evidence_errors import EvidenceLedgerContractError as EvidenceLedgerContractError
+from ....evidence_errors import EvidenceLedgerError, EvidenceLedgerState
 
 # The single rendered text for an inaccessible Workspace. It is both the
 # exception message and the HTTP detail, so the two can never diverge and give
 # a caller a way to tell 'unknown' from 'not yours'.
 WORKSPACE_NOT_FOUND_DETAIL = "Workspace not found"
-
-
-class EvidenceLedgerState(StrEnum):
-    OK = "ok"
-    DENIED = "denied"
-    NOT_FOUND = "not_found"
-    INVALID_REQUEST = "invalid_request"
-    UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
-    NEEDS_CONFIGURATION = "needs_configuration"
-    # An empty Workspace is not a misconfiguration: no source yet, or sources whose projection is pending.
-    NO_SOURCES = "no_sources"
-    PROJECTION_PENDING = "projection_pending"
-    UNAVAILABLE = "unavailable"
-    CONTRACT_VIOLATION = "contract_violation"
-    LIMIT_EXCEEDED = "limit_exceeded"
-
-
-class EvidenceLedgerError(Exception):
-    state: EvidenceLedgerState = EvidenceLedgerState.CONTRACT_VIOLATION
-    default_message = "knowledge evidence request failed"
-
-    def __init__(self) -> None:
-        super().__init__(self.default_message)
 
 
 class WorkspaceNotAccessibleError(EvidenceLedgerError):
@@ -99,8 +77,3 @@ class EvidenceSpanLimitExceededError(EvidenceLedgerError):
     # A capacity limit, not malformed input: ``limit_exceeded`` (413), not ``invalid_request``.
     state = EvidenceLedgerState.LIMIT_EXCEEDED
     default_message = "knowledge evidence document exceeds the supported span count for one revision"
-
-
-class EvidenceLedgerContractError(EvidenceLedgerError):
-    state = EvidenceLedgerState.CONTRACT_VIOLATION
-    default_message = "knowledge evidence dependency violated its contract"

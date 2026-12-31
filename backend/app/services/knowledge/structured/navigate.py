@@ -11,14 +11,15 @@ from ....models.project.knowledge_structured import KnowledgeStructuredEdge, Kno
 from ..access.authorization import AuthorizedWorkspace
 from .describe import describe
 from .explorer import node_summary
-from .read import cites_of, presented_citations, visible_nodes, visible_revisions
+from .read import cites_of, presented_citations, visible_edges, visible_nodes
+from .tickets import ticket_types
 from .workspace_profile import workspace_profile_id
 
 MAX_ENTITY_NODES = 20
 MAX_FACTS = 60
 MAX_PRIOR = 10
 MAX_ENTITY_CHARS = 200
-TICKET_TYPES = ("Incident", "Change", "Problem", "JiraIssue")
+TICKET_TYPES = ticket_types()
 
 
 async def _nodes_named(db: AsyncSession, project_id: str, entity: str, node_types=None) -> list[str]:
@@ -57,9 +58,7 @@ class _Served:
         self.nodes: dict = {}
 
     async def visible(self, edges: list) -> list:
-        revisions = {cite[0] for edge in edges for cite in cites_of(edge.citations)}
-        visible = await visible_revisions(self.db, self.authorized, revisions)
-        edges = [edge for edge in edges if all(cite[0] in visible for cite in cites_of(edge.citations))]
+        edges, _ = await visible_edges(self.db, self.authorized, edges)
         wanted = ({e.source_id for e in edges} | {e.target_id for e in edges}) - self.nodes.keys()
         self.nodes.update(await visible_nodes(self.db, self.authorized, wanted))
         return [edge for edge in edges if edge.source_id in self.nodes and edge.target_id in self.nodes]

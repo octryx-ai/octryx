@@ -63,8 +63,8 @@ def connection_config(
     if single and scope_key(tool, default.get(single)) in bound:
         default.pop(single, None)
     if listed and not kept:
-        # Every key the default listed is bound elsewhere: it serves nothing (an empty Jira or
-        # ServiceNow allowlist would read as unrestricted), so it has no target and no credential.
+        # Every key the default listed is bound elsewhere: it serves nothing (an empty
+        # allowlist may read as unrestricted), so it has no target and no credential.
         return _without_unit(tool, default) | {allowlist.field: []}
     if allowlist.field in default:
         default[allowlist.field] = kept

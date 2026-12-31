@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
-import { ToggleSwitch } from "../settingsKit/SettingsKit";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { ToggleSwitch } from "../../../features/settingsKit/SettingsKit";
 import {
   LOCAL_MODELS_PATH,
   licenceTag,
@@ -14,8 +14,8 @@ import {
 
 const LABEL = "Only permissive licences for local models (Apache-2.0/MIT)";
 
-/** Admin › Models › Defaults › Local models: the platform's licence switch for launcher-local models. */
-export function LocalModelsCard() {
+// The stored switch, whether this person may see it, and its change.
+function useLocalModelsSetting() {
   const [setting, setSetting] = useState<LocalModelsSetting | null>(null);
   const [hidden, setHidden] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,10 +36,6 @@ export function LocalModelsCard() {
     return () => { current = false; };
   }, []);
 
-  if (hidden) return null;
-  if (problem) return <section className="admin-panel__card"><p className="sk-err" role="alert">{problem}</p></section>;
-  if (!setting) return null;
-
   const change = async (next: boolean) => {
     setBusy(true);
     setError(null);
@@ -59,6 +55,17 @@ export function LocalModelsCard() {
     }
     setBusy(false);
   };
+
+  return { setting, hidden, problem, error, busy, change };
+}
+
+/** Admin › Models › Defaults › Local models: the platform's licence switch for launcher-local models. */
+export function LocalModelsCard() {
+  const { setting, hidden, problem, error, busy, change } = useLocalModelsSetting();
+
+  if (hidden) return null;
+  if (problem) return <section className="admin-panel__card"><p className="sk-err" role="alert">{problem}</p></section>;
+  if (!setting) return null;
 
   return (
     <section className="admin-panel__card" aria-label="Local models" data-testid="local-models">

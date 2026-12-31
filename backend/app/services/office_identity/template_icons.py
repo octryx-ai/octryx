@@ -5,9 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..corp_identity.icons import slide_icon_category
-from ..corp_identity.parsing import icon_slugify, slugify
-from ..corp_identity.slide_icons import slide_icons
+from ..office_open_xml.elements import icon_slugify, slugify
+from ..office_open_xml.slide_icons import slide_icon_category, slide_icons
 from .package import PresentationPackage
 
 MAX_ICONS = 1000

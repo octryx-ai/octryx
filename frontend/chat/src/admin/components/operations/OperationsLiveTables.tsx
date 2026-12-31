@@ -1,59 +1,63 @@
+import { lastSeen, liveState } from "./liveText";
+import { useOpsText } from "../observability/opsText";
 // The Devices and Seats tables shown under the Operations live runs.
 import { DataTable } from "../../../layout/DataTable";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { agoText, deviceState, liveAge, seatText, slotsText } from "./operationsWords";
-import { type OperationsLive, type OpsDevice, type OpsSeat } from "./operationsTypes";
+import { deviceState, liveAge, seatText, slotsText } from "../../../features/operations/operationsWords";
+import { type OperationsLive, type OpsDevice, type OpsSeat } from "../../../features/operations/operationsTypes";
 import { Muted } from "./OperationsLiveCells";
 
 export function DevicesTable({ devices, live, elapsed }: { devices: OpsDevice[]; live: OperationsLive; elapsed: number }) {
+  const t = useOpsText();
   return (
     <DataTable<OpsDevice>
-      label="Devices"
+      label={t("Devices", "Geräte")}
       testId="ops-devices"
       rows={devices}
       rowKey={(device) => device.id}
-      empty={{ text: "No device worked here in the last 24 hours." }}
+      empty={{ text: t("No device worked here in the last 24 hours.", "In den letzten 24 Stunden war hier kein Gerät aktiv.") }}
       columns={[
-        { key: "name", header: "Device", grow: true, render: (device) => (
+        { key: "name", header: t("Device", "Gerät"), grow: true, render: (device) => (
           <span className="ops-two-lines">
             <span>{device.name}</span>
             <span className="ops-muted">{device.owner?.name ?? ""}</span>
           </span>
         ) },
-        { key: "state", header: "State", nowrap: true, render: (device) => {
+        { key: "state", header: t("State", "Status"), nowrap: true, render: (device) => {
           const state = deviceState(device);
-          const seen = device.online ? "" : agoText(liveAge(device.lastSeenAt, live.generatedAt, elapsed));
-          return <StatusLabel label={state.label} tone={state.tone} title={seen ? `Last seen ${seen}` : undefined} />;
+          const seen = device.online ? "" : lastSeen(liveAge(device.lastSeenAt, live.generatedAt, elapsed));
+          return <StatusLabel label={liveState(state.label)} tone={state.tone} title={seen ? t(`Last seen ${seen}`, `Zuletzt gesehen: ${seen}`) : undefined} />;
         } },
         { key: "version", header: "Version", nowrap: true, render: (device) => (
           <span className="ops-inline">
-            <span>{device.clientVersion || "Unknown"}</span>
-            {device.outdated ? <StatusLabel label="Outdated" tone="attention"
-              title={device.servedVersion ? `Version ${device.servedVersion} is available.` : undefined} /> : null}
+            <span>{device.clientVersion || t("Unknown", "Unbekannt")}</span>
+            {device.outdated ? <StatusLabel label={t("Outdated", "Veraltet")} tone="attention"
+              title={device.servedVersion ? t(`Version ${device.servedVersion} is available.`, `Version ${device.servedVersion} ist verfügbar.`) : undefined} /> : null}
           </span>
         ) },
-        { key: "jobs", header: "Jobs", nowrap: true, align: "end", render: (device) => slotsText(device) },
+        { key: "jobs", header: t("Jobs", "Aufträge"), nowrap: true, align: "end", render: (device) => t(slotsText(device), device.maxParallelJobs ? `${device.jobsRunning} von ${device.maxParallelJobs}` : String(device.jobsRunning)) },
       ]}
     />
   );
 }
 
 export function SeatsTable({ seats }: { seats: OpsSeat[] }) {
+  const t = useOpsText();
   return (
     <DataTable<OpsSeat>
-      label="Seats"
+      label={t("Seats", "Lizenzen")}
       testId="ops-seats"
       rows={seats}
       rowKey={(seat) => seat.user.id}
-      empty={{ text: "No seat was used here in the last 24 hours." }}
+      empty={{ text: t("No seat was used here in the last 24 hours.", "In den letzten 24 Stunden wurde hier keine Lizenz genutzt.") }}
       columns={[
         { key: "user", header: "Person", grow: true, render: (seat) => seat.user.name },
-        { key: "five", header: "5 hours", nowrap: true, align: "end", render: (seat) => {
+        { key: "five", header: t("5 hours", "5 Stunden"), nowrap: true, align: "end", render: (seat) => {
           const value = seatText(seat.fiveHourPct);
-          return value.label ? (value.tone === "neutral" ? value.label : <StatusLabel label={value.label} tone={value.tone} />) : <Muted text="Not known" />;
+          return value.label ? (value.tone === "neutral" ? value.label : <StatusLabel label={value.label} tone={value.tone} />) : <Muted text={t("Not known", "Unbekannt")} />;
         } },
-        { key: "resets", header: "Resets at", nowrap: true, render: (seat) => clockText(seat.fiveHourResetsAt) || <Muted text="Not known" /> },
-        { key: "seven", header: "7 days", nowrap: true, align: "end", render: (seat) => seatText(seat.sevenDayPct).label || <Muted text="Not known" /> },
+        { key: "resets", header: t("Resets at", "Zurücksetzung"), nowrap: true, render: (seat) => clockText(seat.fiveHourResetsAt) || <Muted text={t("Not known", "Unbekannt")} /> },
+        { key: "seven", header: t("7 days", "7 Tage"), nowrap: true, align: "end", render: (seat) => seatText(seat.sevenDayPct).label || <Muted text={t("Not known", "Unbekannt")} /> },
       ]}
     />
   );

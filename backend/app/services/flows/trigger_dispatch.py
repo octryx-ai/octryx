@@ -211,7 +211,7 @@ class TriggerDispatchWorker:
 
     async def start(self) -> None:
         if self._task is None or self._task.done():
-            from ..observability.team_trends import record_team_facts
+            from ..team_facts.work_items import record_team_facts
 
             self._subscribed = record_team_facts
             self._loop = asyncio.get_running_loop()

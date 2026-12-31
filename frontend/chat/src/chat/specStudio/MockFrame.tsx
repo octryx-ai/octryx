@@ -34,8 +34,8 @@ type Props = {
 
 const NO_ASSETS: MockAssets = { icons: {} };
 
-export function MockFrame({ artefact, screen, device, theme, data, design, zoom, commenting, comments, selected, onPin,
-  onSelectComment, onGo, assets = NO_ASSETS }: Props) {
+// The scale that fits the mock into the viewport, measured again when the space, the screen or its data changes.
+function useMockScale({ screen, device, data, zoom }: Pick<Props, "screen" | "device" | "data" | "zoom">) {
   const viewport = useRef<HTMLDivElement | null>(null);
   const scaler = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1);
@@ -60,6 +60,31 @@ export function MockFrame({ artefact, screen, device, theme, data, design, zoom,
     if (!zoom && viewport.current) viewport.current.scrollLeft = 0;
   }, [zoom]);
 
+  return { viewport, scaler, scale, height };
+}
+
+function MockPins({ screen, device, comments, selected, onSelectComment, scale }: Pick<Props,
+  "screen" | "device" | "comments" | "selected" | "onSelectComment"> & { scale: number }) {
+  const visible = comments.filter((c) => c.screen === screen.id && c.device === device);
+  return (
+    <div className="studio-pins">
+      {visible.map((comment) => {
+        const number = comments.indexOf(comment) + 1;
+        return (
+          <button key={comment.id} type="button" className={`studio-pin${comment.id === selected ? " is-selected" : ""}`}
+            style={{ left: comment.x, top: comment.y, transform: `scale(${1 / scale})` }}
+            aria-label={`Note ${number} at ${comment.element || screen.name}`}
+            onClick={() => onSelectComment(comment.id)}>{number}</button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function MockFrame({ artefact, screen, device, theme, data, design, zoom, commenting, comments, selected, onPin,
+  onSelectComment, onGo, assets = NO_ASSETS }: Props) {
+  const { viewport, scaler, scale, height } = useMockScale({ screen, device, data, zoom });
+
   const capture = (event: MouseEvent<HTMLDivElement>) => {
     if (!commenting || !scaler.current) return;
     event.preventDefault();
@@ -71,7 +96,6 @@ export function MockFrame({ artefact, screen, device, theme, data, design, zoom,
   };
 
   const variables = mockVariables(design, theme) as CSSProperties;
-  const visible = comments.filter((c) => c.screen === screen.id && c.device === device);
   const width = MOCK_WIDTH[device];
   return (
     <div ref={viewport} className={`studio-viewport${zoom ? " is-zoomed" : ""}`} style={{ height: height || undefined }}
@@ -83,17 +107,7 @@ export function MockFrame({ artefact, screen, device, theme, data, design, zoom,
             <MockScreen artefact={artefact} screen={screen} device={device} data={data} onGo={onGo} />
           </MockAssetsContext.Provider>
         </div>
-        <div className="studio-pins">
-          {visible.map((comment) => {
-            const number = comments.indexOf(comment) + 1;
-            return (
-              <button key={comment.id} type="button" className={`studio-pin${comment.id === selected ? " is-selected" : ""}`}
-                style={{ left: comment.x, top: comment.y, transform: `scale(${1 / scale})` }}
-                aria-label={`Note ${number} at ${comment.element || screen.name}`}
-                onClick={() => onSelectComment(comment.id)}>{number}</button>
-            );
-          })}
-        </div>
+        <MockPins screen={screen} device={device} comments={comments} selected={selected} onSelectComment={onSelectComment} scale={scale} />
       </div>
     </div>
   );

@@ -7,8 +7,8 @@ import uuid
 import pytest
 
 from app.models import Project
-from app.services.tool_approval.policy import effective_policy, set_platform_default
 from app.services.tool_approval.rules import tool_approval_requirement
+from app.services.tool_approval_policy import effective_policy, set_platform_default
 from tests.policy_engine_support import bearer, make_user
 
 ROUTE = "/api/v1/admin/tool-approvals"

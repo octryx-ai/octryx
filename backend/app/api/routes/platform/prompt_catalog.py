@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
+from ....services.approval_resolution.self_approval import self_approve_review
 from ....services.auth import get_current_user
 from ....services.prompt_catalog import lifecycle, views
 from ....services.worker.admin import require_admin
@@ -73,7 +74,8 @@ async def list_prompts(
 
 @router.get("/keys/{key}")
 async def get_prompt(key: str, user: User = Depends(_reader), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    from ....services.admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
+
     from ....services.prompt_catalog.scope_rights import writable_scopes
 
     with _refusals():
@@ -129,7 +131,7 @@ async def publish_version(
     with _refusals():
         version, gate = await lifecycle.publish(
             db, version_id=version_id, user=user, approval_id=body.governance_approval_id,
-            self_approve=body.self_approve,
+            self_approve=self_approve_review if body.self_approve else None,
         )
         await db.commit()
     return {"version": views.serialize_version(version), "approval_gate": gate}

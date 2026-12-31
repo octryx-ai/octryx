@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import Column, DateTime, Index, String
 
-from ...db import Base
+from ...orm import Base
 
 
 class RuntimeProcessLease(Base):

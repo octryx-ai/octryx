@@ -1,5 +1,5 @@
 """Known secret forms, redacted wherever they appear, also without a ``name = value`` around them: the one list for
-the platform's redaction (``app/services/redaction_policy``), the transcript rules (``transcript_secrets``) and the
+the platform's redaction (``app/secret_text``), the transcript rules (``transcript_secrets``) and the
 launcher, which gets this file vendored into its package like ``transcript_secrets`` (the wheel carries Python files
 only, so the list is a Python module and not JSON). A single source prevents redaction rules from drifting.
 

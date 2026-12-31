@@ -67,6 +67,20 @@ async def _require_workspace(db: AsyncSession, workspace_id: str) -> Project:
     return workspace
 
 
+@dataclass(frozen=True, slots=True)
+class RegistrationOwner:
+    scope: str
+    workspace_id: str | None
+
+
+async def resolve_registration_owner(db: AsyncSession, *, owner_scope: Any, workspace_id: Any) -> RegistrationOwner:
+    # The platform, or one active Workspace; anything else is refused before a registration exists.
+    scope, owner_workspace = _normalize_owner(owner_scope, workspace_id)
+    if owner_workspace:
+        await _require_workspace(db, owner_workspace)
+    return RegistrationOwner(scope, owner_workspace)
+
+
 def _registration_query(name: str, workspace_id: str):
     return (
         select(McpServerRegistration)
@@ -99,19 +113,21 @@ async def get_scoped_registration(
     return registration
 
 
-async def _audit_change(
-    db: AsyncSession,
-    *,
-    registration: McpServerRegistration,
-    actor_user_id: str | None,
-    action: str,
-    event_type: str = AUDIT_ADMIN_CHANGE,
-    outcome: str = OUTCOME_ALLOWED,
+@dataclass(frozen=True, slots=True)
+class RegistrationChange:
+    action: str
+    event_type: str = AUDIT_ADMIN_CHANGE
+    outcome: str = OUTCOME_ALLOWED
+
+
+async def audit_registration_change(
+    db: AsyncSession, registration: McpServerRegistration, change: RegistrationChange, *, actor_user_id: str | None
 ) -> None:
+    # Part of the caller's transaction; ``secret_bindings`` must be loaded (never a lazy load in async).
     await create_audit_record(
         db,
-        event_type=event_type,
-        outcome=outcome,
+        event_type=change.event_type,
+        outcome=change.outcome,
         resource_type=RESOURCE_TYPE,
         resource_id=registration.id,
         resource_name=registration.name,
@@ -119,7 +135,7 @@ async def _audit_change(
         actor_role="admin" if actor_user_id else None,
         project_id=registration.workspace_id,
         details={
-            "action": action,
+            "action": change.action,
             "owner_scope": registration.owner_scope,
             "revision": registration.revision,
             "credential_binding_count": len(registration.secret_bindings),

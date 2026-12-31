@@ -9,9 +9,9 @@ from app.services.content_detection import examination
 from app.services.content_detection.examination import RequestBudget
 from app.services.content_security.enforcement_inbound import InboundPlan
 from app.services.content_security.format_request_body import examine_request_body
+from app.services.gateway_requests.secret_refusal_note import EVENT, note_secret_refusal
 from app.services.model_gateway.inbound.refusals import REASON_SECRET_DETECTED, refusal
-from app.services.model_gateway.inbound.secret_refusal_note import EVENT, note_secret_refusal
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.usefixtures("scripted_pool")

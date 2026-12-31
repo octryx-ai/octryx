@@ -6,11 +6,10 @@ from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..corp_identity_service import (
-    _safe_upload_name,
-    attach_example_deck_to_corp_identity_profile,
-    save_uploaded_corp_identity_profile,
-)
+from . import storage
+from .parsing import safe_upload_name
+from .profile_examples import attach_example_deck_to_corp_identity_profile
+from .profile_upload import save_uploaded_corp_identity_profile
 
 DEFAULT_UPLOAD_CHUNK_SIZE = 1024 * 1024
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024
@@ -54,7 +53,7 @@ async def save_uploaded_corp_identity_profile_from_stream(
     max_bytes: int = MAX_UPLOAD_BYTES,
     merge_into_profile_id: str | None = None,
 ) -> dict[str, object]:
-    safe_name = _safe_upload_name(file_name or "identity-template.potx")
+    safe_name = safe_upload_name(file_name or "identity-template.potx")
     data = await _read_stream_bounded(
         read_chunk, close_file, safe_name=safe_name, chunk_size=chunk_size, max_bytes=max_bytes
     )
@@ -62,6 +61,7 @@ async def save_uploaded_corp_identity_profile_from_stream(
         db,
         file_name=safe_name,
         file_bytes=data,
+        corp_identity_root=storage.CORP_IDENTITY_ROOT,
         merge_into_profile_id=merge_into_profile_id,
     )
 
@@ -76,7 +76,7 @@ async def attach_example_deck_from_stream(
     chunk_size: int = DEFAULT_UPLOAD_CHUNK_SIZE,
     max_bytes: int = MAX_UPLOAD_BYTES,
 ) -> dict[str, object]:
-    safe_name = _safe_upload_name(file_name or "example.pptx")
+    safe_name = safe_upload_name(file_name or "example.pptx")
     data = await _read_stream_bounded(
         read_chunk, close_file, safe_name=safe_name, chunk_size=chunk_size, max_bytes=max_bytes
     )

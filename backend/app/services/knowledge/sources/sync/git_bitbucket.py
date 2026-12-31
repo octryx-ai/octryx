@@ -7,18 +7,22 @@ from dataclasses import replace
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
 from app.services.connector_auth.atlassian_modes import BITBUCKET, is_bitbucket_cloud
 
 from .....models import ConnectorNamedConnection
 from ....connector_auth.atlassian import resolve_credential
+from ....git_credentials.repository_token import usable_git_token
 from ....github_url import normalize_github_api_base_url
 from ....named_connections.descriptor import UnitIncompleteError
 from ....named_connections.descriptors import descriptor_of
 from ....named_connections.grants import grant_for
 from ....named_connections.linked_use import USE_KNOWLEDGE, deviation_refusal
 from ....named_connections.store import resolved_config, to_value
+from ....repository_hosts import GITHUB as GITHUB_HOST
+from ....repository_hosts import HOST_BITBUCKET_DATACENTER, datacenter_base
 from ...ledger.errors import InvalidEvidenceRequestError
-from ..repository_git_token import source_repository, usable_git_token
+from ..repository_git_token import source_repository
 from .contract import (
     REASON_CONNECTION_DISABLED,
     REASON_CONNECTION_NOT_AVAILABLE,
@@ -37,8 +41,7 @@ from .git_config import (
     repository_location,
     validate_git_scope,
 )
-from .git_hosts import GITHUB as GITHUB_HOST
-from .git_hosts import HOST_BITBUCKET_DATACENTER, datacenter_base, parse_repository_url
+from .git_hosts import parse_repository_url
 
 GITHUB_CONNECTOR = "github"
 
@@ -79,12 +82,19 @@ def repository_key(scope: dict) -> str | None:
     return location.path if location.host is not None and location.host.credential_connector else None
 
 
+def _require_provider(row: ConnectorNamedConnection) -> None:
+    # Its stored credential is never read, and never replaced by an anonymous read.
+    if row.tool_name in (BITBUCKET, GITHUB_CONNECTOR) and row.tool_name not in providers():
+        raise ConnectorError(REASON_CONNECTION_NOT_AVAILABLE)
+
+
 async def linked_git_connection(
     db: AsyncSession, project_id: str, scope: dict, connection_id: str
 ) -> ConnectedGitConnection | None:
     row = await db.get(ConnectorNamedConnection, connection_id)
     if row is None:
         raise ConnectorError(REASON_CONNECTION_PIN_UNKNOWN)
+    _require_provider(row)
     if row.tool_name == GITHUB_CONNECTOR:
         return await _github_connection(db, project_id, scope, row)
     if row.tool_name != BITBUCKET:
@@ -138,6 +148,7 @@ async def usable_connection(db: AsyncSession, project_id: str, connection_id: st
     row = await db.get(ConnectorNamedConnection, connection_id)
     if row is None:
         raise ConnectorError(REASON_CONNECTION_PIN_UNKNOWN)
+    _require_provider(row)
     grant = await grant_for(db, row, project_id)
     if grant is None:
         raise ConnectorError(REASON_CONNECTION_NOT_AVAILABLE)

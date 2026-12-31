@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { PanelScheduler } from "../types/projectQualityTypes.design";
 import type { PanelTaskStepRow } from "../components/taskTypes";
 
-export function useAdminWorkflowState() {
+function useSchedulerFormState() {
   const [schedulers, setSchedulers] = useState<PanelScheduler[]>([]);
   const [showSchedulerForm, setShowSchedulerForm] = useState(false);
   const [editingScheduler, setEditingScheduler] =
@@ -16,6 +16,29 @@ export function useAdminWorkflowState() {
     null,
   );
 
+  return {
+    editingScheduler,
+    setEditingScheduler,
+    schedulerFormCron,
+    setSchedulerFormCron,
+    schedulerFormDesc,
+    setSchedulerFormDesc,
+    schedulerFormError,
+    setSchedulerFormError,
+    schedulerFormLoading,
+    setSchedulerFormLoading,
+    schedulerFormName,
+    setSchedulerFormName,
+    schedulerFormTaskId,
+    setSchedulerFormTaskId,
+    schedulers,
+    setSchedulers,
+    showSchedulerForm,
+    setShowSchedulerForm,
+  };
+}
+
+function useTaskStepFormState() {
   const [taskSteps, setTaskSteps] = useState<Record<string, PanelTaskStepRow[]>>(
     {},
   );
@@ -36,28 +59,10 @@ export function useAdminWorkflowState() {
   const [stepFormError, setStepFormError] = useState<string | null>(null);
 
   return {
-    editingScheduler,
-    setEditingScheduler,
     editingStep,
     setEditingStep,
     expandedSteps,
     setExpandedSteps,
-    schedulerFormCron,
-    setSchedulerFormCron,
-    schedulerFormDesc,
-    setSchedulerFormDesc,
-    schedulerFormError,
-    setSchedulerFormError,
-    schedulerFormLoading,
-    setSchedulerFormLoading,
-    schedulerFormName,
-    setSchedulerFormName,
-    schedulerFormTaskId,
-    setSchedulerFormTaskId,
-    schedulers,
-    setSchedulers,
-    showSchedulerForm,
-    setShowSchedulerForm,
     showStepForm,
     setShowStepForm,
     stepFormAgentId,
@@ -87,4 +92,10 @@ export function useAdminWorkflowState() {
     taskSteps,
     setTaskSteps,
   };
+}
+
+export function useAdminWorkflowState() {
+  const schedulerForm = useSchedulerFormState();
+  const taskStepForm = useTaskStepFormState();
+  return { ...schedulerForm, ...taskStepForm };
 }

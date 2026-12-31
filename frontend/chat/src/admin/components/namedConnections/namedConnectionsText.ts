@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 import type { ConnectionUsage, LastTest, NamedConnection, NamedConnector } from "./namedConnectionsTypes";
 import { scopeLabel } from "./namedConnectionsForm";
 

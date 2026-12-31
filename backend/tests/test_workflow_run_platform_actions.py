@@ -9,9 +9,10 @@ from sqlalchemy import select
 
 from app.models import CodeRepository, UserLinkedAccount, WorkflowRun
 from app.models.runtime.secure_work import WorkItem, WorkItemWorkflowDefinition, WorkPullRequest
-from app.services.approval.resolution_service import decide_pending_approval
 from app.services.flow_definitions import validate_flow_definition
 from app.services.linked_accounts.resolution import scm_platform
+from app.services.repository_identity import parse_repository
+from app.services.workflow_runs.approvals import decide_pending_approval
 from app.services.workflow_runs.platform import ci, jira, pr_adoption, repo_ref, scm
 from app.services.workflow_runs.platform import dispatch as dispatch_module
 from app.services.workflow_runs.platform.dispatch import ToolOutcome, read_outcome
@@ -250,8 +251,8 @@ def test_jenkins_test_reports_become_per_test_results():
     assert {test_id: value["outcome"] for test_id, value in entry["results"].items()} == {
         "tests/test_totals.py::test_rounds_half_up": "failed", "tests/test_totals.py::test_zero": "passed",
         "tests/test_totals.py::test_slow": "skipped"}
-    assert repo_ref.parse_repository("gitlab:group/sub/project").path == "group/sub/project"
-    assert repo_ref.parse_repository("svn:repo") is None
+    assert parse_repository("gitlab:group/sub/project").path == "group/sub/project"
+    assert parse_repository("svn:repo") is None
     assert isinstance(ToolOutcome("succeeded"), ToolOutcome)
 
 

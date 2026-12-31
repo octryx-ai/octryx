@@ -1,4 +1,4 @@
-import { agentPageHref } from "../../agentLinks";
+import { agentPageHref } from "../../../features/navigation/agentLinks";
 import type { PanelTaskRow, PanelTaskStepRow } from "../taskTypes";
 
 // Steps of an Action explicitly bound to its agent. Such an Action runs its selected agent
@@ -46,33 +46,37 @@ export function BoundActionAgentSteps({
           </span>
         )}
       </div>
-      {sortedSteps.length ? (
-        <div className="steps-list" data-testid="bound-action-saved-steps">
-          <div
-            className="admin-panel__cell--muted"
-            style={{ padding: "0 0.5rem", fontSize: "var(--ds-text-xs)" }}
-          >
-            Saved action steps, shown as stored. They are not edited here. A
-            direct agent run does not execute them, and while any of them is
-            enabled, runs of this action are refused.
-          </div>
-          {sortedSteps.map((step) => (
-            <div
-              key={step.id}
-              className={`step-item ${!step.is_enabled ? "step-item--disabled" : ""}`}
-            >
-              <div className="step-item__pos">{step.position}</div>
-              <div className="step-item__type">{step.step_type}</div>
-              <div className="step-item__info">
-                <div className="step-item__name">{step.name}</div>
-                <div className="step-item__meta">
-                  {step.is_enabled ? "enabled" : "disabled"}
-                </div>
-              </div>
+      {sortedSteps.length ? <SavedActionSteps steps={sortedSteps} /> : null}
+    </div>
+  );
+}
+
+function SavedActionSteps({ steps }: { steps: PanelTaskStepRow[] }) {
+  return (
+    <div className="steps-list" data-testid="bound-action-saved-steps">
+      <div
+        className="admin-panel__cell--muted"
+        style={{ padding: "0 0.5rem", fontSize: "var(--ds-text-xs)" }}
+      >
+        Saved action steps, shown as stored. They are not edited here. A
+        direct agent run does not execute them, and while any of them is
+        enabled, runs of this action are refused.
+      </div>
+      {steps.map((step) => (
+        <div
+          key={step.id}
+          className={`step-item ${!step.is_enabled ? "step-item--disabled" : ""}`}
+        >
+          <div className="step-item__pos">{step.position}</div>
+          <div className="step-item__type">{step.step_type}</div>
+          <div className="step-item__info">
+            <div className="step-item__name">{step.name}</div>
+            <div className="step-item__meta">
+              {step.is_enabled ? "enabled" : "disabled"}
             </div>
-          ))}
+          </div>
         </div>
-      ) : null}
+      ))}
     </div>
   );
 }

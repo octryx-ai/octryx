@@ -1,6 +1,9 @@
-// The phased canvas's framing: the whole chart or its start when the set of boxes changes, and a new box in view.
+// The phased canvas's framing: the opening view, the view after the set of boxes, the direction or the folding changes,
+// a new box brought into view, and what the canvas controls do.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useReactFlow } from "@xyflow/react";
+import type { MutableRefObject } from "react";
+import type { useReactFlow } from "@xyflow/react";
+import { fitsReadably, fitViewport, openingViewport, startViewport, type CanvasViewport, type FrameBox } from "./canvasFraming";
 import { BOX_HEIGHT, BOX_WIDTH, type GraphBox, type PhasedGraph, type Point } from "./phasedGraphTypes";
 import { type GraphLayout } from "./phasedGraphLayout";
 import type { CanvasEditing } from "./phasedCanvasTypes";
@@ -10,78 +13,114 @@ type PhasedCanvasFramingInput = {
   layout: GraphLayout;
   positions: Map<string, Point>;
   drawn: GraphBox[];
+  folded: ReadonlySet<string>;
+  heights: Map<string, number>;
   width: number;
   height: number;
+  minZoom: number;
   editing: boolean;
   lr: boolean;
   edit?: CanvasEditing;
-  view: Pick<ReturnType<typeof useReactFlow>, "fitView" | "setViewport" | "setCenter" | "getZoom">;
+  view: Pick<ReturnType<typeof useReactFlow>, "setViewport" | "setCenter" | "getZoom">;
 };
 
 export function usePhasedCanvasFraming({
-  graph, layout, positions, drawn, width, height, editing, lr, edit, view,
+  graph, layout, positions, drawn, folded, heights, width, height, minZoom, editing, lr, edit, view,
 }: PhasedCanvasFramingInput) {
-  const { fitView, setViewport, setCenter, getZoom } = view;
-  // Framing when the workflow (its set of boxes) changes: the whole chart when it is readable, else its start at a
-  // readable zoom (a long workflow); the Fit button of the controls always shows all of it. While editing, a chart
-  // that fits readably is framed whole again when a box comes or goes; a long one keeps its view and a new box is
-  // brought into view on its own (`edit.focus`).
+  const { setViewport, setCenter, getZoom } = view;
   const [ready, setReady] = useState(false);
-  const framedOnce = useRef(false);
-  const shape = `${layout.direction}|${graph.boxes.map((box) => box.id).join("|")}`;
-  const positionsRef = useRef(positions);
-  positionsRef.current = new Map(drawn.flatMap((box) => (positions.has(box.id) ? [[box.id, positions.get(box.id)!] as const] : [])));
+  // The person panned or zoomed since the last framing: a resized canvas (a panel opens) then keeps their view.
+  const moved = useRef(false);
+  const framedShape = useRef<string | null>(null);
+  const arrangement = `${layout.direction}|${[...folded].sort().join("|")}`;
+  const shape = `${arrangement}|${graph.boxes.map((box) => box.id).join("|")}`;
+  const boxesRef = useRef<FrameBox[]>([]);
+  boxesRef.current = drawn.flatMap((box) => {
+    const point = positions.get(box.id);
+    return point ? [{ id: box.id, x: point.x, y: point.y, height: heights.get(box.id) }] : [];
+  });
+  const startId = drawn.find((box) => box.family === "start")?.id;
   // The boxes' positions arrive one render after the boxes themselves: frame once every box has one.
   const placed = graph.boxes.every((box) => positions.has(box.id));
+
+  const show = useCallback((next: CanvasViewport | null) => {
+    if (next) void setViewport(next);
+  }, [setViewport]);
   const frame = useCallback(() => {
-    const points = [...positionsRef.current.values()];
-    if (!points.length || !width || !height) return;
-    const minX = Math.min(...points.map((point) => point.x)) - 140;
-    const maxX = Math.max(...points.map((point) => point.x)) + BOX_WIDTH + 60;
-    const minY = Math.min(...points.map((point) => point.y)) - 30;
-    const maxY = Math.max(...points.map((point) => point.y)) + BOX_HEIGHT + 40;
-    const fit = Math.min(width / (maxX - minX), height / (maxY - minY), 1);
-    if (editing && fit < 0.6 && framedOnce.current) return;
-    framedOnce.current = true;
-    if (fit >= 0.6) {
-      if (editing) {
-        // From the positions themselves: a box just added is not measured yet, so fitView would leave it out.
-        const zoom = Math.min(1, 0.92 * fit);
-        void setViewport({ x: (width - (maxX - minX) * zoom) / 2 - minX * zoom, y: (height - (maxY - minY) * zoom) / 2 - minY * zoom, zoom });
-        return;
-      }
-      void fitView({ padding: 0.1, maxZoom: 1 });
-      return;
-    }
-    if (lr) {
-      const zoom = Math.max(0.6, Math.min(0.85, height / (maxY - minY)));
-      void setViewport({ x: -minX * zoom + 20, y: (height - (maxY - minY) * zoom) / 2 - minY * zoom, zoom });
-      return;
-    }
-    const zoom = Math.max(0.6, Math.min(0.85, width / (maxX - minX)));
-    void setViewport({ x: (width - (maxX - minX) * zoom) / 2 - minX * zoom, y: -minY * zoom, zoom });
-    // Only a new set of boxes, a new direction or a resized canvas re-frames; moving a box keeps the view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, placed, width, height, fitView, setViewport]);
+    const boxes = boxesRef.current;
+    const size = { width, height };
+    if (!boxes.length || !width || !height) return;
+    const before = framedShape.current;
+    if (before === shape && moved.current) return;
+    // While editing, a long chart keeps its view when a box comes or goes (`edit.focus` brings a new one into view);
+    // another direction or folding moves every box, so the old view would show an empty place.
+    const sameArrangement = before !== null && before.startsWith(`${arrangement}|`);
+    framedShape.current = shape;
+    if (editing && sameArrangement && !fitsReadably(boxes, size)) return;
+    moved.current = false;
+    show(openingViewport(boxes, startId, size, lr));
+  }, [arrangement, shape, startId, width, height, editing, lr, show]);
   useEffect(() => {
     if (!ready || !placed) return undefined;
     const timer = window.setTimeout(frame, 30);
     return () => window.clearTimeout(timer);
   }, [ready, placed, frame]);
-  const focus = edit?.focus;
+
+  const showBox = useCallback((id: string) => {
+    const box = boxesRef.current.find((item) => item.id === id);
+    if (!box) return;
+    moved.current = true;
+    void setCenter(box.x + BOX_WIDTH / 2, box.y + (box.height ?? BOX_HEIGHT) / 2, { zoom: Math.max(getZoom(), 0.7) });
+  }, [setCenter, getZoom]);
+  useFocusedBox({ focus: edit?.focus, ready, showBox, moved, boxesRef, width, height });
+  const controls = useFramingControls({ show, moved, boxesRef, startId, width, height, minZoom, lr });
+
+  return { setReady, showBox, ...controls };
+}
+
+type FramedCanvas = {
+  moved: MutableRefObject<boolean>;
+  boxesRef: MutableRefObject<FrameBox[]>;
+  width: number;
+  height: number;
+};
+
+// Brings the box an edit asks for into view.
+function useFocusedBox({ focus, ready, showBox, moved, boxesRef, width, height }: FramedCanvas & {
+  focus: CanvasEditing["focus"] | undefined;
+  ready: boolean;
+  showBox: (id: string) => void;
+}) {
+  // Each request is served once: a canvas resized later must not jump back to the box.
+  const served = useRef<number | null>(null);
   useEffect(() => {
-    if (!focus || !ready) return undefined;
+    if (!focus || !ready || served.current === focus.nonce) return undefined;
     const timer = window.setTimeout(() => {
-      // A chart that fits readably is framed whole (above); only a long one moves to the box.
-      const points = [...positionsRef.current.values()];
-      const spanX = Math.max(...points.map((point) => point.x)) - Math.min(...points.map((point) => point.x)) + BOX_WIDTH + 200;
-      const spanY = Math.max(...points.map((point) => point.y)) - Math.min(...points.map((point) => point.y)) + BOX_HEIGHT + 70;
-      if (width && height && Math.min(width / spanX, height / spanY) >= 0.6) return;
-      const point = positionsRef.current.get(focus.id);
-      if (point) void setCenter(point.x + BOX_WIDTH / 2, point.y + BOX_HEIGHT / 2, { zoom: Math.max(getZoom(), 0.7) });
+      served.current = focus.nonce;
+      // A readable chart nobody moved is framed whole (`frame`): the box is in view already.
+      if (!moved.current && fitsReadably(boxesRef.current, { width, height })) return;
+      showBox(focus.id);
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [focus, ready, setCenter, getZoom, width, height]);
+  }, [focus, ready, showBox, moved, boxesRef, width, height]);
+}
 
-  return setReady;
+// What the canvas controls do, and the mark a manual pan or zoom leaves.
+function useFramingControls({ show, moved, boxesRef, startId, width, height, minZoom, lr }: FramedCanvas & {
+  show: (next: CanvasViewport | null) => void;
+  startId: string | undefined;
+  minZoom: number;
+  lr: boolean;
+}) {
+  const fitAll = useCallback(() => {
+    moved.current = false;
+    show(fitViewport(boxesRef.current, { width, height }, minZoom));
+  }, [show, moved, boxesRef, width, height, minZoom]);
+  const goToStart = useCallback(() => {
+    moved.current = true;
+    show(startViewport(boxesRef.current, startId, { width, height }, lr));
+  }, [show, moved, boxesRef, startId, width, height, lr]);
+  const markMoved = useCallback(() => { moved.current = true; }, [moved]);
+
+  return { fitAll, goToStart, markMoved };
 }

@@ -5,7 +5,8 @@ import { PromptCatalogList } from "./PromptCatalogList";
 import { PromptDetailDrawer } from "./PromptDetailDrawer";
 import { PromptDraftEditor } from "./PromptDraftEditor";
 import { readPromptScopeFromSearch } from "../../editorLinks";
-import { SCOPE_LABEL, isOverridden, parseScopeKey, type ScopeRef } from "./promptCatalogModel";
+import { text as t, useLocale } from "../../../i18n/index";
+import { isOverridden, parseScopeKey, scopeInText, type ScopeRef } from "./promptCatalogModel";
 import { usePromptCatalogList, usePromptDetail } from "./usePromptCatalog";
 import "../governedRegistry/governedRegistry.css";
 import "./promptCatalog.css";
@@ -16,6 +17,7 @@ import "./promptCatalog.css";
 // workflow editor's "Texts of this workflow") shows the run texts with that scope chosen.
 // One drawer at a time: the key's detail, or the editor for a new draft version.
 export function AdminPromptCatalogTab({ currentUserId = "" }: { currentUserId?: string }) {
+  const locale = useLocale();
   const list = usePromptCatalogList();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -34,44 +36,12 @@ export function AdminPromptCatalogTab({ currentUserId = "" }: { currentUserId?: 
   return (
     <div className="ws-designer">
       <AreaPurpose
-        links={[{ tab: "agents", label: "Agents" }]}
+        links={[{ tab: "agents", label: t(locale, "Agents", "Agenten") }]}
       />
-      <div className="pc-row">
-        {/* A choice in the toolbar, not a third tab row under Platform › Advanced (two levels). */}
-        <select className="admin-users__toolbar-select" aria-label="System prompt text area" value={list.area ?? ""}
-          onChange={(event) => list.setArea(event.target.value || null)} data-testid="prompt-area">
-          <option value="">Prompts</option>
-          {list.collapsed.map((entry) => (
-            <option key={entry.area} value={entry.area}>
-              {entry.area === "tool" ? "Tool descriptions" : "MCP descriptions"} ({entry.count})
-            </option>
-          ))}
-        </select>
-        <input
-          className="admin-users__toolbar-input pc-search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search key or text"
-          aria-label="Search System prompt texts"
-        />
-        <label className="admin-panel__checkbox">
-          <input type="checkbox" checked={overriddenOnly} onChange={(event) => setOverriddenOnly(event.target.checked)} />
-          Overridden only
-        </label>
-      </div>
-      {scope ? (
-        <div className="pc-scope-banner" data-testid="pc-scope-banner">
-          <span>
-            Run texts of {SCOPE_LABEL[scope.scope_type].toLowerCase()} <code className="ws-mono">{scope.scope_id}</code>:
-            open a text to see what this {SCOPE_LABEL[scope.scope_type].toLowerCase()}'s runs use and to change it.
-          </span>
-          <button type="button" className="admin-panel__action-btn" onClick={() => setScope(null)}>
-            Show all texts
-          </button>
-        </div>
-      ) : null}
+      <PromptCatalogToolbar list={list} query={query} onQuery={setQuery} overriddenOnly={overriddenOnly} onOverriddenOnly={setOverriddenOnly} />
+      {scope ? <PromptScopeBanner scope={scope} onShowAll={() => setScope(null)} /> : null}
       <PromptRefusalBox refusal={list.refusal} />
-      {items === null && !list.refusal ? <div className="admin-panel__empty-state">Loading System prompt texts…</div> : null}
+      {items === null && !list.refusal ? <div className="admin-panel__empty-state">{t(locale, "Loading System prompt texts…", "System-Prompt-Texte werden geladen…")}</div> : null}
       {items ? <PromptCatalogList items={items} query={query} onOpen={setOpenKey} /> : null}
       {openKey ? (
         <PromptDrawers key={openKey} promptKey={openKey} initialScope={scope} currentUserId={currentUserId} onChanged={() => void list.reload()}
@@ -82,6 +52,58 @@ export function AdminPromptCatalogTab({ currentUserId = "" }: { currentUserId?: 
 }
 
 const RUN_AREA = "run";
+
+function PromptCatalogToolbar({ list, query, onQuery, overriddenOnly, onOverriddenOnly }: {
+  list: Pick<ReturnType<typeof usePromptCatalogList>, "area" | "setArea" | "collapsed">;
+  query: string;
+  onQuery: (query: string) => void;
+  overriddenOnly: boolean;
+  onOverriddenOnly: (only: boolean) => void;
+}) {
+  const locale = useLocale();
+  return (
+    <div className="pc-row">
+      {/* A choice in the toolbar, not a third tab row under Platform › Advanced (two levels). */}
+      <select className="admin-users__toolbar-select" aria-label={t(locale, "System prompt text area", "Bereich der System-Prompt-Texte")} value={list.area ?? ""}
+        onChange={(event) => list.setArea(event.target.value || null)} data-testid="prompt-area">
+        <option value="">Prompts</option>
+        {list.collapsed.map((entry) => (
+          <option key={entry.area} value={entry.area}>
+            {entry.area === "tool" ? t(locale, "Tool descriptions", "Tool-Beschreibungen") : t(locale, "MCP descriptions", "MCP-Beschreibungen")} ({entry.count})
+          </option>
+        ))}
+      </select>
+      <input
+        className="admin-users__toolbar-input pc-search"
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        placeholder={t(locale, "Search key or text", "Schlüssel oder Text suchen")}
+        aria-label={t(locale, "Search System prompt texts", "System-Prompt-Texte durchsuchen")}
+      />
+      <label className="admin-panel__checkbox">
+        <input type="checkbox" checked={overriddenOnly} onChange={(event) => onOverriddenOnly(event.target.checked)} />
+        {t(locale, "Overridden only", "Nur eigene Texte")}
+      </label>
+    </div>
+  );
+}
+
+function PromptScopeBanner({ scope, onShowAll }: { scope: ScopeRef; onShowAll: () => void }) {
+  const locale = useLocale();
+  const kind = scopeInText(scope.scope_type, locale);
+  return (
+    <div className="pc-scope-banner" data-testid="pc-scope-banner">
+      <span>
+        {t(locale, "Run texts of", "Lauftexte von")} {kind} <code className="ws-mono">{scope.scope_id}</code>:{" "}
+        {t(locale, `open a text to see what this ${kind}'s runs use and to change it.`,
+          "Öffnen Sie einen Text, um zu sehen, was die Läufe hier verwenden, und um ihn zu ändern.")}
+      </span>
+      <button type="button" className="admin-panel__action-btn" onClick={onShowAll}>
+        {t(locale, "Show all texts", "Alle Texte anzeigen")}
+      </button>
+    </div>
+  );
+}
 
 type DrawersProps = {
   promptKey: string;

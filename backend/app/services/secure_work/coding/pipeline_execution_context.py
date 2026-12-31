@@ -14,14 +14,15 @@ from ....models import (
     WorkItemChangeUnit,
     WorkItemStateEvent,
 )
+from ....models.runtime.work_persistence_compat import stored_preview
 from ....time_utils import utc_now
-from ..jira_values import blank_to_none, object_value, string_list
-from ..plans.redeclare import SUPERSEDED_UNIT_STATUS
+from ..work_item_values import blank_to_none, object_value, string_list
+from .execution_scope import selected_change_units
 
 
 async def _execution_context(db: AsyncSession, item: WorkItem, payload: dict[str, Any]) -> dict[str, Any]:
     plan = await _resolve_approved_change_plan(db, item, blank_to_none(payload.get("change_plan_id")))
-    selected_units = await _selected_change_units(db, item, payload.get("change_unit_ids"))
+    selected_units = await selected_change_units(db, item, payload.get("change_unit_ids"))
     blockers: list[dict[str, Any]] = []
     if plan is None:
         blockers.append(
@@ -141,7 +142,7 @@ def _stale_plan_blocker(item: WorkItem, plan: WorkChangePlan) -> dict[str, Any] 
     if source_updated and plan_cutoff and source_updated > plan_cutoff:
         return {
             "code": "source_changed_after_plan",
-            "message": "Jira source evidence changed after the approved Work Plan; execution requires re-planning.",
+            "message": "Source evidence changed after the approved Work Plan; execution requires re-planning.",
             "source_evidence": {
                 "last_source_updated_at": source_updated.isoformat(),
                 "plan_cutoff_at": plan_cutoff.isoformat(),
@@ -179,7 +180,7 @@ def _apply_pipeline_work_item_state(
         reason="Coding pipeline start evaluated the approved plan, source freshness, and execution blockers.",
         source="coding_pipeline",
         dry_run=False,
-        jira_sync_preview_json={"mode": "local_only", "will_mutate_jira": False},
+        source_sync_preview_json=stored_preview("local_only"),
         conflict_json={
             "change_plan_id": execution_context.get("change_plan_id"),
             "blockers": execution_context.get("blockers", []),
@@ -205,25 +206,6 @@ async def _resolve_approved_change_plan(
             .order_by(WorkChangePlan.version.desc(), WorkChangePlan.approved_at.desc())
         )
     ).scalars().first()
-
-
-async def _selected_change_units(
-    db: AsyncSession,
-    item: WorkItem,
-    raw_ids: Any,
-) -> list[WorkItemChangeUnit]:
-    ids = string_list(raw_ids)
-    stmt = (
-        select(WorkItemChangeUnit)
-        .where(
-            WorkItemChangeUnit.work_item_id == item.id,
-            WorkItemChangeUnit.status != SUPERSEDED_UNIT_STATUS,
-        )
-        .order_by(WorkItemChangeUnit.dependency_order.asc(), WorkItemChangeUnit.created_at.asc())
-    )
-    if ids:
-        stmt = stmt.where(WorkItemChangeUnit.id.in_(ids))
-    return list((await db.execute(stmt)).scalars().all())
 
 
 def _validation_commands(plan: WorkChangePlan | None, units: list[WorkItemChangeUnit]) -> list[dict[str, Any]]:

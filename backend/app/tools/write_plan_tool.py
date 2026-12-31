@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.connector_registry import field_normalizer
+
 from ..services.run_capability.chat_write_plan import (
     PLAN_KIND,
     PROPOSE_WRITE_PLAN,
@@ -12,14 +14,14 @@ from ..services.run_capability.chat_write_plan import (
     is_chat_plan_write,
     new_plan_id,
     plan_covers_all,
-    trusted_for_chat,
     trusted_skips_plan,
     uncovered,
 )
 from ..services.run_capability.chat_writes import chat_connector_write_permitted, chat_connector_writes_enabled
 from ..services.secret_masking import masked
+from ..services.tool_approval.write_plan_gate import trusted_for_chat
 from .context import ToolContext
-from .jira_impl._jira_issue_type_args import normalize_issue_type_args
+from .tool_previews import build_tool_change_preview
 
 
 def _requested_writes(params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -35,15 +37,13 @@ def _requested_writes(params: dict[str, Any]) -> list[dict[str, Any]]:
     return result
 
 
-# A write's fields in the one spelling its tool executes, so the card shows exactly what will be sent (otherwise
-# ``issuetype: "Epic"`` was shown and would have run as the default Task).
-_FIELD_NORMALIZERS = {"create_jira_ticket": normalize_issue_type_args}
+
 
 
 def _normalized(writes: list[dict[str, Any]]) -> list[dict[str, str]]:
     invalid = []
     for write in writes:
-        normalize = _FIELD_NORMALIZERS.get(write["tool"])
+        normalize = field_normalizer(write["tool"])
         if normalize is None:
             continue
         fields, problem = normalize(write["fields"])
@@ -67,10 +67,10 @@ def _invalid(writes: list[dict[str, Any]], context: ToolContext) -> list[dict[st
 
 
 async def _write_preview(write: dict[str, Any], index: int, connection: str, context: ToolContext) -> dict[str, Any]:
-    from ..services.tool_approval.previews import _chat_write_preview
-    from .definitions import get_tool_definition_metadata
+    from ..services.tool_approval.previews import chat_write_preview
+    from ..tool_definitions import get_tool_definition_metadata
 
-    shown = await _chat_write_preview(write["tool"], write["fields"], context, {"details": []})
+    shown = await chat_write_preview(write["tool"], write["fields"], context, tool_preview=build_tool_change_preview)
     from ..services.secret_masking import sealed_fields
 
     # Shown and stored masked; the real fields stay sealed for the confirmed write (secret_masking).
@@ -87,7 +87,7 @@ def _flat_details(request: str, writes: list[dict[str, Any]], scope: list[dict[s
     lines = [f"request: {request}"] if request else []
     for write in writes:
         via = f" via {write['connection']}" if write.get("connection") else ""
-        # The write in words (``approval/presentation``); the tool's name stays in the entry's ``tool``.
+        # The write in words (``tool_contracts/tool_texts``); the tool's name stays in the entry's ``tool``.
         lines.append(f"write {write['index'] + 1}: {write.get('title') or write['tool']}{via}")
         lines.extend(f"  {line}" for line in write["details"] if not line.startswith(("tool: ", "connection: ")))
     lines.extend(f"scope: {entry['kind']} {entry['value']}" for entry in scope)
@@ -139,9 +139,10 @@ class ProposeWritePlanTool:
         if all(trusted_skips_plan(write["tool"]) for write in writes) and await trusted_for_chat(
                 context.db, context.user_id, workspace_id):
             return {"status": "not_needed", "message": "Your role is trusted: perform the writes directly."}
-        from ..services.tool_approval.previews import _connection_label
+        from ..services.tool_approval.previews import write_connection_label
 
-        connections = [_connection_label(write["tool"], write["fields"], context.project_config) for write in writes]
+        connections = [write_connection_label(write["tool"], write["fields"], context.project_config)
+                       for write in writes]
         plan = active_plan(metadata)
         if plan_covers_all(plan, writes, connections):
             # Name the calls to make, so the next model call is the write itself.
@@ -167,8 +168,8 @@ class ProposeWritePlanTool:
     async def _ask(params: dict[str, Any], pending: list[tuple[dict[str, Any], str]], plan: dict[str, Any] | None,
                    metadata: dict[str, Any], context: ToolContext) -> dict[str, Any]:
         from ..services.approval import ensure_approval_request
-        from ..services.approval.presentation import plan_title
         from ..services.change_preview import build_change_request_fingerprint, upsert_change_preview
+        from ..services.change_preview.presentation import plan_title
 
         request = str(params.get("request") or "").strip()
         writes = [await _write_preview(write, index, connection, context)

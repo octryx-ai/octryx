@@ -11,19 +11,20 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
 from ....db import get_db
-from ....services.agent_gateway import git_upload
-from ....services.agent_gateway.contract import (
+from ....services.agent_gateway.identity import GatewayRefusal, identity_for_login, resolve_gateway_login
+from ....services.gateway_actions.git_token import mint_git_token, verify_git_token
+from ....services.gateway_actions.sessions import find_gateway_session
+from ....services.gateway_contract.agent import (
     HEADER_SESSION,
     HEADER_WORKSPACE,
     STATE_DENIED,
     STATE_NEEDS_CONFIGURATION,
     STATE_UNAUTHORIZED,
 )
-from ....services.agent_gateway.git_token import mint_git_token, verify_git_token
-from ....services.agent_gateway.identity import GatewayRefusal, identity_for_login, resolve_gateway_login
-from ....services.agent_gateway.sessions import find_gateway_session
-from ....services.workflow_runs.records import active_run_for_session
+from ....services.workflow_runs import git_upload
 from ....services.workflow_runs.workspace.gateway import REASON_NO_RUN
 from ._agent_gateway_http import _from_refusal, _refusal
 

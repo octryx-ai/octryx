@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.models import FlowDefinition, Project, User, UserProject, WorkflowRun, WorkflowRunEvent
 from app.models.runtime.flow_definition import FlowDefinitionVersion
+from app.services.flow_seed_contract import definition_digest
 from app.services.workflow_runs.binding import run_turn_resolution
 from app.services.workflow_runs.fragments.provenance import (
     node_provenance,
@@ -21,7 +22,6 @@ from app.services.workflow_runs.graph import graph_for_run, parse_phased_definit
 from app.services.workflow_runs.records import record_event, start_run
 from app.services.workflow_runs.run_lists import run_events
 from app.services.workflow_runs.run_sessions import new_bound_session
-from app.services.workflow_runs.seeding import definition_digest
 from app.services.workflow_runs.views import run_nodes
 from tests.phased_workflow_fixtures import admin_user, phase_turn, phased_definition, publish_phased, run_workspace
 from tests.policy_engine_support import bearer, make_user

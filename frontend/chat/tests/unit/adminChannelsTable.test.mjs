@@ -10,6 +10,7 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 
 import { makeLoader, text } from "./automationTestLoader.mjs";
+import { deliveryStatus } from "../../src/admin/components/channelTypes.ts";
 
 const { act } = TestRenderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,10 +83,10 @@ test("a row opens the side panel; Configure is the primary rightmost action, Rem
 });
 
 test("Outbound messages: no count cards; statuses read in words with their colour", () => {
-  const { AdminChannelDeliveryLogPanel, deliveryStatus } = loader("admin/components/AdminChannelDeliveryLogPanel.tsx");
-  assert.deepEqual({ ...deliveryStatus("dead_letter") }, { label: "Failed, no more retries", tone: "problem" });
-  assert.deepEqual({ ...deliveryStatus("sent") }, { label: "Sent", tone: "neutral" });
-  assert.deepEqual({ ...deliveryStatus("some_new_state") }, { label: "Some new state", tone: "neutral" });
+  const { AdminChannelDeliveryLogPanel } = loader("admin/components/AdminChannelDeliveryLogPanel.tsx");
+  assert.deepEqual(deliveryStatus("dead_letter"), { label: "Failed, no more retries", tone: "problem" });
+  assert.deepEqual(deliveryStatus("sent"), { label: "Sent", tone: "neutral" });
+  assert.deepEqual(deliveryStatus("some_new_state"), { label: "Some new state", tone: "neutral" });
   const log = { id: "l1", notification_id: null, subscription_id: null, template_id: null, user_id: null, project_id: null,
     event_type: "approval.requested", channel_type: "teams", channel_config_id: 1, target: "19:abc", status: "dead_letter",
     retry_count: 3, last_error: "403", created_at: null, sent_at: null };

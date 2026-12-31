@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { Field } from "../../../admin/components/restApis/restApisParts";
+import { Field } from "../../../features/restApis/restApisParts";
 import { loadWorkflows } from "../workApi";
-import { neutralLabel } from "../syncNames";
-import { syncChoices, syncModeOfSelect, syncSelectValue } from "./intakeSyncModel";
-import { writeBackSync } from "./restIntakeModel";
+import { neutralLabel } from "../../../features/work/syncNames";
+import { syncModeOfSelect, syncSelectValue } from "../../../features/work/intake/intakeSyncModel";
+import { writeBackSync } from "../../../features/work/intake/restIntakeModel";
+import { useFlowText } from "../flows/flowText";
+import { problemText, syncChoicesText } from "./intakeText";
 
 // The Sync of one intake source (backend), the same for every source type in the How step. `workflowMode` is
 // the Workspace workflow's mode as the overview reports it; without one (no intake follows the workflow yet) the
@@ -17,6 +19,7 @@ export function IntakeSyncField({ mode, workflowMode, workspaceId, error, onChan
   error?: string;
   onChange: (mode: string | null) => void;
 }) {
+  const { locale, t } = useFlowText();
   const [read, setRead] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     if (workflowMode !== undefined || !workspaceId) return;
@@ -30,10 +33,11 @@ export function IntakeSyncField({ mode, workflowMode, workspaceId, error, onChan
   }, [workflowMode, workspaceId]);
   const now = workflowMode !== undefined ? workflowMode : read;
   return (
-    <Field label={neutralLabel("sync_mode")} error={error} testId="intake-sync-mode"
-      hint="Whether this source's write-backs only preview or also write. A transition without a person is only proposed.">
+    <Field label={t(neutralLabel("sync_mode"), "Synchronisierung")} error={error ? problemText(error, locale) : undefined} testId="intake-sync-mode"
+      hint={t("Whether this source's write-backs only preview or also write. A transition without a person is only proposed.",
+        "Ob das Rückschreiben in diese Quelle nur als Vorschau läuft oder auch schreibt. Ein Übergang ohne einen Menschen wird nur vorgeschlagen.")}>
       <select className="admin-panel__input" value={syncSelectValue(mode)} onChange={(event) => onChange(syncModeOfSelect(event.target.value))}>
-        {syncChoices(now).map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+        {syncChoicesText(now, locale).map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select>
     </Field>
   );

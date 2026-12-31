@@ -1,0 +1,30 @@
+PRESET = {
+    "label": "Terraform / OpenTofu",
+    "description": "Local terraform or opentofu execution against an allowed workspace root.",
+    "fields": [
+        "terraform_root",
+        "terraform_binary",
+        "terraform_use_opentofu",
+        "terraform_workspace",
+        "terraform_allowed_workspaces",
+        "terraform_var_file",
+        "terraform_plugin_cache_dir",
+    ],
+    "tools": [
+        {"name": "plan", "description": "Run terraform or opentofu plan"},
+        {"name": "apply", "description": "Run terraform or opentofu apply with approval"},
+        {"name": "show_state", "description": "Show current state"},
+        {"name": "list_resources", "description": "List resources from state"},
+        {"name": "get_output", "description": "Read outputs"},
+        {"name": "workspace_select", "description": "Select or create a workspace"},
+    ],
+    "example": {
+        "terraform_root": "infra/terraform",
+        "terraform_binary": "terraform",
+        "terraform_use_opentofu": False,
+        "terraform_workspace": "prod",
+        "terraform_allowed_workspaces": ["dev", "prod"],
+        "terraform_var_file": "env/prod.tfvars",
+        "terraform_plugin_cache_dir": ".terraform.d/plugin-cache",
+    },
+}

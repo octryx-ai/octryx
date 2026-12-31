@@ -18,7 +18,7 @@ from .run_report import current_withheld
 
 ENFORCE_AUDIT_ACTION = "knowledge_source_acl_enforce_changed"
 RELEASE_NOTE = ("Each source's next sync ingests these items with their restriction; an item whose restriction its "
-                "source cannot expand (e.g. a Jira security level) stays withheld.")
+                "source cannot expand (e.g. an issue security level) stays withheld.")
 
 
 async def withheld_restricted_items(db: AsyncSession, project_id: str) -> int:

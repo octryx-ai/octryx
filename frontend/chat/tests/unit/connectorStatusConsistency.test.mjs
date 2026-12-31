@@ -9,7 +9,7 @@ process.env.TZ = "Europe/Zurich";
 
 import assert from "node:assert/strict";
 
-import { formatDateTime } from "../../src/admin/utils/dateTime.ts";
+import { formatDateTime } from "../../src/features/format/dateTime.ts";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -24,8 +24,8 @@ import {
   savedProjectLimitCount,
 } from "../../src/admin/components/projectsTab/ProjectConnectorSettingsHelpers.ts";
 import { healthText } from "../../src/admin/components/projectsTab/workspaceConnectionMessages.ts";
-import { formatRelativeTime } from "../../src/admin/utils/formatters.ts";
-import { serverTimeOf } from "../../src/admin/utils/serverTime.ts";
+import { formatRelativeTime } from "../../src/features/format/formatters.ts";
+import { serverTimeOf } from "../../src/features/format/serverTime.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -79,7 +79,7 @@ test("'Connected' needs a successful check; a failing check shows its problem; n
 
 test("rendered U1: the card shows the failure instead of 'Connected', does not repeat it, and has no latency figure", () => {
   const { ConfiguredConnectorHeader } = load("admin/components/connectorsTab/ConfiguredConnectorHeader.tsx");
-  const formatters = load("admin/utils/formatters.ts");
+  const formatters = load("features/format/formatters.ts");
   const ctx = {
     CONNECTOR_ICONS: {}, formatRelativeTime: formatters.formatRelativeTime,
     connectorHealthStatusClass: formatters.connectorHealthStatusClass, formatConnectorHealthStatus: formatters.formatConnectorHealthStatus,
@@ -121,7 +121,7 @@ test("The limit badge counts limits saved for this Workspace, not the fields the
 
 test("rendered U2: the Workspace connector table shows the saved limit count", async () => {
   const { ProjectConnectorSettingsSection } = load("admin/components/projectsTab/ProjectConnectorSettingsSection.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const access = (connector_name, label, project_limits) => ({
     connector_name, label, description: "", limit_fields: ["confluence_allowed_spaces", "confluence_allowed_pages"],
     global_configured: true, global_active: true, project_enabled: true, project_limits, inherited_limits: {},

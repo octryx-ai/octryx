@@ -188,8 +188,8 @@ async def test_the_operations_layer_builds_the_inventory_from_the_connector_kind
 
 
 def test_a_rendered_inventory_names_its_cluster_whole_in_the_graph():
+    from app.connector_packs.kubernetes.records import extract as extract_inventory
     from app.services.knowledge.structured.facts import SpanRef
-    from app.services.knowledge.structured.ops_records import extract_inventory
 
     cluster = "arn:aws:eks:eu-central-1:1:cluster/shop"
     text = k8s.render_inventory(cluster, "shop-test", [k8s.deployment_of(_deployment("a-deployment", "img/a:1"))],

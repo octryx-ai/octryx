@@ -28,6 +28,9 @@ def _with_graph_agent_guidance(result: dict[str, Any]) -> dict[str, Any]:
             )
         else:
             guidance.append("Graph index has staleness warnings; check freshness before relying on snippets.")
+    if payload.get("decision_context"):
+        guidance.append("Use knowledge_read to verify each rationale against the cited passage. A Git link is a lead. "
+                        "Separate prior decisions from current validity and report missing evidence.")
     if guidance:
         existing = payload.get("agent_guidance")
         payload["agent_guidance"] = [*existing, *guidance] if isinstance(existing, list) else guidance

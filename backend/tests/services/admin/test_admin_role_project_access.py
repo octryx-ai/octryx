@@ -218,9 +218,12 @@ async def test_admin_project_access_panel_api_updates_user_assignments(client, a
     assert projects.status_code == 200, projects.text
     project_id = projects.json()[0]["id"]
 
+    url = f"/admin/chat/api/panel/projects/{project_id}/access"
+    before = (await client.get(url, headers=auth_headers)).json()["revision"]
+    guarded = {**auth_headers, "If-Match": f'"{before}"'}
     updated = await client.put(
         f"/admin/chat/api/panel/projects/{project_id}/access",
-        headers=auth_headers,
+        headers=guarded,
         json={"assignments": [{"user_id": created.json()["id"], "project_role": "member"}]},
     )
     assert updated.status_code == 200, updated.text
@@ -230,3 +233,10 @@ async def test_admin_project_access_panel_api_updates_user_assignments(client, a
     loaded = await client.get(f"/admin/chat/api/panel/projects/{project_id}/access", headers=auth_headers)
     assert loaded.status_code == 200, loaded.text
     assert loaded.json()["rules"]
+
+    assert payload["revision"] == loaded.json()["revision"] != before
+    conflict = await client.put(url, headers=guarded, json={"assignments": []})
+    assert conflict.status_code == 412, conflict.text
+    current = (await client.get(url, headers=auth_headers)).json()
+    assert current["revision"] == payload["revision"]
+    assert current["assignments"] == payload["assignments"]

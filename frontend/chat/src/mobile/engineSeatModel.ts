@@ -1,14 +1,12 @@
 // What a payload does not carry is left out, never guessed.
 
-import { engineLabel } from "../chat/engines/engineModel";
-import { readableModelName } from "../chat/devices/modelNames";
-import type { MyDevice } from "../chat/devices/devicesModel";
-import { CODEX_SEAT_LABEL, readCodexSeat } from "../admin/components/dataClassification/codexSeatModel";
-import { seatReasonText } from "../admin/components/dataClassification/dataClassificationSeat";
-import { seatStateView } from "../admin/components/dataClassification/seatStateModel";
-
-export const ROUTE_SEAT = "Own subscription";
-export const ROUTE_GOVERNED = "Company model";
+import { engineLabel } from "../features/engines/engineModel";
+import { ROUTE_GOVERNED, ROUTE_SEAT } from "../features/engines/engineRoutes";
+import { readableModelName } from "../features/engines/modelNames";
+import type { MyDevice } from "../features/devices/devicesModel";
+import { CODEX_SEAT_LABEL, readCodexSeat } from "../features/dataClassification/codexSeatModel";
+import { seatReasonText } from "../features/dataClassification/dataClassificationSeat";
+import { seatStateView } from "../features/dataClassification/seatStateModel";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

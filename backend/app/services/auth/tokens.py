@@ -15,6 +15,7 @@ from ...auth_cookie_policy import ACCESS_TOKEN_COOKIE, PHONE_ACCESS_COOKIE
 from ...bcrypt_cost import bcrypt_salt
 from ...config import get_settings
 from ...time_utils import utc_now_aware
+from ..phone_access.contract import ACCESS_CLAIM
 
 settings = get_settings()
 JWT_ALGORITHM = "HS256"
@@ -73,7 +74,7 @@ def _verify_refresh_token_bcrypt(token: str, stored_hash: str) -> bool:
 # A paired phone's access token (Octryx Mobile) names the phone; only the callers that check the phone in the
 # database (``get_current_user`` and the chat API principal) accept it. Session stream tokens carry ``scope`` and
 # ``sid``: they open one session's stream and are never a web access token.
-PHONE_SESSION_CLAIM = "msid"
+PHONE_SESSION_CLAIM = ACCESS_CLAIM
 _NOT_WEB_ACCESS_CLAIMS = ("scope", "sid", "client_id", "grant_id")
 
 

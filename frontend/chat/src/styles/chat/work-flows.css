@@ -1,42 +1,146 @@
-/* Work › Flows: one row per flow, the form for a new daily brief, then the Workspace's sources. */
-.work-flows { display: grid; gap: 1rem; }
-.work-flows__row, .work-flows__new, .work-flows__sources {
-  display: grid; gap: 0.5rem; padding: 0.75rem 1rem;
-  border: 1px solid var(--border-soft); border-radius: var(--ds-radius-lg); background: var(--surface-overlay);
+/* Work › Flows: one row per flow, then the parts that open when needed (new flow, daily brief, sources, places). */
+.work-flows { display: grid; gap: var(--ds-space-4); min-width: 0; }
+
+.work-flows__row,
+.work-flows__section,
+.work-flows__brief {
+  min-width: 0;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--cs-surface-raised);
 }
-.work-flows__row > span, .work-flows__hint { color: var(--muted-strong); font-size: var(--ds-text-md); }
+
+.work-flows__row,
+.work-flows__brief { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) var(--ds-space-4); }
+
+.work-flows__row > span,
+.work-flows__hint,
+.work-flows__item-facts,
+.work-flows__gaps { color: var(--cs-ink-muted); font-size: var(--ds-text-sm); }
+
+.work-flows__hint { margin: 0; }
+.work-flows__name { min-width: 0; color: var(--cs-ink); font-weight: var(--ds-weight-strong); overflow-wrap: anywhere; }
 .work-flows__row [data-testid="work-flows-cost"] { font-variant-numeric: tabular-nums; }
-.work-flows__actions, .work-flows__picker, .work-flows__edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.work-flows__new h2, .work-flows__sources h2 { margin: 0; font-size: var(--ds-font-size, 0.82rem); font-weight: var(--ds-weight-strong); }
-.work-flows__new fieldset { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0; padding: 0; border: 0; }
-.work-flows__new label { display: inline-flex; align-items: center; gap: 0.35rem; }
-.work-flows__problem { margin: 0; color: var(--status-danger, var(--text)); }
-.work-flows__sources ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.work-flows__source { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-.flow-editor { display: grid; gap: 0.75rem; }
-.flow-editor__line { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.flow-editor__end { justify-self: start; padding: 0.15rem 0.6rem; border: 1px solid var(--border-soft); border-radius: 999px;
-  color: var(--muted-strong); font-size: var(--ds-text-md); }
-.flow-editor__block { display: grid; gap: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border-soft);
-  border-left: 3px solid var(--accent, var(--border-soft)); border-radius: var(--ds-radius-lg); }
-.flow-editor__field { display: grid; gap: 0.25rem; }
-.flow-editor__line > li + li::before { content: "↓"; display: block; color: var(--muted-strong); text-align: left; }
-/* Places to post and one run's brief: one column, readable at phone width. */
-.work-flows__targets, .work-flows__brief {
-  display: grid; gap: 0.5rem; padding: 0.75rem 1rem; min-width: 0;
-  border: 1px solid var(--border-soft); border-radius: var(--ds-radius-lg); background: var(--surface-overlay);
+
+.work-flows__actions,
+.work-flows__picker,
+.work-flows__edit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.work-flows__picker { align-items: end; }
+.work-flows__actions--end { justify-content: flex-end; }
+
+/* A part that opens. The summary is the whole head, so it is one large target. */
+.work-flows__section-head,
+.work-flows__more > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  cursor: pointer;
+  list-style: none;
 }
-.work-flows__targets ul, .work-flows__items { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.work-flows__targets li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.work-flows__targets h2, .work-flows__brief h2, .work-flows__brief h3 { margin: 0; font-weight: var(--ds-weight-strong); }
-.work-flows__brief > button { justify-self: start; }
+.work-flows__section-head { padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-lg); }
+.work-flows__section-head::-webkit-details-marker,
+.work-flows__more > summary::-webkit-details-marker { display: none; }
+.work-flows__section-head::before,
+.work-flows__more > summary::before { content: "▸"; flex: none; color: var(--cs-ink-muted); }
+.work-flows__section[open] > .work-flows__section-head::before,
+.work-flows__more[open] > summary::before { content: "▾"; }
+.work-flows__section-head h2,
+.work-flows__brief h2,
+.work-flows__brief h3,
+.work-flows__brief h4 { margin: 0; font-weight: var(--ds-weight-strong); }
+.work-flows__section-head h2 { font-size: var(--ds-text-md); }
+.work-flows__section-body { display: grid; gap: var(--ds-space-3); justify-items: start; padding: 0 var(--ds-space-4) var(--ds-space-4); }
+.work-flows__section-body > * { min-width: 0; max-width: 100%; }
+.work-flows__section-body > ul,
+.work-flows__section-body > .flow-editor,
+.work-flows__section-body > .work-flows__field { width: 100%; }
+
+.work-flows__more { min-width: 0; }
+.work-flows__more > summary { min-height: var(--ds-control-md); color: var(--cs-ink-muted); font-size: var(--ds-text-sm); }
+.work-flows__more-body { display: grid; gap: var(--ds-space-3); justify-items: start; padding: var(--ds-space-2) 0 var(--ds-space-2) var(--ds-space-4); }
+
+.work-flows__section-head:focus-visible,
+.work-flows__more > summary:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; border-radius: var(--ds-radius-md); }
+
+.work-flows__field { display: grid; gap: var(--ds-space-1); min-width: 0; max-width: 32rem; }
+.work-flows__field > span { color: var(--cs-ink-muted); font-size: var(--ds-text-xs); }
+.work-flows__field > textarea { width: 100%; }
+.work-flows__new fieldset { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; padding: 0; border: 0; }
+
+/* A question before something is taken away or starts writing. */
+.work-flows__confirm {
+  display: grid;
+  gap: var(--ds-space-2);
+  flex-basis: 100%;
+  padding: var(--ds-space-3);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--cs-surface-sunken);
+}
+.work-flows__confirm > p { margin: 0; overflow-wrap: anywhere; }
+.work-area__button.work-area__button--danger { border-color: var(--cs-danger); background: var(--cs-danger-soft); color: var(--cs-danger-ink); }
+
+.work-flows__problem { margin: 0; color: var(--cs-danger-ink); overflow-wrap: anywhere; }
+.work-flows__note { color: var(--cs-ink-muted); font-size: var(--ds-text-sm); }
+
+.work-flows__sources,
+.work-flows__targets,
+.work-flows__items { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.work-flows__source,
+.work-flows__targets li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-4); overflow-wrap: anywhere; }
+
+/* One run's brief: one column, readable at phone width. */
+.work-flows__brief > .work-area__button { justify-self: start; }
 .work-flows__brief-text { min-width: 0; overflow-wrap: anywhere; }
 .work-flows__brief-plain { margin: 0; white-space: pre-wrap; }
-.work-flows__item-facts { display: block; color: var(--muted-strong); font-size: var(--ds-text-md); }
-.work-flows__gaps { margin: 0; padding-left: 1.1rem; color: var(--muted-strong); font-size: var(--ds-text-md); }
-/* The Start of a line: what starts the flow besides its schedule, readable at phone width. */
-.flow-editor__start { display: grid; gap: 0.4rem; padding: 0.6rem 0.75rem; border: 1px dashed var(--border-soft);
-  border-radius: var(--ds-radius-lg); list-style: none; min-width: 0; }
-.flow-editor__when, .flow-editor__when-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.flow-editor__when-list { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
-.flow-editor__when-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; overflow-wrap: anywhere; }
+.work-flows__item-facts { display: block; }
+.work-flows__gaps { margin: 0; padding-left: var(--ds-space-5); }
+
+/* The line of blocks and its Start. */
+.flow-editor { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.flow-editor__line { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.flow-editor__line > li { min-width: 0; }
+.flow-editor__line > li + li::before { content: "↓"; display: block; color: var(--cs-ink-muted); text-align: left; }
+.flow-editor__end {
+  justify-self: start;
+  padding: var(--ds-space-1) var(--ds-space-3);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-pill);
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-sm);
+}
+.flow-editor__block,
+.flow-editor__start { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3); border-radius: var(--ds-radius-lg); }
+.flow-editor__block { border: 1px solid var(--cs-border); border-left: 3px solid var(--cs-accent); }
+.flow-editor__start { border: 1px dashed var(--cs-border); }
+.flow-editor__field { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.flow-editor__when { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.flow-editor__when-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ds-space-2) var(--ds-space-3); flex-basis: 100%; }
+.flow-editor__when > .work-flows__more,
+.flow-editor__when-add > .work-flows__more { flex-basis: 100%; }
+.flow-editor__when-list { display: grid; gap: var(--ds-space-1); margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
+.flow-editor__when-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); overflow-wrap: anywhere; }
+
+/* Phone: one column, full-width fields, and every control a full touch target. */
+@media (max-width: 760px) {
+  .work-flows__section-head,
+  .work-flows__more > summary { min-height: var(--ds-control-touch); }
+
+  .work-flows .work-area__button,
+  .work-flows__brief .work-area__button,
+  .work-flows__confirm .work-area__button { min-height: var(--ds-control-touch); }
+
+  .work-flows input.admin-panel__input,
+  .work-flows select.admin-users__toolbar-select { width: 100%; height: var(--ds-control-touch); }
+
+  .work-flows .admin-panel__checkbox { min-height: var(--ds-control-touch); }
+
+  .work-flows__picker,
+  .work-flows__edit,
+  .flow-editor__when-add { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+
+  .work-flows__field { width: 100%; max-width: none; }
+  .work-flows__more-body { padding-left: 0; justify-items: stretch; }
+  .work-flows__section-body { justify-items: stretch; }
+}

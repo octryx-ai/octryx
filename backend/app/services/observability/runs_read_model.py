@@ -12,8 +12,8 @@ from sqlalchemy.orm import aliased
 
 from ...models import Project, Session, ToolCall, TurnTrace, TurnTraceSummary, UsageEvent, User
 from ...time_utils import ensure_utc, utc_now
+from ..run_records.summary import ORIGINS_BY_SOURCE, RUN_OUTCOMES, source_for_origin
 from .cost_states import cost_state_expression, run_cost_state
-from .run_summary import ORIGINS_BY_SOURCE, RUN_OUTCOMES, source_for_origin
 
 WINDOW_HOURS = (1, 24, 168)
 DEFAULT_WINDOW_HOURS = 24

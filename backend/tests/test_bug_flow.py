@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_runs.bugs.intake import fields_of, report_state
 from app.services.workflow_runs.bugs.report import text_for
 from app.services.workflow_runs.graph import parse_phased_definition
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.hands_on.reproduce import verdict
 
-SEEDS = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
-
 
 def _seed() -> dict:
-    return next(seed for seed in json.loads(SEEDS.read_text()) if seed["key"] == "bug-fix-reproduction")["definition"]
+    return next(seed for seed in phased_seeds() if seed["key"] == "bug-fix-reproduction")["definition"]
 
 
 def test_the_bug_seed_runs_from_the_report_to_fixed_in():

@@ -27,14 +27,16 @@ test("connections page: filters and table, the pending page and the error line",
     "/connectionsApi": { listConnections: async () => result, loadConnectionTypes: async () => [{ key: "jira", label: "Jira" }] },
     "/ConnectionDetailPanel": { ConnectionDetailPanel: () => null },
     "/AddConnectionPanel": { AddConnectionPanel: (props) => h("aside", { "data-types": props.types.length }) },
+    "/installedConnectors": { useInstalledConnectors: () => ({ status: "ready", retry: noop,
+      native: [{ key: "jira", label: "Jira", knowledge: true, tools: 1 }] }) },
   });
   const view = await mount(path, "ConnectionsPage", { projects: [{ id: "w-1", name: "Ops" }] }, { stubs: stubs({ kind: "ok", connections: CONNECTION_ROWS }) });
   assert.equal(byId(view.root, "connections-type-filter").length, 1);
   assert.match(text(view.root), /read only/);
-  assert.equal(digest(view), "624f515b51a744d7254389d243b59ec3e273f92b761017e6a2f2da2af3360acf");
+  assert.equal(digest(view), "286c76b2e26496cbca7ad859392e6e90fc96358081d5f872d21f32f42f4defd6");
   await act(async () => byId(view.root, "connections-add")[0].props.onClick());
   assert.equal(view.root.findAllByType("aside").length, 1);
-  assert.equal(digest(view), "78dbe0d37140bb52697c9e4943db43df6855fa773b1ad498ec14bc94b5b609f7");
+  assert.equal(digest(view), "e5b2b728e4e6b932a8cb77fcafc6ac5cf7583ff8b165e4623653e21d30aac489");
   const pending = await mount(path, "ConnectionsPage", { projects: [] }, { stubs: stubs({ kind: "needs_configuration" }) });
   assert.equal(byId(pending.root, "connections-pending").length, 1);
   assert.equal(digest(pending), "5505284419acb95e355d30530b7b7b3d6b7feebb2778be36d3a7b33993e43d03");

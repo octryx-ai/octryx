@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentDefinition
 from ..agent_visibility import visible_agent_clause, workspace_agent_clause
-from .turn_refusals import TurnRefusalState, TurnRefusedError
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 
 MENTION_AMBIGUOUS_DETAIL = "The prompt mentions more than one agent, or a name several agents share"
 _MENTION_OPENERS = frozenset("([{\"'")

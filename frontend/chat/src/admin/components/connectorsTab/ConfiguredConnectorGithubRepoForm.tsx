@@ -1,3 +1,4 @@
+import { useLocale } from "../../../i18n/index";
 import type { CSSProperties, ReactNode } from "react";
 
 type ConfiguredConnectorGithubRepoFormProps = {
@@ -7,6 +8,12 @@ type ConfiguredConnectorGithubRepoFormProps = {
 
 type RepoForm = Record<string, any>;
 type SetRepoForm = (update: (prev: any) => any) => void;
+const germanChoices = new Map([
+  ["Organization", "Organisation"], ["User", "Benutzer"], ["Private", "Privat"], ["Public", "Öffentlich"],
+  ["Auto", "Automatisch"], ["Native graph", "Integrierter Graph"], ["Disabled", "Deaktiviert"],
+  ["Create README", "README erstellen"], ["Create .gitignore", ".gitignore erstellen"],
+  ["Initial commit", "Erster Commit"], ["Register as code repository", "Als Code-Repository registrieren"],
+]);
 type Choice = { value: string; label: string };
 
 const OWNER_TYPES: Choice[] = [
@@ -67,6 +74,7 @@ function RepoTextField({ form, setForm, field, label, placeholder, style }: Fiel
 }
 
 function RepoSelectField({ form, setForm, field, label, choices, children }: FieldProps & { choices: Choice[]; children?: ReactNode }) {
+  const locale = useLocale();
   return (
     <div className="connector-field">
       <label className="connector-field__label">{label}</label>
@@ -82,7 +90,7 @@ function RepoSelectField({ form, setForm, field, label, choices, children }: Fie
       >
         {children}
         {choices.map((choice) => (
-          <option key={choice.value} value={choice.value}>{choice.label}</option>
+          <option key={choice.value} value={choice.value}>{locale === "de" ? germanChoices.get(choice.label) ?? choice.label : choice.label}</option>
         ))}
       </select>
     </div>
@@ -108,33 +116,35 @@ function RepoCheckbox({ form, setForm, field, label }: FieldProps) {
 }
 
 function RepoBasicsFields({ form, setForm, ownerPlaceholder }: { form: RepoForm; setForm: SetRepoForm; ownerPlaceholder: string }) {
+  const locale = useLocale();
   const shared = { form, setForm };
   return (
     <div className="connector-card__fields">
-      <RepoTextField {...shared} field="name" label="Repository name" placeholder="platform-api" />
-      <RepoTextField {...shared} field="owner" label="Owner override" placeholder={ownerPlaceholder} />
-      <RepoSelectField {...shared} field="owner_type" label="Owner type" choices={OWNER_TYPES} />
-      <RepoSelectField {...shared} field="visibility" label="Visibility" choices={VISIBILITIES} />
-      <RepoTextField {...shared} field="default_branch" label="Default branch" placeholder="main" />
-      <RepoTextField {...shared} field="local_path" label="Local bootstrap path" placeholder="/workspace/repos/platform-api" />
-      <RepoTextField {...shared} field="description" label="Description" placeholder="Primary service repository"
+      <RepoTextField {...shared} field="name" label={locale === "de" ? "Repository-Name" : "Repository name"} placeholder="platform-api" />
+      <RepoTextField {...shared} field="owner" label={locale === "de" ? "Abweichender Eigentümer" : "Owner override"} placeholder={ownerPlaceholder} />
+      <RepoSelectField {...shared} field="owner_type" label={locale === "de" ? "Eigentümertyp" : "Owner type"} choices={OWNER_TYPES} />
+      <RepoSelectField {...shared} field="visibility" label={locale === "de" ? "Sichtbarkeit" : "Visibility"} choices={VISIBILITIES} />
+      <RepoTextField {...shared} field="default_branch" label={locale === "de" ? "Standardbranch" : "Default branch"} placeholder="main" />
+      <RepoTextField {...shared} field="local_path" label={locale === "de" ? "Lokaler Pfad für die Ersteinrichtung" : "Local bootstrap path"} placeholder="/workspace/repos/platform-api" />
+      <RepoTextField {...shared} field="description" label={locale === "de" ? "Beschreibung" : "Description"} placeholder={locale === "de" ? "Hauptrepository des Dienstes" : "Primary service repository"}
         style={{ gridColumn: "1 / -1" }} />
     </div>
   );
 }
 
 function RepoCodeRepositoryFields({ form, setForm, projects }: { form: RepoForm; setForm: SetRepoForm; projects: any[] }) {
+  const locale = useLocale();
   const shared = { form, setForm };
   return (
     <div className="connector-card__fields">
-      <RepoSelectField {...shared} field="project_id" label="Project"
+      <RepoSelectField {...shared} field="project_id" label={locale === "de" ? "Projekt" : "Project"}
         choices={projects.map((project: any) => ({ value: project.id, label: project.name }))}>
-        <option value="">Select project</option>
+        <option value="">{locale === "de" ? "Projekt auswählen" : "Select project"}</option>
       </RepoSelectField>
-      <RepoSelectField {...shared} field="index_backend" label="Search backend" choices={INDEX_BACKENDS} />
-      <RepoSelectField {...shared} field="semantic_backend" label="Semantic backend" choices={SEMANTIC_BACKENDS} />
-      <RepoSelectField {...shared} field="structure_backend" label="Structure backend" choices={STRUCTURE_BACKENDS} />
-      <RepoSelectField {...shared} field="graph_backend" label="Graph backend" choices={GRAPH_BACKENDS} />
+      <RepoSelectField {...shared} field="index_backend" label={locale === "de" ? "Such-Backend" : "Search backend"} choices={INDEX_BACKENDS} />
+      <RepoSelectField {...shared} field="semantic_backend" label={locale === "de" ? "Semantik-Backend" : "Semantic backend"} choices={SEMANTIC_BACKENDS} />
+      <RepoSelectField {...shared} field="structure_backend" label={locale === "de" ? "Struktur-Backend" : "Structure backend"} choices={STRUCTURE_BACKENDS} />
+      <RepoSelectField {...shared} field="graph_backend" label={locale === "de" ? "Graph-Backend" : "Graph backend"} choices={GRAPH_BACKENDS} />
     </div>
   );
 }
@@ -143,6 +153,7 @@ export function ConfiguredConnectorGithubRepoForm({
   connector,
   ctx,
 }: ConfiguredConnectorGithubRepoFormProps) {
+  const locale = useLocale();
   const {
     githubConnectorRepoCreateLoading,
     githubConnectorRepoForm,
@@ -154,14 +165,14 @@ export function ConfiguredConnectorGithubRepoForm({
 
   return (
     <>
-      <div className="connector-card__tools-label">Create repository</div>
+      <div className="connector-card__tools-label">{locale === "de" ? "Repository erstellen" : "Create repository"}</div>
       <RepoBasicsFields {...shared} ownerPlaceholder={String(connector.public_fields.github_owner || "owner")} />
 
       <div
         className="admin-inline-actions"
         style={{ marginTop: 8, marginBottom: 8, flexWrap: "wrap" }}
       >
-        {CHECKBOXES.map((box) => <RepoCheckbox key={box.field} {...shared} field={box.field} label={box.label} />)}
+        {CHECKBOXES.map((box) => <RepoCheckbox key={box.field} {...shared} field={box.field} label={locale === "de" ? germanChoices.get(box.label) ?? box.label : box.label} />)}
       </div>
 
       {githubConnectorRepoForm.register_code_repository ? (
@@ -179,7 +190,7 @@ export function ConfiguredConnectorGithubRepoForm({
           }
           onClick={() => void handleCreateGithubConnectorRepository()}
         >
-          {githubConnectorRepoCreateLoading ? "Creating…" : "Create repository"}
+          {githubConnectorRepoCreateLoading ? (locale === "de" ? "Wird erstellt…" : "Creating…") : (locale === "de" ? "Repository erstellen" : "Create repository")}
         </button>
       </div>
     </>

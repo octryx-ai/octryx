@@ -10,6 +10,55 @@ from app.tools.context import ToolContext
 from ._admin_common import _require_admin
 
 
+async def _assign_roles(db: Any, user_id: str, role_names: list) -> str | None:
+    # Returns the first role name that does not exist; the caller then answers without a commit.
+    from sqlalchemy import select
+
+    from ...models import Role, UserRole
+
+    for role_name in role_names:
+        role = (await db.execute(select(Role).where(Role.name == role_name))).scalar_one_or_none()
+        if not role:
+            return str(role_name)
+        db.add(UserRole(user_id=user_id, role_id=role.id))
+    return None
+
+
+async def _replace_roles(db: Any, user_id: str, role_names: list) -> str | None:
+    from sqlalchemy import delete
+
+    from ...models import UserRole
+
+    await db.execute(delete(UserRole).where(UserRole.user_id == user_id))
+    return await _assign_roles(db, user_id, role_names)
+
+
+async def _change_email(context: ToolContext, user: Any, email: str) -> None:
+    from ...services.account_recovery_notice import notify_email_changed
+    from ...services.auth.audit import record_auth_audit_event
+
+    user.email = email
+    # Like the panel, an email change by an admin is audited and the person is told.
+    await notify_email_changed(context.db, user.id)
+    record_auth_audit_event(context.db, user_id=str(context.user_id), action="admin.user.updated",
+                            resource_type="user", resource_id=user.id,
+                            details={"target_username": user.username, "changed": ["email"], "via": "agent_tool"})
+
+
+async def _reset_password(context: ToolContext, user: Any, password: str) -> None:
+    from ...services.account_recovery_notice import notify_password_reset
+    from ...services.auth import hash_password
+    from ...services.auth.audit import record_auth_audit_event
+    from ...services.devices.credential import revoke_user_device_grants
+
+    user.password_hash = hash_password(password)
+    await revoke_user_device_grants(context.db, user_id=user.id)  # devices and paired phones end with it
+    await notify_password_reset(context.db, user.id)
+    record_auth_audit_event(context.db, user_id=str(context.user_id), action="admin.user.password_reset",
+                            resource_type="user", resource_id=user.id,
+                            details={"target_username": user.username, "via": "agent_tool"})
+
+
 class AdminListUsersTool:
     name = "admin_list_users"
     description = (
@@ -77,7 +126,7 @@ class AdminCreateUserTool:
 
         from sqlalchemy import select
 
-        from ...models import Personality, Role, User, UserRole
+        from ...models import Personality, User
         from ...services.auth import hash_password
 
         existing = await context.db.execute(select(User).where(User.username == username))
@@ -98,14 +147,9 @@ class AdminCreateUserTool:
         context.db.add(user)
         await context.db.flush()
 
-        assigned_roles = []
-        for role_name in roles:
-            role_result = await context.db.execute(select(Role).where(Role.name == role_name))
-            role = role_result.scalar_one_or_none()
-            if not role:
-                return {"error": f"Role '{role_name}' does not exist. Available: admin, operator, viewer"}
-            context.db.add(UserRole(user_id=user.id, role_id=role.id))
-            assigned_roles.append(role_name)
+        missing_role = await _assign_roles(context.db, user.id, roles)
+        if missing_role is not None:
+            return {"error": f"Role '{missing_role}' does not exist. Available: admin, operator, viewer"}
 
         context.db.add(Personality(user_id=user.id))
         await context.db.commit()
@@ -116,7 +160,7 @@ class AdminCreateUserTool:
                 "username": user.username,
                 "email": user.email,
                 "display_name": user.display_name,
-                "roles": assigned_roles,
+                "roles": roles,
                 "is_active": True,
             },
         }
@@ -140,11 +184,9 @@ class AdminUpdateUserTool:
         if not identifier:
             return {"error": "username or user_id is required"}
 
-        from sqlalchemy import delete as sa_delete
         from sqlalchemy import select
 
-        from ...models import Role, User, UserRole
-        from ...services.auth import hash_password
+        from ...models import User
 
         result = await context.db.execute(select(User).where((User.username == identifier) | (User.id == identifier)))
         user = result.scalar_one_or_none()
@@ -152,19 +194,10 @@ class AdminUpdateUserTool:
             return {"error": f"User '{identifier}' not found"}
 
         changes = []
-        from ...services.admin.governance.admin_user_service import _notify_account_recovery  # noqa: PLC0415
-        from ...services.auth.audit import record_auth_audit_event  # noqa: PLC0415
-
         if params.get("email") is not None:
             new_email = str(params["email"]).strip()
-            user.email = new_email
+            await _change_email(context, user, new_email)
             changes.append(f"email → {new_email}")
-            # Like the panel, an email change by an admin is audited and the person is told.
-            await _notify_account_recovery(context.db, user.id, "Your email address was changed by an administrator")
-            record_auth_audit_event(context.db, user_id=str(context.user_id), action="admin.user.updated",
-                                    resource_type="user", resource_id=user.id,
-                                    details={"target_username": user.username, "changed": ["email"],
-                                             "via": "agent_tool"})
         if params.get("display_name") is not None:
             user.display_name = str(params["display_name"]).strip()
             changes.append(f"display_name → {user.display_name}")
@@ -172,30 +205,17 @@ class AdminUpdateUserTool:
             pw = str(params["password"])
             if len(pw) < 8:
                 return {"error": "New password must be at least 8 characters"}
-            user.password_hash = hash_password(pw)
-            from ...services.devices.credential import revoke_user_device_grants  # noqa: PLC0415
-
-            await revoke_user_device_grants(context.db, user_id=user.id)  # devices and paired phones end with it
+            await _reset_password(context, user, pw)
             changes.append("password updated")
-            await _notify_account_recovery(context.db, user.id, "Your password was reset by an administrator")
-            record_auth_audit_event(context.db, user_id=str(context.user_id), action="admin.user.password_reset",
-                                    resource_type="user", resource_id=user.id,
-                                    details={"target_username": user.username, "via": "agent_tool"})
         if params.get("is_active") is not None:
             user.is_active = bool(params["is_active"])
             changes.append(f"is_active → {user.is_active}")
         if params.get("roles") is not None:
             new_roles = list(params["roles"])
-            await context.db.execute(sa_delete(UserRole).where(UserRole.user_id == user.id))
-            assigned = []
-            for role_name in new_roles:
-                role_result = await context.db.execute(select(Role).where(Role.name == role_name))
-                role = role_result.scalar_one_or_none()
-                if not role:
-                    return {"error": f"Role '{role_name}' does not exist"}
-                context.db.add(UserRole(user_id=user.id, role_id=role.id))
-                assigned.append(role_name)
-            changes.append(f"roles → {assigned}")
+            missing_role = await _replace_roles(context.db, user.id, new_roles)
+            if missing_role is not None:
+                return {"error": f"Role '{missing_role}' does not exist"}
+            changes.append(f"roles → {new_roles}")
 
         if not changes:
             return {"message": "No changes provided", "user_id": user.id}

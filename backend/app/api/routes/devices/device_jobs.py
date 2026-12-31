@@ -19,6 +19,7 @@ from ....services.devices.job_files import JobFileError, file_for_owner, request
 from ....services.devices.job_recovery import fail_stalled_turns
 from ....services.devices.jobs import mark_lost_jobs, owned_job, request_stop
 from ....services.devices.jobs_channel import publish
+from ....services.devices.runner_pool import job_on_pool
 
 router = APIRouter(tags=["devices"])
 MAX_EVENTS = 2000
@@ -59,6 +60,8 @@ async def thread_device_jobs(
         )).scalars().all()
         items.append({
             **serialize_job(job, device_name=device.name if device else ""),
+            # The chat reopens on the pool, never on the single runner that happened to take the turn.
+            "pool": await job_on_pool(db, job, device),
             "events": [{"seq": event.seq, "type": event.type, "body": event.body} for event in events],
             "approvals": [serialize_approval(approval) for approval in approvals],
             **({"partial": True, "since": since} if job.id in have else {}),

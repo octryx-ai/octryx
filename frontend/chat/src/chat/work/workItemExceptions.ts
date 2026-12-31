@@ -1,14 +1,15 @@
-import { sourceLabel } from "./incident/workSourceModel";
+import { isNativeSource, sourceBeforeNoun, sourceLabel } from "./incident/workSourceModel";
 import type { WorkItem } from "./workItemTypes";
 
 export type WorkException = { key: string; label: string; tone: "attention" | "danger" | "running" };
 
 const SYNC_PROBLEMS: Record<string, string> = {
-  removed_from_source_filter: "Removed from the Jira filter",
   conflict: "Sync conflict",
   "sync-error": "Sync failed",
   failed: "Sync failed",
 };
+
+const removedText = (item: WorkItem) => `Removed from the ${sourceBeforeNoun(item.source_type)} filter`;
 
 // A Done item never reads "Blocked", even while the automation eligibility still lists reasons.
 const CLOSED_STATES = new Set(["done", "closed", "cancelled", "canceled"]);
@@ -27,7 +28,8 @@ export function workItemExceptions(item: WorkItem): WorkException[] {
       ? { key: "review", label: "Agent may start · review", tone: "attention" }
       : { key: "agent", label: "Agent may start", tone: "running" });
   }
-  const sync = SYNC_PROBLEMS[String(item.sync_state || "").trim().toLowerCase()];
+  const syncState = String(item.sync_state || "").trim().toLowerCase();
+  const sync = syncState === "removed_from_source_filter" ? removedText(item) : SYNC_PROBLEMS[syncState];
   if (sync) exceptions.push({ key: "sync", label: sync, tone: "attention" });
   if (item.status_mapping?.source === "unmapped") exceptions.push({ key: "unmapped", label: "Status not mapped", tone: "attention" });
   return exceptions;
@@ -40,10 +42,10 @@ export function firstException(item: WorkItem): WorkException | null {
 const words = (value: string | null | undefined) => String(value || "").trim().replaceAll("_", " ");
 
 export function workItemDetailStatus(item: WorkItem): string {
-  const source = sourceLabel(item.source_type);
+  const source = sourceBeforeNoun(item.source_type);
   const status = words(item.source_status);
   return [
-    status ? `${source}: ${status}` : `No ${source} status`,
+    status ? `${sourceLabel(item.source_type)}: ${status}` : isNativeSource(item.source_type) ? "" : `No ${source} status`,
     words(item.work_state),
     item.priority ? `Priority ${words(item.priority)}` : "",
   ].filter(Boolean).join(" · ");

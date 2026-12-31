@@ -8,7 +8,7 @@ import {
 } from "./support/nocode-post.mjs";
 import { apiAs, connectJira, createPeople, createWorkspace, registerBriefModel, signIn } from "./support/nocode-setup.mjs";
 import {
-  addBlock, expectNoDefinitionText, flowRow, openEditor, openFlows, runAndApprove, shot,
+  addBlock, expectNoDefinitionText, flowRow, openEditor, openFlows, openSection, runAndApprove, shot,
 } from "./support/nocode-ui.mjs";
 import { describeStep, modelControl, seatStep } from "./support/nocode-words.mjs";
 import { startTeamsMock } from "./support/teams-mock.mjs";
@@ -45,6 +45,7 @@ test.setTimeout(360_000);
 async function connectSources(page, workspaceId) {
   await openFlows(page, workspaceId);
   const sources = page.getByTestId("work-flows-sources");
+  await openSection(sources);
   const octryx = sources.getByTestId("work-flows-source").filter({ hasText: /^Octryx/ });
   await octryx.getByRole("button", { name: "Connect" }).click();
   await expect(octryx).toContainText("Connected");
@@ -62,6 +63,7 @@ async function connectSources(page, workspaceId) {
 
 async function makeFromPreset(page, { name, sources, approval }) {
   const form = page.getByTestId("work-flows-new");
+  await openSection(form);
   await form.getByLabel("Name").fill(name);
   // The form keeps the last flow's choices: every source is set, not only the wanted ones ticked.
   for (const box of await form.getByRole("group", { name: "Read from" }).getByRole("checkbox").all()) {
@@ -102,6 +104,7 @@ async function buildInEditor(page, name) {
   await editor.getByRole("button", { name: "Publish" }).click();
   await expect(editor.getByRole("status")).toHaveText("Published: the next run uses it.");
   await row.getByRole("button", { name: "Close" }).click();
+  await row.getByTestId("work-flows-settings").locator("summary").click();
   await row.getByRole("button", { name: "Change when" }).click();
   await row.getByLabel("Days").selectOption({ label: "Mon–Fri" });
   await row.getByLabel("Time", { exact: true }).fill("08:00");

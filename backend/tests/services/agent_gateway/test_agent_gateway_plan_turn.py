@@ -7,8 +7,8 @@ import pytest
 from app.models import DeviceJob, Session
 from app.services.agent_gateway.capability import enforce_capability
 from app.services.agent_gateway.identity import GatewayIdentity
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
 from app.services.devices.run_trace import GATEWAY_JOB_KEY
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
 
 ROOT = "/work/repo"
@@ -56,7 +56,7 @@ async def test_a_codex_plan_turns_writes_are_refused_and_its_reads_pass(db):
 @pytest.mark.asyncio
 async def test_a_plan_job_stays_read_only_unless_a_person_let_claude_code_leave_the_plan(db, engine, child, edit):
     from app.services.agent_gateway.engine_keys import SESSION_ENGINE_KEY
-    from app.services.session.children.limits import CHILD_TASK_KEY, ORIGIN_CHILD
+    from app.services.session_contracts.child_limits import CHILD_TASK_KEY, ORIGIN_CHILD
 
     gateway, session_key = await _gateway(db)
     chat = Session(user_id=gateway.user_id, project_id=gateway.project_id, agent_type="diagnosis",

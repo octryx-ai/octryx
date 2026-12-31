@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +21,6 @@ from ...models import (
 )
 from ...models.agent.skill_catalog import SKILL_KIND_MCP_SERVER
 from ...time_utils import utc_now
-from ..skill_assignment_service import _load_project_with_policy, _sync_project_skill_bindings
 from .categories import tree
 from .effective import (
     CATEGORY_BINDING_PREFIX,
@@ -35,8 +34,15 @@ from .errors import SkillCatalogError
 from .extension import SURFACES
 from .lifecycle import etag
 from .readiness import readiness
+from .skill_bindings import replace_skill_bindings
 
 AUDIT_ASSIGNMENT_SAVED = "skill_catalog.assignment_saved"
+
+
+class LoadProject(Protocol):
+    # The caller loads the workspace and seeds its policy row if needed.
+
+    async def __call__(self, db: AsyncSession, *, project_id: str) -> Project: ...
 
 
 def assignment_digest(policy: WorkspaceSkillPolicy) -> str:
@@ -50,8 +56,8 @@ def _category_path(candidate) -> list[str]:
     return [candidate.parent.label, candidate.category.label] if candidate.parent else [candidate.category.label]
 
 
-async def assignment_view(db: AsyncSession, project_id: str) -> dict[str, Any]:
-    project = await _load_project_with_policy(db, project_id=project_id)
+async def assignment_view(db: AsyncSession, project_id: str, *, load_project: LoadProject) -> dict[str, Any]:
+    project = await load_project(db, project_id=project_id)
     policy = await workspace_policy(db, project.id)
     effective: dict[str, list[dict[str, Any]]] = {}
     withheld: dict[str, list[dict[str, Any]]] = {}
@@ -128,11 +134,11 @@ def _validated(payload: dict[str, Any]) -> tuple[str, list[str], list[str], list
 
 
 async def save_assignment(db: AsyncSession, project_id: str, payload: dict[str, Any], *, if_match: str | None,
-                          actor_id: str) -> dict[str, Any]:
+                          actor_id: str, load_project: LoadProject) -> dict[str, Any]:
     expected = etag(if_match)
     if not expected:
         raise SkillCatalogError("skill_assignment_if_match_required", 428)
-    project = await _load_project_with_policy(db, project_id=project_id)
+    project = await load_project(db, project_id=project_id)
     current = await workspace_policy(db, project.id)
     if assignment_digest(current) != expected:
         raise SkillCatalogError("skill_assignment_conflict", 409, digest=assignment_digest(current))
@@ -160,13 +166,13 @@ async def save_assignment(db: AsyncSession, project_id: str, payload: dict[str, 
     runtime = dict(policy_row.runtime_policy or {})
     runtime["skill_surfaces"] = surfaces
     policy_row.runtime_policy = runtime
-    await _sync_project_skill_bindings(db, project=project, selected_skills=skills)
+    await replace_skill_bindings(db, project=project, selected_skills=skills)
     await _sync_category_bindings(db, project, chosen)
     db.add(AuditLog(user_id=actor_id, action=AUDIT_ASSIGNMENT_SAVED, resource_type="project", resource_id=project.id,
                     details={"mode": mode, "skills": skill_ids, "categories": category_keys, "blocked": blocked,
                              "surfaces": surfaces}))
     await db.flush()
-    return await assignment_view(db, project.id)
+    return await assignment_view(db, project.id, load_project=load_project)
 
 
-__all__ = ["AUDIT_ASSIGNMENT_SAVED", "assignment_digest", "assignment_view", "save_assignment"]
+__all__ = ["AUDIT_ASSIGNMENT_SAVED", "LoadProject", "assignment_digest", "assignment_view", "save_assignment"]

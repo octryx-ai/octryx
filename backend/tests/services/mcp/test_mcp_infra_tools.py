@@ -8,18 +8,20 @@ import pytest
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select
 
+from app.connector_registry import mcp_classes
 from app.models import AuditLog, Project
 from app.services.connector_policy.service import upsert_connector_policy
 from app.services.mcp_connector_registration import register_connector_tools
 from app.services.mcp_connector_tools import CONNECTOR_MCP_TOOLS
-from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS, McpCaller, run_governed_mcp_tool
-from app.services.mcp_infra_tools import AWS_READ_TOOLS, CONTENT_IS_DATA, KUBERNETES_READ_TOOLS, NEVER_SERVED
-from app.services.tool_config import merge_tool_configs_into_project_config, upsert_tool_config
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS, GOVERNED_MCP_TOOLS, run_governed_mcp_tool
+from app.services.mcp_infra_tools import ACCESS_RULES, CONTENT_IS_DATA, NEVER_SERVED
+from app.services.tool_config import upsert_tool_config
+from app.services.workspace_connector_config import merge_tool_configs_into_project_config
+from app.tool_definitions import get_tool_definition_metadata
 from app.tools import kubernetes
 from app.tools.connectors import aws_core
 from app.tools.context import ToolContext
-from app.tools.definitions import get_tool_definition_metadata
 from app.tools.kubernetes_pods import ListPods
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.support.kubernetes_patch_support import patch_kubernetes
@@ -27,7 +29,7 @@ from tests.support.kubernetes_patch_support import patch_kubernetes
 SCOPES = ("knowledge:read", "knowledge:write")
 K8S = {"k8s_api_url": "https://k8s.example.test", "k8s_token": "k8s-token-value"}
 AWS = {"aws_region": "eu-central-1", "aws_access_key_id": "AKIAEXAMPLE", "aws_secret_access_key": "secret-value"}
-ALLOW_LIST = {tool.name for tool in (*KUBERNETES_READ_TOOLS, *AWS_READ_TOOLS)}
+ALLOW_LIST = {cls.name for key in ACCESS_RULES for cls in mcp_classes(key)}
 EXPECTED = {
     "list_k8s_namespaces", "list_k8s_pods", "get_k8s_deployments", "list_k8s_statefulsets", "list_k8s_services",
     "list_k8s_ingresses", "list_k8s_nodes", "get_k8s_events", "get_k8s_resource_usage", "describe_k8s_pod",
@@ -270,7 +272,7 @@ async def test_aws_over_mcp_needs_workspace_credentials_or_the_audited_admin_opt
 
 
 async def test_each_registered_tool_mirrors_the_chat_schema_and_forwards_every_argument():
-    from app.tools.definitions import get_all_definitions
+    from app.tool_definitions import get_all_definitions
 
     chat = get_all_definitions()
     forwarded: dict[str, dict] = {}

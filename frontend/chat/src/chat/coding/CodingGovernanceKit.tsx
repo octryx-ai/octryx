@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
+import { useLocale } from "../../i18n/index";
+import { pipelineText } from "./governance/deliveryPipelineGerman";
 import "./codingGovernance.css";
 
 // Shared building blocks for the Coding governance editors: right-side edit
@@ -31,16 +33,11 @@ export function GovernanceDrawer({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const locale = useLocale();
   const requestClose = () => {
-    if (!dirty || window.confirm("Discard unsaved changes?")) onClose();
+    if (!dirty || window.confirm(pipelineText(locale, "Discard unsaved changes?"))) onClose();
   };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") requestClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  useEscapeKey(requestClose);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
@@ -56,32 +53,64 @@ export function GovernanceDrawer({
       }}
     >
       <aside className="user-edit-panel coding-gov-drawer">
-        <div className="user-edit-panel__header">
-          <div>
-            <p className="user-edit-panel__header-label">{eyebrow}</p>
-            <h2 className="user-edit-panel__header-name">{title}</h2>
-          </div>
-          <button type="button" className="user-edit-panel__close" onClick={requestClose} aria-label="Close">
-            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinecap="round"><path d="M5 5l10 10M15 5L5 15" /></svg>
-          </button>
-        </div>
+        <DrawerHeader eyebrow={eyebrow} title={title} onClose={requestClose} />
         <form className="coding-gov-drawer__form" onSubmit={submit} noValidate>
           <div className="user-edit-panel__body coding-gov-drawer__body">{children}</div>
-          <div className="coding-gov-drawer__footer">
-            {error ? <div className="work-area__error" role="alert">{error}</div> : null}
-            <div className="coding-gov-drawer__actions">
-              <button type="button" className="work-area__button" onClick={requestClose}>
-                Cancel
-              </button>
-              {extraActions}
-              <button type="submit" className="work-area__button work-area__button--primary" disabled={saving}>
-                {saving ? savingLabel : submitLabel}
-              </button>
-            </div>
-          </div>
+          <DrawerFooter error={error} saving={saving} submitText={saving ? pipelineText(locale, savingLabel) : submitLabel}
+            extraActions={extraActions} onCancel={requestClose} />
         </form>
       </aside>
+    </div>
+  );
+}
+
+// Re-registered on every render, so the key always meets the current handler.
+function useEscapeKey(onEscape: () => void) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onEscape();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+}
+
+function DrawerHeader({ eyebrow, title, onClose }: { eyebrow: string; title: string; onClose: () => void }) {
+  const locale = useLocale();
+  return (
+    <div className="user-edit-panel__header">
+      <div>
+        <p className="user-edit-panel__header-label">{eyebrow}</p>
+        <h2 className="user-edit-panel__header-name">{title}</h2>
+      </div>
+      <button type="button" className="user-edit-panel__close" onClick={onClose} aria-label={pipelineText(locale, "Close")}>
+        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
+          strokeWidth="1.8" strokeLinecap="round"><path d="M5 5l10 10M15 5L5 15" /></svg>
+      </button>
+    </div>
+  );
+}
+
+function DrawerFooter({ error, saving, submitText, extraActions, onCancel }: {
+  error: string | null;
+  saving: boolean;
+  submitText: string;
+  extraActions: ReactNode;
+  onCancel: () => void;
+}) {
+  const locale = useLocale();
+  return (
+    <div className="coding-gov-drawer__footer">
+      {error ? <div className="work-area__error" role="alert">{error}</div> : null}
+      <div className="coding-gov-drawer__actions">
+        <button type="button" className="work-area__button" onClick={onCancel}>
+          {pipelineText(locale, "Cancel")}
+        </button>
+        {extraActions}
+        <button type="submit" className="work-area__button work-area__button--primary" disabled={saving}>
+          {submitText}
+        </button>
+      </div>
     </div>
   );
 }
@@ -96,6 +125,7 @@ export function DrawerSection({ title, children }: { title?: string; children: R
 }
 
 export function AdvancedJson({ hasError, intro, children }: { hasError: boolean; intro: string; children: ReactNode }) {
+  const locale = useLocale();
   const [open, setOpen] = useState(hasError);
   useEffect(() => {
     if (hasError) setOpen(true);
@@ -103,7 +133,8 @@ export function AdvancedJson({ hasError, intro, children }: { hasError: boolean;
   return (
     <details className="coding-gov-advanced" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
-        Advanced (JSON){hasError ? <span className="coding-gov-advanced__flag">Needs a fix</span> : null}
+        {pipelineText(locale, "Advanced (JSON)")}
+        {hasError ? <span className="coding-gov-advanced__flag">{pipelineText(locale, "Needs a fix")}</span> : null}
       </summary>
       <p className="coding-gov-help">{intro}</p>
       {children}

@@ -7,8 +7,12 @@ from sqlalchemy import select
 
 import app.services.workflow_runs.documentation.auto_page_write as page_write
 from app.models import BuiltInToolConfig
+from app.services.confluence_connector.instance import (
+    EXPECTED_CONNECTION_PARAM,
+    EXPECTED_INSTANCE_PARAM,
+    confluence_instance,
+)
 from app.services.workflow_runs.documentation.auto_pages import publish_feature
-from app.tools._confluence_instance import EXPECTED_CONNECTION_PARAM, EXPECTED_INSTANCE_PARAM, confluence_instance
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
 from tests.epic_documentation_pages_support import _run, _workspace
 

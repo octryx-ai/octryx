@@ -9,10 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.services.worker_pool.helpers import _should_pause_low_priority, explicit_required_domain, infer_required_domain
-from app.services.worker_pool.state import (
-    _refresh_rate_limit_usage,
-    get_or_create_worker_rate_limit,
-)
+from app.services.worker_pool.state import load_measured_worker_rate_limit
 
 from ...models import AgentWorker, Task, TaskQueueEntry, TaskRoutingRule, WorkerDomainExpertise
 
@@ -151,8 +148,7 @@ async def select_dispatch_worker_with_decision(
             )
         return None, _decision("skipped", "required_worker_unavailable", required_domain=required_domain)
 
-    rate_limit = await get_or_create_worker_rate_limit(db, task.project_id)
-    await _refresh_rate_limit_usage(db, rate_limit)
+    rate_limit = await load_measured_worker_rate_limit(db, task.project_id)
     if _should_pause_low_priority(rate_limit, int(queue_entry.priority or 5)):
         return None, _decision("skipped", "paused_due_to_rate_limit", required_domain=required_domain)
 

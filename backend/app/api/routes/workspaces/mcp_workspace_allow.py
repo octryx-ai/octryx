@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
-from ....services.access_control import _user_is_admin, require_existing_workspace
+from ....services.access_control import require_existing_workspace, user_is_admin
 from ....services.auth import get_current_user
 from ....services.mcp_workspace_allow import (
     McpAllowError,
@@ -32,12 +32,12 @@ def _client_manager() -> Any:
 
 
 async def _admin(db: AsyncSession, user: User) -> None:
-    if not await _user_is_admin(db, user.id):
+    if not await user_is_admin(db, user.id):
         raise HTTPException(status_code=403, detail="Platform admin role required")
 
 
 async def _workspace_admin(db: AsyncSession, user: User, workspace_id: str) -> bool:
-    if await _user_is_admin(db, user.id):
+    if await user_is_admin(db, user.id):
         await require_existing_workspace(db, user.id, workspace_id)
         return True
     from .workspace_models import require_workspace_admin

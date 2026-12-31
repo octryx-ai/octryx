@@ -2,6 +2,9 @@
 // through one of the Workspace's GitHub, GitLab or Bitbucket connections. The backend writes the record
 // (api/routes/workspace_repositories.py, services/secure_work/repositories/run_repository.py).
 
+import { text as say, type Locale } from "../../../i18n/index";
+import { repoText } from "./repositoriesGerman";
+
 export type RunConnection = { id: string; name: string; connector: "github" | "gitlab" | "bitbucket"; bound_scopes: string[] };
 export type RunApp = { path: string; environment_file: string };
 export type Detection = { repository: string; base_branch: string; exists: boolean | null; apps: RunApp[];
@@ -34,15 +37,21 @@ export function repositoryName(raw: string): { name: string } | { problem: strin
 }
 
 /** The line under "Check repository": what the check found. */
-export function detectionText(found: Detection | null): string {
+export function detectionText(found: Detection | null, locale: Locale = "en"): string {
   if (!found) return "";
-  if (found.exists === false) return `${found.repository} has no branch ${found.base_branch} the connection can read.`;
-  if (found.apps_found_at === "first_run") {
-    return "Found. Its apps (.octryx/environment.json) are listed when the first run prepares the repository.";
+  if (found.exists === false) {
+    return say(locale, `${found.repository} has no branch ${found.base_branch} the connection can read.`,
+      `${found.repository} hat keinen Branch ${found.base_branch}, den die Verbindung lesen kann.`);
   }
-  if (!found.apps.length) return "Found. No .octryx/environment.json: the test command below is used.";
-  const apps = found.apps.map((app) => (app.path === "." ? "the repository root" : app.path)).join(", ");
-  return `Found ${found.apps.length === 1 ? "1 app" : `${found.apps.length} apps`}: ${apps}.`;
+  if (found.apps_found_at === "first_run") {
+    return repoText(locale, "Found. Its apps (.octryx/environment.json) are listed when the first run prepares the repository.");
+  }
+  if (!found.apps.length) return repoText(locale, "Found. No .octryx/environment.json: the test command below is used.");
+  const root = say(locale, "the repository root", "das Stammverzeichnis des Repositorys");
+  const apps = found.apps.map((app) => (app.path === "." ? root : app.path)).join(", ");
+  const count = found.apps.length;
+  return say(locale, `Found ${count === 1 ? "1 app" : `${count} apps`}: ${apps}.`,
+    `${count === 1 ? "1 App" : `${count} Apps`} gefunden: ${apps}.`);
 }
 
 export function connectionLabel(connection: RunConnection): string {

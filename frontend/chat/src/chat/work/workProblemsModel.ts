@@ -1,4 +1,4 @@
-import type { ProblemList } from "../../admin/components/problems/problemsModel";
+import type { ProblemList } from "../../features/problems/problemsModel";
 
 export const WORK_PROBLEM_KINDS = ["intake", "run", "rule_denial"];
 

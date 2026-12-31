@@ -1,7 +1,7 @@
 {
   "about": "Known raw controls per file (see designSystemControlsScan.mjs). Counts may only go down: fix a control and lower its count; a new raw control fails the guard.",
   "files": {
-    "admin/components/AdminChannelTargetField.tsx": {
+    "features/navigation/AdminChannelTargetField.tsx": {
       "count": 1,
       "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
     },
@@ -137,10 +137,6 @@
       "count": 1,
       "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
     },
-    "admin/components/workspaceKnowledge/KnowledgeChangesPanel.tsx": {
-      "count": 1,
-      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
-    },
     "admin/components/workspaceKnowledge/KnowledgeConfluenceScopeFields.tsx": {
       "count": 2,
       "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
@@ -149,32 +145,12 @@
       "count": 1,
       "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
     },
-    "admin/components/workspaceKnowledge/KnowledgeConnectorScopeFields.tsx": {
-      "count": 1,
-      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
-    },
     "admin/components/workspaceKnowledge/KnowledgeGitRepositoryFields.tsx": {
       "count": 2,
       "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
     },
-    "admin/components/workspaceKnowledge/KnowledgePackageCatalog.tsx": {
-      "count": 1,
-      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
-    },
-    "admin/components/workspaceKnowledge/KnowledgePackagesParts.tsx": {
-      "count": 1,
-      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
-    },
     "admin/components/workspaceKnowledge/KnowledgeReleaseTables.tsx": {
       "count": 3,
-      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
-    },
-    "admin/components/workspaceKnowledge/StructuredGraphPanel.tsx": {
-      "count": 1,
-      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
-    },
-    "admin/components/workspaceKnowledge/StructuredProfilePanel.tsx": {
-      "count": 2,
       "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
     },
     "chat/ThreadGroupBulkParts.tsx": {
@@ -210,12 +186,24 @@
       "reason": "Pre-existing raw control outside the Agents area; migrate to the design-system classes in its own slice."
     },
     "chat/work/incident/IncidentAnalysisSettingsCard.tsx": {
-      "count": 6,
+      "count": 2,
       "reason": "Pre-existing raw control outside the Agents area; migrate to the design-system classes in its own slice."
     },
     "mobile/RunActions.tsx": {
       "count": 1,
       "reason": "Phone app: the run action's button takes its tone class at run time (m-primary / m-secondary / m-danger, skinned in the phone stylesheet); the scanner sees only the template string."
+    },
+    "chat/providers/jira/JiraAutomation.tsx": {
+      "count": 3,
+      "reason": "Two checkboxes and one label input moved from IncidentAnalysisSettingsCard."
+    },
+    "admin/providers/servicenow/knowledgeFields.tsx": {
+      "count": 1,
+      "reason": "Pre-existing admin control without a design-system class (audit backlog); migrate to admin-panel__field / admin-panel__input / admin-panel__action-btn in its own slice."
+    },
+    "chat/providers/servicenow/ServiceNowAutomation.tsx": {
+      "count": 1,
+      "reason": "One checkbox moved from IncidentAnalysisSettingsCard."
     }
   }
 }

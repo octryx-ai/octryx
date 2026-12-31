@@ -17,7 +17,7 @@ from ..run_capability.flow_capability import flow_declared_capability
 from .overview_changes import last_change
 
 INACTIVE_FLOW_STATUSES = ("archived",)
-# The platform's own acceptance fixture (``attention.fixtures``, published with ``test_fixture``): hidden from the
+# The platform's own acceptance fixture (``companion_fixtures``, published with ``test_fixture``): hidden from the
 # Workflows list unless "Show test flows" is on. Display only: nothing about running a flow depends on it.
 def is_test_flow(version: Any) -> bool:
     return version is not None and bool(dict(version.publish_metadata or {}).get(TEST_FIXTURE_FLAG))

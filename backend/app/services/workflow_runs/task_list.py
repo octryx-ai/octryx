@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from octryx_code_intelligence import read_diff
+
 from ..workflow_checks.library import FAILED, CheckResult
 
 CONTEXT_KEY = "task_list"
@@ -14,7 +16,6 @@ MAX_ITEMS = 100  # a guard against a runaway answer, not a cut: a real list neve
 _LINE = re.compile(r"^\s*[-*]?\s*\**T(\d{1,3})[.):]\**\s+(.+?)\s*$", re.MULTILINE)
 _PROOF_SPLIT = re.compile(r"\|\s*proofs?:", re.IGNORECASE)
 _TEST = re.compile(r"[\w./-]+\.py::[\w:\[\]-]+")
-_DIFF_FILE = re.compile(r"^diff --git a/(\S+) b/(\S+)$", re.MULTILINE)
 _ROLE_TAG = re.compile(r"^\[([\w ,/-]+)\]\s*")
 SETS_TASK_LIST_KEY = "sets_task_list"
 TASKS_KEY = "tasks"
@@ -117,35 +118,33 @@ def render(items: list[dict[str, Any]]) -> str:
                      for item in items)
 
 
-_HUNK_TEST = re.compile(r"^@@ [^@]* @@\s*(?:async\s+)?def (test_\w+)\(")
+_TEST_DEF = re.compile(r"(?:async\s+)?def (test_\w+)\(")
+_TOP_LEVEL = re.compile(r"(?:async\s+)?def \w+\(|class \w+")
+
+
+def _hunk_tests(hunk: Any) -> set[str]:
+    heading = _TEST_DEF.match(hunk.heading)
+    current = heading.group(1) if heading else ""
+    found: set[str] = set()
+    for line in hunk.lines:
+        if line.kind == "context" and (context := _TEST_DEF.match(line.text)):
+            current = context.group(1)  # an unchanged ``def`` inside the hunk: the lines below belong to it
+        if line.kind != "added" or not line.text.strip():
+            continue
+        if added := _TEST_DEF.match(line.text.lstrip()):
+            current = added.group(1)
+        elif _TOP_LEVEL.match(line.text):
+            current = ""  # a new top-level function or class ends the test the hunk started in
+        if current:
+            found.add(current)
+    return found
 
 
 def _added_tests(patch: str) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    current = ""
-    hunk_test = ""
-    for line in patch.splitlines():
-        header = _DIFF_FILE.match(line)
-        if header:
-            current, hunk_test = header.group(2), ""
-            continue
-        if line.startswith("@@"):
-            match = _HUNK_TEST.match(line)
-            hunk_test = match.group(1) if match else ""
-            continue
-        context = re.match(r"^ (?:async\s+)?def (test_\w+)\(", line)
-        if current and context:
-            hunk_test = context.group(1)  # an unchanged ``def`` inside the hunk: the lines below belong to it
-            continue
-        match = re.match(r"^\+\s*(?:async\s+)?def (test_\w+)\(", line)
-        if current and match:
-            found.setdefault(current, set()).add(match.group(1))
-            hunk_test = match.group(1)
-        elif current and hunk_test and line.startswith("+") and not line.startswith("+++") and line[1:].strip():
-            if re.match(r"^\+(?:async\s+)?def \w+\(|^\+class \w+", line):
-                hunk_test = ""  # a new top-level function or class ends the test the hunk started in
-                continue
-            found.setdefault(current, set()).add(hunk_test)
+    for file in read_diff(patch).files:
+        if file.new_path is not None:
+            found.setdefault(file.new_path, set()).update(*map(_hunk_tests, file.hunks))
     return found
 
 

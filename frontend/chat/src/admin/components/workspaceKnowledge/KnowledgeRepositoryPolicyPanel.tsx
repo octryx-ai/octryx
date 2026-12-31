@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { knowledgeBase, request } from "./workspaceKnowledgeRequest";
+import { knowledgeBase, request } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 type RepositoryPolicy = { workspace_id: string; may_author: boolean; allow_local_snapshots: boolean };
 

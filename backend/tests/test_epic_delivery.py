@@ -10,13 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.agent_gateway.command_match import command_segments
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
-from app.services.agent_gateway.tool_audit import record_tool_audit
+from app.services.command_analysis.command_parser import command_segments
 from app.services.devices.job_offer import offer_body
 from app.services.flow_definitions import validate_flow_definition
+from app.services.gateway_actions.tool_audit import record_tool_audit
 from app.services.workflow_runs.epic_chain import STORY_WORKFLOW, STORY_WORKFLOWS
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.octryx.browser_tools import browser_tool_decision

@@ -8,16 +8,16 @@ import pytest
 from sqlalchemy import select
 
 from app.models import DeviceJob, Session
-from app.services.agent_gateway.contract import EXTERNAL_AGENT_TYPE
 from app.services.agent_gateway.policy import load_workspace_policy
-from app.services.agent_gateway.tool_decision import decide_tool_check
 from app.services.devices.run_trace import GATEWAY_JOB_KEY
-from app.services.session.children.limits import CHILD_TASK_KEY
-from app.services.session.children.path_scope import RESOLVED_PATH_KEY
+from app.services.gateway_actions.child_path_scope import RESOLVED_PATH_KEY
+from app.services.gateway_actions.tool_decision import decide_tool_check
+from app.services.gateway_contract.agent import EXTERNAL_AGENT_TYPE
 from app.services.session.children.prompts import child_prompt
 from app.services.session.children.slots import children_of
 from app.services.session.children.spawn import start_children
 from app.services.session.children.tasks import ChildTask, TaskError, parse_tasks
+from app.services.session_contracts.child_limits import CHILD_TASK_KEY
 from tests.devices.test_agent_runtime_pool import _runner
 from tests.devices.test_runner_pool import _runners_on  # noqa: F401 - the server runners are on
 
@@ -187,7 +187,7 @@ def test_the_platforms_shell_like_tools_are_the_launchers():
 @pytest.mark.asyncio
 async def test_plan_turns_and_restricted_children_get_the_restricted_offer(client, db, auth_user):
     from app.services.devices.job_offer import offer_body
-    from app.services.session.children.path_scope import restricts_shell
+    from app.services.session_contracts.child_shell import restricts_shell
 
     scoped = await _child(client, db, auth_user)
     free = await _child(client, db, auth_user, paths=(), project=scoped.project)

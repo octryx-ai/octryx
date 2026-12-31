@@ -4,10 +4,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { connectorFieldInputId } from "../../secretRebind/useConnectorSecretRebind";
-import type { AtlassianProduct } from "../connectorsTab/atlassianAuthModes";
 import { CONNECTION_UNREADABLE, connectionLoadFailure } from "./workspaceConnectionMessages";
 import { connectionDraft, connectionUrl, ownConnectionReady, parseConnection } from "./workspaceConnectionModel";
-import type { ConnectionMode, WorkspaceConnection } from "./workspaceConnectionTypes";
+import type { ConnectionMode, ConnectionProduct, WorkspaceConnection } from "./workspaceConnectionTypes";
 
 type ReadJson = <T = unknown>(url: string, init?: RequestInit) => Promise<T>;
 export type LoadState = "loading" | "ready" | "error";
@@ -77,7 +76,7 @@ function loadConnection(url: string, readJson: ReadJson, apply: (next: Workspace
 export function useWorkspaceConnectionSync(s: ConnectionState, { projectId, connectorName, product, readJson, onReadyChange }: {
   projectId: string;
   connectorName: string;
-  product: AtlassianProduct;
+  product: ConnectionProduct;
   readJson: ReadJson;
   onReadyChange?: (ready: boolean) => void;
 }) {

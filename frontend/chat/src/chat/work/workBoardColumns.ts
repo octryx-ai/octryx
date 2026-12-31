@@ -1,5 +1,5 @@
 import type { WorkItem } from "./workItemTypes";
-import type { WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
+import type { WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
 
 // The Work board's columns. Pure: no React.
 //

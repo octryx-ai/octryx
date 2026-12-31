@@ -66,6 +66,8 @@ class Sandbox:
             target = self.backend / "app" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(module, encoding="utf-8")
+        retry = Path("app/db/migration_retry.py")
+        shutil.copy(REPO_ROOT / "backend" / retry, self.backend / retry)
         self.write_revision("r1_first", revision("r1", None))
         self.write_revision("r2_second", revision("r2", "r1"))
 

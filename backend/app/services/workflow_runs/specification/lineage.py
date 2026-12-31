@@ -18,11 +18,11 @@ from ....models.project.knowledge_evidence import (
 )
 from ....models.project.knowledge_source_acl import KnowledgeSourceAcl, KnowledgeSourceAclPrincipal
 from ....time_utils import ensure_utc, utc_now
+from ...citation_format import markdown_citation
 from ...knowledge.access.authorization import authorize_workspace
 from ...knowledge.ledger.errors import EvidenceLedgerError
 from ...knowledge.ledger.reading import read_span_window
 from ...knowledge.retrieval.contracts import is_valid_evidence_id
-from ...knowledge.retrieval.locator import markdown_citation
 from ...workflow_checks.evidence import tool_uses
 from ..phase_outputs import output_hash, recorded_output
 from ..records import WorkflowRunError, main_session_id, record_event

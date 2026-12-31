@@ -10,10 +10,10 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import AgentBoardMessage, AuditLog, Project, WorkItem, WorkItemClaim, WorkItemTakeover
+from ...models import AgentBoardMessage, AuditLog, WorkItem, WorkItemClaim, WorkItemTakeover
 from ...time_utils import utc_now
 from ..access_control import get_project_role_for_user
-from ..agent_gateway.handoff_policy_keys import handoff_policy_from_config
+from ..work_claims.handoff_offers import workspace_handoff_policy
 from .claim_values import is_live
 from .claims import active_claim
 from .messages import ADMIN_ROLES, AUTHOR_HUMAN, Author, post_message
@@ -126,8 +126,7 @@ async def _new_takeover(
     message: AgentBoardMessage,
 ) -> WorkItemTakeover:
     now = utc_now()
-    project = await db.get(Project, item.project_id)
-    policy, _source = handoff_policy_from_config(project.config if project is not None else None)
+    policy = await workspace_handoff_policy(db, item.project_id)
     return WorkItemTakeover(
         id=str(uuid.uuid4()),
         project_id=item.project_id,

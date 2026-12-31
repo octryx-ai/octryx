@@ -12,7 +12,6 @@ from app.exceptions.api import ValidationError
 
 from ...models.runtime.incident_response import (
     ACTION_SAFE_MODE_OFF,
-    SAFE_MODE_ACTIVE,
     SAFE_MODE_OFF,
     TARGET_GLOBAL,
     TARGET_PROJECT,
@@ -97,15 +96,5 @@ async def is_blocked_by_safe_mode(
     *,
     project_id: str | None = None,
 ) -> tuple[bool, str | None]:
-    # Check global safe mode
-    global_status = await get_safe_mode_status(db, project_id=None)
-    if global_status["state"] == SAFE_MODE_ACTIVE and global_status.get("block_new_runs", True):
-        return True, global_status.get("reason")
-
-    # Check project-scoped safe mode
-    if project_id:
-        project_status = await get_safe_mode_status(db, project_id=project_id)
-        if project_status["state"] == SAFE_MODE_ACTIVE and project_status.get("block_new_runs", True):
-            return True, project_status.get("reason")
-
-    return False, None
+    held = (await db.execute(SafeModeState.blocking_query(project_id))).first()
+    return (True, held.reason) if held else (False, None)

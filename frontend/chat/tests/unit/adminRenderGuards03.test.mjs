@@ -91,10 +91,14 @@ test("the role actions create, update and delete roles and report failures", asy
   assert.deepEqual(plain(roles.map((role) => role.id)), ["r2"]);
 });
 
+// A server on which the named connector is installed; every other request gets `answer`.
+const withInstalled = (key, answer) => server((call) => (call.url.endsWith("/installed-connectors")
+  ? { status: 200, body: { native: [{ key, label: key, knowledge: true, tools: 1 }] } } : answer(call)));
+
 const botRow = (id, settings) => ({ id, name: `acme/${id}`, repository: `github:acme/${id}`, settings });
 
 test("the PR review bot shows one card per repository with trigger, status, drafts, branches, limits and actions", async () => {
-  const srv = server((call) => {
+  const srv = withInstalled("github", (call) => {
     if (call.url.endsWith("/pr-review-bot") && call.method === "GET" && !call.url.includes("/repositories/")) {
       return { status: 200, body: { repositories: [botRow("pay", { trigger: "pull_request", protected_branches: ["main"], review_drafts: false, status_policy: "gate" }),
         botRow("web", { trigger: "off" })], can_edit: true, webhook_configured: false } };
@@ -115,14 +119,17 @@ test("the PR review bot shows one card per repository with trigger, status, draf
   assert.ok(buttons(view).includes("Discard"));
   act(() => view.unmount());
 
-  const empty = server((call) => (call.url.endsWith("/w2/pr-review-bot") ? { status: 200, body: { repositories: [], can_edit: false } } : { status: 404, body: {} }));
+  const empty = withInstalled("github", (call) => (call.url.endsWith("/w2/pr-review-bot") ? { status: 200, body: { repositories: [], can_edit: false } } : { status: 404, body: {} }));
   const { PrReviewBotSection: Empty } = load("admin/components/projectsTab/repositories/PrReviewBotSection.tsx", { fetch: empty.fetch });
   const none = await createAsync(createElement(Empty, { workspaceId: "w2" }));
+  await tick();
   assert.equal(byTestId(none, "review-bot-empty").length, 1);
   act(() => none.unmount());
-  const gone = server(() => ({ status: 404, body: { detail: "Not Found" } }));
+  const gone = withInstalled("github", () => ({ status: 404, body: { detail: "Not Found" } }));
   const { PrReviewBotSection: Gone } = load("admin/components/projectsTab/repositories/PrReviewBotSection.tsx", { fetch: gone.fetch });
   const missing = await createAsync(createElement(Gone, { workspaceId: "w3" }));
+  await tick();
+  assert.ok(gone.calls.some((call) => call.url.endsWith("/w3/pr-review-bot")), "the settings were asked for");
   assert.equal(missing.toJSON(), null);
 });
 
@@ -137,8 +144,11 @@ test("the answer feedback panel shows filters, the summaries and one row per fee
     ] } }));
   const { KnowledgeFeedbackPanel } = load("admin/components/workspaceKnowledge/KnowledgeFeedbackPanel.tsx", { fetch: srv.fetch });
   const view = await createAsync(createElement(KnowledgeFeedbackPanel, { workspaceId: "w1" }));
+  const { formatLocaleDate, localTimeZone } = load("i18n/index.ts");
+  const recorded = formatLocaleDate("en", "2026-01-02T00:00:00Z", localTimeZone(), "");
+  assert.match(recorded, /2026/);
   includesAll(text(view.root), ["Answer feedback: people rate answers", "All ratings", "All aspects", "All workflows", "Refresh", "All (2)",
-    "(no workflow)", "Sources", "Good: Clear", "+ Sources", "− Speed", "Open session", "p · m", "anna · 2026-01-02", "Forgotten: the texts were erased."]);
+    "(no workflow)", "Sources", "Good: Clear", "+ Sources", "− Speed", "Open session", "p · m", `anna · ${recorded}`, "Forgotten: the texts were erased."]);
   assert.equal(all(view, "table").length, 3);
   assert.equal(all(view, "select").length, 3);
   assert.deepEqual(all(view, "select")[2].findAll((node) => node.type === "option").map((node) => node.props.value), ["", "fix"]);
@@ -148,7 +158,8 @@ test("the answer feedback panel shows filters, the summaries and one row per fee
   const { KnowledgeFeedbackPanel: Empty } = load("admin/components/workspaceKnowledge/KnowledgeFeedbackPanel.tsx", { fetch: none.fetch });
   const empty = await createAsync(createElement(Empty, { workspaceId: "w1" }));
   assert.equal(all(empty, "table").length, 0);
-  assert.equal(empty.root.findAll((node) => node.props.role === "status").length, 1);
+  assert.deepEqual(empty.root.findAll((node) => node.props.role === "alert").map(text), ["down"]);
+  assert.equal(byTestId(empty, "feedback-empty").length, 0, "a failed load is not shown as empty");
 });
 
 test("the model catalog sync drawer lists new, gone and unaliased models with their actions", async () => {
@@ -185,19 +196,21 @@ test("the model catalog sync drawer lists new, gone and unaliased models with th
 test("the knowledge changes panel asks for a version range and lists the cited facts", async () => {
   const srv = server((call) => {
     if (call.url.endsWith("/graph")) return { status: 200, body: { episodes: 12, pending_revisions: 3 } };
+    if (call.url.endsWith("/products")) return { status: 200, body: { products: { demo: ["", "3.5", "4.0"] } } };
     if (call.url.endsWith("/changes")) return { status: 200, body: { state: "ok", episodes: 4, versions: ["3.5", "4.0"], facts_workspace: "Lib",
       facts: [{ relation: "removed", version: "4.0", fact: "X was removed", citation: "c1", source_title: "Notes", source_url: "https://n.test", section: "s" }] } };
     return { status: 200, body: {} };
   });
   const { KnowledgeChangesPanel } = load("admin/components/workspaceKnowledge/KnowledgeChangesPanel.tsx", { fetch: srv.fetch });
   const view = await createAsync(createElement(KnowledgeChangesPanel, { workspaceId: "w1" }));
+  await tick();
   includesAll(text(view.root), ["What changed between two versions", "Show changes", "Only typed change records", "Knowledge graph",
-    "12 extracted sections · 3 revisions still being extracted", "Extract spring-boot 4.0 into the graph", "Refresh"]);
-  assert.deepEqual(all(view, "input").map((node) => node.props.value ?? node.props.checked), ["spring-boot", "3.5", "4.0", "", true]);
+    "12 extracted sections · 3 revisions still being extracted", "Extract demo 4.0 into the graph", "Refresh"]);
+  assert.deepEqual(all(view, "input").map((node) => node.props.value ?? node.props.checked), ["demo", "3.5", "4.0", "", true]);
   await act(async () => { await all(view, "form")[0].props.onSubmit({ preventDefault: noop }); });
-  includesAll(text(view.root), ["1 facts from 4 extracted sections, versions 3.5, 4.0, from the Workspace “Lib”.", "removed", "4.0 · ", "X was removed"]);
+  includesAll(text(view.root), ["1 fact from 4 extracted sections, versions 3.5, 4.0, from the Workspace “Lib”.", "removed", "4.0 · ", "X was removed"]);
   assert.deepEqual(srv.calls.find((call) => call.url.endsWith("/changes")).body,
-    { product: "spring-boot", from_version: "3.5", to_version: "4.0", query: null, limit: 100, changes_only: true });
+    { product: "demo", from_version: "3.5", to_version: "4.0", query: null, limit: 100, changes_only: true });
   const missing = server(() => ({ status: 500, body: { detail: "x" } }));
   const { KnowledgeChangesPanel: Missing } = load("admin/components/workspaceKnowledge/KnowledgeChangesPanel.tsx", { fetch: missing.fetch });
   const none = await createAsync(createElement(Missing, { workspaceId: "w1" }));
@@ -206,7 +219,7 @@ test("the knowledge changes panel asks for a version range and lists the cited f
 
 test("the documentation target card shows the stored target to an admin and read-only to a member", async () => {
   const config = { config: { feature_documentation: { confluence_space_key: "eng", parent_page_id: "", knowledge_connector_key: "gone", auto_publish: true } } };
-  const srv = server((call) => {
+  const srv = withInstalled("confluence", (call) => {
     if (call.url.endsWith("/config")) return { status: 200, body: config };
     if (call.url.includes("connectors")) return { status: 200, body: { connectors: [{ connector_key: "conf", kind: "confluence", scope: { spaces: ["eng", "ops"] } }] } };
     return { status: 200, body: [] };
@@ -225,14 +238,14 @@ test("the documentation target card shows the stored target to an admin and read
   assert.ok(buttons(view).includes("Discard"));
   act(() => view.unmount());
 
-  const member = server((call) => (call.url.endsWith("/api/v1/projects") ? { status: 200, body: [{ id: "p1", config: {} }] } : { status: 200, body: { connectors: [] } }));
+  const member = withInstalled("confluence", (call) => (call.url.endsWith("/api/v1/projects") ? { status: 200, body: [{ id: "p1", config: {} }] } : { status: 200, body: { connectors: [] } }));
   const { WorkspaceDocumentationTargetCard: Member } = load("admin/components/workspaceSettings/WorkspaceDocumentationTargetCard.tsx", { fetch: member.fetch, performance });
   const readOnly = await createAsync(createElement(Member, { projectId: "p1", isAdmin: false }));
   await tick();
   assert.equal(byTestId(readOnly, "doc-target-readonly").length, 1);
   assert.equal(byTestId(readOnly, "doc-target-space")[0].props.disabled, true);
   act(() => readOnly.unmount());
-  const broken = server(() => ({ status: 500, body: {} }));
+  const broken = withInstalled("confluence", () => ({ status: 500, body: {} }));
   const { WorkspaceDocumentationTargetCard: Broken } = load("admin/components/workspaceSettings/WorkspaceDocumentationTargetCard.tsx", { fetch: broken.fetch, performance });
   const failed = await createAsync(createElement(Broken, { projectId: "p1", isAdmin: true }));
   await tick();

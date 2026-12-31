@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-import type { AdminTab } from "../../admin/types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import type { AdminReturn } from "./adminReturn";
 import "./admin-return.css";
 
-// A page Admin opened in another area (Repositories, Jira write-back) with the link back to Admin above it.
+// A page Admin opened in another area (Repositories, source write-back) with the link back to Admin above it.
 export function AdminReturnFrame({ target, onReturn, children }: {
   target: AdminReturn | null; onReturn: (tab: AdminTab) => void; children: ReactNode;
 }) {

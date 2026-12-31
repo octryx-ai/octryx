@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ....models.project.knowledge_memory import (
     KnowledgeMemoryItem,
@@ -21,7 +22,7 @@ from ..ledger.errors import InvalidEvidenceRequestError
 from ..sources.scope import normalize_products
 from .errors import MemoryRefusedError
 from .text_guard import content_hash, normalize_memory_text
-from .visibility import recallable
+from .visibility import RECALLABLE_STATES, recallable
 
 CLASSES_BY_SCOPE: dict[str, frozenset[str]] = {
     MemoryScope.USER.value: frozenset(
@@ -52,7 +53,8 @@ class MemoryProvenance:
 @dataclass(frozen=True, slots=True)
 class CaptureResult:
     item: KnowledgeMemoryItem
-    # "recorded" (new item), "already_known" (identical active item), "confirmed" (repetition confirmed it).
+    # "recorded" (new item), "already_known" (identical active item), "confirmed" (an independent repetition confirmed
+    # it), "withdrawn" (an inference may not bring back what expired, was contradicted or was corrected by a person).
     outcome: str
 
 
@@ -93,29 +95,62 @@ def resolve_expiry(expires_in_days: object):
     return utc_now() + timedelta(days=expires_in_days)
 
 
-async def _existing_item(
-    db: AsyncSession, *, project_id: str, digest: str, scope: str, owner: str | None, product: str | None,
-    now: datetime,
-) -> KnowledgeMemoryItem | None:
-    return (
-        await db.execute(
-            select(KnowledgeMemoryItem)
-            .where(
-                KnowledgeMemoryItem.project_id == project_id,
-                KnowledgeMemoryItem.content_hash == digest,
-                KnowledgeMemoryItem.scope == scope,
-                KnowledgeMemoryItem.owner_user_id.is_(None)
-                if owner is None
-                else KnowledgeMemoryItem.owner_user_id == owner,
-                KnowledgeMemoryItem.product.is_(None)
-                if product is None
-                else KnowledgeMemoryItem.product == product,
-                recallable(now),
-            )
-            .order_by(KnowledgeMemoryItem.created_at.desc())
-            .limit(1)
+def _same_statement(*, project_id: str, digest: str, scope: str, owner: str | None, product: str | None):
+    item = KnowledgeMemoryItem
+    return and_(
+        item.project_id == project_id,
+        item.content_hash == digest,
+        item.scope == scope,
+        item.owner_user_id.is_(None) if owner is None else item.owner_user_id == owner,
+        item.product.is_(None) if product is None else item.product == product,
+    )
+
+
+def _withdrawn(project_id: str, now: datetime):
+    item, successor = KnowledgeMemoryItem, aliased(KnowledgeMemoryItem)
+    corrected_by_a_person = (
+        select(successor.id)
+        .where(
+            successor.project_id == project_id,
+            successor.supersedes_id == item.id,
+            successor.author_class == MemoryAuthorClass.HUMAN_STATED.value,
         )
-    ).scalar_one_or_none()
+        .exists()
+    )
+    return or_(
+        item.state.in_((MemoryState.CONTRADICTED.value, MemoryState.EXPIRED.value)),
+        and_(item.state.in_(RECALLABLE_STATES), item.expires_at <= now),
+        and_(item.state == MemoryState.SUPERSEDED.value, corrected_by_a_person),
+    )
+
+
+async def _newest(db: AsyncSession, *conditions) -> KnowledgeMemoryItem | None:
+    statement = select(KnowledgeMemoryItem).where(*conditions).order_by(KnowledgeMemoryItem.created_at.desc()).limit(1)
+    return (await db.execute(statement)).scalar_one_or_none()
+
+
+def _same_origin(item: KnowledgeMemoryItem, provenance: MemoryProvenance) -> bool:
+    # The same turn (or the same handoff) read again is one statement, not a second, independent one.
+    session_id, turn_ref = _ref(provenance.session_id), _ref(provenance.turn_ref)
+    return None not in (session_id, turn_ref) and (item.session_id, item.turn_ref) == (session_id, turn_ref)
+
+
+async def _recapture(db, existing, provenance, author_class, expires_at, now) -> CaptureResult:
+    if author_class == MemoryAuthorClass.HUMAN_STATED and expires_at is not None:
+        # The person named a new end for the same statement: the newest one holds.
+        existing.expires_at = expires_at
+        await db.flush()
+    if (
+        existing.state == MemoryState.CONFIRMED.value
+        or author_class != MemoryAuthorClass.HUMAN_STATED
+        or _same_origin(existing, provenance)
+    ):
+        return CaptureResult(item=existing, outcome="already_known")
+    existing.state = MemoryState.CONFIRMED.value
+    existing.state_changed_by = provenance.user_id
+    existing.state_changed_at = now
+    await db.flush()
+    return CaptureResult(item=existing, outcome="confirmed")
 
 
 async def remember(
@@ -143,18 +178,16 @@ async def remember(
     owner = provenance.user_id if scope_value == MemoryScope.USER.value else None
     now = utc_now()
 
-    existing = await _existing_item(
-        db, project_id=authorized.project_id, digest=digest, scope=scope_value, owner=owner, product=product_value,
-        now=now,
+    same_statement = _same_statement(
+        project_id=authorized.project_id, digest=digest, scope=scope_value, owner=owner, product=product_value
     )
+    existing = await _newest(db, same_statement, recallable(now))
+    if existing is None and author_class == MemoryAuthorClass.MODEL_INFERRED:
+        withdrawn = await _newest(db, same_statement, _withdrawn(authorized.project_id, now))
+        if withdrawn is not None:
+            return CaptureResult(item=withdrawn, outcome="withdrawn")
     if existing is not None:
-        if existing.state == MemoryState.CONFIRMED.value or author_class != MemoryAuthorClass.HUMAN_STATED:
-            return CaptureResult(item=existing, outcome="already_known")
-        existing.state = MemoryState.CONFIRMED.value
-        existing.state_changed_by = provenance.user_id
-        existing.state_changed_at = now
-        await db.flush()
-        return CaptureResult(item=existing, outcome="confirmed")
+        return await _recapture(db, existing, provenance, author_class, expires_at, now)
 
     item = KnowledgeMemoryItem(
         project_id=authorized.project_id,

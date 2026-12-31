@@ -8,15 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import IdentityGroup, Role, User, UserGroup, UserRole
+from ..authorization.authority import ADMIN_ROLE
+from ..policy_evaluation.policy_text import index_statements, join_statements, split_statements
 from . import catalog
 from .bench_question import BenchError, parse_question
 from .builder import render
 from .builder_content import is_content_policy
 from .builder_model import PolicyModel
 from .entity_listing import LOG_TOOLS_BY_ARGUMENT, list_entities, tool_items
-from .policy_text import index_statements, join_statements, split_statements
 from .policy_view import working_version
-from .principals import ADMIN_ROLE
 from .test_bench import CustomText, ask
 from .test_cases import run_cases
 

@@ -9,7 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..identity.workspace import WorkspaceId
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..runtime import EvidenceRuntime
 from .facts import Extraction
 from .manual import EXTRACTOR as MANUAL_EXTRACTOR

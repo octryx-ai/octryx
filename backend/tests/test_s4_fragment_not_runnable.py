@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 from fastapi import HTTPException
 
+from app.services.flow_definitions.phased_editor import phase_graph_view, save_phase_graph
 from app.services.workflow_runs.engine import published_phased_flow
-from app.services.workflow_runs.phased_editor import phase_graph_view, save_phase_graph
 from app.services.workflow_runs.records import WorkflowRunError, new_chat_session, start_run
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.s4_fragment_support import (
@@ -26,7 +26,7 @@ pytestmark = pytest.mark.usefixtures("scripted_pool")
 
 def test_the_literal_markers_equal_the_compiler_and_seeder_constants():
     from app.services import flow_version_state
-    from app.services.workflow_runs import seeding
+    from app.services.flow_definitions import seeding
     from app.services.workflow_runs.fragments import format as fragment_format
     from app.services.workflow_runs.fragments import store
 

@@ -27,6 +27,13 @@ _ZIP_MAGIC = b"PK\x03\x04"
 
 
 @dataclass(frozen=True, slots=True)
+class ArchiveEntry:
+    path: str
+    content: bytes
+    executable: bool
+
+
+@dataclass(frozen=True, slots=True)
 class UploadedSkill:
     folder: str | None
     files: list[BundleFile]
@@ -48,12 +55,12 @@ def _entry_bytes(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
     return data
 
 
-def _zip_files(data: bytes) -> list[tuple[str, bytes, bool]]:
+def read_archive(data: bytes) -> list[ArchiveEntry]:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
         raise BundleError("skill_archive_invalid", "The file is not a valid zip archive.") from None
-    entries: list[tuple[str, bytes, bool]] = []
+    entries: list[ArchiveEntry] = []
     total = 0
     with archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
@@ -73,7 +80,7 @@ def _zip_files(data: bytes) -> list[tuple[str, bytes, bool]]:
             total += len(content)
             if total > MAX_BUNDLE_BYTES:
                 raise BundleError("skill_bundle_too_large", "A skill is at most 5 MB.")
-            entries.append((path, content, bool(mode & 0o111)))
+            entries.append(ArchiveEntry(path, content, executable=bool(mode & 0o111)))
     if total and total / max(len(data), 1) > MAX_RATIO:
         raise BundleError("skill_archive_ratio", "The archive is compressed suspiciously well (zip bomb).")
     return entries
@@ -97,10 +104,10 @@ def read_upload(filename: str, data: bytes) -> UploadedSkill:
     if len(data) > MAX_UPLOAD_BYTES:
         raise BundleError("skill_upload_too_large", "Uploads are at most 5 MB.")
     if data.startswith(_ZIP_MAGIC) or filename.lower().endswith(".zip"):
-        entries = _zip_files(data)
-        root = _skill_root([path for path, _, _ in entries])
-        files = [BundleFile(path[len(root):], decode_text(path, content), executable)
-                 for path, content, executable in entries]
+        entries = read_archive(data)
+        root = _skill_root([entry.path for entry in entries])
+        files = [BundleFile(entry.path[len(root):], decode_text(entry.path, entry.content), entry.executable)
+                 for entry in entries]
         folder = root.rstrip("/") or None
     else:
         files = [BundleFile(SKILL_FILE, decode_text(filename or SKILL_FILE, data))]
@@ -116,4 +123,4 @@ def read_upload(filename: str, data: bytes) -> UploadedSkill:
     return UploadedSkill(folder=folder, files=files)
 
 
-__all__ = ["MAX_RATIO", "MAX_UPLOAD_BYTES", "UploadedSkill", "read_upload"]
+__all__ = ["MAX_RATIO", "MAX_UPLOAD_BYTES", "ArchiveEntry", "UploadedSkill", "read_archive", "read_upload"]

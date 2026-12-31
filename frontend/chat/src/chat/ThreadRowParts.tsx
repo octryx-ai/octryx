@@ -1,27 +1,31 @@
 import { useEffect, useRef } from "react";
 
 import type { ThreadSummary } from "../chatThreadTypes";
+import { text, useLocale } from "../i18n/index";
 import { PinIcon } from "./ChatShellIcons";
-import { threadMarkerKind, threadSignalLabel } from "./threadSignalKind";
+import { ThreadStatusIcon } from "./ThreadStatusIcon";
+import { threadSignalLabel } from "./threadSignalKind";
+import { threadStatusLabel, type ThreadStatusKind } from "./threadStatusText";
 import { LaptopIcon } from "./threadSidebarIcons";
+import { threadRowTime } from "./threadTime";
 
-/** A row marker: shape plus colour plus a text label; nothing at all for done/stopped. */
-export function ThreadMarker({ kind, stopReason }: { kind: string; stopReason?: string | null }) {
-  const marker = threadMarkerKind(kind);
-  if (!marker) {
-    return <span className="thread-card__status thread-card__status--none" aria-hidden="true" />;
-  }
+/** The status icon of a row: its own shape, a colour and an accessible name for every status. */
+export function ThreadMarker({ kind, stopReason }: { kind: ThreadStatusKind; stopReason?: string | null }) {
+  const locale = useLocale();
   return (
     <span
-      className={`thread-card__status thread-card__status--${marker}`}
+      className={`thread-status thread-status--${kind}`}
       role="img"
-      aria-label={threadSignalLabel(marker, stopReason) ?? undefined}
-    />
+      aria-label={threadSignalLabel(kind, stopReason, locale) ?? threadStatusLabel(kind, locale)}
+    >
+      <ThreadStatusIcon kind={kind} />
+    </span>
   );
 }
 
-/** The device a thread runs on: icon-only in the row, named in the hover card. */
+/** The device a thread runs on; the row's variant carries its own accessible label. */
 export function ThreadDeviceBadge({ deviceName, full = false }: { deviceName: string; full?: boolean }) {
+  const locale = useLocale();
   if (full) {
     return (
       <span className="thread-card__device">
@@ -34,32 +38,40 @@ export function ThreadDeviceBadge({ deviceName, full = false }: { deviceName: st
     <span
       className="thread-card__device thread-card__device--icon"
       role="img"
-      aria-label={`Runs on device ${deviceName}`}
+      aria-label={text(locale, `Runs on device ${deviceName}`, `Läuft auf Gerät ${deviceName}`)}
     >
       <LaptopIcon />
+      <span>{deviceName}</span>
     </span>
   );
 }
 
-/** Pin, device and last-activity time after the title; the "…" trigger covers the time on hover. */
-export function ThreadRowMeta({ thread, timeLabel }: { thread: ThreadSummary; timeLabel: string }) {
+export function ThreadRowTime({ thread }: { thread: ThreadSummary }) {
+  const locale = useLocale();
+  const time = threadRowTime(thread.lastActivityAt ?? thread.startedAt, new Date(), locale);
+  return time ? (
+    <time className="thread-card__time" dateTime={time.iso} title={time.full}>{time.label}</time>
+  ) : null;
+}
+
+/** Pin and last-activity time after the title. */
+export function ThreadRowMeta({ thread }: { thread: ThreadSummary }) {
+  const locale = useLocale();
   return (
     <span className="thread-card__meta">
       {thread.isPinned ? (
-        <span className="thread-card__pin" aria-label="Pinned" role="img">
+        <span className="thread-card__pin" aria-label={text(locale, "Pinned", "Angeheftet")} role="img">
           <PinIcon />
         </span>
       ) : null}
-      {thread.executionTarget?.kind === "device" ? (
-        <ThreadDeviceBadge deviceName={thread.executionTarget.deviceName} />
-      ) : null}
-      {timeLabel ? <span className="thread-card__time">{timeLabel}</span> : null}
+      <ThreadRowTime thread={thread} />
     </span>
   );
 }
 
 /** Rename in place (F2 or the row menu): Enter or leaving the field saves, Esc cancels (null). */
 export function ThreadRenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const locale = useLocale();
   const inputRef = useRef<HTMLInputElement>(null);
   const settled = useRef(false);
 
@@ -82,7 +94,7 @@ export function ThreadRenameInput({ title, onDone }: { title: string; onDone: (t
       className="thread-card__rename"
       defaultValue={title}
       maxLength={120}
-      aria-label="Chat title"
+      aria-label={text(locale, "Chat title", "Chattitel")}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();

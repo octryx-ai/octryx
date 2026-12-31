@@ -7,6 +7,8 @@ import re
 import uuid
 from dataclasses import dataclass
 
+from octryx_knowledge import evidence_key
+
 from ..ledger.errors import (
     EvidenceLedgerContractError,
     EvidenceSpanLimitExceededError,
@@ -100,13 +102,10 @@ def decode_text(data: bytes) -> str:
 
 
 def derive_evidence_key(revision_id: str, span_ordinal: int) -> str:
-    if type(revision_id) is not str or type(span_ordinal) is not int or span_ordinal < 1:
-        raise EvidenceLedgerContractError()
     try:
-        hex_form = uuid.UUID(revision_id).hex
-    except (AttributeError, TypeError, ValueError):
+        key = evidence_key(revision_id, span_ordinal)
+    except ValueError:
         raise EvidenceLedgerContractError() from None
-    key = f"{hex_form}:{span_ordinal}"
     if not is_valid_evidence_id(key):
         raise EvidenceLedgerContractError()
     return key

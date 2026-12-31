@@ -9,7 +9,11 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import * as onboarding from "../../src/chat/chatOnboarding.ts";
-import * as runDetailsFacts from "../../src/chat/header/runDetailsFacts.ts";
+import * as emptyStateCopy from "../../src/chat/emptyStateCopy.ts";
+import { thinkingText } from "../../src/chat/composer/composerChoiceCopy.ts";
+import * as headerText from "../../src/chat/header/headerText.ts";
+import * as i18n from "../../src/i18n/index.ts";
+import * as runDetailsFacts from "../../src/features/header/runDetailsFacts.ts";
 
 const require = createRequire(import.meta.url), ts = require("typescript");
 const { act } = TestRenderer;
@@ -34,16 +38,15 @@ test("no-workspace labels are never shown as a workspace name", () => {
   // Non-admin without a workspace: the pill label is "Project required" and no id is selected.
   for (const label of ["Project required", "No project", ""]) {
     const hint = onboarding.workspaceHint(label, "");
-    assert.match(hint, /^No workspace is selected\. Choose one in the composer/);
+    assert.match(hint, /^No workspace is selected\. Choose one in the workspace switch/);
     assert.doesNotMatch(hint, /Project required|No project|Global chats/);
   }
   // Admin without a workspace: Global, with the Global capability note.
   assert.match(onboarding.workspaceHint("Global", ""), /only capabilities allowed for Global chats/);
-  // A selected workspace is named; a workspace literally called "Global" is still a workspace.
-  assert.match(onboarding.workspaceHint("Petclinic", "ws-1"), /^The assistant can use what Petclinic provides/);
-  assert.match(onboarding.workspaceHint("Global", "ws-g"), /^The assistant can use what Global provides/);
-  // Selected but the name has not loaded yet: never "Project required".
-  assert.match(onboarding.workspaceHint("Project required", "ws-1"), /^The assistant can use what this workspace provides/);
+  // Selection is authoritative even before the name loads or when the workspace is named Global.
+  for (const name of ["Petclinic", "Global", "Project required"]) {
+    assert.equal(onboarding.workspaceHint(name, "ws-1"), "");
+  }
   // Callers without an id read the label.
   assert.match(onboarding.workspaceHint("Project required"), /^No workspace is selected/);
 });
@@ -55,24 +58,19 @@ test("the header names the workspace plainly", () => {
   assert.equal(onboarding.headerWorkspaceLabel(""), "No workspace selected");
 });
 
-test("the empty chat explains the missing workspace, starters only fill, and the documents link keeps scope", () => {
-  const { EmptyState } = load("EmptyState", { chatOnboarding: onboarding });
+test("a new chat only prompts for a missing workspace", () => {
+  const { EmptyState } = load("EmptyState", { chatOnboarding: onboarding, emptyStateCopy, index: i18n });
   const filled = [];
   let view;
   act(() => {
     view = TestRenderer.create(createElement(EmptyState, { projectName: "Project required", projectId: "", onUseStarter: (prompt) => filled.push(prompt) }));
   });
-  assert.match(text(view.root), /No workspace is selected\. Choose one in the composer/);
-  assert.doesNotMatch(text(view.root), /what Project required provides/);
-  const starters = view.root.findByProps({ role: "group" }).findAllByType("button");
-  assert.equal(starters.length, onboarding.CHAT_STARTERS.length);
-  act(() => starters[0].props.onClick());
-  // Filling is the only effect: the prompt goes to the composer callback; EmptyState has no send path.
-  assert.deepEqual(filled, [onboarding.CHAT_STARTERS[0].prompt]);
+  assert.match(text(view.root), /No workspace is selected\. Choose one in the workspace switch/);
+  assert.doesNotMatch(text(view.root), /Project required/);
+  assert.equal(view.root.findAllByType("button").length, 0, "the message field is the only way to start");
+  assert.deepEqual(filled, []);
   act(() => view.update(createElement(EmptyState, { projectName: "Petclinic", projectId: "ws-1", onUseStarter() {} })));
-  assert.match(text(view.root), /what Petclinic provides/);
-  const href = new URL(view.root.findByType("a").props.href, "http://x");
-  assert.deepEqual([href.searchParams.get("area"), href.searchParams.get("tab"), href.searchParams.get("workspace_id")], ["knowledge", "knowledgeSources", "ws-1"]);
+  assert.equal(view.toJSON(), null);
   act(() => view.unmount());
 });
 
@@ -87,14 +85,16 @@ function renderHeader(props, executionTarget = { kind: "server" }) {
     useChatLayoutMode: { useChatLayoutMode: () => "compact" },
     useRunThreadTitle: { useRunThreadTitle: () => null },
     AuditMark: { AuditMark: () => createElement("span", { "data-testid": "chat-audit-mark" }, "Audited") },
-    thinkingSwitch: { thinkingLevelLabel: (level) => ({ off: "Off", light: "Quick", deep: "Thorough" })[level] ?? "Quick" },
+    index: i18n,
+    headerText,
+    composerChoiceCopy: { thinkingText },
     routingExplainability: { buildRoutingSummary: () => ({ label: "Route · standard", detail: "standard" }) },
     runDetailsFacts,
     myRoleModel: { roleHeaderText: () => "" },
     useMyRole: { useMyRole: () => null },
     useThreadTranscript: { useThreadTranscript: () => ({ available: false, open() {}, viewer: null }) },
     ThreadEngineBadge: { ThreadEngineBadge: () => null },
-    useSessionPool: { useSessionPool: () => null },
+    SessionHandover: { SessionHandover: () => null },
     useSessionLessons: { useSessionLessons: () => null },
   });
   let view;
@@ -129,6 +129,24 @@ test("the header is calm: workspace and short runtime up front, technical facts 
   assert.equal(facts.Route, "standard");
   assert.equal(facts.Workflow, "Automatic");
   act(() => view.unmount());
+});
+
+test("the header reads in German; names of models and chats stay as they are", () => {
+  i18n.setLocale("de");
+  try {
+    const view = renderHeader({ runtimePillLabel: "Automatic · Gemma 4" });
+    assert.equal(text(view.root.findByProps({ className: "workspace__title" })), "Neuer Chat");
+    assert.equal(text(view.root.findByType("summary")), "Laufdetails");
+    assert.equal(text(view.root.findByProps({ className: "workspace__context-model" })), "Automatisch · Gemma 4");
+    assert.ok(view.root.findByProps({ "aria-label": "Chats öffnen" }));
+    const facts = Object.fromEntries(view.root.findAllByType("dt").map((dt) => [text(dt), text(dt.parent.findByType("dd"))]));
+    assert.deepEqual(facts, { Modell: "Automatisch · Gemma 4", Status: "Bereit", Denken: "Kurz", Route: "standard", Workflow: "Automatisch" });
+    act(() => view.unmount());
+    assert.equal(headerText.headerStatusText("Archived · Done", "de"), "Archiviert · Erledigt");
+    assert.equal(headerText.headerRuntimeText("Autopilot 2", "de"), "Autopilot 2");
+  } finally {
+    i18n.setLocale("en");
+  }
 });
 
 test("a run on a device names the device's model in the header, never the Workspace default", () => {
@@ -187,6 +205,8 @@ test("a long chat title stays readable when the compact header cuts it to one li
   const view = renderHeader({ selectedSession: { id: "s1", title }, selectedSessionProjectLabel: "Petclinic" });
   const heading = view.root.findByProps({ className: "workspace__title" });
   assert.equal(heading.props.title, title);
+  assert.equal(heading.props.role, "heading");
+  assert.equal(heading.props["aria-level"], 1);
   assert.equal(text(view.root.findByProps({ className: "workspace__context-line" })).startsWith("Petclinic"), true);
   act(() => view.unmount());
   const fresh = renderHeader({});

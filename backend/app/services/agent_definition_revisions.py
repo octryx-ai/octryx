@@ -6,7 +6,6 @@ import uuid
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import AgentDefinition, AgentDefinitionRevision, AgentStep, User
@@ -16,7 +15,12 @@ from ..models.agent.agent_definition_revision import (
 )
 from ..time_utils import utc_now
 from .agent_definition_access import authorize_restore_target_scope
-from .agent_definition_revision_store import NOT_PUBLISHED_DETAIL, insert_revision, load_definition_steps
+from .agent_definition_revision_store import (
+    NOT_PUBLISHED_DETAIL,
+    insert_revision,
+    load_definition_steps,
+    next_revision_number,
+)
 from .agent_definition_snapshot import (
     build_definition_snapshot,
     compute_snapshot_checksum,
@@ -26,17 +30,6 @@ from .agent_definition_snapshot import (
 from .agent_definition_validation import validate_definition_snapshot
 from .agent_reply_contract import declared_reply_contract, reply_contract_column
 from .agent_tool_surface_contract import declared_tool_surface
-
-
-async def next_revision_number(db: AsyncSession, definition_id: str) -> int:
-    current_max = (
-        await db.execute(
-            select(func.max(AgentDefinitionRevision.revision_number)).where(
-                AgentDefinitionRevision.definition_id == definition_id
-            )
-        )
-    ).scalar_one()
-    return int(current_max or 0) + 1
 
 
 async def create_draft_revision(
@@ -173,6 +166,5 @@ def _apply_step_fields(step: AgentStep, payload: dict[str, Any]) -> None:
 
 __all__ = [
     "create_draft_revision",
-    "next_revision_number",
     "restore_revision",
 ]

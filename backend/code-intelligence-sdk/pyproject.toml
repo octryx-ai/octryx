@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "octryx-code-intelligence"
+version = "0.1.0a1"
+description = "Revision-bound dependency paths and change impact analysis"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = []
+
+[project.optional-dependencies]
+delivery = ["PyYAML>=6"]
+java = ["tree-sitter>=0.25.0", "tree-sitter-java>=0.23.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+octryx_code_intelligence = ["py.typed"]
+
+[project.scripts]
+octryx-impact = "octryx_code_intelligence.cli:main"

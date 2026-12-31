@@ -4,26 +4,55 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
+
 from app.models import (
     EngineeringKnowledgePack,
     EngineeringKnowledgePackItem,
     EngineeringKnowledgePackSource,
     EngineeringKnowledgePackVersion,
+    Role,
+    User,
+    UserRole,
 )
 from app.services.engineering_knowledge.retrieval_index import rebuild_engineering_knowledge_retrieval_index
 from app.tools.context import ToolContext
 
+JAVA_PACK_KEY = "java-21-to-25-spring-boot-3.4-to-4.0.3"
 
-async def _create_published_java_pack(db) -> EngineeringKnowledgePackVersion:
+
+async def _create_person(db, *, admin: bool = False) -> str:
+    user_id = str(uuid.uuid4())
+    handle = f"pack-{user_id[:8]}"
+    db.add(User(id=user_id, username=handle, email=f"{handle}@example.com", password_hash="x", is_active=True))
+    await db.flush()
+    if admin:
+        role_id = (await db.execute(select(Role.id).where(Role.name == "admin"))).scalar_one()
+        db.add(UserRole(user_id=user_id, role_id=role_id))
+    await db.commit()
+    return user_id
+
+
+async def _create_java_draft(db, *, owner_id: str | None) -> EngineeringKnowledgePackVersion:
+    version = await _create_published_java_pack(db, owner_id=owner_id)
+    version.status = "draft"
+    version.quality_status = "pending"
+    await rebuild_engineering_knowledge_retrieval_index(db, pack_version_id=version.id)
+    await db.commit()
+    return version
+
+
+async def _create_published_java_pack(db, *, owner_id: str | None = None) -> EngineeringKnowledgePackVersion:
     pack = EngineeringKnowledgePack(
         id=str(uuid.uuid4()),
-        key="java-21-to-25-spring-boot-3.4-to-4.0.3",
+        key=JAVA_PACK_KEY,
         name="Java 21 to 25 / Spring Boot 3.4 to 4.0.3 Engineering Knowledge Pack",
         stack_key="java-spring",
         lifecycle_status="active",
         source_policy={"trust_tiers": ["official", "vendor"]},
         freshness_policy={"ttl_days": 30},
         is_active=True,
+        created_by_user_id=owner_id,
     )
     version = EngineeringKnowledgePackVersion(
         id=str(uuid.uuid4()),
@@ -58,6 +87,7 @@ async def _create_published_java_pack(db) -> EngineeringKnowledgePackVersion:
         },
         quality_status="passed",
         quality_report={"passed": True, "blockers": []},
+        created_by_user_id=owner_id,
     )
     source = EngineeringKnowledgePackSource(
         id=str(uuid.uuid4()),
@@ -115,9 +145,10 @@ async def _create_published_java_pack(db) -> EngineeringKnowledgePackVersion:
     return version
 
 
-def _context(db, tmp_path) -> ToolContext:
+def _context(db, tmp_path, user_id: str = "admin") -> ToolContext:
+    # The admin role named here grants nothing: the pack tools read the person's rights from the database.
     return ToolContext(
-        user_id="admin",
+        user_id=user_id,
         project_ids=[],
         roles=["admin"],
         session_id="session-1",

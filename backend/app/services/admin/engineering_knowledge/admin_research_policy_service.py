@@ -10,8 +10,17 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ....models import ResearchPolicyProfile, ResearchPolicyProfileVersion
-from ....services.research_policy import DEFAULT_RESEARCH_POLICY_KEY, ensure_default_research_policy_profiles
+from ....models import (
+    Project,
+    ResearchPolicyProfile,
+    ResearchPolicyProfileVersion,
+    WorkspaceResearchPolicyAssignment,
+)
+from ....services.research_policy import (
+    DEFAULT_RESEARCH_POLICY_KEY,
+    ensure_default_research_policy_profiles,
+    resolve_effective_research_policy,
+)
 from ....time_utils import utc_now
 from ._admin_research_policy_records import _get_profile, _get_version, _serialize_profile
 from ._admin_research_policy_spec import (
@@ -19,7 +28,9 @@ from ._admin_research_policy_spec import (
     _VALID_PROFILE_STATUSES,
     _VALID_VERSION_STATUSES,
     _as_dict,
+    _iso,
     _require_valid_spec,
+    validate_research_policy_spec,
 )
 
 
@@ -200,11 +211,82 @@ async def update_research_policy_version(
     return _serialize_profile(await _get_profile(db, profile_id))
 
 
+async def get_workspace_research_policy(db: AsyncSession, *, workspace_id: str) -> dict[str, Any]:
+    workspace = await db.get(Project, workspace_id)
+    if workspace is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    resolution = await resolve_effective_research_policy(db, workspace_id=workspace_id)
+    assignment = (
+        await db.execute(
+            select(WorkspaceResearchPolicyAssignment)
+            .options(selectinload(WorkspaceResearchPolicyAssignment.profile_version))
+            .where(WorkspaceResearchPolicyAssignment.workspace_id == workspace_id)
+        )
+    ).scalar_one_or_none()
+    return {
+        "workspace": {"id": workspace.id, "name": workspace.name},
+        "assignment": {
+            "id": assignment.id,
+            "profile_version_id": assignment.profile_version_id,
+            "assignment_status": assignment.assignment_status,
+            "assigned_by_user_id": assignment.assigned_by_user_id,
+            "assigned_at": _iso(assignment.assigned_at),
+        } if assignment else None,
+        "effective_policy": resolution,
+        "diagnostics": validate_research_policy_spec(_as_dict(resolution.get("spec"))),
+    }
+
+
+async def update_workspace_research_policy(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    admin_id: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    if await db.get(Project, workspace_id) is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    clear_assignment = bool(payload.get("clear_assignment"))
+    assignment = (
+        await db.execute(
+            select(WorkspaceResearchPolicyAssignment).where(
+                WorkspaceResearchPolicyAssignment.workspace_id == workspace_id
+            )
+        )
+    ).scalar_one_or_none()
+    if clear_assignment:
+        if assignment is not None:
+            assignment.assignment_status = "inactive"
+            assignment.assigned_by_user_id = admin_id
+            assignment.assigned_at = utc_now()
+            await db.commit()
+        return await get_workspace_research_policy(db, workspace_id=workspace_id)
+
+    version_id = str(payload.get("profile_version_id") or "").strip()
+    if not version_id:
+        raise HTTPException(status_code=400, detail="profile_version_id is required")
+    version = await _get_version(db, version_id)
+    if version.status != "published":
+        raise HTTPException(status_code=400, detail="Only published research policy versions can be assigned")
+    _require_valid_spec(_as_dict(version.spec))
+    if assignment is None:
+        assignment = WorkspaceResearchPolicyAssignment(id=str(uuid.uuid4()), workspace_id=workspace_id)
+        db.add(assignment)
+    assignment.profile_version_id = version.id
+    assignment.assignment_status = "active"
+    assignment.assigned_by_user_id = admin_id
+    assignment.assigned_at = utc_now()
+    await db.commit()
+    return await get_workspace_research_policy(db, workspace_id=workspace_id)
+
+
 __all__ = [
     "create_research_policy_profile",
     "create_research_policy_version",
     "delete_research_policy_profile",
+    "get_workspace_research_policy",
     "list_research_policies",
     "update_research_policy_profile",
     "update_research_policy_version",
+    "update_workspace_research_policy",
 ]

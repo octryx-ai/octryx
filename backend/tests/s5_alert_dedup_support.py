@@ -11,6 +11,7 @@ from app.models import Session, TaskRun, WorkflowRun
 from app.models.integration.webhook import Webhook
 from app.models.runtime.workflow_run import WorkflowRunSession
 from app.services.inbound_alerts import trigger
+from app.services.secure_work.intake.registry import sync_task_types
 from app.time_utils import utc_now
 
 
@@ -43,7 +44,7 @@ async def deliver(db, webhook_id: str, payload: dict, scheduler=None, *, is_test
     webhook = await db.get(Webhook, webhook_id)
     return await trigger.receive_alert(db, webhook=webhook, body=b"{}", payload=payload, verified=True,
                                        delivery_key=f"id:{uuid.uuid4().hex}", is_test=is_test,
-                                       scheduler=scheduler or QueueOnly(db))
+                                       scheduler=scheduler or QueueOnly(db), intake_task_types=sync_task_types)
 
 
 async def bind_workflow_run(db, task_run_id: str, owner_id: str, *, status: str = "waiting",

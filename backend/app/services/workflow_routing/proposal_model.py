@@ -9,9 +9,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..content_security.model_call_scope import ModelCallScope, model_call_scope, session_call
-from ..content_security.refusal import ContentPolicyRefusedError
-from ..knowledge.research.model import first_json_object
+from ..content_contract.model_call_scope import ModelCallScope, model_call_scope, session_call
+from ..content_contract.refusal import ContentPolicyRefusedError
+from ..model_answer_json import first_json_object
 from ..model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 
 logger = logging.getLogger(__name__)
@@ -112,26 +112,11 @@ class ProposalModel:
         raise ProposalModelUnavailableError("unavailable", "model_unavailable")
 
 
-async def _workspace_runtimes(db: AsyncSession, project_id: str | None) -> list[dict[str, Any]]:
-    from ..control_plane_service import resolve_control_plane_runtimes
-    from ..workspace_composition import get_workspace_default_runtime_target_id, get_workspace_execution_view
-    from ..workspace_composition.assignment_policy import runtime_assignment_mode, selected_runtime_target_ids
-
-    view = (
-        await get_workspace_execution_view(db, workspace_id=project_id, ensure_foundation=False)
-        if project_id
-        else None
-    )
-    default_target_id = get_workspace_default_runtime_target_id(view) or None
-    runtimes = await resolve_control_plane_runtimes(db, runtime_target_id=default_target_id)
-    if runtime_assignment_mode(view) == "selected_only":
-        allowed = selected_runtime_target_ids(view)
-        runtimes = [runtime for runtime in runtimes if str(runtime.get("target_id") or "") in allowed]
-    return runtimes
-
-
 async def governed_proposal_model(db: AsyncSession, *, project_id: str | None) -> ProposalModel:
-    runtimes = await _workspace_runtimes(db, project_id)
+    from ..control_plane_service import resolve_control_plane_runtimes
+    from ..workspace_composition.runtime_choice import configured_runtimes
+
+    runtimes = await configured_runtimes(db, project_id, resolve=resolve_control_plane_runtimes)
     if not runtimes:
         raise ProposalModelUnavailableError("needs_configuration", "no_runtime_configured")
     admission = await admit_runtimes_for_dispatch(db, runtimes, project_ids=project_id, owner=DISPATCH_OWNER)

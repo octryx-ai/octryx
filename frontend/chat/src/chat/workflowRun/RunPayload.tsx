@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
 
-import { FOLD_AT, foldPreview } from "./workflowRunModel";
-import { type PayloadView } from "./workflowRunPayloadView";
+import { FOLD_AT, foldPreview } from "../../features/workflowRun/workflowRunModel";
+import { type PayloadView } from "../../features/workflowRun/workflowRunPayloadView";
 
-const MarkdownRenderer = lazy(async () => ({ default: (await import("../MarkdownRenderer")).MarkdownRenderer }));
+const MarkdownRenderer = lazy(async () => ({ default: (await import("../../features/markdown/MarkdownRenderer")).MarkdownRenderer }));
 const pageTheme = (): "dark" | "light" =>
   typeof document !== "undefined" && document.documentElement?.getAttribute("data-theme") === "light" ? "light" : "dark";
 

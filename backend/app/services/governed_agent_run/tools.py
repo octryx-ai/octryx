@@ -7,8 +7,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from app.tool_contracts.context import ToolContext
+
 from ...models.json_text import safe_json_dict
-from ...tools.context import ToolContext
 from .governed_tool import governed_tool_payload
 
 MCP_LIST_TOOL = "list_mcp_server_tools"

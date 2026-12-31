@@ -11,7 +11,7 @@ from sqlalchemy import select, update
 from app.models import AgentDefinition, AgentDefinitionRevision, User
 from app.services.agent_definition_revision_publish import publish_revision
 from app.services.agent_definition_revisions import create_draft_revision
-from app.services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
+from app.services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 from app.services.workflow_runs.octryx.agent_view import agent_view
 from app.services.workflow_runs.review.reviewer_agent import reviewer_setup
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
@@ -91,7 +91,7 @@ async def test_published_agent_tools_deny_is_in_the_device_contract(db):
 
 
 async def test_coding_admission_checks_served_model_not_group_label(db, monkeypatch):
-    from app.services.model_gateway.inbound import service
+    from app.services.gateway_requests import service
     from tests.test_octryx_platform_agent import _run
 
     run, session = await _run(db, "engineer")

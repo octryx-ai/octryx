@@ -12,12 +12,12 @@ from app.services.knowledge.sources.repository_snapshot.snapshot_complete import
 from app.services.knowledge.sources.repository_snapshot.snapshot_files import max_batch_bytes, upload_snapshot_files
 
 from ....db import get_db
-from ....services.agent_gateway.contract import STATE_DENIED
 from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity
-from ....services.agent_gateway.repository_root import binding_refusal
-from ....services.agent_gateway.sessions import find_gateway_session, get_or_create_gateway_session
+from ....services.gateway_actions.sessions import find_gateway_session, get_or_create_gateway_session
+from ....services.gateway_contract.agent import STATE_DENIED
 from ....services.knowledge.sources.repository_snapshot.binding import SnapshotRefusal, bind_session_repository
 from ....services.knowledge.sources.repository_snapshot.upload import open_snapshot_pass
+from ....services.workflow_runs.repository_root import binding_refusal
 from ._agent_gateway_http import _bounded_json, _from_refusal, _refusal
 
 router = APIRouter(prefix="/api/v1/agent-gateway/sessions/repository", tags=["agent-gateway"])

@@ -7,14 +7,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.connector_registry import provider_modules
+from app.services.authorization.authority import is_global_admin
+
 from ...models import AgentWorker, User, WorkerMonitor, WorkerMonitorEvent
-from ..admin.governance.admin_access_service import is_global_admin
 from ..notification_delivery.access import user_role_names
 
 ALLOWED_MONITOR_TYPES = {
     "k8s_health",
     "prometheus_query",
-    "jira_backlog",
+    *(kind for policy in provider_modules(point="tools.policy").values()
+      for kind in getattr(policy, "MONITOR_TYPES", ())),
     "cost_anomaly",
     "log_error_pattern",
     "security_alert",

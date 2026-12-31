@@ -66,6 +66,7 @@ from .api.routes.knowledge import (
     knowledge_source_originals,
     knowledge_source_settings,
     knowledge_structured_graph,
+    knowledge_verifications,
     mcp_knowledge,
 )
 from .api.routes.mobile import mobile as mobile_routes
@@ -108,7 +109,6 @@ from .api.routes.secure_work import (
     secure_work_intake,
     secure_work_intake_setup,
     secure_work_platform_items,
-    secure_work_servicenow,
     secure_work_workflows,
 )
 from .api.routes.sessions import approvals, call_agent, canvas, clarifications, notifications, sessions
@@ -156,7 +156,7 @@ from .mash.master.routers.platforms import router as mash_platforms_router
 from .mash.master.routers.policies import router as mash_policies_router
 from .mash.master.routers.sync import router as mash_sync_router
 from .middleware.audit import audit_middleware
-from .middleware.context import DataViewerScopeMiddleware, request_context_middleware
+from .middleware.context import DataViewerScopeMiddleware, RequestContextMiddleware
 from .middleware.security import (
     MultipartAdmissionMiddleware,
     PanelCsrfBoundaryMiddleware,
@@ -168,11 +168,12 @@ from .middleware.security import (
 from .middleware.telemetry import observability_middleware
 from .middleware.transport.compression import ResponseCompressionMiddleware
 from .runtime_toggles import host_terminal_enabled
-from .services.mcp_knowledge_protocol import KNOWLEDGE_MCP_MOUNT_PATH, create_knowledge_mcp_protocol_app
+from .services.mcp_knowledge_protocol import create_knowledge_mcp_protocol_app
+from .services.oauth_provider.audiences import KNOWLEDGE_MCP_MOUNT_PATH
 from .trusted_proxy_policy import log_boundary_configuration
 from .web import router as web_router
-from .web._helpers.admin_surface_gate import with_admin_surface_gate
-from .web._helpers.private_workspace_gate import with_private_workspace_gate
+from .web.route_gates.admin_surface_gate import with_admin_surface_gate
+from .web.route_gates.router_gates import with_request_gates
 from .web.static_files import SpaStaticFiles
 
 
@@ -186,8 +187,7 @@ def _configure_middleware(app: FastAPI) -> None:
     settings = get_settings()
     allowed_origins = parse_cors_allowed_origins(settings.cors_allowed_origins)
 
-    # allow_credentials=True requires Origin to be in the explicit list — we
-    # enforce that explicitly rather than relying on browser behavior.
+    # Credentialed requests require an explicitly allowed Origin.
     async def _validate_origin(request: Request, call_next):
         origin = str(request.headers.get("origin") or "")
         if origin and origin not in allowed_origins:
@@ -223,13 +223,12 @@ def _configure_middleware(app: FastAPI) -> None:
     # and inside every ``app.middleware("http")`` layer below, which re-streams a body, so compression placed
     # outside them would never see a complete one. It never reads the request body.
     app.add_middleware(ResponseCompressionMiddleware)
-    # names the route of every request over OCTRYX_SLOW_REQUEST_SECONDS (a stall had no name).
     from .middleware.telemetry.slow_requests import SlowRequestLogMiddleware
 
     app.add_middleware(SlowRequestLogMiddleware)
     app.add_middleware(DataViewerScopeMiddleware)
     app.middleware("http")(_validate_origin)
-    app.middleware("http")(request_context_middleware)
+    app.add_middleware(RequestContextMiddleware)
     app.middleware("http")(observability_middleware)
     app.middleware("http")(audit_middleware)
     app.middleware("http")(rate_limit_middleware)
@@ -266,13 +265,13 @@ def _configure_routes(app: FastAPI, *, static_dir: Path) -> None:
         knowledge_evidence_workspace.router,
         knowledge_memory.router,
         knowledge_feedback.router,
+        knowledge_verifications.router,
         knowledge_episodes.router,
         knowledge_object_retention.router,
         knowledge_projection_recovery.router,
         knowledge_repositories.router,
         knowledge_source_connectors.router,
-        knowledge_source_settings.router,
-        knowledge_connection_repositories.router,
+        knowledge_source_settings.router, knowledge_connection_repositories.router,
         mcp_knowledge.router,
         providers.router,
         model_gateway_inbound.router,
@@ -309,7 +308,7 @@ def _configure_routes(app: FastAPI, *, static_dir: Path) -> None:
         coding_governance.router,
         workspace_repositories.router,
         check_proposals.router,
-        secure_work_servicenow.router,
+        *secure_work_intake_setup.adapter_routers(),
         secure_work_workflows.router,
         agent_chains.router,
         agent_definition_revisions.router,
@@ -392,7 +391,7 @@ def _configure_routes(app: FastAPI, *, static_dir: Path) -> None:
         mash_policies_router,
         web_router,
     ):
-        app.include_router(with_private_workspace_gate(with_admin_surface_gate(router)))
+        app.include_router(with_request_gates(router))
     if host_terminal_enabled():
         # The host terminal is off by default: nothing uses it, and it is a shell on the host.
         # Its session_id names a PTY, not a chat session, and it names no Workspace.

@@ -7,17 +7,17 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from app.services.admin.provider import _admin_provider_models
-from app.services.model_gateway.cost_contract import (
-    COST_CONTRACT_PAYLOAD_KEY,
-    GOVERNED_COST_SOURCE_DRIVER,
-)
-from app.services.model_gateway.cost_contract_pricing import resolve_model_pricing_update
-from app.services.model_gateway.litellm.alias_catalog import (
+from app.services.admin.provider import provider_model_edit
+from app.services.gateway_contract.alias_catalog import (
     ALIAS_DENIAL_COST_PRICING_INVALID,
     ALIAS_DENIAL_COST_PRICING_NOT_BILLABLE,
     resolve_alias_admission,
 )
+from app.services.model_cost.contract import (
+    COST_CONTRACT_PAYLOAD_KEY,
+    GOVERNED_COST_SOURCE_DRIVER,
+)
+from app.services.model_cost.pricing import resolve_model_pricing_update
 from tests.model_gateway.conftest import (
     ALIAS,
     CATALOG_INPUT_PRICE,
@@ -229,7 +229,7 @@ async def test_admin_cannot_hand_edit_the_price_of_a_governed_model(db, synced_g
     model = await _synced_model(db, synced_gateway_provider)
 
     with pytest.raises(HTTPException) as excinfo:
-        await _admin_provider_models.update_model(
+        await provider_model_edit.update_model(
             db,
             provider_id=synced_gateway_provider.id,
             model_id=model.id,

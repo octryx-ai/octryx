@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.agent_gateway.contract import STATE_DENIED
 from ....services.agent_gateway.hook_key import REASON_HOOK_KEY_ALREADY_REGISTERED, register_hook_key
 from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity
-from ....services.agent_gateway.sessions import get_or_create_gateway_session
+from ....services.gateway_actions.sessions import get_or_create_gateway_session
+from ....services.gateway_contract.agent import STATE_DENIED
 from ._agent_gateway_http import _bounded_json, _from_refusal, _refusal
 
 router = APIRouter(prefix="/api/v1/agent-gateway/sessions", tags=["agent-gateway"])

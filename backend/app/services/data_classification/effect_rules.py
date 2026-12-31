@@ -11,6 +11,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from ..mcp_denial_reasons import REASON_MCP_SERVER_OFF
 from .levels import level_registry
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,6 @@ ERROR_EFFECT_LEVEL_UNKNOWN = "classification_effect_level_unknown"
 ERROR_EFFECT_DUPLICATE = "classification_effect_duplicate"
 
 REASON_WEB_SEARCH_OFF = "classification_web_search_off"
-REASON_MCP_SERVER_OFF = "classification_mcp_server_off"
 REASON_KNOWLEDGE_SHARING_OFF = "classification_knowledge_sharing_off"
 
 # The catalog the "Add rule" drawer offers: ``enforced`` types can be added; the others name what is missing.
@@ -135,7 +135,7 @@ def candidate_rules(rules: tuple[EffectRule, ...]) -> Iterator[None]:
 
 
 async def refresh_effect_rules(db: Any) -> tuple[EffectRule, ...]:
-    from ..system_config.values import get_system_config_value
+    from ..config_store.values import get_system_config_value
 
     try:
         raw = await get_system_config_value(db, EFFECT_RULES_CONFIG_KEY)
@@ -148,7 +148,7 @@ async def refresh_effect_rules(db: Any) -> tuple[EffectRule, ...]:
 
 
 async def publish_effect_rules(db: Any, rules: tuple[EffectRule, ...], *, actor_id: str) -> None:
-    from ..system_config.values import set_system_config_value
+    from ..config_store.values import set_system_config_value
 
     await set_system_config_value(
         db, key=EFFECT_RULES_CONFIG_KEY, value=json.dumps([rule.to_dict() for rule in rules]) if rules else None,

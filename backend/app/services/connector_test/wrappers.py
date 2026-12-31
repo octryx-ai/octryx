@@ -19,13 +19,7 @@ from app.services.connector_test.collab import (
     test_bitbucket_connection as _test_bitbucket_connection_impl,
 )
 from app.services.connector_test.collab import (
-    test_confluence_connection as _test_confluence_connection_impl,
-)
-from app.services.connector_test.collab import (
     test_github_connection as _test_github_connection_impl,
-)
-from app.services.connector_test.collab import (
-    test_jira_connection as _test_jira_connection_impl,
 )
 from app.services.connector_test.devtools import (
     test_azure_devops_connection as _test_azure_devops_connection_impl,
@@ -69,13 +63,6 @@ from app.services.connector_test.platforms import (
 from app.services.connector_test.platforms import (
     test_vault_connection as _test_vault_connection_impl,
 )
-from app.services.connector_test.servicenow import (
-    test_servicenow_connection as _test_servicenow_connection_impl,
-)
-
-
-async def test_jira_connection(config: dict[str, Any]) -> dict[str, Any]:
-    return await _test_jira_connection_impl(config, httpx_module=httpx)
 
 
 async def test_bitbucket_connection(config: dict[str, Any]) -> dict[str, Any]:
@@ -84,10 +71,6 @@ async def test_bitbucket_connection(config: dict[str, Any]) -> dict[str, Any]:
 
 async def test_github_connection(config: dict[str, Any]) -> dict[str, Any]:
     return await _test_github_connection_impl(config, httpx_module=httpx)
-
-
-async def test_confluence_connection(config: dict[str, Any]) -> dict[str, Any]:
-    return await _test_confluence_connection_impl(config, httpx_module=httpx)
 
 
 async def test_kubernetes_connection(config: dict[str, Any], *, db: Any = None) -> dict[str, Any]:
@@ -156,7 +139,3 @@ async def test_azure_connection(config: dict[str, Any], *, db: Any = None) -> di
 
 async def test_gcp_connection(config: dict[str, Any], *, db: Any = None) -> dict[str, Any]:
     return await _test_gcp_connection_impl(config, db=db)
-
-
-async def test_servicenow_connection(config: dict[str, Any]) -> dict[str, Any]:
-    return await _test_servicenow_connection_impl(config, httpx_module=httpx)

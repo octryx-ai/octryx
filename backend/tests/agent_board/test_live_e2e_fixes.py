@@ -10,10 +10,9 @@ import pytest
 from mcp.server.fastmcp import FastMCP
 
 from app.services import mcp_work_claim_tools as tools
+from app.services.agent_board.claim_actions import CONTENT_IS_DATA as NOTICE
 from tests.agent_board.support import agent, seed_item, seed_presence
 from tests.agent_board.work_item_claims_support import _claim, _two_members
-
-NOTICE = tools.CONTENT_IS_DATA
 
 
 async def _server(db, monkeypatch, user_id: str, grant_id: str | None) -> FastMCP:

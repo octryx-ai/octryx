@@ -1,8 +1,11 @@
+import { engineeringLabel } from "../coding/engineeringNavigation";
+import { text, useLocale } from "../../i18n/index";
 import { CodingNavIcon, type CodingNavKey } from "../coding/CodingAreaNav";
-import { WorkNavIcon } from "./WorkAreaViews";
-import { WORK_AREA_ENTRIES, type WorkAreaEntry, type WorkAreaHost } from "./workAreaMenu";
+import { WorkNavIcon } from "./WorkNavIcon";
+import { WORK_AREA_ENTRIES, type WorkAreaHost } from "./workAreaMenu";
+import { workEntryText, workGroupText } from "./workNavText";
 import type { WorkNavKey } from "./workTypes";
-import type { PluginSlotEntry } from "../../admin/components/plugins/pluginUiModel";
+import type { PluginSlotEntry } from "../../features/plugins/pluginUiModel";
 import { visibleToReader } from "./workAccess";
 
 export type WorkPluginGroup = { pluginName: string; installId: string; pages: PluginSlotEntry[] };
@@ -17,40 +20,46 @@ function PluginPageIcon() {
   );
 }
 
-// The one menu of the Work area (Work and Coding pages, workAreaMenu.ts). An entry of the same host switches the
-// page in place; an entry of the other host opens it there (`onOpenOther`). Pages of installed plugins follow, one
-// group per plugin under its name (`plugins`); they open in the Work host.
-export function WorkAreaNav({ host, activeKey, onSelectLocal, onOpenOther, plugins = [], activePlugin = null, onOpenPlugin,
+// Both areas share a registry. Only pages of the current area appear in its sidebar.
+export function WorkAreaNav({ host, activeKey, onSelectLocal, openEngineering, plugins = [], activePlugin = null, onOpenPlugin,
   canManage = true }: {
+  openEngineering?: () => void;
   host: WorkAreaHost;
   activeKey: string;
   onSelectLocal: (key: string) => void;
-  onOpenOther: (entry: WorkAreaEntry) => void;
   plugins?: WorkPluginGroup[];
   activePlugin?: string | null;
   onOpenPlugin?: (key: string) => void;
   /** False for a Workspace member without the Work role: the pages that configure or start work are not shown. */
   canManage?: boolean;
 }) {
+  const locale = useLocale();
   let currentGroup = "";
   return (
-    <nav className="work-area__nav" aria-label="Work navigation">
-      {WORK_AREA_ENTRIES.filter((entry) => canManage || visibleToReader(entry.host, entry.key)).map((entry) => {
+    <nav className="work-area__nav" aria-label={host === "work" ? text(locale, "Work navigation", "Arbeitsnavigation") : text(locale, "Coding navigation", "Coding-Navigation")}>
+      {WORK_AREA_ENTRIES.filter((entry) => entry.host === host && (canManage || visibleToReader(host, entry.key))).map((entry) => {
         const showGroup = entry.group !== currentGroup;
         currentGroup = entry.group;
-        const active = !activePlugin && entry.host === host && entry.key === activeKey;
+        const active = !activePlugin && entry.key === activeKey;
+        const label = workEntryText(locale, entry);
         return (
           <div key={`${entry.host}:${entry.key}`} className="work-area__nav-row">
-            {showGroup ? <div className="work-area__nav-section">{entry.group}</div> : null}
+            {showGroup ? <div className="work-area__nav-section">{workGroupText(locale, entry.group)}</div> : null}
             <button type="button" className={`work-area__nav-button ${active ? "is-active" : ""}`}
-              aria-current={active ? "page" : undefined} title={entry.label} data-entry={`${entry.host}:${entry.key}`}
-              onClick={() => (entry.host === host ? onSelectLocal(entry.key) : onOpenOther(entry))}>
+              aria-current={active ? "page" : undefined} title={label} data-entry={`${entry.host}:${entry.key}`}
+              onClick={() => onSelectLocal(entry.key)}>
               {entry.host === "work" ? <WorkNavIcon navKey={entry.key as WorkNavKey} /> : <CodingNavIcon navKey={entry.key as CodingNavKey} />}
-              <span>{entry.label}</span>
+              <span>{label}</span>
             </button>
           </div>
         );
       })}
+      {host === "coding" && openEngineering ? <div className="work-area__nav-row">
+        <button type="button" className="work-area__nav-button" data-entry="coding:knowledge"
+          title={engineeringLabel(locale)} onClick={openEngineering}>
+          <CodingNavIcon navKey="knowledge" /><span>{engineeringLabel(locale)}</span>
+        </button>
+      </div> : null}
       {plugins.map((group) => (
         <div key={group.installId} className="work-area__nav-row" data-testid="work-nav-plugin">
           <div className="work-area__nav-section">{group.pluginName}</div>

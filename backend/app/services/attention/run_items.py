@@ -33,7 +33,7 @@ def _iso(value: Any) -> str | None:
 
 
 async def run_context(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]:
-    from ..workflow_runs.records import main_session_id
+    from app.services.workflow_run_contracts.session_runs import main_session_id
 
     workspace = await db.get(Project, run.project_id) if run.project_id else None
     item = await db.get(WorkItem, run.work_item_id) if run.work_item_id else None

@@ -1,10 +1,11 @@
 // Every field is read tolerantly; unknown values are dropped, never shown.
-import { groupAttention, needsYou } from "./companionGroups";
+import { needsYou } from "./companionGroups";
+import { nowGroups } from "./companionNowGroups";
 import {
   ARM_COUNT, DEFAULT_QUIET_HOURS,
   type ArmNode, type Attention, type AttentionAction, type AttentionItem, type AttentionRequest, type FaceState,
   type NodeState, type QuietHours, type RunState, type RunningAgent,
-} from "./companionTypes";
+} from "../../features/companion/companionTypes";
 import { record, str } from "./companionValues";
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -41,18 +42,25 @@ export function itemsToNotify(previous: Set<string> | null, attention: Attention
   return attention.items.filter((item) => !previous.has(item.key) && notifies(item));
 }
 
-export function companionLabel(attention: Attention | null): string {
-  if (!attention) return "Octryx: not connected";
+export function companionLabel(attention: Attention | null, locale: "en" | "de" = "en"): string {
+  const de = locale === "de";
+  if (!attention) return de ? "Octryx: nicht verbunden" : "Octryx: not connected";
   // The same groups as the panel, so the name never counts a run twice.
-  const groups = groupAttention(attention.items, attention.running);
-  const working = groups.running.filter((run) => run.state === "working").length;
-  const parts = [
-    groups.needs.length ? `${groups.needs.length} needs you` : "",
-    working ? `${working} working` : "",
+  const groups = nowGroups(attention.items, attention.running);
+  const needs = groups.needs.length + groups.waitingRuns.length;
+  const problems = groups.problems.length + groups.problemRuns.length;
+  const parts = de ? [
+    needs ? `${needs} offen` : "",
+    groups.running.length ? `${groups.running.length} in Arbeit` : "",
+    groups.done.length ? `${groups.done.length} erledigt` : "",
+    problems ? `${problems} ${problems === 1 ? "Problem" : "Probleme"}` : "",
+  ].filter(Boolean) : [
+    needs ? `${needs} needs you` : "",
+    groups.running.length ? `${groups.running.length} working` : "",
     groups.done.length ? `${groups.done.length} done` : "",
-    groups.problems.length ? `${groups.problems.length} ${groups.problems.length === 1 ? "problem" : "problems"}` : "",
+    problems ? `${problems} ${problems === 1 ? "problem" : "problems"}` : "",
   ].filter(Boolean);
-  return `Octryx: ${parts.length ? parts.join(", ") : "nothing needs you"}`;
+  return `Octryx: ${parts.length ? parts.join(", ") : de ? "nichts offen" : "nothing needs you"}`;
 }
 
 export function buildActionRequest(action: AttentionAction, text = ""): AttentionRequest | { error: string } {

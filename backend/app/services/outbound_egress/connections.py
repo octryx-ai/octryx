@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.compatibility.security import *  # noqa: F403 - retain the public connection names
+from app.compatibility.security import CONNECTION_NAMES, ON_PREM_PRODUCTS
+
 from ..outbound_url_policy import EGRESS_SCOPE_NO_POD_LOCAL, EGRESS_SCOPE_PUBLIC_ONLY
 from ..outbound_url_types import EgressScope
 
 # SaaS with an on-prem edition (public_only + private-host allowlist).
-CONNECTION_JIRA = "jira"
-CONNECTION_CONFLUENCE = "confluence"
 CONNECTION_BITBUCKET = "bitbucket"
 CONNECTION_GITHUB = "github"
 CONNECTION_GITLAB = "gitlab"
-CONNECTION_SERVICENOW = "servicenow"
 CONNECTION_AZURE_DEVOPS = "azure_devops"
 CONNECTION_SONARQUBE = "sonarqube"
 # A signed event delivery to an admin-entered URL (public_only + private-host allowlist).
@@ -71,12 +71,10 @@ _RULES: dict[str, EgressConnectionRule] = {
         *(
             _saas(name, on_prem_edition=True)
             for name in (
-                CONNECTION_JIRA,
-                CONNECTION_CONFLUENCE,
+                *ON_PREM_PRODUCTS,
                 CONNECTION_BITBUCKET,
                 CONNECTION_GITHUB,
                 CONNECTION_GITLAB,
-                CONNECTION_SERVICENOW,
                 CONNECTION_AZURE_DEVOPS,
                 CONNECTION_SONARQUBE,
                 CONNECTION_OUTBOUND_WEBHOOK,
@@ -138,13 +136,13 @@ def connection_rule(connection: str) -> EgressConnectionRule:
 
 
 __all__ = [
+    *CONNECTION_NAMES,
     "ALLOWLISTABLE_CONNECTIONS",
     "CONNECTIONS",
     "CONNECTION_ARGOCD",
     "CONNECTION_AZURE",
     "CONNECTION_AZURE_DEVOPS",
     "CONNECTION_BITBUCKET",
-    "CONNECTION_CONFLUENCE",
     "CONNECTION_CONTAINER_REGISTRY",
     "CONNECTION_CUSTOM_REST",
     "CONNECTION_DATADOG",
@@ -154,7 +152,6 @@ __all__ = [
     "CONNECTION_GITHUB",
     "CONNECTION_GITLAB",
     "CONNECTION_GRAFANA",
-    "CONNECTION_JIRA",
     "CONNECTION_KUBERNETES",
     "CONNECTION_LINEAR",
     "CONNECTION_MICROSOFT_GRAPH",
@@ -164,7 +161,6 @@ __all__ = [
     "CONNECTION_OUTBOUND_WEBHOOK",
     "CONNECTION_PAGERDUTY",
     "CONNECTION_PUBLIC_WEB",
-    "CONNECTION_SERVICENOW",
     "CONNECTION_SNYK",
     "CONNECTION_SONARQUBE",
     "CONNECTION_SPLUNK",

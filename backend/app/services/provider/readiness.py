@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...agent.providers import get_driver_spec, infer_provider_runtime
+from ...agent.contracts.provider_drivers import get_driver_spec, infer_provider_runtime
 from ...models import LLMProvider
+from ..gateway_contract.driver import LITELLM_GATEWAY_DRIVER
 from ..model_gateway.litellm.readiness import gateway_configuration_reason
-from ..model_gateway.litellm.runtime_admission import LITELLM_GATEWAY_DRIVER
 
 READINESS_READY = "ready"
 READINESS_DEGRADED = "degraded"

@@ -6,23 +6,19 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import AuditLog, User, WorkItem, WorkItemStateEvent, WorkItemWorkflowDefinition
+from ...models import User, WorkItem, WorkItemStateEvent, WorkItemWorkflowDefinition
+from ...models.runtime.work_persistence_compat import PREVIEW_KEY, WRITES_KEY
 from ...time_utils import utc_now
 from ..access_control import require_existing_workspace
-from ..project.private_workspace import outside_foreign_private
-from .jira.jira_state_sync import will_write_jira
-from .jira_values import blank_to_none, object_value, parse_datetime, string_list
+from ..workspace_access.private_workspace import outside_foreign_private
 from .serializers import serialize_state_event, serialize_transition_preview, serialize_workflow_definition
-from .sync_policy import (
-    SYNC_MODE_DRY_RUN,
-    load_item_intake,
-    mapped_status,
-    mapped_transition,
-    sync_mode,
-)
+from .source_write_back import source_label, will_write_source
+from .sync_policy import SYNC_MODE_DRY_RUN, load_item_intake, sync_mode
 from .tracker_drivers import execute_tracker_state_sync
-from .transition_outcome import record_refused_transition, record_write_back
+from .transition_draft import build_transition_preview
+from .transition_outcome import create_state_event, record_refused_transition, record_write_back, transition_audit
 from .transition_preview import finish_preview, require_active, require_previewed
+from .work_item_values import object_value
 from .workflow_access import (
     WORKFLOW_NOT_FOUND,
     require_project_access,
@@ -32,22 +28,12 @@ from .workflow_access import (
     visible_project_ids,
 )
 from .workflow_lifecycle import transition_refusal, validate_mapping_keys
-
-DEFAULT_WORKFLOW_STATES: tuple[dict[str, str], ...] = (
-    {"key": "intake", "label": "Intake", "description": "Imported work awaiting triage."},
-    {"key": "clarification", "label": "Clarification", "description": "Needs product, team, or Jira clarification."},
-    {"key": "ready_for_plan", "label": "Ready for plan", "description": "Scope is clear enough to plan."},
-    {"key": "planning", "label": "Planning", "description": "Implementation plan is being prepared."},
-    {"key": "plan_review", "label": "Plan review", "description": "Human review of plan and risk."},
-    {"key": "ready_for_development", "label": "Ready for development", "description": "Approved for implementation."},
-    {"key": "development", "label": "Development", "description": "Code or configuration change is in progress."},
-    {"key": "validation", "label": "Validation", "description": "Automated and manual validation is running."},
-    {"key": "review", "label": "Review", "description": "Pull request or change review is active."},
-    {"key": "changes_requested", "label": "Changes requested", "description": "Reviewer requested changes."},
-    {"key": "ready_to_merge", "label": "Ready to merge", "description": "Approved and ready for merge."},
-    {"key": "done", "label": "Done", "description": "Work is complete."},
-    {"key": "blocked", "label": "Blocked", "description": "Progress is blocked and needs attention."},
-    {"key": "rejected", "label": "Rejected", "description": "Work will not be executed."},
+from .workflow_states import (
+    DEFAULT_WORKFLOW_STATES,
+    normalize_workflow_mappings,
+    normalize_workflow_states,
+    state_key,
+    text_or_none,
 )
 
 DEFAULT_SYNC_POLICY = {
@@ -62,7 +48,7 @@ async def create_workflow_definition(
     current_user: User,
     payload: dict[str, Any],
 ) -> dict[str, Any]:
-    project_id = blank_to_none(payload.get("project_id"))
+    project_id = text_or_none(payload.get("project_id"))
     await require_existing_workspace(db, current_user.id, project_id)
     await require_project_access(db, current_user, project_id)
     name = str(payload.get("name") or "").strip()
@@ -139,8 +125,8 @@ async def dry_run_work_item_transition(
     require_active(workflow)
     preview = build_transition_preview(work_item=item, workflow=workflow, payload=payload)
     if preview["valid"]:
-        await finish_preview(db, item=item, workflow=workflow, preview=preview)  # effects_hash
-    event = _create_state_event(
+        await finish_preview(db, item=item, workflow=workflow, preview=preview, user=current_user)
+    event = create_state_event(
         item=item,
         workflow=workflow,
         current_user=current_user,
@@ -149,9 +135,31 @@ async def dry_run_work_item_transition(
         dry_run=True,
     )
     db.add(event)
-    db.add(_audit_log(current_user, item, workflow, preview, action="secure_work.transition_dry_run"))
+    db.add(transition_audit(current_user, item, workflow, preview, action="secure_work.transition_dry_run"))
     await db.flush()
     return {"preview": serialize_transition_preview(preview), "event": serialize_state_event(event)}
+
+
+async def _confirmed_preview(
+    db: AsyncSession, *, item: WorkItem, workflow: WorkItemWorkflowDefinition, payload: dict[str, Any],
+    source_target: dict[str, Any] | None, user: User | None, bind_preview: bool,
+) -> dict[str, Any]:
+    require_active(workflow)
+    preview = build_transition_preview(work_item=item, workflow=workflow, payload=payload)
+    if not preview["valid"]:
+        states = normalize_workflow_states(workflow.states_json)
+        raise HTTPException(status_code=422, detail=transition_refusal(preview, states))
+    sync = preview[PREVIEW_KEY]
+    if source_target and sync["sync_back"] and not (sync["transition"] or sync["target_status"]):
+        sync.update(source_target)
+        sync[WRITES_KEY] = will_write_source(item, workflow, sync)
+    await finish_preview(db, item=item, workflow=workflow, preview=preview, user=user)
+    if bind_preview:
+        require_previewed(preview, payload.get("effects_hash"))
+    if preview["conflict"].get("has_conflict") and not bool(payload.get("allow_conflict")):
+        label = source_label(item.source_type)
+        raise HTTPException(status_code=409, detail=f"{label} changed after the Work Item was last synced")
+    return preview
 
 
 async def transition_work_item(
@@ -163,7 +171,7 @@ async def transition_work_item(
     payload: dict[str, Any],
     bind_preview: bool = True,
     check_access: bool = True,
-    jira_target: dict[str, Any] | None = None,
+    source_target: dict[str, Any] | None = None,
     by_person: bool | None = None,
 ) -> dict[str, Any]:
     """Apply a transition; ``check_access`` False skips the user ACL, never the workflow's Workspace scope.
@@ -177,25 +185,10 @@ async def transition_work_item(
     else:
         require_workflow_scope(workflow, item)  # an internal flow point skips the ACL, never the scope
     try:
-        require_active(workflow)
-        preview = build_transition_preview(work_item=item, workflow=workflow, payload=payload)
-        if not preview["valid"]:
-            raise HTTPException(
-                status_code=422, detail=transition_refusal(preview, normalize_workflow_states(workflow.states_json))
-            )
-        sync = preview["jira_sync_preview"]
-        if jira_target and sync["sync_back"] and not (sync["transition"] or sync["target_status"]):
-            sync.update(jira_target)
-            sync["will_mutate_jira"] = _will_write(item, workflow, sync)
-        await finish_preview(db, item=item, workflow=workflow, preview=preview)
-        if bind_preview:
-            require_previewed(preview, payload.get("effects_hash"))
-        if preview["conflict"].get("has_conflict") and not bool(payload.get("allow_conflict")):
-            raise HTTPException(status_code=409, detail="Jira changed after the Work Item was last synced")
-        # Tracker first, local state second: a failed write-back must not leave
-        # the platform ahead of the ticket. The source-type driver raises with
-        # the issue's real transition offers when the mapped transition is
-        # unreachable; platform items are local-only by contract.
+        preview = await _confirmed_preview(
+            db, item=item, workflow=workflow, payload=payload, source_target=source_target,
+            user=current_user if check_access else None, bind_preview=bind_preview)
+        # Source first, local state second: a failed write-back must not leave the platform ahead of the source.
         person = bind_preview if by_person is None else by_person
         preview["applied_by"] = {"person": bool(person), "user_id": current_user.id}
         tracker_sync_result = await execute_tracker_state_sync(db, item=item, workflow=workflow, preview=preview)
@@ -203,29 +196,23 @@ async def transition_work_item(
     except HTTPException as refusal:
         if refusal.status_code == 409 and bind_preview:  # a refused UI apply is on the timeline
             await record_refused_transition(db, item=item, workflow=workflow, current_user=current_user,
-                                            to_state=_state_key(payload.get("to_state")),
+                                            to_state=state_key(payload.get("to_state")),
                                             reason=str(payload.get("reason") or "").strip(), refusal=refusal)
         raise
-    record_write_back(item, tracker_sync_result)  # Jira's resulting status and labels, right away
+    record_write_back(item, tracker_sync_result)  # the source's resulting status and labels, right away
     if tracker_sync_result is not None:
-        preview["jira_sync_preview"] = {
-            **preview["jira_sync_preview"],
+        preview[PREVIEW_KEY] = {
+            **preview[PREVIEW_KEY],
             "mode": _executed_mode(tracker_sync_result),
-            "will_mutate_jira": _executed_mode(tracker_sync_result) == "executed",
+            WRITES_KEY: _executed_mode(tracker_sync_result) == "executed",
             "execution": tracker_sync_result,
         }
-    event = _create_state_event(
-        item=item,
-        workflow=workflow,
-        current_user=current_user,
-        payload=payload,
-        preview=preview,
-        dry_run=False,
-    )
+    event = create_state_event(item=item, workflow=workflow, current_user=current_user, payload=payload,
+                               preview=preview, dry_run=False)
     item.work_state = preview["to_state"]
     item.updated_at = utc_now()
     db.add(event)
-    db.add(_audit_log(current_user, item, workflow, preview, action="secure_work.transition_applied"))
+    db.add(transition_audit(current_user, item, workflow, preview, action="secure_work.transition_applied"))
     await db.flush()
     return {
         "item_id": item.id,
@@ -245,102 +232,9 @@ async def list_work_item_state_events(db: AsyncSession, work_item_id: str) -> li
     return [serialize_state_event(row) for row in (await db.execute(stmt)).scalars().all()]
 
 
-def build_transition_preview(
-    *,
-    work_item: WorkItem,
-    workflow: WorkItemWorkflowDefinition,
-    payload: dict[str, Any],
-) -> dict[str, Any]:
-    to_state = _state_key(payload.get("to_state"))
-    states = normalize_workflow_states(workflow.states_json)
-    state_keys = {state["key"] for state in states}
-    if not to_state:
-        return _invalid_preview(work_item, workflow, to_state="", error="to_state is required")
-    if to_state not in state_keys:
-        return _invalid_preview(work_item, workflow, to_state=to_state, error=f"Unknown workflow state: {to_state}")
-    mappings = normalize_workflow_mappings(workflow.mappings_json, states=states)
-    mapping = mappings.get(to_state, {})
-    conflict = _build_conflict(work_item, payload.get("source_jira_updated_at"))
-    jira_preview = {
-        "mode": "dry_run",
-        "will_mutate_jira": False,
-        "target_status": blank_to_none(mapped_status(mapping)),
-        "transition": blank_to_none(mapped_transition(mapping)),
-        "comment_template": str(mapping.get("comment_template") or "").strip(),
-        "labels": string_list(mapping.get("labels")),
-        "custom_fields": object_value(mapping.get("custom_fields")),
-        "sync_back": bool(mapping.get("sync_back", False)),
-        "local_only": not bool(mapping.get("sync_back", False)),
-    }
-    preview = {
-        "valid": True,
-        "error": None,
-        "workflow_id": workflow.id,
-        "work_item_id": work_item.id,
-        "source_key": work_item.source_key,
-        "from_state": work_item.work_state,
-        "to_state": to_state,
-        "reason": str(payload.get("reason") or "").strip(),
-        "jira_sync_preview": jira_preview,
-        "conflict": conflict,
-    }
-    # The preview tells the truth about the apply (its effects follow in ``finish_preview``).
-    jira_preview["will_mutate_jira"] = _will_write(work_item, workflow, jira_preview)
-    jira_preview["effects"] = []
-    return preview
-
-
-def _will_write(item: WorkItem, workflow: WorkItemWorkflowDefinition, sync_preview: dict[str, Any]) -> bool:
-    from .intake.registry import source_for
-
-    own = getattr(source_for(item.source_type), "will_write", None)
-    return bool(own(item, workflow, sync_preview)) if own is not None else will_write_jira(item, workflow, sync_preview)
-
-
 def _executed_mode(result: dict[str, Any]) -> str:
     status = str(result.get("status") or "")
     return status if status in ("no_driver", "proposed") else "executed"
-
-
-def normalize_workflow_states(value: Any) -> list[dict[str, str]]:
-    raw_states = value if isinstance(value, list) and value else list(DEFAULT_WORKFLOW_STATES)
-    states: list[dict[str, str]] = []
-    seen: set[str] = set()
-    for entry in raw_states:
-        if isinstance(entry, str):
-            key = _state_key(entry)
-            label = entry.replace("_", " ").strip().title()
-            description = ""
-        elif isinstance(entry, dict):
-            key = _state_key(entry.get("key") or entry.get("name"))
-            label = str(entry.get("label") or key.replace("_", " ").title()).strip()
-            description = str(entry.get("description") or "").strip()
-        else:
-            continue
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        states.append({"key": key, "label": label[:120], "description": description[:500]})
-    return states or list(DEFAULT_WORKFLOW_STATES)
-
-
-def normalize_workflow_mappings(value: Any, *, states: list[dict[str, str]]) -> dict[str, dict[str, Any]]:
-    # Keys are normalized like the validation does ("Development" is "development"), never dropped.
-    raw = {_state_key(key): entry for key, entry in object_value(value).items()}
-    normalized: dict[str, dict[str, Any]] = {}
-    for state in states:
-        key = state["key"]
-        entry = object_value(raw.get(key))
-        # The source-neutral names (``sync_policy``).
-        normalized[key] = {
-            "source_status": blank_to_none(mapped_status(entry)),
-            "source_transition": blank_to_none(mapped_transition(entry)),
-            "comment_template": str(entry.get("comment_template") or "").strip(),
-            "labels": string_list(entry.get("labels")),
-            "custom_fields": object_value(entry.get("custom_fields")),
-            "sync_back": bool(entry.get("sync_back", False)),
-        }
-    return normalized
 
 
 async def _get_work_item(db: AsyncSession, work_item_id: str) -> WorkItem:
@@ -349,56 +243,6 @@ async def _get_work_item(db: AsyncSession, work_item_id: str) -> WorkItem:
         raise HTTPException(status_code=404, detail="Work Item not found")
     await load_item_intake(db, item)  # its intake's own sync_mode decides write-back (``sync_policy``)
     return item
-
-
-def _create_state_event(
-    *,
-    item: WorkItem,
-    workflow: WorkItemWorkflowDefinition,
-    current_user: User,
-    payload: dict[str, Any],
-    preview: dict[str, Any],
-    dry_run: bool,
-) -> WorkItemStateEvent:
-    return WorkItemStateEvent(
-        work_item_id=item.id,
-        workflow_id=workflow.id,
-        from_state=item.work_state,
-        to_state=preview["to_state"],
-        actor_id=current_user.id,
-        reason=str(payload.get("reason") or "").strip() or None,
-        source=str(payload.get("source") or "manual").strip()[:80] or "manual",
-        dry_run=dry_run,
-        jira_sync_preview_json=preview["jira_sync_preview"],
-        conflict_json=preview["conflict"],
-    )
-
-
-def _audit_log(
-    current_user: User,
-    item: WorkItem,
-    workflow: WorkItemWorkflowDefinition,
-    preview: dict[str, Any],
-    *,
-    action: str,
-) -> AuditLog:
-    return AuditLog(
-        user_id=current_user.id,
-        action=action,
-        resource_type="work_item",
-        resource_id=item.id,
-        project_id=item.project_id,
-        details={
-            "source_key": item.source_key,
-            "workflow_id": workflow.id,
-            "workflow_name": workflow.name,
-            "from_state": preview["from_state"],
-            "to_state": preview["to_state"],
-            "reason": preview["reason"],
-            "conflict": preview["conflict"],
-            "jira_sync_preview": preview["jira_sync_preview"],
-        },
-    )
 
 
 def _normalize_sync_policy(value: Any) -> dict[str, Any]:
@@ -410,51 +254,16 @@ def _normalize_sync_policy(value: Any) -> dict[str, Any]:
     return policy
 
 
-def _build_conflict(work_item: WorkItem, source_jira_updated_at: Any) -> dict[str, Any]:
-    external_updated_at = parse_datetime(source_jira_updated_at)
-    if external_updated_at is None:
-        return {"has_conflict": False, "reason": None}
-    last_seen = work_item.last_source_updated_at
-    has_conflict = last_seen is not None and external_updated_at > last_seen
-    return {
-        "has_conflict": has_conflict,
-        "reason": "source_changed_after_last_sync" if has_conflict else None,
-        "last_source_updated_at": last_seen.isoformat() if last_seen else None,
-        "source_jira_updated_at": external_updated_at.isoformat(),
-    }
-
-
-def _invalid_preview(
-    work_item: WorkItem,
-    workflow: WorkItemWorkflowDefinition,
-    *,
-    to_state: str,
-    error: str,
-) -> dict[str, Any]:
-    return {
-        "valid": False,
-        "error": error,
-        "workflow_id": workflow.id,
-        "work_item_id": work_item.id,
-        "source_key": work_item.source_key,
-        "from_state": work_item.work_state,
-        "to_state": to_state,
-        "reason": "",
-        "jira_sync_preview": {
-            "mode": "dry_run",
-            "will_mutate_jira": False,
-            "target_status": None,
-            "transition": None,
-            "comment_template": "",
-            "labels": [],
-            "custom_fields": {},
-            "sync_back": False,
-            "local_only": True,
-            "effects": [],
-        },
-        "conflict": {"has_conflict": False, "reason": None},
-    }
-
-
-def _state_key(value: Any) -> str:
-    return str(value or "").strip().lower().replace(" ", "_")[:80]
+__all__ = [
+    "DEFAULT_SYNC_POLICY",
+    "DEFAULT_WORKFLOW_STATES",
+    "build_transition_preview",
+    "create_workflow_definition",
+    "dry_run_work_item_transition",
+    "get_workflow_definition",
+    "list_work_item_state_events",
+    "list_workflow_definitions",
+    "normalize_workflow_mappings",
+    "normalize_workflow_states",
+    "transition_work_item",
+]

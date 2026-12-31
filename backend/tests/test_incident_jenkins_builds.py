@@ -8,8 +8,8 @@ import httpx
 import pytest
 
 import app.tools.jenkins_builds as jenkins_module
-from app.services.secure_work.cicd.jenkins_client import JenkinsClient, JenkinsRuntimeConfig
-from app.services.workflow_runs import records
+from app.services.jenkins_client import JenkinsClient, JenkinsRuntimeConfig
+from app.services.workflow_run_contracts import session_runs
 from app.services.workflow_runs.platform import deploy
 from app.tools.alert_scope import AlertScope
 from app.tools.context import ToolContext
@@ -68,7 +68,7 @@ def jenkins(monkeypatch):
 
     monkeypatch.setattr(deploy, "jenkins_client", jenkins_client)
     monkeypatch.setattr(deploy, "deploy_job", deploy_job)
-    monkeypatch.setattr(records, "active_run_for_session", no_run)
+    monkeypatch.setattr(session_runs, "active_run_for_session", no_run)
     monkeypatch.setattr(jenkins_module, "utc_now_aware", lambda: NOW)
 
     def scoped(scope):

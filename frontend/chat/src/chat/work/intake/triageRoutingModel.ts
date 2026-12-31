@@ -1,3 +1,6 @@
+import { triageFlows } from "../../../providers/workSources";
+import { text, type Locale } from "../../../i18n/index";
+
 export const TRIAGE_ROUTING_PATH = "/api/v1/workflow-runs/triage-routing";
 export const NO_FOLLOW_UP = "";
 
@@ -19,15 +22,24 @@ export function readTriageRouting(payload: unknown): TriageRouting | null {
     type,
     workflowKey: typeof key === "string" ? key : NO_FOLLOW_UP,
   }));
-  return { rows, defaults, canEdit: payload.can_edit !== false };
+  return { rows, defaults, canEdit: payload.can_edit === true };
 }
 
-export function triageRoutingError(rows: RouteRow[]): string | null {
+export function triageRoutingError(rows: RouteRow[], locale: Locale = "en"): string | null {
   const types = rows.map((row) => row.type.trim().toLowerCase());
-  if (types.some((type) => !TYPE.test(type))) return "Name each type in lower case (letters, digits, - or _).";
-  if (new Set(types).size !== types.length) return "Each type appears once.";
-  if (rows.some((row) => row.workflowKey === "jira-intake-triage")) return "A type never routes back to the triage.";
+  if (types.some((type) => !TYPE.test(type))) {
+    return text(locale, "Name each type in lower case (letters, digits, - or _).", "Schreibe jeden Typ klein (Buchstaben, Ziffern, - oder _).");
+  }
+  if (new Set(types).size !== types.length) return text(locale, "Each type appears once.", "Jeder Typ kommt nur einmal vor.");
+  if (rows.some((row) => triageFlows.includes(row.workflowKey))) {
+    return text(locale, "A type never routes back to the triage.", "Ein Typ führt nie zurück zur Triage.");
+  }
   return null;
+}
+
+/** The types with a default route that the rows no longer name: saving switches their follow-up off. */
+export function switchedOffTypes(rows: RouteRow[], defaults: Record<string, string>): string[] {
+  return Object.keys(defaults).filter((type) => !rows.some((row) => row.type.trim().toLowerCase() === type));
 }
 
 // PUT replaces the Workspace layer, so only what differs from the defaults is sent.
@@ -39,8 +51,6 @@ export function triageRoutingPayload(rows: RouteRow[], defaults: Record<string, 
     if (defaults[type] !== undefined && defaults[type] === key) continue;
     routes[type] = key;
   }
-  for (const type of Object.keys(defaults)) {
-    if (!rows.some((row) => row.type.trim().toLowerCase() === type)) routes[type] = null;
-  }
+  for (const type of switchedOffTypes(rows, defaults)) routes[type] = null;
   return { routes };
 }

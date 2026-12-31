@@ -10,8 +10,8 @@ import pytest
 from app.models import Session, ToolCall, User, WorkflowRun
 from app.services.agent_gateway.identity import GatewayIdentity
 from app.services.agent_gateway.policy import load_workspace_policy
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
-from app.services.agent_gateway.tool_decision import decide_tool_check
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.workflow_runs.records import new_chat_session, start_run
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.phased_workflow_fixtures import PHASE, admin_user, publish_phased

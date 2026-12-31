@@ -5,15 +5,16 @@ from __future__ import annotations
 from typing import Any
 
 from ..tools.diagram import AppendDiagramTool, CreateDiagramTool, EditDiagramTool
-from .mcp_connector_tools import require_read_only
+from ..tools.knowledge_evidence import authorized_workspace
 from .mcp_extra_scope import WorkspaceBoundTool
+from .mcp_read_only_tools import require_read_only
 
 
 def _diagram_tools() -> dict[str, Any]:
     served: dict[str, Any] = {}
     for tool in (CreateDiagramTool(), EditDiagramTool(), AppendDiagramTool()):
         require_read_only(tool.name)
-        served[tool.name] = WorkspaceBoundTool(tool)
+        served[tool.name] = WorkspaceBoundTool(tool, authorize=authorized_workspace)
     return served
 
 

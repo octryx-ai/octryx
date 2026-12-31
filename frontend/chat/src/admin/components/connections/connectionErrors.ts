@@ -1,3 +1,4 @@
+import { presentation } from "../../../providers/presentation";
 import type { RecentError } from "./connectionsModel";
 
 const SENTENCES: Record<string, string> = {
@@ -5,13 +6,9 @@ const SENTENCES: Record<string, string> = {
   jql_unbalanced: "The ticket filter has unbalanced brackets or quotes.",
   scope_not_allowed: "The token lacks permission for this scope.",
   intake_connection_unavailable: "The intake's connection is no longer available in this workspace.",
-  jira_sync_failed: "Fetching tickets from Jira failed.",
-  servicenow_connection_not_configured: "The ServiceNow connection is not set up completely.",
-  servicenow_endpoint_not_configured: "The ServiceNow table to read is not set up.",
-  servicenow_assignment_groups_not_allowed: "The assignment groups are outside what this workspace may read.",
+  ...presentation("connectionErrors"),
   visible_scopes_unavailable: "The source did not say which projects or spaces the account can see.",
   acl_unresolved: "Who may read some items could not be determined, so they were held back.",
-  confluence_cloud_url_without_wiki: "The Confluence Cloud address must end in /wiki.",
   connection_not_configured: "The connection is not set up completely.",
   connection_not_configured_for_scope: "The connection is not set up for this scope.",
   connection_pin_mismatch: "The source is pinned to a different connection.",
@@ -21,8 +18,6 @@ const SENTENCES: Record<string, string> = {
   egress_refused: "The platform does not allow requests to this address.",
   evidence_store_not_configured: "The knowledge store is not set up on this platform.",
   listing_stalled: "Listing the source's items stopped making progress.",
-  confluence_sync_never_ran: "The sync has never run.",
-  confluence_sync_not_configured: "The sync is not set up.",
   own_connection_incomplete: "The workspace's own connection is missing a value.",
   parser_not_configured: "No document reader is set up on this platform.",
   project_deleted: "The workspace was deleted.",

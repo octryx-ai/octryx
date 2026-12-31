@@ -15,7 +15,7 @@ from ....http_security import API_KEY_HEADER, get_auth_cookie_policy, validate_s
 from ....models import MobileDevice, User
 from ....services.auth import get_current_user
 from ....services.auth_rate_limit.service import get_auth_rate_limit_state, register_auth_failure
-from ....services.devices.login_validity import login_expires_at, login_validity
+from ....services.login_state.device_validity import login_expires_at, login_validity
 from ....services.mobile.contract import (
     ACCESS_TOKEN_TTL,
     MOBILE_COOKIE,
@@ -25,12 +25,13 @@ from ....services.mobile.contract import (
     RATE_SCOPE_SESSION,
     REASON_BODY_INVALID,
     REASON_BROWSER_REQUIRED,
-    REASON_NOT_PAIRED,
     REASON_RATE_LIMITED,
 )
 from ....services.mobile.devices import resolve_phone, revoke_phone, serialize_phone
 from ....services.mobile.pairing import claim, confirm, mac_view, owned_pairing, phone_status, scan
-from ....services.mobile.session import mint_mobile_access_token, mobile_session_id
+from ....services.mobile.session import mint_mobile_access_token
+from ....services.phone_access.contract import REASON_NOT_PAIRED
+from ....services.phone_access.session import mobile_session_id
 from ....time_utils import utc_now_aware
 from ._mobile_http import _NO_STORE, _refusal
 from .mobile_account import router as account_router

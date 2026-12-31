@@ -13,7 +13,7 @@ from ..models import Approval, User
 from ..models.runtime.product_run import RUN_ORIGIN_CHAT_TURN, RUN_ORIGIN_SUB_AGENT, ProductRun
 from ..models.runtime.workflow_run import WorkflowRun
 from .approval.access import require_approval_visible
-from .mcp_governed_knowledge import McpCaller
+from .mcp_governed_caller import McpCaller
 from .session.resource_access import require_record_access
 from .workflow_runs.access import run_access
 

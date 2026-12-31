@@ -10,8 +10,8 @@ import pytest
 
 from app.models import LLMModel, LLMProvider
 from app.services.budget import compute_usage_event_cost_attribution
-from app.services.model_gateway.cost_contract import COST_CONTRACT_DENIAL_PRICING_INVALID
-from app.services.model_gateway.cost_contract_pricing import resolve_cost_contract_pricing
+from app.services.model_cost.contract import COST_CONTRACT_DENIAL_PRICING_INVALID
+from app.services.model_cost.pricing import resolve_cost_contract_pricing
 from tests.model_gateway.conftest import (
     ALIAS,
     CATALOG_INPUT_PRICE,

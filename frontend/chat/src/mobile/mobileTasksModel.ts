@@ -1,3 +1,5 @@
+import { triageFlows } from "../providers/workSources";
+import { providerNames } from "../providers/presentation";
 // Cases and tasks on the phone: Work items, their runs, details, change plans and the proposed workflow.
 
 // Cases (phase A): the Work items labelled for automation ("octryx") and the latest run of each.
@@ -55,7 +57,7 @@ export type Case = {
   reporter: string;
   assignee: string;
   priority: string;
-  // Where the task lives on the platform: its Workspace and its source (Jira, ServiceNow, the platform itself).
+  // Where the task lives on the platform: its Workspace and its source.
   projectId: string;
   source: string;
   // Carries the intake's automation label: the platform may run it automatically.
@@ -139,7 +141,7 @@ export function nextOffset(raw: unknown): number | null {
   return typeof value === "number" ? value : null;
 }
 
-const SOURCES: Record<string, string> = { jira: "Jira", servicenow: "ServiceNow", platform: "Platform" };
+const SOURCES: Record<string, string> = { ...providerNames, platform: "Platform" };
 export const sourceLabel = (source: string) => SOURCES[source] ?? (source ? source[0].toUpperCase() + source.slice(1) : "");
 
 // A task opened on the phone: what the ticket says and what the platform knows about it.
@@ -225,15 +227,15 @@ export function readStartable(raw: unknown): StartableFlow[] {
     .map((entry) => ({ key: String(entry.key), title: caseText(entry.title) || String(entry.key), kind: caseText(entry.kind) }));
 }
 
-export function suggestWorkflow(flows: StartableFlow[], state: string, issueType: string, source = ""): string {
+export function suggestWorkflow(flows: StartableFlow[], state: string, issueType: string, _source = ""): string {
   const offered = new Set(flows.map((flow) => flow.key));
   const type = issueType.toLowerCase();
-  const wanted = type.includes("incident") || (source === "servicenow" && type === "incident")
+  const wanted = type.includes("incident")
     ? ["incident-analysis"]
     : type.includes("bug") || type.includes("defect")
       ? ["bug-fix-reproduction"]
       : state === "intake" || state === "clarification"
-        ? ["jira-intake-triage"]
+        ? triageFlows
         : ["epic-delivery"];
-  return [...wanted, "jira-intake-triage"].find((key) => offered.has(key)) ?? flows[0]?.key ?? "";
+  return [...wanted, ...triageFlows].find((key) => offered.has(key)) ?? flows[0]?.key ?? "";
 }

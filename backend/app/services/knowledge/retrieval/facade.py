@@ -9,16 +9,18 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from typing import TypeVar, cast
 
+from ...knowledge_contracts.errors import (
+    InvalidWorkspaceError,
+    KnowledgeRetrievalError,
+    WorkspaceRequiredError,
+    WorkspaceScopeError,
+)
 from .contracts import Evidence, RetrievalBundle, RetrievalMode, RetrievalRequest
 from .errors import (
     InvalidRetrievalRequestError,
-    InvalidWorkspaceError,
     KnowledgeIndexUnavailableError,
-    KnowledgeRetrievalError,
     KnowledgeStoreContractError,
     KnowledgeStoreNotConfiguredError,
-    WorkspaceRequiredError,
-    WorkspaceScopeError,
 )
 from .query_store import KnowledgeQueryStore
 

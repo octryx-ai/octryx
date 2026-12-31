@@ -5,6 +5,70 @@ type UseAdminOfficeTemplatesArgs = {
   sanitizeTemplateKey: (value: string) => string;
 };
 
+function newTemplateDraft(position: number): AdminOfficeTemplateEntry {
+  return {
+    key: `template-${position}`,
+    name: "",
+    doc_type: "pptx",
+    path: "",
+    description: "",
+    is_default: false,
+  };
+}
+
+/** The drafts with one patched; a new default takes the flag from the others of its document type. */
+function patchTemplateDrafts(
+  current: AdminOfficeTemplateEntry[],
+  index: number,
+  patch: Partial<AdminOfficeTemplateEntry>,
+  sanitizeTemplateKey: (value: string) => string,
+): AdminOfficeTemplateEntry[] {
+  return current.map((item, itemIndex) => {
+    if (itemIndex !== index) {
+      if (!patch.is_default || item.doc_type !== current[index]?.doc_type) {
+        return item;
+      }
+      return { ...item, is_default: false };
+    }
+    const next = { ...item, ...patch };
+    if (patch.key != null) {
+      next.key = sanitizeTemplateKey(String(patch.key));
+    }
+    return next;
+  });
+}
+
+async function uploadErrorDetail(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as { detail?: string };
+    return payload.detail || response.statusText;
+  } catch {
+    // Keep status text fallback.
+    return response.statusText;
+  }
+}
+
+async function uploadTemplateFile(
+  form: FormData,
+): Promise<AdminOfficeTemplateEntry> {
+  const response = await fetch(
+    "/admin/chat/api/panel/office-templates/upload",
+    {
+      method: "POST",
+      credentials: "same-origin",
+      body: form,
+    },
+  );
+  if (!response.ok) {
+    const detail = await uploadErrorDetail(response);
+    throw new Error(detail || "Template upload failed");
+  }
+  const payload = (await response.json()) as {
+    template: AdminOfficeTemplateEntry;
+  };
+  return payload.template;
+}
+
 export function useAdminOfficeTemplates({
   sanitizeTemplateKey,
 }: UseAdminOfficeTemplatesArgs) {
@@ -17,14 +81,7 @@ export function useAdminOfficeTemplates({
   const handleAddOfficeTemplateDraft = () => {
     setRuntimeOfficeTemplatesDraft((current) => [
       ...current,
-      {
-        key: `template-${current.length + 1}`,
-        name: "",
-        doc_type: "pptx",
-        path: "",
-        description: "",
-        is_default: false,
-      },
+      newTemplateDraft(current.length + 1),
     ]);
   };
 
@@ -33,19 +90,7 @@ export function useAdminOfficeTemplates({
     patch: Partial<AdminOfficeTemplateEntry>,
   ) => {
     setRuntimeOfficeTemplatesDraft((current) =>
-      current.map((item, itemIndex) => {
-        if (itemIndex !== index) {
-          if (!patch.is_default || item.doc_type !== current[index]?.doc_type) {
-            return item;
-          }
-          return { ...item, is_default: false };
-        }
-        const next = { ...item, ...patch };
-        if (patch.key != null) {
-          next.key = sanitizeTemplateKey(String(patch.key));
-        }
-        return next;
-      }),
+      patchTemplateDrafts(current, index, patch, sanitizeTemplateKey),
     );
   };
 
@@ -60,31 +105,8 @@ export function useAdminOfficeTemplates({
     form.append("file", file);
     setRuntimeOfficeTemplateUploadBusy(true);
     try {
-      const response = await fetch(
-        "/admin/chat/api/panel/office-templates/upload",
-        {
-          method: "POST",
-          credentials: "same-origin",
-          body: form,
-        },
-      );
-      if (!response.ok) {
-        let detail = response.statusText;
-        try {
-          const payload = (await response.json()) as { detail?: string };
-          detail = payload.detail || detail;
-        } catch {
-          // Keep status text fallback.
-        }
-        throw new Error(detail || "Template upload failed");
-      }
-      const payload = (await response.json()) as {
-        template: AdminOfficeTemplateEntry;
-      };
-      setRuntimeOfficeTemplatesDraft((current) => [
-        ...current,
-        payload.template,
-      ]);
+      const template = await uploadTemplateFile(form);
+      setRuntimeOfficeTemplatesDraft((current) => [...current, template]);
     } finally {
       setRuntimeOfficeTemplateUploadBusy(false);
       if (officeTemplateFileInputRef.current) {

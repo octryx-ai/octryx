@@ -4,12 +4,12 @@ import json
 import time
 
 import pytest
+from octryx_plugins import ManifestError
 from sqlalchemy import select
 
 from app.models import AuditLog, PluginInstall, StoredSecret
 from app.services.inbound_alerts.signature import sign_timestamped
 from app.services.plugins.events_intake import PluginEventRefusedError, trigger_event
-from app.services.plugins.manifest import ManifestError
 from app.services.plugins.manifest_parse import parse_manifest
 from tests.policy_engine_support import bearer
 from tests.support.plugins_support import _in_image, _switch, _workspace_admin

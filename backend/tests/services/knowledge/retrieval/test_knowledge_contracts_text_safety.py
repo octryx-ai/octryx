@@ -4,21 +4,23 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.retrieval.contracts import Evidence, RetrievalMode
 from app.services.knowledge.retrieval.errors import (
     INDEX_MODES,
     InvalidRetrievalRequestError,
-    InvalidWorkspaceError,
     KnowledgeIndexUnavailableError,
-    KnowledgeRetrievalError,
     KnowledgeStoreContractError,
     KnowledgeStoreNotConfiguredError,
+)
+from app.services.knowledge.text_safety import has_unsafe_chars, remove_unsafe_chars
+from app.services.knowledge_contracts.errors import (
+    InvalidWorkspaceError,
+    KnowledgeRetrievalError,
     RetrievalFailureState,
     WorkspaceRequiredError,
     WorkspaceScopeError,
 )
-from app.services.knowledge.text_safety import has_unsafe_chars, remove_unsafe_chars
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.services.knowledge.retrieval.knowledge_contracts_support import WS, _request
 
 # Variation selectors (both ranges, both ends), Hangul fillers, noncharacters

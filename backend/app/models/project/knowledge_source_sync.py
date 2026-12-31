@@ -6,22 +6,29 @@ import uuid
 
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, false
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...connector_registry import providers
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
-CONNECTOR_KIND_CONFLUENCE = "confluence"
-CONNECTOR_KIND_JIRA = "jira"
-CONNECTOR_KIND_SERVICENOW = "servicenow"
+# Persisted names remain importable by source adapters, even when the corresponding rows are dormant.
 # A public repository at one commit (repo@commit); credential-free.
 CONNECTOR_KIND_GIT_REPOSITORY = "git_repository"
 # A cluster's workload inventory (namespaces, deployments, images), read-only (operations graph).
 CONNECTOR_KIND_KUBERNETES = "kubernetes"
 # A Custom REST definition's list operation, read as an Octryx role through the REST executor.
 CONNECTOR_KIND_CUSTOM_REST = "custom_rest"
+MAX_KIND_LENGTH = 20
+
+
+def storable_kind(key: object) -> bool:
+    return type(key) is str and key.isidentifier() and len(key) <= MAX_KIND_LENGTH
+
+
+# Compatibility for clients enumerating the installed kinds. Configuration uses the resolved entries.
 CONNECTOR_KINDS = frozenset(
-    {CONNECTOR_KIND_CONFLUENCE, CONNECTOR_KIND_JIRA, CONNECTOR_KIND_SERVICENOW, CONNECTOR_KIND_GIT_REPOSITORY,
-     CONNECTOR_KIND_KUBERNETES, CONNECTOR_KIND_CUSTOM_REST}
+    key for key, spec in providers().items()
+    if (spec.knowledge or spec.extension("knowledge.source")) and storable_kind(key)
 )
 
 DEFAULT_SCHEDULE_INTERVAL_MINUTES = 360
@@ -56,7 +63,7 @@ class KnowledgeSourceConnector(WorkspaceBound, Base):
     id = Column(String(36), primary_key=True, default=_uuid)
     project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     connector_key = Column(String(40), nullable=False)
-    kind = Column(String(20), nullable=False)
+    kind = Column(String(MAX_KIND_LENGTH), nullable=False)
     # The connection this source reads through; null until assigned (no guessing, "assign a connection").
     connection_id = Column(
         String(36), ForeignKey("connector_named_connections.id", ondelete="SET NULL"), nullable=True, index=True
@@ -97,9 +104,9 @@ class KnowledgeSourceSyncItem(WorkspaceBound, Base):
     source_id = Column(String(36), nullable=True)
     content_sha256 = Column(String(64), nullable=True)
     version_marker = Column(String(80), nullable=True)
-    # The document role its source ranks with in change answers (``release_notes`` for a Jira release).
+    # The document role its source ranks with in change answers (``release_notes`` for a release).
     document_role = Column(String(40), nullable=True)
-    # The Confluence instance the served content was read from (``sources/sync/provenance.py``); null otherwise.
+    # The provider instance the served content was read from (``sources/sync/provenance.py``); null otherwise.
     source_instance = Column(String(500), nullable=True)
     state = Column(String(20), nullable=False)
     last_outcome = Column(String(40), nullable=False)
@@ -125,11 +132,9 @@ class KnowledgeSourceSyncRun(WorkspaceBound, Base):
 
 __all__ = [
     "CONNECTOR_KINDS",
+    "storable_kind",
     "CONNECTOR_KIND_CUSTOM_REST",
-    "CONNECTOR_KIND_CONFLUENCE",
     "CONNECTOR_KIND_GIT_REPOSITORY",
-    "CONNECTOR_KIND_JIRA",
-    "CONNECTOR_KIND_SERVICENOW",
     "CONNECTOR_STATE_ACTIVE",
     "CONNECTOR_STATE_PAUSED",
     "DEFAULT_SCHEDULE_INTERVAL_MINUTES",

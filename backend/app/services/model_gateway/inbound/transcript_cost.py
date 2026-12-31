@@ -6,9 +6,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from ..cost_contract import GOVERNED_COST_SOURCE_DRIVER, resolve_governed_usage_cost
-from ..litellm.alias_catalog import AliasEntry
-from ..litellm.errors import LiteLLMGatewayError
+from ...budget.policy_scope import COST_STATUS_UNKNOWN
+from ...gateway_contract.alias_entry import AliasEntry
+from ...gateway_contract.errors import LiteLLMGatewayError
+from ...model_cost.contract import (
+    COST_STATUS_GOVERNED_FREE,
+    GOVERNED_COST_SOURCE_DRIVER,
+    resolve_governed_usage_cost,
+)
 from ..litellm.usage_contract import resolve_usage_payload
 
 
@@ -55,4 +60,10 @@ def usage_cost(entry: AliasEntry, usage: Mapping[str, int]) -> UsageCost:
     return UsageCost(governed.cost, governed.cost_source, governed.status)
 
 
-__all__ = ["UsageCost", "usage_cost"]
+# A cost cap treats the zero of an unknown cost as unresolved; a free alias charges nothing even without an answer.
+def unanswered_cost(entry: AliasEntry) -> UsageCost:
+    status = COST_STATUS_GOVERNED_FREE if entry.cost.governed_free else COST_STATUS_UNKNOWN
+    return UsageCost(Decimal("0"), entry.cost.source, status)
+
+
+__all__ = ["UsageCost", "unanswered_cost", "usage_cost"]

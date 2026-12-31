@@ -96,6 +96,7 @@ def _stub_queue_scheduler(monkeypatch, db):
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
         seen.append((assigned_worker_id, queue_domain))
 
@@ -206,3 +207,29 @@ async def test_scheduler_redis_backend_enqueue_and_dispatch(db, monkeypatch, aut
     assert queue_entry.id not in fake_redis.zset
     assert pop_urls == ["redis://fake"]
     assert remove_urls == ["redis://fake"]
+
+
+async def test_periodic_sync_restores_only_still_pending_popped_entry(db, monkeypatch, auth_user):
+    from app.services.worker_pool.state import get_or_create_worker_pool_config
+
+    project = await db.scalar(select(Project).where(Project.name == "acme-orders"))
+    worker, task = _redis_worker_and_task(project, auth_user)
+    db.add_all([worker, task])
+    pool = await get_or_create_worker_pool_config(db, project.id)
+    pool.queue_backend, pool.redis_url = "redis", "redis://fake"
+    await db.commit()
+    fake = FakeRedisQueue()
+    scheduler, _ = _stub_queue_scheduler(monkeypatch, db)
+    _stub_redis_queue(monkeypatch, fake, [], [])
+    payload = await scheduler.run_task_now(task.id, started_by=auth_user.id)
+    entry = await db.scalar(select(TaskQueueEntry).where(TaskQueueEntry.task_run_id == payload["task_run_id"]))
+    fake.zset.clear()
+    fake.payloads.clear()
+    await scheduler._sync_redis_if_due(100.0)
+    assert list(fake.zset) == [entry.id]
+    fake.zset.clear()
+    await scheduler._sync_redis_if_due(101.0)
+    assert not fake.zset
+    assert await scheduler.claim_queued_run(entry.task_run_id)
+    await scheduler._sync_redis_if_due(170.0)
+    assert not fake.zset

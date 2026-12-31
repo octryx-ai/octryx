@@ -7,7 +7,7 @@ from fastapi.routing import APIRoute, APIWebSocketRoute
 from app.middleware.security.rate_limit import clear_rate_limit_buckets
 from app.models import APIKey
 from app.services.api_key.service import _hash_api_key, generate_api_key_value
-from app.web._helpers.route_principal import RoutePrincipal, route_principal
+from app.web.route_gates.route_principal import RoutePrincipal, route_principal
 
 
 async def key_headers(db, user_id: str, scopes: list[str], project_id: str | None = None) -> dict[str, str]:

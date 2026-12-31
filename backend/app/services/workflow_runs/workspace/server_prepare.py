@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from ...execution_runtime.process_tree import communicate_within_deadline, process_group_spawn_kwargs
 from ..safe_git import git
 from .spec import refused_command
 
@@ -63,15 +64,14 @@ async def _spawn(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: in
     try:
         process = await asyncio.create_subprocess_exec(*argv, cwd=str(cwd), env=env, stdin=asyncio.subprocess.DEVNULL,
                                                        stdout=asyncio.subprocess.PIPE,
-                                                       stderr=asyncio.subprocess.STDOUT)
+                                                       stderr=asyncio.subprocess.STDOUT,
+                                                       **process_group_spawn_kwargs())
     except OSError as exc:
         return 127, f"{argv[0]}: {exc.strerror or 'cannot run'}"
-    try:
-        output, _ = await asyncio.wait_for(process.communicate(), timeout=timeout)
-    except TimeoutError:
-        process.kill()
+    output = await communicate_within_deadline(process, timeout_sec=timeout)
+    if output.timed_out:
         return 124, f"timed out after {timeout} s"
-    return int(process.returncode or 0), output.decode(errors="replace")[-MAX_OUTPUT:]
+    return int(process.returncode or 0), output.stdout.decode(errors="replace")[-MAX_OUTPUT:]
 
 
 def _no_ref(ls_remote: str) -> bool:

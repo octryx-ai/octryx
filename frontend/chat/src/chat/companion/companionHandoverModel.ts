@@ -1,6 +1,6 @@
-import { formatClock } from "../../admin/utils/dateTime";
+import { formatClock } from "../../features/format/dateTime";
 import { canAbort, type Job } from "./companionJobModel";
-import type { AttentionAction, AttentionItem } from "./companionTypes";
+import type { AttentionAction, AttentionItem } from "../../features/companion/companionTypes";
 
 export type HandoverCandidate = { id: string; name: string };
 

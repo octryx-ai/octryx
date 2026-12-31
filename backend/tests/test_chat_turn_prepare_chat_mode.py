@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AgentDefinition, Project, User
-from app.web._helpers.chat_turn_ack_state import _build_chat_turn_ack_state
+from app.web.chat.turn_ack import build_chat_turn_ack_state
 from tests.turn_preparation_support import prepare_chat_turn
 
 
@@ -49,8 +49,7 @@ async def test_prepare_chat_turn_keeps_normal_entrypoint_free_of_project_default
     assert thinking_level == "light"
     assert agent_payload["builtinKey"] == "assistant"
 
-    ack_state = await _build_chat_turn_ack_state(
-        None,
+    ack_state = await build_chat_turn_ack_state(
         db,
         user=admin,
         session=session,

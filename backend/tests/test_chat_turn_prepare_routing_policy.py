@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models import Session as AgentSession
 from app.models import User
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from tests.turn_preparation_support import prepare_chat_turn
 
 

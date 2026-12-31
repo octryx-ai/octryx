@@ -12,6 +12,11 @@
 .entity-graph__detail-title:focus { outline: none; }
 .entity-graph__detail-title:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
 .entity-graph__detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.entity-graph__detail-previous { max-width: 100%; height: auto; margin-bottom: var(--ds-space-3); white-space: normal; text-align: left; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .entity-graph__detail .admin-panel__action-btn { min-height: var(--ds-control-touch); }
+  .entity-graph .entity-graph__link { min-height: var(--ds-control-touch); min-width: var(--ds-control-touch); text-align: left; }
+}
 .entity-graph__scope { margin: 4px 0 8px; font-size: var(--ds-text-sm); color: var(--muted-strong); }
 .entity-graph__relations { list-style: none; margin: 0; padding: 0; display: grid; }
 .entity-graph__relation { padding: 8px 0; border-top: 1px solid var(--border-soft); }

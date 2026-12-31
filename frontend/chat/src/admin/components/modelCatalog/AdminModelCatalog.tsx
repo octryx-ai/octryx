@@ -1,5 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { text, useLocale } from "../../../i18n/index";
+import { takeAdminSection } from "../../config/adminPageSection";
+import { BackToOverview } from "../modelsOverview/BackToOverview";
 import { ModelCatalogDrawer } from "./ModelCatalogDrawer";
 import { ModelCatalogSyncDrawer } from "./ModelCatalogSyncDrawer";
 import { CatalogBar, CatalogTable } from "./ModelCatalogParts";
@@ -12,22 +15,29 @@ import { LoadingState } from "../../../layout/LoadingState";
 
 // Runtime → Models → Model catalog: every callable model, one row each.
 export function AdminModelCatalog() {
+  const locale = useLocale();
   const { catalog, setCatalog, loadError, categories, providerId, setProviderId, status, setStatus, scope, setScope, openId, setOpenId, syncing, setSyncing, reload } = useModelCatalog();
 
-  // A Problems link (?model=<id>) opens that model once and scrolls its row into view.
+  // A Problems link (?model=<id>) or another Models page opens that model once and scrolls its row into view.
+  const [requested] = useState(() => takeAdminSection("modelCatalog"));
+  const [scrollTo, setScrollTo] = useState("");
   const focused = useRef(false);
   useEffect(() => {
     if (focused.current || !catalog) return;
-    const target = modelToFocus(catalog.models, typeof window === "undefined" ? "" : window.location.search);
+    const search = requested ? `?model=${encodeURIComponent(requested)}` : typeof window === "undefined" ? "" : window.location.search;
+    const target = modelToFocus(catalog.models, search);
     if (!target) return;
     focused.current = true;
     // A linked model that the default view hides is shown with all models, so its row is there to scroll to.
     if (!filterRows([target], "", "", "inUse").length) setScope("all");
     setOpenId(target.id);
-    if (typeof document !== "undefined") {
-      document.querySelector(`[data-testid="catalog-row-${target.catalogKey}"]`)?.scrollIntoView?.({ block: "center" });
-    }
-  }, [catalog, setOpenId, setScope]);
+    setScrollTo(target.catalogKey);
+  }, [catalog, requested, setOpenId, setScope]);
+  // After the render that shows the row: with the scope change above it is not in the page before.
+  useEffect(() => {
+    if (!scrollTo || typeof document === "undefined") return;
+    document.querySelector(`[data-testid="catalog-row-${scrollTo}"]`)?.scrollIntoView?.({ block: "center" });
+  }, [scrollTo]);
 
   const open = catalog?.models.find((row) => row.id === openId) ?? null;
   const replaceRow = (saved: CatalogRow) =>
@@ -39,10 +49,12 @@ export function AdminModelCatalog() {
 
   return (
     <div className="model-catalog">
-      <CatalogBar catalog={catalog} scope={scope} setScope={setScope} inUseCount={inUseCount} providerId={providerId} setProviderId={setProviderId}
+      <BackToOverview tab="modelCatalog" />
+      <CatalogBar catalog={catalog} shown={rows.length}scope={scope} setScope={setScope} inUseCount={inUseCount} providerId={providerId} setProviderId={setProviderId}
         status={status} setStatus={setStatus} onSync={() => setSyncing(true)} />
-      {loadError ? <p className="admin-panel__error" role="alert">{loadError}</p> : null}
-      {!catalog && !loadError ? <LoadingState label="the model catalog" /> : null}
+      {loadError ? <p className="admin-panel__error" role="alert">{text(locale, loadError,
+        "Der Modellkatalog konnte nicht geladen werden (Rolle „Plattform-Admin“ erforderlich).")}</p> : null}
+      {!catalog && !loadError ? <LoadingState label={text(locale, "the model catalog", "Modellkatalog")} /> : null}
       {catalog ? (
         <CatalogTable catalog={catalog} rows={rows} categories={categories} openId={openId} setOpenId={setOpenId} scope={scope}
           filtered={Boolean(providerId || status)} hidden={hidden} onShowAll={() => setScope("all")} />

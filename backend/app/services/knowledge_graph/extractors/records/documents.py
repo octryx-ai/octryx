@@ -1,10 +1,12 @@
-"""Documentation page records (e.g. Confluence) as document nodes with contributors."""
+"""Documentation page records as document nodes with contributors."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.compatibility.knowledge import page_identity
 
 from ...store import add_claim, upsert_edge, upsert_node
 from ..common import slugify
@@ -46,20 +48,20 @@ async def ingest_document_record(
     *,
     project_id: str | None,
     page: dict[str, Any],
+    provider: str | None = None,
 ) -> Any | None:
-    """Map a documentation page record into the graph: a document node, its authors and contributors, and a version
-    claim."""
     title = str(page.get("title") or "").strip()
     page_id = str(page.get("page_id") or "").strip()
     if not (title or page_id):
         return None
-    source_ref = f"confluence:{page_id}" if page_id else f"doc:{slugify(title)}"
+    node_key, reference = page_identity(provider, page_id, title)
+    source_ref = reference or f"doc:{slugify(title)}"
     space = str(page.get("space_key") or "").strip()
     document = await upsert_node(
         db,
         project_id=project_id,
         node_type="document",
-        node_key=slugify(f"page-{page_id or title}"),
+        node_key=slugify(node_key),
         display_name=title or page_id,
         description=str(page.get("summary") or "").strip(),
         aliases=[value for value in (title, page_id, page.get("url")) if value],

@@ -1,15 +1,15 @@
 """Focused tests for tool definition discovery/filtering metadata."""
 
 from app.services.tool_access_policy import tool_project_policy_decision
-from app.tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
-from app.tools.definitions import (
+from app.tool_definitions import (
     get_tool_definition_metadata,
     is_tool_definition_available_for_agent_type,
 )
-from app.tools.definitions.write_risk import (
+from app.tool_definitions.write_risk import (
     BUILT_IN_EXTERNAL_WRITE_DEFINITION_NAMES,
     PLATFORM_ADMIN_WRITE_DEFINITION_NAMES,
 )
+from app.tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
 
 
 def test_tool_definition_metadata_defaults_and_overrides():

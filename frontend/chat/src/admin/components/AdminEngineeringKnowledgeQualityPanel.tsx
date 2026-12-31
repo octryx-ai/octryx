@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
+import { text as t, useLocale } from "../../i18n/index";
+import { codeText } from "./engineeringKnowledgeCodeText";
 
 type GateReport = {
   node_id: string;
@@ -45,6 +47,7 @@ function countRows(values: Record<string, number>) {
 }
 
 export function AdminEngineeringKnowledgeQualityPanel() {
+  const locale = useLocale();
   const [payload, setPayload] = useState<QualityPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,11 +62,11 @@ export function AdminEngineeringKnowledgeQualityPanel() {
     <div className="admin-panel__section">
       <div className="admin-panel__section-header">
         <div>
-          <div className="admin-panel__eyebrow">Engineering Knowledge Quality</div>
-          <h3>Quality gates</h3>
+          <div className="admin-panel__eyebrow">{t(locale, "Engineering Knowledge Quality", "Qualität des technischen Wissens")}</div>
+          <h3>{t(locale, "Quality gates", "Qualitätsprüfungen")}</h3>
         </div>
         <button type="button" className="admin-panel__action-btn" onClick={() => void load()} disabled={loading}>
-          Reload
+          {t(locale, "Reload", "Neu laden")}
         </button>
       </div>
       {error ? <div className="admin-panel__error">{error}</div> : null}
@@ -74,7 +77,7 @@ export function AdminEngineeringKnowledgeQualityPanel() {
           <SampleReports reports={payload.sample_reports} />
         </>
       ) : loading ? (
-        <div className="admin-panel__empty-state">Loading quality gates...</div>
+        <div className="admin-panel__empty-state">{t(locale, "Loading quality gates...", "Qualitätsprüfungen werden geladen…")}</div>
       ) : null}
     </div>
   );
@@ -97,6 +100,7 @@ async function loadQuality(
 }
 
 function QualityTiles({ payload }: { payload: QualityPayload }) {
+  const locale = useLocale();
   return (
     <>
       <div
@@ -106,15 +110,15 @@ function QualityTiles({ payload }: { payload: QualityPayload }) {
           gap: "0.65rem",
         }}
       >
-        <StatTile label="Evaluated" value={payload.quality.evaluated_count} />
-        <StatTile label="Passed" value={payload.quality.passed_count} />
-        <StatTile label="Failed" value={payload.quality.failed_count} />
+        <StatTile label={t(locale, "Evaluated", "Ausgewertet")} value={payload.quality.evaluated_count} />
+        <StatTile label={t(locale, "Passed", "Bestanden")} value={payload.quality.passed_count} />
+        <StatTile label={t(locale, "Failed", "Fehlgeschlagen")} value={payload.quality.failed_count} />
         <StatTile
-          label="Retrieval misses"
+          label={t(locale, "Retrieval misses", "Suchen ohne Treffer")}
           value={
             payload.usage.retrieval_miss_instrumented
               ? (payload.usage.retrieval_miss_count ?? 0)
-              : "not instrumented"
+              : t(locale, "not instrumented", "nicht erfasst")
           }
         />
       </div>
@@ -128,11 +132,12 @@ function QualityTiles({ payload }: { payload: QualityPayload }) {
 }
 
 function CountList({ values }: { values: Record<string, number> }) {
+  const locale = useLocale();
   return (
     <>
       {countRows(values).map(([key, value]) => (
         <div key={key} className="admin-panel__hint">
-          {key}: {value}
+          {codeText(locale, key)}: {value}
         </div>
       ))}
     </>
@@ -140,6 +145,7 @@ function CountList({ values }: { values: Record<string, number> }) {
 }
 
 function QualityCounts({ payload }: { payload: QualityPayload }) {
+  const locale = useLocale();
   return (
     <div
       style={{
@@ -150,24 +156,26 @@ function QualityCounts({ payload }: { payload: QualityPayload }) {
       }}
     >
       <div className="admin-panel__form">
-        <h4>Graph state</h4>
+        <h4>{t(locale, "Graph state", "Zustand des Graphen")}</h4>
         <div className="admin-panel__stack">
           <CountList values={payload.status_counts} />
         </div>
-        <h4>Trust levels</h4>
+        <h4>{t(locale, "Trust levels", "Vertrauensstufen")}</h4>
         <div className="admin-panel__stack">
           <CountList values={payload.trust_counts} />
         </div>
       </div>
       <div className="admin-panel__form">
-        <h4>Gate failures</h4>
+        <h4>{t(locale, "Gate failures", "Nicht bestandene Prüfungen")}</h4>
         <div className="admin-panel__stack">
           <CountList values={payload.quality.failures_by_gate} />
           {Object.keys(payload.quality.failures_by_gate).length === 0 ? (
-            <div className="admin-panel__empty-state">No blocking failures in the evaluated sample.</div>
+            <div className="admin-panel__empty-state">
+              {t(locale, "No blocking failures in the evaluated sample.", "Keine blockierenden Fehler in der ausgewerteten Stichprobe.")}
+            </div>
           ) : null}
         </div>
-        <h4>Evaluation scenarios</h4>
+        <h4>{t(locale, "Evaluation scenarios", "Auswertungsszenarien")}</h4>
         <div className="admin-panel__stack">
           {payload.evaluation_scenarios.map((scenario) => (
             <div key={scenario.key} className="admin-panel__hint">
@@ -181,18 +189,19 @@ function QualityCounts({ payload }: { payload: QualityPayload }) {
 }
 
 function SampleReports({ reports }: { reports: GateReport[] }) {
+  const locale = useLocale();
   return (
     <>
-      <h4 style={{ marginTop: "0.9rem" }}>Sample reports</h4>
+      <h4 style={{ marginTop: "0.9rem" }}>{t(locale, "Sample reports", "Berichte der Stichprobe")}</h4>
       <div className="admin-panel__table-wrap">
         <table className="admin-panel__table">
           <thead>
             <tr>
-              <th>Fact</th>
+              <th>{t(locale, "Fact", "Fakt")}</th>
               <th>Status</th>
-              <th>Score</th>
-              <th>Blockers</th>
-              <th>Warnings</th>
+              <th>{t(locale, "Score", "Bewertung")}</th>
+              <th>{t(locale, "Blockers", "Blocker")}</th>
+              <th>{t(locale, "Warnings", "Warnungen")}</th>
             </tr>
           </thead>
           <tbody>
@@ -202,7 +211,7 @@ function SampleReports({ reports }: { reports: GateReport[] }) {
                   <strong>{report.node_key}</strong>
                   {report.blockers[0] ? <div className="admin-panel__hint">{report.blockers[0].message}</div> : null}
                 </td>
-                <td>{report.status}</td>
+                <td>{codeText(locale, report.status)}</td>
                 <td>{Math.round(report.quality_score * 100)}%</td>
                 <td>{report.blocking_count}</td>
                 <td>{report.warning_count}</td>
@@ -211,7 +220,9 @@ function SampleReports({ reports }: { reports: GateReport[] }) {
           </tbody>
         </table>
         {reports.length === 0 ? (
-          <div className="admin-panel__empty-state">No Engineering Knowledge facts available for evaluation.</div>
+          <div className="admin-panel__empty-state">
+            {t(locale, "No Engineering Knowledge facts available for evaluation.", "Keine Fakten zum Auswerten vorhanden.")}
+          </div>
         ) : null}
       </div>
     </>

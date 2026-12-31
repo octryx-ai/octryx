@@ -1,6 +1,6 @@
 // Parts of the guided "Run an agent" fields: workspace, agent, execution, capability and instruction.
-import { agentPageHref } from "../../agentLinks";
-import type { AdminNavigation } from "../../adminNavigation";
+import { agentPageHref } from "../../../features/navigation/agentLinks";
+import type { AdminNavigation } from "../../../features/navigation/adminNavigation";
 import type { PanelAgentRow } from "../taskTypes";
 import { CAPABILITY_CHOICES, type GuidedConfigView } from "./actionGuidedConfig";
 import { type ExecutionView } from "./actionGuidedExecution";

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 
-import type { AdminTab } from "../../../admin/types/adminPanelTypes.governance";
-import { readJson } from "../../../admin/utils/adminPanelHelpers";
-import { codingPayload, readCoding, settingsErrorText, type Coding, type ToolRule } from "../../../admin/components/workspaceSettings/workspaceSettingsModel";
+import type { AdminTab } from "../../../features/governance/adminPanelTypes.governance";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { codingPayload, readCoding, settingsErrorText, type Coding, type ToolRule } from "../../../features/workspaceSettings/workspaceSettingsModel";
+import { useLocale } from "../../../i18n/index";
 import { loadEffectiveRules, type EffectiveRules } from "./codingRulesApi";
 import type { CodingRuleRow, RuleEditPlace } from "./codingRulesTable";
 
@@ -21,7 +22,7 @@ type CodingRulesState = {
   coding: Coding | null; codingPath: string;
   setNotice: Setter<string | null>; setReload: Setter<number>;
   setOpenKey: Setter<string | null>; setRemoving: Setter<CodingRuleRow | null>; setSaving: Setter<boolean>;
-  setPanelError: Setter<string | null>;
+  setPanelError: (failure: unknown) => void;
 };
 
 // The page's state and its two reads: the effective rules, and the Workspace's own rules (readable only by those who
@@ -36,7 +37,9 @@ export function useCodingEffectiveRules(props: CodingRulesProps) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [removing, setRemoving] = useState<CodingRuleRow | null>(null);
   const [saving, setSaving] = useState(false);
-  const [panelError, setPanelError] = useState<string | null>(null);
+  // The failed save itself: its text follows the shown language.
+  const [panelFailure, setPanelError] = useState<unknown>(null);
+  const locale = useLocale();
   const codingPath = `/api/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/coding`;
 
   useEffect(() => {
@@ -63,6 +66,7 @@ export function useCodingEffectiveRules(props: CodingRulesProps) {
   }, [codingPath, reload]);
 
   const state: CodingRulesState = { coding, codingPath, setNotice, setReload, setOpenKey, setRemoving, setSaving, setPanelError };
+  const panelError = panelFailure ? settingsErrorText(panelFailure, locale) : null;
   return { rules, coding, error, notice, openKey, removing, saving, panelError, setOpenKey, setRemoving, setPanelError,
     ...codingRuleActions(state, props) };
 }
@@ -85,7 +89,7 @@ function codingRuleActions(state: CodingRulesState, props: CodingRulesProps) {
       setReload((value) => value + 1);
       return true;
     } catch (failure) {
-      setPanelError(settingsErrorText(failure));
+      setPanelError(failure);
       return false;
     } finally {
       setSaving(false);
@@ -97,7 +101,7 @@ function codingRuleActions(state: CodingRulesState, props: CodingRulesProps) {
 type RuleChangeTools = {
   saveRules: (toolRules: ToolRule[], done: string) => Promise<boolean>;
   workspaceRule: (row: CodingRuleRow | null) => ToolRule | null;
-  setOpenKey: Setter<string | null>; setRemoving: Setter<CodingRuleRow | null>; setPanelError: Setter<string | null>;
+  setOpenKey: Setter<string | null>; setRemoving: Setter<CodingRuleRow | null>; setPanelError: (failure: unknown) => void;
 };
 
 function ruleChanges(coding: Coding | null, props: CodingRulesProps, tools: RuleChangeTools) {

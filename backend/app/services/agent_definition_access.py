@@ -7,9 +7,10 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ..models import AgentDefinition, AgentDefinitionRevision, User
 from .access_control import get_project_role_for_user
-from .admin.governance.admin_access_service import is_global_admin
 from .agent_definition_snapshot import snapshot_header
 
 DEFINITION_NOT_FOUND_DETAIL = "Agent definition not found"

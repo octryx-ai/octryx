@@ -6,9 +6,9 @@ import {
   formWithoutSecretRebindConfirmation,
   parseSecretRebindRefusal,
   withSecretRebindConfirmation,
-} from "../../src/admin/secretRebind/secretRebindModel.ts";
+} from "../../src/features/navigation/secretRebind/secretRebindModel.ts";
 import { blockedReentry, flowAtStep, refusedFlow } from "../../src/admin/secretRebind/secretRebindFlow.ts";
-import { readJson } from "../../src/admin/utils/adminPanelHelpers.ts";
+import { readJson } from "../../src/features/format/adminPanelHelpers.ts";
 import { classifyToolsConfigResponse } from "../../src/admin/toolsConfigGuard/toolsConfigSubmit.ts";
 import { reasonNotice, runReasonNotice } from "../../src/admin/components/workspaceKnowledge/runReasonNotice.ts";
 

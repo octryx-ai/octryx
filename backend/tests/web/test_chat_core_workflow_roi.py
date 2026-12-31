@@ -6,8 +6,8 @@ from decimal import Decimal
 import pytest
 
 from app.models import Session, ToolCall, UsageEvent, WorkflowCheckResult
-from app.web._helpers._serialization_ext import _serialize_thread_stats
-from app.web._helpers.thread_usage_stats import _load_thread_usage_stats
+from app.web.chat._thread_stats_payload import serialize_thread_stats
+from app.web.chat._thread_usage_stats import load_thread_usage_stats
 
 
 def _thread(admin_id, status, metadata):
@@ -71,8 +71,8 @@ async def test_thread_usage_stats_include_workflow_roi_against_matching_baseline
     )
     await db.flush()
 
-    stats = await _load_thread_usage_stats(db, session_ids=[current_session.id])
-    payload = _serialize_thread_stats(stats)
+    stats = await load_thread_usage_stats(db, session_ids=[current_session.id])
+    payload = serialize_thread_stats(stats)
 
     assert payload is not None
     roi = payload["workflowRoi"]

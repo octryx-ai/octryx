@@ -1,6 +1,7 @@
 // The Agents list of Agents & workflows: Workspace agents and built-ins, their capability ceiling,
 // default workflow, scope, use in the last 30 days and status. Pure; the page renders it.
-import type { BadgeKind } from "../agentsWorkflows/awBadges";
+import type { BadgeKind } from "../agentsWorkflows/badgeLabels";
+import { agentsWords, type AgentsWords } from "./agentsOverviewText";
 
 export type OverviewBuiltin = {
   key: string;
@@ -55,6 +56,7 @@ export function agentRows(
   agents: OverviewAgent[],
   overview: AgentsOverview,
   projects: { id: string; name: string }[],
+  words: AgentsWords = agentsWords("en"),
 ): AgentRow[] {
   const projectName = new Map(projects.map((project) => [project.id, project.name]));
   const listedOnly = overview.builtins
@@ -64,10 +66,10 @@ export function agentRows(
       name: builtin.name,
       description: builtin.description,
       ceiling: builtin.capability_ceiling,
-      defaultWorkflow: builtin.default_workflow_key || "Automatic",
-      scope: "Built-in",
+      defaultWorkflow: builtin.default_workflow_key || words.automatic,
+      scope: words.builtin,
       used: null,
-      status: ["Built-in", "neutral"],
+      status: [words.builtin, "neutral"],
       builtin: true,
     }));
   const rows = agents.map<AgentRow>((agent) => {
@@ -78,16 +80,20 @@ export function agentRows(
       name: agent.name,
       description: String(agent.description || agent.goal || "").replace(/\s+/g, " ").trim(),
       ceiling: agent.capabilityCeiling || "read_only",
-      defaultWorkflow: agent.defaultWorkflowKey || "Automatic",
-      scope: builtin ? "Built-in" : agent.projectId ? projectName.get(agent.projectId) ?? "Unknown Workspace" : "Global",
+      defaultWorkflow: agent.defaultWorkflowKey || words.automatic,
+      scope: builtin ? words.builtin : agent.projectId ? projectName.get(agent.projectId) ?? words.unknownWorkspace : words.global,
       used: overview.usage[agent.id] ?? 0,
-      status: builtin ? ["Built-in", "neutral"] : active ? ["Active", "active"] : ["Draft", "attention"],
+      status: builtin ? [words.builtin, "neutral"] : active ? [words.active, "active"] : [words.draft, "attention"],
       builtin,
     };
   });
   const builtinRows = rows.filter((row) => row.builtin);
   const workspaceRows = rows.filter((row) => !row.builtin);
   return [...listedOnly.slice(0, 1), ...builtinRows, ...listedOnly.slice(1), ...workspaceRows];
+}
+
+export function workspaceFirst<Row extends Pick<AgentRow, "builtin">>(rows: Row[]): Row[] {
+  return [...rows.filter((row) => !row.builtin), ...rows.filter((row) => row.builtin)];
 }
 
 export function filterAgentRows(rows: AgentRow[], query: string, ceiling: string): AgentRow[] {

@@ -1,0 +1,36 @@
+/* Open review findings on desktop and phone: place, problem and the muted fix stacked in one table cell. */
+.review-findings {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.review-findings__hint {
+  margin: 0;
+  color: var(--muted, inherit);
+  font-size: var(--ds-text-sm);
+}
+.review-findings__body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.review-findings__place {
+  min-width: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+}
+.review-findings__summary {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.review-findings__fix {
+  margin: 0;
+  color: var(--muted, inherit);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+}
+.review-findings > button {
+  justify-self: start;
+}

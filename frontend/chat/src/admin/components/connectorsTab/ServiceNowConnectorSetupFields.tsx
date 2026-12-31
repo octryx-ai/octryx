@@ -1,8 +1,11 @@
+import { SERVICENOW_OIDC_FIELDS } from "../../providers/servicenow/oidcFields";
+import { text as t, useLocale } from "../../../i18n/index";
 import type { ConnectorSecretRebind } from "../../secretRebind/useConnectorSecretRebind";
 import { connectorFieldInputId } from "../../secretRebind/useConnectorSecretRebind";
 import { ConfiguredConnectorFieldsPanel } from "./ConfiguredConnectorFieldsPanel";
 import { CredentialInput, FieldError, Option } from "./ConnectorCredentialInput";
-import { OIDC_TEXT, SERVICENOW_OIDC_FIELDS } from "./oidcClientCredentialsModel";
+import { secretPlaceholder } from "./credentialTexts";
+import { oidcText } from "./oidcClientCredentialsModel";
 import type { OidcFieldError } from "./oidcClientCredentialsModel";
 import { OidcOptionalFields, OidcTokenUrlField } from "./OidcClientCredentialsFields";
 import { ServiceNowApiFields } from "./ServiceNowApiFields";
@@ -21,8 +24,8 @@ import {
 } from "./serviceNowAuthModel";
 import type { ServiceNowAuthMode } from "./serviceNowAuthModel";
 import { ConnectorFieldGroup } from "./ConnectorFieldGroup";
-import { GROUP_TITLES } from "./connectorFieldGroupsModel";
-import "./jiraConnectorSetup.css";
+import { groupTitle } from "./connectorFieldGroupsModel";
+import "./connectorSetup.css";
 
 type ServiceNowConnectorSetupFieldsProps = {
   connector: any;
@@ -82,14 +85,17 @@ function ServiceNowMethodChoice({ connector, auth, id, shown, choose }: {
   shown: Shown;
   choose: (next: ServiceNowAuthMode | "") => void;
 }) {
+  const locale = useLocale();
   return (
-    <div className="connector-field jira-setup__group" role="radiogroup" aria-labelledby={`${id(SERVICENOW_AUTH_MODE_FIELD)}-label`}>
-      <span id={`${id(SERVICENOW_AUTH_MODE_FIELD)}-label`} className="connector-field__label">How ServiceNow signs in</span>
-      <span className="admin-panel__hint">{storedServiceNowSummary(connector)}</span>
-      <div className="jira-setup__options">
+    <div className="connector-field connector-setup__group" role="radiogroup" aria-labelledby={`${id(SERVICENOW_AUTH_MODE_FIELD)}-label`}>
+      <span id={`${id(SERVICENOW_AUTH_MODE_FIELD)}-label`} className="connector-field__label">
+        {t(locale, "How ServiceNow signs in", "Anmeldemethode für ServiceNow")}
+      </span>
+      <span className="admin-panel__hint">{storedServiceNowSummary(connector, locale)}</span>
+      <div className="connector-setup__options">
         {SERVICENOW_AUTH_MODES.map((mode) => (
           <Option key={mode} name={id(SERVICENOW_AUTH_MODE_FIELD)} value={mode} checked={auth.mode === mode}
-            onChoose={() => choose(mode)} title={serviceNowModeFields(mode).label} help={serviceNowModeFields(mode).help} />
+            onChoose={() => choose(mode)} title={serviceNowModeFields(mode, locale).label} help={serviceNowModeFields(mode, locale).help} />
         ))}
       </div>
       <FieldError error={shown(SERVICENOW_AUTH_MODE_FIELD)} />
@@ -109,18 +115,20 @@ function ServiceNowSignInFields({ auth, fields, oidc, draft, set, shown, id, reb
   id: (field: string) => string;
   rebind: ConnectorSecretRebind;
 }) {
+  const locale = useLocale();
   return (
   <>
     {auth.switching ? (
       <span className="security-field-hint security-field-hint--attention" role="note">
-        The sign-in method changes: enter its secrets again. Only the chosen method&apos;s credentials are used
-        after saving.
+        {t(locale, "The sign-in method changes: enter its secrets again. Only the chosen method's credentials are used after saving.",
+          "Die Anmeldemethode ändert sich: Geben Sie die Secrets neu ein. Nach dem Speichern werden nur die Zugangsdaten der gewählten Methode verwendet.")}
       </span>
     ) : null}
     {oidc ? <OidcTokenUrlField {...oidc} /> : null}
     {auth.mode === "oauth_password" ? (
-      <CredentialInput field={TOKEN_URL} label="Token URL" type="url" value={draft[TOKEN_URL] ?? ""} placeholder="https://"
-        help="The instance's OAuth token endpoint; prefilled from the ServiceNow URL, change it if yours differs."
+      <CredentialInput field={TOKEN_URL} label={t(locale, "Token URL", "Token-URL")} type="url" value={draft[TOKEN_URL] ?? ""} placeholder="https://"
+        help={t(locale, "The instance's OAuth token endpoint; prefilled from the ServiceNow URL, change it if yours differs.",
+          "Der OAuth-Token-Endpunkt der Instanz; aus der ServiceNow-URL vorausgefüllt. Ändern Sie ihn, falls Ihrer abweicht.")}
         error={shown(TOKEN_URL)} id={id} rebind={rebind} onChange={set} />
     ) : null}
     {fields.principals.map((principal) => (
@@ -130,13 +138,13 @@ function ServiceNowSignInFields({ auth, fields, oidc, draft, set, shown, id, reb
     {fields.secrets.map((secret) => (
       <CredentialInput key={secret.field} field={secret.field} label={secret.label} type="password" secret
         value={draft[secret.field] ?? ""}
-        placeholder={auth.keepable[secret.field] ? "••••••• (stored — leave blank to keep)" : `Enter the ${secret.label.toLowerCase()}`}
+        placeholder={secretPlaceholder(secret.label, auth.keepable[secret.field], locale)}
         error={shown(secret.field)} id={id} rebind={rebind} onChange={set} />
     ))}
     {oidc ? <OidcOptionalFields {...oidc} /> : null}
     {auth.mode === "oauth_password" ? (
-      <CredentialInput field={SERVICENOW_OIDC_FIELDS.scope} label={OIDC_TEXT.scopeLabel} type="text"
-        value={draft[SERVICENOW_OIDC_FIELDS.scope] ?? ""} placeholder="" help={OIDC_TEXT.scopeHelp}
+      <CredentialInput field={SERVICENOW_OIDC_FIELDS.scope} label={oidcText(locale).scopeLabel} type="text"
+        value={draft[SERVICENOW_OIDC_FIELDS.scope] ?? ""} placeholder="" help={oidcText(locale).scopeHelp}
         error={shown(SERVICENOW_OIDC_FIELDS.scope)} id={id} rebind={rebind} onChange={set} />
     ) : null}
   </>
@@ -147,9 +155,10 @@ function ServiceNowSignInFields({ auth, fields, oidc, draft, set, shown, id, reb
 // section (Table or Scripted REST), the record limit (groups, services), then the remaining preset fields (allowed
 // tables) in the generic panel. A connector without a saved method needs one chosen before it saves.
 export function ServiceNowConnectorSetupFields({ connector, draft, view, ctx, rebind, showAllErrors }: ServiceNowConnectorSetupFieldsProps) {
+  const locale = useLocale();
   const auth = view.auth;
   const { set, id, shown, setUrl, choose } = serviceNowSetupHandlers({ connector, draft, view, ctx, rebind, showAllErrors });
-  const fields = auth.mode ? serviceNowModeFields(auth.mode) : null;
+  const fields = auth.mode ? serviceNowModeFields(auth.mode, locale) : null;
   const oidc = auth.mode === "oidc_client_credentials" ? { names: SERVICENOW_OIDC_FIELDS, draft, set, shown, id, rebind } : null;
   const owned = new Set([...serviceNowOwnedFields(), ...serviceNowApiOwnedFields(), ...LIMIT_FIELDS]);
   const rest = { ...connector, fields: (connector.fields || []).filter((field: string) => !owned.has(field)) };
@@ -157,15 +166,15 @@ export function ServiceNowConnectorSetupFields({ connector, draft, view, ctx, re
   return (
     <>
       <div data-testid="servicenow-auth">
-      <ConnectorFieldGroup group="connection" title={GROUP_TITLES.connection}>
+      <ConnectorFieldGroup group="connection" title={groupTitle("connection", locale)}>
       <div className="connector-card__fields">
-        <CredentialInput field={SERVICENOW_URL_FIELD} label="ServiceNow URL" type="url" value={draft[SERVICENOW_URL_FIELD] ?? ""}
-          placeholder="https://" help="The base URL of your ServiceNow instance." error={shown(SERVICENOW_URL_FIELD)}
+        <CredentialInput field={SERVICENOW_URL_FIELD} label={t(locale, "ServiceNow URL", "ServiceNow-URL")} type="url" value={draft[SERVICENOW_URL_FIELD] ?? ""}
+          placeholder="https://" help={t(locale, "The base URL of your ServiceNow instance.", "Die Basis-URL Ihrer ServiceNow-Instanz.")} error={shown(SERVICENOW_URL_FIELD)}
           id={id} rebind={rebind} onChange={(_field, value) => setUrl(value)} />
         <ServiceNowApiFields view={view.api} draft={draft} set={set} shown={shown} id={id} rebind={rebind} />
       </div>
       </ConnectorFieldGroup>
-      <ConnectorFieldGroup group="authentication" title={GROUP_TITLES.authentication}>
+      <ConnectorFieldGroup group="authentication" title={groupTitle("authentication", locale)}>
       <div className="connector-card__fields">
         <ServiceNowMethodChoice connector={connector} auth={auth} id={id} shown={shown} choose={choose} />
         {fields && auth.mode ? (
@@ -174,7 +183,7 @@ export function ServiceNowConnectorSetupFields({ connector, draft, view, ctx, re
         ) : null}
       </div>
       </ConnectorFieldGroup>
-      <ConnectorFieldGroup group="scope" title={GROUP_TITLES.scope}>
+      <ConnectorFieldGroup group="scope" title={groupTitle("scope", locale)}>
         <div className="connector-card__fields">
           <ServiceNowAssignmentGroupsField connector={connector} draft={draft} set={set} id={id} />
         </div>

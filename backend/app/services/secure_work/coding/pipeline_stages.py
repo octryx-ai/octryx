@@ -15,7 +15,7 @@ from ....models import (
     WorkItem,
 )
 from ....time_utils import utc_now
-from ..jira_values import list_value, object_value, string_list
+from ..work_item_values import list_value, object_value, string_list
 from .coding_state_machine import evaluate_coding_state_machine
 
 DEFAULT_PIPELINE_STAGES: list[dict[str, Any]] = [

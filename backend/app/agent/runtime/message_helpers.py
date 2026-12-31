@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.agent.runtime.engine_limits import APPROX_CHARS_PER_TOKEN
+from app.agent.contracts.limits import APPROX_CHARS_PER_TOKEN
 from app.agent.runtime.types import ChatMessage
 from app.services.token_estimation import estimate_message_tokens
 

@@ -1,5 +1,5 @@
 import { readRemedy, type Remedy } from "../devices/remedyModel";
-import { toolDefaultRow } from "../devices/toolDefaultsModel";
+import { toolDefaultRow } from "../../features/devices/toolDefaultsModel";
 
 export const ALLOWED_BY_DEFAULT_EVENT = "tool_allowed_by_default";
 export const TOOL_DENIED_EVENT = "tool_denied";

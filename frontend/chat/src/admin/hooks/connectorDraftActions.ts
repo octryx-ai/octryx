@@ -6,6 +6,58 @@ type ConnectorDraftDeps = Pick<
   "connectorDraft" | "setConnectorDraft" | "connectorPolicyDraft" | "setConnectorPolicyDraft"
 >;
 
+// Adding and removing single tools in the policy draft's extra and disabled lists.
+function connectorToolListActions(
+  getConnectorPolicyDraft: (toolName: string) => ConnectorPolicyDraft,
+  setToolList: (
+    toolName: string,
+    field: "extra_tools" | "disabled_tools",
+    value: string[],
+  ) => void,
+) {
+  const addConnectorExtraTool = (toolName: string, extraToolName: string) => {
+    const draft = getConnectorPolicyDraft(toolName);
+    if (draft.extra_tools.includes(extraToolName)) return;
+    setToolList(toolName, "extra_tools", [
+      ...draft.extra_tools,
+      extraToolName,
+    ]);
+  };
+
+  const removeConnectorExtraTool = (
+    toolName: string,
+    extraToolName: string,
+  ) => {
+    const draft = getConnectorPolicyDraft(toolName);
+    setToolList(
+      toolName,
+      "extra_tools",
+      draft.extra_tools.filter((name) => name !== extraToolName),
+    );
+  };
+
+  const toggleConnectorDisabledTool = (
+    toolName: string,
+    disabledToolName: string,
+  ) => {
+    const draft = getConnectorPolicyDraft(toolName);
+    if (draft.disabled_tools.includes(disabledToolName)) {
+      setToolList(
+        toolName,
+        "disabled_tools",
+        draft.disabled_tools.filter((name) => name !== disabledToolName),
+      );
+      return;
+    }
+    setToolList(toolName, "disabled_tools", [
+      ...draft.disabled_tools,
+      disabledToolName,
+    ]);
+  };
+
+  return { addConnectorExtraTool, removeConnectorExtraTool, toggleConnectorDisabledTool };
+}
+
 export function connectorDraftActions({
   connectorDraft,
   setConnectorDraft,
@@ -47,53 +99,11 @@ export function connectorDraftActions({
     }));
   };
 
-  const addConnectorExtraTool = (toolName: string, extraToolName: string) => {
-    const draft = getConnectorPolicyDraft(toolName);
-    if (draft.extra_tools.includes(extraToolName)) return;
-    setConnectorPolicyField(toolName, "extra_tools", [
-      ...draft.extra_tools,
-      extraToolName,
-    ]);
-  };
-
-  const removeConnectorExtraTool = (
-    toolName: string,
-    extraToolName: string,
-  ) => {
-    const draft = getConnectorPolicyDraft(toolName);
-    setConnectorPolicyField(
-      toolName,
-      "extra_tools",
-      draft.extra_tools.filter((name) => name !== extraToolName),
-    );
-  };
-
-  const toggleConnectorDisabledTool = (
-    toolName: string,
-    disabledToolName: string,
-  ) => {
-    const draft = getConnectorPolicyDraft(toolName);
-    if (draft.disabled_tools.includes(disabledToolName)) {
-      setConnectorPolicyField(
-        toolName,
-        "disabled_tools",
-        draft.disabled_tools.filter((name) => name !== disabledToolName),
-      );
-      return;
-    }
-    setConnectorPolicyField(toolName, "disabled_tools", [
-      ...draft.disabled_tools,
-      disabledToolName,
-    ]);
-  };
-
   return {
     getConnectorDraft,
     getConnectorPolicyDraft,
     setConnectorField,
     setConnectorPolicyField,
-    addConnectorExtraTool,
-    removeConnectorExtraTool,
-    toggleConnectorDisabledTool,
+    ...connectorToolListActions(getConnectorPolicyDraft, setConnectorPolicyField),
   };
 }

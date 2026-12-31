@@ -8,6 +8,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
+from app.connector_packs.github import repository as github_repository
 from app.models import CodeRepository, ConnectorNamedConnection
 from app.services.named_connections.contract import named_secret_field
 from app.services.secret import set_secret_value
@@ -57,7 +58,7 @@ async def test_a_repository_added_through_a_connection_is_what_a_run_picks(clien
         seen.update(token=config.get("github_token"), repository=repository, branch=branch)
         return ["README.md", "shop/pricing.py", ".octryx/environment.json", "admin/.octryx/environment.json"]
 
-    monkeypatch.setattr(run_repository, "_github_tree", tree)
+    monkeypatch.setattr(github_repository, "github_tree", tree)
     listed = (await client.get(BASE.format(ws=ws) + "/connections", headers=auth_headers)).json()["items"]
     assert [(row["id"], row["connector"]) for row in listed] == [(connection, "github")]
 

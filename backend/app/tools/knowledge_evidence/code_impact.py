@@ -7,16 +7,13 @@ from typing import Any
 
 from ...services.knowledge.code.codebase import Codebase, CodebaseRefusal, resolve_codebase
 from ...services.knowledge.ledger.errors import EvidenceLedgerError
-from ...services.knowledge.retrieval.locator import SourceRefs, within_budget
 from ...services.knowledge.runtime import get_evidence_runtime
-from ...services.knowledge.sources.repository_snapshot.remote import repository_location_link
 from ...services.knowledge.sources.repository_snapshot.session_target import session_repository_target
 from ...services.knowledge.temporal.errors import GraphStoreError
 from ..context import ToolContext
-from ..runtime_impl._runtime_cwd_resolution import _resolve_cwd
+from ..runtime_impl.cwd_resolution import resolve_cwd
 from ._scope import failure, knowledge_scope
-
-MAX_LOCATIONS_SHOWN = 8
+from .code_impact_answer import code_impact_answer
 
 
 def _text_param(params: dict, name: str) -> str | None | bool:
@@ -30,7 +27,7 @@ def _text_param(params: dict, name: str) -> str | None | bool:
 
 def _explicit_root(path: str, context: ToolContext) -> Path | None:
     try:
-        root = _resolve_cwd(context.workspace_root, path, context=context, allow_repo_fallback=True)
+        root = resolve_cwd(context.workspace_root, path, context=context, allow_repo_fallback=True)
     except ValueError:
         return None
     return root if root.is_dir() else None
@@ -119,54 +116,7 @@ class KnowledgeCodeImpactTool:
 
             paths = {loc.path for item in result.items for loc in item.locations}
             blobs = await indexed_blobs(context.db, connector_id=codebase.repository.connector_id, paths=paths)
-        return _answer(result, scope, codebase, blobs)
-
-
-def _answer(result, scope, codebase: Codebase, blobs: dict[str, str] | None = None) -> dict[str, Any]:
-    sources = SourceRefs()
-    repository = codebase.repository
-    impact_all = []
-    for item in result.items:
-        shown = item.locations[:MAX_LOCATIONS_SHOWN]
-        entry = {
-            "kind": item.fact.relation,
-            "fact": item.fact.fact,
-            "version": item.fact.version,
-            "reason": item.reason,
-            "source": sources.ref(item.fact.citation),
-            # path:line, the element found there
-            "at": [f"{loc.path}:{loc.line} {loc.value}" for loc in shown],
-            "more_locations": max(0, len(item.locations) - MAX_LOCATIONS_SHOWN),
-        }
-        if repository is not None:
-            # The file at the commit, opened at the line: the host blob, else the platform viewer.
-            workspace_id = scope.primary.project_id
-            entry["links"] = [
-                repository_location_link(repository, workspace_id, loc.path, loc.line, (blobs or {}).get(loc.path))
-                for loc in shown
-            ]
-        impact_all.append(entry)
-    impact = within_budget(impact_all, reserve=2500)
-    answer: dict[str, Any] = {
-        "state": result.state,
-        "product": result.product,
-        "from_version": result.from_version,
-        "to_version": result.to_version,
-        "codebase": codebase.kind,
-        "commit": result.commit,
-        # The Workspace whose change facts were joined: the session's own, or a bound library.
-        "facts_workspace": scope.name_of(result.facts_workspace_id),
-        "elements_scanned": result.elements_scanned,
-        "facts_considered": result.facts_considered,
-        "impacted_fact_count": len(impact_all),
-        "impacted_facts_not_shown": len(impact_all) - len(impact),
-        "impact": impact,
-        # Cite a change by copying the cite_as of its source.
-        "sources": sources.listing(),
-    }
-    if repository is not None:
-        answer["repository"] = {"key": repository.connector_key, "url": repository.repository_url}
-    return answer
+        return code_impact_answer(result, scope=scope, codebase=codebase, blobs=blobs)
 
 
 __all__ = ["KnowledgeCodeImpactTool"]

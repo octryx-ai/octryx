@@ -10,7 +10,7 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 
 import { workProblemsLine } from "../../src/chat/work/workProblemsModel.ts";
-import { readProblems } from "../../src/admin/components/problems/problemsModel.ts";
+import { readProblems } from "../../src/features/problems/problemsModel.ts";
 
 const require = createRequire(import.meta.url), ts = require("typescript");
 const { act } = TestRenderer;

@@ -1,10 +1,10 @@
 // Presentation of work roles (board 8): badge texts, the role × function matrix, assignment rows, the
-// members-without-role text, the audit sentence and the error mapping. Pure, so unit tests cover it.
+// members-without-role text and the error mapping (the audit words are in workRolesAudit). Pure, so unit tests cover it.
+import { text as t, type Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
 import type {
   Assignment,
   AssignmentSubject,
-  AuditEvent,
   CatalogTool,
   MemberRef,
   Risk,
@@ -15,7 +15,10 @@ import type {
   WorkRole,
 } from "./workRolesTypes";
 
+export { auditChanges, auditSentence } from "./workRolesAudit";
+
 export const TRUSTED_BADGE = "Trusted · no plan confirmation";
+export const trustedBadge = (locale: Locale = "en") => t(locale, TRUSTED_BADGE, "Vertrauenswürdig · keine Planbestätigung");
 export const NO_ROLE_TEXT =
   "You have no role in this Workspace, so no tools are available. A Workspace admin can assign one (Workspace › Roles).";
 export const CONFLICT_TEXT = "Someone changed this meanwhile; reloaded.";
@@ -23,16 +26,25 @@ export const CONFLICT_TEXT = "Someone changed this meanwhile; reloaded.";
 export const COMMAND_LAYERING_TEXT =
   "Checked on top of the Workspace's Command safety: its always-blocked commands still win. A deny here refuses, an " +
   "allow admits a command the strict shell would refuse; over all of a person's roles, deny wins over allow.";
+export const commandLayeringText = (locale: Locale = "en") => t(locale, COMMAND_LAYERING_TEXT,
+  "Wird zusätzlich zur Befehlssicherheit des Arbeitsbereichs geprüft: Immer gesperrte Befehle bleiben gesperrt. Ein Verbot hier " +
+  "lehnt ab, eine Erlaubnis lässt einen Befehl zu, den die strenge Shell ablehnen würde; über alle Rollen einer Person geht Verbot vor Erlaubnis.");
 // Built-in Workspace admin keeps these (409 role_keeps_function).
 export const KEPT_FUNCTIONS: Record<string, string[]> = { workspace_admin: ["assign_roles", "workspace_settings"] };
 
 export type Badge = { label: string; tone: StatusTone; title?: string };
 
+export const originText = (builtIn: boolean, locale: Locale = "en") =>
+  (builtIn ? t(locale, "Built-in", "Eingebaut") : t(locale, "Custom", "Eigene"));
+
 /** The badges of a role, in the order they are shown: origin, trusted, inactive. */
-export function roleBadges(role: Pick<WorkRole, "built_in" | "trusted" | "is_active">): Badge[] {
-  const badges: Badge[] = [{ label: role.built_in ? "Built-in" : "Custom", tone: "neutral" }];
-  if (role.trusted) badges.push({ label: TRUSTED_BADGE, tone: "attention", title: "Chat writes of its holders run without confirming a write plan." });
-  if (!role.is_active) badges.push({ label: "Inactive", tone: "neutral" });
+export function roleBadges(role: Pick<WorkRole, "built_in" | "trusted" | "is_active">, locale: Locale = "en"): Badge[] {
+  const badges: Badge[] = [{ label: originText(role.built_in, locale), tone: "neutral" }];
+  if (role.trusted) {
+    badges.push({ label: trustedBadge(locale), tone: "attention", title: t(locale, "Chat writes of its holders run without confirming a write plan.",
+      "Schreibvorgänge aus dem Chat laufen für Personen mit dieser Rolle ohne Bestätigung eines Schreibplans.") });
+  }
+  if (!role.is_active) badges.push({ label: t(locale, "Inactive", "Inaktiv"), tone: "neutral" });
   return badges;
 }
 
@@ -70,24 +82,34 @@ export function functionNames(keys: string[], functions: Pick<WorkFunction, "key
   return keys.map((key) => functions.find((fn) => fn.key === key)?.name || key);
 }
 
-export function scopeText(workspaceId: string | null, workspaces: Array<{ id: string; name: string }>): string {
-  if (!workspaceId) return "All Workspaces";
-  return `Only ${workspaces.find((ws) => ws.id === workspaceId)?.name || "one Workspace"}`;
+export function scopeText(workspaceId: string | null, workspaces: Array<{ id: string; name: string }>, locale: Locale = "en"): string {
+  if (!workspaceId) return t(locale, "All Workspaces", "Alle Arbeitsbereiche");
+  return `${t(locale, "Only", "Nur")} ${workspaces.find((ws) => ws.id === workspaceId)?.name || t(locale, "one Workspace", "ein Arbeitsbereich")}`;
 }
 
-const listNames = (names: string[], max = 5) =>
-  names.length <= max ? names.join(", ") : `${names.slice(0, max).join(", ")} and ${names.length - max} more`;
+const listNames = (names: string[], locale: Locale, max = 5) =>
+  names.length <= max ? names.join(", ")
+    : `${names.slice(0, max).join(", ")} ${t(locale, `and ${names.length - max} more`, `und ${names.length - max} weitere`)}`;
 
 /** The line next to the "Role-based tools" switch, and the confirmation text before turning it on. */
-export function membersWithoutRoleText(members: MemberRef[], enforced = false): string {
-  if (!members.length) return "Every member has a role.";
+export function membersWithoutRoleText(members: MemberRef[], enforced = false, locale: Locale = "en"): string {
+  if (!members.length) return t(locale, "Every member has a role.", "Jedes Mitglied hat eine Rolle.");
   const n = members.length;
+  const names = listNames(members.map((m) => m.label), locale);
+  if (locale === "de") {
+    const who = n === 1 ? "Dieses Mitglied" : `Diese ${n} Mitglieder`;
+    const verb = enforced ? (n === 1 ? "hat keine Werkzeuge" : "haben keine Werkzeuge") : (n === 1 ? "wird keine Werkzeuge haben" : "werden keine Werkzeuge haben");
+    return `${who} ${verb}: ${names}.`;
+  }
   const verb = enforced ? (n === 1 ? "has" : "have") : "will have";
-  return `${n === 1 ? "This member" : `These ${n} members`} ${verb} no tools: ${listNames(members.map((m) => m.label))}.`;
+  return `${n === 1 ? "This member" : `These ${n} members`} ${verb} no tools: ${names}.`;
 }
 
-export function subjectKindLabel(subject: Pick<AssignmentSubject, "kind">, providerName?: string | null): string {
-  const base: Record<SubjectKind, string> = { user: "Person", group: "Workspace group", sso_group: "SSO group", sso_role: "SSO role" };
+export function subjectKindLabel(subject: Pick<AssignmentSubject, "kind">, providerName?: string | null, locale: Locale = "en"): string {
+  const base: Record<SubjectKind, string> = {
+    user: "Person", group: t(locale, "Workspace group", "Arbeitsbereichsgruppe"), sso_group: t(locale, "SSO group", "SSO-Gruppe"),
+    sso_role: t(locale, "SSO role", "SSO-Rolle"),
+  };
   const label = base[subject.kind];
   return providerName && (subject.kind === "sso_group" || subject.kind === "sso_role") ? `${label} · ${providerName}` : label;
 }
@@ -105,9 +127,10 @@ export function subjectLabel(subject: AssignmentSubject): string {
   return subject.kind === "user" ? subject.user_id : subject.kind === "group" ? subject.group_id : subject.value;
 }
 
-export function membersText(subject: AssignmentSubject, members: number): string {
+export function membersText(subject: AssignmentSubject, members: number, locale: Locale = "en"): string {
   const people = `${members} ${members === 1 ? "person" : "people"}`;
-  return subject.kind === "sso_group" || subject.kind === "sso_role" ? `${people} · from sign-in` : people;
+  const shown = t(locale, people, `${members} ${members === 1 ? "Person" : "Personen"}`);
+  return subject.kind === "sso_group" || subject.kind === "sso_role" ? `${shown} · ${t(locale, "from sign-in", "aus der Anmeldung")}` : shown;
 }
 
 export type AssignmentRow = {
@@ -134,16 +157,16 @@ export function assignmentRows(assignments: Assignment[]): AssignmentRow[] {
 }
 
 /** How a role reaches a person ("directly", "via SSO group eng-developers"). */
-export function viaText(via: ViaEntry): string {
-  if (via.kind === "user") return "directly";
+export function viaText(via: ViaEntry, locale: Locale = "en"): string {
+  if (via.kind === "user") return t(locale, "directly", "direkt");
   const name = via.label || via.value || "";
-  return `via ${subjectKindLabel({ kind: via.kind })} ${name}`.trim();
+  return `${t(locale, "via", "über")} ${subjectKindLabel({ kind: via.kind }, null, locale)} ${name}`.trim();
 }
 
-export function writeConnectionsText(value: "all" | string[], connections: Array<{ id: string; name: string }>): string {
-  if (value === "all") return "All connections";
-  if (!value.length) return "No connection";
-  return value.map((id) => connections.find((c) => c.id === id)?.name || "Unknown connection").join(", ");
+export function writeConnectionsText(value: "all" | string[], connections: Array<{ id: string; name: string }>, locale: Locale = "en"): string {
+  if (value === "all") return t(locale, "All connections", "Alle Verbindungen");
+  if (!value.length) return t(locale, "No connection", "Keine Verbindung");
+  return value.map((id) => connections.find((c) => c.id === id)?.name || t(locale, "Unknown connection", "Unbekannte Verbindung")).join(", ");
 }
 
 // ---- Errors ---------------------------------------------------------------------------------------------------------
@@ -151,23 +174,37 @@ export function writeConnectionsText(value: "all" | string[], connections: Array
 export type ErrorView = { message: string; setting: string | null; whoCanChange: string | null; conflict: boolean };
 
 /** What a failed call shows: the API's message plus `setting` / `who_can_change` verbatim; a version conflict says so. */
-export function errorView(error: unknown, fallback = "The change could not be saved."): ErrorView {
+export function errorView(error: unknown, fallback?: string, locale: Locale = "en"): ErrorView {
   const err = (error ?? {}) as { code?: string | null; message?: string; detail?: Record<string, unknown> };
   const detail = err.detail ?? {};
   const code = err.code ?? (typeof detail.code === "string" ? detail.code : null);
   const str = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
-  if (code === "version_conflict") return { message: CONFLICT_TEXT, setting: null, whoCanChange: null, conflict: true };
+  if (code === "version_conflict") {
+    return { message: t(locale, CONFLICT_TEXT, "Jemand hat dies inzwischen geändert; neu geladen."), setting: null, whoCanChange: null, conflict: true };
+  }
   return {
-    message: str(detail.message) ?? str(err.message) ?? fallback,
+    message: str(detail.message) ?? str(err.message) ?? fallback
+      ?? t(locale, "The change could not be saved.", "Die Änderung konnte nicht gespeichert werden."),
     setting: str(detail.setting),
     whoCanChange: str(detail.who_can_change),
     conflict: false,
   };
 }
 
+/** A refusal in one line: the server's message, the setting it names and who can change it. */
+export function refusalLine(view: ErrorView, locale: Locale = "en"): string {
+  return [
+    view.message,
+    view.setting && `${t(locale, "Setting", "Einstellung")}: ${view.setting}`,
+    view.whoCanChange && `${t(locale, "Who can change it", "Wer es ändern kann")}: ${view.whoCanChange}`,
+  ].filter(Boolean).join(" ");
+}
+
 // ---- Tool sets ------------------------------------------------------------------------------------------------------
 
 export const RISK_LABEL: Record<Risk, string> = { read: "Read", write: "Write", admin: "Admin" };
+const RISK_LABEL_DE: Record<Risk, string> = { read: "Lesen", write: "Schreiben", admin: "Admin" };
+export const riskLabel = (risk: Risk, locale: Locale = "en") => t(locale, RISK_LABEL[risk], RISK_LABEL_DE[risk]);
 export const RISKS: Risk[] = ["read", "write", "admin"];
 
 export type ToolGroupView = { key: string; label: string; risks: Array<{ risk: Risk; tools: CatalogTool[] }> };
@@ -197,71 +234,13 @@ export function toggleEntry(entries: string[], entry: string, on: boolean): stri
   return on ? [...without, entry] : without;
 }
 
-export function unknownEntriesText(unknown: string[]): string | null {
+export function unknownEntriesText(unknown: string[], locale: Locale = "en"): string | null {
   if (!unknown.length) return null;
   const n = unknown.length;
-  return `${n === 1 ? "1 entry matches" : `${n} entries match`} no tool today: ${listNames(unknown, 8)}. ` +
-    `${n === 1 ? "It is" : "They are"} kept, because a tool may arrive later.`;
-}
-
-// ---- Audit ----------------------------------------------------------------------------------------------------------
-
-const onOff = (value: unknown) => (value ? "on" : "off");
-
-/** The action in words ("turned Trusted on for Product owner"). */
-export function auditSentence(event: Pick<AuditEvent, "action" | "target_label" | "after">): string {
-  const target = event.target_label || "an item";
-  const after = event.after ?? {};
-  switch (event.action) {
-    case "function.created": return `created the function ${target}`;
-    case "function.updated": return `changed the function ${target}`;
-    case "function.tools_changed": return `changed the tools of ${target}`;
-    case "function.deleted": return `deleted the function ${target}`;
-    case "role.created": return `created the role ${target}`;
-    case "role.updated":
-      if ("is_active" in after && Object.keys(after).length === 1) return `${after.is_active ? "activated" : "deactivated"} the role ${target}`;
-      return `changed the role ${target}`;
-    case "role.trusted_changed": return `turned Trusted ${onOff(after.trusted)} for ${target}`;
-    case "role.deleted": return `deleted the role ${target}`;
-    case "assignment.created": return `assigned ${target}`;
-    case "assignment.activated": return `activated the assignment ${target}`;
-    case "assignment.revoked": return `revoked ${target}`;
-    case "settings.role_based_tools_changed": return `turned Role-based tools ${onOff(after.role_based_tools)} in ${target}`;
-    case "sso_mapping.changed": return `changed the SSO mapping of ${target}`;
-    default: return `changed ${target}`;
-  }
-}
-
-const FIELD_LABEL: Record<string, string> = {
-  name: "Name", description: "Description", trusted: "Trusted", is_active: "Active", function_keys: "Functions",
-  delivery_connections: "Write connections", connection_ids: "Connections", command_policy: "Command rules",
-  role_based_tools: "Role-based tools", groups_claim: "Groups claim", roles_claim: "Roles claim", tools: "Tools",
-};
-
-function valueText(key: string, value: unknown, functions: Pick<WorkFunction, "key" | "name">[]): string {
-  if (value === null || value === undefined || value === "") return "none";
-  if (typeof value === "boolean") return value ? "on" : "off";
-  if (key === "function_keys" && Array.isArray(value)) return functionNames(value.map(String), functions).join(", ") || "none";
-  if (key === "delivery_connections") return value === "all" ? "all connections" : "selected connections";
-  if (Array.isArray(value)) return value.length ? value.map(String).join(", ") : "none";
-  if (typeof value === "object") {
-    const policy = value as { allow?: unknown[]; deny?: unknown[] };
-    if (Array.isArray(policy.allow) || Array.isArray(policy.deny)) return `allow ${policy.allow?.length ?? 0}, deny ${policy.deny?.length ?? 0}`;
-    return "changed";
-  }
-  return String(value);
-}
-
-/** Before → after per changed field, in words. */
-export function auditChanges(event: Pick<AuditEvent, "before" | "after">, functions: Pick<WorkFunction, "key" | "name">[] = []): string[] {
-  const before = event.before ?? {};
-  const after = event.after ?? {};
-  const keys = Array.from(new Set([...Object.keys(before), ...Object.keys(after)]));
-  return keys
-    .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
-    .map((key) => {
-      const label = FIELD_LABEL[key] ?? key.replace(/_/g, " ");
-      if (!(key in before)) return `${label}: ${valueText(key, after[key], functions)}`;
-      return `${label}: ${valueText(key, before[key], functions)} → ${valueText(key, after[key], functions)}`;
-    });
+  const names = listNames(unknown, locale, 8);
+  return t(locale,
+    `${n === 1 ? "1 entry matches" : `${n} entries match`} no tool today: ${names}. ` +
+      `${n === 1 ? "It is" : "They are"} kept, because a tool may arrive later.`,
+    `${n === 1 ? "1 Eintrag passt" : `${n} Einträge passen`} heute zu keinem Werkzeug: ${names}. ` +
+      `${n === 1 ? "Er bleibt" : "Sie bleiben"} erhalten, weil ein Werkzeug später dazukommen kann.`);
 }

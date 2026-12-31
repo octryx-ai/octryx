@@ -25,7 +25,7 @@ async def _url_push_tool(monkeypatch, origin: Path):
     monkeypatch.setattr(sync_repo, "_cloud_push_target", lambda _context, _params: (str(origin), None))
     monkeypatch.setattr(sync_repo, "require_project_repository_operation", allowed)
     monkeypatch.setattr(sync_repo, "bitbucket_write_refusal", allowed)
-    monkeypatch.setattr(sync_repo, "_bitbucket_git_auth_env_async", no_auth)
+    monkeypatch.setattr(sync_repo, "required_git_environment", no_auth)
     return sync_repo
 
 
@@ -90,7 +90,7 @@ async def test_a_retried_push_with_nothing_new_counts_as_pushed_and_records_the_
 
 
 def test_a_failed_push_says_why_without_git_output():
-    from app.tools.bitbucket_impl._bitbucket_sync_repo import _push_failure
+    from app.tools.connectors.git_errors import push_failure
 
     secret = "https://x-token-auth:SECRET@bitbucket.org/acme/kitchen-helper.git"
     cases = {
@@ -103,8 +103,8 @@ def test_a_failed_push_says_why_without_git_output():
         "something nobody expected": ("git_push_failed", "external"),
     }
     for stderr, (code, failure_class) in cases.items():
-        failure = _push_failure(stderr, 1)
+        failure = push_failure(stderr, 1)
         assert failure["error_code"] == code, stderr
         assert "SECRET" not in str(failure) and "bitbucket.org" not in str(failure)
         assert read_outcome(failure).failure_class == failure_class
-    assert _push_failure("", 124)["error_code"] == "push_network"
+    assert push_failure("", 124)["error_code"] == "push_network"

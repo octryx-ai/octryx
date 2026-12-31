@@ -376,7 +376,7 @@ def record_side_effects(monkeypatch) -> SideEffects:
 
 
 async def snapshot(db) -> dict[str, str]:
-    from app.services.speaker.diarization import _speaker_profiles
+    from app.services.speaker.profile_store import all_profiles
 
     hashes = {}
     for table in Base.metadata.sorted_tables:
@@ -387,7 +387,7 @@ async def snapshot(db) -> dict[str, str]:
             query = query.where(table.c.resource_type.is_distinct_from(REQUEST_LOG_RESOURCE_TYPE))
         rows = sorted(repr(tuple(row)) for row in (await db.execute(query)).all())
         hashes[table.name] = hashlib.sha256("\n".join(rows).encode()).hexdigest()
-    hashes["speaker_profiles"] = repr(sorted((key, [p.name for p in value]) for key, value in _speaker_profiles.items()))
+    hashes["speaker_profiles"] = repr(sorted((key, [p.name for p in value]) for key, value in all_profiles().items()))
     return hashes
 
 

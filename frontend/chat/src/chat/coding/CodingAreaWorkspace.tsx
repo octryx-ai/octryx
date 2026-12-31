@@ -2,15 +2,20 @@ import { useEffect } from "react";
 
 import { CodingSessionDetail } from "./CodingSessionDetail";
 import type { ProjectOption } from "../../chatOptionTypes";
-import type { AdminTab } from "../../admin/types/adminPanelTypes.governance";
-import { useActiveWorkspace } from "../useActiveWorkspace";
-import { requestWorkspaceSettings } from "../../admin/components/projectsTab/workspaceSettingsLink";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
+import { useActiveWorkspace } from "../../features/workspace/useActiveWorkspace";
+import { requestWorkspaceSettings } from "../../features/projectsTab/workspaceSettingsLink";
 import { CodingSessionStartDialog } from "./CodingSessionStartDialog";
-import { CODING_NAV_ITEMS, codingViewParam, type CodingNavKey } from "./CodingAreaNav";
-import { usePluginSlots } from "../../admin/components/plugins/usePluginSlots";
-import { desktopFetch } from "../../admin/components/plugins/pluginUiApi";
+import { CODING_NAV_ITEMS, codingViewParam, type CodingNavKey } from "./codingNav";
+import { text, useLocale } from "../../i18n/index";
+import { replacePageAddress } from "../../areaTabEvent";
+import { codingPurposeText, workEntryText, workGroupText } from "../work/workNavText";
 import { workAreaGroup, workAreaLabel } from "../work/workAreaMenu";
 import { CodingSessionList, CodingSummary } from "./CodingSessionQueue";
+import { CodingNoFacetMatch, CodingSessionFacets, CodingSessionsError } from "./CodingSessionFacets";
+import { NO_SESSION_FACETS } from "./codingSessionFilters";
+import { sessionsText } from "./codingSessionsGerman";
+import { WORK_INTAKE_HREF } from "./codingQueuePresenter";
 import { CodingMissingSessionNotice } from "./CodingQueueEmptyState";
 import { CodingExecutionNotice } from "./CodingExecutionNotice";
 import { PageHeader } from "../../layout/PageHeader";
@@ -22,11 +27,11 @@ import { RESTART_REASON, startCodingAgent } from "./codingAgentStart";
 import { CodingAreaSidebar } from "./CodingAreaSidebar";
 import { CodingConfigurePages } from "./CodingConfigurePages";
 import { CodingAreaEmptyQueue, CodingAreaStartAction, CodingSessionFilters } from "./CodingAreaQueueParts";
+import { CodingAgentWork } from "./workOverview/CodingAgentWork";
 
 type CodingAreaWorkspaceProps = {
+  openEngineering?: () => void;
   projects?: ProjectOption[];
-  // Opens a Work page of the one Work menu (work/workAreaMenu.ts) with its address field.
-  onOpenArea?: (area: "work", params: Record<string, string>) => void;
   initialWorkspaceId?: string | null;
   onOpenAdminTab?: (tab: AdminTab) => void;
 };
@@ -59,6 +64,7 @@ function CodingSessionsPane({ state, lists, onStartAgent }: SessionsPaneProps) {
           loading={state.detailLoading}
           activeTab={state.activeTab}
           startingAgent={state.agentStartBusy}
+          reviewMemory={state.reviewMemory}
           onTabChange={setActiveTab}
           onStartAgent={() => onStartAgent(false)}
           onRestartAgent={() => onStartAgent(true)}
@@ -80,7 +86,7 @@ function useCodingViewAddress(activeNav: CodingNavKey) {
       const url = new URL(window.location.href);
       if (url.searchParams.get("coding_view") === codingViewParam(activeNav)) return;
       url.searchParams.set("coding_view", codingViewParam(activeNav));
-      window.history.replaceState(window.history.state, "", url.toString());
+      replacePageAddress(url.toString());
     } catch {
       // An address that cannot be written leaves the page as it is.
     }
@@ -97,30 +103,40 @@ function CodingAreaBody({ state, lists, activeQueue, workspaceId, workspaceName,
   openWorkspaceSettings: (section: "connectors" | "repositories" | "access" | "coding") => void;
 }) {
   const { sessions, loading, error, executionNotice, search, setSearch, setSessionQueue, setActiveNav, refresh } = state;
-  const { queueSessions, filteredSessions, keepDetail } = lists;
+  const locale = useLocale();
+  const { queueSessions, filteredSessions, keepDetail, facets } = lists;
+  const unread = Boolean(error) && sessions.length === 0;
+  const narrowed = queueSessions.length > 0 && Boolean(facets.phase || facets.repository);
+  const showEmpty = !loading && !unread && filteredSessions.length === 0;
   return (
     <div className="work-area__body">
       {activeQueue ? (
         <CodingSessionFilters sessions={sessions} sessionQueue={state.sessionQueue} setSessionQueue={setSessionQueue}
           showSearch={queueSessions.length > 0} search={search} setSearch={setSearch} />
       ) : null}
+      {activeQueue ? <CodingSessionFacets sessions={sessions} facets={facets} onChange={state.setFacets} /> : null}
       {activeQueue && !loading ? <CodingSummary sessions={sessions} /> : null}
-      {error ? <div className="work-area__error">{error}</div> : null}
+      {error ? <CodingSessionsError error={error} onRetry={unread && activeQueue ? () => void refresh() : null} /> : null}
       {executionNotice ? <CodingExecutionNotice notice={executionNotice} /> : null}
       {/* Only on the Sessions pages that list them (on Work › Repositories these skeleton rows
           stood next to the repository list's own loading and empty state). */}
-      {loading && activeQueue ? <LoadingState label="coding sessions" onRetry={() => void refresh()} /> : null}
+      {loading && activeQueue ? <LoadingState label={sessionsText(locale, "coding sessions")} onRetry={() => void refresh()} /> : null}
       <CodingConfigurePages activeQueue={activeQueue} workspaceId={workspaceId} workspaceName={workspaceName}
         activeNav={state.activeNav} activeNavItem={activeNavItem} onOpenAdminTab={onOpenAdminTab}
         openWorkspaceSettings={openWorkspaceSettings} setActiveNav={setActiveNav} addingRule={state.addingRule}
         setAddingRule={state.setAddingRule} setRulesEditable={state.setRulesEditable} />
-      {!loading && activeQueue && filteredSessions.length === 0 ? (
+      {activeQueue && showEmpty && narrowed ? (
+        <CodingNoFacetMatch onClear={() => { state.setFacets(NO_SESSION_FACETS); setSearch(""); }} />
+      ) : null}
+      {activeQueue && showEmpty && !narrowed ? (
         <CodingAreaEmptyQueue queue={activeQueue} queueCount={queueSessions.length} workItemCount={state.workItemCount}
           search={search} sessions={sessions} onStart={() => state.setStartDialogOpen(true)}
           onClearSearch={() => setSearch("")} onOpenQueue={setSessionQueue} />
       ) : null}
       {!loading && activeQueue && (filteredSessions.length > 0 || keepDetail) ? (
-        <CodingSessionsPane state={state} lists={lists} onStartAgent={onStartAgent} />
+        <CodingAgentWork state={state} lists={lists}>
+          <CodingSessionsPane state={state} lists={lists} onStartAgent={onStartAgent} />
+        </CodingAgentWork>
       ) : null}
     </div>
   );
@@ -154,12 +170,10 @@ function codingAreaActions(
   return { openWorkspaceSettings, toggleSidebarCollapsed, onStartAgent };
 }
 
-export function CodingAreaWorkspace({ projects = [], initialWorkspaceId = null, onOpenAdminTab,
-  onOpenArea }: CodingAreaWorkspaceProps = {}) {
+export function CodingAreaWorkspace({ projects = [], initialWorkspaceId = null, onOpenAdminTab, openEngineering }: CodingAreaWorkspaceProps = {}) {
+  const locale = useLocale();
   const [workspaceId] = useActiveWorkspace(projects, initialWorkspaceId);
   const workspaceName = projects.find((project) => project.id === workspaceId)?.name ?? "";
-  // Plugin pages of the Work menu open in the Work host (plugins contract §4).
-  const pluginSlots = usePluginSlots(workspaceId, desktopFetch);
   const state = useCodingAreaState(workspaceId);
   const { sessionQueue, workItemCount, loading, activeNav, setActiveNav, sidebarCollapsed,
     rulesEditable, setStartDialogOpen, refresh } = state;
@@ -168,8 +182,12 @@ export function CodingAreaWorkspace({ projects = [], initialWorkspaceId = null, 
   useCodingViewAddress(activeNav);
   const lists = useCodingAreaSessions(state, activeQueue);
   const activeNavItem = CODING_NAV_ITEMS.find((item) => item.key === activeNav) || CODING_NAV_ITEMS[0];
+  const routeLabel = workAreaLabel("coding", activeNav);
+  const title = workEntryText(locale, { host: "coding", key: activeNav, label: routeLabel === activeNav ? activeNavItem.label : routeLabel });
   // Why a coding session cannot start yet, or null when it can.
-  const startBlocked = !workspaceId ? "Select a Workspace first" : !loading && workItemCount === 0 ? "Import work items first" : null;
+  const noItems = !loading && workItemCount === 0;
+  const startBlocked = !workspaceId ? "Select a Workspace first" : !noItems ? null
+    : state.error ? "Work items could not be loaded" : "Import work items first";
 
   const { openWorkspaceSettings, toggleSidebarCollapsed, onStartAgent } =
     codingAreaActions(state, lists.selectedSession, workspaceId, onOpenAdminTab);
@@ -177,15 +195,21 @@ export function CodingAreaWorkspace({ projects = [], initialWorkspaceId = null, 
   return (
     <main className={`work-area coding-area ${sidebarCollapsed ? "work-area--sidebar-collapsed" : ""}`}>
       <CodingAreaSidebar sidebarCollapsed={sidebarCollapsed} toggleSidebarCollapsed={toggleSidebarCollapsed}
-        activeNav={activeNav} setActiveNav={setActiveNav} onOpenArea={onOpenArea} pluginEntries={pluginSlots.entries} />
+        activeNav={activeNav} setActiveNav={setActiveNav} openEngineering={openEngineering} />
 
       <section className="work-area__main">
         {/* A page outside the menu (the Delivery pipeline, opened from Coding rules) keeps its own name, not its key. */}
-        <PageHeader eyebrow={`Work · ${workAreaGroup("coding", activeNav) || "Configure"}`}
-          title={workAreaLabel("coding", activeNav) === activeNav ? activeNavItem.label : workAreaLabel("coding", activeNav)} purpose={activeNavItem.purpose}
-          secondary={activeQueue ? <button type="button" className="work-area__button" onClick={() => void refresh()}>Refresh</button> : null}
+        <PageHeader eyebrow={`Coding · ${workGroupText(locale, workAreaGroup("coding", activeNav) || "Configure")}`}
+          title={title} purpose={codingPurposeText(locale, activeNavItem)}
+          secondary={activeQueue ? <button type="button" className="work-area__button" onClick={() => void refresh()}
+            aria-label={text(locale, "Refresh", "Aktualisieren")} title={text(locale, "Refresh", "Aktualisieren")}>
+            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+              <path d="M17 8a7 7 0 1 0-.6 5M17 3v5h-5" />
+            </svg>
+          </button> : null}
           primary={<CodingAreaStartAction rulesPage={activeNav === "rules"} canAddRule={Boolean(rulesEditable && workspaceId)}
-            activeQueue={activeQueue} startBlocked={startBlocked} onAddRule={() => state.setAddingRule(true)}
+            activeQueue={activeQueue} startBlocked={startBlocked}
+            startBlockedHref={workspaceId && noItems && !state.error ? WORK_INTAKE_HREF : undefined} onAddRule={() => state.setAddingRule(true)}
             onStart={() => setStartDialogOpen(true)} />} />
 
         <CodingAreaBody state={state} lists={lists} activeQueue={activeQueue} workspaceId={workspaceId}

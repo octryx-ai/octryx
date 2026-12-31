@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import PolicyDecisionLog
-from app.services.model_gateway.inbound import service
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.gateway_requests import service
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from tests.agent_gateway.seat_upstream_support import anthropic  # noqa: F401 - fixture
 from tests.content_detection.content_obligations_support import _governed_alias
 from tests.content_detection.test_content_obligations import litellm  # noqa: F401 - fixture

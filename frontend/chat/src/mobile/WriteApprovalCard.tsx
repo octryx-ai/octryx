@@ -3,33 +3,12 @@
 
 import { useState } from "react";
 import { StatusLabel } from "../layout/StatusLabel";
-import {
-  connectorWriteStatus,
-  connectorWriteView,
-  type ConnectorWriteView,
-} from "../chat/approval/connectorWriteView";
+import { connectorWriteStatus } from "../features/approval/connectorWriteView";
 import { decideChatApproval } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
-import { RedactedText } from "../chat/redaction/RedactedText";
+import { RedactedText } from "../features/redaction/RedactedText";
+import type { PendingWrite } from "./pendingWriteApprovals";
 import { decisionErrorText } from "./phoneApprovals";
-
-export type PendingWrite = { id: string; status: string; view: ConnectorWriteView };
-
-const record = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : null);
-
-/** The chat's connector writes that wait for the person (other approvals are not answered on the phone). */
-export function pendingWrites(approvals: unknown): PendingWrite[] {
-  return (Array.isArray(approvals) ? approvals : []).flatMap((raw) => {
-    const approval = record(raw);
-    const change = record(approval?.changePreview);
-    const view = connectorWriteView(record(change?.preview), typeof change?.toolName === "string" ? change.toolName : null);
-    const status = String(approval?.status ?? "pending");
-    if (!approval || typeof approval.id !== "string" || !view || connectorWriteStatus(status).tone !== "attention") return [];
-    // The server's title for it, else the preview's own.
-    const title = typeof approval.title === "string" && approval.title.trim() ? approval.title : view.title;
-    return [{ id: approval.id, status, view: { ...view, title } }];
-  });
-}
 
 export function WriteApprovalCard({ write, onDecided }: { write: PendingWrite; onDecided: () => void }) {
   const [busy, setBusy] = useState(false);

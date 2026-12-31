@@ -1,8 +1,10 @@
 /* Model catalog and Providers connections.
    Layout helpers only; controls, badges, chips, drawers and tabs are the design-system classes. */
 
+/* One column that may shrink: an auto column grows to its widest unwrapped child and pushes the page off a phone. */
 .model-catalog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-content: start;
 }
@@ -210,6 +212,28 @@
 .model-catalog__more td {
   padding-top: 0.5rem;
   text-align: center;
+}
+
+/* The empty line stays a table cell, so its colSpan holds and the text is centred over the whole table. */
+.model-catalog__table .model-catalog__empty td {
+  padding: 2rem 1rem;
+  color: var(--muted-strong);
+  text-align: center;
+  cursor: default;
+}
+
+/* A row across the whole table has no column label on a phone. */
+@media (max-width: 760px) {
+  .model-catalog__table .model-catalog__empty td,
+  .model-catalog__table .model-catalog__more td {
+    display: block;
+    text-align: center;
+  }
+
+  .model-catalog__table .model-catalog__empty td::before,
+  .model-catalog__table .model-catalog__more td::before {
+    content: none;
+  }
 }
 
 /* Global › Models overview. */

@@ -66,7 +66,7 @@ async def run_summary(db, trace_id: str):
 
 
 def add_trace(db, trace, fields: dict) -> None:
-    from app.services.observability.run_summary import summary_row
+    from app.services.run_records.summary import summary_row
     from app.time_utils import utc_now
 
     trace.id = trace.id or str(uuid.uuid4())

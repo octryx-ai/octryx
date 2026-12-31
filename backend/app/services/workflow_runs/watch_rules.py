@@ -29,6 +29,8 @@ def _held_before(node: Any, graph: Any) -> int:
 
 
 def validate_watch(node: Any, graph: Any) -> list[dict[str, str]]:
+    from .platform.availability import provider_conditions
+
     errors: list[dict[str, str]] = []
     advance = str(node.config.get("advance") or "confirm")
     if advance not in ("confirm", "auto"):
@@ -38,8 +40,14 @@ def validate_watch(node: Any, graph: Any) -> list[dict[str, str]]:
         errors.append(_error("watch_params", f"Watch '{node.id}' params are: {', '.join(sorted(WATCH_PARAMS))}."))
     elif params.get("target") not in (None, "deploy"):
         errors.append(_error("watch_target", f"Watch '{node.id}' target can only be deploy."))
-    elif "jira.status" in (node.config.get("conditions") or []) and not str(params.get("work_state") or ""):
-        errors.append(_error("watch_work_state", f"Watch '{node.id}' needs the Work state jira.status waits for."))
+    elif "ci.absent" in (node.config.get("conditions") or []) and any(
+            params.get(key) for key in ("job", "workflow", "target")):
+        errors.append(_error("watch_ci_absent", f"Watch '{node.id}' can skip only repository-wide CI."))
+    else:
+        for condition, param in provider_conditions().items():
+            if condition in (node.config.get("conditions") or []) and not str(params.get(param) or ""):
+                label = param.replace("_", " ").capitalize()
+                errors.append(_error(f"watch_{param}", f"Watch '{node.id}' needs the {label} {condition} waits for."))
     if advance == "auto":
         held = _held_before(node, graph)
         for edge in graph.exits(node.id):

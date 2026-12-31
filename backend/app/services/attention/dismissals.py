@@ -11,7 +11,7 @@ from ...models import AuditLog, User
 from ...time_utils import utc_now
 
 AUDIT_ACTION = "attention.dismissed"
-DISMISSIBLE_PREFIXES = ("done:", "live:", "turn:")
+DISMISSIBLE_PREFIXES = ("done:", "live:", "turn:", "signal:")
 KEEP_FOR = timedelta(days=7)
 
 

@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Message, Project, Session, User
-from app.services.session.session_title import title_from_prompt
+from app.services.session_contracts.titles import title_from_prompt
 from tests.chat_pool_support import chat_pool  # noqa: F401 - fixture
 from tests.conftest import ADMIN_PASSWORD
 

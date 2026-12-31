@@ -16,7 +16,7 @@ const REASONS: Record<string, string> = {
   missing_acceptance_criteria: "No acceptance criteria",
   missing_repository_evidence: "No repository named",
   "work_state:done": "Already done",
-  "sync_state:removed_from_source_filter": "Removed from the Jira filter",
+  "sync_state:removed_from_source_filter": "Removed from the source filter",
   "sync_state:failed": "Sync failed",
 };
 

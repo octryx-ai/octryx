@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.agent_gateway.contract import STATE_DENIED
 from ....services.agent_gateway.identity import GatewayRefusal
+from ....services.gateway_contract.agent import STATE_DENIED
+from ....services.workflow_routing.proposal import proposal_record_for_turn
 from ....services.workflow_runs.octryx.launch import prompt_answer
 from ._agent_gateway_http import _bounded_json, _from_refusal, _identity_and_session, _refusal
 
@@ -26,7 +27,8 @@ async def session_prompt(request: Request, db: AsyncSession = Depends(get_db)):
     if isinstance(body, tuple):
         return _refusal(STATE_DENIED, *body)
     answer = await prompt_answer(db, session=session, workspace_id=identity.workspace_id,
-                                 work_item_key=identity.work_item_key or "", prompt=str(body.get("prompt") or ""))
+                                 work_item_key=identity.work_item_key or "", prompt=str(body.get("prompt") or ""),
+                                 propose=proposal_record_for_turn)
     await db.commit()
     return {"state": "ok", **answer}
 
@@ -40,7 +42,8 @@ async def session_screenshot(request: Request, db: AsyncSession = Depends(get_db
     import base64
     import binascii
 
-    from ....services.workflow_runs.records import active_run_for_session
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
     from ....services.workflow_runs.review.screens import store
 
     resolved = await _identity_and_session(request, db)
@@ -99,9 +102,8 @@ MAX_STYLE_BODY_BYTES = 2 * 1024 * 1024  # the change's counts and the formatter 
 async def session_pipeline_style(request: Request, db: AsyncSession = Depends(get_db)):
     """Fail fast: is the current pass's code style red? The device asks before its system test and skips it on
     ``blocking`` (``workflow_runs.pipeline_report.style_verdict``; read only, the pass's report is judged as always)."""
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
     from app.services.workflow_runs.pipeline_report import style_verdict
-
-    from ....services.workflow_runs.records import active_run_for_session
 
     resolved = await _identity_and_session(request, db)
     if isinstance(resolved, GatewayRefusal):

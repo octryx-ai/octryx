@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.agent.runtime.runtime_admission_contract import build_admission_denied_attempt
+from app.agent.contracts.runtime_admission import build_admission_denied_attempt
 
 CHAIN_HALT_ERROR_CLASS = "fallback_denied_by_runtime_contract"
 

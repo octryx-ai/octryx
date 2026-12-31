@@ -12,8 +12,11 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.runtime.code_intelligence import CodeRepository
+from ..git_credentials.bitbucket import required_git_environment
+from ..git_credentials.token_hosts import github_git_auth_env_async, gitlab_git_auth_env_async
 
 GIT_TIMEOUT = 900
+DEFAULT_HISTORY_DEPTH = 32
 MIRROR_KEY = "mirror"
 REMOTE_PROVIDERS = ("github", "gitlab", "bitbucket")
 
@@ -59,7 +62,8 @@ async def _auth_env(db: AsyncSession, repo: CodeRepository) -> dict[str, str] | 
 
 
 async def _provider_auth_env(db: AsyncSession, repo: CodeRepository) -> dict[str, str] | None:
-    from ...tools.context import ToolContext
+    from app.tool_contracts.context import ToolContext
+
     from ..project.service import get_project_config
     from ..run_capability.worker_profiles import worker_tool_context_state
 
@@ -68,17 +72,11 @@ async def _provider_auth_env(db: AsyncSession, repo: CodeRepository) -> dict[str
                           run_capability=worker_tool_context_state("code_mirror_fetch"))
     provider = str(repo.provider or "").lower()
     if provider == "github":
-        from ...tools.connectors.github_source_control_common import github_git_auth_env_async
-
         return await github_git_auth_env_async(context)
     if provider == "gitlab":
-        from ...tools.connectors.gitlab_source_control_common import gitlab_git_auth_env_async
-
         return await gitlab_git_auth_env_async(context)
     if provider == "bitbucket":
-        from ...tools.bitbucket_impl._bitbucket_internal_core import _bitbucket_git_auth_env_async
-
-        return await _bitbucket_git_auth_env_async(context, str(repo.remote_url))
+        return await required_git_environment(context, str(repo.remote_url))
     return None
 
 
@@ -100,26 +98,33 @@ async def ensure_mirror(db: AsyncSession, repo: CodeRepository) -> dict[str, Any
     if str(repo.provider or "").lower() not in REMOTE_PROVIDERS or not repo.remote_url:
         raise MirrorError("no_remote", "the repository has no remote to mirror")
     env = await _auth_env(db, repo) or {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    default = 1 if repo.graph_backend in (None, "", "disabled", "none") else DEFAULT_HISTORY_DEPTH
+    requested = dict(repo.config_json or {}).get("history_depth", default)
+    depth = str(max(1, min(requested, 256)) if type(requested) is int else default)
     branch = str(repo.default_branch or "").strip()
     if not (target / ".git").is_dir():
         if target.exists():
             shutil.rmtree(target)  # a half-made clone of an earlier attempt (only ever inside the mirror root)
         target.parent.mkdir(parents=True, exist_ok=True)
-        argv = ["clone", "--depth", "1", "--single-branch", "--no-tags",
+        argv = ["clone", "--depth", depth, "--single-branch", "--no-tags",
                 *(["--branch", branch] if branch else []), str(repo.remote_url), str(target)]
         code, _out = await _git(argv, env=env)
         if code != 0:
             raise MirrorError("clone_failed", f"git clone exited {code}")
     else:
         ref = branch or "HEAD"
-        code, _out = await _git(["fetch", "--depth", "1", "--no-tags", "origin", ref], cwd=target, env=env)
+        code, _out = await _git(["fetch", "--depth", depth, "--no-tags", "origin", ref], cwd=target, env=env)
         if code != 0:
             raise MirrorError("fetch_failed", f"git fetch exited {code}")
         code, _out = await _git(["reset", "--hard", "FETCH_HEAD"], cwd=target)
         if code != 0:
             raise MirrorError("fetch_failed", f"git reset exited {code}")
     _code, head = await _git(["rev-parse", "HEAD"], cwd=target)
-    record = {"path": str(target), "head": head[:40], "bytes": await asyncio.to_thread(_size, target),
+    head = head.strip()
+    if _code or len(head) not in (40, 64) or any(c not in "0123456789abcdef" for c in head):
+        raise MirrorError("fetch_failed", "cannot resolve mirror commit")
+    record = {"path": str(target), "history_depth": int(depth), "head": head,
+              "bytes": await asyncio.to_thread(_size, target),
               "fetched_at": datetime.now(UTC).isoformat(), "branch": branch or None}
     repo.repo_root = str(target)
     repo.config_json = {**dict(repo.config_json or {}), MIRROR_KEY: record}

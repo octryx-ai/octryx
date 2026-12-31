@@ -48,12 +48,16 @@ async def resolve_oauth_resource_context(
     user_id = str(claims.get("sub") or "").strip()
     if not grant_id or not user_id:
         return None
-    grant = await db.get(OAuthGrant, grant_id)
+    grant = await db.get(OAuthGrant, grant_id, populate_existing=True)
     if grant is None or grant.revoked_at is not None or grant.user_id != user_id:
         return None
     scopes = tuple(item for item in str(claims.get("scope") or "").split() if item)
     project_ids = grant.project_ids
-    bound = tuple(str(item) for item in project_ids) if isinstance(project_ids, list) and project_ids else None
+    # Only a null binding is unrestricted. Empty and malformed bindings grant no Workspace.
+    bound = None
+    if project_ids is not None:
+        valid = isinstance(project_ids, list) and all(isinstance(i, str) and i.strip() for i in project_ids)
+        bound = tuple(i.strip() for i in project_ids) if valid else ()
     return OAuthResourceContext(
         user_id=user_id,
         grant_id=grant_id,

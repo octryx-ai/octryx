@@ -1,4 +1,5 @@
 // Role editor model: key slugs, the role draft, its problems, the write body and the Trusted confirmation.
+import { text as t, type Locale } from "../../../i18n/index";
 import type { RoleDraft, WorkRole } from "./workRolesTypes";
 
 // ---- Role editor ----------------------------------------------------------------------------------------------------
@@ -28,11 +29,16 @@ export function roleDraft(role: WorkRole | null, workspaceId: string | null = nu
 }
 
 /** Problems that keep Save disabled, in the user's words. */
-export function roleDraftProblems(draft: RoleDraft, creating: boolean): string[] {
+export function roleDraftProblems(draft: RoleDraft, creating: boolean, locale: Locale = "en"): string[] {
   const problems: string[] = [];
-  if (!draft.name.trim()) problems.push("Enter a name.");
-  if (creating && !KEY_PATTERN.test(draft.key)) problems.push("The key starts with a letter and uses a–z, 0–9 and _ (2–40 characters).");
-  if (draft.delivery_connections === "selected" && !draft.connection_ids.length) problems.push("Pick at least one connection, or allow all.");
+  if (!draft.name.trim()) problems.push(t(locale, "Enter a name.", "Geben Sie einen Namen ein."));
+  if (creating && !KEY_PATTERN.test(draft.key)) {
+    problems.push(t(locale, "The key starts with a letter and uses a–z, 0–9 and _ (2–40 characters).",
+      "Der Schlüssel beginnt mit einem Buchstaben und besteht aus a–z, 0–9 und _ (2–40 Zeichen)."));
+  }
+  if (draft.delivery_connections === "selected" && !draft.connection_ids.length) {
+    problems.push(t(locale, "Pick at least one connection, or allow all.", "Wählen Sie mindestens eine Verbindung oder erlauben Sie alle."));
+  }
   return problems;
 }
 
@@ -61,8 +67,10 @@ export function roleWriteBody(draft: RoleDraft, role: WorkRole | null): Record<s
 }
 
 /** What turning Trusted on or off changes, for the confirmation step. */
-export function trustedConfirmText(on: boolean): string {
+export function trustedConfirmText(on: boolean, locale: Locale = "en"): string {
   return on
-    ? "People with this role can write from the chat without confirming a plan first. Every change to this setting is logged."
-    : "People with this role confirm a write plan again before the chat writes. Every change to this setting is logged.";
+    ? t(locale, "People with this role can write from the chat without confirming a plan first. Every change to this setting is logged.",
+      "Personen mit dieser Rolle können aus dem Chat schreiben, ohne vorher einen Plan zu bestätigen. Jede Änderung an dieser Einstellung wird protokolliert.")
+    : t(locale, "People with this role confirm a write plan again before the chat writes. Every change to this setting is logged.",
+      "Personen mit dieser Rolle bestätigen wieder einen Schreibplan, bevor der Chat schreibt. Jede Änderung an dieser Einstellung wird protokolliert.");
 }

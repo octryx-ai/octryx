@@ -11,11 +11,13 @@ from ....time_utils import utc_now
 from .dispatch import (
     CLASS_EXTERNAL,
     CLASS_NOT_CONFIGURED,
+    CLASS_PERMISSION,
     CLASS_SAFETY,
     FAILED,
     SUCCEEDED,
     ToolOutcome,
     class_of_exception,
+    requester_refusal,
 )
 
 DEPLOY_CONFIG_KEY = "deploy_job"
@@ -29,16 +31,18 @@ async def deploy_job(db: AsyncSession, run: WorkflowRun) -> str:
 
 
 async def jenkins_client(db: AsyncSession, run: WorkflowRun) -> Any | None:
-    from ...named_connections.service_connection import service_connection
-    from ...secure_work.cicd.jenkins_client import JenkinsClient, JenkinsRuntimeConfig
+    # The installed build server's client on the Workspace's connection; its package builds it (``CiProvider``).
+    from .ci_states import build_server
 
-    found = await service_connection(db, "jenkins", run.project_id)
-    if found is None:
-        return None
-    _connection, config = found
-    return JenkinsClient(JenkinsRuntimeConfig(base_url=str(config.get("jenkins_url") or ""),
-                                              username=config.get("jenkins_username"),
-                                              token=config.get("jenkins_token")))
+    server = build_server()
+    return await server.connect(db, run) if server is not None else None
+
+
+def _not_connected() -> str:
+    from .ci_states import build_server
+
+    server = build_server()
+    return f"the Workspace has no deploy job on a {server.label if server is not None else 'build server'} connection"
 
 
 async def configured(db: AsyncSession, run: WorkflowRun) -> tuple[ToolOutcome, str]:
@@ -49,6 +53,7 @@ async def configured(db: AsyncSession, run: WorkflowRun) -> tuple[ToolOutcome, s
 
 
 async def run_deploy(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> ToolOutcome:
+    from ...incident_response.safe_mode import is_blocked_by_safe_mode
     from ..deploy_four_eyes import CONTEXT_KEY, deploy_approval_refusal
 
     del params
@@ -58,8 +63,13 @@ async def run_deploy(db: AsyncSession, run: WorkflowRun, params: dict[str, Any])
     job = await deploy_job(db, run)
     client = await jenkins_client(db, run) if job else None
     if client is None:
-        return ToolOutcome(FAILED, reason="the Workspace has no deploy job on a Jenkins connection",
-                           failure_class=CLASS_NOT_CONFIGURED)
+        return ToolOutcome(FAILED, reason=_not_connected(), failure_class=CLASS_NOT_CONFIGURED)
+    held, _reason = await is_blocked_by_safe_mode(db, project_id=run.project_id)
+    if held:  # recoverable: the approval stays unused for a retry after resume
+        return ToolOutcome(FAILED, reason="an emergency stop holds new external work in this Workspace",
+                           failure_class=CLASS_PERMISSION)
+    if revoked := await requester_refusal(db, run):
+        return revoked
     started = utc_now()
     try:
         result = await client.trigger_build(job)

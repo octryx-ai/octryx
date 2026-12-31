@@ -3,7 +3,7 @@ name); every other message carries no origin."""
 
 from types import SimpleNamespace
 
-from app.web._helpers.workspace import message_origin
+from app.web.chat.messages import message_origin
 
 
 def test_a_workflow_continuation_is_marked_and_nothing_else():

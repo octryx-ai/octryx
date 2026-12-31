@@ -95,7 +95,7 @@ async def test_a_launcher_notice_without_a_stream_reaches_the_editor(tmp_path):
 
 
 def test_a_codex_editor_session_opens_like_octryx_codex(launch_env, tmp_path, monkeypatch):
-    codex_launch(monkeypatch, tmp_path, turns=[[_notice("Done."), {"status": "completed"}]])
+    codex_launch(monkeypatch, tmp_path, launch_env=launch_env, turns=[[_notice("Done."), {"status": "completed"}]])
     monkeypatch.chdir(tmp_path)
     args = cli_parsers.subcommand_parser().parse_args(["acp", "--engine", "codex"])
 
@@ -123,7 +123,7 @@ def test_a_codex_editor_session_opens_like_octryx_codex(launch_env, tmp_path, mo
 
 
 def test_a_refused_hook_key_is_the_editors_error_for_codex(launch_env, tmp_path, monkeypatch):
-    codex_launch(monkeypatch, tmp_path)
+    codex_launch(monkeypatch, tmp_path, launch_env=launch_env)
     monkeypatch.chdir(tmp_path)
     launch_env["hook_key"] = PlatformResult("refused", body={}, status_code=409, state="denied",
                                             reason="already_registered")

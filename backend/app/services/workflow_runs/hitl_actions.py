@@ -6,8 +6,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import Approval, User, WorkflowRun
-from ..admin.governance.admin_access_service import is_global_admin
 from ..governance.four_eyes import FOUR_EYES_PASSING_STATUSES, decide_four_eyes
 from .confirmation_payloads import confirmation_payload
 from .graph import (
@@ -99,7 +100,7 @@ READINESS_INPUT = {**DECISIONS_INPUT, "label": "Your answers to the open questio
 # Subjects whose "change" carries the product owner's answers to the agent (ticket delivery).
 INTERVIEW_INPUT = {**DECISIONS_INPUT, "label": "Your answers to the spec questions"}
 _ANSWER_INPUTS = {SUBJECT_DECISIONS: DECISIONS_INPUT, SUBJECT_READINESS: READINESS_INPUT,
-                  SUBJECT_INTERVIEW: INTERVIEW_INPUT}
+                  SUBJECT_INTERVIEW: INTERVIEW_INPUT, "questions": READINESS_INPUT}
 MAX_ANSWER_NOTE_CHARS = 100_200
 ACTION_CHECK_AUDIENCE = "check_audience_receipt"
 ACTION_NEW_AUDIENCE = "new_audience_receipt"

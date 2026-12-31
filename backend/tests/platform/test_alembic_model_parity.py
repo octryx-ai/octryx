@@ -65,10 +65,28 @@ def _rendered_index_names(connection: Connection, names: set[tuple[str, str]]) -
 ENTRY_POINT_PROBE = """
 import importlib, json, sys
 from app.db import Base
-from app.db.migration_metadata import load_migration_metadata
-registry = set(load_migration_metadata().tables)
+from tests.support.migration_environment_support import migration_metadata
+registry = set(migration_metadata().tables)
 importlib.import_module(sys.argv[1])
 print("UNREGISTERED-TABLES " + json.dumps(sorted(set(Base.metadata.tables) - registry)))
+"""
+
+# The tables are read before anything but env.py had a chance to register a model.
+ENV_METADATA_PROBE = """
+import json, sys
+from tests.support.migration_environment_support import migration_metadata
+before = sorted(name for name in sys.modules if name == "app" or name.startswith("app."))
+metadata = migration_metadata()
+tables = set(metadata.tables)
+from app.db import Base
+import app.models, app.mash.master.models
+missing = {}
+for package in ("app.models", "app.mash"):
+    declared = {mapper.local_table.name for mapper in Base.registry.mappers
+                if mapper.class_.__module__.startswith(package + ".")}
+    missing[package] = sorted(declared - tables) if declared else ["no model registered"]
+print("ENV-METADATA " + json.dumps(
+    {"loaded_before": before, "is_the_base_metadata": metadata is Base.metadata, "missing": missing}))
 """
 
 
@@ -104,6 +122,14 @@ def test_runtime_entry_points_register_no_table_outside_the_migration_metadata(e
     report = [line for line in result.stdout.splitlines() if line.startswith("UNREGISTERED-TABLES ")]
     assert report, result.stdout[-3000:]
     assert json.loads(report[-1].removeprefix("UNREGISTERED-TABLES ")) == []
+
+
+def test_env_py_hands_alembic_the_platform_and_the_mash_master_tables() -> None:
+    result = run_python_probe(ENV_METADATA_PROBE, cwd=BACKEND_DIR)
+    assert result.returncode == 0, result.stderr[-3000:]
+    [line] = [line for line in result.stdout.splitlines() if line.startswith("ENV-METADATA ")]
+    assert json.loads(line.removeprefix("ENV-METADATA ")) == {
+        "loaded_before": [], "is_the_base_metadata": True, "missing": {"app.models": [], "app.mash": []}}
 
 
 def test_create_all_after_the_upgrade_creates_nothing(

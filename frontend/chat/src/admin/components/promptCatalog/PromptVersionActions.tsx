@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { approvalDetailHref } from "../../../chat/approval/approvalDetailModel";
+import { text as t, useLocale } from "../../../i18n/index";
+import { approvalDetailHref } from "../../../features/approval/approvalDetailModel";
 import { useApprovalRule } from "../approvalRule/approvalRule";
 import type { PromptDetailModel } from "./usePromptCatalog";
 import type { PromptVersion } from "./promptCatalogTypes";
@@ -11,6 +12,7 @@ type Props = { model: PromptDetailModel; version: PromptVersion; currentUserId?:
 // self-approval, a version publishes in one step instead. Only actions the server would accept for the
 // version's state are offered.
 export function PromptVersionActions({ model, version, currentUserId = "" }: Props) {
+  const locale = useLocale();
   // Typed by hand only when the server has not linked one yet; after a submit the version carries its approval.
   const [typedApprovalId, setApprovalId] = useState("");
   const approvalId = typedApprovalId || version.approval_id || "";
@@ -25,7 +27,7 @@ export function PromptVersionActions({ model, version, currentUserId = "" }: Pro
       <VersionButtons model={model} version={version} busy={busy} selfApprove={selfApprove} selfPublish={selfPublish}
         onRetire={() => setConfirmRetire(true)} />
       {selfPublish ? (
-        <span className="ws-muted">The approval rule lets you approve and publish your own change in one step.</span>
+        <span className="ws-muted">{t(locale, "The approval rule lets you approve and publish your own change in one step.", "Nach der Freigaberegel dürfen Sie Ihre eigene Änderung in einem Schritt freigeben und veröffentlichen.")}</span>
       ) : null}
       {state === "in_review" && !selfApprove ? (
         <InReviewApproval model={model} version={version} currentUserId={currentUserId} busy={busy} approvalId={approvalId}
@@ -47,10 +49,11 @@ function VersionButtons({ model, version, busy, selfApprove, selfPublish, onReti
   onRetire: () => void;
 }) {
   const { state } = version;
+  const locale = useLocale();
   return (
     <div className="pc-row">
       <button type="button" className="admin-panel__action-btn" disabled={busy} onClick={() => void model.showDiff(version.id)}>
-        {model.busy === "diff" ? "Loading diff…" : "Diff"}
+        {model.busy === "diff" ? t(locale, "Loading diff…", "Vergleich wird geladen…") : t(locale, "Diff", "Vergleich")}
       </button>
       {selfPublish ? (
         <button
@@ -59,7 +62,7 @@ function VersionButtons({ model, version, busy, selfApprove, selfPublish, onReti
           disabled={busy}
           onClick={() => void model.publishSelfApproved(version.id, state)}
         >
-          {model.busy === "publish" ? "Publishing…" : "Publish"}
+          {model.busy === "publish" ? t(locale, "Publishing…", "Wird veröffentlicht…") : t(locale, "Publish", "Veröffentlichen")}
         </button>
       ) : null}
       {state === "draft" && !selfApprove ? (
@@ -69,12 +72,12 @@ function VersionButtons({ model, version, busy, selfApprove, selfPublish, onReti
           disabled={busy}
           onClick={() => void model.submit(version.id)}
         >
-          {model.busy === "submit" ? "Submitting…" : "Submit for four-eyes review"}
+          {model.busy === "submit" ? t(locale, "Submitting…", "Wird eingereicht…") : t(locale, "Submit for four-eyes review", "Zur Vier-Augen-Prüfung einreichen")}
         </button>
       ) : null}
       {state !== "retired" ? (
         <button type="button" className="admin-panel__danger-btn" disabled={busy} onClick={onRetire}>
-          Retire v{version.version}
+          {t(locale, `Retire v${version.version}`, `v${version.version} zurückziehen`)}
         </button>
       ) : null}
     </div>
@@ -87,36 +90,40 @@ function InReviewApproval({ model, version, currentUserId, busy, approvalId, onA
   approvalId: string;
   onApprovalId: (value: string) => void;
 }) {
+  const locale = useLocale();
+  const approvalLabel = t(locale, "Approval id", "Freigabe-ID");
   return (
     <div className="pc-approval">
       <span className="ws-muted">
         {version.created_by === currentUserId
-          ? "In review: another person who may change this scope approves it. Then publish it."
-          : "In review: approve or reject this change. After approval, publish it."}
+          ? t(locale, "In review: another person who may change this scope approves it. Then publish it.",
+            "In Prüfung: Eine andere Person mit Änderungsrecht für diesen Geltungsbereich gibt sie frei. Danach veröffentlichen Sie sie.")
+          : t(locale, "In review: approve or reject this change. After approval, publish it.",
+            "In Prüfung: Geben Sie diese Änderung frei oder lehnen Sie sie ab. Nach der Freigabe veröffentlichen Sie sie.")}
       </span>
       {version.approval_id && version.created_by !== currentUserId ? (
         // The second person decides right here, like a skill review; the server checks who may approve.
         <div className="pc-row" data-testid="pc-review-decide">
           <button type="button" className="admin-panel__action-btn" disabled={busy}
             onClick={() => void model.approve(version.approval_id!)}>
-            {model.busy === "decide" ? "Saving…" : "Approve"}
+            {model.busy === "decide" ? t(locale, "Saving…", "Wird gespeichert…") : t(locale, "Approve", "Freigeben")}
           </button>
           <button type="button" className="admin-panel__action-btn" disabled={busy}
             onClick={() => void model.reject(version.approval_id!)}>
-            Reject
+            {t(locale, "Reject", "Ablehnen")}
           </button>
         </div>
       ) : null}
       {version.approval_id ? (
         <a className="pc-review-link" href={approvalDetailHref(version.approval_id)} data-testid="pc-open-review">
-          Review details
+          {t(locale, "Review details", "Details zur Prüfung")}
         </a>
       ) : null}
       <div className="pc-row">
         <input
           className="admin-panel__form-input"
-          aria-label="Approval id"
-          placeholder="Approval id"
+          aria-label={approvalLabel}
+          placeholder={approvalLabel}
           value={approvalId}
           onChange={(event) => onApprovalId(event.target.value)}
         />
@@ -126,7 +133,7 @@ function InReviewApproval({ model, version, currentUserId, busy, approvalId, onA
           disabled={busy || !approvalId.trim()}
           onClick={() => void model.publish(version.id, approvalId.trim())}
         >
-          {model.busy === "publish" ? "Publishing…" : "Publish with approval"}
+          {model.busy === "publish" ? t(locale, "Publishing…", "Wird veröffentlicht…") : t(locale, "Publish with approval", "Mit Freigabe veröffentlichen")}
         </button>
       </div>
     </div>
@@ -134,16 +141,19 @@ function InReviewApproval({ model, version, currentUserId, busy, approvalId, onA
 }
 
 function RetireConfirm({ model, version, busy, onClose }: PartProps & { onClose: () => void }) {
+  const locale = useLocale();
   return (
-    <div className="ws-alert ws-alert--error" role="alertdialog" aria-label="Confirm retirement">
+    <div className="ws-alert ws-alert--error" role="alertdialog" aria-label={t(locale, "Confirm retirement", "Zurückziehen bestätigen")}>
       <span>
         {version.state === "published"
-          ? `Retire the published v${version.version}? The next turn falls back to the next broader text (workflow, global or shipped).`
-          : `Retire v${version.version}? It can no longer be published.`}
+          ? t(locale, `Retire the published v${version.version}? The next turn falls back to the next broader text (workflow, global or shipped).`,
+            `Die veröffentlichte v${version.version} zurückziehen? Der nächste Turn verwendet dann den nächstallgemeineren Text (Workflow, global oder mitgeliefert).`)
+          : t(locale, `Retire v${version.version}? It can no longer be published.`,
+            `v${version.version} zurückziehen? Sie kann dann nicht mehr veröffentlicht werden.`)}
       </span>
       <div className="pc-row pc-row--end">
         <button type="button" className="admin-panel__action-btn" onClick={onClose}>
-          Cancel
+          {t(locale, "Cancel", "Abbrechen")}
         </button>
         <button
           type="button"
@@ -153,7 +163,7 @@ function RetireConfirm({ model, version, busy, onClose }: PartProps & { onClose:
             if (await model.retire(version.id)) onClose();
           }}
         >
-          Retire v{version.version}
+          {t(locale, `Retire v${version.version}`, `v${version.version} zurückziehen`)}
         </button>
       </div>
     </div>

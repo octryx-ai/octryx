@@ -16,7 +16,7 @@ from app.services.agent_definition_execution_states import AGENT_DEFINITION_EXEC
 from app.services.agent_definition_revision_publish import publish_revision
 from app.services.agent_definition_revisions import create_draft_revision
 from app.services.session.turn_agent_selection import resolve_turn_agent_definition
-from app.services.session.turn_refusals import TurnRefusalState, TurnRefusedError
+from app.services.session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 from app.services.system_config.values import set_system_config_value
 from tests.agent_definition_revision_fixtures import admin_user, make_definition, make_project, make_user
 

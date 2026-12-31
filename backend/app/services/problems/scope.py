@@ -7,10 +7,11 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import PROJECT_ADMIN_ROLES, is_global_admin
+
 from ...models import User
 from ..access_control import get_project_role_for_user
-from ..admin.governance.admin_access_service import PROJECT_ADMIN_ROLES, is_global_admin
-from ..project.service import get_project_access_details
+from ..workspace_access.memberships import get_project_access_details
 from .model import CollectContext
 
 

@@ -74,8 +74,8 @@ async def pr_comment(db: Any, project_id: str, event: Any) -> None:
     import re
 
     from ...access_control import get_project_role_for_user
-    from ...pr_review_bot.commands import parse_command
-    from ...pr_review_bot.seat_choice import linked_users
+    from ...review_bot_commands import parse_command
+    from ...review_seats import linked_users
     from .signature import data
 
     rules = data()["pr_comment"]
@@ -103,7 +103,7 @@ async def session_refusals(db: Any, project_id: str, session_id: str) -> None:
     from sqlalchemy import select
 
     from ....models import ToolCall
-    from ...agent_gateway.contract import TOOL_CALL_STATUS_DENIED
+    from ...session_contracts.tool_call_status import TOOL_CALL_STATUS_DENIED
 
     rows = (await db.execute(select(ToolCall).where(
         ToolCall.session_id == session_id, ToolCall.status == TOOL_CALL_STATUS_DENIED,

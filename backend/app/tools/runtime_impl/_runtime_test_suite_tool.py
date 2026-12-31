@@ -10,8 +10,8 @@ from sqlalchemy import select
 
 from app.tools.context import ToolContext
 
-from ._runtime_cwd_resolution import _resolve_cwd
-from ._runtime_execution_events import build_execution_event
+from .cwd_resolution import resolve_cwd
+from .execution_events import build_execution_event
 
 
 def _thread_quality_signals(thread_context_row: Any) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -80,7 +80,7 @@ class RunTestSuiteTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
         thread_context_row, previous_failed_tests = await _load_previous_failed_tests(context)

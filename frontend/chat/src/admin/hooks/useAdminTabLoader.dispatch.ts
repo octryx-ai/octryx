@@ -1,4 +1,4 @@
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import {
   loadProjectsTabData,
   loadProvidersTabData,

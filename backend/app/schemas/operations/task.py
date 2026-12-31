@@ -12,7 +12,7 @@ class TaskCreate(BaseModel):
     agent_type: str = "diagnosis"
     schedule: str | None = None
     config: dict = Field(default_factory=dict)
-    # How the Action runs, always authored; validated against the full state (services/admin/task/_dispatch_binding.py).
+    # How the Action runs, always authored; validated against the full state (services/admin/task/dispatch_binding.py).
     dispatch_binding: DispatchBinding
 
 

@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models.runtime.team_facts import OutcomeFactDaily, TeamFactDaily, TeamFactSalt
-from app.services.observability.team_facts import add_facts, customer_key, person_key
 from app.services.privacy.observability_retention import apply_observability_retention
 from app.services.privacy.service import apply_retention_policies, upsert_retention_policy
+from app.services.team_facts.store import add_facts, customer_key, person_key
 from app.time_utils import utc_now
 from tests.agent_definition_revision_fixtures import make_project
 

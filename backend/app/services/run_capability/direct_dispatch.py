@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...tools.results import annotate_tool_result_payload
+from app.tool_contracts.handler_clock import timed_handler
+from app.tool_contracts.results import annotate_tool_result_payload
+
 from .escalation import CAPABILITY_REFUSAL_POLICY, capability_dispatch_refusal
 
 
@@ -15,7 +17,7 @@ async def execute_with_capability_check(tool: Any, params: dict[str, Any], conte
         return annotate_tool_result_payload(
             tool_name, refusal, category="denied_by_policy", policy=CAPABILITY_REFUSAL_POLICY
         )
-    return await tool.execute(params, context)
+    return await timed_handler(context, tool.execute)(params, context)
 
 
 __all__ = ["execute_with_capability_check"]

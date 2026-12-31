@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
@@ -90,13 +90,17 @@ async def api_run_agent_chain_template(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key", min_length=1, max_length=200)] = None,
 ):
+    """Reuse a key within the same user, project, template and parent to read the original run.
+    Changed input returns 409. Omitting the key starts a new run."""
     await require_template_access(db, current_user, template_id)
     return await execute_agent_chain(
         db,
         template_id=template_id,
         current_user=current_user,
         input_payload=body.input_payload,
+        idempotency_key=idempotency_key,
         parent_session_id=body.parent_session_id,
         session_factory=request.app.state.async_session_factory,
     )

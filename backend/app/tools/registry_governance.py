@@ -6,7 +6,11 @@ from ..services.decisions.tool_dispatch import recorded_tool_dispatch
 from ..services.tool_access_policy import blocked_tool_result, tool_project_policy_decision
 from .context import ToolContext
 from .results import annotate_tool_result_payload
+from .tool_previews import build_tool_change_preview
 from .visibility import blocked_inactive_connector_tool_result
+from .visibility import tool_is_visible_for_project as is_tool_visible
+
+__all__ = ["is_tool_visible", "run_governed_tool_checks"]
 
 
 def _chat_write_answers_explicit_allow(tool_name: str, context: ToolContext, decision: Any) -> bool:
@@ -24,7 +28,7 @@ def _is_chat_connector_write(tool_name: str, context: ToolContext) -> bool:
 
 
 @recorded_tool_dispatch
-async def _run_governed_tool_checks(tool_name: str, params: dict, context: ToolContext) -> dict | None:
+async def run_governed_tool_checks(tool_name: str, params: dict, context: ToolContext) -> dict | None:
     from ..services.workflow_runs.handoff.lifecycle import guard_tool_context
     from ..services.workflow_runs.records import WorkflowRunError
 
@@ -71,10 +75,10 @@ async def _run_governed_tool_checks(tool_name: str, params: dict, context: ToolC
             reason=blocked_by_visibility.get("reason"),
             policy=str(blocked_by_visibility.get("policy") or "connector_activation"),
         )
-    policy_decision = tool_project_policy_decision(tool_name, context.project_config)
+    policy_decision = tool_project_policy_decision(tool_name, context.project_config, params)
     if (not policy_decision.allowed and getattr(context, "workflow_platform_action", False)
             and policy_decision.reason == "high_risk_tool_requires_explicit_allow"):
-        # A published workflow's own platform action is explicitly allowed by that workflow (otherwise Jira intake
+        # A published workflow's own platform action is explicitly allowed by that workflow (otherwise ticket intake
         # could not post its questions by default). Project deny lists and deny patterns still refuse.
         policy_decision = None
     if policy_decision is not None and _chat_write_answers_explicit_allow(tool_name, context, policy_decision):
@@ -90,7 +94,7 @@ async def _run_governed_tool_checks(tool_name: str, params: dict, context: ToolC
     # The run capability refuses a tool that exceeds the run's class before any MCP or approval check.
     from ..services.run_capability.escalation import CAPABILITY_REFUSAL_POLICY, capability_dispatch_refusal
 
-    capability_refusal = capability_dispatch_refusal(tool_name, context)
+    capability_refusal = capability_dispatch_refusal(tool_name, context, params)
     if capability_refusal is not None:
         return annotate_tool_result_payload(
             tool_name, capability_refusal, category="denied_by_policy", policy=CAPABILITY_REFUSAL_POLICY
@@ -136,10 +140,10 @@ async def _run_governed_tool_checks(tool_name: str, params: dict, context: ToolC
             return annotate_tool_result_payload(tool_name, route_refusal, category="denied_by_policy",
                                                 reason=route_refusal.get("code"), policy="connection_routing")
     approval_result = await enforce_tool_approval(
-        tool_name,
-        params,
+        tool_name, params,
         context,
         subject=mcp_gate.approval_subject or resource_gate.approval_subject,
+        tool_preview=build_tool_change_preview,
     )
     from ..services.coding_dispatch_gates import enforce_coding_dispatch_gates
 

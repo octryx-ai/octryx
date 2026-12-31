@@ -8,6 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.mcp_server_catalog import server_catalog
+
 from ....models import Project
 from ....plugins.mcp.catalog_discovery import (
     discover_mcp_prompts,
@@ -79,15 +81,13 @@ async def _connected_canonical_server(
         mcp_client_manager=mcp_client_manager,
     )
     if not connected and auto_connect:
-        from app.web._helpers.context_runtime import _MCP_CATALOG
-
         from ...mcp_server_registry_connections import connect_mcp_server
 
         await connect_mcp_server(
             db,
             name=server_name,
             workspace_id=workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=actor_user_id,
             mcp_client_manager=mcp_client_manager,
         )

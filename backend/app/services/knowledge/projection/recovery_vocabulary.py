@@ -1,4 +1,4 @@
-"""The recovery vocabulary, refusal classification and audit fields of ``recovery``."""
+"""The outcome of a recovery, its refusal classification and its audit fields, for ``recovery``."""
 
 from __future__ import annotations
 
@@ -6,37 +6,17 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ....models.project.knowledge_evidence import OUTBOX_STATE_PENDING
+from ...projection_recovery_vocabulary import (
+    CHANGED_RESULTS,
+    RECOVERY_RESULT_ALREADY_DUE,
+    RECOVERY_RESULT_ALREADY_PENDING,
+    RECOVERY_RESULT_NOT_RECOVERABLE,
+    REQUEUE_OPERATIONS,
+)
 from ..ledger.errors import EvidenceLedgerContractError
 
-# Operations. The two requeue tokens share one transition and differ only in how the
-# decision was reached, which is worth recording: an operator's explicit request and
-# an identical re-upload are not the same governance event even though they move the
-# obligation the same way.
-RECOVERY_OPERATION_REQUEUE = "requeue_dead_letter"
-RECOVERY_OPERATION_REQUEUE_ON_REUPLOAD = "requeue_dead_letter_on_reupload"
-RECOVERY_OPERATION_RETRY_NOW = "retry_now"
-REQUEUE_OPERATIONS = frozenset({RECOVERY_OPERATION_REQUEUE, RECOVERY_OPERATION_REQUEUE_ON_REUPLOAD})
-ALL_RECOVERY_OPERATIONS = REQUEUE_OPERATIONS | {RECOVERY_OPERATION_RETRY_NOW}
-
-# Results. Fixed tokens, so a caller and an audit reader see the same vocabulary.
-RECOVERY_RESULT_REQUEUED = "requeued"
-RECOVERY_RESULT_RETRY_SCHEDULED = "retry_scheduled"
-RECOVERY_RESULT_ALREADY_PENDING = "already_pending"
-RECOVERY_RESULT_ALREADY_DUE = "already_due"
-RECOVERY_RESULT_NOT_RECOVERABLE = "not_recoverable"
-# The two results that mean the row changed, and therefore that a record was written.
-CHANGED_RESULTS = frozenset({RECOVERY_RESULT_REQUEUED, RECOVERY_RESULT_RETRY_SCHEDULED})
-ALL_RECOVERY_RESULTS = CHANGED_RESULTS | {
-    RECOVERY_RESULT_ALREADY_PENDING,
-    RECOVERY_RESULT_ALREADY_DUE,
-    RECOVERY_RESULT_NOT_RECOVERABLE,
-}
-
-# The audited resource is the durable obligation, not the document.
-AUDIT_RESOURCE_TYPE = "knowledge_projection_outbox"
-
-# Bounds for the audited values. Identifiers are UUID strings and tokens come from
-# the constants above, so nothing wider or outside this charset is legitimate.
+# Bounds for the audited values. Identifiers are UUID strings and tokens come from the
+# shared recovery vocabulary, so nothing wider or outside this charset is legitimate.
 _MAX_AUDIT_VALUE_CHARS = 64
 # Every identifier this service accepts or records lives in a ``String(36)`` column.
 _MAX_ID_CHARS = 36
@@ -64,6 +44,8 @@ class _Obligation:
     state: str
     next_attempt_at: datetime
     due: bool
+    # An applied parse that converted only part of a document the source still serves.
+    partial: bool = False
 
 
 def _refused(obligation: _Obligation, revision_id: str, operation: str) -> ProjectionRecovery:

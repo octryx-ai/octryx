@@ -1,0 +1,62 @@
+/* Coding · Architecture viewport. A dotted canvas that pans and zooms its children; view arithmetic is in viewportMath.ts. */
+.arch-viewport {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  /* Leaves part of the page in reach, so touch can still scroll past the canvas. */
+  height: clamp(18rem, calc(var(--arch-world-height) + 6rem), min(65vh, 44rem));
+  overflow: hidden;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--cs-surface-sunken);
+}
+.arch-viewport__surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background-image: radial-gradient(circle at 1px 1px, var(--cs-border-strong) 1px, transparent 1.5px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.arch-viewport__surface:active { cursor: grabbing; }
+.arch-viewport__surface:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.arch-viewport__world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+
+.arch-viewport__controls {
+  position: absolute;
+  right: var(--ds-space-3);
+  bottom: var(--ds-space-3);
+  z-index: 1;
+  display: flex;
+  max-width: calc(100% - 2 * var(--ds-space-3));
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--cs-surface-raised);
+}
+.arch-viewport__control {
+  min-width: var(--ds-control-touch);
+  min-height: var(--ds-control-touch);
+  padding: 0 var(--ds-space-3);
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  background: transparent;
+  color: var(--cs-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.arch-viewport__control + .arch-viewport__control { border-left: 1px solid var(--cs-border); }
+.arch-viewport__control:hover:not([aria-disabled="true"]) { background: var(--cs-accent-soft); }
+.arch-viewport__control:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.arch-viewport__control[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+
+@container code-map (max-width: 420px) {
+  .arch-viewport__control { padding: 0 var(--ds-space-2); font-size: var(--ds-text-xs); }
+}
+@container code-map (max-width: 420px) {
+  .arch-viewport__controls { right: 50%; transform: translateX(50%); max-width: calc(100% - var(--ds-space-2)); }
+  .arch-viewport__control { padding: 0 var(--ds-space-1); }
+}

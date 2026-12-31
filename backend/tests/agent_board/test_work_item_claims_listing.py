@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, User
-from app.services.mcp_work_claim_tools import who_is_working_on
+from app.services.agent_board.claim_actions import who_is_working_on
 from tests.agent_board.support import agent, scope_for, seed_item, seed_presence
 from tests.agent_board.work_item_claims_support import _claim, _two_members
 from tests.agent_gateway.seat_presence_support import _bearer, _workspace

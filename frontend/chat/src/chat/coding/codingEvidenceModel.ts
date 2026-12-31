@@ -217,7 +217,7 @@ export type CodingProcessStage = { key: string; label: string; complete: boolean
 // recorded source results passed for Validate, a granted approval record for Review, and the source
 // state `completed` for Done. Review is checked only when every required approval type has its own
 // granted record and nothing is rejected, undecided or unreadable; other approval records are shown
-// as activity, not as a completed review. The derived phase (which maps Jira Done and cancelled to "completed")
+// as activity, not as a completed review. The derived phase (which maps source Done and cancelled to "completed")
 // and planned branches, files or checks never check a stage.
 export function codingProcessStages(
   session: Pick<CodingSessionSummary, "state" | "latestPlanStatus" | "repositories" | "pullRequests" | "approvals">,

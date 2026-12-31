@@ -10,7 +10,7 @@ export type WorkRepositoryProfile = {
   repository_url?: string | null;
   default_branch?: string | null;
   protected_branches: string[];
-  jira_project_keys: string[];
+  source_project_keys: string[];
   service_description: string;
   owners: string[];
   default_reviewers: string[];

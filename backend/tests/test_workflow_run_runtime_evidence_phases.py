@@ -66,20 +66,22 @@ async def test_the_definition_of_ready_is_refused_outside_a_phase_that_offers_it
 
 
 @pytest.mark.asyncio
-async def test_a_refused_definition_of_ready_is_a_tool_error_over_mcp(db, monkeypatch):
-    import app.services.mcp_parity_registration as registration
-    from app.services.mcp_knowledge_protocol import build_knowledge_mcp_server
-
-    async def refused(*_args, **_kwargs):
-        return {"state": "denied", "reason": "outside_phase_tools", "message": "no"}
-
-    monkeypatch.setattr(registration, "run_parity_mcp_tool", refused)
-    monkeypatch.setattr(registration, "mcp_caller", lambda ctx, authenticate: None)
+async def test_a_refused_definition_of_ready_is_a_tool_error_over_mcp():
+    from mcp.server.fastmcp import FastMCP
     from mcp.server.fastmcp.exceptions import ToolError
 
-    # The protocol layer turns a ToolError into an isError result: the transcript records is_error, never evidence.
+    from app.services.mcp_phase_output_registration import register_phase_output_tools
+
+    async def refused(_ctx, tool_name, arguments):
+        assert tool_name == "submit_definition_of_ready"
+        assert arguments["summary"] == "x"
+        return {"state": "denied", "reason": "outside_phase_tools", "message": "no"}
+
+    # Exercise the real tool registration without constructing a transport request or a grant.
+    server = FastMCP("workflow")
+    register_phase_output_tools(server, refused, workspace_note="")
     with pytest.raises(ToolError, match="outside_phase_tools"):
-        await build_knowledge_mcp_server().call_tool("submit_definition_of_ready", {"type": "task", "summary": "x"})
+        await server.call_tool("submit_definition_of_ready", {"type": "task", "summary": "x"})
 
 
 # --- E: the hypothesis cites the platform's sources -----------------------------------------------------------------

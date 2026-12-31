@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.services.workflow_checks.evidence import ARTIFACT_PRODUCERS
-from app.tools.definitions import get_all_definitions
+from app.tool_definitions import get_all_definitions
 
 
 def test_the_artifact_checks_know_their_producing_tools():

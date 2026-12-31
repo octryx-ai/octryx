@@ -13,7 +13,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from . import turn_idle
+from . import answer_quality, turn_idle
+from .deferred_stop import (
+    deferred_stop_input,
+    deferred_stop_path,
+    discard_deferred_stop,
+    discard_stop_verdict,
+    stop_verdict,
+)
 from .device_sdk_events import _clip
 from .plain_session import (
     command,
@@ -43,9 +50,21 @@ class PlainCliDriver:
                        decide: Any = None, emit: Any) -> dict[str, Any]:
         # On 'block' the same session goes on with the platform's reason instead of ending on its own 'all green'.
         result: dict[str, Any] = {}
+        folder = None
+        kept: dict[str, str] = {}
         try:
+            folder = await asyncio.to_thread(answer_quality.begin_job, prepared, prompt)
+            prompt = answer_quality.guide_job(prompt)
             for _round in range(MAX_STOP_CONTINUATIONS + 1):
                 result = await self._run_process(prepared, cwd=cwd, prompt=prompt, resume=resume, emit=emit)
+                if result.get("status") == "success":
+                    reason = await asyncio.to_thread(answer_quality.check_job, folder, result, kept)
+                    if reason is not None:
+                        if not reason or not result.get("claude_session_id") or _round == MAX_STOP_CONTINUATIONS:
+                            result.update(status="error", error="answer_quality_unresolved", result_text="")
+                            break
+                        prompt, resume = reason, str(result["claude_session_id"])
+                        continue
                 answer = await asyncio.to_thread(replay_stop, prepared, cwd)
                 reason = str((answer or {}).get("reason") or "").strip()
                 if result.get("status") != "success" or (answer or {}).get("decision") != "block" or not reason \
@@ -54,6 +73,8 @@ class PlainCliDriver:
                 await emit({"kind": "text", "text": _clip(f"Octryx: {reason}", 2000)})
                 prompt, resume = reason, str(result["claude_session_id"])
         finally:
+            if folder is not None:
+                await asyncio.to_thread(answer_quality.finish, folder)
             # The session ends once, after its last process (the seat credential lives until then).
             await asyncio.to_thread(replay_session_end, prepared, cwd)
         return result
@@ -161,51 +182,8 @@ class PlainCliDriver:
                 os.kill(process.pid, 9)
 
 
-def deferred_stop_path(prepared: Any) -> Path | None:
-    from .hooks import DEFERRED_STOP_FILE  # noqa: PLC0415
-
-    home = prepared.env.get("OCTRYX_CLAUDE_HOME") or ""
-    return Path(home) / "sessions" / prepared.session_key / DEFERRED_STOP_FILE if home else None
-
-
-def deferred_stop_input(prepared: Any) -> dict[str, Any] | None:
-    path = deferred_stop_path(prepared)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path is not None else None
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def discard_deferred_stop(prepared: Any) -> None:
-    path = deferred_stop_path(prepared)
-    if path is not None:
-        with contextlib.suppress(OSError):
-            path.unlink()
-
-
 def replay_stop(prepared: Any, cwd: str) -> dict[str, Any] | None:
     return judged_stop(prepared, cwd)[0]
-
-
-def stop_verdict(prepared: Any) -> dict[str, Any]:
-    from .hooks import STOP_VERDICT_FILE  # noqa: PLC0415
-
-    path = deferred_stop_path(prepared)
-    try:
-        data = json.loads((path.parent / STOP_VERDICT_FILE).read_text(encoding="utf-8")) if path else None
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def discard_stop_verdict(prepared: Any) -> None:
-    from .hooks import STOP_VERDICT_FILE  # noqa: PLC0415
-
-    path = deferred_stop_path(prepared)
-    if path is not None:
-        with contextlib.suppress(OSError):
-            (path.parent / STOP_VERDICT_FILE).unlink()
 
 
 def judged_stop(prepared: Any, cwd: str, shim: str = "",
@@ -306,5 +284,10 @@ def runs_plain(prepared: Any) -> bool:
 
 __all__ = [
     "PlainCliDriver",
+    "deferred_stop_input",
+    "deferred_stop_path",
+    "discard_deferred_stop",
+    "discard_stop_verdict",
+    "stop_verdict",
     "runs_plain",
 ]

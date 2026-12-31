@@ -11,12 +11,12 @@ from sqlalchemy import select
 
 from app.models import PolicyDraftImpact
 from app.services.classification_tool_policy import classification_tool_decision
-from app.services.policy_engine import draft_shadow
 from app.services.policy_engine.custom_policies import check_custom_policies
-from app.services.policy_engine.draft_shadow import flush_draft_impact, pending_buckets, prune_draft_impact
-from app.services.policy_engine.request_principal import policy_principal_scope
-from app.services.policy_engine.runtime import current_runtime, refresh_policy_runtime, set_policy_runtime
-from app.services.policy_engine.shadow import decision_counters
+from app.services.policy_evaluation import draft_shadow
+from app.services.policy_evaluation.draft_shadow import flush_draft_impact, pending_buckets, prune_draft_impact
+from app.services.policy_evaluation.request_principal import policy_principal_scope
+from app.services.policy_evaluation.runtime import current_runtime, refresh_policy_runtime, set_policy_runtime
+from app.services.policy_evaluation.shadow import decision_counters
 from app.time_utils import utc_now
 from tests.policy_engine_support import BASE, bearer, make_user, publish, use_custom_policies
 
@@ -149,7 +149,7 @@ async def test_old_buckets_are_pruned_and_the_buffer_is_bounded(db, monkeypatch)
 
 def test_only_the_drafts_own_policies_are_counted_never_the_baseline():
     from app.services.policy_engine.points import tool_query
-    from app.services.policy_engine.shadow import LegacyDecision, _draft_blocking
+    from app.services.policy_evaluation.shadow import LegacyDecision, _draft_blocking
 
     _with_draft('@id("no-jira-writes")\nforbid (principal, action == Action::"write_connector", resource)\n'
                 'when { resource in [ConnectorFamily::"jira"] };\n')
@@ -159,3 +159,17 @@ def test_only_the_drafts_own_policies_are_counted_never_the_baseline():
     query = tool_query("add_jira_comment", section, {})
     assert _draft_blocking(query, LegacyDecision(True), current_runtime()) == ("no-jira-writes",)
     assert _draft_blocking(query, LegacyDecision(False), current_runtime()) == ()
+
+
+@pytest.mark.asyncio
+async def test_no_expired_buckets_need_no_writer(db, monkeypatch):
+    if db.get_bind().dialect.name != "sqlite":
+        pytest.skip("SQLite has a single writer")
+    execute = db.execute
+
+    async def read_only(statement, *args, **kwargs):
+        assert not statement.is_delete, "an empty prune competes with the request's own SQLite writer"
+        return await execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(db, "execute", read_only)
+    await prune_draft_impact(db, days=30)

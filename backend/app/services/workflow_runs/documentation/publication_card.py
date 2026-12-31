@@ -9,7 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import WorkflowRun, WorkflowRunDecision
+from ....models import DocumentationWriteIntent, WorkflowRun, WorkflowRunDecision
 from ....time_utils import ensure_utc
 from ..graph import ACCEPTED, SUBJECT_PUBLICATION
 from .acceptance import FINAL_STATUS, MAX_DIFF_LINES, STATE_PENDING, _iso, acceptance_state, confirmed_criteria
@@ -53,11 +53,14 @@ def _diff(before: str, after: str) -> list[str]:
 
 
 async def publication_payload(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]:
-    from ....tools._confluence_storage import normalize_storage_content
-    from ....tools.confluence import storage_sha256
-    from ...project.service import get_project_config
-    from .page import page_title, render_storage, run_links
-    from .preflight import audience_settings, run_link
+    from ..platform.availability import PAGES, capability_installed
+
+    if not capability_installed(PAGES):  # the run's history stays readable; nothing can be confirmed
+        return {"subject": SUBJECT_PUBLICATION, "missing": "The documentation provider is not installed."}
+    return await _installed_payload(db, run)
+
+
+async def _installed_payload(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]:
     from .s1_graph import active_intent
 
     payload: dict[str, Any] = {"subject": SUBJECT_PUBLICATION}
@@ -70,42 +73,63 @@ async def publication_payload(db: AsyncSession, run: WorkflowRun) -> dict[str, A
     intent = await active_intent(db, run)
     if intent is None:
         return {**payload, "missing": "No publication was reserved yet (operation and marker)."}
-    audience = audience_settings(await get_project_config(run.project_id, db))
-    record = dict(output.get("record") or {})
-    criteria, links = await confirmed_criteria(db, run), await run_links(db, run)
+    return {**payload, **await _reserved_payload(db, run, output, state, intent)}
+
+
+def _target(run: WorkflowRun, intent: DocumentationWriteIntent) -> dict[str, Any]:
+    summary = (f"new page under {intent.parent_id}" if intent.operation == "create"
+               else f"update of page {intent.page_id} from version {intent.base_version}")
+    return {"workspace_id": run.project_id, "operation": intent.operation, "operation_id": intent.operation_id,
+            "marker": intent.marker, "connection_id": intent.connection_id, "instance": intent.instance,
+            "space_id": intent.space_id, "space_key": intent.space_key, "parent_id": intent.parent_id,
+            "page_id": intent.page_id, "base_version": intent.base_version,
+            "expected_version": intent.expected_version, "summary": summary}
+
+
+def _blockers(*, criteria: list[dict[str, Any]], reserved_title: str, title: str, unlinked: bool,
+              no_audience: bool) -> list[str]:
     blockers: list[str] = []
     if not criteria:
         blockers.append("no human-confirmed acceptance criteria are recorded")
-    if intent.title != page_title(run, record):
-        blockers.append(f"the reserved publication is for the title '{intent.title}', the documentation now says "
-                        f"'{page_title(run, record)}': reserve it again")
+    if reserved_title != title:
+        blockers.append(f"the reserved publication is for the title '{reserved_title}', the documentation now says "
+                        f"'{title}': reserve it again")
+    if unlinked:
+        blockers.append("the page cannot link the run: the platform's public origin is not configured")
+    if no_audience:
+        blockers.append("no audience is configured")
+    return blockers
+
+
+async def _reserved_payload(db: AsyncSession, run: WorkflowRun, output: dict[str, Any], state: dict[str, Any],
+                            intent: DocumentationWriteIntent) -> dict[str, Any]:
+    from ...project.service import get_project_config
+    from .page import page_title, render_storage, run_links
+    from .preflight import audience_settings, run_link
+    from .write_intent import publication_body_hash
+
+    audience = audience_settings(await get_project_config(run.project_id, db))
+    record = dict(output.get("record") or {})
+    criteria, links = await confirmed_criteria(db, run), await run_links(db, run)
     pending = state["state"] == STATE_PENDING
     as_of = _later(intent.created_at, state.get("as_of")) if pending else ""
     link = run_link(run)
     banner = pending_banner(as_of, link, run.id) if pending and link else ""
-    if pending and not link:
-        blockers.append("the page cannot link the run: the platform's public origin is not configured")
     body = banner + render_storage(record, criteria, links, run_id=run.id, run_marker=intent.marker)
     previous = await _previous_body(db, run)
-    payload.update(
-        title=intent.title, output_version=output.get("version"), output_hash=output.get("hash"),
-        acceptance_criteria=criteria, links=links, body=body,
-        canonical_hash=storage_sha256(normalize_storage_content(body)),
-        target={"workspace_id": run.project_id, "operation": intent.operation,
-                "operation_id": intent.operation_id, "marker": intent.marker,
-                "connection_id": intent.connection_id, "instance": intent.instance, "space_id": intent.space_id,
-                "space_key": intent.space_key, "parent_id": intent.parent_id, "page_id": intent.page_id,
-                "base_version": intent.base_version, "expected_version": intent.expected_version,
-                "summary": (f"new page under {intent.parent_id}" if intent.operation == "create"
-                            else f"update of page {intent.page_id} from version {intent.base_version}")},
-        audience={**(audience.to_dict() if audience else {}), "workspace_id": run.project_id},
-        acceptance={"state": state["state"], "decision_id": state.get("decision_id"),
-                    "decided_at": state.get("as_of")},
-        acceptance_pending=pending, acceptance_as_of=as_of or None, run_link=link or None,
-        storage_diff=_diff(previous, body) if previous and previous != body else [],
-    )
-    if audience is None:
-        blockers.append("no audience is configured")
+    payload: dict[str, Any] = {
+        "title": intent.title, "output_version": output.get("version"), "output_hash": output.get("hash"),
+        "acceptance_criteria": criteria, "links": links, "body": body,
+        "canonical_hash": publication_body_hash(body).removeprefix("sha256:"),
+        "target": _target(run, intent),
+        "audience": {**(audience.to_dict() if audience else {}), "workspace_id": run.project_id},
+        "acceptance": {"state": state["state"], "decision_id": state.get("decision_id"),
+                       "decided_at": state.get("as_of")},
+        "acceptance_pending": pending, "acceptance_as_of": as_of or None, "run_link": link or None,
+        "storage_diff": _diff(previous, body) if previous and previous != body else [],
+    }
+    blockers = _blockers(criteria=criteria, reserved_title=intent.title, title=page_title(run, record),
+                         unlinked=pending and not link, no_audience=audience is None)
     if blockers:
         payload["blockers"] = blockers
     return payload

@@ -10,13 +10,13 @@ from app.services.execution_strategy_intent import (
     support_request_signature_applies,
 )
 from app.services.execution_strategy_service import resolve_execution_strategy
-from app.services.system_config.values import set_system_config_value
-from app.services.workflow_routing.support_signature import (
+from app.services.support_signature import (
     SUPPORT_REQUEST_SIGNATURE_CONFIG_KEY,
     SUPPORT_REQUEST_SIGNATURE_DISABLED,
     match_support_request_signature,
     support_request_signature_enabled,
 )
+from app.services.system_config.values import set_system_config_value
 
 ERROR_SIGNATURE_PROMPT = (
     "We have the following support request: the simulation failed with a "

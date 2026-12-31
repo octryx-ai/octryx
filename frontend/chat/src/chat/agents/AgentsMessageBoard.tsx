@@ -2,10 +2,10 @@ import { useCallback, useState, type Dispatch, type SetStateAction } from "react
 
 import { loadBoardMessages, loadBoardThread } from "./agentBoardApi";
 import type { BoardFilters } from "./agentBoardApi";
-import { BOARD_KINDS } from "./agentBoardTypes";
-import { BOARD_PAGE_SIZE, BOARD_POLL_MS, boardLoadErrorText, mergeNewest, readBoardPage, readBoardThread, readViewer } from "./agentBoardModel";
-import { KIND_LABEL, authorLabel } from "./agentBoardLabels";
-import type { BoardMessage, BoardViewer, BoardWorkItem } from "./agentBoardTypes";
+import { BOARD_KINDS } from "../../features/agents/agentBoardTypes";
+import { BOARD_PAGE_SIZE, BOARD_POLL_MS, boardLoadErrorText, mergeNewest, readBoardPage, readBoardThread, readViewer } from "../../features/agents/agentBoardModel";
+import { KIND_LABEL, authorLabel } from "../../features/agents/agentBoardLabels";
+import type { BoardMessage, BoardViewer, BoardWorkItem } from "../../features/agents/agentBoardTypes";
 import { AgentsBoardMessage } from "./AgentsBoardMessage";
 import { AgentsHandoffRequest } from "./AgentsHandoffRequest";
 import { useVisiblePolling } from "./useVisiblePolling";

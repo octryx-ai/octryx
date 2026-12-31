@@ -3,16 +3,16 @@ project row is checked before the role."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Project, User
 from ...access_control import get_project_role_for_user
-from ..identity.workspace import WorkspaceId
+from ...knowledge_contracts.errors import KnowledgeRetrievalError
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..ledger.errors import WorkspaceNotAccessibleError
-from ..retrieval.errors import KnowledgeRetrievalError
 from .acl_keys import AclKey, PrincipalKey, query_acl_keys, reader_principal_keys
 
 WORKSPACE_WRITE_FORBIDDEN_DETAIL = "Project admin or owner role required for this action."
@@ -30,6 +30,7 @@ class AuthorizedWorkspace:
     role: str
     on_behalf_of: str | None = None
     principal_keys: tuple[PrincipalKey, ...] = ()
+    actor_id: str | None = field(default=None, repr=False, compare=False)
 
     @property
     def may_author(self) -> bool:
@@ -68,7 +69,7 @@ async def authorize_workspace(
 ) -> AuthorizedWorkspace:
     workspace = parse_workspace_id(workspace_id)
     project_id = workspace.canonical
-    project = (await db.execute(select(Project.id).where(Project.id == project_id))).scalar_one_or_none()
+    project = await db.scalar(select(Project.id).where(Project.id == project_id, Project.is_active.is_(True)))
     if project is None:
         # Checked before the role: a global admin would otherwise resolve a role
         # for a Workspace that does not exist.
@@ -81,6 +82,7 @@ async def authorize_workspace(
         project_id=project_id,
         role=str(role),
         principal_keys=reader_principal_keys(current_user),
+        actor_id=current_user.id,
     )
     if require_author and not authorized.may_author:
         raise WorkspaceWriteForbiddenError()
@@ -100,7 +102,7 @@ async def authorize_tool_workspace(
     allowed = allowed_project_ids if isinstance(allowed_project_ids, list | tuple | set | frozenset) else ()
     if canonical not in {str(item) for item in allowed}:
         raise WorkspaceNotAccessibleError()
-    project = (await db.execute(select(Project.id).where(Project.id == canonical))).scalar_one_or_none()
+    project = await db.scalar(select(Project.id).where(Project.id == canonical, Project.is_active.is_(True)))
     if project is None:
         raise WorkspaceNotAccessibleError()
     role = await get_project_role_for_user(db, str(user_id), canonical)
@@ -108,5 +110,6 @@ async def authorize_tool_workspace(
         raise WorkspaceNotAccessibleError()
     user = await db.get(User, str(user_id))
     return AuthorizedWorkspace(
-        workspace=workspace, project_id=canonical, role=str(role), principal_keys=reader_principal_keys(user)
+        workspace=workspace, project_id=canonical, role=str(role), principal_keys=reader_principal_keys(user),
+        actor_id=str(user_id),
     )

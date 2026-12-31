@@ -6,11 +6,11 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, CheckProposal, CorrectionSignature, Message, Project, Session, ToolCall
-from app.services.agent_gateway.contract import TOOL_CALL_STATUS_DENIED
 from app.services.code_style.resolve import effective, flat
 from app.services.code_style.store import levels
 from app.services.knowledge.memory import capture_model
 from app.services.knowledge.memory.capture_model import CaptureModelUnavailableError
+from app.services.session_contracts.tool_call_status import TOOL_CALL_STATUS_DENIED
 from app.services.workflow_runs.corrections import session_refusals
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.policy_engine_support import bearer
@@ -158,7 +158,7 @@ async def test_a_person_proposes_lessons_from_a_session_and_a_second_person_appr
 @pytest.mark.asyncio
 async def test_a_long_transcript_never_pushes_out_the_summary_and_the_refusals(client, db, monkeypatch, artifact_dir):  # noqa: F811
     from app.models import SessionTranscriptChunk
-    from app.services.artifact_store import service as artifact_service
+    from app.services.artifact_store import StoredObject
     from app.services.session_transcripts.store import encode_lines, object_location
 
     workspace_id, (owner,) = await _owners(db, 1)
@@ -168,7 +168,7 @@ async def test_a_long_transcript_never_pushes_out_the_summary_and_the_refusals(c
               "message": {"content": f"step {index}: " + "w" * 300}} for index in range(200)]
     location = object_location("filesystem", project_id=workspace_id, session_id=session.id, stream="main",
                                first_line=1)
-    artifact_service._write_artifact_object(backend="filesystem", location=location, payload_bytes=encode_lines(lines))
+    await StoredObject("filesystem", location).write(encode_lines(lines))
     db.add(SessionTranscriptChunk(project_id=workspace_id, session_id=session.id, owner_user_id=owner,
                                   claude_session_id="raw-session", stream="main", first_line=1, last_line=200,
                                   line_count=200, byte_size=1, storage_backend="filesystem", storage_location=location))

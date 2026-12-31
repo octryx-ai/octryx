@@ -216,8 +216,10 @@ async def test_bash_review_result_contains_change_preview_and_persists_it(db, ll
 
 
 @pytest.mark.asyncio
-@pytest.mark.asyncio
-async def test_run_kubectl_allows_read_only_get_in_a_read_only_run(monkeypatch):
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_read_only_get_requires_an_active_connector(monkeypatch, enabled, tmp_path):
+    calls = []
+
     class DummyProcess:
         returncode = 0
 
@@ -225,6 +227,7 @@ async def test_run_kubectl_allows_read_only_get_in_a_read_only_run(monkeypatch):
             return (b"pods", b"")
 
     async def fake_exec(*args, **kwargs):
+        calls.append(args)
         return DummyProcess()
 
     monkeypatch.setattr("asyncio.create_subprocess_exec", fake_exec)
@@ -234,14 +237,19 @@ async def test_run_kubectl_allows_read_only_get_in_a_read_only_run(monkeypatch):
         project_ids=[],
         roles=["admin"],
         session_id="s1",
-        project_config={},
+        project_config={"kubernetes_enabled": enabled},
         run_capability={"enforced": True, "class": "read_only"},
-        workspace_root="/tmp",
+        workspace_root=str(tmp_path),
     )
 
     result = await execute_tool("run_kubectl", {"args": ["get", "pods"]}, context)
 
-    assert result["exit_code"] == 0
+    if not enabled:
+        assert "not active" in result["error"]
+        assert not calls
+        return
+    assert result["exit_code"] == 0, result
+    assert len(calls) == 1
     assert result["stdout"] == "pods"
     assert "exec_policy_action" not in result
 

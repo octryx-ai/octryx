@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import type { ChatState } from "../types";
 import type { ThreadGroup, ThreadSummary } from "../chatThreadTypes";
+import { text, useLocale, type Locale } from "../i18n/index";
 import { ThreadGroupSection } from "./ThreadGroupSection";
 import { ThreadBulkActionBar, ThreadBulkHeader, ThreadBulkOverlays } from "./ThreadBulkControls";
 import { partitionThreadGroups } from "./threadGroupPartition";
@@ -9,13 +10,19 @@ import { threadGroupBulk } from "./threadGroupBulk";
 import { ThreadArchivedView } from "./ThreadArchivedView";
 import { ThreadSearchBox } from "./ThreadSearchBox";
 import { ThreadScopeToggle } from "./ThreadScopeToggle";
+import { emptyThreadListText } from "./threadScope";
 import { useThreadScope } from "./useThreadScope";
 import { ThreadHoverCard } from "./ThreadHoverCard";
 import { useThreadHoverCard } from "./useThreadHoverCard";
 import { ThreadMarkerLegend } from "./ThreadMarkerLegend";
+import { ThreadStatusFilter } from "./ThreadStatusFilter";
+import { chatCount, plural } from "./threadBulkText";
 import type { ThreadRef } from "./threadSelection";
+import type { ListedThreadGroup } from "./threadStatus";
+import { emptyStatusFilterText } from "./threadStatusText";
 import { sectionThreads } from "./threadTime";
 import type { ThreadBulkController } from "./useThreadBulk";
+import { useThreadStatusFilter } from "./useThreadStatusFilter";
 import { SidebarHeader, SidebarSectionRow, SidebarThreadList } from "./SidebarShellParts";
 import { handleThreadsKeyDown } from "./sidebarThreadKeys";
 
@@ -39,21 +46,23 @@ type SidebarShellProps = {
   onToggleCollapsed: () => void;
 };
 
-function countLabels(filteredThreadGroups: ThreadGroup[], searchActive: boolean) {
-  const visibleThreadCount = filteredThreadGroups.reduce(
-    (total, group) => total + (group.totalThreadCount ?? group.sessions.length), 0);
-  const groupCount = filteredThreadGroups.length;
-  const threadCountLabel = `${visibleThreadCount} ${
-    searchActive ? (visibleThreadCount === 1 ? "match" : "matches") : visibleThreadCount === 1 ? "chat" : "chats"
-  }`;
-  const groupCountLabel = `${groupCount} ${groupCount === 1 ? "Workspace" : "Workspaces"}`;
-  return { threadCountLabel, groupCountLabel };
+function countLabels(scopedGroups: ThreadGroup[], chats: number, searchActive: boolean, locale: Locale) {
+  return {
+    threadCountLabel: searchActive
+      ? text(locale, plural(chats, "match", "matches"), `${chats} Treffer`)
+      : chatCount(chats, locale),
+    groupCountLabel: plural(scopedGroups.length, text(locale, "Workspace", "Arbeitsbereich"),
+      text(locale, "Workspaces", "Arbeitsbereiche")),
+  };
 }
 
 function useSidebarModel(chatState: ChatState | null, searchedThreadGroups: ThreadGroup[], threadSearchQuery: string,
-  bulkMode: boolean) {
+  threadBulk: ThreadBulkController) {
+  const locale = useLocale();
+  const bulkMode = threadBulk.bulkMode;
   const scope = useThreadScope(chatState, searchedThreadGroups);
-  const filteredThreadGroups = scope.groups;
+  const status = useThreadStatusFilter(scope.groups, threadBulk);
+  const filteredThreadGroups = status.groups;
   const searchQuery = threadSearchQuery.trim();
   const searchActive = searchQuery.length > 0;
   // Threads of workspaces that cannot be selected now stay reachable in one
@@ -79,8 +88,12 @@ function useSidebarModel(chatState: ChatState | null, searchedThreadGroups: Thre
       section.threads.map((thread) => ({ id: thread.id, projectId: group.projectId ?? "" })),
     ),
   );
+  const { filter, total } = status.controls;
   return {
-    scope, filteredThreadGroups, searchQuery, searchActive, ...countLabels(filteredThreadGroups, searchActive),
+    locale, scope, status, filteredThreadGroups, searchQuery, searchActive,
+    ...countLabels(scope.groups, total, searchActive, locale),
+    isEmpty: status.active ? orderedRefs.length === 0 : filteredThreadGroups.length === 0,
+    emptyText: status.active ? emptyStatusFilterText(filter, locale) : emptyThreadListText(searchQuery, scope.toggle, locale),
     ...partition, sidebarRef, legendButtonRef, legendOpen, setLegendOpen, archivedOpen, setArchivedOpen,
     hover, onRowHover, draftProjectId, showStandaloneDraft: draftProjectId !== null && !draftHasGroup && !bulkMode,
     orderedRefs,
@@ -93,14 +106,16 @@ function groupRenderer(props: SidebarShellProps, model: SidebarModel) {
   const { threadBulk, canDeleteThreads = false, handleNewThread, onLoadThreadGroupPage } = props;
   const { draftProjectId, searchActive, orderedRefs, onRowHover } = model;
   const bulkMode = threadBulk.bulkMode;
-  const refOf = (group: ThreadGroup, thread: ThreadSummary): ThreadRef => ({
+  const refOf = (group: ListedThreadGroup, thread: ThreadSummary): ThreadRef => ({
     id: thread.id,
     projectId: group.projectId ?? "",
   });
-  return (group: ThreadGroup) => (
+  const displayName = (group: ThreadGroup) =>
+    !group.projectId && (!group.projectName || group.projectName === "No project") ? "Global" : group.projectName;
+  return (group: ListedThreadGroup) => (
     <ThreadGroupSection
       key={group.projectId ?? `name:${group.projectName}`}
-      group={group}
+      group={displayName(group) === group.projectName ? group : { ...group, projectName: displayName(group) }}
       onSelect={props.handleThreadSelect}
       onPinToggle={props.onPinThread}
       onRename={props.onRenameThread}
@@ -118,10 +133,11 @@ function groupRenderer(props: SidebarShellProps, model: SidebarModel) {
       }
       canDeleteThreads={canDeleteThreads}
       searching={searchActive}
-      bulk={bulkMode ? threadGroupBulk(threadBulk, group, orderedRefs) : undefined}
+      searchQuery={model.searchQuery}
+      bulk={bulkMode ? threadGroupBulk(threadBulk, group, orderedRefs, model.locale) : undefined}
       onEnterBulk={(thread) => threadBulk.enter(refOf(group, thread))}
-      onLoadMore={() => onLoadThreadGroupPage(group)}
-      onRowHover={onRowHover(group.projectName)}
+      onLoadMore={() => onLoadThreadGroupPage(group.statusFilter?.source ?? group)}
+      onRowHover={onRowHover(displayName(group))}
       onDraftSelect={
         draftProjectId !== null && (group.projectId ?? "") === draftProjectId
           ? () => void handleNewThread()
@@ -134,8 +150,8 @@ function groupRenderer(props: SidebarShellProps, model: SidebarModel) {
 export function SidebarShell(props: SidebarShellProps) {
   const { chatState, handleNewThread, threadSearchQuery, setThreadSearchQuery, threadBulk, collapsed, onToggleCollapsed } = props;
   const bulkMode = threadBulk.bulkMode;
-  const model = useSidebarModel(chatState, props.filteredThreadGroups, threadSearchQuery, bulkMode);
-  const { scope, filteredThreadGroups, searchActive, orderedRefs, legendButtonRef, legendOpen, setLegendOpen, archivedOpen,
+  const model = useSidebarModel(chatState, props.filteredThreadGroups, threadSearchQuery, threadBulk);
+  const { scope, status, filteredThreadGroups, searchActive, orderedRefs, legendButtonRef, legendOpen, setLegendOpen, archivedOpen,
     setArchivedOpen } = model;
   const archivedCount = chatState?.archivedThreadCount ?? 0;
   const renderGroup = groupRenderer(props, model);
@@ -145,14 +161,16 @@ export function SidebarShell(props: SidebarShellProps) {
         <SidebarHeader dashboardUrl={chatState?.dashboardUrl} collapsed={collapsed} onToggleCollapsed={onToggleCollapsed} />
         <div className="sidebar__section">
           {bulkMode ? (
-            <ThreadBulkHeader threadBulk={threadBulk} visibleIds={orderedRefs.map((ref) => ref.id)} />
+            <ThreadBulkHeader threadBulk={threadBulk} visibleIds={orderedRefs.map((ref) => ref.id)}
+              visibleProjectIds={filteredThreadGroups.map((group) => group.projectId ?? "")} />
           ) : (
             <SidebarSectionRow threadCountLabel={model.threadCountLabel} groupCountLabel={model.groupCountLabel}
               legendButtonRef={legendButtonRef} legendOpen={legendOpen} onToggleLegend={() => setLegendOpen((value) => !value)}
               onSelectChats={() => threadBulk.enter()} onNewChat={() => void handleNewThread()} />
           )}
           <ThreadSearchBox value={threadSearchQuery} onChange={setThreadSearchQuery} />
-          {scope.activeProjectId ? <ThreadScopeToggle {...scope.toggle} /> : null}
+          {scope.activeProjectId ? <ThreadScopeToggle {...scope.toggle} searching={searchActive} /> : null}
+          {archivedOpen && !bulkMode ? null : <ThreadStatusFilter {...status.controls} />}
         </div>
         <div className="sidebar__threads" onKeyDown={(event) => handleThreadsKeyDown(event, bulkMode, threadBulk, orderedRefs)}>
           {archivedOpen && !bulkMode ? (
@@ -160,8 +178,8 @@ export function SidebarShell(props: SidebarShellProps) {
           ) : (
             <SidebarThreadList showStandaloneDraft={model.showStandaloneDraft} onNewChat={() => void handleNewThread()}
               activeGroups={model.active} otherGroups={model.other} otherThreadCount={model.otherThreadCount}
-              hasGroups={filteredThreadGroups.length > 0} renderGroup={renderGroup} searchActive={searchActive}
-              searchQuery={model.searchQuery} showArchivedLink={!searchActive && !bulkMode && archivedCount > 0}
+              isEmpty={model.isEmpty} renderGroup={renderGroup} narrowed={searchActive || status.active}
+              emptyText={model.emptyText} showArchivedLink={!searchActive && !bulkMode && archivedCount > 0}
               archivedCount={archivedCount} onOpenArchived={() => setArchivedOpen(true)} />
           )}
         </div>

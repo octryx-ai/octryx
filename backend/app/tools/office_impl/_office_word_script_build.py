@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...services.office.engine import IMPORT_ROOT
 from ._office_generated_base import _json_script_literal
 from ._office_word_script_template import render_word_script_template
 
@@ -19,6 +18,8 @@ def generate_word_script(
     sources: list[dict[str, Any]],
     include_bibliography: bool,
 ) -> str:
+    from octryx_office.engine import IMPORT_ROOT
+
     return render_word_script_template(
         import_root=str(IMPORT_ROOT),
         template_path=template_path,

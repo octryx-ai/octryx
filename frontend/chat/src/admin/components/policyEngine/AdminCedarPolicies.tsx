@@ -1,7 +1,8 @@
 import { lazy, useEffect, useMemo, useState } from "react";
 import type { ComponentType } from "react";
 
-import { useAdminNavigation } from "../../adminNavigation";
+import { text as t, useLocale } from "../../../i18n/index";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import { useApprovalRule } from "../approvalRule/approvalRule";
 import { PolicyBuilderPanel, PolicyDrawers, PolicyTabsView } from "./AdminCedarPoliciesParts";
 import type { PolicyPageCtx } from "./AdminCedarPoliciesParts";
@@ -9,14 +10,14 @@ import type { CedarEditorProps } from "./CedarPolicyEditor";
 import { CedarSetEditor } from "./CedarSetEditor";
 import { PolicyCedarEditor } from "./PolicyCedarEditor";
 import { PolicyNamesContext } from "./policyNames";
-import { NO_FILTERS, actionOf, readUrlFilters } from "./policyCatalogModel";
-import { clearPolicyFilter } from "./policyLinks";
-import type { ListFilters } from "./policyCatalogModel";
+import { NO_FILTERS, actionOf, readUrlFilters } from "../../../features/policyEngine/policyCatalogModel";
+import { clearPolicyFilter } from "../../../features/policyEngine/policyLinks";
+import type { ListFilters } from "../../../features/policyEngine/policyCatalogModel";
 import { createPolicyPageActions } from "./policyPageActions";
 import type { Drawer, Message, Mode, PoliciesTab } from "./policyPageActions";
 import { usePoliciesData } from "./usePoliciesData";
-import "../adminChannels.css";
-import "./policiesPage.css";
+import "../../../features/settingsKit/adminChannels.css";
+import "../../../features/policyEngine/policiesPage.css";
 import "./policyBuilder.css";
 import "./policyDrawers.css";
 
@@ -32,6 +33,7 @@ export function AdminCedarPolicies({ editor = MonacoCedarEditor, view: routeView
   search?: string;
   previewDelay?: number;
 }) {
+  const locale = useLocale();
   const { openAdminTab } = useAdminNavigation();
   const [tab, setTab] = useState<PoliciesTab>(routeView);
   const [mode, setMode] = useState<Mode>({ kind: "tabs" });
@@ -52,9 +54,9 @@ export function AdminCedarPolicies({ editor = MonacoCedarEditor, view: routeView
   useEffect(() => { clearPolicyFilter(); }, []);
 
   if (data.problem) return <p className="workspace-classification__message" role="alert" data-testid="cedar-policies-error">{data.problem}</p>;
-  if (!status || !policies) return <p className="admin-panel__hint" role="status">Loading the policies…</p>;
+  if (!status || !policies) return <p className="admin-panel__hint" role="status">{locale === "de" ? "Richtlinien werden geladen…" : "Loading the policies…"}</p>;
 
-  const actions = createPolicyPageActions({ data, policies, openAdminTab, setTab, setMode, setDrawer, setBusy, setMessage }, busy);
+  const actions = createPolicyPageActions({ locale, data, policies, openAdminTab, setTab, setMode, setDrawer, setBusy, setMessage }, busy);
   const ctx: PolicyPageCtx = {
     data, policies, status, actions, approvalRule, previewDelay, openAdminTab, setDrawer, setMode, setMessage,
     labelOf: (action: string) => actionOf(catalog, action)?.label ?? action,

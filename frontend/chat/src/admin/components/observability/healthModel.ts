@@ -1,5 +1,5 @@
 // Observability → Health: one row per thing that can break; unknown and disabled are their own states.
-import type { AdminTab } from "../../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../../features/governance/adminPanelTypes.governance";
 import type { BadgeTone } from "./obUi";
 
 export type HealthStatus = "ok" | "degraded" | "failing" | "unknown" | "disabled";
@@ -22,6 +22,20 @@ export const HEALTH_BADGES: Record<HealthStatus, [BadgeTone, string]> = {
   unknown: ["neutral", "? unknown"],
   disabled: ["neutral", "– disabled"],
 };
+
+export const HEALTH_ORDER: HealthStatus[] = ["failing", "degraded", "unknown", "ok", "disabled"];
+export const HEALTH_VIEW = { status: "" };
+
+export type HealthListRow = HealthRow & { key: string; group: string };
+
+/** Every component in one list: the worst status first whatever its group, then the longest standing. */
+export function healthList(groups: HealthGroup[]): HealthListRow[] {
+  const since = (row: HealthRow) => (row.since ? Date.parse(row.since) || Infinity : Infinity);
+  return groups
+    .flatMap((group) => group.rows.map((row) => ({ ...row, key: `${group.key}/${row.component}`, group: group.label })))
+    .sort((a, b) => HEALTH_ORDER.indexOf(a.status) - HEALTH_ORDER.indexOf(b.status)
+      || (since(a) === since(b) ? 0 : since(a) - since(b)));
+}
 
 /** The worst status of a group, for the Overview strip: failing > degraded > unknown > ok > disabled. */
 export function worstStatus(rows: HealthRow[]): HealthStatus {

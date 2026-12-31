@@ -13,26 +13,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import WorkflowRun
 from ...models.runtime.workflow_run import WorkflowRunEvent
 from ...time_utils import utc_now
-from .starter import TRIGGER_OCTRYX, WORKFLOW_KEY
+from ..workflow_runs.platform.head_ready import EVENT_KIND, head_ready
+from .starter import TRIGGER_OCTRYX
 
 logger = logging.getLogger(__name__)
 
-EVENT_KIND = "pr_head_ready"
+
 TICK_SECONDS = 5
 #: After a restart, the events of this window are read again (the start answers ``already_reviewed`` for the done).
 CATCH_UP = timedelta(minutes=15)
 #: A listing that fails (or does not show the head yet) is tried again on the next ticks, this many times.
 ATTEMPTS = 3
-
-
-def head_ready(db: AsyncSession, run: WorkflowRun) -> None:
-    pr = dict(run.pull_request or {})
-    if run.workflow_key == WORKFLOW_KEY or not pr.get("id") or pr.get("state", "open") != "open":
-        return
-    from ..workflow_runs.records import record_event
-
-    record_event(db, run, EVENT_KIND, node_id=run.current_node_id, detail={
-        "pr_id": str(pr["id"]), "head_sha": str(dict(run.context or {}).get("head_sha") or "")})
 
 
 @dataclass
@@ -63,7 +54,7 @@ async def _due(db: AsyncSession, cursor: Cursor) -> list[_Due]:
 
 
 async def _start_one(db: AsyncSession, item: _Due) -> str:
-    from ..observability.review_bot_metrics import count_trigger
+    from ...metrics.review_bot_metrics import count_trigger
     from .bot_user import ensure_review_bot_user
     from .comment_poll import list_repository
     from .settings import repository_record, settings_of

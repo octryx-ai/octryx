@@ -58,7 +58,7 @@ def same_class_alias(entries: Any, seat_model: str) -> str | None:
 async def admitted_company_aliases(db: AsyncSession, *, user_id: str, workspace_id: str, device_id: str) -> tuple:
     from ...devices.contract import DEVICE_POLICY_CLIENT
     from ...model_gateway.inbound.admission import admitted_tool_aliases
-    from ...policy_engine.request_principal import policy_principal_scope
+    from ...policy_evaluation.request_principal import policy_principal_scope
 
     async with policy_principal_scope(user_id, session_id=f"device:{device_id}" if device_id else "device:picker",
                                       metadata={"client": DEVICE_POLICY_CLIENT}):

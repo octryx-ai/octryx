@@ -8,27 +8,9 @@ from ...models import IdentityGroup, Project, ProjectGroup, User, UserGroup, Use
 from ...models.runtime.work_role_model import WorkRole, WorkRoleAssignment
 from ..work_role_model.effective import members_with
 from ..work_role_model.seeds import WORK_ROLE_KEYS
+from ..workspace_humans import active_human, workspace_humans
 
-
-async def active_human(db: AsyncSession, user_id: str) -> User | None:
-    return (await db.execute(select(User).where(User.id == user_id, User.is_active.is_(True),
-        User.account_type == "human").execution_options(populate_existing=True))).scalar_one_or_none()
-
-
-async def workspace_humans(db: AsyncSession, project_id: str | None) -> dict[str, User]:
-    # Never the admin cross-Workspace shortcut.
-    if not project_id:
-        return {}
-    project = await db.get(Project, project_id, populate_existing=True)
-    if project is None or not project.is_active:
-        return {}
-    direct = select(UserProject.user_id).where(UserProject.project_id == project_id)
-    groups = (select(UserGroup.user_id).join(IdentityGroup, IdentityGroup.id == UserGroup.group_id)
-              .join(ProjectGroup, ProjectGroup.group_id == IdentityGroup.id)
-              .where(ProjectGroup.project_id == project_id, IdentityGroup.is_active.is_(True)))
-    users = (await db.execute(select(User).where(User.is_active.is_(True), User.account_type == "human",
-        or_(User.id.in_(direct), User.id.in_(groups))).execution_options(populate_existing=True))).scalars().all()
-    return {user.id: user for user in users}
+__all__ = ["active_human", "lock_actor_membership", "work_role_members", "workspace_humans"]
 
 
 async def work_role_members(db: AsyncSession, project_id: str | None, role_key: str) -> tuple[str, ...]:

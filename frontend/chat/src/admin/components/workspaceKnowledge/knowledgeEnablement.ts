@@ -1,4 +1,4 @@
-import { knowledgeBase } from "./workspaceKnowledgeRequest";
+import { knowledgeBase } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 // Synced items are stored either way, but search finds them only once Knowledge is enabled.
 

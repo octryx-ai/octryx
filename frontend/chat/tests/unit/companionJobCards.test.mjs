@@ -15,12 +15,12 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { cardParts, itemTitle } from "../../src/chat/companion/companionLabels.ts";
+import { cardParts, itemTitle } from "../../src/features/companion/companionLabels.ts";
 import { readAttentionItem, readRunningAgent } from "../../src/chat/companion/companionRead.ts";
 import { runningNow } from "../../src/chat/companion/companionGroups.ts";
 import { jobProblemItem, jobStateLabel, readJobDetail, showsProblem } from "../../src/chat/companion/companionJobModel.ts";
 import { handedOverText, handoverStatus } from "../../src/chat/companion/companionHandoverModel.ts";
-import { timeOf } from "../../src/admin/utils/dateTime.ts";
+import { timeOf } from "../../src/features/format/dateTime.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");

@@ -13,6 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from app.services.connector_test.incident import test_kubernetes_connection as check_connection
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
+from app.services.kubernetes_tls import KubernetesTLSConfigurationError, kubernetes_tls_verify
 from app.services.named_connections.descriptor import UnitIncompleteError
 from app.services.named_connections.descriptors.kubernetes import KUBERNETES
 from app.services.named_connections.routes_model import (
@@ -23,7 +25,6 @@ from app.services.named_connections.routes_model import (
 from app.services.named_connections.tool_routing import routed_execute
 from app.tools.context import ToolContext
 from app.tools.kubernetes_pods import ListPods
-from app.tools.kubernetes_transport import KubernetesTLSConfigurationError, kubernetes_tls_verify
 from tests.support.kubernetes_patch_support import patch_kubernetes
 
 
@@ -146,6 +147,7 @@ async def test_public_pem_roundtrips_in_named_fields_while_token_stays_write_onl
         "name": "fixture-cluster", "bound_scopes": ["fixture-cluster"], "k8s_api_url": "https://cluster.invalid",
         "k8s_token": "fixture-token", "k8s_verify_tls": True, "k8s_ca_certificate": public_ca})
     assert saved["fields"]["k8s_ca_certificate"] == public_ca.strip()
-    listed = await list_named(db, connector="kubernetes", project_id=workspace)
+    listed = await list_named(db, connector="kubernetes", project_id=workspace,
+                              knowledge_usage=knowledge_connector_usage)
     assert "fixture-token" not in str(listed)
     assert "k8s_ca_certificate" in str(listed)

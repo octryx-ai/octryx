@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from ....models import AuditLog, ToolCall, TurnTrace, UsageEvent, WorkCodingAuditEvent
-from ..jira_values import iso
+from ..work_item_values import iso
 
 TIMELINE_LIMIT = 160
 

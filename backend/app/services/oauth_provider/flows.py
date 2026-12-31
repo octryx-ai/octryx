@@ -11,7 +11,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import RefreshToken
 from ...models.security.oauth_provider import (
     OAuthAuthorizationCode,
     OAuthClient,
@@ -19,11 +18,12 @@ from ...models.security.oauth_provider import (
     OAuthRefreshToken,
 )
 from ...time_utils import ensure_utc, utc_now, utc_now_aware
+from ..login_state.web_login import grant_login_alive
+from .audiences import DEVICE_ACCESS_TOKEN_MINUTES, DEVICE_AUDIENCE
 from .tokens import hash_token, mint_access_token
 
 AUTHORIZATION_CODE_TTL = timedelta(minutes=10)
 OAUTH_REFRESH_TOKEN_TTL = timedelta(days=30)
-_LOGIN_CHAIN_MAX_HOPS = 500
 
 
 class OAuthFlowError(Exception):
@@ -122,26 +122,6 @@ async def issue_authorization_code(
     return raw_code
 
 
-async def _login_session_alive(db: AsyncSession, platform_refresh_token_id: str | None) -> bool:
-    if not platform_refresh_token_id:
-        return False
-    current = await db.get(RefreshToken, platform_refresh_token_id)
-    hops = 0
-    while current is not None and hops < _LOGIN_CHAIN_MAX_HOPS:
-        successor = (
-            await db.execute(select(RefreshToken).where(RefreshToken.rotated_from_id == current.id))
-        ).scalar_one_or_none()
-        if successor is None:
-            break
-        current = successor
-        hops += 1
-    if current is None:
-        return False
-    if current.revoked_at is not None:
-        return False
-    return ensure_utc(current.expires_at) > utc_now_aware()
-
-
 async def _issue_refresh_token(
     db: AsyncSession,
     *,
@@ -166,8 +146,6 @@ async def _issue_refresh_token(
 
 
 def _require_device_audience_binding(grant: OAuthGrant, resource: str | None) -> None:
-    from ..devices.contract import DEVICE_AUDIENCE
-
     if resource == DEVICE_AUDIENCE and not grant.device_id:
         raise OAuthFlowError("invalid_target", "The requested resource is not served by this platform")
 
@@ -180,8 +158,6 @@ def _token_response(
     resource: str | None,
     refresh_token: str,
 ) -> dict[str, Any]:
-    from ..devices.contract import DEVICE_ACCESS_TOKEN_MINUTES, DEVICE_AUDIENCE
-
     access_token, expires_in = mint_access_token(
         user_id=grant.user_id,
         client_id=client_id,
@@ -227,7 +203,7 @@ async def exchange_authorization_code(
     grant = await db.get(OAuthGrant, row.grant_id)
     if grant is None or grant.revoked_at is not None:
         raise OAuthFlowError("invalid_grant", "Grant is revoked")
-    if not await _login_session_alive(db, grant.platform_refresh_token_id):
+    if not await grant_login_alive(db, grant):
         raise OAuthFlowError("invalid_grant", "Platform login session has ended; re-authorization required")
     _require_device_audience_binding(grant, resource or row.resource)
 

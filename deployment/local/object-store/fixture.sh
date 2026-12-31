@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deterministic lifecycle for the local S3-compatible object-store fixture
-# (SeaweedFS 4.47, deployment/local/object-store).
+# (SeaweedFS 4.59, deployment/local/object-store).
 #
 # Usage (from this directory):
 #   ./fixture.sh              # provision -> up -> ready -> smoke -> down (cleanup always runs)
@@ -28,7 +28,7 @@ set -euo pipefail
 umask 077
 
 readonly project="octryx-object-store"
-readonly image_digest="sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882"
+readonly image_digest="sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef"
 
 # Fixed, unmistakably local identity and bucket names. product_smoke.py carries the
 # same constants and refuses to run when the generated file does not match them, so
@@ -36,8 +36,7 @@ readonly image_digest="sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d2441
 readonly admin_identity="octryx-local-smoke-fixture-admin"
 readonly client_identity="octryx-local-smoke-knowledge-client"
 readonly denied_identity="octryx-local-smoke-denied-client"
-# The operator-owned reconciliation identity: it may list and delete inside
-# the bucket and deliberately holds no Read grant, so it cannot read Workspace bytes at all.
+# The reconciliation identity can only list the fixture bucket.
 readonly retention_identity="octryx-local-smoke-retention-client"
 readonly bucket="octryx-local-smoke-knowledge"
 readonly absent_bucket="octryx-local-smoke-knowledge-absent"
@@ -136,12 +135,9 @@ provision() {
       printf '    {"name": "%s", "credentials": [{"accessKey": "%s", "secretKey": "%s"}], "actions": ["Read:%s", "Write:%s"]},\n' \
         "$denied_identity" "$denied_identity" "$denied_secret" \
         "$unrelated_bucket" "$unrelated_bucket"
-      # List + Write, never Read: SeaweedFS has no separate delete action, so Write is the
-      # narrowest grant that authorizes DeleteObject here (README records the divergence
-      # from the IAM policy the product actually needs).
-      printf '    {"name": "%s", "credentials": [{"accessKey": "%s", "secretKey": "%s"}], "actions": ["List:%s", "Write:%s"]}\n' \
+      printf '    {"name": "%s", "credentials": [{"accessKey": "%s", "secretKey": "%s"}], "actions": ["List:%s"]}\n' \
         "$retention_identity" "$retention_identity" "$retention_secret" \
-        "$bucket" "$bucket"
+        "$bucket"
       printf '  ]\n}\n'
     } >"$identities_file"
   )

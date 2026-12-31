@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatExactTime, formatRelative } from "../../admin/utils/dateTime";
-import { useConfirmAction } from "../../admin/components/confirm/useConfirmAction";
+import { formatExactTime, formatRelative } from "../../features/format/dateTime";
+import { useConfirmAction } from "../../features/confirm/useConfirmAction";
 import { abortJob, emergencyStop, loadJob } from "./companionApi";
 import { canEmergencyStop, canHandOver, handedOverText, handoverStatus } from "./companionHandoverModel";
 import { CompanionHandover } from "./CompanionHandover";

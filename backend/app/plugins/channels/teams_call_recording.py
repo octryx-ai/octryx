@@ -3,6 +3,10 @@
 import asyncio
 import logging
 
+from ...services.speaker.voice_enrollment import get_enrollment_session
+from ...services.teams_call_state.call_audio import is_bot_speaking, publish_temp_audio, signal_playback_done
+from ...services.teams_call_state.call_events import call_event_handlers
+
 logger = logging.getLogger(__name__)
 
 
@@ -61,12 +65,7 @@ class TeamsCallRecording:
             # Provide an explicit silent prompt to suppress Graph's default beep.
             # Graph ignores playBeep=False on serviceHostedMediaConfig unless prompts is set.
             if https_base:
-                from ...services.teams_calling.call_session_state import _temp_audio
-
-                silence_wav = self._generate_greeting_wav()
-                file_id = str(_uuid.uuid4())
-                _temp_audio[file_id] = silence_wav
-                silence_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{file_id}"
+                silence_url = publish_temp_audio(https_base, call_id, self._generate_greeting_wav())
                 body["prompts"] = [
                     {
                         "@odata.type": "#microsoft.graph.mediaPrompt",
@@ -101,8 +100,6 @@ class TeamsCallRecording:
         logger.info("Recording completed for call %s (reason=%s): %s", call_id, completion_reason,
                     recording_location[:80] if recording_location else "no URL")
         # Graph does not allow recordResponse during playPrompt: a recording that ends while the bot speaks is dropped.
-        from ...services.teams_calling.call_session_state import is_bot_speaking
-
         if is_bot_speaking(call_id):
             logger.info("Recording completed for call %s while bot is speaking — suppressing", call_id)
         elif recording_location and call_id in self._active_calls:
@@ -126,9 +123,7 @@ class TeamsCallRecording:
                            completion_reason: str) -> None:
         call_info = self._active_calls[call_id]
         try:
-            from ...services.teams_calling.recording_processor import enqueue_recording
-
-            enqueue_recording({
+            call_event_handlers().recording_completed({
                 "call_id": call_id,
                 "recording_location": recording_location,
                 "recording_access_token": str(resource_data.get("recordingAccessToken") or ""),
@@ -146,10 +141,7 @@ class TeamsCallRecording:
             asyncio.create_task(self._start_record(call_id))
     def _on_prompt_played(self, call_id: str) -> None:
         # No restart during enrollment or the bot's own answer: those restart recording after their playback.
-        from ...services.teams_calling.call_session_state import is_bot_speaking, signal_playback_done
-        from ...services.teams_calling.enrollment_flow import is_enrollment_active
-
-        if is_enrollment_active(call_id):
+        if get_enrollment_session(call_id) is not None:
             logger.info("playPrompt completed for call %s — enrollment active, NOT restarting recording", call_id)
         elif is_bot_speaking(call_id):
             logger.info("playPrompt completed for call %s — signaling worker (bot response done)", call_id)
@@ -161,8 +153,6 @@ class TeamsCallRecording:
     def _on_recording_failed(self, call_id: str, status: str) -> None:
         # Restarted, but not while the bot speaks: its playPrompt cancels recordings and restarts them itself.
         self._recording_active.pop(call_id, None)
-        from ...services.teams_calling.call_session_state import is_bot_speaking
-
         if is_bot_speaking(call_id):
             logger.info("Recording %s for call %s while bot is speaking — NOT restarting (playPrompt handler will "
                         "restart)", status, call_id)

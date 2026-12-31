@@ -143,6 +143,9 @@ test("a refused server build leads to the launcher install page", async ({ page 
   await form.getByLabel("Workflow", { exact: true }).selectOption(RUN.workflow_key);
   await form.getByRole("button", { name: "Start run" }).click();
 
+  const confirm = form.getByRole("group", { name: "Confirm the run" });
+  await expect(confirm).toBeFocused();
+  await confirm.getByRole("button", { name: "Confirm and start" }).click();
   await expect(form.getByRole("alert")).toContainText("not allowed on the Octryx server");
   await expect(form.getByRole("link", { name: "Install octryx-claude" }))
     .toHaveAttribute("href", "/chat?area=agents&agents_view=install");

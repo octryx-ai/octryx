@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from .alias_catalog import (
+from app.services.gateway_contract.alias_catalog import (
     ALIAS_DENIAL_CATALOG_CONTAINS_CREDENTIAL,
     ALIAS_DENIAL_CATALOG_MISSING,
     admitted_alias_entries,
     config_contains_credential_material,
-    gateway_config_section,
 )
+
+from ...gateway_contract.alias_entry import gateway_config_section
 from .config import CATALOG_DENIAL_NO_ADMITTED_ALIAS, resolve_probe_contract
 from .content_logging import resolve_content_logging_posture
 from .endpoint import validate_gateway_endpoint

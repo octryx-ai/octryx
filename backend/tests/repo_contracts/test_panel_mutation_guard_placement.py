@@ -14,37 +14,37 @@ BAD_SHAPES = {
     "guard in dead code after the mutation returns": """
         async def handler(request, db):
             return await service_call(db)
-            user = await _require_admin_api(request, db)
+            user = await require_admin_api(request, db)
     """,
     "guard behind a condition": """
         async def handler(request, db):
             if request.headers.get("x-internal") != "1":
-                user = await _require_admin_api(request, db)
+                user = await require_admin_api(request, db)
             return await service_call(db)
     """,
     "guard inside a nested function that is never called": """
         async def handler(request, db):
             async def _guard():
-                return await _require_admin_api(request, db)
+                return await require_admin_api(request, db)
             return await service_call(db)
     """,
     "guard after the mutation has already happened": """
         async def handler(request, db):
             created = await service_call(db)
-            user = await _require_admin_api(request, db)
+            user = await require_admin_api(request, db)
             return created
     """,
     "guard swallowed by a try block": """
         async def handler(request, db):
             try:
-                user = await _require_admin_api(request, db)
+                user = await require_admin_api(request, db)
             except Exception:
                 user = None
             return await service_call(db)
     """,
     "guard called but never awaited": """
         async def handler(request, db):
-            _require_admin_api(request, db)
+            require_admin_api(request, db)
             return await service_call(db)
     """,
     "principal resolved by hand": """
@@ -55,7 +55,7 @@ BAD_SHAPES = {
     "guard reached only after another await": """
         async def handler(request, db):
             settings = await load_settings(db)
-            user = await _require_admin_api(request, db)
+            user = await require_admin_api(request, db)
             return settings
     """,
 }
@@ -73,19 +73,19 @@ def test_the_placement_rule_rejects_a_guard_that_is_not_the_first_boundary(shape
     [
         """
         async def handler(request, db):
-            user = await _require_admin_api(request, db)
+            user = await require_admin_api(request, db)
             return await service_call(db, user)
         """,
         """
         @router.post("/chat/api/panel/things")
         async def handler(request, db):
             \"\"\"Docstring first is fine.\"\"\"
-            await _require_api_user(request, db)
+            await require_active_api_principal(request, db)
             return await service_call(db)
         """,
         """
         async def handler(request, db):
-            user = await _require_admin_permission_api(request, db, resource="users", action="write")
+            user = await require_admin_permission_api(request, db, resource="users", action="write")
             return await service_call(db, user)
         """,
     ],

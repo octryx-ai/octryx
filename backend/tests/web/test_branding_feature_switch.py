@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-import app.web._helpers.chat_state as chat_state_module
 from app.config import Settings, get_settings
+from app.web.branding import store as branding_store
 from tests.conftest import ADMIN_PASSWORD
 
 _STORED = {"app_name": "Acme", "logo_url": "https://acme.example/logo.svg", "logo_svg": ""}
@@ -23,7 +23,7 @@ _DEFAULTS = {
 def stored_branding(tmp_path, monkeypatch):
     branding_file = tmp_path / "branding.json"
     branding_file.write_text(json.dumps(_STORED))
-    monkeypatch.setattr(chat_state_module, "_BRANDING_DATA_FILE", branding_file)
+    monkeypatch.setattr(branding_store, "_BRANDING_DATA_FILE", branding_file)
     return branding_file
 
 

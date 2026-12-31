@@ -34,8 +34,8 @@ async def test_a_work_items_runs_and_the_run_card_show_the_refused_follow_up(cli
     project = Project(id=str(uuid.uuid4()), name=f"ws-{uuid.uuid4().hex[:6]}", is_active=True)
     db.add(project)
     await db.flush()
-    item = WorkItem(id=str(uuid.uuid4()), project_id=project.id, source_key="OCX-1", source_instance=project.name,
-                    title="Discount bug")
+    item = WorkItem(id=str(uuid.uuid4()), project_id=project.id, source_type="jira", source_key="OCX-1",
+                    source_instance=project.name, title="Discount bug")
     db.add(item)
     await db.flush()
     triage = WorkflowRun(id=str(uuid.uuid4()), project_id=project.id, workflow_kind="phased",

@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import PolicyDecisionLog
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from tests.agent_gateway.seat_upstream_support import anthropic  # noqa: F401 - fixture
 from tests.content_security.gateway_route_support import (
     GatewayRoute,

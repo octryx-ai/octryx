@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any
 
 from sqlalchemy import select
@@ -20,11 +21,11 @@ from app.services.code_intelligence.graph_query_support import (
     MAX_TRACE_EXPANSIONS,
     MAX_TRAVERSAL_DEPTH,
     GraphContext,
+    load_edges,
     load_edges_by_ids,
     load_graph_context,
     load_nodes_by_ids,
-    resolve_node,
-    shortest_path,
+    resolve_candidates,
 )
 from app.services.code_intelligence.storage_repository import _serialize_repository
 
@@ -63,10 +64,10 @@ async def get_code_graph_files(
     if normalized_path:
         stmt = stmt.where(CodeGraphFile.file_path.ilike(f"%{normalized_path}%"))
     rows = (
-        await db.execute(
-            stmt.order_by(CodeGraphFile.file_path.asc()).limit(max(1, min(int(limit or 100), 500)))
-        )
-    ).scalars().all()
+        (await db.execute(stmt.order_by(CodeGraphFile.file_path.asc()).limit(max(1, min(int(limit or 100), 500)))))
+        .scalars()
+        .all()
+    )
     return {
         "repository": _serialize_repository(ctx.repository),
         "graph": serialize_graph_context(ctx),
@@ -112,8 +113,17 @@ async def get_code_graph_trace(
     )
     if ctx is None:
         return missing_graph_response(repository_id=repository_id)
-    source_node = await resolve_node(db, ctx=ctx, query=source, node_id=source)
-    target_node = await resolve_node(db, ctx=ctx, query=target, node_id=target)
+    sources = await resolve_candidates(db, ctx=ctx, query=source)
+    targets = await resolve_candidates(db, ctx=ctx, query=target)
+    if len(sources) > 1 or len(targets) > 1:
+        return {
+            **_endpoint_response(ctx, "needs_clarification", None, None, path=[]),
+            "source_candidates": [serialize_node(n) for n in sources[:50]],
+            "target_candidates": [serialize_node(n) for n in targets[:50]],
+            "truncated": max(len(sources), len(targets)) > 50,
+        }
+    source_node = next(iter(sources), None)
+    target_node = next(iter(targets), None)
     if source_node is None or target_node is None:
         return _endpoint_response(ctx, "endpoint_not_found", source_node, target_node, path=[])
     if source_node.id == target_node.id:
@@ -172,13 +182,15 @@ async def _traced_path(
     node_by_id = {node.id: node for node in nodes}
     edges = await load_edges_by_ids(db, run_id=ctx.run.id, edge_ids=set(edge_ids))
     edge_by_id = {edge.id: edge for edge in edges}
+    if len(node_by_id) != len(path_ids) or len(edge_by_id) != len(edge_ids):
+        return {**_endpoint_response(ctx, "incomplete_graph", source_node, target_node, path=[]), "truncated": True}
     ordered_nodes = [node_by_id[node_id] for node_id in path_ids if node_id in node_by_id]
     ordered_edges = [edge_by_id[edge_id] for edge_id in edge_ids if edge_id in edge_by_id]
     return {
         "repository": _serialize_repository(ctx.repository),
         "graph": serialize_graph_context(ctx),
         "graph_backend": ctx.run.backend,
-        "status": "ready" if path_ids else "no_path",
+        "status": "truncated" if truncated else "ready" if path_ids else "no_path",
         "source_node": serialize_node(source_node),
         "target_node": serialize_node(target_node),
         "path": [serialize_node(node) for node in ordered_nodes],
@@ -188,6 +200,63 @@ async def _traced_path(
         ),
         "hop_count": max(0, len(path_ids) - 1),
         "truncated": truncated,
-        "no_path_reason": "" if path_ids else _NO_PATH_REASON,
+        "no_path_reason": "" if path_ids else "Traversal limit reached" if truncated else _NO_PATH_REASON,
         "limits": {"max_depth": depth_cap, "max_expansions": MAX_TRACE_EXPANSIONS},
     }
+
+
+async def shortest_path(
+    db: AsyncSession,
+    *,
+    ctx: GraphContext,
+    source_id: str,
+    target_id: str,
+    direction: str,
+    max_depth: int,
+) -> tuple[list[str], list[str], bool]:
+    queue: deque[tuple[str, int]] = deque([(source_id, 0)])
+    parents: dict[str, tuple[str, str]] = {}
+    visited = {source_id}
+    truncated = False
+    expansions = 0
+    while queue:
+        current, depth = queue.popleft()
+        expansions += 1
+        if expansions > MAX_TRACE_EXPANSIONS:
+            return [], [], True
+        page = await load_edges(db, ctx=ctx, node_ids={current}, direction=direction, relation="", limit=501)
+        truncated |= len(page) > 500
+        for edge in page[:500]:
+            neighbor = edge.target_node_id if edge.source_node_id == current else edge.source_node_id
+            if neighbor in visited:
+                continue
+            if depth >= max_depth:
+                truncated = True
+                continue
+            parents[neighbor] = (current, edge.id)
+            if neighbor == target_id:
+                node_path, edge_path = _reconstruct_path(
+                    source_id=source_id,
+                    target_id=target_id,
+                    parents=parents,
+                )
+                return node_path, edge_path, truncated
+            visited.add(neighbor)
+            queue.append((neighbor, depth + 1))
+    return [], [], truncated
+
+
+def _reconstruct_path(
+    *, source_id: str, target_id: str, parents: dict[str, tuple[str, str]]
+) -> tuple[list[str], list[str]]:
+    nodes = [target_id]
+    edges: list[str] = []
+    current = target_id
+    while current != source_id:
+        parent, edge_id = parents[current]
+        edges.append(edge_id)
+        nodes.append(parent)
+        current = parent
+    nodes.reverse()
+    edges.reverse()
+    return nodes, edges

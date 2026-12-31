@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project, WorkflowRun
-from ..workflow_checks.test_command_outcome import MAX_EXCERPT
+from ..workflow_checks.test_command_outcome import MAX_EXCERPT, reports_tests
 
 SOURCE = "pipeline"
 
@@ -28,9 +28,8 @@ def _changed_names(run: WorkflowRun) -> set[str] | None:
 
 def _tests_or_collection(text: str, stacks: dict[str, Any]) -> bool:
     from ..engineering_knowledge.stacks import collection_errors
-    from ..workflow_checks.test_command_outcome import _COLLECTION, _SUMMARIES
 
-    return any(pattern.search(text) for pattern in (_COLLECTION, *_SUMMARIES, *collection_errors(stacks)))
+    return reports_tests(text) or any(pattern.search(text) for pattern in collection_errors(stacks))
 
 
 def failure_of(item: dict[str, Any], stacks: dict[str, Any], changed: set[str] | None) -> dict[str, Any] | None:

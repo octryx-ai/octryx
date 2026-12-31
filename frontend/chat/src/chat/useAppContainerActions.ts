@@ -1,10 +1,13 @@
-import { useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 import type { ChatState } from "../types";
 import type { SelectedSession } from "../chatThreadTypes";
 import type { DraftAttachment } from "./useComposerInteractions.types";
 import { useComposerInteractions } from "./useComposerInteractions";
-import { createSendGuard } from "./chatSendGuard";
+import { useWorkspaceDraft } from "../features/workspace/workspaceDraft";
+import type { SendGuard } from "./chatSendGuard";
+import { composerDraftScope, hasUnsentComposerInput, useDraftOwnership, useScopedSendGuard } from "./composerDraftOwnership";
+import type { EditingMessage } from "./storedMessageEdit";
 import { useMessageSend } from "./useMessageSend";
 import { useSessionActions } from "./useSessionActions";
 import { useThreadUiActions } from "./useThreadUiActions";
@@ -55,7 +58,7 @@ type UseAppContainerActionsArgs = {
   composerHistory: string[];
   composerHistoryIndex: number;
   draftAttachments: DraftAttachment[];
-  editingMessage: { id: string; content: string } | null;
+  editingMessage: EditingMessage | null;
   atMention: AtMentionState;
   slashCommand: SlashCommandState;
   agentOptions: AgentOption[];
@@ -68,9 +71,7 @@ type UseAppContainerActionsArgs = {
     options?: LoadOptions,
   ) => void;
   setComposerValue: Dispatch<SetStateAction<string>>;
-  setEditingMessage: Dispatch<
-    SetStateAction<{ id: string; content: string } | null>
-  >;
+  setEditingMessage: Dispatch<SetStateAction<EditingMessage | null>>;
   setSelectedAgentId: Dispatch<SetStateAction<string>>;
   setSelectedAgentGroupId: Dispatch<SetStateAction<string>>;
   setRoutingOverridesEnabled: Dispatch<SetStateAction<boolean>>;
@@ -85,6 +86,9 @@ type UseAppContainerActionsArgs = {
   setSending: Dispatch<SetStateAction<boolean>>;
   setPendingPrompt: Dispatch<SetStateAction<string | null>>;
   setError: Dispatch<SetStateAction<string | null>>;
+  // Like setSending and setPendingPrompt: writes to the chat the action started in, also after a switch.
+  setSendError: Dispatch<SetStateAction<string | null>>;
+  refreshThreadList: () => void;
   setGenerateTaskResult: Dispatch<SetStateAction<GenerateTaskResult>>;
   setComposerHistory: Dispatch<SetStateAction<string[]>>;
   setComposerHistoryIndex: Dispatch<SetStateAction<number>>;
@@ -105,6 +109,7 @@ export function useAppContainerActions(args: UseAppContainerActionsArgs) {
     selectedRuntimeTargetId: args.selectedRuntimeTargetId,
     canDeleteThreads: args.canDeleteThreads,
     loadState: args.loadState,
+    refreshThreadList: args.refreshThreadList,
     setSelectedAgentId: args.setSelectedAgentId,
     setSelectedAgentGroupId: args.setSelectedAgentGroupId,
     setRoutingOverridesEnabled: args.setRoutingOverridesEnabled,
@@ -112,12 +117,15 @@ export function useAppContainerActions(args: UseAppContainerActionsArgs) {
     focusComposer: () => textareaRef.current?.focus(),
   });
 
-  const sendGuard = useRef(createSendGuard()).current;
-  const { handleSend, handleWorkflowDecision } = useMessageSend(messageSendArgs(args, sendGuard));
+  useWorkspaceDraft(hasUnsentComposerInput(args));
+  const draftScope = composerDraftScope(args.selectedSessionId, selectedProjectId);
+  const ownsDraft = useDraftOwnership(draftScope);
+  const sendGuard = useScopedSendGuard(draftScope);
+  const { handleSend, handleWorkflowDecision } = useMessageSend({ ...messageSendArgs(args, sendGuard), ownsDraft });
 
-  const composerActions = useComposerInteractions(composerArgs(args, handleSend));
+  const composerActions = useComposerInteractions({ ...composerArgs(args, handleSend), ownsDraft });
 
-  const sessionActions = useSessionActions(sessionArgs(args, handleSend));
+  const sessionActions = useSessionActions({ ...sessionArgs(args, handleSend), ownsDraft });
 
   return {
     ...threadActions,
@@ -128,7 +136,7 @@ export function useAppContainerActions(args: UseAppContainerActionsArgs) {
   };
 }
 
-function messageSendArgs(args: UseAppContainerActionsArgs, sendGuard: ReturnType<typeof createSendGuard>) {
+function messageSendArgs(args: UseAppContainerActionsArgs, sendGuard: SendGuard) {
   return {
     composerValue: args.composerValue,
     setComposerValue: args.setComposerValue,
@@ -146,7 +154,7 @@ function messageSendArgs(args: UseAppContainerActionsArgs, sendGuard: ReturnType
     sending: args.sending,
     setSending: args.setSending,
     setPendingPrompt: args.setPendingPrompt,
-    setError: args.setError,
+    setError: args.setSendError,
     setGenerateTaskResult: args.setGenerateTaskResult,
     composerHistory: args.composerHistory,
     setComposerHistory: args.setComposerHistory,
@@ -155,6 +163,7 @@ function messageSendArgs(args: UseAppContainerActionsArgs, sendGuard: ReturnType
     composerDraftKey: args.composerDraftKey,
     chatHistoryStorageKey: args.chatHistoryStorageKey,
     applyState: args.applyState,
+    refreshThreadList: args.refreshThreadList,
     sendGuard,
   };
 }
@@ -176,6 +185,7 @@ function composerArgs(args: UseAppContainerActionsArgs, handleSend: HandleSend) 
     composerDraftKey: args.composerDraftKey,
     textareaRef: args.textareaRef,
     handleSend,
+    editingMessage: args.editingMessage,
     setEditingMessage: args.setEditingMessage,
     agentOptions: args.agentOptions,
     selectedAgentId: args.selectedAgentId,
@@ -202,10 +212,11 @@ function sessionArgs(args: UseAppContainerActionsArgs, handleSend: HandleSend) {
     selectedThinkingLevel: args.selectedThinkingLevel,
     selectedAgentId: args.selectedAgentId,
     renameValue: args.renameValue,
+    editingMessage: args.editingMessage,
     sending: args.sending,
     setSending: args.setSending,
-    setEditingMessage: args.setEditingMessage,
-    setError: args.setError,
+    setError: args.setSendError,
+    refreshThreadList: args.refreshThreadList,
     setGenerateTaskResult: args.setGenerateTaskResult,
     setPendingPrompt: args.setPendingPrompt,
     setDraftAttachments: args.setDraftAttachments,

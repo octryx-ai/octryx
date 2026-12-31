@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import McpServerRegistration, Project, User
 from ....services.mcp_access_policy import mcp_server_access_decision
-from ....services.tool_approval.policy import (
+from ....services.tool_approval_policy import (
     APPROVAL_POLICY_CONFIG_KEY,
     MODE_ADD,
     MODE_INHERIT,
@@ -23,7 +23,8 @@ from ....services.tool_approval.policy import (
     save_platform_default,
     save_workspace_policy,
 )
-from ....tools.definitions import get_all_definitions, get_tool_definition_metadata
+from ....tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from ....tool_contracts.metadata import get_tool_definition_metadata
 from ..policy.policy_engine import require_admin
 
 router = APIRouter(prefix="/api/v1/admin/tool-approvals", tags=["tool-approvals"])
@@ -47,7 +48,7 @@ async def _payload(db: AsyncSession) -> dict[str, Any]:
     stmt = select(Project).where(Project.is_active.is_(True)).order_by(Project.name)
     projects = (await db.execute(stmt)).scalars().all()
     servers = sorted({str(name) for name in (await db.execute(select(McpServerRegistration.name))).scalars()})
-    tools = [{"name": name, "risk": get_tool_definition_metadata(name).risk} for name in sorted(get_all_definitions())]
+    tools = [{"name": name, "risk": get_tool_definition_metadata(name).risk} for name in sorted(BUILT_IN_TOOL_NAMES)]
     return {
         "default": platform_default(),
         "risks": list(RISKS),

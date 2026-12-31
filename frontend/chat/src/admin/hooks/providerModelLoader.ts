@@ -1,5 +1,5 @@
 // Provider models loader: fetch a provider's models once and seed the output and pricing drafts.
-import type { AdminModel } from "../types/adminPanelTypes.usersProviders";
+import type { AdminModel } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { UseAdminProviderManagementArgs } from "./useAdminProviderManagement.types";
 
 type ProviderModelLoaderArgs = Pick<

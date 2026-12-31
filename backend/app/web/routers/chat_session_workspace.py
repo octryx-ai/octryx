@@ -2,19 +2,13 @@
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.runtime_options import list_chat_runtime_options
-from app.web._helpers.api_guards import _require_api_user
+from app.web.route_security import require_active_api_principal
 
 from ...db import get_db
-from ...models import Approval
-from ...services.change_preview import (
-    list_change_previews_by_approval_id,
-    serialize_change_preview,
-)
-from ...services.session.workspace import (
+from ...services.session_workspace.workspace import (
     clean_session_workspace,
     create_workspace_directory,
     delete_workspace_paths,
@@ -24,34 +18,16 @@ from ...services.session.workspace import (
     search_session_workspace_entries,
     serialize_session_workspace_children,
 )
-from .._helpers.approval_serialization import _serialize_approval, approver_names
-from .._helpers.chat_session_thread_lookup import get_owned_chat_session
-from .._helpers.chat_state import CHAT_MESSAGE_PAGE_SIZE
-from .._helpers.workspace import _load_chat_message_page, _serialize_session_workspace_changes
-from .._helpers.workspace_tree_payloads import (
+from ..chat.approvals import load_session_approvals, serialize_workspace_changes
+from ..chat.messages import CHAT_MESSAGE_PAGE_SIZE, load_chat_message_page
+from ..chat.thread_lookup import get_owned_chat_session
+from ..chat.workspace_payloads import (
     build_session_workspace_response,
     build_workspace_search_response,
     build_workspace_tree_response,
 )
 
 router = APIRouter()
-
-
-async def _serialize_workspace_approval_changes(
-    db: AsyncSession,
-    approvals: list[Approval],
-) -> list[dict]:
-    preview_by_approval_id = await list_change_previews_by_approval_id(db, [approval.id for approval in approvals])
-    approver_name_by_id = await approver_names(db, approvals)
-    serialized_approvals = [
-        _serialize_approval(
-            approval,
-            change_preview=serialize_change_preview(preview_by_approval_id.get(approval.id)),
-            approver_name_by_id=approver_name_by_id,
-        )
-        for approval in approvals
-    ]
-    return _serialize_session_workspace_changes(serialized_approvals)
 
 
 @router.get("/chat/api/sessions/{session_id}/messages")
@@ -62,7 +38,7 @@ async def chat_session_messages_api(
     limit: int = CHAT_MESSAGE_PAGE_SIZE,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     runtime_options = await list_chat_runtime_options(db)
     runtime_label_by_id = {option["value"]: option["label"] for option in runtime_options}
@@ -72,7 +48,7 @@ async def chat_session_messages_api(
         str((session.metadata_ or {}).get("runtime_label") or "").strip() or runtime_label_by_id.get("", ""),
     )
     workspace_root = await resolve_session_workspace_root(db, session, create=False)
-    messages, has_more = await _load_chat_message_page(
+    messages, has_more = await load_chat_message_page(
         db,
         session=session,
         user=user,
@@ -90,23 +66,14 @@ async def chat_session_workspace_api(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
-    approvals = (
-        (
-            await db.execute(
-                select(Approval).where(Approval.session_id == session.id).order_by(Approval.created_at.desc())
-            )
-        )
-        .scalars()
-        .all()
-    )
     workspace_root = await resolve_session_workspace_root(db, session)
     workspace_files = serialize_session_workspace_children(workspace_root, relative_path="")
     payload = build_session_workspace_response(
         workspace_root=workspace_root,
         entries=workspace_files,
-        changes=await _serialize_workspace_approval_changes(db, approvals),
+        changes=serialize_workspace_changes(await load_session_approvals(db, session.id)),
     )
     return JSONResponse(payload)
 
@@ -118,7 +85,7 @@ async def chat_session_workspace_tree_api(
     path: str = "",
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     workspace_root = await resolve_session_workspace_root(db, session)
     try:
@@ -138,7 +105,7 @@ async def chat_session_workspace_search_api(
     limit: int = 200,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     session = await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     workspace_root = await resolve_session_workspace_root(db, session)
     entries = search_session_workspace_entries(workspace_root, query=q, limit=limit)
@@ -152,7 +119,7 @@ async def chat_session_workspace_create_folder_api(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     relative_path = str(payload.get("path") or "").strip()
     if not relative_path:
@@ -171,7 +138,7 @@ async def chat_session_workspace_rename_api(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     try:
         renamed = await rename_workspace_path(
@@ -194,7 +161,7 @@ async def chat_session_workspace_move_api(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     paths = [str(item).strip() for item in payload.get("paths") or [] if str(item).strip()]
     target_directory = str(payload.get("target_directory") or "").strip()
@@ -214,7 +181,7 @@ async def chat_session_workspace_delete_api(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     paths = [str(item).strip() for item in payload.get("paths") or [] if str(item).strip()]
     if not paths:
@@ -232,6 +199,6 @@ async def chat_session_workspace_clean_api(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     await get_owned_chat_session(db, session_id=session_id, user_id=user.id)
     return JSONResponse(await clean_session_workspace(db, session_id))

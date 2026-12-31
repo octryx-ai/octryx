@@ -1,0 +1,98 @@
+.admin-area-workspace > .admin-panel--area.admin-panel--workflows { width: 100%; height: 100%; min-height: 0; }
+.aw-page--canvas .flow-builder { container-type: inline-size; }
+.aw-pcanvas:has(> .flow-canvas) { container-type: inline-size; }
+.aw-pcanvas .aw-pcanvas__toolbar {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 0.5rem;
+  scrollbar-width: thin;
+}
+.aw-pcanvas__toolbar > * { flex: none; white-space: nowrap; }
+.aw-pcanvas .aw-direction button[aria-pressed="true"] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  box-shadow: inset 0 -2px var(--accent);
+}
+.aw-pcanvas button:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.aw-pstatus {
+  display: flex;
+  flex: none;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  border-top: 1px solid var(--border-soft);
+  background: var(--panel);
+  color: var(--muted-strong);
+  font-size: var(--ds-text-xs);
+}
+.aw-pstatus__list { flex: none; }
+.aw-pstatus__selection, .aw-pstatus__facts { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.aw-pstatus__selection { margin-inline-start: auto; color: var(--text); }
+.aw-plist {
+  flex: none;
+  width: min(17rem, 42%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-end: 1px solid var(--border-soft);
+  background: var(--panel);
+  color: var(--text);
+}
+.aw-plist__steps { list-style: none; padding: 0; margin: 0; }
+.aw-plist__row { display: flex; border-bottom: 1px solid var(--border-soft); }
+.aw-plist__row button {
+  min-height: 2.75rem;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.aw-plist__row button.aw-plist__step {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem;
+  gap: 0.25rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.aw-plist__row button:hover { background: var(--ds-surface-hover); }
+.aw-plist__row button.is-selected {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.aw-plist__title { font-weight: var(--ds-weight-strong); }
+.aw-plist__kind, .aw-plist__ways { font-size: var(--ds-text-xs); color: var(--muted-strong); }
+.aw-plist__ways { display: grid; gap: 0.25rem; }
+.aw-plist__menu { min-width: 2.75rem; }
+@container (max-width: 44rem) {
+  .aw-pcanvas__hint { display: none; }
+  .aw-pcanvas .aw-direction button { max-width: 8rem; min-height: 2.75rem; white-space: normal; }
+  .aw-pcanvas .aw-direction button span { flex: none; }
+  .flow-builder__header-actions .aw-publish-reason { white-space: normal; max-width: 100%; }
+  .aw-pstatus { flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0.25rem 0.5rem; }
+  .aw-pstatus__selection { flex-basis: 100%; margin: 0; }
+  .aw-pcanvas .react-flow__minimap { display: none; }
+  .aw-plist { position: absolute; inset: 0; z-index: 6; width: 100%; }
+}
+@container (max-width: 64rem) {
+  .dsg { flex-direction: column; }
+  .dsg > .dsg__catalog {
+    flex-direction: row;
+    width: 100%;
+    padding: 0.25rem;
+    overflow-x: auto;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .dsg__catalog :is(h3, .dsg__hint, .dsg__item-hint) { display: none; }
+  .dsg .dsg__catalog button.dsg__item { flex: none; width: auto; min-height: 2.75rem; }
+  .dsg > .dsg__panel { width: 100%; max-height: 40%; border-top: 1px solid var(--border-soft); }
+}
+@media (pointer: coarse) {
+  .aw-pcanvas .aw-pcanvas__toolbar button, .aw-pstatus button { min-height: 2.75rem; }
+}

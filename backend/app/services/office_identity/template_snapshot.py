@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ..corp_identity.parsing import NS_P
 from ..error_facts import error_text
+from ..office_open_xml.namespaces import NS_P
 from .layout_usage import (
     USAGE_SOURCE,
     USAGE_SOURCE_EXAMPLE,

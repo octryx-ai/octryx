@@ -7,11 +7,13 @@ from typing import Any
 import httpx
 import pytest
 
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIAL_KEY
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_ALIAS_DENIED
 from app.agent.providers import get_provider
 from app.agent.providers.litellm_gateway import LiteLLMGatewayClient
-from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIAL_KEY
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_ALIAS_DENIED, classify_runtime_error
 from app.services.control_plane_service import build_provider_client_kwargs
+from app.services.gateway_contract.errors import GATEWAY_STATE_ALIAS_DENIED
 from app.services.model_gateway.litellm import (
     PROJECT_ADMISSION_KWARG,
     UNVERIFIED_PROJECT_ADMISSION,
@@ -20,7 +22,6 @@ from app.services.model_gateway.litellm import (
     apply_model_policy_to_runtimes,
 )
 from app.services.model_gateway.litellm.capability_evidence import ProbeEvidenceCache
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_ALIAS_DENIED
 from tests.model_gateway.conftest import (
     ALIAS,
     BASE_URL,

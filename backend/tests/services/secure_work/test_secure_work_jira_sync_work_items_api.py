@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.models import Permission, Project, Role, User, UserRole, WorkItem
 from app.services.auth import hash_password
-from app.services.secure_work import build_jira_query_preview
+from app.services.secure_work.jira.jira_filters import build_jira_query_preview
 from app.services.secure_work.serializers import serialize_work_item
 from tests.jira_intake_support import create_jira_intake, run_jira_intake
 from tests.secure_work_jira_sync_support import _issue

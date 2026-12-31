@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from app.services.devices.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
+from app.services.device_contracts.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.octryx.seat_models import (
     Levels,

@@ -5,8 +5,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._connectors import MCPCapabilityMirrorRequest
-from app.web._helpers.api_guards import _require_admin_api
+from app.schemas.admin.admin_panel import MCPCapabilityMirrorRequest
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 
@@ -21,7 +21,7 @@ async def panel_mcp_mirror_capabilities(
     db: AsyncSession = Depends(get_db),
 ):
     """Mirror one server's discovered tools into a workspace capability catalog."""
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.admin.panel.admin_mcp_capability_service import (
@@ -48,7 +48,7 @@ async def panel_mcp_mirror_resources(
     db: AsyncSession = Depends(get_db),
 ):
     """Mirror one server's resources and prompts into a workspace catalog."""
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.workspace_id)
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.admin.panel.admin_mcp_resource_service import (

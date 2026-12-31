@@ -97,7 +97,7 @@ async def installation_defaults(db: AsyncSession) -> dict[str, Any]:
     import json
 
     from ...agent_gateway.review_keys import INSTALLATION_KEY, normalize_installation
-    from ...system_config.values import get_system_config_value
+    from ...config_store.values import get_system_config_value
 
     raw = await get_system_config_value(db, INSTALLATION_KEY)
     try:

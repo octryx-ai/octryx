@@ -43,7 +43,7 @@ class CollectContext:
         return self.now - WINDOW
 
     def scope(self, column: Any) -> ColumnElement[bool]:
-        from ..project.private_workspace import outside_foreign_private  # noqa: PLC0415
+        from ..workspace_access.private_workspace import outside_foreign_private  # noqa: PLC0415
 
         if self.workspace_ids is None:
             condition = true()

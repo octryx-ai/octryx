@@ -1,3 +1,4 @@
+import { currentText } from "./opsText";
 // Observability → Usage & costs: one cost source (usage_events), a window, priced coverage, budgets read-only.
 
 export type UsageWindow = "7d" | "30d" | "month";
@@ -42,7 +43,7 @@ export const USAGE_WINDOWS: Array<{ value: UsageWindow; label: string }> = [
 
 export function rangeLabel(since: string, until: string): string {
   const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", timeZone: "UTC" };
-  return `${new Date(since).toLocaleDateString("en-GB", options)} – ${new Date(until).toLocaleDateString("en-GB", options)} · UTC`;
+  return `${new Date(since).toLocaleDateString(currentText("en-GB", "de-DE"), options)} – ${new Date(until).toLocaleDateString(currentText("en-GB", "de-DE"), options)} · UTC`;
 }
 
 export function percent(value: number | null | undefined): string {
@@ -54,7 +55,24 @@ export function unpricedShare(tiles: UsagePayload["tiles"]): number {
 }
 
 export function unpricedModels(rows: UsageModelRow[]): UsageModelRow[] {
-  return rows.filter((row) => row.pricing === "unpriced");
+  return rows.filter((row) => row.pricing === "unpriced" || (row.pricing === "priced" && row.unpriced_tokens > 0));
+}
+
+/** The budget closest to its cap first; one without a cap last. */
+export function budgetsByUse<T extends { percent: number | null }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
+}
+
+const LIMITS_DE: Record<string, string> = { "Per request": "Pro Anfrage", "Per session": "Pro Sitzung", Monthly: "Monatlich" };
+
+/** The server's fixed limit names in the reader's language; an unknown one stays as sent. */
+export function budgetLimitLabel(limit: string): string {
+  return currentText(limit, LIMITS_DE[limit] ?? limit);
+}
+
+/** A monthly budget's scope is its own name and is never translated; the other caps apply to the platform. */
+export function budgetScopeLabel(row: { limit: string; scope: string }): string {
+  return row.limit !== "Monthly" && row.scope === "platform" ? currentText(row.scope, "Plattform") : row.scope;
 }
 
 /** Axis top for a bar chart: the next multiple of a round step above the maximum (never 0). */

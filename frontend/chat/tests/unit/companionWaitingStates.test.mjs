@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PAUSE_REASON, WAITING_SENTENCE, pausedSentence, runStatePhrase, waitingSentence } from "../../src/chat/companion/companionLabels.ts";
-import { areaWithWorkspace, publishActiveWorkspaceName, readActiveWorkspaceName } from "../../src/chat/workspace/activeWorkspaceName.ts";
+import { PAUSE_REASON, WAITING_SENTENCE, pausedSentence, runStatePhrase, waitingSentence } from "../../src/features/companion/companionLabels.ts";
+import { areaWithWorkspace, publishActiveWorkspaceName, readActiveWorkspaceName } from "../../src/features/workspace/activeWorkspaceName.ts";
 import { workspaceSwitchLabel } from "../../src/chat/workspace/globalWorkspaceModel.ts";
 
 // Every waiting kind and pause reason the backend can send (WAITING_* / PAUSE_* constants).

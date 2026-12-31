@@ -12,9 +12,11 @@ from ....models import AuditLog, User, WorkItem, WorkItemStateEvent, WorkItemSyn
 from ....time_utils import utc_now
 from ..serializers import serialize_sync_run
 from ..workspace_immutable import insert_source_item, require_no_foreign_source_items
+from .activation import open_intake
 from .closing import LOOKUP_CHUNK, close_changed, close_item
 from .protocol import Listed, RecordSource
 from .runs import TRIGGER_MANUAL
+from .settings_check import require_unchanged_intake
 
 PREVIEW_ITEMS = 10
 SAMPLE_KEYS = ("source_key", "title", "source_status", "work_state", "source_url", "issue_type")
@@ -57,9 +59,14 @@ async def _locally_transitioned(db: AsyncSession, item: WorkItem, source_type: s
 
 async def _upsert(db: AsyncSession, source_type: str, payload: dict[str, Any]) -> str:
     fields = payload.pop("_fields")
+    has_deadline = "_due_at" in payload
+    deadline = payload.pop("_due_at", None)
+    metadata = {source_type: fields}
+    if deadline:
+        metadata["due_at"] = deadline
     item = await existing_item(db, source_type, payload)
     if item is None:
-        created = WorkItem(**payload, source_fields_json={source_type: fields}, imported_at=utc_now(),
+        created = WorkItem(**payload, source_fields_json=metadata, imported_at=utc_now(),
                            synced_at=utc_now(), sync_state="imported")
         if (item := await insert_source_item(db, created)) is created:
             return "imported"
@@ -70,7 +77,9 @@ async def _upsert(db: AsyncSession, source_type: str, payload: dict[str, Any]) -
             continue
         setattr(item, key, value)
         changed = True
-    merged = {**dict(item.source_fields_json or {}), source_type: fields}
+    merged = {**dict(item.source_fields_json or {}), **metadata}
+    if has_deadline and not deadline:
+        merged.pop("due_at", None)
     if merged != item.source_fields_json:
         item.source_fields_json, changed = merged, True
     item.synced_at, item.sync_state = utc_now(), "updated" if changed else "unchanged"
@@ -81,14 +90,34 @@ def _sample(payload: Mapping[str, Any]) -> dict[str, Any]:
     return {key: payload.get(key) for key in SAMPLE_KEYS}
 
 
+async def _read_intake(db: AsyncSession, source: RecordSource, row: WorkItemSyncConfig, user: User,
+                       dry_run: bool) -> tuple[dict[str, Any], Listed, WorkItemSyncRun]:
+    started = utc_now()  # the next run's watermark: what changed after it is read again
+    row, settings = await open_intake(db, row.id, source_type=source.source_type, project_id=row.project_id,
+                                      dry_run=dry_run)
+    intake = source.intake_of(row)
+    listed = await source.read(db, row, intake, dry_run=dry_run, user=user)
+    await require_unchanged_intake(db, row.id, settings)
+    # Stored only after the read: a stored row would keep the transaction open while the source answers.
+    run = WorkItemSyncRun(sync_config_id=row.id, triggered_by=user.id, mode="dry_run" if dry_run else "sync",
+                          limit=str(intake["max_items"]), query_preview=source.query_preview(intake),
+                          started_at=started, created_at=started)
+    db.add(run)
+    return intake, listed, run
+
+
+def _record_sync(db: AsyncSession, source: RecordSource, row: WorkItemSyncConfig, user: User, *, instance: str,
+                 started: Any, summary: dict[str, Any], counts: dict[str, int]) -> None:
+    row.source_instance, row.last_sync_at, row.last_sync_status = instance, started, "completed"
+    row.last_sync_summary_json = summary
+    db.add(AuditLog(user_id=user.id, action=source.sync_audit_action, resource_type="work_item_sync_config",
+                    project_id=row.project_id,
+                    resource_id=row.id, details={"project_id": row.project_id, **counts}))
+
+
 async def run_intake(db: AsyncSession, *, source: RecordSource, row: WorkItemSyncConfig, user: User, dry_run: bool,
                      trigger: str = TRIGGER_MANUAL) -> dict[str, Any]:
-    intake = source.intake_of(row)
-    run = WorkItemSyncRun(sync_config_id=row.id, triggered_by=user.id, mode="dry_run" if dry_run else "sync",
-                          limit=str(intake["max_items"]), query_preview=source.query_preview(intake))
-    db.add(run)
-    started = utc_now()  # the next run's watermark: what changed after it is read again
-    listed = await source.read(db, row, intake, dry_run=dry_run, user=user)
+    intake, listed, run = await _read_intake(db, source, row, user, dry_run)
     mapped = [(record, source.payload(row, listed, group, record, intake)) for group, record in listed.entries]
     opened = [payload for record, payload in mapped if payload is not None and not source.is_closed(record, intake)]
     if not dry_run:
@@ -140,11 +169,8 @@ async def run_intake(db: AsyncSession, *, source: RecordSource, row: WorkItemSyn
     run.summary_json, run.sample_items_json = summary, samples
     run.status, run.completed_at = "completed", utc_now()
     if not dry_run:
-        row.source_instance, row.last_sync_at, row.last_sync_status = listed.instance, started, "completed"
-        row.last_sync_summary_json = summary
-        db.add(AuditLog(user_id=user.id, action=source.sync_audit_action, resource_type="work_item_sync_config",
-                        project_id=row.project_id,
-                        resource_id=row.id, details={"project_id": row.project_id, **counts}))
+        _record_sync(db, source, row, user, instance=listed.instance, started=run.started_at, summary=summary,
+                     counts=counts)
     await db.flush()
     return {"sync_run": serialize_sync_run(run), "summary": summary, "items": samples}
 

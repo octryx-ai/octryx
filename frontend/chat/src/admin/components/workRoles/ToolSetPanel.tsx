@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { getLocale, text as t, useLocale } from "../../../i18n/index";
 import { SidePanel } from "../../../layout/SidePanel";
 import { listFunctions, loadToolCatalog, saveFunctionTools, updateFunction } from "./workRolesApi";
 import {
@@ -31,7 +32,10 @@ function useToolSet(initial: WorkFunction) {
     let cancelled = false;
     loadToolCatalog(fn.id)
       .then((answer) => { if (!cancelled) setCatalog(answer); })
-      .catch((failure) => { if (!cancelled) setError(errorView(failure, "The tool catalog could not be loaded.")); });
+      .catch((failure) => {
+        const spoken = getLocale();
+        if (!cancelled) setError(errorView(failure, t(spoken, "The tool catalog could not be loaded.", "Der Werkzeugkatalog konnte nicht geladen werden."), spoken));
+      });
     return () => { cancelled = true; };
   }, [fn.id]);
 
@@ -65,7 +69,7 @@ function toolSetRunner(state: ToolSet, onSaved: () => void, onClose: () => void)
       onSaved();
       onClose();
     } catch (failure) {
-      const view = errorView(failure);
+      const view = errorView(failure, undefined, getLocale());
       setError(view);
       if (view.conflict) await reload().catch(() => undefined);
     } finally {
@@ -86,16 +90,18 @@ function ToolSetFooter({ readOnly, tab, busy, canSaveTools, canSaveDetails, onCl
   onSaveTools: () => void;
   onSaveDetails: () => void;
 }) {
-  if (readOnly) return <button type="button" className="ds-btn" onClick={onClose}>Close</button>;
+  const locale = useLocale();
+  const saving = t(locale, "Saving…", "Wird gespeichert…");
+  if (readOnly) return <button type="button" className="ds-btn" onClick={onClose}>{t(locale, "Close", "Schließen")}</button>;
   return (
     <>
-      <button type="button" className="ds-btn" onClick={onClose}>Cancel</button>
+      <button type="button" className="ds-btn" onClick={onClose}>{t(locale, "Cancel", "Abbrechen")}</button>
       {tab === "tools" ? (
         <button type="button" className="ds-btn ds-btn--primary" data-testid="tools-save" disabled={busy || !canSaveTools}
-          onClick={onSaveTools}>{busy ? "Saving…" : "Save tools"}</button>
+          onClick={onSaveTools}>{busy ? saving : t(locale, "Save tools", "Werkzeuge speichern")}</button>
       ) : (
         <button type="button" className="ds-btn ds-btn--primary" disabled={busy || !canSaveDetails} onClick={onSaveDetails}>
-          {busy ? "Saving…" : "Save"}
+          {busy ? saving : t(locale, "Save", "Speichern")}
         </button>
       )}
     </>
@@ -112,6 +118,7 @@ export function ToolSetPanel({ fn: initial, roleNames, canEdit, onClose, onSaved
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const locale = useLocale();
   const state = useToolSet(initial);
   const { fn, tab, setTab, catalog, entries, setEntries, name, setName, description, setDescription, newEntry, setNewEntry, error, busy } = state;
   const run = toolSetRunner(state, onSaved, onClose);
@@ -122,7 +129,7 @@ export function ToolSetPanel({ fn: initial, roleNames, canEdit, onClose, onSaved
   const set = (entry: string, on: boolean) => setEntries((current) => toggleEntry(current, entry, on));
   const extras = catalog ? extraEntries(entries, catalog) : [];
   const unknown = catalog ? catalog.unknown_entries.filter((entry) => entries.includes(entry)) : [];
-  const unknownText = unknownEntriesText(unknown);
+  const unknownText = unknownEntriesText(unknown, locale);
   const readOnly = !canEdit;
 
   const footer = (
@@ -132,17 +139,17 @@ export function ToolSetPanel({ fn: initial, roleNames, canEdit, onClose, onSaved
   );
 
   return (
-    <SidePanel title={fn.name} subtitle={roleNames.length ? `In ${roleNames.join(", ")}` : "In no role yet"} onClose={onClose} footer={footer}
+    <SidePanel title={fn.name} subtitle={roleNames.length ? `In ${roleNames.join(", ")}` : t(locale, "In no role yet", "Noch in keiner Rolle")} onClose={onClose} footer={footer}
       testId="tool-set-panel"
-      tabs={{ label: "Function", idPrefix: "fn-tabs", value: tab, onChange: (key) => setTab(key as "tools" | "details"),
-        tabs: [{ key: "tools", label: "Tools", count: entries.length }, { key: "details", label: "Details" }] }}>
+      tabs={{ label: t(locale, "Function", "Funktion"), idPrefix: "fn-tabs", value: tab, onChange: (key) => setTab(key as "tools" | "details"),
+        tabs: [{ key: "tools", label: t(locale, "Tools", "Werkzeuge"), count: entries.length }, { key: "details", label: "Details" }] }}>
       <div className="wr-form">
         <ErrorLine error={error} />
         {tab === "details" ? (
           <ToolSetDetails fn={fn} name={name} setName={setName} description={description} setDescription={setDescription}
             readOnly={readOnly} />
         ) : !catalog ? (
-          error ? null : <p className="wr-hint" role="status">Loading the tool catalog…</p>
+          error ? null : <p className="wr-hint" role="status">{t(locale, "Loading the tool catalog…", "Werkzeugkatalog wird geladen…")}</p>
         ) : (
           <>
             {unknownText ? <p className="wr-notice" data-testid="unknown-entries">{unknownText}</p> : null}

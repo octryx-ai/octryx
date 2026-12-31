@@ -16,11 +16,13 @@ function composerFooter(target = "server") {
       StopIcon: () => createElement("i", null, "stop") },
     ComposerRoutingPills: { ComposerRoutingPills: (p) => createElement("div", { "data-testid": "pills", "data-hide": String(p.hideServerOnly) }, p.runOn) },
     RunOnControls: { RunOnControls: (p) => createElement("span", { "data-testid": "run-on" }, p.workspaceName) },
-    executionTarget: { useExecutionTarget: () => ({ kind: target }) },
-    ComposerUtilityActions: {
-      ComposerAttachButton: box("attach"),
-      ComposerUtilityActions: (p) => createElement("div", { "data-testid": "utility", "data-attach": String(p.showAttach) }),
+    executionTarget: {
+      useExecutionTarget: () => (target === "device"
+        ? { kind: "device", deviceId: "d1", folder: "/src", profile: "governed" } : { kind: "server" }),
+      runsOnOwnDevice: (value) => value.kind === "device",
     },
+    devicesApi: { loadMyDevices: async () => ({ items: [] }) },
+    ComposerUtilityActions: { ComposerUtilityActions: box("utility") },
   }).ComposerFooterControls;
 }
 
@@ -37,44 +39,53 @@ function footerProps(overrides = {}) {
   };
 }
 
-test("the composer footer shows pills, utilities, send and the live hints on desktop", async () => {
+const settingsPanel = (root) => root.findByProps({ id: "composer-settings-panel" });
+const settingsTrigger = (root) => root.findByProps({ "aria-controls": "composer-settings-panel" });
+
+test("the composer footer shows the actions, one settings summary, send and the live hints on desktop", async () => {
   const ComposerFooterControls = composerFooter();
   const sent = [];
   const view = await render(ComposerFooterControls, footerProps({ selectedSessionIsRunning: true, handleStop: () => sent.push("stop") }));
   const root = view.root;
   assert.equal(root.findByProps({ className: "composer__footer" }).type, "div");
-  assert.equal(root.findByProps({ "data-testid": "pills" }).props["data-hide"], "false");
+  assert.equal(root.findAllByProps({ "data-testid": "utility" }).length, 1);
+  assert.equal(root.findAllByProps({ "data-testid": "pills" }).length, 0, "the choices are folded");
+  assert.equal(settingsPanel(root).props.hidden, true);
+  act(() => settingsTrigger(root).props.onClick());
+  assert.equal(settingsPanel(root).props.hidden, false);
+  assert.equal(settingsPanel(root).findByProps({ "data-testid": "pills" }).props["data-hide"], "false");
   assert.equal(text(root.findByProps({ "data-testid": "run-on" })), "Petclinic");
-  assert.equal(root.findByProps({ "data-testid": "utility" }).props["data-attach"], "true");
   const send = root.findByProps({ "aria-label": "Stop run" });
   assert.equal(send.props.className, "send-button send-button--stop");
   assert.equal(send.props.disabled, false);
   act(() => send.props.onClick());
   assert.deepEqual(sent, ["stop"]);
-  assert.equal(text(root.findByProps({ className: "composer__hint-group composer__hint-group--status" })), "Voice enabled·Run active");
+  assert.equal(text(root.findByProps({ className: "composer__hint-group composer__hint-group--status" })), "Voice enabled · Run active");
   act(() => view.update(createElement(ComposerFooterControls, footerProps({ ttsEnabled: false, composerValue: " " }))));
   assert.equal(root.findAllByProps({ className: "composer__hint-row" }).length, 0);
   assert.equal(root.findByProps({ "aria-label": "Send message" }).props.disabled, true);
   act(() => view.unmount());
 });
 
-test("the phone composer keeps attach and send outside the Options disclosure and remembers it", async () => {
+test("the phone composer keeps the actions and send outside the settings and remembers that they are open", async () => {
   const ComposerFooterControls = composerFooter("device");
   const view = await render(ComposerFooterControls, footerProps({ layoutMode: "phone", sending: true }));
   const root = view.root;
   assert.equal(root.findByProps({ className: "composer__footer composer__footer--compact" }).type, "div");
-  assert.equal(root.findAllByProps({ "data-testid": "attach" }).length, 1);
-  assert.equal(root.findAllByProps({ "data-testid": "pills" }).length, 0);
-  assert.equal(classes(root, "send-button__spinner").length, 1);
-  const options = root.findByProps({ "aria-controls": "composer-compact-options" });
-  assert.equal(options.props["aria-expanded"], false);
-  act(() => options.props.onClick());
-  const panel = root.findByProps({ id: "composer-compact-options" });
-  assert.equal(panel.findByProps({ "data-testid": "pills" }).props["data-hide"], "true");
-  assert.equal(panel.findByProps({ "data-testid": "utility" }).props["data-attach"], "false");
+  const toolbar = classes(root, "composer__toolbar--primary")[0];
+  assert.equal(toolbar.findAllByProps({ "data-testid": "utility" }).length, 1);
+  assert.equal(classes(toolbar, "send-button__spinner").length, 1);
+  assert.equal(settingsPanel(root).findAllByProps({ "data-testid": "utility" }).length, 0);
+  // A device's controls stay mounted while folded, so its saved model is still checked; nothing of them shows.
+  assert.equal(settingsPanel(root).props.hidden, true);
+  assert.equal(settingsPanel(root).findByProps({ "data-testid": "pills" }).props["data-hide"], "true");
+  assert.equal(settingsTrigger(root).props["aria-expanded"], false);
+  act(() => settingsTrigger(root).props.onClick());
+  assert.equal(settingsTrigger(root).props["aria-expanded"], true);
+  assert.equal(settingsPanel(root).props.hidden, false);
   act(() => view.update(createElement(ComposerFooterControls, footerProps({ layoutMode: "desktop" }))));
   act(() => view.update(createElement(ComposerFooterControls, footerProps({ layoutMode: "phone" }))));
-  assert.equal(root.findAllByProps({ id: "composer-compact-options" }).length, 1, "the open disclosure survives a layout switch");
+  assert.equal(settingsPanel(root).props.hidden, false, "the open disclosure survives a layout switch");
   act(() => view.unmount());
 });
 
@@ -175,7 +186,7 @@ test("the phone chat header keeps error and trace inline and lists the rest in t
   const root = view.root;
   assert.equal(root.findByProps({ className: "workspace__actions workspace__actions--compact" }).type, "div");
   assert.equal(text(root.findByProps({ className: "workspace__error-action" })), "Retry");
-  assert.equal(root.findByProps({ "aria-label": "Open execution trace (2 events)" }).props["data-tooltip"], "Execution trace");
+  assert.equal(root.findByProps({ "aria-label": "Open execution trace · 2 events" }).props["data-tooltip"], "Execution trace");
   act(() => root.findByProps({ "aria-label": "More chat actions" }).props.onClick());
   const items = root.findAllByProps({ role: "menuitem" }).map((item) => text(item));
   assert.equal(json(items), json(["Hide working files", "Export evidence PDF", "Export analysis JSON", "Open session transcript",
@@ -209,7 +220,6 @@ test("inline tool executions show saved scripts, runs, Confluence results and di
   const { InlineToolExecutions } = load("chat/messageBubbleInlineTools.tsx", {
     DiagramViewer: { DiagramViewer: (p) => createElement("div", { "data-testid": "diagram", "data-id": p.diagramId ?? "", "data-url": p.fetchUrl ?? "" }) },
     messageBubbleToolArtifacts: { ToolArtifacts: (p) => createElement("div", { "data-testid": "artifacts", "data-count": p.artifacts.length }) },
-    messageBubbleInlineConfluence: { ConfluenceDeltaInline: box("delta"), ConfluenceSyncInline: box("sync") },
   });
   const events = [
     { id: "1", toolName: "save_python_script", status: "completed", parameters: { name: "calc", purpose: "Sum", code: "print(1)" } },
@@ -223,11 +233,11 @@ test("inline tool executions show saved scripts, runs, Confluence results and di
   ];
   const view = await render(InlineToolExecutions, { events });
   const root = view.root;
-  assert.equal(json(classes(root, "tool-inline__badge").map((node) => text(node))), json(["Python script saved", "Python execution"]));
-  assert.equal(json(classes(root, "tool-inline__title").map((node) => text(node))), json(["calc", "calcexit 0"]));
+  assert.equal(json(classes(root, "tool-inline__badge").map((node) => text(node))), json(["Python script saved", "Python execution", "Confluence delta", "Knowledge sync"]));
+  assert.equal(json(classes(root, "tool-inline__title").map((node) => text(node))), json(["calc", "calcexit 0", "Project0 visible pages", "Projectincremental"]));
   assert.equal(json(classes(root, "tool-inline__summary").map((node) => text(node))), json(["View generated code", "View execution output"]));
-  assert.equal(root.findAllByProps({ "data-testid": "delta" }).length, 1);
-  assert.equal(root.findAllByProps({ "data-testid": "sync" }).length, 1);
+  assert.equal(classes(root, "tool-inline--confluence-delta").length, 1);
+  assert.equal(classes(root, "tool-inline--confluence-sync").length, 1);
   const diagrams = root.findAllByProps({ "data-testid": "diagram" });
   assert.equal(json(diagrams.map((node) => [node.props["data-id"], node.props["data-url"]])),
     json([["d1", ""], ["d2", "/chat/api/artifact?path=diagram%3A%2F%2Fd2"]]));

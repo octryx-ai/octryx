@@ -13,14 +13,14 @@ from ....schemas.operations.approval import (
 from ....services.approval.access import (
     APPROVAL_NOT_FOUND_DETAIL,
     approval_visibility_clause,
-    decide_sessionless_approval,
     require_approval_visible,
 )
 from ....services.approval.decidable import decidable_approvals
 from ....services.approval.detail import approval_detail
+from ....services.approval_resolution.resolution_service import decide_sessionless_approval
+from ....services.approval_resolution.standing import decide_approval_always
 from ....services.auth import get_current_user
 from ....services.session.approval_decision import decide_session_approval
-from ....services.standing_approvals.decision import decide_approval_always
 
 router = APIRouter(prefix="/api/v1/approvals", tags=["approvals"])
 

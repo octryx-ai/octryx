@@ -8,10 +8,11 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ...models import DatabaseConnector, DatabaseQueryTool, Project, User
 from ...models.runtime.database_connector import DatabaseQueryToolRun
 from ...time_utils import ensure_utc
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 from ..secret.release import config_secret_refs, release_unreferenced_secrets
 
 STATE_DATABASE_IN_USE = "database_in_use"

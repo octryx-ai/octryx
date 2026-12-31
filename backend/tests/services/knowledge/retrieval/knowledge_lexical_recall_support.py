@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.ingestion.spans import derive_evidence_key
 from app.services.knowledge.retrieval.contracts import RetrievalMode, RetrievalRequest
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.knowledge_evidence_seed_support import new_workspace_id
 
 # Two source revisions, so the best spans really do sort last: the evidence key is

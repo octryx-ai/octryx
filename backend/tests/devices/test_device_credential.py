@@ -9,8 +9,6 @@ import pytest
 
 from app.models.security.device import DEVICE_STATUS_REVOKED
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE
-from app.services.devices.contract import DEVICE_AUDIENCE
 from app.services.devices.credential import (
     DeviceCredential,
     device_grant_scopes,
@@ -18,6 +16,7 @@ from app.services.devices.credential import (
     revoke_device_grant,
     revoke_user_device_grants,
 )
+from app.services.oauth_provider.audiences import DEVICE_AUDIENCE, GATEWAY_AUDIENCE
 from app.services.oauth_provider.tokens import mint_access_token
 from app.time_utils import utc_now
 from tests.devices.device_support import device_with_grant, oauth_client, user_named

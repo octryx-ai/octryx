@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import Project
 from ....models.project.knowledge_evidence import KnowledgeSourceRevision
 from ....time_utils import utc_now, utc_now_aware
-from ..identity.workspace import WorkspaceId
+from ...knowledge_contracts.errors import KnowledgeRetrievalError
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..objects import (
     InventoryObject,
     KnowledgeObjectError,
@@ -21,7 +22,6 @@ from ..objects import (
     KnowledgeObjectUnauthorizedError,
     KnowledgeObjectUnavailableError,
 )
-from ..retrieval.errors import KnowledgeRetrievalError
 from .errors import (
     InvalidRetentionRequestError,
     RetentionContractError,

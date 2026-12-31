@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentDefinition
-from .catalog import ceiling_covers
+from ..platform_agent_contracts.ceilings import ceiling_covers
 
 
 @dataclass(frozen=True, slots=True)

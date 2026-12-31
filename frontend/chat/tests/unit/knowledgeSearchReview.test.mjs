@@ -13,7 +13,7 @@ import TestRenderer from "react-test-renderer";
 import { useKnowledgeSearch } from "../../src/admin/components/workspaceKnowledge/useKnowledgeSearch.ts";
 import { hitNumbers, isDeprecatedTitle, pageKey, presentedEvidence, presentHits, titleStem } from "../../src/admin/components/workspaceKnowledge/search/searchFamilies.ts";
 import { excerptFor, isHeadingOnly, markTerms, queryTerms } from "../../src/admin/components/workspaceKnowledge/search/snippet.ts";
-import { applyFacets, hitDate, NO_FACETS } from "../../src/admin/components/workspaceKnowledge/search/searchFacets.ts";
+import { applyFacets, hitDate, NO_FACETS } from "../../src/features/workspaceKnowledge/search/searchFacets.ts";
 import { searchTimingSummary, searchTimingText } from "../../src/admin/components/workspaceKnowledge/search/searchProgress.ts";
 import { plainSentence, readKnowledgeAnswer } from "../../src/admin/components/workspaceKnowledge/search/answerApi.ts";
 
@@ -245,9 +245,10 @@ test("rendered Search page: one POST …/search per submit, and the answer is as
 
 test("A term marked inside a word adds no space to it", () => {
   const css = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),
-    "../../src/admin/components/workspaceKnowledge/knowledge-search.css"), "utf8");
+    "../../src/admin/components/workspaceKnowledge/search/search-results.css"), "utf8");
   const rule = css.match(/^\.knowledge-search__term \{[^}]*\}/m);
   assert.ok(rule);
+  assert.match(rule[0], /background: var\(--cs-accent-soft\);/, "the term stays visibly marked");
   assert.match(rule[0], /padding: 0;/);
   assert.doesNotMatch(rule[0], /margin|letter-spacing/);
 });

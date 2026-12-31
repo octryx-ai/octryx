@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CodeGraphChunk, CodeGraphEdge, CodeGraphFile, CodeGraphNode, CodeGraphRoute, CodeGraphSymbol
@@ -36,22 +36,25 @@ async def search_graph_nodes(
         CodeGraphNode.is_current.is_(True),
     )
     if normalized_query:
-        like = f"%{normalized_query}%"
         stmt = stmt.where(
             or_(
-                CodeGraphNode.name.ilike(like),
-                CodeGraphNode.external_id.ilike(like),
-                CodeGraphNode.path.ilike(like),
-                CodeGraphNode.signature.ilike(like),
+                CodeGraphNode.name.icontains(normalized_query, autoescape=True),
+                CodeGraphNode.external_id.icontains(normalized_query, autoescape=True),
+                CodeGraphNode.path.icontains(normalized_query, autoescape=True),
+                CodeGraphNode.signature.icontains(normalized_query, autoescape=True),
             )
         )
     if normalized_language:
         stmt = stmt.where(CodeGraphNode.language == normalized_language)
     if normalized_path:
-        stmt = stmt.where(CodeGraphNode.path.ilike(f"%{normalized_path}%"))
-    rows = (
-        await db.execute(stmt.order_by(CodeGraphNode.path.asc(), CodeGraphNode.line_start.asc()).limit(row_limit * 5))
-    ).scalars().all()
+        stmt = stmt.where(CodeGraphNode.path.icontains(normalized_path, autoescape=True))
+    exact = or_(
+        CodeGraphNode.name == normalized_query,
+        CodeGraphNode.external_id == normalized_query,
+        CodeGraphNode.path == normalized_query,
+    )
+    stmt = stmt.order_by(case((exact, 0), else_=1), CodeGraphNode.path, CodeGraphNode.line_start, CodeGraphNode.id)
+    rows = (await db.execute(stmt.limit(row_limit * 5))).scalars().all()
     file_metadata = await _file_metadata_by_id(db, run_id=ctx.run.id)
     ranked = [
         {
@@ -137,13 +140,17 @@ async def route_bindings_for_node(db: AsyncSession, *, ctx: GraphContext, node: 
     route_nodes = await load_nodes_by_ids(db, run_id=ctx.run.id, node_ids=route_node_ids)
     by_node_id = {item.id: item for item in route_nodes}
     routes = (
-        await db.execute(
-            select(CodeGraphRoute).where(
-                CodeGraphRoute.run_id == ctx.run.id,
-                CodeGraphRoute.route_node_id.in_(route_node_ids),
+        (
+            await db.execute(
+                select(CodeGraphRoute).where(
+                    CodeGraphRoute.run_id == ctx.run.id,
+                    CodeGraphRoute.route_node_id.in_(route_node_ids),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [
         {
             "framework": route.framework,
@@ -216,13 +223,17 @@ async def trace_hops(
 
 async def _file_metadata_by_id(db: AsyncSession, *, run_id: str) -> dict[str, dict[str, Any]]:
     rows = (
-        await db.execute(
-            select(CodeGraphFile).where(
-                CodeGraphFile.run_id == run_id,
-                CodeGraphFile.is_current.is_(True),
+        (
+            await db.execute(
+                select(CodeGraphFile).where(
+                    CodeGraphFile.run_id == run_id,
+                    CodeGraphFile.is_current.is_(True),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return {row.id: row.file_metadata or {} for row in rows}
 
 
@@ -243,18 +254,20 @@ async def _parent_node(db: AsyncSession, *, ctx: GraphContext, node: CodeGraphNo
 
 async def _child_nodes(db: AsyncSession, *, ctx: GraphContext, node: CodeGraphNode, limit: int) -> list[CodeGraphNode]:
     rows = (
-        await db.execute(
-            select(CodeGraphNode).where(
-                CodeGraphNode.run_id == ctx.run.id,
-                CodeGraphNode.path == node.path,
-                CodeGraphNode.is_current.is_(True),
+        (
+            await db.execute(
+                select(CodeGraphNode).where(
+                    CodeGraphNode.run_id == ctx.run.id,
+                    CodeGraphNode.path == node.path,
+                    CodeGraphNode.is_current.is_(True),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     children = [
-        item
-        for item in rows
-        if str((item.node_metadata or {}).get("parent_external_id") or "") == node.external_id
+        item for item in rows if str((item.node_metadata or {}).get("parent_external_id") or "") == node.external_id
     ]
     return sorted(children, key=lambda item: (item.line_start or 0, item.name or ""))[:limit]
 

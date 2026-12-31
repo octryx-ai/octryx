@@ -1,12 +1,15 @@
+import { text, useLocale } from "../../i18n/index";
+import { detailText } from "./codingDetailGerman";
 import type { CodingWorkAction, ListedEntries } from "./codingWorkActionModel";
 
 // The guided Coding-to-Work handoff: why coding cannot continue, and the exact place in
 // Work that resolves it. Built only from `codingWorkAction`; it never approves, edits or starts.
 export function CodingWorkActionPanel({ action }: { action: CodingWorkAction }) {
+  const locale = useLocale();
   if (action.state === "hidden") return null;
   if (action.state === "checking") {
     return (
-      <section className="coding-execution-notice coding-work-action" aria-label="Work action" aria-busy="true">
+      <section className="coding-execution-notice coding-work-action" aria-label={detailText(locale, "Work action")} aria-busy="true">
         <div>
           <strong>{action.title}</strong>
           <span>{action.message}</span>
@@ -15,7 +18,7 @@ export function CodingWorkActionPanel({ action }: { action: CodingWorkAction }) 
     );
   }
   return (
-    <section className="coding-execution-notice coding-work-action" aria-label="Work action">
+    <section className="coding-execution-notice coding-work-action" aria-label={detailText(locale, "Work action")}>
       <div>
         <strong>{action.title}</strong>
         <span>{action.message}</span>
@@ -33,7 +36,7 @@ export function CodingWorkActionPanel({ action }: { action: CodingWorkAction }) 
           </a>
         ) : (
           <a className="work-area__button work-area__button--primary" href={action.workItemHref}>
-            Open Work Item
+            {detailText(locale, "Open Work Item")}
           </a>
         )}
       </div>
@@ -42,10 +45,12 @@ export function CodingWorkActionPanel({ action }: { action: CodingWorkAction }) 
 }
 
 function EntryList({ label, entries }: { label: string; entries: ListedEntries }) {
+  const locale = useLocale();
   if (!entries.shown.length && !entries.unreadable) return null;
+  const one = entries.unreadable === 1;
   return (
-    <div aria-label={label}>
-      <span>{label}</span>
+    <div aria-label={detailText(locale, label)}>
+      <span>{detailText(locale, label)}</span>
       {entries.shown.length ? (
         <ul>
           {entries.shown.map((entry) => (
@@ -53,9 +58,10 @@ function EntryList({ label, entries }: { label: string; entries: ListedEntries }
           ))}
         </ul>
       ) : null}
-      {entries.more ? <span>{`and ${entries.more} more`}</span> : null}
+      {entries.more ? <span>{text(locale, `and ${entries.more} more`, `und ${entries.more} weitere`)}</span> : null}
       {entries.unreadable ? (
-        <span>{`${entries.unreadable} recorded ${entries.unreadable === 1 ? "entry has" : "entries have"} no readable text`}</span>
+        <span>{text(locale, `${entries.unreadable} recorded ${one ? "entry has" : "entries have"} no readable text`,
+          `${entries.unreadable} ${one ? "erfasster Eintrag hat" : "erfasste Einträge haben"} keinen lesbaren Text`)}</span>
       ) : null}
     </div>
   );

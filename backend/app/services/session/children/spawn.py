@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session
-from .limits import (
+from ...session_contracts.child_limits import (
     CHILD_TASK_KEY,
     MAX_DEPTH,
     MAX_PARALLEL_CEILING,
@@ -22,7 +22,8 @@ from .limits import (
     max_parallel,
     max_total,
 )
-from .slots import child_task, children_of, locked_parent, start_queued, task_state, workspace_config
+from ...session_contracts.child_tasks import child_task, children_of, task_state
+from .slots import locked_parent, start_queued, workspace_config
 from .tasks import ChildTask
 
 

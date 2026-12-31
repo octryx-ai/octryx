@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
+import * as i18n from "../../src/i18n/index.ts";
 import { createPromptCatalogApi } from "../../src/admin/components/promptCatalog/promptCatalogApi.ts";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -34,6 +35,7 @@ const button = (view, label) => view.root.find((node) => node.type === "button" 
 
 function renderActions(selfApprovalAllowed, state, extra = {}) {
   const Actions = load("promptCatalog/PromptVersionActions.tsx", "PromptVersionActions", {
+    "i18n/index": i18n,
     approvalRule: rule(selfApprovalAllowed),
     approvalDetailModel: { approvalDetailHref: (id) => `/approval/${id}` },
   });

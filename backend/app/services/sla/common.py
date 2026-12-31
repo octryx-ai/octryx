@@ -6,8 +6,9 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import SLABreach, SLADefinition, Task, User
-from ..admin.governance.admin_access_service import is_global_admin
 
 ALLOWED_BREACH_TYPES = {"warning_threshold", "duration_exceeded"}
 

@@ -54,7 +54,7 @@
 }
 .ops-confirm { margin: 0; font-size: var(--ds-text-sm); line-height: var(--ds-leading); }
 
-/* Count bar: six tiles in a row (three on narrow screens); colour only for an exception that is not zero. */
+/* Count bar: six tiles in a row (three on narrow screens, two on a phone); colour only for an exception that is not zero. */
 .ops-counts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
@@ -286,4 +286,29 @@
   align-items: center;
   gap: var(--ds-space-2) var(--ds-space-3);
   font-size: var(--ds-text-sm);
+}
+
+.ops-toolbar__end { flex-wrap: wrap; min-width: 0; }
+.ops-notice, .ops-toolbar__end .ds-btn { overflow-wrap: anywhere; }
+.ops-count__label { overflow-wrap: break-word; }
+
+/* Costs: each filter row names itself, on every width. */
+.ops-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-1); min-width: 0; }
+.ops-field__label { color: var(--ds-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-medium); }
+.ops-toolbar--fields { align-items: flex-end; }
+.ops-toolbar__end .ds-btn--danger { white-space: normal; }
+.ops-count__value, .ops-updated { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .ops-toolbar__end { width: 100%; margin-left: 0; }
+  .ops-toolbar__end .ops-updated { margin-right: auto; }
+  .ops-toolbar button, .ops-toggle, .ops-stop button { min-height: var(--ds-control-touch); }
+  /* Refresh sits beside the first filters instead of alone in a last row. */
+  .ops-toolbar--fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .ops-toolbar--fields > .ops-refresh { grid-column: 2; grid-row: 1; }
+  .ops-toolbar--fields > .ops-field { grid-column: 1 / -1; }
+  .ops-field .ds-segments { flex-wrap: wrap; }
+}
+/* Two tiles in a row on a phone: a third of the width is too narrow for "Ohne Rückmeldung". */
+@media (max-width: 560px) {
+  .ops-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

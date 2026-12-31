@@ -51,4 +51,5 @@ async def sync_provider_models(
         db,
         provider_id=provider_id,
         build_provider_client_kwargs_async_func=build_provider_client_kwargs_async,
+        actor_user_id=current_user.id,
     )

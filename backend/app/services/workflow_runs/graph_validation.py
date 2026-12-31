@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_workflow import ancestors, validate_edges
+
 from .graph import (
-    EDGE_LOOP,
     EDGE_NEXT,
     EXECUTION_KIND_PHASED,
     NODE_KINDS,
@@ -26,15 +27,7 @@ from .graph_node_rules import _error, _name, _validate_node
 
 
 def _ancestors(graph: PhasedGraph, node_id: str) -> set[str]:
-    seen: set[str] = set()
-    stack = [node_id]
-    while stack:
-        current = stack.pop()
-        for edge in graph.edges:
-            if edge.kind == EDGE_NEXT and edge.target == current and edge.source not in seen:
-                seen.add(edge.source)
-                stack.append(edge.source)
-    return seen
+    return ancestors(node_id, graph.edges)
 
 
 def _arrow(graph: PhasedGraph, edge: PhasedEdge) -> str:
@@ -46,24 +39,19 @@ def _arrow(graph: PhasedGraph, edge: PhasedEdge) -> str:
 
 def _validate_edges(graph: PhasedGraph) -> list[dict[str, str]]:
     errors: list[dict[str, str]] = []
-    for edge in graph.edges:
-        ids = {"edge_id": edge.id, "node_id": edge.source if edge.source in graph.nodes else None}
+    for issue in validate_edges(graph.nodes, graph.edges):
+        edge = issue.edge
         arrow = _arrow(graph, edge)
-        if edge.source not in graph.nodes or edge.target not in graph.nodes:
-            errors.append(_error("unknown_edge_node", f"{arrow} leads to or from a box that does not exist.", **ids))
-            continue
-        if edge.kind not in {EDGE_NEXT, EDGE_LOOP}:
-            errors.append(_error("edge_kind", f"{arrow} is neither a way on nor a way back.", **ids))
-        if edge.kind == EDGE_LOOP:
-            if edge.max_iterations is None or edge.max_iterations < 1:
-                errors.append(_error("unbounded_loop", f"{arrow} goes back: say how often at most (at least once).",
-                                     **ids))
-            if edge.target != edge.source and edge.target not in _ancestors(graph, edge.source):
-                errors.append(_error("loop_not_back_edge", f"{arrow} is a way back, so it must lead to an earlier "
-                                                           "box.", **ids))
-        elif edge.max_iterations is not None:
-            errors.append(_error("limit_on_next_edge", f"{arrow} is not a way back; only a way back has a maximum.",
-                                 **ids))
+        message = {
+            "duplicate_edge_id": f"{arrow} shares an id with another arrow. Give each arrow its own id.",
+            "unknown_edge_node": f"{arrow} leads to or from a box that does not exist.",
+            "edge_kind": f"{arrow} is neither a way on nor a way back.",
+            "unbounded_loop": f"{arrow} goes back: say how often at most (at least once).",
+            "loop_not_back_edge": f"{arrow} is a way back, so it must lead to an earlier box.",
+            "limit_on_next_edge": f"{arrow} is not a way back; only a way back has a maximum.",
+        }[issue.code]
+        errors.append(_error(issue.code, message, edge_id=edge.id,
+                             node_id=edge.source if edge.source in graph.nodes else None))
     for node in graph.nodes.values():
         exits = graph.exits(node.id)
         values = route_values(node, graph)
@@ -192,7 +180,7 @@ def _definition_key_errors(definition: dict[str, Any], graph: PhasedGraph) -> li
                 len(budget_values(raw_budget)) != len(raw_budget)):
             errors.append(_error("budget", f"budget takes positive numbers for: {', '.join(BUDGET_KEYS)}."))
     if "pr_size_limit_lines" in definition:
-        from .pr_size import MAX_LIMIT, valid_limit
+        from ..workflow_run_contracts.size_limit import MAX_LIMIT, valid_limit
 
         if not valid_limit(definition.get("pr_size_limit_lines")):
             errors.append(_error("pr_size_limit_lines", "pr_size_limit_lines takes a whole number of changed lines "

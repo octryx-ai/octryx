@@ -4,93 +4,17 @@ import asyncio
 import logging
 from collections import defaultdict
 from datetime import timedelta
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
-from app.services.worker_monitor.actions import (
-    _apply_monitor_action as _apply_monitor_action_impl,
-)
-from app.services.worker_monitor.actions import (
-    _create_monitor_session as _create_monitor_session_impl,
-)
-from app.services.worker_monitor.actions import (
-    _run_monitor_agent_session as _run_monitor_agent_session_impl,
-)
-from app.services.worker_monitor.evaluation import (
-    evaluate_worker_monitor as _evaluate_worker_monitor_impl,
-)
+from app.services.worker_monitor.evaluation import evaluate_worker_monitor
 
 from ..models import AgentWorker, WorkerMonitor
 from ..time_utils import ensure_utc, utc_now
 
 logger = logging.getLogger(__name__)
-
-# Kept as a module variable so tests can monkeypatch
-# `worker_monitor_service._run_monitor_agent_session`.
-_run_monitor_agent_session = _run_monitor_agent_session_impl
-
-
-async def _create_monitor_session(
-    db: AsyncSession,
-    session_factory: async_sessionmaker[AsyncSession],
-    *,
-    worker: AgentWorker,
-    monitor: WorkerMonitor,
-    severity: str,
-    detected_value: str,
-    action: str,
-) -> str | None:
-    return await _create_monitor_session_impl(
-        db,
-        session_factory,
-        worker=worker,
-        monitor=monitor,
-        severity=severity,
-        detected_value=detected_value,
-        action=action,
-        run_monitor_agent_session=_run_monitor_agent_session,
-    )
-
-
-async def _apply_monitor_action(
-    db: AsyncSession,
-    session_factory: async_sessionmaker[AsyncSession],
-    *,
-    worker: AgentWorker,
-    monitor: WorkerMonitor,
-    severity: str,
-    detected_value: str,
-    action: str | None,
-) -> tuple[str | None, str | None]:
-    return await _apply_monitor_action_impl(
-        db,
-        session_factory,
-        worker=worker,
-        monitor=monitor,
-        severity=severity,
-        detected_value=detected_value,
-        action=action,
-        run_monitor_agent_session=_run_monitor_agent_session,
-    )
-
-
-async def evaluate_worker_monitor(
-    db: AsyncSession,
-    session_factory: async_sessionmaker[AsyncSession],
-    *,
-    worker: AgentWorker,
-    monitor: WorkerMonitor,
-) -> dict[str, Any]:
-    return await _evaluate_worker_monitor_impl(
-        db,
-        session_factory,
-        worker=worker,
-        monitor=monitor,
-        apply_monitor_action=_apply_monitor_action,
-    )
 
 
 async def process_due_worker_monitors(session_factory: async_sessionmaker[AsyncSession]) -> dict[str, int]:

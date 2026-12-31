@@ -87,20 +87,20 @@ async def _possible_local_work(db: AsyncSession, run: WorkflowRun) -> str:
 
 
 async def _fresh_clone_root(db: AsyncSession, run: WorkflowRun) -> Path | None:
-    from ...session.workspace import _build_session_workspace_root, get_session_workspace_base_dir
+    from ...session_workspace.workspace import default_session_workspace_root
 
     session_id = await main_session_id(db, run)
     if not session_id or await db.get(Session, session_id) is None:
         return None
-    session_root = _build_session_workspace_root(await get_session_workspace_base_dir(db), session_id)
-    root = session_root / RECOVERY_DIR / f"{run.id[:8]}-{uuid.uuid4().hex[:8]}"
+    root = await default_session_workspace_root(db, session_id) / RECOVERY_DIR / f"{run.id[:8]}-{uuid.uuid4().hex[:8]}"
     root.mkdir(parents=True, exist_ok=False)
     return root
 
 
 async def _clone(db: AsyncSession, run: WorkflowRun, root: Path) -> tuple[str, str]:
+    from ...repository_identity import parse_repository
     from ..platform import dispatch
-    from ..platform.repo_ref import TOOLS, parse_repository
+    from ..platform.repo_ref import TOOLS
 
     ref = parse_repository(run.repository)
     if ref is None:
@@ -116,8 +116,8 @@ async def _clone(db: AsyncSession, run: WorkflowRun, root: Path) -> tuple[str, s
 
 
 async def _repository_refusal(db: AsyncSession, run: WorkflowRun, root: Path) -> str:
-    from ...agent_gateway.repository_root import run_repository_refusal
     from ...knowledge.sources.repository_snapshot.remote import RemoteRefusedError, parse_remote
+    from ..repository_root import run_repository_refusal
 
     code, url, _err = await safe_git.git(root, "remote", "get-url", "origin")
     try:

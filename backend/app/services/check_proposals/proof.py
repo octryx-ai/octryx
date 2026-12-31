@@ -10,9 +10,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.check_proposal_metrics import count_proof
 from ...models import CheckProposal, WorkflowRun
 from ...time_utils import utc_now
-from ..observability.check_proposal_metrics import count_proof
 from . import proof_job
 
 logger = logging.getLogger(__name__)
@@ -69,6 +69,7 @@ def _archives(cases: list[dict[str, Any]], rule: bytes) -> tuple[list[Any], list
 
 async def offer_proof(db: AsyncSession, proposal: CheckProposal, signature: dict[str, Any] | None) -> dict[str, Any]:
     from ..devices import tool_jobs
+    from ..devices.tool_job_hold import tool_job_held
 
     attempt = int(dict(proposal.proof or {}).get("attempt") or 0) + 1
     try:
@@ -77,13 +78,17 @@ async def offer_proof(db: AsyncSession, proposal: CheckProposal, signature: dict
         proposal.proof = _not_run(f"no ast-grep rule to prove: {error}", attempt)
         return proposal.proof
     cases, people = await cases_of(db, signature or {})
+    candidates = await tool_jobs.devices_of(db, people)
+    # Asked before the archives are built; ``offer`` asks again right before it stores the job.
+    if candidates and await tool_job_held(db, workspace_id=proposal.workspace_id, requested_by=None,
+                                          device_ids=candidates):
+        raise tool_jobs.ToolJobHeldError
     archives, kept = _archives(cases, rule)
     if not {case["side"] for case in kept} >= {"red", "green"}:
         proposal.proof = _not_run("no code state: the corrections carry no code from before and after the fix",
                                   attempt)
         count_proof(proposal.workspace_id, "unavailable")
         return proposal.proof
-    candidates = await tool_jobs.devices_of(db, people)
     if not candidates:
         proposal.proof = _not_run("no device: none of the runs' people has an active device", attempt)
         count_proof(proposal.workspace_id, "unavailable")
@@ -124,18 +129,28 @@ def _due(proposal: CheckProposal) -> bool:
 
 
 async def prove_due(db: AsyncSession, *, signature_of: Any = None) -> int:
+    from ..devices.tool_jobs import ToolJobHeldError
+
     if signature_of is None:
-        from ..workflow_runs.corrections import get_signature as signature_of
+        from ..check_proposal_store.signatures import get_signature as signature_of
     due = list((await db.execute(select(CheckProposal).where(CheckProposal.state == "proposed")
                                  .order_by(CheckProposal.created_at).limit(50))).scalars())
-    offered = 0
-    for proposal in [item for item in due if _due(item)][:MAX_PER_PASS]:
+    offered, tried, held = 0, 0, set()
+    for proposal in [item for item in due if _due(item)]:
+        if tried >= MAX_PER_PASS:
+            break
+        if proposal.workspace_id in held:
+            continue
         try:
             proof = await offer_proof(db, proposal, await signature_of(db, proposal.signature_id))
             offered += int(proof.get("state") == "running")
+        except ToolJobHeldError:  # an emergency stop: the proof stays due, its attempt unused, until the resume
+            held.add(proposal.workspace_id)
+            continue
         except Exception:  # noqa: BLE001 - logged; the proposal says it and the next ones are still offered
             logger.exception("check_proof.offer_failed proposal=%s", proposal.id)
             proposal.proof = _not_run("the proof could not be offered", RETRIES + 1)
+        tried += 1
         await db.commit()
     return offered
 

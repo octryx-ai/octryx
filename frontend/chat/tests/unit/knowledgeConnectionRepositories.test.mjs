@@ -19,10 +19,10 @@ import {
   repositoryConnectorConfig, repositoryConnectorKey, suffixedKey, FIRST_PAGE, CONNECTOR_KEY,
 } from "../../src/admin/components/workspaceKnowledge/connectionRepositoryModel.ts";
 import { connectionRepositoriesApi } from "../../src/admin/components/workspaceKnowledge/connectionRepositoriesApi.ts";
-import { accessModeOf, configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
-import { connectorsApi } from "../../src/admin/components/workspaceKnowledge/connectorsApi.ts";
+import { accessModeOf, configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
+import { connectorsApi } from "../../src/features/workspaceKnowledge/connectorsApi.ts";
 import { initialForm, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
-import { gitScopeSummary } from "../../src/admin/components/workspaceKnowledge/gitRepositoryScope.ts";
+import { gitScopeSummary } from "../../src/features/workspaceKnowledge/gitRepositoryScope.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -260,9 +260,14 @@ function load(relative, extra = {}) {
 const PAGE_ONE = Array.from({ length: 25 }, (_, index) => repo("PRJ", `svc-${String(index + 1).padStart(2, "0")}`));
 const PAGE_TWO = [repo("PRJ", "svc-26"), repo("PRJ", "app", { connector_key: "bitbucket-prj-app", access_mode: "read_write" })];
 
+const INSTALLED = ["GET /admin/chat/api/panel/installed-connectors", json(200, { native: [
+  { key: "confluence", label: "Confluence", knowledge: true, tools: 1 }, { key: "git_repository", label: "Git repository", knowledge: true, tools: 0 },
+] })];
+
 function pickerBackend(extra = []) {
   return backend([
     ...extra,
+    INSTALLED,
     ["GET /api/v1/workspaces/ws-1/knowledge/connections/bb-dc/repositories/", json(200, { default_branch: "develop" })],
     ["GET /api/v1/workspaces/ws-1/knowledge/connections/bb-dc/repositories", (call) => {
       const params = new URL(call.url, "http://x").searchParams;
@@ -388,7 +393,7 @@ test("rendered: the connector form offers 'From a connection' only when a connec
   assert.equal(rows(view).length, 25);
   act(() => view.unmount());
 
-  const none = backend([["GET /api/v1/workspaces/ws-1/knowledge/connections", json(403, { detail: "Forbidden" })]]);
+  const none = backend([INSTALLED, ["GET /api/v1/workspaces/ws-1/knowledge/connections", json(403, { detail: "Forbidden" })]]);
   const reader = load("admin/components/workspaceKnowledge/KnowledgeConnectorForm.tsx", { fetch: none.fetch });
   await act(async () => { view = TestRenderer.create(createElement(reader.KnowledgeConnectorForm, props)); });
   const select = view.root.findAll((node) => node.type === "select" && node.props["aria-label"] === "Source system")[0];

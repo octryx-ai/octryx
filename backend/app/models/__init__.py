@@ -17,12 +17,8 @@ from .design.design_traceability import DesignArtifactTraceLink
 from .integration.channel_config import ChannelConfig, FlowPostTarget
 from .integration.connector_health import ConnectorHealth, ConnectorHealthLog
 from .integration.connector_policy import ConnectorPolicy
-from .integration.connector_watcher import (
-    ConnectorWatcher,
-    ConnectorWatcherEvent,
-    ConnectorWatcherRule,
-    ConnectorWatcherRuleDecision,
-)
+from .integration.connector_watcher import ConnectorWatcher, ConnectorWatcherEvent
+from .integration.connector_watcher import ConnectorWatcherRule, ConnectorWatcherRuleDecision
 from .integration.outbound_webhook import OutboundWebhook, OutboundWebhookDelivery
 from .integration.webhook import Webhook, WebhookEvent
 from .notification.notification_delivery import NotificationDeliveryLog, NotificationSubscription, NotificationTemplate
@@ -70,6 +66,8 @@ from .project.knowledge_structured import (
 from .project.knowledge_packages import KnowledgePackage, KnowledgePackageDocument
 from .project.knowledge_bindings import KnowledgeWorkspaceBinding
 from .project.knowledge_memory import KnowledgeMemoryItem
+from .project.knowledge_verification import KnowledgeVerification
+from .project.knowledge_answer_correction import KnowledgeAnswerCorrection
 from .project.knowledge_answer_feedback import KnowledgeAnswerFeedback, KnowledgeAnswerFeedbackAspect
 from .project.knowledge_source_sync import KnowledgeSourceConnector, KnowledgeSourceSyncItem, KnowledgeSourceSyncRun
 from .project.repository_git_token import RepositoryGitToken
@@ -157,13 +155,10 @@ from .runtime.work_item_handoff import WorkItemHandoff, WorkItemHandoffAttachmen
 from .runtime.process_lease import RuntimeProcessLease
 from .runtime.scheduler_coordination import SchedulerJobApplication, SchedulerOwnerLease
 from .runtime.provider_oauth_config import ProviderOAuthConfig
-from .runtime.observability import (
-    APIRequestMetric,
-    BackgroundWorkerRunState,
-    PlatformHealthCheck,
-)
+from .runtime.observability import APIRequestMetric, BackgroundWorkerRunState, PlatformHealthCheck
 from .runtime.python_script import SavedPythonScript
 from .runtime.runtime_process import RuntimeProcess
+from .runtime.work_external_action import WorkExternalAction  # noqa: F401
 from .runtime.secure_work import (
     WorkCicdActionPolicy,  # noqa: F401
     WorkCicdActionRequest,  # noqa: F401
@@ -337,6 +332,8 @@ __all__ = [
     "KnowledgePackageDocument",
     "KnowledgeWorkspaceBinding",
     "KnowledgeMemoryItem",
+    "KnowledgeAnswerCorrection",
+    "KnowledgeVerification",
     "KnowledgeAnswerFeedback",
     "KnowledgeAnswerFeedbackAspect",
     "KnowledgeSourceConnector",

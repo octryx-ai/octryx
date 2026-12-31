@@ -7,7 +7,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .stream import session_stream_manager
+from ..session_contracts.live_stream import session_stream_manager
+from ..session_contracts.turn_end import CompletedTurnHandler, UnfinishedTurnHandler
 from .turn_completion import ChatTurnCompletionResult, finalize_chat_turn_after_agent_stream
 from .turn_event_payloads import approval_request_payload, run_state_payload
 from .turn_follow_up import schedule_completion_follow_up
@@ -34,8 +35,11 @@ async def settle_turn_after_stream(
     session_id: str,
     session_factory,
     request_id: str | None,
+    on_turn_unfinished: UnfinishedTurnHandler,
+    on_turn_completed: CompletedTurnHandler,
 ) -> ChatTurnCompletionResult:
-    result = await finalize_chat_turn_after_agent_stream(db, session_id=session_id)
+    result = await finalize_chat_turn_after_agent_stream(
+        db, session_id=session_id, on_turn_unfinished=on_turn_unfinished)
     await db.commit()
     if result.session_status == "pending_approval":
         await session_stream_manager.publish(session_id, "approval_request", approval_request_payload())
@@ -51,6 +55,7 @@ async def settle_turn_after_stream(
             session_id=session_id,
             request_id=request_id,
             completion_follow_up=result.completion_follow_up,
+            on_turn_completed=on_turn_completed,
         )
     await _workflow_turn_ended(session_id, failed=False, session_factory=session_factory)
     return result

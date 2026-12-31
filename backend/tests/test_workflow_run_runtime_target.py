@@ -14,14 +14,11 @@ from app.services.devices.runner_pool import RUNNER_ROOT
 from tests import scripted_pool_support
 from tests.device_job_session_parity_support import GATEWAY, REMOTE, _device, _headers, _register
 from tests.devices.device_support import RecordingConnection, device_with_grant, enable_device_runs, user_named
+from tests.own_session_support import own_sessions  # noqa: F401 - fixture
 from tests.phased_workflow_fixtures import admin_user
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.server_build_lock import server_build_lock_lifted  # noqa: F401 - the switch test's server start
-from tests.workflow_acceptance_support import (  # noqa: F401 - the stubbed Jira and GitHub fixture
-    _settle,
-    _workspace,
-    systems,
-)
+from tests.workflow_acceptance_support import _settle, _workspace, systems  # noqa: F401 - fixture
 
 pytestmark = pytest.mark.usefixtures("scripted_pool")
 
@@ -75,7 +72,6 @@ def _report(run: WorkflowRun, branch: dict, environment: dict | None = None, rem
             "remote_url": remote, "branch": branch, **({"environment": environment} if environment else {})}
 
 
-@pytest.mark.asyncio
 async def test_a_device_target_prepares_on_the_device_before_the_clarify_turn_runs_there(
         client, auth_headers, db, systems):  # noqa: F811
     project, item, device = await _device_workspace(db, systems)
@@ -127,7 +123,6 @@ async def test_a_device_target_prepares_on_the_device_before_the_clarify_turn_ru
     assert run.current_node_id == "clarify" and job.status == "idle" and job.device_id == device.id
 
 
-@pytest.mark.asyncio
 async def test_a_foreign_device_a_folder_outside_the_allowlist_or_a_malformed_target_is_refused(
         client, auth_headers, db, systems):  # noqa: F811
     _project, item, device = await _device_workspace(db, systems)
@@ -148,6 +143,7 @@ async def test_a_foreign_device_a_folder_outside_the_allowlist_or_a_malformed_ta
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("own_sessions")
 async def test_an_offline_device_holds_the_run_waiting_for_device_until_it_connects(
         client, auth_headers, db, systems):  # noqa: F811
     _project, item, device = await _device_workspace(db, systems, online=False)
@@ -155,8 +151,8 @@ async def test_an_offline_device_holds_the_run_waiting_for_device_until_it_conne
     assert status == 200, body
     run_id, session_id = body["run"]["id"], body["session_id"]
     view = await _settle(client, auth_headers, run_id)
-    assert (view["status"], view["waiting_kind"], view["current_node"]["id"]) == (
-        "waiting", "waiting_for_device", "prepare")
+    assert (view["status"], view["waiting_kind"]) == ("waiting", "waiting_for_device")
+    assert view["current_node"]["id"] == "prepare"
     assert "Mac" in view["waiting"]["question"] and "is offline" in view["waiting"]["question"]
     assert view["runtime_target"]["online"] is False and await _jobs(db, session_id) == []
     assert "change_runtime" in {action["key"] for action in view["actions"]}
@@ -174,7 +170,6 @@ async def test_an_offline_device_holds_the_run_waiting_for_device_until_it_conne
     assert [body["workflow_run_id"] for kind, body in connection.sent if kind == "job_offer"] == [run_id]
 
 
-@pytest.mark.asyncio
 async def test_a_folder_of_another_repository_never_counts_as_prepared(client, auth_headers, db, systems):  # noqa: F811
     project, item, device = await _device_workspace(db, systems)
     status, body = await _start(client, auth_headers, item, _target(device))
@@ -189,7 +184,6 @@ async def test_a_folder_of_another_repository_never_counts_as_prepared(client, a
     assert run.status == "paused" and "not the run's repository" in run.context["actions"]["prepare"]["reason"]
 
 
-@pytest.mark.asyncio
 async def test_switching_the_target_is_an_explicit_action_that_prepares_the_new_runtime(
         client, auth_headers, db, systems, server_build_lock_lifted, scripted_pool):  # noqa: F811
     from app.services.workflow_runs.runtime_target.send_guard import send_refusal
@@ -224,7 +218,6 @@ async def test_switching_the_target_is_an_explicit_action_that_prepares_the_new_
     assert any(event["kind"] == "runtime_target_changed" for event in events)
 
 
-@pytest.mark.asyncio
 async def test_a_follow_up_on_an_active_server_runs_thread_goes_to_the_pool_not_into_a_mismatch(
         client, auth_headers, db, systems, server_build_lock_lifted, scripted_pool):  # noqa: F811
     project, item, _device = await _device_workspace(db, systems)
@@ -245,7 +238,6 @@ async def test_a_follow_up_on_an_active_server_runs_thread_goes_to_the_pool_not_
     assert follow_up.device_id == scripted_pool_support.RUNNER_ID  # the pool kept the thread on the run's runner
 
 
-@pytest.mark.asyncio
 async def test_the_start_dialog_offers_the_requesters_devices_and_defaults_to_their_last_choice(
         client, auth_headers, db, systems):  # noqa: F811
     project, item, device = await _device_workspace(db, systems)
@@ -261,7 +253,6 @@ async def test_the_start_dialog_offers_the_requesters_devices_and_defaults_to_th
     assert (await db.get(UserDevice, device.id)).owner_user_id == (await admin_user(db)).id
 
 
-@pytest.mark.asyncio
 async def test_switching_the_folder_keeps_the_runs_model_unless_the_switch_names_one(
         client, auth_headers, db, systems, monkeypatch):  # noqa: F811
     from app.services.devices import device_models

@@ -1,0 +1,61 @@
+/* Workflows list and check results: the view under the page tabs. Tokens only, so both themes follow. */
+.workflows-view, .workflows-results { display: grid; gap: var(--ds-space-3); align-content: start; min-width: 0; }
+.workflows-view > .aw-list-head { gap: var(--ds-space-3); }
+.workflows-view .admin-panel__hint { margin: 0; color: var(--cs-ink-muted); }
+.workflows-view .ds-segments { justify-self: start; max-width: 100%; }
+
+.workflows-view .aw-switch { min-height: var(--ds-control-md); color: var(--cs-ink); }
+.workflows-view .aw-switch input { accent-color: var(--cs-accent); }
+.workflows-view .aw-switch input:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.workflows-view .aw-switch input[aria-disabled="true"] { cursor: progress; opacity: 0.6; }
+
+.workflows-switch-problem {
+  max-width: 24rem; margin: var(--ds-space-1) 0 0; color: var(--cs-danger-ink); font-size: var(--ds-text-xs);
+  white-space: normal; overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .aw-page > .aw-tabs-host > .ds-segments--regular .ds-segments__tab,
+  .workflows-view .ds-segments .ds-segments__tab,
+  .workflows-view .admin-panel__action-btn,
+  .workflows-view .aw-toolbar .admin-users__toolbar-input,
+  .workflows-view .aw-toolbar .admin-users__toolbar-select,
+  .workflows-view .admin-panel__checkbox,
+  .workflows-view .aw-switch { min-height: var(--ds-control-touch); }
+
+  .workflows-view .aw-switch { min-width: var(--ds-control-touch); }
+  .workflows-view .aw-toolbar__spacer { display: none; }
+  .workflows-view .aw-toolbar > .admin-panel__action-btn { flex: 1 1 auto; justify-content: center; }
+
+  /* One workflow is a compact card of three lines: name and switch, status and runs, last change and by whom. The name,
+     the status and the switch say what they are, so only the other values keep their label, on the same line. */
+  .workflows-view .workflows-table.aw-cards tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; box-sizing: border-box;
+    gap: var(--ds-space-1) var(--ds-space-3); padding: var(--ds-space-3);
+  }
+  .workflows-view .workflows-table.aw-cards td { width: auto; min-width: 0; padding: 0; }
+  .workflows-view .workflows-table .workflows-table__name { grid-area: 1 / 1; }
+  .workflows-view .workflows-table .workflows-table__active { grid-area: 1 / 2; }
+  .workflows-view .workflows-table .workflows-table__status { grid-area: 2 / 1; }
+  .workflows-view .workflows-table .workflows-table__runs { grid-area: 2 / 2; text-align: right; }
+  .workflows-view .workflows-table .workflows-table__changed { grid-area: 3 / 1; }
+  .workflows-view .workflows-table .workflows-table__by { grid-area: 3 / 2; max-width: 11rem; text-align: right; }
+  /* Why a switch failed needs the card's full width. */
+  .workflows-view .workflows-table .workflows-table__active:has(.workflows-switch-problem) { grid-area: 4 / 1 / auto / -1; }
+  .workflows-view .workflows-table .workflows-switch-problem { max-width: none; }
+
+  .workflows-view .workflows-table.aw-cards :is(.workflows-table__changed, .workflows-table__by, .workflows-table__runs) {
+    color: var(--cs-ink-muted); font-size: var(--ds-text-xs);
+  }
+  .workflows-view .workflows-table.aw-cards td[data-l]::before {
+    content: attr(data-l) " "; display: inline; color: inherit; font-size: inherit; font-weight: inherit;
+    letter-spacing: normal; text-transform: none;
+  }
+  .workflows-view .workflows-table.aw-cards
+    :is(.workflows-table__name, .workflows-table__status, .workflows-table__active)[data-l]::before { content: none; }
+
+  /* The search icon is centred on the taller field. */
+  .workflows-view > .aw-list-head > .aw-toolbar:not([role])::before {
+    top: calc((var(--ds-control-touch) - var(--ds-icon-md)) / 2);
+  }
+}

@@ -1,4 +1,4 @@
-import { formatDateTime as formatCanonicalDateTime } from "../../admin/utils/dateTime";
+import { formatDateTime as formatCanonicalDateTime } from "../../features/format/dateTime";
 import { sourceMatches } from "./incident/workSourceModel";
 import type { WorkFilters } from "./workTypes";
 import type { WorkItem } from "./workItemTypes";
@@ -16,6 +16,10 @@ export const EMPTY_WORK_FILTERS: WorkFilters = {
   fixVersions: [],
   sprints: [],
 };
+
+export function hasActiveFilters(filters: WorkFilters): boolean {
+  return Object.values(filters).some((value) => (typeof value === "string" ? value.trim() : value).length > 0);
+}
 
 export const WORK_AUTOMATION_FILTERS = [
   { value: "octryx_requested", label: "Octryx requested" },

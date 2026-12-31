@@ -27,13 +27,13 @@ def visible_to(workspace_project_id: str, user_id: str):
     )
 
 
+def unexpired(now: datetime):
+    return or_(KnowledgeMemoryItem.expires_at.is_(None), KnowledgeMemoryItem.expires_at > now)
+
+
 def recallable(now: datetime):
     item = KnowledgeMemoryItem
-    return and_(
-        item.state.in_(RECALLABLE_STATES),
-        item.text.is_not(None),
-        or_(item.expires_at.is_(None), item.expires_at > now),
-    )
+    return and_(item.state.in_(RECALLABLE_STATES), item.text.is_not(None), unexpired(now))
 
 
 def is_expired(row: KnowledgeMemoryItem, now: datetime) -> bool:
@@ -65,4 +65,12 @@ async def load_for_change(
     return row
 
 
-__all__ = ["RECALLABLE_STATES", "is_expired", "load_for_change", "may_change", "recallable", "visible_to"]
+__all__ = [
+    "RECALLABLE_STATES",
+    "is_expired",
+    "load_for_change",
+    "may_change",
+    "recallable",
+    "unexpired",
+    "visible_to",
+]

@@ -70,7 +70,7 @@ test("on wide screens every header action is labelled, and there is no theme swi
   assert.equal(buttons[1].props["aria-haspopup"], "menu");
   for (const button of buttons) assert.ok(button.props["aria-label"], "accessible name");
   assert.equal(buttons.filter((button) => /theme/.test(button.props["aria-label"])).length, 0);
-  assert.equal(buttons.at(-1).props["aria-label"], "Open execution trace (3 events)");
+  assert.equal(buttons.at(-1).props["aria-label"], "Open execution trace · 3 events · Trace 3");
   act(() => view.unmount());
 });
 

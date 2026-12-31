@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import {
   approveReview, loadVersion, publishVersion, retireVersion, saveDraftNote, submitVersion,
 } from "./policyEngineApi";
-import { refusalText } from "./policyEngineVersions";
-import type { PolicyVersion } from "./policyEngineVersions";
+import { refusalText } from "../../../features/policyEngine/policyEngineVersions";
+import type { PolicyVersion } from "../../../features/policyEngine/policyEngineVersions";
 import { lineDiff, readHistory, readReview } from "./policyLifecycleModel";
 import type { HistoryRow, Review } from "./policyLifecycleModel";
-import type { PolicyItem } from "./policyCatalogModel";
+import type { PolicyItem } from "../../../features/policyEngine/policyCatalogModel";
 import { LifecycleChanges, LifecycleChecks, LifecycleHistory, LifecycleReview, LifecycleTimeline } from "./PolicyLifecycleParts";
+import { getLocale, text as t, useLocale } from "../../../i18n/index";
 import "./policyDrawers.css";
 
 type Act = (action: () => Promise<unknown>, done: string) => Promise<void>;
@@ -26,21 +27,22 @@ function LifecycleFooter({ working, state, busy, oneStep, review, act, submit, p
   publishOwn: () => Promise<void>;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   return (
     <>
       {working ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--danger" data-testid="lifecycle-discard" disabled={busy}
-        onClick={() => void act(() => retireVersion(working.version), `Version ${working.version} withdrawn.`)}>{state === "in_review" ? "Withdraw" : "Discard draft"}</button> : null}
+        onClick={() => void act(() => retireVersion(working.version), t(locale, `Version ${working.version} withdrawn.`, `Version ${working.version} zurückgezogen.`))}>{state === "in_review" ? t(locale, "Withdraw", "Zurückziehen") : t(locale, "Discard draft", "Entwurf verwerfen")}</button> : null}
       <span className="policies__spacer" />
-      <button type="button" className="admin-panel__action-btn" onClick={onClose}>Close</button>
-      {oneStep ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="lifecycle-publish-own" disabled={busy} onClick={() => void publishOwn()}>Publish</button> : null}
-      {state === "draft" && !oneStep ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="lifecycle-submit" disabled={busy} onClick={() => void submit()}>Submit for review</button> : null}
+      <button type="button" className="admin-panel__action-btn" onClick={onClose}>{t(locale, "Close", "Schliessen")}</button>
+      {oneStep ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="lifecycle-publish-own" disabled={busy} onClick={() => void publishOwn()}>{t(locale, "Publish", "Veröffentlichen")}</button> : null}
+      {state === "draft" && !oneStep ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="lifecycle-submit" disabled={busy} onClick={() => void submit()}>{t(locale, "Submit for review", "Zur Prüfung einreichen")}</button> : null}
       {state === "in_review" && !oneStep ? (
         <>
           <button type="button" className="admin-panel__action-btn" data-testid="lifecycle-approve" disabled={busy || !review?.viewer.canApprove}
-            title={review && !review.viewer.canApprove ? "Four-eyes: another platform admin approves." : undefined}
-            onClick={() => void act(() => approveReview(working!.approvalId!), "Review approved.")}>Approve</button>
+            title={review && !review.viewer.canApprove ? t(locale, "Four-eyes: another platform admin approves.", "Vier-Augen-Prinzip: Ein anderer Plattform-Admin genehmigt.") : undefined}
+            onClick={() => void act(() => approveReview(working!.approvalId!), t(locale, "Review approved.", "Prüfung genehmigt."))}>{t(locale, "Approve", "Genehmigen")}</button>
           <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="lifecycle-publish" disabled={busy || review?.status !== "approved"}
-            onClick={() => void act(() => publishVersion(working!.version, working!.approvalId), `Version ${working!.version} published.`)}>Publish</button>
+            onClick={() => void act(() => publishVersion(working!.version, working!.approvalId), t(locale, `Version ${working!.version} published.`, `Version ${working!.version} veröffentlicht.`))}>{t(locale, "Publish", "Veröffentlichen")}</button>
         </>
       ) : null}
     </>
@@ -72,14 +74,14 @@ function lifecycleActions({ working, state, note, onChanged, setBusy, setProblem
   const submit = () => act(async () => {
     if (working && note !== (working.note ?? "")) await saveDraftNote(working.version, note);
     await submitVersion(working!.version);
-  }, "Submitted: another platform admin must approve it.");
+  }, t(getLocale(), "Submitted: another platform admin must approve it.", "Eingereicht: Ein anderer Plattform-Admin muss genehmigen."));
   const publishOwn = () => act(async () => {
     if (working && state === "draft") {
       if (note !== (working.note ?? "")) await saveDraftNote(working.version, note);
       await submitVersion(working.version);
     }
     await publishVersion(working!.version, null, true);
-  }, `Version ${working?.version} published (self-approved).`);
+  }, t(getLocale(), `Version ${working?.version} published (self-approved).`, `Version ${working?.version} veröffentlicht (selbst genehmigt).`));
   return { act, submit, publishOwn };
 }
 
@@ -98,6 +100,7 @@ export function PolicyLifecycleDrawer({ working, published, items, history, sche
   onChanged: (message: string) => Promise<void>;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const [review, setReview] = useState<Review | null>(null);
   const [note, setNote] = useState(working?.note ?? "");
   const [busy, setBusy] = useState(false);
@@ -116,12 +119,12 @@ export function PolicyLifecycleDrawer({ working, published, items, history, sche
   const { act, submit, publishOwn } = lifecycleActions({ working, state, note, onChanged, setBusy, setProblem });
   const oneStep = selfApproval && (state === "draft" || (state === "in_review" && review?.status !== "approved"));
 
-  const title = working ? `${state === "in_review" ? "In review" : "Draft"} v${working.version}` : "Version history";
+  const title = working ? `${state === "in_review" ? t(locale, "In review", "In Prüfung") : t(locale, "Draft", "Entwurf")} v${working.version}` : t(locale, "Version history", "Versionsverlauf");
   const footer = <LifecycleFooter working={working} state={state} busy={busy} oneStep={oneStep} review={review} act={act}
     submit={submit} publishOwn={publishOwn} onClose={onClose} />;
 
   return (
-    <SettingsDrawer eyebrow="Policy set · lifecycle" title={title} size="detail" onClose={onClose} footer={footer}>
+    <SettingsDrawer eyebrow={t(locale, "Policy set · lifecycle", "Richtliniensatz · Lebenszyklus")} title={title} size="detail" onClose={onClose} footer={footer}>
       <div data-testid="policy-lifecycle" className="policies__pane">
         {working ? <LifecycleTimeline state={state} changes={changes} selfApproval={selfApproval} published={published} /> : null}
         {problem ? <p className="workspace-classification__message" role="alert" data-testid="lifecycle-problem">{problem}</p> : null}

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { groupAttention, isDone, needsYou, problemItems } from "./companionGroups";
-import { type Attention, type AttentionItem } from "./companionTypes";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { isDone, needsYou, problemItems } from "./companionGroups";
+import { nowGroups } from "./companionNowGroups";
+import { type Attention, type AttentionItem } from "../../features/companion/companionTypes";
 import { HANDOVER_ACCEPTED, quietUntilText } from "./companionHandoverModel";
-import { RUN_STATE_LABEL, humanize, runStatePhrase, targetPhrase } from "./companionLabels";
 import { CompanionFooter, type CompanionFooterProps } from "./CompanionFooter";
-import { ItemCard, type Accepted } from "./CompanionItemCard";
+import type { Accepted } from "./CompanionItemCard";
 import { CompanionJobs } from "./CompanionJobs";
 import { CompanionPool } from "./CompanionPool";
+import { CompanionSection } from "./CompanionSection";
 import { SidePanel } from "../../layout/SidePanel";
 import type { WatchJob } from "./CompanionJobDetail";
 
@@ -21,6 +22,7 @@ type PanelProps = {
   attention: Attention | null;
   problem: string | null;
   onClose: () => void;
+  onRetry?: () => void;
   onDone: (key: string) => void;
   onOpenAgents: () => void;
   footer: CompanionFooterProps;
@@ -51,24 +53,37 @@ function useNow(fast: boolean, now: () => number): number {
 /** Answered cards held at their place until they leave, even when a reload already dropped them. */
 function useHeld(items: AttentionItem[], onDone: (key: string) => void, answeredMs: number) {
   const [held, setHeld] = useState<Record<string, AttentionItem>>({});
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The key that came before each held card, so it is put back where it stood.
   const before = useRef<Record<string, string | null>>({});
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const closed = useRef(false);
+  // Closing the panel ends the wait: a card still saying "Answered" is done now, so it cannot come back on reopening.
+  useEffect(() => {
+    const waiting = timers.current;
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      waiting.forEach((timer, key) => { clearTimeout(timer); doneRef.current(key); });
+      waiting.clear();
+    };
+  }, []);
   const answer = useCallback((key: string) => {
     const index = items.findIndex((entry) => entry.key === key);
-    if (index < 0) { onDone(key); return; }
+    if (index < 0 || closed.current) { doneRef.current(key); return; }
     before.current[key] = index > 0 ? items[index - 1].key : null;
     setHeld((current) => ({ ...current, [key]: items[index] }));
-    timers.current.push(setTimeout(() => {
+    timers.current.set(key, setTimeout(() => {
+      timers.current.delete(key);
       setHeld((current) => {
         const { [key]: _gone, ...rest } = current;
         return rest;
       });
       delete before.current[key];
-      onDone(key);
+      doneRef.current(key);
     }, answeredMs));
-  }, [answeredMs, items, onDone]);
+  }, [answeredMs, items]);
   const withHeld = (list: AttentionItem[], belongs: (item: AttentionItem) => boolean) => {
     const result = [...list];
     for (const item of Object.values(held)) {
@@ -79,25 +94,7 @@ function useHeld(items: AttentionItem[], onDone: (key: string) => void, answered
     }
     return result;
   };
-  return { held, answer, withHeld };
-}
-
-function Section({ title, items, empty, testId, held, ...rest }: {
-  title: string; items: AttentionItem[]; empty?: string; testId: string; now: number; held: Record<string, AttentionItem>;
-  onAnswered: (key: string) => void; onAccepted: Accepted;
-}) {
-  if (!items.length && !empty) return null;
-  const open = items.filter((item) => !held[item.key]).length;
-  return (
-    <section className="octryx-panel__section" aria-label={title} data-testid={testId}>
-      <h3 className="octryx-panel__heading">{title}{open ? ` (${open})` : ""}</h3>
-      {items.length ? (
-        <ul className="octryx-panel__list">
-          {items.map((item) => <ItemCard key={item.key} item={item} answered={Boolean(held[item.key])} {...rest} />)}
-        </ul>
-      ) : <p className="octryx-panel__hint">{empty}</p>}
-    </section>
-  );
+  return { held, answer, withHeld, closed };
 }
 
 const GEAR = (
@@ -107,26 +104,58 @@ const GEAR = (
   </svg>
 );
 
+/** `stale`: what was loaded before the problem is still shown. */
+function LoadProblem({ problem, stale, onRetry }: { problem: string; stale: boolean; onRetry?: () => void }) {
+  return (
+    <div className="octryx-panel__section" role="status">
+      <p className="octryx-panel__hint" data-testid="octryx-problem">{problem}</p>
+      {stale ? <p className="octryx-panel__hint" data-testid="octryx-stale">This is what was last loaded.</p> : null}
+      {onRetry ? <button type="button" className="admin-panel__action-btn octryx-jobs__back" onClick={onRetry}>Try again</button> : null}
+    </div>
+  );
+}
+
+type SharedSectionProps = Pick<ComponentProps<typeof CompanionSection>, "now" | "held" | "onAnswered" | "onAccepted" | "onOpenChat">;
+
+const isNeeds = (item: AttentionItem) => needsYou([item]).length > 0;
+const isProblem = (item: AttentionItem) => problemItems([item]).length > 0;
+
+function NowSections({ attention, withHeld, shared }: {
+  attention: Attention; withHeld: ReturnType<typeof useHeld>["withHeld"]; shared: SharedSectionProps;
+}) {
+  // Each run once, by precedence Needs you > Problems > Running > Done. An answered card stands for its run until it leaves.
+  const answeredRuns = new Set(Object.values(shared.held).map((item) => item.runId));
+  const groups = nowGroups(attention.items ?? [], (attention.running ?? []).filter((run) => !answeredRuns.has(run.key)));
+  return (
+    <>
+      <CompanionSection title="Needs you" items={withHeld(groups.needs, isNeeds)} runs={groups.waitingRuns}
+        empty="Nothing needs you right now." testId="octryx-needs" {...shared} />
+      <CompanionSection title="Problems" items={withHeld(groups.problems, isProblem)} runs={groups.problemRuns}
+        testId="octryx-problems" {...shared} />
+      <CompanionSection title="Running" runs={groups.running} testId="octryx-working" {...shared} />
+      {/* The heading names the window: Done keeps three days, Jobs only the last 24 hours. */}
+      <CompanionSection title="Done in the last 3 days" items={withHeld(groups.done, isDone)} testId="octryx-done" {...shared} />
+    </>
+  );
+}
+
 export function CompanionPanel({
-  attention, problem, onClose, onDone, onOpenAgents, footer, watchJob, onOpenSession, isAdmin = false, now = Date.now,
+  attention, problem, onClose, onRetry, onDone, onOpenAgents, footer, watchJob, onOpenSession, isAdmin = false, now = Date.now,
   answeredMs = ANSWERED_MS,
 }: PanelProps) {
   const [view, setView] = useState<View>("now");
   const [accepted, setAccepted] = useState<string | null>(null);
   const items = attention?.items ?? [];
   const time = useNow(items.some((item) => item.expiresAt), now);
-  const { held, answer, withHeld } = useHeld(items, onDone, answeredMs);
+  const { held, answer, withHeld, closed } = useHeld(items, onDone, answeredMs);
   const onAccepted: Accepted = (sessionId) => {
+    if (closed.current) return;
     setAccepted(HANDOVER_ACCEPTED);
     if (sessionId) onOpenSession?.(sessionId);
   };
-  const shared = { now: time, held, onAnswered: answer, onAccepted };
+  const onOpenChat = onOpenSession && ((sessionId: string) => { onClose(); onOpenSession(sessionId); });
+  const shared = { now: time, held, onAnswered: answer, onAccepted, onOpenChat };
   const quiet = attention ? quietUntilText(attention.quiet) : "";
-  // Each run once, by precedence Needs you > Problems > Running > Done; Running lists only runs still going.
-  const groups = groupAttention(items, attention?.running ?? []);
-  const running = groups.running;
-  const isNeeds = (item: AttentionItem) => needsYou([item]).length > 0;
-  const isProblem = (item: AttentionItem) => problemItems([item]).length > 0;
   const headerActions = (
     <>
       {quiet ? <span className="octryx-panel__meta" data-testid="octryx-quiet">{quiet}</span> : null}
@@ -149,32 +178,14 @@ export function CompanionPanel({
           </>
         ) : null}
         {view === "jobs" ? <CompanionJobs watchJob={watchJob} isAdmin={isAdmin} now={now} /> : null}
-        {view === "pool" ? <CompanionPool onOpenSession={onOpenSession} /> : null}
+        {view === "pool" ? <CompanionPool onOpenSession={onOpenSession} now={now} /> : null}
         {view === "now" ? (
           <>
-            {problem ? <p className="octryx-panel__hint" role="status" data-testid="octryx-problem">{problem}</p> : null}
+            {problem ? <LoadProblem problem={problem} stale={Boolean(attention)} onRetry={onRetry} /> : null}
+            {!attention && !problem
+              ? <p className="octryx-panel__hint" role="status" data-testid="octryx-now-loading">Loading what needs you…</p> : null}
             {accepted ? <p className="octryx-panel__hint" role="status" data-testid="octryx-accepted">{accepted}</p> : null}
-            <Section title="Needs you" items={withHeld(groups.needs, isNeeds)} empty="Nothing needs you right now." testId="octryx-needs" {...shared} />
-            <Section title="Problems" items={withHeld(groups.problems, isProblem)} testId="octryx-problems" {...shared} />
-            {running.length ? (
-              <section className="octryx-panel__section" aria-label="Running" data-testid="octryx-working">
-                <h3 className="octryx-panel__heading">Running ({running.length})</h3>
-                <ul className="octryx-panel__list">
-                  {running.map((run) => (
-                    <li key={run.key} className={`octryx-panel__run octryx-panel__run--${run.state}`}>
-                      <strong>{run.label}</strong>
-                      <span className="octryx-panel__meta">
-                        {[runStatePhrase(run.status, run.currentNode, run.waitingKind, RUN_STATE_LABEL[run.state], run.pauseReason),
-                          runStatePhrase(run.status, run.currentNode, run.waitingKind, "") === "Waiting for merge" ? "" : humanize(run.currentNode), run.target?.deviceName ? `on ${run.target.deviceName}${run.target.online === false ? " · offline" : ""}` : targetPhrase(run.target)].filter(Boolean).join(" · ")}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {/* The window is in the heading: Done keeps runs of three days, Jobs lists the last 24 hours, so "Done (4)" next to
-                one finished job is explained where it is read. */}
-            <Section title="Done in the last 3 days" items={withHeld(groups.done, isDone)} testId="octryx-done" {...shared} />
+            {attention ? <NowSections attention={attention} withHeld={withHeld} shared={shared} /> : null}
             <button type="button" className="admin-panel__action-btn" onClick={onOpenAgents}>Open Agents</button>
           </>
         ) : null}

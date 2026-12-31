@@ -13,14 +13,14 @@ from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
 from app.services.data_classification.policy_rules import ClassificationPolicy
 from app.services.data_classification.policy_validation import normalize_policy_levels
-from app.services.policy_engine.cedar_text import glob_to_like, literal
-from app.services.policy_engine.engine import compile_policy_set, validate_policy_text
 from app.services.policy_engine.translator import (
     WorkspaceSources,
     instance_baseline,
     workspace_gateway_policies,
     workspace_model_policies,
 )
+from app.services.policy_evaluation.cedar_text import glob_to_like, literal
+from app.services.policy_evaluation.engine import compile_policy_set, validate_policy_text
 
 GOLDENS = Path(__file__).parents[2] / "fixtures" / "policy_engine"
 WORKSPACE = "11111111-2222-3333-4444-555555555555"

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
+import { text as t, useLocale } from "../../../i18n/index";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
 import { AddDatabaseConnectorModal } from "../connectorsTab/AddDatabaseConnectorModal";
 import { AddDatabaseToolModal } from "../connectorsTab/AddDatabaseToolModal";
 import "../automation/automationPages.css";
-import "../adminDetailFacts.css";
+import "../../../features/navigation/adminDetailFacts.css";
 import "./databases.css";
-import { AdminHeaderActions } from "../AdminHeaderSlot";
+import { AdminHeaderActions } from "../../../features/navigation/AdminHeaderSlot";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
 import { databaseNeedsAttention, databaseState, type DatabaseCard, type RecentQuery } from "./databasePresenters";
 import {
@@ -23,6 +24,7 @@ type AdminDatabasesTabProps = { ctx: Record<string, unknown> };
 // tool count and a real health check; a row opens the database in the side panel; the recent queries by agents are a
 // second table below. The safety rules and what the states mean are in the page help (help/admin/databases.md).
 export function AdminDatabasesTab({ ctx }: AdminDatabasesTabProps) {
+  const locale = useLocale();
   const {
     databaseConnectors = [],
     expandedDatabaseConnector,
@@ -34,7 +36,8 @@ export function AdminDatabasesTab({ ctx }: AdminDatabasesTabProps) {
     setDatabaseConnectors,
     setShowAddDatabaseConnector,
   } = ctx as Record<string, any>;
-  const [queries, setQueries] = useState<RecentQuery[]>([]);
+  // Null when the last load failed: that is not the same as "no queries".
+  const [queries, setQueries] = useState<RecentQuery[] | null>([]);
   const [filter, setFilter] = useState<"all" | "attention">("all");
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,7 +59,7 @@ export function AdminDatabasesTab({ ctx }: AdminDatabasesTabProps) {
 
   const togglePause = (connector: DatabaseCard) => togglePauseDatabase(connector, { readJson, setDatabaseConnectors, setBusy, setError });
   const remove = (connector: DatabaseCard) => removeDatabase(connector, { handleDeleteDatabaseConnector, setRemoving, setBusy, setError });
-  const state = open ? databaseState(open) : null;
+  const state = open ? databaseState(open, locale) : null;
 
   return (
     <div className="databases-page">
@@ -64,8 +67,8 @@ export function AdminDatabasesTab({ ctx }: AdminDatabasesTabProps) {
       <DatabasesTable cards={cards} shown={shown} openId={open?.id ?? null} onOpen={handleExpandDatabaseConnector}
         onAdd={openAdd} />
 
-      <h2 className="databases-page__section">Recent queries</h2>
-      <RecentQueriesTable queries={queries} />
+      <h2 className="databases-page__section">{t(locale, "Recent queries", "Letzte Abfragen")}</h2>
+      <RecentQueriesTable queries={queries} onReload={() => void loadQueries()} />
 
       {open && state ? (
         <DatabaseSidePanel open={open} state={state} ctx={ctx} onClose={() => handleExpandDatabaseConnector(open)} footer={
@@ -81,11 +84,11 @@ export function AdminDatabasesTab({ ctx }: AdminDatabasesTabProps) {
   );
 }
 
-async function loadRecentQueries(readJson: (url: string) => Promise<any>, setQueries: (rows: RecentQuery[]) => void) {
+async function loadRecentQueries(readJson: (url: string) => Promise<any>, setQueries: (rows: RecentQuery[] | null) => void) {
   try {
     setQueries(await readJson("/admin/chat/api/panel/database-query-runs?limit=10"));
   } catch {
-    setQueries([]);
+    setQueries(null);
   }
 }
 
@@ -104,17 +107,19 @@ function DatabasesHeader({
   attention: number;
   onAdd: () => void;
 }) {
+  const locale = useLocale();
   return (
     <>
       <AdminHeaderActions>
         <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" onClick={onAdd}
           data-testid="database-add">
-          Add database
+          {t(locale, "Add database", "Datenbank hinzufügen")}
         </button>
       </AdminHeaderActions>
       <SegmentedTabs label="Filter" size="small" idPrefix="database-filter" testId="database-filter" value={filter}
         onChange={(key) => setFilter(key as Filter)}
-        tabs={[{ key: "all", label: "All", count: total }, { key: "attention", label: "Needs attention", count: attention }]} />
+        tabs={[{ key: "all", label: t(locale, "All", "Alle"), count: total },
+          { key: "attention", label: t(locale, "Needs attention", "Handlungsbedarf"), count: attention }]} />
     </>
   );
 }
@@ -132,10 +137,12 @@ function RemoveDatabaseConfirm({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const locale = useLocale();
   return (
-    <ConfirmDialog title={`Remove ${name}?`} confirmLabel="Remove database" typeToConfirm={name}
-      busy={busy} error={error} onCancel={onCancel} onConfirm={onConfirm}>
-      <p>Its query tools disappear from every agent, the stored password is deleted and the removal is audited.</p>
+    <ConfirmDialog title={t(locale, `Remove ${name}?`, `${name} entfernen?`)} confirmLabel={t(locale, "Remove database", "Datenbank entfernen")}
+      typeToConfirm={name} busy={busy} error={error} onCancel={onCancel} onConfirm={onConfirm}>
+      <p>{t(locale, "Its query tools disappear from every agent, the stored password is deleted and the removal is audited.",
+        "Ihre Abfragewerkzeuge verschwinden aus allen Agenten, das gespeicherte Passwort wird gelöscht und das Entfernen wird protokolliert.")}</p>
     </ConfirmDialog>
   );
 }

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { actionReady, runActionRequest, startRunBody } from "../../src/chat/workflowRun/workflowRunRequests.ts";
-import { runAdoptedTexts, runStopText, sampleRunBadge, followUpFailure, INSTALL_LAUNCHER_HREF, SAMPLE_RUN_LABEL, runGateText, runLoopTexts, runFragmentText, runPositionText, reviewerNoticeView } from "../../src/chat/workflowRun/workflowRunModel.ts";
-import { runFlagText, runStatusLabel, pauseTitle, runStatusTone } from "../../src/chat/workflowRun/workflowRunStatus.ts";
+import { actionReady, runActionRequest, startRunBody } from "../../src/features/workflowRun/workflowRunRequests.ts";
+import { runAdoptedTexts, runStopText, sampleRunBadge, followUpFailure, INSTALL_LAUNCHER_HREF, SAMPLE_RUN_LABEL, runGateText, runLoopTexts, runFragmentText, runPositionText, reviewerNoticeView } from "../../src/features/workflowRun/workflowRunModel.ts";
+import { runFlagText, runStatusLabel, pauseTitle, runStatusTone } from "../../src/features/workflowRun/workflowRunStatus.ts";
 import { INBOX_KIND_LABELS } from "../../src/chat/inbox/inboxModel.ts";
 
 const run = {
@@ -83,8 +83,8 @@ test("an action posts its key, its typed input and the payload hash it decides o
   );
 });
 
-import { loopLimitBody, runsListPath } from "../../src/chat/workflowRun/workflowRunRequests.ts";
-import { RUN_STATUS_FILTERS } from "../../src/chat/workflowRun/workflowRunStatus.ts";
+import { loopLimitBody, runsListPath } from "../../src/features/workflowRun/workflowRunRequests.ts";
+import { RUN_STATUS_FILTERS } from "../../src/features/workflowRun/workflowRunStatus.ts";
 
 test("the Work item's loop override is a whole number or the workflow's own n", () => {
   assert.deepEqual(loopLimitBody(""), {});
@@ -99,8 +99,8 @@ test("the workflow runs list opens on the runs that need a decision", () => {
   assert.equal(runsListPath(""), "/api/v1/workflow-runs");
 });
 
-import { documentationView } from "../../src/chat/workflowRun/workflowRunModel.ts";
-import { payloadView } from "../../src/chat/workflowRun/workflowRunPayloadView.ts";
+import { documentationView } from "../../src/features/workflowRun/workflowRunModel.ts";
+import { payloadView } from "../../src/features/workflowRun/workflowRunPayloadView.ts";
 
 test("a confirmation shows the typed payload it is bound to and what blocks it", () => {
   const contract = payloadView({
@@ -287,7 +287,21 @@ test("a triage whose follow-up did not start says so, and points to the launcher
 });
 
 test("a review bot run offers no chat: its review is on the pull request", async () => {
-  const { opensChat } = await import("../../src/chat/workflowRun/workflowRunModel.ts");
+  const { opensChat } = await import("../../src/features/workflowRun/workflowRunModel.ts");
   assert.equal(opensChat({ workflow_key: "pr-review-bot" }), false);
   assert.equal(opensChat({ workflow_key: "bug-fix-reproduction" }), true);
+});
+
+test("the run and the list explain why CI cannot be checked", () => {
+  const run = { status: "waiting", waiting_kind: "watching" };
+  const reason = "github_actions_unreadable";
+  for (const fields of [{ waiting_reason: reason }, { waiting: { reason } }]) {
+    assert.match(runStatusLabel({ ...run, ...fields }), /GitHub Actions read access/);
+  }
+});
+
+test("the German run bar keeps meaningful outcomes without repeating done", () => {
+  assert.equal(runStatusLabel({ status: "completed", outcome: "done" }, "de"), "Abgeschlossen");
+  assert.equal(runStatusLabel({ status: "completed", outcome: "approved" }, "de"), "Abgeschlossen · approved");
+  assert.equal(runStatusLabel({ status: "failed" }, "de"), "Fehlgeschlagen");
 });

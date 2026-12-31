@@ -3,21 +3,20 @@ is logged."""
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...content_security.model_call_scope import ModelCallScope, model_call_scope, workspace_call
+from ...content_contract.model_call_scope import ModelCallScope, model_call_scope, workspace_call
+from ...model_answer_json import first_json_object
 from ...model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 
 logger = logging.getLogger(__name__)
 
 DISPATCH_OWNER = "knowledge_research"
 ROLE = "research"
-_DECODER = json.JSONDecoder()
 
 
 class ResearchModelUnavailableError(Exception):
@@ -49,20 +48,6 @@ class ResearchUsage:
             "input_tokens": self.input_tokens,
             "output_tokens": self.output_tokens,
         }
-
-
-def first_json_object(text: str) -> dict[str, Any] | None:
-    position = text.find("{")
-    while position >= 0:
-        try:
-            value, _ = _DECODER.raw_decode(text, position)
-        except json.JSONDecodeError:
-            position = text.find("{", position + 1)
-            continue
-        if isinstance(value, dict):
-            return value
-        position = text.find("{", position + 1)
-    return None
 
 
 class ResearchModel:
@@ -114,4 +99,4 @@ async def governed_research_model(db: AsyncSession, *, project_id: str) -> Resea
     return ResearchModel(tagged or admitted, scope=workspace_call(project_id))
 
 
-__all__ = ["ResearchModel", "ResearchModelUnavailableError", "first_json_object", "governed_research_model"]
+__all__ = ["ResearchModel", "ResearchModelUnavailableError", "governed_research_model"]

@@ -161,7 +161,7 @@ def test_the_admission_boundary_sits_between_cors_and_the_router():
         "rate_limit_middleware",
         "audit_middleware",
         "observability_middleware",
-        "request_context_middleware",
+        "RequestContextMiddleware",
         "_validate_origin",
         "DataViewerScopeMiddleware",
         # Names every request over OCTRYX_SLOW_REQUEST_SECONDS; times all inner layers, reads no body.

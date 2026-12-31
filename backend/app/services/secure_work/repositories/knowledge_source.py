@@ -16,9 +16,9 @@ from ....models import (
     KnowledgeSourceSyncRun,
     Project,
 )
-from ...knowledge.sources.repository_snapshot.remote import parse_remote
-from ...knowledge.sources.sync.git_config import ACCESS_MODE, FETCH_REMOTE_GIT, validate_access_mode
-from ...workflow_runs.platform.repo_ref import SNAPSHOT_PROVIDER
+from ...registered_repositories import ACCESS_MODE, ACCESS_MODES, ACCESS_READ_ONLY, FETCH_REMOTE_GIT
+from ...repository_identity import SNAPSHOT_PROVIDER
+from ...repository_remote import RemoteRefusedError, parse_remote
 
 
 async def source_catalog(db, authorized) -> dict:
@@ -28,7 +28,7 @@ async def source_catalog(db, authorized) -> dict:
     ).order_by(KnowledgeSourceConnector.connector_key).limit(100))).scalars().all()
     # Each source reports how it is read (``fetch_mode``), through which connection (its name and type, never its
     # config), what agents may do on it (``access_mode``, a source linked to a connection only; unset there means
-    # read_only, repository_access.py) and how its last sync ended (state and fixed reason, not the report).
+    # read_only, registered_repositories.py) and how its last sync ended (state and fixed reason, not the report).
     # Two bounded lookups for the at most 100 rows.
     connection_ids = {row.connection_id for row in rows if row.connection_id}
     connections = {item.id: item for item in (await db.execute(select(ConnectorNamedConnection).where(
@@ -41,21 +41,26 @@ async def source_catalog(db, authorized) -> dict:
         scope = dict(row.scope or {})
         try:
             location = parse_remote(scope.get("remote"))
-        except Exception:
+        except (RemoteRefusedError, ValueError):  # ``urlsplit`` itself refuses a malformed address
             continue
         items.append({"id": row.id, "name": location.path, "commit": scope.get("head_commit"),
                       **_source_state(row, scope, connections.get(row.connection_id), runs.get(row.last_run_id))})
     return {"items": items}
 
 
+def _access_mode(row, scope) -> str | None:
+    if not row.connection_id:
+        return None
+    stored = scope.get(ACCESS_MODE)
+    if stored is None:
+        return ACCESS_READ_ONLY
+    return stored if stored in ACCESS_MODES else None  # a value outside the closed set is not shown as either mode
+
+
 def _source_state(row, scope, connection, run) -> dict:
-    try:
-        access = validate_access_mode(scope.get(ACCESS_MODE)) if row.connection_id else None
-    except Exception:
-        access = None  # A stored value outside the closed set is not shown as either mode.
     return {
         "fetch_mode": scope.get("fetch_mode") or FETCH_REMOTE_GIT,
-        "access_mode": access,
+        "access_mode": _access_mode(row, scope),
         "connection": {"name": connection.name, "type": connection.tool_name} if connection is not None else None,
         "last_sync": {"state": run.state, "reason": run.reason}
         if run is not None and run.connector_id == row.id else None,

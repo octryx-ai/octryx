@@ -25,7 +25,12 @@ never a person's seat.
 
 ## What a session can and cannot do
 
-Two accounts share the container. The launcher (`octryx`, uid 10001) holds the device credential, writes each
+The image defaults to the split launcher (UID 10001). Use the split Helm template to supply its agent socket,
+shared directories and separate agent process. For the single-container mode, use the supplied Compose or Helm
+configuration. It explicitly starts the entrypoint as UID 0 with limited capabilities, then drops privileges before
+processing any jobs. Never mount a shared host home directory into either mode.
+
+In single-container mode two accounts share the container. The launcher (`octryx`, uid 10001) holds the device credential, writes each
 session's Codex configuration and hook chain, and starts Codex under the agent's account (`agent`, uid 10002) with
 no capabilities. Everything Codex runs (commands, tools, hooks) runs as the agent:
 
@@ -98,6 +103,7 @@ FROM octryx-runner:local
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends default-jdk-headless maven \
  && rm -rf /var/lib/apt/lists/*
+USER 10001:10001
 ENV JAVA_HOME=/usr/lib/jvm/default-java MAVEN_OPTS=-Dmaven.repo.local=/tmp/agent-home/.m2
 ```
 
@@ -110,5 +116,15 @@ From the repository root: `docker build -f docker/runner/Dockerfile -t octryx-ru
 are pinned by version and checksum per architecture (`CODEX_*`, `NODE_*`), the Playwright MCP server by
 `browser-mcp/package-lock.json`. The image is large (about 5 GB): Python's Playwright and the MCP server's each bring
 their own Chromium build.
+
+The build installs the launcher and the Workflow, Knowledge and Code Intelligence SDKs from the same checkout.
+The build backend comes from the backend lock file. To verify the resulting local image without joining the pool
+or contacting a service, run `scripts/check-runner-image.sh octryx-runner`. The check runs as the launcher user with
+a read-only filesystem and networking disabled. Before the import checks, it compares the installed launcher
+modules, package data, vendored helpers, split launcher and entry script with the checkout. A missing, changed
+or unexpected module fails the check. Rebuild from the intended checkout and repeat the check before deployment.
+This comparison covers the launcher files. It does not verify the bytes of the separate SDK wheels or any
+files mounted over the image at runtime. The platform's launcher wheel also includes the four helpers for
+session imports and output redaction. Its installer supports Python 3.11. The standalone SDKs require Python 3.12.
 
 On Kubernetes the chart runs the image (`runners.enabled`, `images.runner`, see `deployment/helm/octryx/README.md`).

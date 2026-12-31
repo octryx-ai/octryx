@@ -1,22 +1,23 @@
-// The area rail: logo, Workspace switch, area destinations, setup progress, help, theme and the account menu.
-import { Fragment, type ComponentType } from "react";
+// The header bar: logo, Workspace switch, pinned areas, the switcher for all areas, setup progress, help, theme, account.
 import { BrandGlyph } from "./BrandGlyph";
 import { ThemeIcon } from "./ChatShellIcons";
 import { resolveBranding } from "./branding";
-import { DEFAULT_BRANDING } from "./defaultBranding";
+import { DEFAULT_BRANDING } from "../features/branding/defaultBranding";
 import { CompanionLogoTrigger } from "./companion/CompanionHost";
 import { GlobalWorkspaceSwitch } from "./workspace/GlobalWorkspaceSwitch";
-import { useActiveWorkspace } from "./useActiveWorkspace";
-import type { WorkspaceArea } from "./workspaceAreas";
+import { workspaceSectionHref } from "../features/projectsTab/workspaceSettingsLink";
+import { useActiveWorkspace } from "../features/workspace/useActiveWorkspace";
 import { useSetupProgress } from "./setup/useSetupProgress";
-import { openPersonalTab } from "./devices/personalSettingsTab";
-import { getWorkspaceDestinations, isDestinationActive } from "./workspaceDestinations";
-import type { AdminTab } from "../admin/types/adminPanelTypes.governance";
 import type { ProjectOption } from "../chatOptionTypes";
-import {
-  AgentsIcon, ChatIcon, CodingIcon, DevicesIcon, HelpIcon, KnowledgeIcon, ObservabilityIcon, ProfileIcon, SettingsIcon,
-  WorkflowIcon, WorkIcon,
-} from "./AreaRailIcons";
+import { text, useLocale } from "../i18n/index";
+import { areaDirectory } from "./areaDirectory";
+import { AREA_ICONS } from "./areaIconMap";
+import { currentDestination, headerDestinations, setupTooltip } from "./areaNavigationModel";
+import { AreaSwitcher } from "./AreaSwitcher";
+import { HelpIcon, SettingsIcon } from "./AreaRailIcons";
+import { RailAccount, type RailAccountProps } from "./RailAccount";
+import type { WorkspaceDestination } from "./workspaceDestinations";
+import type { WorkspaceArea } from "../features/workspace/workspaceAreas";
 
 type Branding = {
   app_name: string;
@@ -25,184 +26,72 @@ type Branding = {
   enabled?: boolean;
 };
 
-
 /** A tenant brand with its own logo keeps it in the logo slot; otherwise the Octryx AI logo is shown. */
 function hasCustomBrand(branding: Branding): boolean {
   const resolved = resolveBranding(branding);
   return resolved.enabled && (Boolean(resolved.logo_svg) || resolved.logo_url !== DEFAULT_BRANDING.logo_url);
 }
 
-const AREA_ICONS = {
-  chat: ChatIcon, knowledge: KnowledgeIcon, work: WorkIcon, coding: CodingIcon, agents: AgentsIcon,
-  workflows: WorkflowIcon, admin: SettingsIcon, operations: ObservabilityIcon, personal: DevicesIcon, help: HelpIcon,
-};
-
-type AreaRailProps = {
+type AreaRailProps = RailAccountProps & {
   activeBranding: Branding;
   activeArea: WorkspaceArea;
   brandFallbackLabel: string;
   chatTheme: "dark" | "light";
-  currentUserIsAdmin: boolean;
   currentUserCanReadWork: boolean;
-  currentUserEmail: string;
-  currentUserName: string;
   currentUserId?: string | null;
-  // The one Workspace switch of the app sits at the head of the rail.
   projects?: ProjectOption[];
   fallbackWorkspaceId?: string | null;
-  openSettingsTab: (
-    tab: AdminTab,
-    area?: Exclude<WorkspaceArea, "chat" | "work">,
-  ) => void;
-  onOpenHelp: () => void;
-  profileDropdownOpen: boolean;
-  setActiveArea: (value: WorkspaceArea) => void;
   setChatTheme: (value: "dark" | "light") => void;
-  setProfileDropdownOpen: (
-    value: boolean | ((value: boolean) => boolean),
-  ) => void;
 };
-
-type RailMenuProps = Pick<
-  AreaRailProps,
-  "currentUserIsAdmin" | "currentUserEmail" | "openSettingsTab" | "onOpenHelp" | "setActiveArea" | "setProfileDropdownOpen"
->;
-
-function RailMenuItem({ icon: Icon, label, onClick }: { icon: ComponentType; label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="profile-dropdown__item" onClick={onClick}>
-      <Icon />
-      <span>{label}</span>
-    </button>
-  );
-}
-
-function RailAccountMenu({
-  currentUserIsAdmin, currentUserEmail, openSettingsTab, onOpenHelp, setActiveArea, setProfileDropdownOpen,
-}: RailMenuProps) {
-  const close = (then: () => void) => () => {
-    setProfileDropdownOpen(false);
-    then();
-  };
-  const openPersonal = (tab: "profile" | "devices") => close(() => {
-    openPersonalTab(tab);
-    setActiveArea("personal");
-  });
-  return (
-    <div
-      className="profile-dropdown profile-dropdown--rail"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <div className="profile-dropdown__header">
-        <div className="profile-dropdown__email">{currentUserEmail}</div>
-        <div className="profile-dropdown__label">Personal account</div>
-      </div>
-      <div className="profile-dropdown__divider" />
-      {/* One clearly named entry per destination; no placeholder items
-          without a working target. Profile holds the linked accounts,
-          My settings Devices;
-          language and rate limits have no personal page yet. */}
-      <RailMenuItem icon={ProfileIcon} label="Profile" onClick={openPersonal("profile")} />
-      <RailMenuItem icon={DevicesIcon} label="My settings" onClick={openPersonal("devices")} />
-      {currentUserIsAdmin ? (
-        <RailMenuItem icon={SettingsIcon} label="Platform settings"
-          onClick={close(() => openSettingsTab("adminProblems", "admin"))} />
-      ) : null}
-      {currentUserIsAdmin ? (
-        <RailMenuItem icon={ObservabilityIcon} label="Usage & costs"
-          onClick={close(() => openSettingsTab("usage", "operations"))} />
-      ) : null}
-      <RailMenuItem icon={HelpIcon} label="Setup guide" onClick={close(() => setActiveArea("help"))} />
-      <RailMenuItem icon={HelpIcon} label="Help for this page" onClick={close(onOpenHelp)} />
-      <div className="profile-dropdown__divider" />
-      <button
-        type="button"
-        className="profile-dropdown__item profile-dropdown__item--danger"
-        onClick={() => {
-          window.location.href = "/chat/logout";
-        }}
-      >
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M7.5 10h9M13.5 7l3 3-3 3" />
-          <path d="M12 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H12" />
-        </svg>
-        <span>Log out</span>
-      </button>
-    </div>
-  );
-}
 
 function RailDestinations({
   currentUserIsAdmin, currentUserCanReadWork, activeArea, openSettingsTab, setActiveArea,
 }: Pick<AreaRailProps, "currentUserIsAdmin" | "currentUserCanReadWork" | "activeArea" | "openSettingsTab" | "setActiveArea">) {
+  const locale = useLocale();
+  const destinations = areaDirectory(currentUserIsAdmin, currentUserCanReadWork, locale);
+  const current = currentDestination(destinations, activeArea);
+  const open = (item: WorkspaceDestination) => {
+    if (item.adminTab) openSettingsTab(item.adminTab);
+    else setActiveArea(item.area);
+  };
   return (
     <>
-      {getWorkspaceDestinations(currentUserIsAdmin, currentUserCanReadWork).map((item) => {
+      {headerDestinations(destinations, activeArea).map((item) => {
         const Icon = AREA_ICONS[item.area];
+        const active = item === current;
         return (
-          <Fragment key={item.area}>
-            {item.area === "operations" ? (
-              <div className="area-rail__divider" />
-            ) : null}
-            <button type="button"
-              className={`area-rail__btn ${isDestinationActive(item, activeArea) ? "is-active" : ""}`}
-              data-tooltip={item.label} aria-label={item.label}
-              aria-current={isDestinationActive(item, activeArea) ? "page" : undefined}
-              onClick={() => {
-                if (item.adminTab) openSettingsTab(item.adminTab);
-                else setActiveArea(item.area);
-              }}>
-              <Icon />
-            </button>
-          </Fragment>
+          <button key={item.area} type="button" className={`area-rail__btn ${active ? "is-active" : ""}`}
+            title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => open(item)}>
+            <Icon />
+            <span className="area-rail__label">{item.label}</span>
+          </button>
         );
       })}
+      <AreaSwitcher destinations={destinations} current={current} onOpen={open} />
     </>
   );
 }
 
-function RailFooter({
-  chatTheme, currentUserName, onOpenHelp, profileDropdownOpen, setChatTheme, setProfileDropdownOpen, ...rest
-}: AreaRailProps) {
-  const userInitial = currentUserName[0]?.toUpperCase() || "U";
+function RailTools({ chatTheme, onOpenHelp, setChatTheme }: Pick<AreaRailProps, "chatTheme" | "onOpenHelp" | "setChatTheme">) {
+  const locale = useLocale();
   const nextTheme = chatTheme === "dark" ? "light" : "dark";
+  const themeLabel = text(locale, `Switch to ${nextTheme} theme`,
+    nextTheme === "light" ? "Zum hellen Design wechseln" : "Zum dunklen Design wechseln");
   return (
     <>
       <button
         type="button"
         className="area-rail__theme"
-        data-tooltip="Help"
-        aria-label="Open page help"
+        data-tooltip={text(locale, "Help", "Hilfe")}
+        aria-label={text(locale, "Open page help", "Seitenhilfe öffnen")}
         onClick={onOpenHelp}
       >
         <HelpIcon />
       </button>
-
-      <button
-        type="button"
-        className="area-rail__theme"
-        data-tooltip={`Switch to ${nextTheme} theme`}
-        aria-label={`Switch to ${nextTheme} theme`}
-        onClick={() => setChatTheme(nextTheme)}
-      >
+      <button type="button" className="area-rail__theme" data-tooltip={themeLabel} aria-label={themeLabel}
+        onClick={() => setChatTheme(nextTheme)}>
         <ThemeIcon theme={chatTheme} />
       </button>
-
-      <div className="area-rail__account-shell">
-        <button
-          type="button"
-          className={`area-rail__btn area-rail__account ${profileDropdownOpen ? "area-rail__account--open" : ""}`}
-          data-tooltip={currentUserName || "Account"}
-          aria-label="Account"
-          aria-expanded={profileDropdownOpen}
-          onClick={() => setProfileDropdownOpen((value) => !value)}
-        >
-          <span>{userInitial}</span>
-        </button>
-        {profileDropdownOpen ? (
-          <RailAccountMenu {...rest} onOpenHelp={onOpenHelp} setProfileDropdownOpen={setProfileDropdownOpen} />
-        ) : null}
-      </div>
     </>
   );
 }
@@ -212,36 +101,54 @@ export function AreaRail(props: AreaRailProps) {
     activeBranding, brandFallbackLabel, currentUserIsAdmin, currentUserId, projects = [], fallbackWorkspaceId = null,
     setActiveArea,
   } = props;
+  const locale = useLocale();
   // The setup count of the Workspace this page shows, resolved like the Workspace switch and the setup guide.
   const [shownWorkspaceId] = useActiveWorkspace(projects, fallbackWorkspaceId);
   const setupProgress = useSetupProgress(currentUserIsAdmin, currentUserId, shownWorkspaceId || null);
-  // The count includes the shown Workspace's own steps, so it changes with the Workspace; the tooltip names it.
-  const setupWorkspace = projects.find((project) => project.id === shownWorkspaceId)?.name;
-  const setupTip = `${setupProgress}${setupWorkspace ? ` for ${setupWorkspace}` : ""} · Open the setup guide`;
+  const currentProject = projects.find((project) => project.id === shownWorkspaceId);
+  const fraction = /(\d+ of \d+)/.exec(setupProgress ?? "")?.[1].replace(" of ", "/") ?? "";
+  const setupTip = setupTooltip(locale, setupProgress, currentProject?.name);
+  const settingsLabel = text(locale, "Workspace settings", "Einstellungen des Arbeitsbereichs");
 
   return (
-    <nav className="area-rail" aria-label="Workspace areas">
-      {/* The logo is Octryx (the companion): a click opens its panel; Chat stays the first destination below. */}
+    <nav className="area-rail" aria-label={text(locale, "Workspace areas", "Bereiche des Arbeitsbereichs")}>
+      {/* The logo is Octryx (the companion): a click opens its panel; Chat stays the first destination. */}
       <CompanionLogoTrigger className="area-rail__logo"
         glyph={hasCustomBrand(activeBranding)
           ? <BrandGlyph branding={activeBranding} fallbackLabel={brandFallbackLabel} /> : undefined} />
+      <span className="area-rail__brand">{resolveBranding(activeBranding).app_name || DEFAULT_BRANDING.app_name}</span>
+      <div className="area-rail__divider" />
       <GlobalWorkspaceSwitch projects={projects} fallbackWorkspaceId={fallbackWorkspaceId} allowGlobal={currentUserIsAdmin} />
+      {currentUserIsAdmin && currentProject && !currentProject.private ? (
+        <a className="area-rail__theme" href={workspaceSectionHref(currentProject.id, "overview")}
+          aria-label={settingsLabel} data-tooltip={settingsLabel}>
+          <SettingsIcon />
+        </a>
+      ) : null}
       <div className="area-rail__divider" />
       <RailDestinations {...props} />
       <div className="area-rail__spacer" />
-      {/* Octryx (the logo above) replaces the action-needed bell; the setup progress stays in the rail. */}
       {setupProgress ? (
         <button type="button" className="area-rail__btn area-rail__setup" data-testid="rail-setup-progress"
-          aria-label={setupTip} data-tooltip={setupTip}
+          aria-label={`Setup ${fraction} · ${setupTip}`} data-tooltip={setupTip}
           onClick={() => setActiveArea("help")}>
-          {/* Visible label, not only a tooltip; gone once every required step is done. */}
-          <span className="area-rail__setup-label">Setup</span>
-          <span>{/(\d+ of \d+)/.exec(setupProgress)?.[1].replace(" of ", "/") ?? ""}</span>
+          {/* Visible label, not only a tooltip; the same word in both languages. */}
+          <span className="area-rail__setup-label">Setup</span>{" "}
+          <span>{fraction}</span>
         </button>
       ) : null}
       <div className="area-rail__divider" />
-
-      <RailFooter {...props} />
+      <RailTools {...props} />
+      <RailAccount
+        currentUserIsAdmin={currentUserIsAdmin}
+        currentUserEmail={props.currentUserEmail}
+        currentUserName={props.currentUserName}
+        openSettingsTab={props.openSettingsTab}
+        onOpenHelp={props.onOpenHelp}
+        profileDropdownOpen={props.profileDropdownOpen}
+        setActiveArea={setActiveArea}
+        setProfileDropdownOpen={props.setProfileDropdownOpen}
+      />
     </nav>
   );
 }

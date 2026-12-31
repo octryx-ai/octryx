@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import re2
 
-from ..model_gateway.inbound.secret_scan import secret_spans
+from ..secret_scan import secret_spans
 from .findings import Finding
 from .validators import IBAN_LENGTHS, iban_valid
 from .vocabulary import (

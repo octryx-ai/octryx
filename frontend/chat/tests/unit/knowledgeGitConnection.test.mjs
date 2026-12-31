@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reasonText } from "../../src/admin/components/workspaceKnowledge/connectorReasons.ts";
+import { reasonText } from "../../src/features/workspaceKnowledge/connectorReasons.ts";
 import { initialForm, resetScope, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
 import { scopeRefusalText } from "../../src/admin/components/workspaceKnowledge/connectorScopeText.ts";
 import {

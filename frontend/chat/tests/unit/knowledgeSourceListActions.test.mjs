@@ -1,3 +1,4 @@
+import { setLocale } from "../../src/i18n/index.ts";
 // Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/knowledgeSourceListActions.test.mjs
 //
 // Knowledge → Documents: title-first rows with an always-visible "View revisions", "Enable
@@ -10,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { transpileModule, ModuleKind, JsxEmit } from "typescript";
-import { workspaceKnowledgeApi } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import { workspaceKnowledgeApi } from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -99,6 +100,14 @@ test("a failing listing offers Enable Knowledge, which enables and reloads", asy
   } finally { restore(); }
 });
 
+test("an empty Workspace says so once and offers Add document once", async () => {
+  const { view, restore } = await mount({ listing: () => Promise.resolve({ sources: [], projection_backlog: {}, next_cursor: null }) });
+  try {
+    assert.equal(text(view.root).match(/No documents/g).length, 1);
+    assert.equal(buttons(view, "Add document").length, 1);
+  } finally { restore(); }
+});
+
 test("readers see no Remove in the document drawer", async () => {
   const { view, restore } = await mount({ mayAuthor: false });
   try {
@@ -165,4 +174,16 @@ test("narrow lists stack each document instead of scrolling", () => {
   assert.match(css, /@container knowledge-sources \(max-width: 40rem\)/);
   assert.match(css, /\.knowledge-sources__table \{ table-layout:fixed; \}/);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /#[0-9a-fA-F]{3,8}\b|rgba?\(/, "tokens only");
+});
+
+test("a reader cannot enable knowledge on a failed listing and can retry in German", async () => {
+  const { view, calls, restore } = await mount({ mayAuthor: false, listing: async () => { throw new Error("Unavailable"); } });
+  try {
+    assert.equal(buttons(view, "Enable Knowledge for this workspace").length, 0);
+    act(() => setLocale("de"));
+    assert.equal(buttons(view, "Dokument hinzufügen").length, 0);
+    assert.equal(buttons(view, "Aktualisieren").length, 1);
+    assert.equal(calls.pages, 1);
+    assert.equal(calls.enabled.length, 0);
+  } finally { restore(); setLocale("en"); }
 });

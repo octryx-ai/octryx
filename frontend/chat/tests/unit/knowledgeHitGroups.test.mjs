@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import {
   activeFacetCount, applyFacets, facetOptions, groupHits, hitPlace, hitSourceUrl, NO_FACETS, openInLabel, originLabel,
-} from "../../src/admin/components/workspaceKnowledge/search/searchFacets.ts";
+} from "../../src/features/workspaceKnowledge/search/searchFacets.ts";
 import { searchProgressText, searchTimingText } from "../../src/admin/components/workspaceKnowledge/search/searchProgress.ts";
 
 const NOW = Date.parse("2026-11-06T12:00:00Z");
@@ -78,7 +78,7 @@ test("a running search names its progress; after ten seconds it says so", () => 
 });
 
 test("the preview reads the server's window: the found passage between the ones before and after it", async () => {
-  const { readEvidenceWindow } = await import("../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts");
+  const { readEvidenceWindow } = await import("../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts");
   assert.deepEqual(readEvidenceWindow({ passages: [
     { evidence_key: "a", text: "before", is_hit: false },
     { evidence_key: "b", text: "found", is_hit: true },

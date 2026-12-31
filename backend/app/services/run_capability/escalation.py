@@ -5,18 +5,16 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ...tools.capability_requirements import (
+from app.tool_contracts.capability_requirements import (
     CAPABILITY_CHANGE,
     CAPABILITY_DELIVER,
     CAPABILITY_READ_ONLY,
     mcp_capability_required_class,
     tool_required_capability,
 )
-from ..security_analyzer.contract import CAPABILITY_RULE_DETAIL_KEY
-from ..workflow_contracts.decisions import (
-    CAPABILITY_ESCALATION_DECISION,
-    build_workflow_decision_request,
-)
+
+from ..command_analysis.contract import CAPABILITY_RULE_DETAIL_KEY
+from ..workflow_selection.decisions import CAPABILITY_ESCALATION_DECISION, build_workflow_decision_request
 from .chat_writes import chat_connector_write_permitted
 from .classes import capability_covers, enforced_run_capability_class, run_capability_state
 from .resolution import RunCapabilityResolution
@@ -40,7 +38,7 @@ def _refusal_error(run_class: str, required: str, subject: str, escalation: str)
     base = f"This run is '{run_class}'; {subject} needs '{required}' capability."
     if run_class == CAPABILITY_READ_ONLY and required == CAPABILITY_CHANGE:
         return (f"{base} Changes happen only inside a workflow run: propose feature delivery or bug fix for a "
-                "Work item (or Jira intake & triage to create one) and let the user start it.")
+                "Work item (or ticket intake & triage to create one) and let the user start it.")
     if escalation == ESCALATION_AVAILABLE:
         return f"{base} The user is asked whether to allow changes in this session."
     if escalation == ESCALATION_DECLINED:
@@ -69,7 +67,9 @@ def capability_refusal_payload(
     }
 
 
-def capability_dispatch_refusal(tool_name: str, context: Any) -> dict[str, Any] | None:
+def capability_dispatch_refusal(
+    tool_name: str, context: Any, params: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
     run_class = enforced_run_capability_class(context)
     state = run_capability_state(context)
     if run_class is None and state is not None and state.get("enforced") is True:
@@ -85,7 +85,7 @@ def capability_dispatch_refusal(tool_name: str, context: Any) -> dict[str, Any] 
         }
     if run_class is None:
         return None
-    required = tool_required_capability(tool_name)
+    required = tool_required_capability(tool_name, params)
     if capability_covers(run_class, required):
         return None
     if chat_connector_write_permitted(tool_name, context):

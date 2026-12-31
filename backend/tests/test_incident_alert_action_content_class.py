@@ -7,12 +7,12 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_CONTENT_POLICY_DENIED
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_CONTENT_POLICY_DENIED
 from app.models import TaskRun, User
 from app.services.circuit_breaker import escalate_failed_task_run_decision
-from app.services.content_security.refusal import (
+from app.services.content_contract.refusal import ContentPolicyRefusedError
+from app.services.content_contract.turn_error import (
     TURN_ERROR_CONTENT_BLOCKED,
-    ContentPolicyRefusedError,
     recorded_turn_error_class,
     turn_error_class,
     with_turn_error_class,

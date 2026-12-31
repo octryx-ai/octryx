@@ -1,28 +1,4 @@
-export type ChatStarter = { label: string; prompt: string };
-
-// No starter implies retrieval: the chat has no authoritative signal that a turn can retrieve sources.
-export const CHAT_STARTERS: ChatStarter[] = [
-  {
-    label: "Summarize pasted text",
-    prompt: "Summarize the text I paste below in five bullet points:\n\n",
-  },
-  {
-    label: "Compare two pasted versions",
-    prompt:
-      "Compare the two versions I paste below and list what changed:\n\nVersion A:\n\nVersion B:\n",
-  },
-  {
-    label: "Plan from my notes",
-    prompt:
-      "Draft a step-by-step plan with open questions from the notes I paste below:\n\n",
-  },
-];
-
-export function chatStartersFor(agentAvailability: string): ChatStarter[] {
-  return agentAvailability === "inactive" || agentAvailability === "unavailable"
-    ? []
-    : CHAT_STARTERS;
-}
+import { text, type Locale } from "../i18n/index";
 
 export function unusedLaunchAgentNotice(
   agent: { name: string | null; reason: string },
@@ -68,31 +44,41 @@ function isNoWorkspaceLabel(name: string): boolean {
   return NO_WORKSPACE_LABELS.has(name.trim().toLowerCase());
 }
 
+export type WorkspaceHintSubject =
+  | { kind: "global" }
+  | { kind: "none" }
+  // `name` is null while the selected workspace's name has not loaded.
+  | { kind: "selected"; name: string | null };
+
 // The selected id decides: a workspace may itself be named "Global".
+export function workspaceHintSubject(
+  projectName: string,
+  projectId?: string | null,
+): WorkspaceHintSubject {
+  const name = (projectName || "").trim();
+  const global = name.toLowerCase() === "global";
+  const selected =
+    projectId === undefined ? !isNoWorkspaceLabel(name) : Boolean(projectId);
+  if (!selected) return { kind: global ? "global" : "none" };
+  return { kind: "selected", name: isNoWorkspaceLabel(name) && !global ? null : name };
+}
+
 export function workspaceHint(
   projectName: string,
   projectId?: string | null,
 ): string {
-  const name = (projectName || "").trim();
-  const selected =
-    projectId === undefined ? !isNoWorkspaceLabel(name) : Boolean(projectId);
-  if (!selected && name.toLowerCase() === "global") {
-    return "No workspace is selected. Choose one in the composer when the answer should use that workspace's documents, repositories or connected tools; without one, only capabilities allowed for Global chats are available.";
-  }
-  if (!selected) {
-    return "No workspace is selected. Choose one in the composer so the assistant can use that workspace's documents, repositories and connected tools.";
-  }
-  const shown =
-    isNoWorkspaceLabel(name) && name.toLowerCase() !== "global"
-      ? "this workspace"
-      : name;
-  return `The assistant can use what ${shown} provides — its documents, repositories and connected tools, where they exist and you may access them. When an answer uses sources, they open from “Sources” under it.`;
+  const subject = workspaceHintSubject(projectName, projectId);
+  if (subject.kind === "selected") return "";
+  const choose = "No workspace is selected. Choose one in the workspace switch to use its documents, repositories and connected tools.";
+  return subject.kind === "global"
+    ? `${choose} Without one, only capabilities allowed for Global chats are available.`
+    : choose;
 }
 
-export function headerWorkspaceLabel(label: string): string {
+export function headerWorkspaceLabel(label: string, locale: Locale = "en"): string {
   const name = (label || "").trim();
   if (name.toLowerCase() === "global") return name;
-  return isNoWorkspaceLabel(name) ? "No workspace selected" : name;
+  return isNoWorkspaceLabel(name) ? text(locale, "No workspace selected", "Kein Arbeitsbereich ausgewählt") : name;
 }
 
 // Carries the chat's workspace over instead of one remembered elsewhere.

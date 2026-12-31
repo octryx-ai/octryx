@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun, WorkflowRunDecision
 from ....models.runtime.secure_work import WorkItem
-from ...content_security.untrusted_fence import fenced_untrusted, new_fence
+from ...content_fencing.untrusted import fenced_untrusted, new_fence
 from .. import safe_git
 from ..octryx.facts import MAX_PATCH
 from .map_facts import render_map_facts
@@ -151,11 +151,11 @@ async def confirmed_contract(db: AsyncSession, run: WorkflowRun) -> str:
     return "\n".join(lines)[:MAX_CRITERIA] if len(lines) > 1 else ""
 
 
-def _test_facts(run: WorkflowRun, contract: str = "") -> str:
-    context = dict(run.context or {})
+async def confirmed_test_facts(db: AsyncSession, run: WorkflowRun) -> str:
     from ..test_resolution import recorded_runs
 
-    runs = recorded_runs(run)
+    contract = await confirmed_contract(db, run)
+    context, runs = dict(run.context or {}), recorded_runs(run)
     return test_facts_text({"confirmed_tests": context.get("confirmed_tests"), "contract": contract,
                             "reproduction_symptom": context.get("reproduction_symptom"),
                             "newest_run": runs[-1] if runs else {}})
@@ -228,7 +228,7 @@ async def review_task(db: AsyncSession, run: WorkflowRun) -> ReviewInput:
     if no_change:
         return ReviewInput("", "", no_change)
     fence = new_fence()
-    facts = _test_facts(run, await confirmed_contract(db, run))
+    facts = await confirmed_test_facts(db, run)
     from ...code_style.brief import REVIEW_INSTRUCTION, reviewer_checklist
     from ..octryx.code_limits import phase_style
 
@@ -297,4 +297,4 @@ def design_sections(root: Path | None) -> str:
     return "\n".join(found)
 
 
-__all__ = ["ReviewInput", "change_under_review", "product_owner_answers", "review_task"]
+__all__ = ["ReviewInput", "change_under_review", "confirmed_test_facts", "product_owner_answers", "review_task"]

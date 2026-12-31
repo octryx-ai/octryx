@@ -10,11 +10,11 @@ from app.services.devices.chat_turn import EXECUTION_TARGET_METADATA_KEY
 from app.services.devices.job_events import apply_event
 from app.services.devices.job_state import STATUS_RUNNING
 from app.services.devices.jobs import request_stop
-from app.services.session.children.limits import CHILD_TASK_KEY, STATE_FAILED, STATE_FINISHED, STATE_QUEUED
 from app.services.session.children.report import CUT_NOTE, REPORT_HEADER, REPORT_PROVENANCE, report_prompt
 from app.services.session.children.slots import children_of
 from app.services.session.children.spawn import start_children
 from app.services.session.children.tasks import ChildTask
+from app.services.session_contracts.child_limits import CHILD_TASK_KEY, STATE_FAILED, STATE_FINISHED, STATE_QUEUED
 from app.tools.context import ToolContext
 from app.tools.session_children_tool import ChildSessionsStatusTool
 from tests.devices.test_agent_runtime_pool import _runner

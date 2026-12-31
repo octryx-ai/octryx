@@ -1,0 +1,12 @@
+/* Evidence under a statement: the citation, its place in the source, then the links that open it. */
+.kg-evidence {
+  display: grid; gap: var(--ds-space-1); margin: var(--ds-space-2) 0 0; padding-left: var(--ds-space-3);
+  border-left: 2px solid var(--cs-line); font-size: var(--ds-text-sm); line-height: var(--ds-leading); overflow-wrap: anywhere;
+}
+.kg-evidence__source { color: var(--cs-ink); }
+.kg-evidence__place { color: var(--cs-ink-muted); }
+.kg-evidence .kg-code-origin { margin: 0; overflow-wrap: anywhere; }
+.kg-evidence__links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1) var(--ds-space-4); color: var(--cs-ink-muted); }
+.kg-evidence__links a { display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 2px; }
+.kg-evidence__links a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; border-radius: var(--ds-radius-sm); }
+@media (pointer: coarse) { .kg-evidence__links a { min-height: var(--ds-control-touch); } }

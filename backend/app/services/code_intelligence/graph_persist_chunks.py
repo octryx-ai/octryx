@@ -35,11 +35,12 @@ def _persist_chunk_rows(
         repo_root=repo_root,
         file_lookup=file_lookup,
     )
+    by_id = {item.id:item for item in file_lookup.values()}
     for symbol in graph_symbols.values():
         if not symbol.source_file_id or not symbol.line_start:
             continue
-        graph_file = next((item for item in file_lookup.values() if item.id == symbol.source_file_id), None)
-        if graph_file is None:
+        graph_file = by_id.get(symbol.source_file_id)
+        if graph_file is None or graph_file.language == "resource":
             continue
         lines = file_texts.get(graph_file.file_path) or []
         end_line = max(int(symbol.line_start or 1), min(int(symbol.line_end or symbol.line_start or 1), len(lines)))
@@ -77,6 +78,8 @@ def _add_file_chunks(
     # The symbol chunks reuse these lines, so each file is read once.
     file_texts: dict[str, list[str]] = {}
     for relative_path, graph_file in file_lookup.items():
+        if graph_file.language == "resource":
+            continue
         lines = _read_source_lines(repo_root / relative_path)
         file_texts[relative_path] = lines
         content = _line_numbered_slice(lines, start=1, end=min(len(lines), 200))

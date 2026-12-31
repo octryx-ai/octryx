@@ -16,7 +16,7 @@ from app.services.inbound_alerts.trigger import receive_alert
 from app.services.secure_work.custom_rest import intake as rest_intake
 from app.services.secure_work.custom_rest.intake_source import SOURCE
 from app.services.secure_work.intake.overview import intake_overview
-from app.services.secure_work.intake.registry import GENERIC_SYNC_TASK_TYPE
+from app.services.secure_work.intake.registry import GENERIC_SYNC_TASK_TYPE, sync_task_types
 from app.services.secure_work.intake.setup import save_intake
 from app.services.secure_work.item_connection import item_scope_key
 from tests.custom_rest_work_intake_support import (  # noqa: F401
@@ -62,6 +62,7 @@ async def http(db):
 async def test_a_list_operation_syncs_page_by_page_inside_the_roles_scope(db, api):  # noqa: F811
     world = await _world(db)
     row = await _intake(db, world)
+    row.is_active = True  # enabled: only a preview runs without it
     pages(api, [ticket("T-1"), ticket("T-2", "Working", group="G2")],
           [ticket("T-3", opened_by="Rita Muster"), {"summary": "no key", "state": {"name": "New"}, "group": "G1"}])
     result = await rest_intake.run_intake(db, row=row, user=world.admin, dry_run=False)
@@ -88,6 +89,7 @@ async def test_a_list_operation_syncs_page_by_page_inside_the_roles_scope(db, ap
 async def test_closures_reconcile_only_after_a_complete_read(db, api):  # noqa: F811
     world = await _world(db)
     row = await _intake(db, world)
+    row.is_active = True  # enabled: only a preview runs without it
     pages(api, [ticket("T-1"), ticket("T-2"), ticket("T-3")])
     await rest_intake.run_intake(db, row=row, user=world.admin, dry_run=False)
     pages(api, [ticket("T-1", "Resolved"), ticket("T-9", "Resolved")], [ticket("T-3")])
@@ -128,12 +130,12 @@ async def test_an_inbound_webhook_triggers_the_intake_sync_not_an_agent_turn(db,
     await db.commit()
     scheduler = _Scheduler()
     inactive = await receive_alert(db, webhook=webhook, body=b"{}", verified=True, delivery_key="d1",
-                                   scheduler=scheduler)
+                                   scheduler=scheduler, intake_task_types=sync_task_types)
     assert inactive["outcome"] == "intake_not_enabled" and scheduler.calls == []
     row.is_active = True
     await db.commit()
     started = await receive_alert(db, webhook=webhook, body=b'{"ticket": "T-1"}', verified=True, delivery_key="d2",
-                                  scheduler=scheduler)
+                                  scheduler=scheduler, intake_task_types=sync_task_types)
     assert started["outcome"] == "intake_sync" and started["task_run_id"] == "run-1"
     ((task_id, options),) = scheduler.calls
     assert task_id == task.id and options["trigger_type"] == "webhook" and options["allow_inactive"] is True

@@ -1,14 +1,15 @@
-"""Scheduler registration and session lifecycle mixin."""
-
 from __future__ import annotations
 
+import asyncio
 import logging
 from functools import partial
 
 from ...services.clarification_service import expire_overdue_clarification_questions
+from ...services.cron_schedules import build_cron_trigger
 from ...services.resume_checkpoint_service import find_all_recoverable_sessions
+from ...services.runtime_ownership.late_results import lock_still_interrupted
+from ...services.runtime_ownership.task_runs import settle_orphaned_task_runs
 from ...services.session.run_timeout import timeout_stalled_sessions
-from ...services.worker_pool.task_queue_recovery_service import recover_stale_task_queue_entries
 from ...time_utils import utc_now
 from ..coordination.fingerprint import (
     SCHEDULER_KIND,
@@ -18,13 +19,12 @@ from ..coordination.fingerprint import (
     parse_job_key,
 )
 from ..tickets.helpers import build_task_session_title, collect_session_tree
-from .cron_schedule import build_cron_trigger
+from .interrupted_sessions import lock_interrupted_sessions
 
 logger = logging.getLogger(__name__)
 
 
 class SchedulerRegistrationMixin:
-    """Startup, APScheduler registration, and session tree cleanup."""
 
     async def _task_run_owns_session(self, db, task_run) -> bool:
         from ...models import Session as AgentSession
@@ -42,68 +42,40 @@ class SchedulerRegistrationMixin:
         return owner_task_run_id == task_run.id
 
     async def _mark_stale_running_runs(self, db):
-        from ...services.runtime_ownership.task_runs import orphaned_running_task_runs
-
-        # A run whose executing process is still live (another pod during a RollingUpdate overlap) is not stale.
-        stale_runs = await orphaned_running_task_runs(db, include_unowned=True)
+        stale_runs = await settle_orphaned_task_runs(db, startup=True)
+        await db.commit()
         if not stale_runs:
             return
         for task_run in stale_runs:
-            task_run.status = "error"
-            task_run.error = "Marked stale after scheduler startup"
-            task_run.completed_at = utc_now()
-        await db.commit()
-        for task_run in stale_runs:
-            if await self._task_run_owns_session(db, task_run):
+            # Its owner may have delivered the result since the commit above; that verdict closes the sessions.
+            if await lock_still_interrupted(db, task_run.id) and await self._task_run_owns_session(db, task_run):
                 await self._finalize_task_session_tree(
                     db,
                     task_run.session_id,
                     status="error",
                     stop_reason="task_failed",
                 )
+        await db.commit()
         logger.warning("[scheduler] Marked %d stale running task runs after startup", len(stale_runs))
 
     async def _recover_interrupted_runs(self, db):
         try:
             from ...services.runtime_ownership.process_lease import live_process_ids
 
-            recoverable = await find_all_recoverable_sessions(db, limit=100)
+            locked_ids = await lock_interrupted_sessions(db)
+            recoverable = await find_all_recoverable_sessions(db, locked_ids=locked_ids)
             # A session whose turn another live process runs (a RollingUpdate overlap) is not interrupted.
             live = await live_process_ids(db, (session.turn_owner_process_id for session, _ in recoverable))
             recoverable = [(session, checkpoint) for session, checkpoint in recoverable
                            if session.turn_owner_process_id not in live]
-            if not recoverable:
-                return
-            recovered_count = 0
-            manual_count = 0
-            for session, checkpoint in recoverable:
-                from ...models.runtime.durable_runtime import RECOVERY_POLICY_AUTO_RETRY
-
-                policy = str(session.recovery_policy or RECOVERY_POLICY_AUTO_RETRY).strip().lower()
-                if policy == RECOVERY_POLICY_AUTO_RETRY:
-                    # Schedule recovery: clear in_progress so next turn can resume
-                    session.run_status = None
-                    recovered_count += 1
-                else:
-                    # manual_resume: keep in_progress so admin/user can explicitly resume
-                    manual_count += 1
+            for session, _ in recoverable:
+                session.run_status = None
             await db.commit()
-            logger.info(
-                "[scheduler] Found %d recoverable sessions (auto: %d, manual: %d)",
-                len(recoverable),
-                recovered_count,
-                manual_count,
-            )
+            if recoverable:
+                logger.info("[scheduler] Recovered %d interrupted sessions for automatic retry", len(recoverable))
         except Exception:
+            await db.rollback()
             logger.exception("[scheduler] Error during run recovery scan")
-
-    async def _recover_stale_task_queue_entries(self, db):
-        try:
-            count = await recover_stale_task_queue_entries(db)
-            if count:
-                logger.info("[scheduler] Recovered %d stale task queue entries", count)
-        except Exception:
-            logger.exception("[scheduler] Error during stale task queue entry recovery")
 
     async def _expire_overdue_clarifications(self, db):
         try:
@@ -121,19 +93,28 @@ class SchedulerRegistrationMixin:
         except Exception:
             logger.exception("[scheduler] Error during stalled session timeout")
 
+    async def _sync_redis_if_due(self, now: float) -> None:
+        # A process can die after ZPOPMIN and before committing its claim.
+        if now < getattr(self, "_next_redis_sync", 0):
+            return
+        self._next_redis_sync = now + 60
+        try:
+            await self._sync_redis_queue_backend()
+        except Exception as exc:
+            logger.warning("Redis reconciliation failed (%s), retrying next interval", type(exc).__name__)
+
     async def start(self):
         session_factory = self._get_session_factory()
         self.scheduler.start()
-        await self._ensure_queue_dispatcher_running()
-        await self._sync_redis_queue_backend()
 
         async with session_factory() as db:
             await self._mark_stale_running_runs(db)
             await self._recover_interrupted_runs(db)
-            await self._recover_stale_task_queue_entries(db)
             await self._expire_overdue_clarifications(db)
             await self._timeout_stalled_sessions(db)
 
+        await self._sync_redis_if_due(asyncio.get_running_loop().time())
+        await self._ensure_queue_dispatcher_running()
         coordinator = self._schedule_coordinator()
         if coordinator is not None:
             # Registration follows the stored rows through the owner lease.

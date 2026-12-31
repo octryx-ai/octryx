@@ -5,7 +5,7 @@ import uuid
 import pytest
 
 from app.models import DeviceJob, DeviceJobApproval, Message, Session
-from app.services.content_security import handling
+from app.services.content_handling import plan as handling
 from app.services.devices.run_trace import device_answer_key
 from app.services.workspace_integrations.invocations import inputs
 from app.time_utils import utc_now

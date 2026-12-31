@@ -19,6 +19,7 @@ from ....models import (
     UserRole,
 )
 from ....time_utils import utc_now
+from ...account_recovery_notice import notify_email_changed, notify_password_reset
 from ...auth import hash_password
 from ...auth.audit import record_auth_audit_event
 from ._admin_user_queries import _list_groups, _list_role_names, serialize_user
@@ -138,7 +139,7 @@ async def update_user(db: AsyncSession, *, admin_id: str, user_id: str, payload:
         if existing:
             raise HTTPException(status_code=400, detail=f"Email '{email}' already exists")
         user.email = email
-        await _notify_account_recovery(db, user.id, "Your email address was changed by an administrator")
+        await notify_email_changed(db, user.id)
     if payload.get("is_active") is not None:
         user.is_active = bool(payload["is_active"])
         if not user.is_active:
@@ -195,16 +196,6 @@ async def deactivate_user(db: AsyncSession, *, admin_id: str, user_id: str) -> d
     return {"status": "deactivated"}
 
 
-async def _notify_account_recovery(db: AsyncSession, user_id: str, title: str) -> None:
-    from ...team_notification.service import create_notification  # noqa: PLC0415
-
-    try:
-        await create_notification(db, user_id=user_id, notification_type="account_recovery", title=title,
-                                  body="If you did not ask for this, contact your security team.")
-    except Exception:  # noqa: BLE001 - the notice never blocks the recovery itself
-        logger.warning("account recovery notice failed", exc_info=True)
-
-
 async def reset_user_password(db: AsyncSession, *, admin_id: str, user_id: str, password: str) -> dict[str, Any]:
     if user_id == admin_id:
         raise HTTPException(status_code=400, detail="Cannot reset your own password from user management")
@@ -227,13 +218,12 @@ async def reset_user_password(db: AsyncSession, *, admin_id: str, user_id: str, 
         resource_id=user.id,
         details={"target_username": user.username},
     )
-    await _notify_account_recovery(db, user.id, "Your password was reset by an administrator")
+    await notify_password_reset(db, user.id)
     await db.commit()
     return {"status": "password_reset", "user_id": user.id, "admin_id": admin_id}
 
 
 __all__ = [
-    "_notify_account_recovery",
     "create_user",
     "deactivate_user",
     "reset_user_password",

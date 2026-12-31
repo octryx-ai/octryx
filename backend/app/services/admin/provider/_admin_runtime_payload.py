@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.optional_sdks import OFFICE_AVAILABLE
+
 RUNTIME_SETTINGS_RESPONSE_KEYS = (
     "agent_default_model",
     "approx_chars_per_token",
@@ -34,7 +36,7 @@ RUNTIME_SETTINGS_RESPONSE_KEYS = (
     "session_workspace_sync_default_excluded_globs",
     "session_workspace_sync_max_file_size_bytes",
     "session_workspace_sync_max_file_count",
-    "office_template_library",
+    *(("office_template_library",) if OFFICE_AVAILABLE else ()),
     "llm_security_analyzer_timeout_seconds",
     "llm_security_analyzer_review_threshold",
     "llm_security_analyzer_deny_threshold",

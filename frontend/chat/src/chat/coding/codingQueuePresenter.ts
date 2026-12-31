@@ -1,3 +1,6 @@
+import { text, type Locale } from "../../i18n/index";
+import { sessionCardFactsGerman } from "./codingSessionFactsGerman";
+import { sessionsText } from "./codingSessionsGerman";
 import type { CodingSessionSummary } from "./codingTypes";
 import { validationLabel } from "./codingEvidenceModel";
 import { blockerCountText, reviewSummaryLabel } from "./codingReviewSummary";
@@ -20,6 +23,7 @@ const REVIEW_SESSION_STATES: ReadonlySet<string> = new Set(["review_ready", "pr_
 const RUNNING_SESSION_STATES: ReadonlySet<string> = new Set(["implementing", "testing"]);
 
 export const WORK_AREA_HREF = "/chat?area=work";
+export const WORK_INTAKE_HREF = "/chat?area=work&work_view=intake";
 
 export type CodingQueueEmptyAction =
   | { kind: "startSession"; label: string }
@@ -46,22 +50,37 @@ export function sessionInQueue(session: Pick<CodingSessionSummary, "state">, que
   return session.state === "completed";
 }
 
+type QueueContext = { queueCount: number; workItemCount: number; search: string; unavailableReviewCount?: number };
+
 export function codingQueueEmptyState(
   queue: CodingQueueKey,
   // unavailableReviewCount: sessions without a current work review verdict; one of them may
   // hide a requested change, so an empty Blocked queue is then only "no known blocked session".
-  context: { queueCount: number; workItemCount: number; search: string; unavailableReviewCount?: number },
+  context: QueueContext,
+  locale: Locale = "en",
 ): CodingQueueEmptyContent {
+  const content = queueEmptyContent(queue, context, locale);
+  const fixed = (english: string) => sessionsText(locale, english);
+  return {
+    eyebrow: fixed(content.eyebrow),
+    title: fixed(content.title),
+    body: fixed(content.body),
+    actions: content.actions.map((action) => ({ ...action, label: fixed(action.label) })),
+  };
+}
+
+// The English copy; only sentences with a value in them are written in the shown language here.
+function queueEmptyContent(queue: CodingQueueKey, context: QueueContext, locale: Locale): CodingQueueEmptyContent {
   const search = context.search.trim();
   if (context.queueCount > 0 && search) {
     return {
       eyebrow: "No matches",
-      title: `No coding session in this queue matches "${search}".`,
+      title: text(locale, `No coding session in this queue matches "${search}".`, `Keine Coding-Sitzung in dieser Liste entspricht „${search}“.`),
       body: "The search looks at work item keys, titles, repositories and branches. Clear it to see the whole queue.",
       actions: [{ kind: "clearSearch", label: "Clear search" }],
     };
   }
-  if (queue === "sessions") return cockpitEmptyState(context.workItemCount);
+  if (queue === "sessions") return cockpitEmptyState(context.workItemCount, locale);
   if (queue === "running") {
     return {
       eyebrow: "Running",
@@ -83,29 +102,7 @@ export function codingQueueEmptyState(
       ],
     };
   }
-  const unavailable = context.unavailableReviewCount || 0;
-  if (queue === "blocked" && unavailable > 0) {
-    const sessions = `${unavailable} coding session${unavailable === 1 ? " has" : "s have"}`;
-    return {
-      eyebrow: "Blocked queue",
-      title: "No known blocked coding session.",
-      body:
-        `${sessions} no current work review verdict, so requested changes may not be counted here. Open the ` +
-        "cockpit, select a session whose work review is unavailable and use Retry in its overview.",
-      actions: [{ kind: "openQueue", label: "Open all sessions", queue: "sessions" }],
-    };
-  }
-  if (queue === "blocked") {
-    return {
-      eyebrow: "Blocked queue",
-      title: "No coding session is blocked.",
-      body:
-        "A session appears here when it needs a person: a failed check or preflight blocker, requested changes, a Jira " +
-        "change after the plan was approved, or stale source evidence. Open the session to see the blocker, then " +
-        "resolve it on the work item in Work or by creating a new change plan.",
-      actions: [{ kind: "openQueue", label: "Open all sessions", queue: "sessions" }],
-    };
-  }
+  if (queue === "blocked") return blockedEmptyState(context.unavailableReviewCount || 0, locale);
   return {
     eyebrow: "History",
     title: "No coding session is completed yet.",
@@ -116,7 +113,33 @@ export function codingQueueEmptyState(
   };
 }
 
-function cockpitEmptyState(workItemCount: number): CodingQueueEmptyContent {
+function blockedEmptyState(unavailable: number, locale: Locale): CodingQueueEmptyContent {
+  if (unavailable > 0) {
+    const sessions = `${unavailable} coding session${unavailable === 1 ? " has" : "s have"}`;
+    const sessionsGerman = `${unavailable} Coding-${unavailable === 1 ? "Sitzung hat" : "Sitzungen haben"}`;
+    return {
+      eyebrow: "Blocked queue",
+      title: "No known blocked coding session.",
+      body: text(locale,
+        `${sessions} no current work review verdict, so requested changes may not be counted here. Open the ` +
+        "cockpit, select a session whose work review is unavailable and use Retry in its overview.",
+        `${sessionsGerman} kein aktuelles Prüfergebnis, daher fehlen hier möglicherweise angeforderte Änderungen. Öffnen Sie ` +
+        "alle Sitzungen, wählen Sie eine Sitzung ohne verfügbares Prüfergebnis und laden Sie es in ihrer Übersicht erneut."),
+      actions: [{ kind: "openQueue", label: "Open all sessions", queue: "sessions" }],
+    };
+  }
+  return {
+    eyebrow: "Blocked queue",
+    title: "No coding session is blocked.",
+    body:
+      "A session appears here when it needs a person: a failed check or preflight blocker, requested changes, a source " +
+      "change after the plan was approved, or stale source evidence. Open the session to see the blocker, then " +
+      "resolve it on the work item in Work or by creating a new change plan.",
+    actions: [{ kind: "openQueue", label: "Open all sessions", queue: "sessions" }],
+  };
+}
+
+function cockpitEmptyState(workItemCount: number, locale: Locale): CodingQueueEmptyContent {
   if (workItemCount === 0) {
     return {
       eyebrow: "Get started",
@@ -128,13 +151,17 @@ function cockpitEmptyState(workItemCount: number): CodingQueueEmptyContent {
     };
   }
   const items = `${workItemCount} work item${workItemCount === 1 ? " is" : "s are"}`;
+  const itemsGerman = workItemCount === 1 ? "1 Vorgang ist" : `${workItemCount} Vorgänge sind`;
   return {
     eyebrow: "Sessions",
     title: "No coding session yet.",
-    body:
+    body: text(locale,
       `A coding session takes one work item from a change plan through implementation and checks to a pull request. ` +
-      `${items} available. A work item also appears here once its Jira issue carries the coding trigger label set ` +
+      `${items} available. A work item also appears here once its source item carries the coding trigger label set ` +
       `in its intake (Work → Intake).`,
+      `Eine Coding-Sitzung führt einen Vorgang vom Änderungsplan über Umsetzung und Prüfungen bis zum Pull Request. ` +
+      `${itemsGerman} verfügbar. Ein Vorgang erscheint auch hier, sobald sein Eintrag in der Quelle das Coding-Label trägt, ` +
+      `das in seinem Eingang festgelegt ist (Arbeit → Eingang).`),
     actions: [{ kind: "startSession", label: "Start coding session" }],
   };
 }
@@ -143,20 +170,23 @@ function cockpitEmptyState(workItemCount: number): CodingQueueEmptyContent {
 // sessions wait for a plan, and that an unreadable work review may hide a blocked session.
 export function codingSessionsNote(
   sessions: Array<Pick<CodingSessionSummary, "state" | "phase"> & Partial<Pick<CodingSessionSummary, "review">>>,
+  locale: Locale = "en",
 ): string | null {
   const ready = sessions.filter((session) => session.phase === "ready_to_plan").length;
   const unknownReviews = sessions.filter((session) => session.review?.status === "unavailable").length;
   const parts = [
-    ready ? `${ready} waiting for a plan` : "",
+    ready ? text(locale, `${ready} waiting for a plan`, `${ready} ohne Plan`) : "",
     unknownReviews
-      ? `${unknownReviews} work review${unknownReviews === 1 ? "" : "s"} unavailable, so Blocked may miss a session`
+      ? text(locale, `${unknownReviews} work review${unknownReviews === 1 ? "" : "s"} unavailable, so Blocked may miss a session`,
+        `${unknownReviews} ${unknownReviews === 1 ? "Prüfergebnis" : "Prüfergebnisse"} nicht verfügbar, daher fehlt unter „Blockiert“ möglicherweise eine Sitzung`)
       : "",
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
 
 /** The facts a session card does not show, as its tooltip. */
-export function sessionCardFacts(session: CodingSessionSummary): string {
+export function sessionCardFacts(session: CodingSessionSummary, locale: Locale = "en"): string {
+  if (locale === "de") return sessionCardFactsGerman(session).join(" · ");
   return [
     session.repositories[0] || "Repository not planned yet",
     blockerCountText(session.blockerCount, session.review),

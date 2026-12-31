@@ -73,7 +73,8 @@ def is_responsible(run: WorkflowRun | None, user: User | None) -> bool:
 
 async def responsible_decider(db: AsyncSession, run: WorkflowRun) -> tuple[str, ...]:
     # A platform admin who only started the run is no default decider outside their Workspaces.
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
+
     from .work_roles import active_human, workspace_humans
 
     user_id = run.responsible_user_id
@@ -95,14 +96,16 @@ async def responsible_view(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]
 
 
 async def may_take_over(db: AsyncSession, run: WorkflowRun, user: User) -> bool:
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
+
     from .access import run_access
 
     return await run_access(db, run, user) == "write" or await is_global_admin(db, user.id)
 
 
 async def may_self_take_over(db: AsyncSession, run: WorkflowRun, user: User) -> bool:
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
+
     from .work_roles import workspace_humans
 
     if not is_responsible(run, user) or run.responsible_source != SOURCE_REQUESTER:
@@ -119,7 +122,7 @@ async def take_over_action(db: AsyncSession, run: WorkflowRun, user: User | None
 
 
 async def take_over(db: AsyncSession, run: WorkflowRun, *, user: User) -> WorkflowRun:
-    from ..attention.stream import nudge_after_commit
+    from ..attention_nudges import nudge_after_commit
 
     if run.status not in ACTIVE_STATUSES:
         raise WorkflowRunError("run_finished", "The run has ended; there is nothing to take over.", 409)

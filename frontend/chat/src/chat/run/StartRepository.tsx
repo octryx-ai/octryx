@@ -29,24 +29,14 @@ export function StartRepository({
   return (
     <div className="workflow-start__repository" data-testid="workflow-start-repository">
       {choosing ? (
-        <div className="admin-panel__field">
-          <label htmlFor={id}>Repository</label>
-          <select
-            id={id}
-            className="admin-panel__input"
-            value={value || (changing ? repository.id ?? "" : "")}
-            disabled={disabled}
-            aria-invalid={Boolean(problem) || undefined}
-            onChange={(event) => onChange(event.target.value)}
-          >
-            {!known || !repository.id ? <option value="">{known ?? "Choose a repository"}</option> : null}
-            {repository.options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <RepositorySelect
+          id={id}
+          repository={repository}
+          value={value || (changing ? repository.id ?? "" : "")}
+          disabled={disabled}
+          invalid={Boolean(problem)}
+          onChange={onChange}
+        />
       ) : (
         <p className="workflow-start__repository-line">
           <span className="workflow-start__repository-label">Repository:</span>{" "}
@@ -66,6 +56,37 @@ export function StartRepository({
           {problem}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function RepositorySelect({ id, repository, value, disabled, invalid, onChange }: {
+  id: string;
+  repository: WorkflowStartRepository;
+  value: string;
+  disabled: boolean;
+  invalid: boolean;
+  onChange: (id: string) => void;
+}) {
+  const known = repository.name;
+  return (
+    <div className="admin-panel__field">
+      <label htmlFor={id}>Repository</label>
+      <select
+        id={id}
+        className="admin-panel__input"
+        value={value}
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {!known || !repository.id ? <option value="">{known ?? "Choose a repository"}</option> : null}
+        {repository.options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.name}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

@@ -11,12 +11,13 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.routes.secure_work.secure_work_servicenow import router
+from app.connector_packs.servicenow.work_api import router
 from app.db import get_db
 from app.models import AuditLog, UserProject, WorkItem
 from app.services.auth import get_current_user
 from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import validate_auth_config
+from app.services.secure_work.action_reconciliation import reconcile_action
 from app.services.secure_work.servicenow.intake import put_intake, run_intake
 from app.services.secure_work.servicenow.worknote import send_worknote, worknote_text
 from tests.servicenow_intake_support import INCIDENTS_PATH, WritingStub, incident, stub, workspace
@@ -69,7 +70,7 @@ async def test_members_read_and_admins_preview_and_sync(db, sn, api):
     unconfigured = await client.post(f"{route}/preview")
     assert unconfigured.status_code == 409 and unconfigured.json()["detail"]["code"] == "servicenow_intake_not_configured"
     saved = await put_intake(db, project_id=project_id, user=admin, payload={
-        "connection_id": "default", "tables": ["incident"], "schedule": {"preset": "manual"}})
+        "connection_id": "default", "tables": ["incident"], "schedule": {"preset": "manual"}}, activate_new=True)
     await db.commit()
     assert (await client.get(route)).json()["configured"] is True
     preview = await client.post(f"{route}/preview")
@@ -97,7 +98,8 @@ async def test_an_unknown_workspace_and_a_missing_connection_are_coded(db, sn, a
 
 async def _analysed_item(db, **connection) -> tuple[WorkItem, object]:
     project_id, admin = await workspace(db, **connection)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                           activate_new=True)
     await run_intake(db, row=row, user=admin, dry_run=False)
     item = (await db.execute(select(WorkItem).where(WorkItem.source_key == "INC0000001",
                                                     WorkItem.project_id == project_id))).scalar_one()
@@ -151,7 +153,13 @@ async def test_the_scripted_post_target_and_its_failure(db, sn, api):
     route = f"{API}/work-items/{item.id}/servicenow-worknote"
     sn.write_status = 500
     failed = await client.post(route, json={"confirm": True})
-    assert failed.status_code == 502 and failed.json()["detail"]["code"] == "servicenow_worknote_failed"
+    assert failed.status_code == 409 and failed.json()["detail"]["code"] == "external_action_uncertain"
+    again = await client.post(route, json={"confirm": True})
+    assert again.status_code == 409 and again.json()["detail"]["code"] == "servicenow_worknote_already_posted"
+    assert len(sn.writes) == 1, "an unclear answer is never followed by an automatic resend"
+    await reconcile_action(db, user=admin, item_id=item.id, action_id=failed.json()["detail"]["action_id"],
+                           payload={"outcome": "not_applied", "verified_at_source": True})
+    await db.commit()
     await db.refresh(item)
     assert "worknote_posted_at" not in item.source_fields_json["platform_notes"][0]
     sn.write_status = 201
@@ -167,6 +175,8 @@ async def test_a_concurrent_confirmation_is_refused_by_the_claim_committed_befor
     state["user"] = admin
     other = AsyncSession(bind=db.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
     stale = await other.get(WorkItem, item.id)
+    # Close the shared SQLite savepoint before the writer commits. Keep the stale object in memory.
+    await other.commit()
     assert "worknote_posted_at" not in stale.source_fields_json["platform_notes"][0]
     concurrent: list = []
     handle = sn.handle
@@ -238,3 +248,33 @@ def test_the_worknote_settings_are_validated(fields, ok):
     else:
         with pytest.raises(AtlassianAuthConfigError):
             validate_auth_config("servicenow", candidate)
+
+
+@pytest.mark.asyncio
+async def test_lost_worknote_response_needs_verification(db, sn, monkeypatch):
+    from httpx import ReadTimeout
+
+    from app.services.secure_work import action_reconciliation
+    from app.services.secure_work.servicenow import worknote
+
+    item, admin = await _analysed_item(db, servicenow_worknote_mode="table_api")
+    calls = []
+
+    async def lost(*args):
+        calls.append(1)
+        raise ReadTimeout("lost")
+
+    monkeypatch.setattr(worknote, "_post", lost)
+    for _ in range(2):
+        with pytest.raises(HTTPException) as refused:
+            await send_worknote(db, item=item, user=admin, note_at=None, confirm=True)
+        assert refused.value.status_code == 409
+    assert calls == [1]
+    history = await action_reconciliation.list_actions(db, user=admin, item_id=item.id)
+    [action] = history["items"]
+    assert action["state"] == "uncertain"
+    await action_reconciliation.reconcile_action(
+        db, user=admin, item_id=item.id, action_id=action["action_id"],
+        payload={"outcome": "not_applied", "verified_at_source": True},
+    )
+    assert "worknote_posted_at" not in item.source_fields_json["platform_notes"][0]

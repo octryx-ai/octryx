@@ -9,10 +9,10 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AuditLog, User, WorkItem
-from ...workflow_runs.records import WorkflowRunError, new_chat_session, start_run, ticket_key_of
-from ...workflow_runs.triage_routing import DEFAULT_ROUTES
-from ..jira_values import blank_to_none
+from ...workflow_run_contracts.triage_routes import DEFAULT_ROUTES
+from ...workflow_run_contracts.work_item_runs import StartWorkItemRun, WorkflowRunError
 from ..lifecycle_transitions import STATE_DEVELOPMENT, auto_transition_work_item
+from ..work_item_values import blank_to_none
 from .execution_scope import _approved_plan, _get_work_item
 from .pipeline_execution_context import _apply_pipeline_work_item_state, _stale_plan_blocker
 
@@ -30,6 +30,7 @@ async def start_work_item_coding_agent_execution(
     work_item_id: str,
     current_user: User,
     payload: dict[str, Any],
+    start_run: StartWorkItemRun,
 ) -> dict[str, Any]:
     item = await _get_work_item(db, work_item_id)
     plan = await _approved_plan(db, item, blank_to_none(payload.get("change_plan_id")))
@@ -39,11 +40,9 @@ async def start_work_item_coding_agent_execution(
     if stale is not None:  # the source changed after the plan was approved: re-plan, start nothing
         return _blocked(db, item, plan, stale, current_user)
     workflow_key = coding_workflow_for(item)
-    session = await new_chat_session(db, current_user, item.project_id)
     try:
-        run = await start_run(db, user=current_user, workflow_key=workflow_key, project_id=item.project_id,
-                              work_item_id=item.id, session=session, ticket_key=ticket_key_of(item),
-                              context={"work_change_plan_id": plan.id})
+        run, session = await start_run(db, user=current_user, item=item, workflow_key=workflow_key,
+                                       context={"work_change_plan_id": plan.id})
     except WorkflowRunError as error:
         raise HTTPException(status_code=409, detail={"code": error.code, "message": str(error)}) from error
     lifecycle_transition = await auto_transition_work_item(

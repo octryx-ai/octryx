@@ -1,50 +1,29 @@
 // One visible Workflows entry; its sub-pages stay reachable.
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import vm from "node:vm";
-import { createRequire } from "node:module";
 import { test } from "node:test";
-import { createContext, createElement } from "react";
+import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import * as areas from "../../src/admin/config/adminPanelAreas.ts";
-import * as pageHeader from "../../src/layout/PageHeader.ts";
+import * as areas from "../../src/features/navigation/adminPanelAreas.ts";
+import { act, load, text } from "./renderGuardHarness.mjs";
 
-const require = createRequire(import.meta.url), ts = require("typescript");
-const { act } = TestRenderer;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function load(path, mocks) {
-  const exports = {};
-  const source = fs.readFileSync(new URL(`../../src/admin/${path}`, import.meta.url), "utf8");
-  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-    exports,
-    window: globalThis.window,
-    require: (name) => {
-      const key = name.split("/").at(-1);
-      if (key.endsWith(".css")) return {};
-      return key in mocks ? mocks[key] : require(name);
-    },
-  });
-  return exports;
-}
-const text = (node) => (typeof node === "string" ? node : node.children.map(text).join(""));
 const ADVANCED = ["workflowChecks", "workflowDesigner"];
 
 test("the final nav shows exactly the approved entries, with one Workflows entry and no separate Canvas", () => {
-  // The builder part of the one Agents menu (Clients · Build · Rules · Reference); the Canvas is the
-  // Workflows page's main view, no reference page.
-  const groups = areas.ADMIN_AREA_CONFIGS.workflows.groups.map((group) => [
+  // The Canvas is the Workflows page's main view, no reference page.
+  const groupsOf = (area) => areas.ADMIN_AREA_CONFIGS[area].groups.map((group) => [
     group.label,
     group.tabs.filter((ref) => !ref.hidden).map((ref) => ref.label),
   ]);
-  // Instructions and Effective setup left the navigation for Admin › Rules; their links still open them.
-  assert.deepEqual(groups, [
-    ["Build", ["Agents", "Workflows", "Skills"]],
+  assert.deepEqual(groupsOf("workflows"), [["Design", ["Workflows"]], ["Automation", ["Schedules", "Actions"]]]);
+  // The builder part of the Agents menu. Instructions and Effective setup left the navigation for
+  // Admin › Rules; their links still open them.
+  assert.deepEqual(groupsOf("agents"), [
+    ["Build", ["Agents", "Skills"]],
     ["Reference", ["Tools"]],
   ]);
-  // Agents stay the one canonical agent place.
-  const sidebar = areas.listAdminAreaTabRefs("workflows").filter((ref) => !ref.hidden).map((ref) => ref.id);
-  assert.deepEqual(sidebar.filter((id) => /agent/i.test(id)), ["agents"]);
+  const pages = (area) => areas.listAdminAreaTabRefs(area).map((ref) => ref.id);
+  assert.deepEqual(pages("workflows"), ["workflowList", "workflowChecks", "workflowDesigner", "schedulers", "tasks"]);
+  assert.deepEqual(pages("agents"), ["agents", "instructions", "skills", "effectiveSetup", "toolCatalog"]);
 });
 
 test("advanced pages keep their route IDs and deep links and select Workflows in the sidebar", () => {
@@ -55,7 +34,7 @@ test("advanced pages keep their route IDs and deep links and select Workflows in
     assert.equal(areas.resolveAdminSidebarTab("workflows", tab), "workflowList");
   }
   assert.equal(areas.resolveAdminSidebarTab("workflows", "workflowList"), "workflowList");
-  assert.equal(areas.resolveAdminSidebarTab("workflows", "agents"), "agents");
+  assert.equal(areas.resolveAdminAreaTab("workflows", "agents"), "workflowList", "an agent page never renders under Workflows");
   // An unknown page id names no page: the area opens on its default page.
   for (const retired of ["flowBuilder", "workflowDefinitions", "movedItems"]) {
     assert.equal(areas.resolveAdminAreaTab("workflows", retired), areas.ADMIN_AREA_CONFIGS.workflows.defaultTab);
@@ -68,13 +47,8 @@ test("the shell keeps Workflows selected while an advanced page is open", () => 
     { label: "Agents", tabs: [entry("agents", "Agents")] },
     { label: "Workflows", tabs: [entry("workflowList", "Workflows")] },
   ];
-  const { AdminPanelShell } = load("components/AdminPanelShell.tsx", {
-    adminPanelAreas: areas,
+  const { AdminPanelShell } = load("admin/components/AdminPanelShell.tsx", {
     adminPanelAreaTabGroups: { getAdminAreaTabGroups: () => groups },
-    adminHeaderSlotContext: { AdminHeaderSlotContext: createContext(null) },
-    pagePurpose: { ADMIN_PAGE_PURPOSE: {} },
-    PageHeader: pageHeader,
-    AdminExternalNav: { AdminExternalNavButtons: () => null, externalOnlyGroups: () => [] },
     AdminEntryTabs: { AdminEntryTabs: () => null },
     activeWorkspaceName: { useActiveWorkspaceName: () => "", areaWithWorkspace: (area) => area },
   });

@@ -1,15 +1,14 @@
 // The mobile chat's data: messages and Mac jobs polled from the server, pending writes, plans and the proposal.
 
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
-import { readJobs } from "../chat/devices/deviceJobsModel";
-import { type DeviceJob } from "../chat/devices/deviceJobTypes";
+import { readJobs, type DeviceJob } from "../chat/devices/api";
 import { loadJobs, loadMessages, loadSessionView } from "./mobileApi";
 import { knownSeqs, mergeJobs, partialJobIds, serverAnswerPending } from "./mobileDeviceChats";
 import { useRefreshEvent } from "./pullToRefresh";
+import { useReplyDraft } from "./replyDraft";
 import type { ServerOptions } from "./ServerOptionsBar";
 import { useTurnOptions } from "./useTurnOptions";
-import { pendingWrites, type PendingWrite } from "./WriteApprovalCard";
-import { pendingWritePlans, type PendingPlan } from "./WritePlanApprovalCard";
+import { pendingWritePlans, pendingWrites, type PendingPlan, type PendingWrite } from "./pendingWriteApprovals";
 import { phoneProposal, proposalStillOpen, type PhoneProposal } from "./workflowProposalPhone";
 import { selecting } from "./mobileChatBrowser";
 import { readMessages, type Message } from "./chatPageMessages";
@@ -23,12 +22,11 @@ export function useChatPageState(sessionId: string, onServer: boolean) {
   useEffect(() => {
     jobsSeen.current = []; // another chat: nothing it may continue from
   }, [sessionId]);
-  const [draft, setDraft] = useState("");
+  const { draft, setDraft, busy } = useReplyDraft(sessionId);
   const [serverOptions, setServerOptions] = useState<ServerOptions>({
     runtimeTargetId: "",
     thinkingLevel: "light",
   });
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // A Server chat's connector writes waiting for the person; read with the chat's state.
   const [writes, setWrites] = useState<PendingWrite[]>([]);
@@ -46,15 +44,16 @@ export function useChatPageState(sessionId: string, onServer: boolean) {
   const viewAsked = useRef(false);
   const bottom = useRef<HTMLDivElement | null>(null);
 
-  const [turnOptions, setTurnOptions] = useTurnOptions(sessionId);
+  const [turnOptions, setTurnOptions, spendModelPick] = useTurnOptions(sessionId);
   const writesOpen = useRef(false);
   const refresh = useChatRefresh({
     sessionId, onServer, jobsSeen, viewAsked, writesOpen, proposalOpen, plansDecidedHere, showProposal,
     setMessages, setRawMessages, setJobs, setWrites, setPlans,
   });
   return {
-    messages, rawMessages, jobs, draft, setDraft, serverOptions, setServerOptions, busy, setBusy, error, setError,
-    writes, plans, plansDecidedHere, proposal, showProposal, bottom, turnOptions, setTurnOptions, refresh,
+    messages, rawMessages, jobs, draft, setDraft, serverOptions, setServerOptions, busy, error, setError,
+    writes, plans, plansDecidedHere, proposal, showProposal, bottom, turnOptions, setTurnOptions, spendModelPick,
+    refresh,
   };
 }
 

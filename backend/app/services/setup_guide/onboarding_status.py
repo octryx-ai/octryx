@@ -21,7 +21,8 @@ from ...models import (
 )
 from ...models.project.knowledge_evidence import REVISION_STATE_PROJECTED
 from ...models.project.knowledge_source_sync import RUN_STATE_COMPLETED, RUN_STATE_FAILED
-from ..access_control import _user_is_admin
+from ..access_control import user_is_admin
+from ..devices.runner_pool import REASON_POOL_FORBIDDEN, REASON_POOL_NOT_SET_UP, resolve_runner
 from ..knowledge.sources.sync.items import served_item_count
 from ..workspace_models.store import read_models
 from .service import get_setup_guide_status
@@ -32,7 +33,7 @@ ATTENTION = "attention"
 
 STEP_ORDER = ("workspace", "connectors", "sources", "models", "sso", "roles", "agents")
 PLATFORM_STEPS = {"workspace", "models", "sso"}
-RECOMMENDED_STEPS = {"sso", "roles"}
+RECOMMENDED_STEPS = {"connectors", "sources", "sso", "roles"}
 
 
 def _step(
@@ -48,14 +49,10 @@ def _step(
     }
 
 
-async def _workspace_step(db: AsyncSession) -> dict[str, Any]:
-    # The protected system Workspace ("default") does not count: a team needs a Workspace of its own.
-    found = (
-        await db.execute(
-            select(Project.id).where(Project.is_active.is_(True), Project.is_system.is_(False)).limit(1)
-        )
-    ).scalar_one_or_none()
-    return _step("workspace", DONE if found else OPEN)
+def _workspace_step(workspace: Project | None) -> dict[str, Any]:
+    # A private workspace or a team elsewhere cannot make this selection ready for a team.
+    team = workspace is not None and not workspace.is_system and workspace.access_mode != "private"
+    return _step("workspace", DONE if team else OPEN)
 
 
 async def _connectors_step(db: AsyncSession, workspace_id: str) -> dict[str, Any]:
@@ -178,12 +175,12 @@ async def _roles_step(db: AsyncSession, workspace_id: str) -> dict[str, Any]:
         )
     ).scalars().all()
     for user_id in dict.fromkeys(users):
-        if not await _user_is_admin(db, user_id):
+        if not await user_is_admin(db, user_id):
             return _step("roles", DONE)
     return _step("roles", OPEN)
 
 
-async def _agents_step(db: AsyncSession, workspace_id: str) -> dict[str, Any]:
+async def _agents_step(db: AsyncSession, workspace_id: str, user_id: str) -> dict[str, Any]:
     agent = (
         await db.execute(
             select(AgentDefinition.id)
@@ -200,20 +197,31 @@ async def _agents_step(db: AsyncSession, workspace_id: str) -> dict[str, Any]:
         models = {"models": []}
     allowed = any(row.get("allowed") and "chat" in (row.get("used_in") or []) for row in models.get("models") or [])
     if agent and allowed:
+        # Use chat admission without reserving capacity or creating a session.
+        runner = await resolve_runner(db, workspace_id=workspace_id, owner_user_id=user_id)
+        if isinstance(runner, str):
+            reason = {
+                REASON_POOL_NOT_SET_UP: "Start a server runner or use an approved device in chat.",
+                REASON_POOL_FORBIDDEN: "This workspace restricts server runs. Check device access in chat.",
+            }.get(runner, "No server runner is available right now. Check again or use an approved device.")
+            return _step("agents", ATTENTION, reason, target="chatDevice")
         return _step("agents", DONE)
     if agent:
-        return _step("agents", ATTENTION, "No model is allowed for this Workspace, so its agents cannot answer.")
+        return _step(
+            "agents", ATTENTION, "No model is allowed for this Workspace, so its agents cannot answer.",
+            target="workspaceModels",
+        )
     return _step("agents", OPEN)
 
 
-async def onboarding_status(db: AsyncSession, *, workspace_id: str | None) -> dict[str, Any]:
+async def onboarding_status(db: AsyncSession, *, workspace_id: str | None, user_id: str) -> dict[str, Any]:
     workspace = None
     if workspace_id:
         workspace = (
             await db.execute(select(Project).where(Project.id == workspace_id, Project.is_active.is_(True)))
         ).scalar_one_or_none()
     steps = {
-        "workspace": await _workspace_step(db),
+        "workspace": _workspace_step(workspace),
         "models": await _models_step(db),
         "sso": await _sso_step(db),
     }
@@ -224,7 +232,7 @@ async def onboarding_status(db: AsyncSession, *, workspace_id: str | None) -> di
         steps["connectors"] = await _connectors_step(db, workspace.id)
         steps["sources"] = await _sources_step(db, workspace.id)
         steps["roles"] = await _roles_step(db, workspace.id)
-        steps["agents"] = await _agents_step(db, workspace.id)
+        steps["agents"] = await _agents_step(db, workspace.id, user_id)
     ordered = [steps[key] for key in STEP_ORDER]
     return {
         "workspace": {"id": workspace.id, "name": workspace.name} if workspace else None,

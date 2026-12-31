@@ -37,7 +37,7 @@ class DeviceStateError(Exception):
 
 
 def device_path(state: LocalState) -> Path:
-    return state.root / DEVICE_FILE
+    return state.identity_root / DEVICE_FILE
 
 
 def load_device(state: LocalState) -> dict[str, Any]:
@@ -156,7 +156,7 @@ def generate_key(state: LocalState) -> str:
 
     private = Ed25519PrivateKey.generate()
     pem = private.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
-    path = state.ensure().root / KEY_FILE
+    path = state.ensure().identity_root / KEY_FILE
     fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as handle:
         handle.write(pem)
@@ -168,7 +168,7 @@ def existing_public_key(state: LocalState) -> str:
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_private_key
 
     try:
-        private = load_pem_private_key((state.root / KEY_FILE).read_bytes(), password=None)
+        private = load_pem_private_key((state.identity_root / KEY_FILE).read_bytes(), password=None)
     except (OSError, ValueError):
         return ""
     return _b64(private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))
@@ -182,7 +182,7 @@ def sign(state: LocalState, data: bytes) -> str:
     from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
     try:
-        private = load_pem_private_key((state.root / KEY_FILE).read_bytes(), password=None)
+        private = load_pem_private_key((state.identity_root / KEY_FILE).read_bytes(), password=None)
     except (OSError, ValueError) as exc:
         raise DeviceStateError("device_key_missing") from exc
     return _b64(private.sign(data))
@@ -191,7 +191,8 @@ def sign(state: LocalState, data: bytes) -> str:
 def forget_device(state: LocalState) -> None:
     for name in (KEY_FILE, "device-credentials.json", STATUS_FILE):
         try:
-            (state.root / name).unlink()
+            root = state.root if name == STATUS_FILE else state.identity_root
+            (root / name).unlink()
         except FileNotFoundError:
             continue
 

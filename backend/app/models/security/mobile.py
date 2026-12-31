@@ -6,7 +6,7 @@ import secrets
 
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, String, Text
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 PAIRING_PENDING = "pending"  # created, not scanned yet

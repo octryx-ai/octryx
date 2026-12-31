@@ -1,5 +1,5 @@
 // Work items as imported from a tracker, with comments, lifecycle and automation eligibility.
-import type { RunTaskItem } from "../workflowRun/workflowRunTypes";
+import type { RunTaskItem } from "../../features/workflowRun/workflowRunTypes";
 import type { WorkChangeUnit, WorkPullRequest } from "./workPullRequestTypes";
 
 export type WorkItem = {
@@ -20,14 +20,14 @@ export type WorkItem = {
   assignee?: string | null;
   reporter?: string | null;
   watchers?: string[];
-  // B-3 (additive): Jira display names beside the ids above; null when unknown.
+  // B-3 (additive): Display names beside the ids above; null when unknown.
   assignee_display?: string | null;
   reporter_display?: string | null;
   watchers_display?: { id: string; display: string | null }[];
-  // Read-only from Jira: the last comments, oldest first, plain text.
+  // Read-only from the source: the last comments, oldest first, plain text.
   comments?: WorkItemComment[];
   comments_total?: number | null;
-  // B-2 (additive): how work_state was mapped from the Jira status.
+  // B-2 (additive): how work_state was mapped from the source status.
   status_mapping?: { source?: string | null; category?: string | null } | null;
   labels?: string[];
   components?: string[];
@@ -92,7 +92,7 @@ export type WorkItemLifecycle = {
   links: {
     work_url: string;
     coding_url: string;
-    jira_url?: string | null;
+    source_url?: string | null;
     active_chat_url?: string | null;
   };
   agent_sessions: WorkLifecycleAgentSession[];

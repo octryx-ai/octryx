@@ -13,17 +13,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.integration.webhook import Webhook, WebhookEvent
 from ...time_utils import utc_now
-from .admission import (
+from ..inbound_alert_format import NormalizedAlert
+from ..inbound_alert_sources.contract import SCM_SOURCE
+from ..webhook_start_limit import (
     OUTCOME_GROUPED,
     OUTCOME_NEEDS_SETUP,
     OUTCOME_SKIPPED_FILTERED,
     OUTCOME_SKIPPED_RATE_LIMIT,
     OUTCOME_SKIPPED_RESOLVED,
     OUTCOME_STARTED,
-    SETUP_MESSAGES,
-    AlertDecision,
 )
-from .normalize import NormalizedAlert
+from .admission import SETUP_MESSAGES, AlertDecision
 from .occurrence import KIND_RECURRENCE, KIND_REOPEN, KIND_SAME_OCCURRENCE
 
 # The trigger's logger, so these records keep the name they were always logged under.
@@ -110,12 +110,12 @@ async def _record_alert_linked(db: AsyncSession, event: WebhookEvent, decision: 
 
 async def _deliver_run_event(db: AsyncSession, webhook: Webhook, data: Any, headers: Mapping[str, str], *,
                              is_test: bool, signature_method: str | None,
-                             event_id: str | None = None) -> dict[str, Any]:
+                             event_id: str | None = None, recognised: bool = True) -> dict[str, Any]:
     from ..workflow_runs.watch import deliver_event
     from ..workflow_runs.watch_events import ci_event, scm_event
 
-    reader = scm_event if webhook.source_type == "scm_pull_request" else ci_event
-    event = reader(data, headers)
+    reader = scm_event if webhook.source_type == SCM_SOURCE else ci_event
+    event = reader(data, headers) if recognised else None
     moved = [] if event is None or is_test else await deliver_event(db, event, source=webhook.source_type,
                                                                      project_id=webhook.project_id)
     if event is not None and not is_test:
@@ -132,7 +132,7 @@ async def _deliver_run_event(db: AsyncSession, webhook: Webhook, data: Any, head
     db.add(row)
     await db.commit()
     bot = None
-    if webhook.source_type == "scm_pull_request":  # an opened or pushed pull request starts the review bot's run
+    if recognised and webhook.source_type == SCM_SOURCE:  # an opened or pushed pull request starts the review bot's run
         from ..pr_review_bot.webhook import on_scm_webhook
 
         # After the watching runs' moves are committed: the bot's own failure rolls back only its own start.

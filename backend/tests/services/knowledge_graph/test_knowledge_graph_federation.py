@@ -19,6 +19,10 @@ from app.services.knowledge_graph.federation import (
 SIGNING_KEY = "test-federation-signing-key"
 
 
+async def _every_row(rows):
+    return list(rows)
+
+
 async def _seed_global_graph(db, token: str):
     person = await upsert_node(
         db,
@@ -63,7 +67,7 @@ async def test_export_sign_verify_and_reimport_round_trip(db):
     token = uuid.uuid4().hex[:8]
     await _seed_global_graph(db, token)
 
-    package = await export_entity_graph_package(db, source_instance="hub-test")
+    package = await export_entity_graph_package(db, source_instance="hub-test", visible=_every_row)
     assert package["counts"]["nodes"] >= 2
     exported_keys = {node["node_key"] for node in package["nodes"]}
     assert {f"hub-person-{token}", f"hub-product-{token}"} <= exported_keys
@@ -98,6 +102,7 @@ async def test_import_merges_federated_person_into_local_node_via_alias(db):
         "source_instance": "hub-test",
         "generated_at": "2026-07-04T00:00:00+00:00",
         "scope": {"project_id": None, "node_types": None},
+        "export_control": {"policy_engine": "entity_graph_export_control.v1"},
         "counts": {"nodes": 2, "edges": 1},
         "nodes": [
             {
@@ -160,7 +165,7 @@ async def test_import_merges_federated_person_into_local_node_via_alias(db):
 async def test_tampered_package_is_rejected(db):
     token = uuid.uuid4().hex[:8]
     await _seed_global_graph(db, token)
-    package = await export_entity_graph_package(db, source_instance="hub-test")
+    package = await export_entity_graph_package(db, source_instance="hub-test", visible=_every_row)
     signed = sign_entity_graph_package(package, signing_key=SIGNING_KEY)
 
     tampered = dict(signed)
@@ -208,6 +213,7 @@ async def test_import_merges_into_project_scoped_local_node(db):
         "source_instance": "hub-test",
         "generated_at": "2026-07-04T00:00:00+00:00",
         "scope": {"project_id": None, "node_types": None},
+        "export_control": {"policy_engine": "entity_graph_export_control.v1"},
         "counts": {"nodes": 1, "edges": 0},
         "nodes": [
             {

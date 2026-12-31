@@ -5,9 +5,10 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models.runtime.prompt_template import PROMPT_SCOPE_GLOBAL, PROMPT_SCOPE_WORKFLOW, PROMPT_SCOPE_WORKSPACE
 from ..access_control import get_project_role_for_user
-from ..admin.governance.admin_access_service import is_global_admin
 
 WORKSPACE_EDITOR_ROLES = frozenset({"admin", "owner"})
 OVERRIDABLE_SCOPES = frozenset({PROMPT_SCOPE_GLOBAL, PROMPT_SCOPE_WORKSPACE, PROMPT_SCOPE_WORKFLOW})
@@ -48,7 +49,7 @@ async def may_read_catalog(db: AsyncSession, user_id: str) -> bool:
     if await is_global_admin(db, user_id):
         return True
     from ...models.runtime.flow_definition import FlowDefinition
-    from ..project.service import get_project_access_details
+    from ..workspace_access.memberships import get_project_access_details
 
     if any(item.get("role") in WORKSPACE_EDITOR_ROLES for item in await get_project_access_details(user_id, db)):
         return True
@@ -59,7 +60,7 @@ async def may_read_catalog(db: AsyncSession, user_id: str) -> bool:
 async def writable_scopes(db: AsyncSession, user_id: str) -> list[dict[str, object]]:
     from ...models import Project
     from ...models.runtime.flow_definition import FlowDefinition
-    from ..project.service import get_project_access_details
+    from ..workspace_access.memberships import get_project_access_details
 
     admin = await is_global_admin(db, user_id)
     scopes: list[dict[str, object]] = [{"scope_type": "global", "scope_id": None, "label": "Global"}] if admin else []
@@ -81,20 +82,6 @@ async def writable_scopes(db: AsyncSession, user_id: str) -> list[dict[str, obje
     return scopes
 
 
-async def owned_workflow_publish_actions(db: AsyncSession, user_id: str) -> list[str]:
-    from ...models.runtime.flow_definition import FlowDefinition
-    from ...models.runtime.governed_revision import REVISION_STATE_IN_REVIEW
-    from ...models.runtime.prompt_template import PromptTemplate, PromptTemplateVersion
-    from .governance import publish_approval_action
-
-    owned = select(FlowDefinition.key).where(FlowDefinition.created_by == user_id)
-    versions = (await db.execute(select(PromptTemplateVersion).join(
-        PromptTemplate, PromptTemplate.id == PromptTemplateVersion.template_id).where(
-        PromptTemplate.scope_type == PROMPT_SCOPE_WORKFLOW, PromptTemplate.scope_id.in_(owned),
-        PromptTemplateVersion.state == REVISION_STATE_IN_REVIEW))).scalars().all()
-    return [publish_approval_action(version) for version in versions]
-
-
 __all__ = ["OVERRIDABLE_SCOPES", "WORKSPACE_EDITOR_ROLES", "may_read_catalog", "may_write",
-           "owned_workflow_publish_actions", "workflow_exists",
+           "workflow_exists",
            "writable_scopes"]

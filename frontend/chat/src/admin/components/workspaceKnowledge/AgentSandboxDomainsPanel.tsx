@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { request } from "./workspaceKnowledgeRequest";
+import { request } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 type SandboxDomains = { workspace_id: string; may_author: boolean; allowed_domains: string[] };
 

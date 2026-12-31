@@ -1,12 +1,12 @@
 from types import SimpleNamespace
 
+from app.services.agent_gateway.gateway_point import gateway_query
+from app.services.agent_gateway.native_equivalents import native_tool_denied
 from app.services.agent_gateway.self_protection import self_protection_decision
 from app.services.agent_gateway.tool_check import DECISION_DENY, evaluate_tool_check, shell_command
-from app.services.agent_tools_deny import native_tool_denied
 from app.services.devices.chat_confirmation import WRITE_TOOLS, tool_preview
-from app.services.policy_engine.entities import principal_entities
-from app.services.policy_engine.gateway_point import gateway_query
-from app.services.policy_engine.schema import ACTION_RUN_COMMAND
+from app.services.policy_evaluation.entities import principal_entities
+from app.services.policy_evaluation.schema import ACTION_RUN_COMMAND
 from app.services.workflow_checks.test_results import is_test_command
 from tests.agent_gateway_hook_support import STATE_ROOT
 from tests.services.policy_engine.test_policy_engine_equivalence import COMMANDS, _gateway

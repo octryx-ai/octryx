@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { readJson } from "../chatApiClient";
+import { readJson } from "../../features/api/chatApiClient";
 
 export function AudienceProofButton({ challengeId }: { challengeId: string }) {
   const [state, setState] = useState<"idle" | "running" | "recorded" | "failed">("idle");

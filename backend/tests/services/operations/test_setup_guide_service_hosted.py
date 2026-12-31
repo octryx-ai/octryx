@@ -32,7 +32,8 @@ def _active_model(provider: LLMProvider, model_id: str) -> LLMModel:
 
 async def _make_first(db, model: LLMModel) -> None:
     admin = (await db.execute(select(User).where(User.username == "admin"))).scalar_one()
-    await save_order(db, model_keys=[model.catalog_key], fallback="next", actor_id=admin.id)
+    await save_order(db, model_keys=[model.catalog_key], fallback="next", instance_default="internal",
+                     actor_id=admin.id)
     await db.commit()
 
 

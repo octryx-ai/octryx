@@ -17,9 +17,10 @@ _NUMBER_KEYS = {"github": "pr_number", "gitlab": "mr_iid", "bitbucket": "pr_id"}
 async def read_recorded_pull_request(db: AsyncSession, run: WorkflowRun, identity: dict[str, str]
                                      ) -> ToolOutcome | None:
     # Another host's pull request with the same path and number is never taken for the recorded one.
+    from ...repository_identity import RepoRef
     from ...secure_work.pull_requests.host_target import connection_host
-    from .bitbucket_cloud import serving_config
-    from .repo_ref import TOOLS, RepoRef
+    from .repo_ref import TOOLS
+    from .repository_connection import serving_config
 
     ref = RepoRef(identity["provider"], f"{identity['project_key']}/{identity['repository_slug']}")
     tool = TOOLS[ref.provider]["get_pr"]

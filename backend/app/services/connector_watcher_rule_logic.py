@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import fnmatch
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from ..models import (
-    AuditLog,
     ConnectorWatcher,
     ConnectorWatcherEvent,
     ConnectorWatcherRule,
     ConnectorWatcherRuleDecision,
 )
-from .secure_work.jira_values import object_value
+from .secure_work.work_item_values import blank_to_none, object_value, string_list
 
 SUPPORTED_ACTIONS = {
     "audit_only",
@@ -33,6 +34,47 @@ DECISION_PRIORITY = (
     "notify",
     "audit_only",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class RuleEvaluation:
+    # A rule that did not match has no actions.
+    matched: bool
+    decision: str
+    reasons: list[str]
+    actions: list[dict[str, Any]]
+    action_results: list[dict[str, Any]]
+
+
+def evaluate_rule_for_payload(rule: ConnectorWatcherRule, payload: dict[str, Any]) -> RuleEvaluation:
+    return _evaluate(rule, _event_context_from_payload(payload))
+
+
+def matching_rules_for_event(
+    rules: Iterable[ConnectorWatcherRule], *, watcher: ConnectorWatcher, event: ConnectorWatcherEvent
+) -> list[tuple[ConnectorWatcherRule, RuleEvaluation]]:
+    context = _event_context(watcher, event)
+    evaluated = [(rule, _evaluate(rule, context)) for rule in rules]
+    return [(rule, evaluation) for rule, evaluation in evaluated if evaluation.matched]
+
+
+def normalize_rule_definition(payload: dict[str, Any]) -> dict[str, Any]:
+    # The columns that say what a rule matches and does; its name and project are checked by the caller.
+    return {
+        "description": blank_to_none(payload.get("description")),
+        "connector_name": blank_to_none(payload.get("connector_name")),
+        "connector_instance": blank_to_none(payload.get("connector_instance")),
+        "event_types_json": string_list(payload.get("event_types")),
+        "conditions_json": _conditions(payload.get("conditions")),
+        "actions_json": _actions(payload.get("actions")) or [{"type": "audit_only"}],
+        "enforcement_json": object_value(payload.get("enforcement")),
+        "override_roles_json": string_list(payload.get("override_roles")),
+        "rate_limit_json": object_value(payload.get("rate_limit")),
+        "priority": _bounded_int(payload.get("priority"), default=100, low=0, high=10000),
+        "status": str(payload.get("status") or "draft").strip()[:80],
+        "is_active": bool(payload.get("is_active", True)),
+    }
+
 
 def serialize_connector_watcher_rule(row: ConnectorWatcherRule) -> dict[str, Any]:
     return {
@@ -71,6 +113,21 @@ def serialize_connector_watcher_rule_decision(row: ConnectorWatcherRuleDecision)
         "audit": dict(row.audit_json or {}),
         "created_at": _iso(row.created_at),
     }
+
+
+def _evaluate(rule: ConnectorWatcherRule, context: dict[str, Any]) -> RuleEvaluation:
+    matched, reasons = _rule_matches_context(rule, context)
+    if not matched:
+        return RuleEvaluation(matched=False, decision="not_matched", reasons=reasons, actions=[], action_results=[])
+    actions = _actions(rule.actions_json)
+    return RuleEvaluation(
+        matched=True,
+        decision=_decision(actions),
+        reasons=reasons,
+        actions=actions,
+        action_results=[_action_result(action) for action in actions],
+    )
+
 
 def _conditions(value: Any) -> dict[str, Any]:
     raw = object_value(value)
@@ -210,25 +267,6 @@ def _bounded_int(value: Any, *, default: int, low: int, high: int) -> int:
     except (TypeError, ValueError):
         parsed = default
     return max(low, min(high, parsed))
-
-
-def _audit(
-    user_id: str,
-    action: str,
-    resource_type: str,
-    resource_id: str,
-    details: dict[str, Any],
-    *,
-    project_id: str | None,
-) -> AuditLog:
-    return AuditLog(
-        user_id=user_id,
-        action=action,
-        resource_type=resource_type,
-        resource_id=resource_id,
-        project_id=project_id,
-        details=details,
-    )
 
 
 def _iso(value: Any) -> str | None:

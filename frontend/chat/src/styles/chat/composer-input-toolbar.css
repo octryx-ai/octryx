@@ -56,12 +56,7 @@
   min-width: 0;
 }
 
-.composer__toolbar-spacer {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* The send button stays on the icon row: the utility group keeps its width, the command controls wrap first. */
+/* The send button stays on the icon row: the utility group keeps its width, the settings summary is cut first. */
 .composer__utility-actions {
   flex: 0 0 auto;
   flex-wrap: nowrap;

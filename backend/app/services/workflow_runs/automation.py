@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import FailedTaskRun, Session, TaskRun, User, WorkflowRun, WorkflowRunEvent
 from ...time_utils import utc_now
+from ..action_run_contracts.admission import WorkflowPhasePreparationError
+from ..workflow_run_contracts.execution import ACTION_CONFIG_KEY, action_run_config
 from .alert_context import alert_run_context
 from .records import WorkflowRunError, bind_session, lock_run, lock_run_id, main_session_id, record_event
 from .states import (
@@ -27,7 +29,6 @@ from .states import (
 
 logger = logging.getLogger(__name__)
 
-ACTION_CONFIG_KEY = "workflow_run"
 EVENT_STARTED_BY_ACTION = "started_by_action"
 EVENT_ACTION_RUN_REUSED = "action_run_reused"
 EVENT_ACTION_TURN_REDRIVEN = "action_turn_redriven"
@@ -36,11 +37,6 @@ TRIGGER_WORKFLOW_CONTINUE = "workflow_continue"
 RUN_INPUT_WORKFLOW_RUN_KEY = "workflow_run_id"
 REDRIVE_STATE_KEY = "action_redrive"
 REFUSAL_RUN_ENDED = "action_workflow_run_ended"
-
-
-def action_run_config(task: Any) -> dict[str, Any] | None:
-    raw = dict(getattr(task, "config", None) or {}).get(ACTION_CONFIG_KEY)
-    return dict(raw) if isinstance(raw, dict) and str(raw.get("workflow_key") or "").strip() else None
 
 
 async def _prior_attempt_ids(db: AsyncSession, task_run: Any) -> list[str]:
@@ -90,8 +86,6 @@ def _attempt_detail(task: Any, task_run: Any, alert: dict[str, Any] | None) -> d
 
 async def _reuse_run(db: AsyncSession, run: WorkflowRun, *, task: Any, task_run: Any, session: Session,
                      alert: dict[str, Any] | None) -> WorkflowRun:
-    from ...scheduler.execution.workflow_phase_turn import WorkflowPhasePreparationError
-
     run = await lock_run(db, run)
     if run.status not in ACTIVE_STATUSES:
         record_event(db, run, EVENT_ACTION_RUN_REUSED, node_id=run.current_node_id,
@@ -131,8 +125,6 @@ async def start_action_run(db: AsyncSession, *, task: Any, task_run: Any, sessio
     if existing is not None:
         return await _reuse_run(db, existing, task=task, task_run=task_run, session=session, alert=alert)
     if _redrive_run_id(task_run):
-        from ...scheduler.execution.workflow_phase_turn import WorkflowPhasePreparationError
-
         # A re-drive names a run this Action did not start: never start one instead.
         raise WorkflowPhasePreparationError("action_workflow_phase_unavailable")
     if not task.project_id:
@@ -146,9 +138,10 @@ async def start_action_run(db: AsyncSession, *, task: Any, task_run: Any, sessio
     owner = await db.get(User, task.owner_id)
     if owner is None:
         raise WorkflowRunError("action_owner_missing", "The Action has no owner to decide its run.", 409)
-    context = {**(alert_run_context(alert, now=utc_now()) if alert else {}),
-               "jira_project_key": str(config.get("jira_project_key") or "").strip()[:40] or None,
-               **_trigger_of(task_run)}
+    from .platform.availability import provider_run_context
+
+    context = {**(alert_run_context(alert, now=utc_now()) if alert else {}), **_trigger_of(task_run),
+               **provider_run_context(config)}
     run = await start_run(db, user=owner, workflow_key=key, project_id=task.project_id,
                           repository=str(config.get("repository") or "").strip()[:500] or None, session=session,
                           context={name: value for name, value in context.items() if value},
@@ -241,6 +234,10 @@ async def redrive_action_turn(db: AsyncSession, run: WorkflowRun, *, scheduler: 
         _settle_redrive(run, "not_needed")
         await db.commit()
         return None
+    if scheduler is None:
+        from ...runtime_lifecycle import get_task_scheduler
+
+        scheduler = get_task_scheduler()
     _settle_redrive(run, "queuing")
     await db.commit()
     run_id, node_id, identity = run.id, run.current_node_id, thread.user_id
@@ -249,10 +246,6 @@ async def redrive_action_turn(db: AsyncSession, run: WorkflowRun, *, scheduler: 
     payload = started.input_ if started is not None and isinstance(started.input_, dict) else {}
     if isinstance(payload.get("inbound_alert"), dict):
         run_input["inbound_alert"] = payload["inbound_alert"]
-    if scheduler is None:
-        from ...runtime_lifecycle import get_task_scheduler
-
-        scheduler = get_task_scheduler()
     task_run_id: str | None = None
     try:
         queued = await scheduler.run_task_now(task.id, trigger_type=TRIGGER_WORKFLOW_CONTINUE, trigger_id=run_id,

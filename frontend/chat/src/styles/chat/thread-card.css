@@ -102,52 +102,6 @@
   white-space: nowrap;
 }
 
-/* Row markers (WP chat sidebar S3): only where they mean something, shape plus colour. */
-.thread-card__status {
-  flex: 0 0 auto;
-  display: inline-block;
-  width: 0.46rem;
-  height: 0.46rem;
-  border-radius: var(--ds-radius-pill);
-}
-
-.thread-card__status--none {
-  background: transparent;
-}
-
-.thread-card__status--running {
-  background: var(--status-running);
-  box-shadow: 0 0 0 3px var(--status-running-soft);
-  animation: thread-marker-pulse 1.6s ease-in-out infinite;
-}
-
-.thread-card__status--attention {
-  border-radius: 0;
-  background: var(--status-attention);
-  transform: rotate(45deg);
-}
-
-.thread-card__status--turn-stopped {
-  border: 1.5px solid var(--status-attention);
-  background: transparent;
-}
-
-.thread-card__status--error {
-  background: var(--status-error);
-}
-
-@keyframes thread-marker-pulse {
-  50% {
-    box-shadow: 0 0 0 5px transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .thread-card__status--running {
-    animation: none;
-  }
-}
-
 .thread-card__meta {
   flex: 0 0 auto;
   display: inline-flex;

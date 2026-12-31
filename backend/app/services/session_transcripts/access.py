@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, SessionTranscriptChunk, User
 from ...models.runtime.workflow_run import WorkflowRunSession
+from ...stored_masking import note_secret_calls, redact_entry
 from ..access_control import get_project_role_for_user
-from .redaction import note_secret_calls, redact_entry
 from .store import STREAM_MAIN, read_chunk_lines
 
 AUDIT_READ = "session_transcript.read"

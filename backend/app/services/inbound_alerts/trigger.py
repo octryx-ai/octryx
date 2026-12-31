@@ -14,19 +14,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import Task, TaskRun
 from ...models.integration.webhook import Webhook, WebhookEvent
 from ...time_utils import utc_now
+from ..inbound_alert_format import RUN_EVENT_SOURCE_TYPES, NormalizedAlert, normalize_alert
+from ..inbound_alert_sources.registry import ALERT_SOURCES
+from ..provider_contributions import contributions
 from ..webhook_secret import resolve_webhook_secret
 from ..webhook_service_user import (
     STATE_WEBHOOK_SERVICE_USER_NOT_CONFIGURED,
     WebhookServiceUserConflictError,
     ensure_webhook_service_user,
 )
-from .admission import (
-    OUTCOME_GROUPED,
-    OUTCOME_STARTED,
-    AlertDecision,
-    decide,
-    target_required,
-)
+from ..webhook_start_limit import OUTCOME_GROUPED, OUTCOME_STARTED
+from .admission import AlertDecision, decide, target_required
 from .alert_events import (
     _bounded_payload,
     _deliver_run_event,
@@ -43,10 +41,10 @@ from .call_guard import (
     record_rejection,
     release_delivery_key,
 )
-from .intake_trigger import is_intake_task, trigger_intake_sync
-from .normalize import RUN_EVENT_SOURCE_TYPES, NormalizedAlert, normalize_alert
+from .intake_trigger import IntakeTaskTypes, is_intake_task, trigger_intake_sync
 from .occurrence import KIND_SAME_OCCURRENCE
 from .signature import CallCheck, verify_call
+from .source_gate import record_unavailable_source, sent_by_installed_provider, source_offered
 from .targets import workspace_alert_targets
 
 logger = logging.getLogger(__name__)
@@ -55,7 +53,7 @@ STATE_ACTION_NOT_QUEUED = "action_not_queued"
 
 # Senders that cannot sign a timestamp; their identical-body repeat may be a resend, never for HMAC-timestamped.
 _UNTIMESTAMPED_METHODS = frozenset({"bearer", "hmac", "header"})
-_RESENDING_SOURCE_TYPES = frozenset({"alertmanager"})
+_RESENDING_SOURCE_TYPES = frozenset(key for key, source in ALERT_SOURCES.items() if source.resends)
 
 
 def _may_be_resend(webhook: Webhook, signature_method: str | None, delivery_key: str) -> bool:
@@ -199,11 +197,30 @@ async def _start_action(
     return result
 
 
+async def _notify_watches(db: AsyncSession, webhook: Webhook, data: Any) -> None:
+    # A polled change also reaches the workflow runs that watch its record (S4b); a test alert never.
+    if not isinstance(data, dict):
+        return
+    for watches in contributions("app.services.inbound_alerts", "watch").values():
+        if deliver := watches.get(webhook.source_type or ""):
+            await deliver(db, data, project_id=webhook.project_id)
+
+
+async def _emit_first_seen(db: AsyncSession, webhook: Webhook, data: Any, headers: Mapping[str, str], *,
+                           method: str | None, delivery_key: str | None, event_id: str) -> str | None:
+    # A verified, first-seen call is a trigger event in this call's transaction (the WebhookEvent is its record).
+    from ..flows.trigger_webhooks import emit_webhook_event
+
+    return await emit_webhook_event(db, webhook, data, headers, method=method, delivery_key=delivery_key,
+                                    webhook_event_id=event_id)
+
+
 async def receive_alert(
     db: AsyncSession,
     *,
     webhook: Webhook,
     body: bytes,
+    intake_task_types: IntakeTaskTypes,
     headers: Mapping[str, str] | None = None,
     payload: Any = None,
     is_test: bool = False,
@@ -216,32 +233,30 @@ async def receive_alert(
         db, webhook, body, headers, verified=verified, delivery_key=delivery_key, signature=signature
     )
     data = payload if payload is not None else _parse(body)
+    if not source_offered(webhook):
+        return await record_unavailable_source(db, webhook, data, is_test=is_test, signature_method=signature_method)
     bound = await db.get(Task, webhook.task_id) if webhook.task_id else None
-    if is_intake_task(bound):  # a Work intake's sync, never an agent turn (``intake_trigger``)
+    if is_intake_task(bound, intake_task_types):  # a Work intake's sync, never an agent turn (``intake_trigger``)
         return await trigger_intake_sync(db, webhook, bound, _scheduler(scheduler), is_test=is_test,
                                          signature_method=signature_method)
-    event_id, emitted = str(uuid.uuid4()), None
-    if not (resend or verified or is_test):
-        # A verified, first-seen call is a trigger event in this call's transaction (the WebhookEvent is its record).
-        from ..flows.trigger_webhooks import emit_webhook_event
-
-        emitted = await emit_webhook_event(db, webhook, data, headers or {}, method=signature_method,
-                                           delivery_key=delivery_key, webhook_event_id=event_id)
-    if (webhook.source_type or "") in RUN_EVENT_SOURCE_TYPES:
-        return await _deliver_run_event(db, webhook, data, headers or {}, is_test=is_test,
+    event_id = str(uuid.uuid4())
+    run_event = (webhook.source_type or "") in RUN_EVENT_SOURCE_TYPES
+    recognised = not run_event or sent_by_installed_provider(webhook.source_type, data, headers or {})
+    first_seen = recognised and not (resend or verified or is_test)
+    emitted = await _emit_first_seen(db, webhook, data, headers or {}, method=signature_method,
+                                     delivery_key=delivery_key, event_id=event_id) if first_seen else None
+    if run_event:
+        return await _deliver_run_event(db, webhook, data, headers or {}, is_test=is_test, recognised=recognised,
                                         signature_method=signature_method, event_id=event_id)
-    if (webhook.source_type or "") == "jira_change" and isinstance(data, dict) and not is_test:
-        # A polled Jira change also reaches workflow runs that watch the issue's Work state (S4b); a test alert never.
-        from ..workflow_runs.watch import deliver_jira_change
-
-        await deliver_jira_change(db, data, project_id=webhook.project_id)
+    if not is_test:
+        await _notify_watches(db, webhook, data)
     alert = normalize_alert(webhook.source_type or "generic", data)
     task, decision = await _decide_locked(db, webhook, alert, is_test=is_test)
     if resend and not _resend_grouped(decision):
         # Only a resend of an occurrence already analysed is answered; anything else stays a replay.
         await record_rejection(db, webhook, outcome=OUTCOME_REJECTED_REPLAY, reason=OUTCOME_REJECTED_REPLAY)
         raise HTTPException(status_code=409, detail="Replayed webhook call")
-    from ..flows.dispatch_guard import is_flow
+    from ..flow_access.dispatch_guard import is_flow
     from ..flows.trigger_webhooks import VERIFIED
 
     # A flow starts only through the trigger dispatcher, never a second, direct way.

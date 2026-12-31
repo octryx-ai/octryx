@@ -15,8 +15,10 @@ pytestmark = pytest.mark.usefixtures("scripted_pool")
 # The only places allowed to know engines and providers by name.
 DRIVER_LAYER = (
     "app/agent/providers/",
+    "app/agent/contracts/provider_drivers.py",
     "app/services/model_gateway/litellm/",
     "app/services/model_gateway/inbound/",
+    "app/services/gateway_requests/codex_seat.py",
     "app/services/agent_gateway/engine_keys.py",
     "app/services/knowledge_embedding/drivers/",
 )

@@ -51,9 +51,11 @@ def spec_definition():
 async def prepared_spec(db, monkeypatch):
     run, session, source, revision, call = await prepared(db)
     from app.models.runtime.flow_definition import FlowDefinitionVersion
+    from app.services.workflow_runs.definition_pin import with_pin
 
     version = await db.get(FlowDefinitionVersion, run.flow_definition_version_id)
     version.definition_json = spec_definition()
+    run.context = with_pin(run.context, version.definition_json)  # as if the run had started from this one
     old = run.context["outputs"]["incident_hypothesis"]
     text = "Observed: tests passed; the cause is unproved."
     frozen = {"evidence_key": call.parameters["evidence_key"], "call_id": call.id, "source_id": source.id,

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -9,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.services.worker_shift.utils import _local_now
+from app.services.authorization.authority import is_global_admin
 
 from ...models import (
     AgentWorker,
@@ -21,8 +20,6 @@ from ...models import (
     WorkerReport,
     WorkerTrustEvent,
 )
-from ...time_utils import ensure_utc
-from ..admin.governance.admin_access_service import is_global_admin
 
 
 async def _require_admin(db: AsyncSession, current_user: User) -> None:
@@ -84,16 +81,6 @@ def _serialize_learning(row: WorkerLearning) -> dict[str, Any]:
         "source_session_id": row.source_session_id,
         "created_at": row.created_at.isoformat() if row.created_at else None,
     }
-
-
-def _report_window(worker: AgentWorker) -> tuple[Any, Any]:
-    local_now = _local_now(worker)
-    end_utc = ensure_utc(local_now)
-    if end_utc is None:
-        raise ValueError("Unable to determine report window end time")
-    start_local = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-    start_utc = ensure_utc(start_local) or (end_utc - timedelta(days=1))
-    return start_utc, end_utc
 
 
 async def _admin_targets(db: AsyncSession) -> list[User]:

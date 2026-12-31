@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.models import UserLinkedAccount
+from app.services.repository_identity import parse_repository
 from app.services.workflow_runs.platform import bitbucket_cloud, repo_ref, scm
 from app.services.workflow_runs.platform.dispatch import read_outcome
 from tests.bitbucket_cloud_workflow_support import EMAIL, _cloud_workspace, _run
@@ -17,7 +18,7 @@ ACCOUNT = "557058:00000000-0000-0000-0000-00000000000a"
 async def test_on_cloud_the_requester_reviews_by_atlassian_account(db, monkeypatch) -> None:
     admin = await admin_user(db)
     workspace_id = await _cloud_workspace(db)
-    run, ref = _run(workspace_id, admin.id), repo_ref.parse_repository("bitbucket:acme/payments")
+    run, ref = _run(workspace_id, admin.id), parse_repository("bitbucket:acme/payments")
     assert await bitbucket_cloud.is_cloud_repository(db, run, ref.args())
     assert not await bitbucket_cloud.is_cloud_repository(db, _run(await seed_workspace(db), admin.id), ref.args())
 
@@ -51,7 +52,7 @@ async def test_a_requester_whose_own_cloud_connection_opens_the_pr_is_its_author
     workspace_id = await _cloud_workspace(db)
     run, ref = _run(workspace_id, admin.id, id="00000000-0000-0000-0000-0000000000b1",
                     workflow_kind="phased", workflow_key="ticket-delivery"), \
-        repo_ref.parse_repository("bitbucket:acme/payments")
+        parse_repository("bitbucket:acme/payments")
     lookups: list[str] = []
 
     async def dispatch(db_, run_, tool, arguments, *, capability_class, **_):

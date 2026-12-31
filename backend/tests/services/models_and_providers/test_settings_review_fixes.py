@@ -14,7 +14,7 @@ from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.data_classification.effect_rules import EffectRule, set_effect_rules
 from app.services.data_transfer.backup import DELETED_WORKSPACE, backup_history
 from app.services.mcp_access_policy import mcp_server_access_decision
-from app.services.tool_approval.policy import effective_policy, set_platform_default
+from app.services.tool_approval_policy import effective_policy, set_platform_default
 from tests.knowledge_evidence_seed_support import seed_member
 from tests.policy_engine_support import bearer, make_user
 
@@ -169,22 +169,20 @@ async def test_the_tool_policy_the_dispatch_enforces_is_shown(client, db):
 
 
 def test_the_mcp_rule_uses_the_session_raised_level_and_the_instance_default():
+    from app.services.data_classification.instance_default import forget_admin_default, remember_admin_default
+
     set_effect_rules((EffectRule("mcp_server", "ticket-desk", "restricted"),))
     try:
         config = {"data_policy": {"classification": "internal"}, "mcp_policy": {"enabled_servers": ["ticket-desk"]}}
         assert mcp_server_access_decision("ticket-desk", config).allowed
         raised = mcp_server_access_decision("ticket-desk", config, session_data_policy={"classification": "restricted"})
         assert raised.reason == "classification_mcp_server_off"
-        from app.services.knowledge.projection import workspace_classification_default as defaults
-
-        defaults._known_admin_default[:] = [("secret",)]
+        remember_admin_default("secret")
         unclassified = {"mcp_policy": {"enabled_servers": ["ticket-desk"]}}
         assert not mcp_server_access_decision("ticket-desk", unclassified).allowed, "no level: the Instance default"
     finally:
         set_effect_rules(())
-        from app.services.knowledge.projection import workspace_classification_default as defaults
-
-        defaults._known_admin_default.clear()
+        forget_admin_default()
 
 
 def test_a_workspace_cannot_exempt_a_tool_from_approval():

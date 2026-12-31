@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Session as ChatSession
 from app.models import User
 from app.models.runtime.product_run import ProductRun, ProductRunAttempt
-from app.services.knowledge.identity.workspace import WorkspaceId
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from app.services.product_run.errors import (
     IllegalProductRunTransitionError,
     InvalidProductRunInputError,

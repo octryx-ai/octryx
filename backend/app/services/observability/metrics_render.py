@@ -1,17 +1,20 @@
 from __future__ import annotations
 
-from collections import Counter
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ..db_concurrency_observability import _DB_CONCURRENCY_COUNTER
+from ...metrics import sync_metrics
+from ...metrics.seat_allowance_metrics import seat_allowance_lines
+from ..db_concurrency_observability import render_db_concurrency_metrics
 from ..mcp_knowledge_observability import render_mcp_knowledge_metrics
 from ..rate_limit_state_observability import render_rate_limit_state_metrics
 from . import agent_metrics, runtime_metrics
 from .health_checks import evaluate_platform_health_summary, last_platform_health_checks
-from .seat_allowance_metrics import seat_allowance_lines
+from .health_worker_checks import STATUS_DISABLED, STATUS_UNKNOWN
+from .request_metrics import render_request_metrics
 
+COMPONENT_STATES = ("ok", "degraded", "error", STATUS_UNKNOWN, STATUS_DISABLED)
 RUN_DURATION_BUCKETS_MS = (1000, 5000, 15000, 30000, 60000, 300000, 900000)
 
 
@@ -31,19 +34,10 @@ async def render_prometheus_metrics(
     sla_monitor_worker: Any,
     secret_expiry_worker: Any,
     session_workspace_cleanup_worker: Any,
-    request_counter: Counter[tuple[str, str, str]],
 ) -> str:
-    # The newest health run of this process (``/api/v1/health``, the probes, the API's own health loop): a scrape
-    # never runs one (metrics never go through the database).
-    last_health = last_platform_health_checks()
-    health_checked_at, health_checks = last_health if last_health is not None else (None, {})
-    health_summary = evaluate_platform_health_summary(health_checks) if health_checks else None
-
-    lines = _request_lines(request_counter)
+    lines = render_request_metrics() + render_db_concurrency_metrics()
     lines.extend(
         [
-            "# HELP connector_health Platform component health (1=ok, 0=error)",
-            "# TYPE connector_health gauge",
             "# HELP octryx_queue_depth Entries waiting in the Redis task queue (worker pool autoscaling); absent"
             " without Redis",
             "# TYPE octryx_queue_depth gauge",
@@ -51,7 +45,7 @@ async def render_prometheus_metrics(
               is not None else []),
         ]
     )
-    lines.extend(_health_lines(health_checks, health_summary, health_checked_at))
+    lines.extend(_last_health_lines())
     lines.extend(render_mcp_knowledge_metrics())
     lines.extend(render_rate_limit_state_metrics())
     lines.extend(_agent_metric_lines())
@@ -61,33 +55,26 @@ async def render_prometheus_metrics(
     return "\n".join(lines) + "\n"
 
 
-def _request_lines(request_counter: Counter[tuple[str, str, str]]) -> list[str]:
-    lines = [
-        "# HELP octryx_api_requests_total Total API requests by endpoint, method and status code",
-        "# TYPE octryx_api_requests_total counter",
-    ]
-    for (endpoint, method, status_code), count in sorted(request_counter.items()):
-        lines.append(
-            f'octryx_api_requests_total{{endpoint="{endpoint}",method="{method}",status_code="{status_code}"}} {count}'
-        )
-    lines.extend(
-        [
-            "# HELP octryx_db_concurrency_events_total Database concurrency events by component and event",
-            "# TYPE octryx_db_concurrency_events_total counter",
-        ]
-    )
-    for (component, event), count in sorted(_DB_CONCURRENCY_COUNTER.items()):
-        lines.append(
-            f'octryx_db_concurrency_events_total{{component="{component}",event="{event}"}} {count}'
-        )
-    return lines
+def _last_health_lines() -> list[str]:
+    # The newest health run of this process (``/api/v1/health``, the probes, the process's own health loop): a scrape
+    # never runs one (metrics never go through the database).
+    last_health = last_platform_health_checks()
+    health_checked_at, health_checks = last_health if last_health is not None else (None, {})
+    health_summary = evaluate_platform_health_summary(health_checks) if health_checks else None
+    return _health_lines(health_checks, health_summary, health_checked_at)
 
 
 def _health_lines(
     health_checks: dict[str, dict[str, Any]], health_summary: dict[str, Any] | None, health_checked_at: float | None
 ) -> list[str]:
-    lines: list[str] = []
+    lines = [
+        "# HELP connector_health Platform component health (1=ok, 0=not ok); absent for a component disabled in this"
+        " process",
+        "# TYPE connector_health gauge",
+    ]
     for component, payload in sorted(health_checks.items()):
+        if payload["status"] == STATUS_DISABLED:  # declared off here (it runs in the worker): not a failure
+            continue
         lines.append(f'connector_health{{component="{component}"}} {1 if payload["status"] == "ok" else 0}')
     lines.extend(
         [
@@ -115,8 +102,8 @@ def _health_lines(
         ]
     )
     for component, payload in sorted(health_checks.items()):
-        current_status = str(payload.get("status") or "unknown")
-        for status in ("ok", "degraded", "error"):
+        current_status = str(payload.get("status") or STATUS_UNKNOWN)
+        for status in COMPONENT_STATES:
             lines.append(
                 f'octryx_platform_component_health{{component="{component}",status="{status}"}} '
                 f"{1 if current_status == status else 0}"
@@ -137,9 +124,7 @@ async def _redis_queue_depth(task_scheduler: Any) -> int | None:
 
 
 def _agent_metric_lines() -> list[str]:
-    from .sync_metrics import render as sync_lines
-
-    return agent_metrics.render() + sync_lines()  # + the work item syncs (sync_metrics)
+    return agent_metrics.render() + sync_metrics.render()  # + the work item syncs
 
 
 def _devices_online_lines() -> list[str]:
@@ -158,4 +143,4 @@ def _runtime_lines() -> list[str]:
 
 
 async def render_worker_metrics(session_factory: async_sessionmaker[AsyncSession]) -> str:
-    return "\n".join([*_agent_metric_lines(), *_runtime_lines()]) + "\n"
+    return "\n".join([*_last_health_lines(), *_agent_metric_lines(), *_runtime_lines()]) + "\n"

@@ -6,7 +6,7 @@ from sqlalchemy import select
 import app.services.design_delivery_sync.service as sync_service
 from app.models import Project, TaskRun, User
 from app.services.admin.project.admin_project_quality_overview import list_projects_for_quality_config
-from app.services.admin.task._admin_task_management import create_task
+from app.services.admin.task.task_authoring import create_task
 from app.services.code_intelligence.repository import (
     create_code_repository,
 )

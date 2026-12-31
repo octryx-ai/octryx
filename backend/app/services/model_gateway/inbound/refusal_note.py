@@ -9,14 +9,13 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...agent_gateway.contract import (
+from ...gateway_contract.agent import (
     HEADER_GATEWAY_REASON,
     HEADER_GATEWAY_STATE,
     STATE_DENIED,
     STATE_NEEDS_CONFIGURATION,
 )
-from ...policy_engine.schema import ROUTE_GOVERNED
-from ..litellm.errors import (
+from ...gateway_contract.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_RATE_LIMITED,
     GATEWAY_STATE_TIMEOUT,
@@ -24,7 +23,8 @@ from ..litellm.errors import (
     GATEWAY_STATE_UNAVAILABLE,
     GATEWAY_STATE_UNREACHABLE,
 )
-from .refusals import REASON_COUNT_TOKENS_UNSUPPORTED
+from ...gateway_contract.refusals import REASON_COUNT_TOKENS_UNSUPPORTED
+from ...policy_evaluation.schema import ROUTE_GOVERNED
 
 logger = logging.getLogger(__name__)
 

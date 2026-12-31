@@ -7,10 +7,10 @@ import {
   runtimeTargetReason,
   runtimeTargetText,
   runtimeTargetsPath,
-} from "../../src/chat/workflowRun/runtimeTargetModel.ts";
-import { POOL_DEVICE_ID, runOnLabel } from "../../src/chat/devices/executionTarget.ts";
-import { runActionRequest, startRunBody } from "../../src/chat/workflowRun/workflowRunRequests.ts";
-import { runStatusLabel } from "../../src/chat/workflowRun/workflowRunStatus.ts";
+} from "../../src/features/workflowRun/runtimeTargetModel.ts";
+import { POOL_DEVICE_ID, runOnLabel } from "../../src/features/devices/executionTarget.ts";
+import { runActionRequest, startRunBody } from "../../src/features/workflowRun/workflowRunRequests.ts";
+import { runStatusLabel } from "../../src/features/workflowRun/workflowRunStatus.ts";
 
 const device = { kind: "device", device_id: "dev_1", folder: "/Users/dev/pay", profile: "seat" };
 const choices = {

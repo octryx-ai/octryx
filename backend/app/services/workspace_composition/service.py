@@ -16,7 +16,7 @@ from ...models import (
     WorkspaceCapabilityBinding,
     WorkspacePolicy,
 )
-from ..platform_agents.catalog import is_platform_agent_key
+from ..platform_agent_contracts.identity import is_platform_agent_key
 
 
 def _uuid() -> str:

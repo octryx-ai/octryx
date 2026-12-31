@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { approvalCardModel } from "../../src/chat/approvalCardActions.ts";
+import { approvalCardModel } from "../../src/features/approval/approvalCardActions.ts";
 import { buildRoutingSummary } from "../../src/chat/routingExplainability.ts";
 import {
   parseTurnExecutionSummary,

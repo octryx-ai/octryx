@@ -1,23 +1,24 @@
 // Recent searches are not shown: no server keeps a person's searches.
 
-import type { SourceConnector } from "../connectorTypes";
-import type { KnowledgeSource } from "../workspaceKnowledgeTypes";
-import { gitScopeSummary } from "../gitRepositoryScope";
-import { originLabel } from "./searchFacets";
-import { lastSyncAt, sourceName, sourceState, type SourceTone } from "../sources/sourceState";
+import type { SourceConnector } from "../../../../features/workspaceKnowledge/connectorTypes";
+import type { KnowledgeSource } from "../../../../features/workspaceKnowledge/workspaceKnowledgeTypes";
+import {
+  sourceName, sourceState, type SourceStateWord, type SourceTone,
+} from "../../../../features/workspaceKnowledge/sources/sourceState";
 
 export type StartSource = {
-  key: string; name: string; origin: string; state: string; tone: SourceTone; at: number | null; reason: string | null;
+  key: string; name: string; kind: string; state: SourceStateWord; tone: SourceTone; at: number | null; reason: string | null;
 };
 
 export const START_SOURCE_LIMIT = 6;
+export const SUGGESTION_LIMIT = 6;
 
 export function startSources(connectors: SourceConnector[], schedulingOn = true, now = Date.now()): StartSource[] {
   const rank = (tone: SourceTone) => (tone === "warning" || tone === "danger" ? 0 : 1);
   return connectors
     .map((connector, index) => {
       const state = sourceState(connector, false, schedulingOn, now);
-      return { index, row: { key: connector.connector_key, name: sourceName(connector), origin: originLabel(connector.kind),
+      return { index, row: { key: connector.connector_key, name: sourceName(connector), kind: connector.kind,
         state: state.word, tone: state.tone, at: state.lastSyncAt, reason: state.reason } };
     })
     .sort((a, b) => rank(a.row.tone) - rank(b.row.tone) || a.index - b.index)
@@ -25,44 +26,21 @@ export function startSources(connectors: SourceConnector[], schedulingOn = true,
     .map(({ row }) => row);
 }
 
-function subjectOf(connector: SourceConnector): string {
-  const scope = connector.scope ?? {};
-  if (connector.kind === "git_repository") {
-    const repository = gitScopeSummary(scope).repository;
-    return repository.split("/").filter(Boolean).pop()?.replace(/\.git$/, "") || sourceName(connector);
-  }
-  if (connector.kind === "kubernetes" && scope.cluster) return scope.cluster;
-  const keys = scope.spaces ?? scope.project_keys ?? [];
-  return keys[0] || sourceName(connector);
-}
+export type DocumentSuggestion = { key: string; title: string; query: string };
 
-const QUESTION: Record<string, (subject: string) => string> = {
-  confluence: (subject) => `What is documented in ${subject}?`,
-  jira: (subject) => `Which ${subject} issues are still open?`,
-  git_repository: (subject) => `How is ${subject} configured?`,
-  servicenow: (subject) => `Which known issues are described in ${subject}?`,
-  kubernetes: (subject) => `Which services run in ${subject}?`,
-};
+const FILE_ENDING = /\.(pdf|docx?|pptx?|xlsx?|md|txt|html?|csv|rtf|odt)$/i;
 
-const isUpload = (source: KnowledgeSource) => {
-  const origin = source.origin as { type?: unknown } | null | undefined;
-  return !origin || origin.type !== "connector";
-};
-
-export function exampleQuestions(connectors: SourceConnector[], documents: KnowledgeSource[] = [], count = 3): string[] {
-  const questions: string[] = [];
-  const add = (question: string) => {
-    if (questions.length < count && !questions.includes(question)) questions.push(question);
-  };
-  for (const connector of connectors) {
-    const nothingYet = lastSyncAt(connector) === null && !connector.served_items;
-    if (connector.state === "paused" || nothingYet) continue;
-    const ask = QUESTION[connector.kind] ?? ((subject: string) => `What is in ${subject}?`);
-    add(ask(subjectOf(connector)));
+// Titles from the source listing, which the server already limits to what this reader may see (newest first). Never an
+// invented question. A document without a stored version has no passage to find.
+export function documentSuggestions(documents: KnowledgeSource[], typed = "", limit = SUGGESTION_LIMIT): DocumentSuggestion[] {
+  const needle = typed.trim().toLowerCase();
+  const found: DocumentSuggestion[] = [];
+  for (const document of documents) {
+    if (found.length >= limit) break;
+    const title = document.display_title.trim();
+    if (!title || document.revision_count < 1 || !title.toLowerCase().includes(needle)) continue;
+    if (found.some((entry) => entry.title === title)) continue;
+    found.push({ key: document.source_id, title, query: title.replace(FILE_ENDING, "") || title });
   }
-  for (const document of documents.filter(isUpload)) {
-    const title = document.display_title.trim().replace(/\.[a-z0-9]{1,5}$/i, "");
-    if (title) add(`What does ${title} say?`);
-  }
-  return questions;
+  return found;
 }

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app import bootstrap
 from app.bootstrap import seed_database
 from app.models import BuiltInToolConfig, Project
-from app.services.tool_config.url_userinfo import carries_userinfo
+from app.services.url_userinfo import carries_userinfo
 from tests.factories import make_project
 
 

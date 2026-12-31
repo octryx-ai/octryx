@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ...tools.capability_requirements import CAPABILITY_READ_ONLY, is_known_tool, tool_required_capability
-from ...tools.definitions import get_all_definitions
-from ..workflow_routing.tool_policy import normalized_tool_policy, string_list, tool_name_matches_any_pattern
+from app.tool_contracts.capability_requirements import CAPABILITY_READ_ONLY, is_known_tool, tool_required_capability
+from app.tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from app.tool_contracts.visibility import normalized_tool_policy, string_list, tool_name_matches_any_pattern
+
 from .classes import CAPABILITY_CLASSES, capability_covers, normalize_capability_class
 
 CAPABILITY_CLASS_CONTRACT_KEY = "capability_class"
@@ -28,7 +29,7 @@ def _definition_tool_names(workflow_contract: dict[str, Any], tool_policy: dict[
         denied = set(policy["denylist"])
         names.extend(
             name
-            for name in get_all_definitions()
+            for name in BUILT_IN_TOOL_NAMES
             if tool_name_matches_any_pattern(name, policy["allow_patterns"])
             and name not in denied
             and not tool_name_matches_any_pattern(name, policy["deny_patterns"])

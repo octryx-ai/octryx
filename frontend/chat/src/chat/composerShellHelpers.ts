@@ -19,25 +19,6 @@ export function formatBytes(value: number) {
   return `${size.toFixed(precision)} ${units[unitIndex]}`;
 }
 
-export function getResumeComposerCopy(
-  resumeState: string | null | undefined,
-  isRunning: boolean,
-) {
-  if (!isRunning) {
-    return null;
-  }
-  const normalized = String(resumeState || "")
-    .trim()
-    .toLowerCase();
-  if (normalized === "approval_approved") {
-    return "This thread is resuming after approval. The current turn is continuing from the approved step.";
-  }
-  if (normalized === "approval_rejected") {
-    return "This thread is resuming after rejection. The rejected action will be avoided while the agent continues with a safer path.";
-  }
-  return null;
-}
-
 export function formatAgentOptionLabel(
   agent: Pick<ComposerAgentOption, "name" | "isPrimary">,
 ) {
@@ -50,6 +31,7 @@ export function formatAgentOptionLabel(
 export function buildGroupedAgentOptions(
   agents: ComposerAgentOption[],
   mentionQuery: string,
+  ungroupedLabel = "Other agents",
 ): GroupedAgentPopup[] {
   return Object.values(
     agents
@@ -59,7 +41,7 @@ export function buildGroupedAgentOptions(
         const key = agent.groupId || agent.groupName || "ungrouped";
         if (!acc[key]) {
           acc[key] = {
-            label: agent.groupName?.trim() || "Other agents",
+            label: agent.groupName?.trim() || ungroupedLabel,
             agents: [],
           };
         }

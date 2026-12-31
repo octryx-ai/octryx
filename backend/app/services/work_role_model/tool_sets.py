@@ -4,7 +4,6 @@ from __future__ import annotations
 import fnmatch
 import re
 from collections.abc import Iterable
-from functools import lru_cache
 
 RISKS = ("read", "write", "admin")
 _NAME = re.compile(r"^[A-Za-z0-9_*?.\-]{1,120}$")
@@ -37,9 +36,9 @@ def normalize_entries(raw: Iterable[object] | None) -> list[str]:
     return list(dict.fromkeys(normalize_entry(item) for item in (raw or [])))
 
 
-@lru_cache(maxsize=4096)
 def _metadata(tool_name: str) -> tuple[str, str]:
-    from ...tools.definitions import get_tool_definition_metadata
+    # Connector and risk as registered now: REST and plugin tools change class at runtime, so never cache this.
+    from app.tool_contracts.metadata import get_tool_definition_metadata
 
     metadata = get_tool_definition_metadata(tool_name)
     connector = str(metadata.connector or "") if metadata.owner_type == "connector" else ""

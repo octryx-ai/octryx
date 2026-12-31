@@ -11,11 +11,8 @@ from app.services.workflow_checks.library import evaluate_checks, workflow_check
 from app.services.workflow_checks.results import RUNTIME_CHAT, check_state, store_check_result
 from app.services.workflow_checks.steps import step_checks
 from app.services.workflow_checks.test_results import DEFAULT_TEST_PREFIXES
-from app.services.workflow_routing.workflow_selection import (
-    ROUTING_RESOLUTION_KEY,
-    workflow_selection_from_resolution,
-)
 from app.services.workflow_runs.binding import record_phase_turn
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY, workflow_selection_from_resolution
 
 
 async def finish_phase_turn(db, session_id: str, resolution: dict[str, Any], history: list[dict[str, Any]], *,

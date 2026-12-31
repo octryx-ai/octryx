@@ -1,0 +1,52 @@
+"""Provider contributions. Importing this manifest opens no connections."""
+
+from octryx_connectors.provider import Extension, Provider
+
+PROVIDER = Provider(
+    auth_fields="app.connector_packs.confluence.credentials:fields",
+    extensions=(
+        Extension("connections.signin", "signin"),
+        Extension("knowledge.origin", "origin"),
+        Extension("tools.policy", "policy"),
+        Extension("tools.catalog", "catalog"),
+        Extension("tools.groups", "tool_groups"),
+        Extension("tools.definitions", "definitions"),
+        Extension("connections.settings", "settings"),
+        Extension("events.normalize", "events"),
+        Extension("workflow.documentation", "documentation"),
+        Extension("knowledge.source", "knowledge"),
+        Extension("review.specification", "review_spec"),
+        Extension("workflow.rules", "workflow_rules"),
+    ),
+    validate_field="app.connector_packs.confluence.fields:validate",
+    scopes="app.connector_packs.confluence.health:visible_scopes",
+    scope_key="spaces",
+    knowledge_field="spaces",
+    definitions=(4, "app.tool_definitions.confluence:get_confluence_definitions"),
+    admin_router="app.connector_packs.confluence.admin:router",
+    key="confluence",
+    label="Confluence",
+    connection_test="app.connector_packs.confluence.health:check",
+    ledger=("list_confluence_page_updates",),
+    order=2,
+    preset="app.connector_packs.confluence.settings:PRESET",
+    descriptor="app.services.named_connections.descriptors.confluence:CONFLUENCE",
+    descriptor_order=0,
+    tools=(
+        (1000, "list_confluence_pages", "app.tools.confluence:ListConfluencePages"),
+        (1001, "get_confluence_page", "app.tools.confluence:GetConfluencePage"),
+        (1002, "search_confluence", "app.tools.confluence:SearchConfluence"),
+        (1003, "create_confluence_page", "app.tools.confluence:CreateConfluencePage"),
+        (1004, "update_confluence_page", "app.tools.confluence:UpdateConfluencePage"),
+        (1005, "add_confluence_comment", "app.tools.confluence:AddConfluenceComment"),
+        (
+            2000,
+            "list_confluence_page_updates",
+            "app.tools.knowledge_evidence.confluence_updates:ListConfluencePageUpdatesTool",
+        ),
+    ),
+    mcp=("search_confluence", "get_confluence_page", "list_confluence_page_updates"),
+    events="app.connector_packs.confluence.events:normalize",
+    knowledge_order=0,
+    registration="app.connector_packs.confluence.mcp:register",
+)

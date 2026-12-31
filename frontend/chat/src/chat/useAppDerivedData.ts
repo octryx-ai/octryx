@@ -4,7 +4,7 @@ import type { ApprovalSummary } from "../chatDecisionTypes";
 import type { ChatState } from "../types";
 import type { SelectedWorkspace } from "../chatWorkspaceTypes";
 import { aggregateThreadCodeIntelligence } from "./codeIntelligenceMetrics";
-import { collectReferencedArtifactsByMessage } from "./appHelpers";
+import { collectReferencedArtifactsByMessage } from "../features/shell/appHelpers";
 import {
   buildApprovalRetryPrompts,
   buildAssistantRetryPrompts,
@@ -84,8 +84,9 @@ export function useAppDerivedData({
   );
 
   const effectiveWorkspace = useMemo(
-    () => buildEffectiveWorkspace(chatState?.selectedMessages ?? [], selectedApprovals, selectedWorkspace),
-    [chatState?.selectedMessages, selectedApprovals, selectedWorkspace],
+    () => buildEffectiveWorkspace(chatState?.selectedMessages ?? [], selectedApprovals, selectedWorkspace,
+      Boolean(chatState?.selectedMessagesHasMore)),
+    [chatState?.selectedMessages, chatState?.selectedMessagesHasMore, selectedApprovals, selectedWorkspace],
   );
 
   const assistantRetryPromptByMessageId = useMemo(

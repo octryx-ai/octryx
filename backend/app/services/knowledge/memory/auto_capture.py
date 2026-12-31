@@ -18,7 +18,13 @@ from app.services.prompt_catalog.out_of_turn import scoped_prompt_set
 
 from ....models import Message
 from ....models import Session as AgentSession
-from ....models.project.knowledge_memory import KnowledgeMemoryItem, MemoryAuthorClass, MemoryClass, MemoryScope
+from ....models.project.knowledge_memory import (
+    KnowledgeMemoryItem,
+    MemoryAuthorClass,
+    MemoryClass,
+    MemoryScope,
+    MemoryState,
+)
 from ..access.authorization import AuthorizedWorkspace, authorize_tool_workspace
 from ..ledger.errors import EvidenceLedgerError
 from .capture import MemoryProvenance, remember
@@ -144,6 +150,21 @@ async def _already_known(db: AsyncSession, *, project_id: str, user_id: str, tex
     return row.scalar_one_or_none() is not None
 
 
+async def _forgotten_from_turn(db: AsyncSession, *, project_id: str, session_id: str, turn_ref: str) -> bool:
+    # A forgotten text leaves no hash to compare with; its tombstone still names the turn it came from.
+    row = await db.execute(
+        select(KnowledgeMemoryItem.id)
+        .where(
+            KnowledgeMemoryItem.project_id == project_id,
+            KnowledgeMemoryItem.session_id == session_id,
+            KnowledgeMemoryItem.turn_ref == turn_ref,
+            KnowledgeMemoryItem.state == MemoryState.FORGOTTEN.value,
+        )
+        .limit(1)
+    )
+    return row.scalar_one_or_none() is not None
+
+
 async def capture_turn_memories(
     db: AsyncSession, *, session_id: str, model_factory: ModelFactory = governed_capture_model
 ) -> CaptureOutcome:
@@ -166,6 +187,10 @@ async def capture_turn_memories(
         )
     except EvidenceLedgerError:
         return CaptureOutcome("not_authorized")
+    if await _forgotten_from_turn(
+        db, project_id=authorized.project_id, session_id=session_id, turn_ref=user_message.id
+    ):
+        return CaptureOutcome("withdrawn")
     user_text = _bounded(user_message.content)
     try:
         async with scoped_prompt_set(db, workspace_id=authorized.project_id):
@@ -205,7 +230,7 @@ async def _record_candidates(
             continue
         seen.add(digest)
         try:
-            await remember(
+            result = await remember(
                 db,
                 authorized=authorized,
                 provenance=provenance,
@@ -217,7 +242,10 @@ async def _record_candidates(
         except MemoryRefusedError:
             skipped += 1
             continue
-        recorded += 1
+        if result.outcome == "recorded":
+            recorded += 1
+        else:
+            skipped += 1
     return recorded, skipped
 
 

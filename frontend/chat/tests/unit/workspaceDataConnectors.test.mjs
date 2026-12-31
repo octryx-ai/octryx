@@ -83,7 +83,7 @@ async function mount() {
   const opened = [];
   const load = loader({ fetch });
   const { ProjectConnectorSettingsSection } = load("admin/components/projectsTab/ProjectConnectorSettingsSection.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   let view;
   await act(async () => {
     view = TestRenderer.create(createElement(AdminNavigationContext.Provider, { value: { openAdminTab: (tab) => opened.push(tab) } },

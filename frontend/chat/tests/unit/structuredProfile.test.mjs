@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import { createRequire } from "node:module";
 import { test } from "node:test";
-import vm from "node:vm";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
+import { loadStubbed } from "./adminGuardStubLoader.mjs";
+import { act } from "./settingsRenderHarness.mjs";
 import * as model from "../../src/admin/components/workspaceKnowledge/structuredProfileModel.ts";
 import {
   applyForm, formatDocument, formOf, getAt, linesToTicketPatterns, parseDocument, setAt, ticketPatternsToLines,
@@ -65,24 +64,9 @@ test("the JSON view accepts only an object and round-trips", () => {
   assert.deepEqual(setAt({}, ["a", "b"], 1), { a: { b: 1 } });
 });
 
-
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
-const { act } = TestRenderer;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function loadPanel(fakeApi, confirm) {
-  const exports = {};
-  const source = fs.readFileSync(new URL("../../src/admin/components/workspaceKnowledge/StructuredProfilePanel.tsx", import.meta.url), "utf8");
-  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-    exports, window: { confirm }, require(name) {
-      if (name.endsWith("structuredGraphApi")) return { structuredProfileApi: fakeApi };
-      if (name.endsWith("structuredProfileModel")) return model;
-      return require(name);
-    },
-  });
-  return exports.StructuredProfilePanel;
-}
+// The model stays the one imported here, so the saved documents compare strictly.
+const loadPanel = (fakeApi, confirm) => loadStubbed("admin/components/workspaceKnowledge/StructuredProfilePanel.tsx", [], { window: { confirm } },
+  { "./structuredGraphApi": { structuredProfileApi: fakeApi }, "/structuredProfileModel": model }).StructuredProfilePanel;
 
 const SETTINGS = { workspace_id: "ws", source: "default", profile_id: "structured-v4", revision: null,
   document: DOCUMENT, default_document: DOCUMENT, may_author: true, history: [] };

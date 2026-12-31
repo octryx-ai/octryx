@@ -6,25 +6,12 @@ from sqlalchemy import select
 
 from app.models import AuditLog, WorkChangePlan, WorkChangePlanDecision
 from tests.services.secure_work.secure_work_change_plans_support import (
+    _COMPLETE_CODING_PROFILE,
     _create_repository_profile,
     _create_workflow,
     _plan_change_unit,
     _work_item,
 )
-
-#: The repository coding metadata a profile needs before a plan has no open
-#: question: without it the plan asks to complete the profile.
-_COMPLETE_CODING_PROFILE = {
-    "build_commands": ["make build"],
-    "test_commands": ["backend/.venv/bin/python -m pytest backend/tests/services/secure_work/test_secure_work_change_plans.py"],
-    "lint_commands": ["backend/.venv/bin/python -m ruff check backend/app/services/secure_work"],
-    "format_commands": ["make format-check"],
-    "package_commands": ["make package"],
-    "local_run_commands": ["make run"],
-    "protected_paths": ["backend/app/runtime/**"],
-    "artifact_paths": ["dist/**"],
-    "test_report_paths": ["reports/junit.xml"],
-}
 
 
 async def test_change_plan_generation_snapshots_work_item_change_units_and_reviewers(client, auth_headers, db):
@@ -98,7 +85,7 @@ async def test_change_plan_generation_versions_and_supersedes_open_plan(client, 
 
 
 async def test_work_item_redeclare_supersedes_plans_and_units(client, auth_headers, db):
-    repo_profile = await _create_repository_profile(client, auth_headers)
+    repo_profile = await _create_repository_profile(client, auth_headers, **_COMPLETE_CODING_PROFILE)
     item = _work_item(source_key="OCX-320-REDECLARE")
     db.add(item)
     await db.commit()

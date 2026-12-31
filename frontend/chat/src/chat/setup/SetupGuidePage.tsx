@@ -1,31 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { resolveHelpDoc } from "../../help/helpDocs";
-import { HELP_DOCS } from "../../help/helpLibrary";
+import { text, useLocale } from "../../i18n/index";
 import { LoadingState } from "../../layout/LoadingState";
 import { PageHeader } from "../../layout/PageHeader";
 import type { ProjectOption } from "../../chatOptionTypes";
-import { useActiveWorkspace } from "../useActiveWorkspace";
+import { workspaceHref } from "../../features/extensions/workspaceHomeContext";
+import { useActiveWorkspace } from "../../features/workspace/useActiveWorkspace";
 import { loadSetupStatus } from "./setupGuideApi";
 import {
   applySkips,
   readSkips,
   setupSummary,
-  stepHref,
   unknownSteps,
   writeSkips,
   type SetupStatus,
   type SetupStep,
 } from "./setupGuideModel";
+import { SetupStepItem } from "./SetupStepItem";
 import "./setup-guide.css";
-
-const MARK: Record<SetupStep["status"], { mark: string; words: string }> = {
-  done: { mark: "✓", words: "Done" },
-  open: { mark: "○", words: "Open" },
-  attention: { mark: "!", words: "Needs attention" },
-  skipped: { mark: "–", words: "Skipped" },
-  unknown: { mark: "○", words: "" },
-};
 
 function browserStore(): Storage | null {
   try {
@@ -34,26 +26,6 @@ function browserStore(): Storage | null {
     return null;
   }
 }
-
-/** Title, benefit sentence and the button of a step, from help/setup/<step>.md. */
-function stepText(key: string) {
-  const doc = resolveHelpDoc(HELP_DOCS, "setup", key);
-  const body = doc?.page === key ? doc.body : "";
-  const benefit = body.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? "";
-  const link = /\[([^\]]+)\]\((\/chat\?[^)]+)\)/.exec(body);
-  return { title: doc?.page === key ? doc.title : key, benefit, linkLabel: link?.[1] ?? "Open", link: link?.[2] ?? "/chat" };
-}
-
-// A step's level in words. A Workspace step decided by a platform fact (a shared connection) says so.
-function scopeLabel(step: { key: string; scope: string }, workspaceName: string): string {
-  if (step.scope === "platform") return PLATFORM_STEP_KEYS.has(step.key) ? "Platform" : "Platform · shared";
-  return workspaceName ? `Workspace ${workspaceName}` : "Workspace";
-}
-
-const PLATFORM_STEP_KEYS = new Set(["workspace", "models", "sso"]);
-
-// The button names the page it opens when the server points a step elsewhere (Models → Default & fallback).
-const TARGET_LABEL: Record<string, string> = { modelOrder: "Open Default & fallback", providers: "Open Providers" };
 
 // The Setup guide: the platform steps and the steps of the Workspace chosen in the global switch, each
 // with one sentence of benefit and one button into the page where it is done. Members see the steps without status.
@@ -64,27 +36,45 @@ export function SetupGuidePage({ projects, fallbackWorkspaceId, userId, isAdmin 
   isAdmin: boolean;
 }) {
   const [workspaceId] = useActiveWorkspace(projects, fallbackWorkspaceId);
+  const workspace = projects.find((project) => project.id === workspaceId);
+  return <SetupSteps key={JSON.stringify([userId, workspaceId, isAdmin])} userId={userId} isAdmin={isAdmin}
+    workspaceId={workspaceId || ""} defaultName={workspace?.name ?? ""} />;
+}
+
+function useSetupStatus(workspaceId: string, isAdmin: boolean) {
+  const [attempt, retry] = useState(0);
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [loading, setLoading] = useState(isAdmin);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [skipped, setSkipped] = useState(() => readSkips(browserStore(), userId));
+  const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => {
+  useEffect(() => {
     if (!isAdmin) return;
+    let current = true;
     setLoading(true);
-    setProblem(null);
+    setFailed(false);
     loadSetupStatus(workspaceId || null)
-      .then(setStatus)
-      .catch(() => setProblem("The setup status could not be loaded."))
-      .finally(() => setLoading(false));
-  }, [isAdmin, workspaceId]);
-  useEffect(load, [load]);
+      .then((answer) => { if (current) { setStatus(answer); setFailed(!answer); } })
+      .catch(() => { if (current) setFailed(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [isAdmin, workspaceId, attempt]);
 
-  const steps = applySkips(status?.steps ?? unknownSteps(), skipped);
-  const summary = setupSummary(steps);
+  return { status, loading, failed, load: () => retry((value) => value + 1) };
+}
+
+function groupSteps(steps: SetupStep[]) {
   // One bright button: the next step to do (one primary action per page).
-  const nextKey = steps.find((step) => step.status === "open" || step.status === "attention")?.key ?? null;
-  const workspaceName = status?.workspace?.name ?? projects.find((project) => project.id === workspaceId)?.name ?? "";
+  const pendingSetup = steps.some(s => (s.key === "workspace" || s.key === "models") && s.status !== "done");
+  const required = steps.filter(step => !step.recommended).map(step =>
+    pendingSetup && (step.target === "workspaceModels" || step.target === "chatDevice")
+      ? { ...step, status: "open" as const, reason: "", target: null } : step);
+  const optional = steps.filter(step => step.recommended);
+  const nextKey = required.find(step => step.status !== "done")?.key;
+  return { required, optional, nextKey };
+}
+
+function useSkippedSteps(userId?: string | null) {
+  const [skipped, setSkipped] = useState(() => readSkips(browserStore(), userId));
   const toggleSkip = (key: string) => {
     const next = new Set(skipped);
     if (next.has(key)) next.delete(key);
@@ -92,54 +82,58 @@ export function SetupGuidePage({ projects, fallbackWorkspaceId, userId, isAdmin 
     setSkipped(next);
     writeSkips(browserStore(), userId, next);
   };
+  return { skipped, toggleSkip };
+}
+
+function SetupSteps({ workspaceId, defaultName, userId, isAdmin }: {
+  workspaceId: string; defaultName: string; userId?: string | null; isAdmin: boolean;
+}) {
+  const locale = useLocale();
+  const { status, loading, failed, load } = useSetupStatus(workspaceId, isAdmin);
+  const { skipped, toggleSkip } = useSkippedSteps(userId);
+
+  const steps = applySkips(status?.steps ?? unknownSteps(), skipped);
+  const summary = setupSummary(steps);
+  const { required, optional, nextKey } = groupSteps(steps);
+  const ready = isAdmin && !failed && !loading && status?.workspace?.id === workspaceId && !nextKey;
+  const workspaceName = status?.workspace?.name ?? defaultName;
+
+  function renderSteps(group: typeof steps) {
+    return <ol className="setup-guide__steps">
+      {group.map((step, index) => (
+        <SetupStepItem key={step.key} step={step} position={index + 1} isNext={step.key === nextKey} isAdmin={isAdmin}
+          workspaceId={workspaceId} workspaceName={workspaceName} onToggleSkip={toggleSkip} />
+      ))}
+    </ol>;
+  }
 
   return (
     <main className="setup-guide" data-testid="setup-guide">
-      <PageHeader eyebrow="Help" title="Setup guide"
-        purpose={workspaceName ? `Set up the platform, and the Workspace ${workspaceName}, step by step.` : "Set up the platform step by step."}
-        secondary={isAdmin && status ? <span className="setup-guide__count">{summary.done} of {summary.total} done</span> : null} />
+      <PageHeader eyebrow={text(locale, "Help", "Hilfe")} title={text(locale, "Setup guide", "Einrichtung")}
+        purpose={workspaceName || text(locale, "Select a team workspace.", "Wähle einen Team-Arbeitsbereich.")}
+        primary={ready ? <a className="admin-panel__action-btn admin-panel__action-btn--primary"
+          href={workspaceHref(workspaceId, { area: "chat" })}>{text(locale, "Start a chat", "Chat starten")}</a> : null}
+        secondary={isAdmin && status ? <span className="setup-guide__count">{text(locale, `${summary.done} of ${summary.total} done`, `${summary.done} von ${summary.total} erledigt`)}</span> : null} />
       <div className="setup-guide__body">
-        {loading && !status ? <LoadingState label="the setup status" rows={7} onRetry={load} /> : null}
-        {problem ? <p className="admin-panel__error" role="alert">{problem}</p> : null}
-        {!isAdmin ? <p className="admin-panel__hint">An administrator sees which steps are done.</p> : null}
+        {loading && !status ? <LoadingState label={text(locale, "the setup status", "Einrichtungsstatus")} rows={7} onRetry={load} /> : null}
+        {failed ? <p className="admin-panel__error" role="alert">
+          {text(locale, "The setup status could not be loaded.", "Der Einrichtungsstatus konnte nicht geladen werden.")}{" "}
+          <button type="button" className="admin-panel__action-btn" onClick={load}>{text(locale, "Try again", "Erneut versuchen")}</button>
+        </p> : null}
+        {!isAdmin ? <p className="admin-panel__hint">{text(locale, "An administrator sees which steps are done.", "Administratoren sehen den Fortschritt.")}</p> : null}
         {!loading || status ? (
-          <ol className="setup-guide__steps">
-            {steps.map((step, index) => {
-              const content = stepText(step.key);
-              return (
-                <li key={step.key} className={`setup-guide__step setup-guide__step--${step.status}`} data-step={step.key} data-status={step.status}>
-                  <span className="setup-guide__mark" aria-hidden="true">{step.status === "unknown" ? index + 1 : MARK[step.status].mark}</span>
-                  <div className="setup-guide__copy">
-                    <div className="setup-guide__title">
-                      <strong>{content.title}</strong>
-                      {step.recommended ? <span className="work-badge work-badge--neutral">Recommended</span> : null}
-                      {MARK[step.status].words ? <span className="setup-guide__state">{MARK[step.status].words}</span> : null}
-                      <span className="setup-guide__scope">{scopeLabel(step, workspaceName)}</span>
-                    </div>
-                    <p>{content.benefit}</p>
-                    {step.status === "attention" && step.reason ? <p className="setup-guide__reason" role="note">{step.reason}</p> : null}
-                    {step.status === "done" && step.reason ? <p className="setup-guide__note">{step.reason}</p> : null}
-                    {step.key === "agents" ? (
-                      <a className="setup-guide__follow-up" href={stepHref("/chat?area=workflows&tab=agents", step, workspaceId || null)}>
-                        Optional: create your own agent
-                      </a>
-                    ) : null}
-                  </div>
-                  <div className="setup-guide__actions">
-                    <a className={`admin-panel__action-btn${step.key === nextKey ? " admin-panel__action-btn--primary" : ""}`}
-                      href={stepHref(content.link, step, workspaceId || null)}>
-                      {step.target ? TARGET_LABEL[step.target] ?? content.linkLabel : content.linkLabel}
-                    </a>
-                    {step.recommended && step.status !== "done" && isAdmin ? (
-                      <button type="button" className="admin-panel__action-btn" onClick={() => toggleSkip(step.key)}>
-                        {step.status === "skipped" ? "Resume" : "Skip for now"}
-                      </button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <>
+            {renderSteps(required)}
+            {isAdmin && required.some(step => step.target === "chatDevice") ? (
+              <button type="button" className="admin-panel__action-btn" disabled={loading} onClick={load}>
+                {text(locale, "Check again", "Erneut prüfen")}
+              </button>
+            ) : null}
+            <details className="setup-guide__optional" open={optional.some(step => step.status === "attention")}>
+              <summary>{text(locale, "Connections, knowledge and access", "Verbindungen, Wissen und Zugriff")}</summary>
+              {renderSteps(optional)}
+            </details>
+          </>
         ) : null}
       </div>
     </main>

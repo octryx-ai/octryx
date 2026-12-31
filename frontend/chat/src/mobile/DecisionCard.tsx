@@ -10,12 +10,12 @@ import {
   decisionLabel,
   EMPTY_ANSWERS,
   findingPlace,
+  taskProgress,
   type DecisionAnswers,
   type DecisionCard as Card,
-} from "../chat/workflowRun/decisionCardModel";
-import { taskProgress } from "../chat/workflowRun/taskListModel";
-import type { PayloadView } from "../chat/workflowRun/workflowRunPayloadView";
-import type { WorkflowRun } from "../chat/workflowRun/workflowRunTypes";
+} from "../chat/workflowRun/api";
+import type { PayloadView } from "../features/workflowRun/workflowRunPayloadView";
+import type { WorkflowRun } from "../features/workflowRun/workflowRunTypes";
 import { RunActionForm } from "./RunActions";
 import { RunPayload } from "./RunPayload";
 

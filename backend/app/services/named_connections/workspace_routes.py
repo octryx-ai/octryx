@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import BuiltInToolConfig, ConnectorNamedConnection
 from .contract import NAMED_CONNECTION_CONNECTORS, NamedConnection
+from .descriptors import descriptor_of
 from .grants import Grant, rows_with_grants
 from .routes_model import (
     EMPTY_ROUTES,
@@ -81,6 +82,8 @@ def split_routes(
 async def effective_connections(
     db: AsyncSession, tool: str, project_id: str
 ) -> list[tuple[str, NamedConnection, frozenset[str]]]:
+    if descriptor_of(tool) is None:  # stored rows of an absent pack stay stored and serve nothing
+        return []
     own, shared = split_routes(await rows_with_grants(db, [tool], project_id), tool, set())
     return effective_of([c for c, _ in own], [c for c, _ in shared])
 
@@ -94,7 +97,7 @@ async def workspace_routes(
 ) -> NamedConnectionRoutes:
     if not project_id:
         return EMPTY_ROUTES
-    tools = list(dict.fromkeys(tool_names))
+    tools = [tool for tool in dict.fromkeys(tool_names) if descriptor_of(tool) is not None]
     active = await active_workspace_entries(db, tools, project_id)
     rows = await rows_with_grants(db, active, project_id)
     defaults = unbound_defaults(rows, [tool for tool in tools if tool in active])

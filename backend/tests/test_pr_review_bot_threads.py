@@ -7,11 +7,11 @@ import pytest
 
 from app.models import WorkflowRun
 from app.services.pr_review_bot import webhook as bot_webhook
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.incremental import Effective
 from app.services.pr_review_bot.render import InlineComment
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
 from app.services.pr_review_bot.threads import note, remember
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.runner import run_due_reviews
 from app.tools.bitbucket_impl import _bitbucket_internal_network
 from app.tools.bitbucket_impl import _bitbucket_pr_review as bitbucket

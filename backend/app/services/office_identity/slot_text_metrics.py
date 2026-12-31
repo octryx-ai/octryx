@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import NS_A, NS_P
+from ..office_open_xml.namespaces import NS_A, NS_P
 
 #: Which master text style governs a slot's default size. PowerPoint routes
 #: title placeholders through ``titleStyle`` and body/subtitle placeholders

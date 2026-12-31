@@ -13,7 +13,7 @@ pytestmark = pytest.mark.usefixtures("scripted_pool")
 
 def test_a_heredoc_that_writes_a_file_is_data_and_one_a_shell_reads_is_commands():
     from app.services.agent_gateway.capability import _destructive
-    from app.services.agent_gateway.command_match import command_segments
+    from app.services.command_analysis.command_parser import command_segments
     from app.services.exec_policy.policy_config import DEFAULT_EXEC_POLICY_CONFIG
 
     patterns = DEFAULT_EXEC_POLICY_CONFIG["always_deny_patterns"]

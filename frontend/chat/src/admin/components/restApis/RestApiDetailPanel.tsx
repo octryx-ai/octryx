@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { SidePanel } from "../../../layout/SidePanel";
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
-import { ActionMenu } from "../workflowSurfaces/ActionMenu";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
+import { ActionMenu } from "../../../features/workflowSurfaces/ActionMenu";
 import { RestConnections } from "./RestConnections";
 import { RestDefinitionDetails } from "./RestDefinitionDetails";
 import { RestOperationEditor } from "./RestOperationEditor";
@@ -11,22 +11,24 @@ import { deleteDefinition, loadDefinition, type RestDefinition, type RestOperati
 import { restErrorView } from "./restErrorsModel";
 import { schemeLabel } from "./restAuthModel";
 import { serverWarnings } from "./restOperationsModel";
-import { FormError, Warnings } from "./restApisParts";
-import type { Workspace } from "./RestApisPage";
+import { FormError, Warnings } from "../../../features/restApis/restApisParts";
+import type { Workspace } from "./restWorkspace";
 
-type Tab = "operations" | "connections" | "details";
+export type RestDetailTab = "operations" | "connections" | "details";
+type Tab = RestDetailTab;
 
 // One REST API in the side panel: its warnings on top, then Operations (list → editor with setup, access and test
 // call), Connections and Details. Delete is in the "⋯" menu and asks in place.
-export function RestApiDetailPanel({ definitionId, workspaces, onClose, onDeleted }: {
+export function RestApiDetailPanel({ definitionId, initialTab = "operations", workspaces, onClose, onDeleted }: {
   definitionId: string;
+  initialTab?: RestDetailTab;
   workspaces: Workspace[];
   onClose: () => void;
   onDeleted: () => void;
 }) {
   const [definition, setDefinition] = useState<RestDefinition | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("operations");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [opId, setOpId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);

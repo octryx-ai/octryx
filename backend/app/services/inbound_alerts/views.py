@@ -13,18 +13,17 @@ from ...models import Project, Task
 from ...models.integration.channel_config import ChannelConfig
 from ...models.integration.webhook import Webhook, WebhookEvent
 from ...time_utils import ensure_utc, utc_now
+from ..inbound_alert_format import POLLED_SOURCE_TYPES, SOURCE_LABELS
+from ..webhook_start_limit import OUTCOME_COMPLETED, OUTCOME_FAILED, OUTCOME_GROUPED, OUTCOME_STARTED
 from .admission import (
-    OUTCOME_COMPLETED,
-    OUTCOME_FAILED,
-    OUTCOME_GROUPED,
-    OUTCOME_STARTED,
     SETUP_ALERT_TARGETS_INVALID,
     SETUP_MESSAGES,
+    SETUP_SOURCE_UNAVAILABLE,
     action_setup_gap,
     target_required,
 )
 from .call_guard import REJECTED_OUTCOMES
-from .normalize import POLLED_SOURCE_TYPES, SOURCE_LABELS
+from .source_gate import source_offered
 from .targets import workspace_alert_targets
 
 _STARTED = (OUTCOME_STARTED, OUTCOME_COMPLETED, OUTCOME_FAILED)
@@ -98,7 +97,7 @@ async def _last_event(db: AsyncSession, webhook: Webhook) -> WebhookEvent | None
 async def serialize_webhook(db: AsyncSession, webhook: Webhook) -> dict[str, Any]:
     task = await db.get(Task, webhook.task_id) if webhook.task_id else None
     project = await db.get(Project, webhook.project_id) if webhook.project_id else None
-    gap = action_setup_gap(webhook, task)
+    gap = action_setup_gap(webhook, task) if source_offered(webhook) else SETUP_SOURCE_UNAVAILABLE
     required = target_required(task)
     targets, target_errors = await workspace_alert_targets(db, webhook.project_id) if required else ([], [])
     if gap is None and required and target_errors:
@@ -114,7 +113,7 @@ async def serialize_webhook(db: AsyncSession, webhook: Webhook) -> dict[str, Any
         "project_id": webhook.project_id,
         "workspace_name": project.name if project else "",
         "source_type": webhook.source_type or "generic",
-        "source_label": SOURCE_LABELS.get(webhook.source_type or "generic", "Any JSON"),
+        "source_label": SOURCE_LABELS.get(webhook.source_type or "generic", "Source not installed"),
         "polled": (webhook.source_type or "") in POLLED_SOURCE_TYPES,
         "is_active": bool(webhook.is_active),
         "has_secret": bool(webhook.secret_ref or webhook.secret),

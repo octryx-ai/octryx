@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import async_session_factory
 from ..models import User, WorkItem
-from .knowledge.sources.repository_snapshot.session_target import bound_gateway_session
 from .mcp_auto_session import record_mcp_tool_activity
-from .mcp_governed_knowledge import McpCaller, resolve_mcp_workspace
+from .mcp_caller_workspace import resolve_mcp_workspace
+from .mcp_governed_caller import McpCaller
 from .mcp_knowledge_observability import audit_mcp_knowledge_tool_call, enforce_mcp_knowledge_rate_limit
+from .session_contracts.gateway_session import bound_gateway_session
 
 RUN_BOUND_WORK_TOOLS = frozenset({"work_item_context", "work_item_create", "work_item_note"})
 RUN_BOUND_WRITE_TOOLS = frozenset({"work_item_create", "work_item_note"})
@@ -48,8 +49,9 @@ async def _phase_allows(db: AsyncSession, run: Any, tool_name: str) -> bool:
 
 async def _run_and_item(db: AsyncSession, *, caller: McpCaller, user: User, workspace_id: str,
                         requested: Any) -> tuple[Any, WorkItem]:
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
     from .workflow_runs.access import run_access
-    from .workflow_runs.records import active_run_for_session
 
     gateway = (await bound_gateway_session(db, user_id=user.id, workspace_id=workspace_id,
                                            session_key=caller.session_key) if caller.session_key else None)
@@ -64,13 +66,12 @@ async def _run_and_item(db: AsyncSession, *, caller: McpCaller, user: User, work
 
 async def _write(db: AsyncSession, run: Any, item: WorkItem, user: User, tool_name: str,
                  arguments: dict[str, Any]) -> dict[str, Any]:
-    from .secure_work.platform_items import add_work_item_note, create_platform_work_item
+    from .secure_work.platform_items import add_work_item_note, create_platform_work_item, open_platform_twin
 
     if tool_name == "work_item_note":
         return await add_work_item_note(db, item=item, note=str(arguments.get("note") or ""), current_user=user)
-    from ..tools.secure_work_impl._work_item_tools import _open_twin
-
-    twin = await _open_twin(db, run.project_id, arguments)
+    twin = await open_platform_twin(db, project_id=run.project_id, title=arguments.get("title"),
+                                    issue_type=arguments.get("issue_type"), epic_key=arguments.get("epic_key"))
     if twin is not None:
         return {"id": twin.id, "source_key": twin.source_key, "already_existed": True,
                 "note": f"{twin.source_key} already exists with this title; do not create it again, "

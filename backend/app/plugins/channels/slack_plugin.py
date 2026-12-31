@@ -5,8 +5,7 @@ import logging
 from typing import Any
 
 import httpx
-
-from ..core.base import ChannelPlugin
+from octryx_plugins import ChannelPlugin
 
 logger = logging.getLogger(__name__)
 

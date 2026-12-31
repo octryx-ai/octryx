@@ -5,12 +5,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import WorkflowRun
+from ...models import User, WorkflowRun
 from ...time_utils import ensure_utc
-from ..project.private_workspace import outside_foreign_private
+from ..secure_work.access import work_scope_project_ids
+from ..workspace_access.private_workspace import outside_foreign_private
 from .limits import pause_message
 from .product_owner_wait import REASON_SPEC_APPROVAL, studio_address
 from .records import main_session_id
@@ -30,8 +31,19 @@ _OWN_PR_SUBTITLES = {
 }
 
 
+async def _visible_runs(db: AsyncSession, user_id: str):
+    user = await db.get(User, user_id)
+    if user is None:
+        return false()
+    scope = await work_scope_project_ids(db, user)
+    visible = outside_foreign_private(WorkflowRun.project_id, user_id)
+    if scope is not None:
+        visible = visible & WorkflowRun.project_id.in_(scope)
+    return visible
+
+
 async def attention_counts(db: AsyncSession, now: datetime, *, viewer_id: str) -> list[tuple[str, int, Any, str]]:
-    visible = outside_foreign_private(WorkflowRun.project_id, viewer_id)
+    visible = await _visible_runs(db, viewer_id)
     paused = (await db.execute(
         select(func.count(), func.min(WorkflowRun.updated_at)).where(WorkflowRun.status == STATUS_PAUSED, visible)
     )).one()
@@ -78,10 +90,10 @@ def _paused_title(run: WorkflowRun) -> str:
 async def inbox_items(db: AsyncSession, user_id: str, *, approver: bool = False) -> list[dict[str, Any]]:
     from ..governance.four_eyes import decide_four_eyes
 
+    visible = await _visible_runs(db, user_id)
     rows = (await db.execute(
         select(WorkflowRun).where(or_(WorkflowRun.requested_by == user_id, WorkflowRun.responsible_user_id == user_id),
-                                  WorkflowRun.status.in_((STATUS_PAUSED, STATUS_WAITING)),
-                                  outside_foreign_private(WorkflowRun.project_id, user_id))
+                                  WorkflowRun.status.in_((STATUS_PAUSED, STATUS_WAITING)), visible)
         .order_by(WorkflowRun.updated_at.desc()).limit(50)
     )).scalars().all()
     items = []
@@ -124,7 +136,7 @@ async def inbox_items(db: AsyncSession, user_id: str, *, approver: bool = False)
             })
     if approver:
         waiting = (await db.execute(
-            select(WorkflowRun).where(WorkflowRun.status == STATUS_WAITING,
+            select(WorkflowRun).where(visible, WorkflowRun.status == STATUS_WAITING,
                                       WorkflowRun.waiting_kind == WAITING_APPROVAL)
             .order_by(WorkflowRun.updated_at.desc()).limit(50)
         )).scalars().all()

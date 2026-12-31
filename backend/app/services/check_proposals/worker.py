@@ -9,7 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import CheckProposal, WorkflowRun
-from .conventions import PROOF_NOT_APPLICABLE, is_convention, restored
+from ..check_proposal_store.conventions import PROOF_NOT_APPLICABLE, is_convention, restored
+from ..workflow_runs.review.call_inputs import check_model_for_run as model_for_run
 
 logger = logging.getLogger(__name__)
 MAX_PER_PASS = 5
@@ -25,19 +26,6 @@ def stack_of(signature: dict[str, Any]) -> str:
         if suffixes and any(path.lower().endswith(suffixes) for path in paths):
             return str(name)
     return ""
-
-
-async def model_for_run(db: AsyncSession, run: WorkflowRun, model_factory: Any) -> Any:
-    from ..workflow_runs.review.call_inputs import _review_model
-    from ..workflow_runs.review.choice import review_choice
-    from ..workflow_runs.review.model import governed_review_model
-    from ..workflow_runs.review.reviewer_agent import reviewer_setup
-
-    setup = await reviewer_setup(db, run)
-    choice = await review_choice(db, run, {}) if not isinstance(setup, str) else setup
-    if isinstance(setup, str) or isinstance(choice, str):
-        return f"no review model for this run: {setup if isinstance(setup, str) else choice}"
-    return await _review_model(model_factory or governed_review_model, db, run, setup, choice)
 
 
 def _requested(draft: dict[str, Any]) -> bool:
@@ -58,12 +46,7 @@ async def draft_due(db: AsyncSession, *, model_factory: Any = None,
     from .draft import draft_proposal
 
     if signature_of is None:
-        import importlib
-        import importlib.util
-
-        if importlib.util.find_spec("app.services.workflow_runs.corrections") is None:
-            return 0  # the signature store is not installed yet
-        signature_of = importlib.import_module("app.services.workflow_runs.corrections").get_signature
+        from ..check_proposal_store.signatures import get_signature as signature_of
     due = list((await db.execute(select(CheckProposal).where(CheckProposal.state == "proposed")
                                  .order_by(CheckProposal.created_at).limit(50))).scalars())
     done = 0

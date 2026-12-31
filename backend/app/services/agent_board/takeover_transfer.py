@@ -79,7 +79,7 @@ async def _require_still_applicable(db: AsyncSession, takeover: WorkItemTakeover
     if stale:
         await _cancel(db, ids_of=WorkItemTakeover.id == takeover.id)
         raise HTTPException(status_code=409, detail={"code": CODE_NOT_PENDING})
-    from ..project.service import get_project_access_details
+    from ..workspace_access.memberships import get_project_access_details
 
     members = {str(entry["id"]) for entry in await get_project_access_details(takeover.to_user_id, db)}
     if takeover.project_id not in members:

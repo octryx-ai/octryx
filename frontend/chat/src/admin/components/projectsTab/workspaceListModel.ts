@@ -1,3 +1,4 @@
+import { text, type Locale } from "../../../i18n/index";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
 
 // Workspaces list (Settings → Organization → Workspaces): name search plus an
@@ -16,6 +17,16 @@ export const WORKSPACE_STATUS_FILTER_OPTIONS: Array<{
   { value: "all", label: "All workspaces" },
 ];
 
+const STATUS_FILTER_LABELS_DE: Record<WorkspaceStatusFilter, string> = {
+  active: "Aktive Arbeitsbereiche",
+  inactive: "Inaktive Arbeitsbereiche",
+  all: "Alle Arbeitsbereiche",
+};
+
+export function workspaceStatusFilterLabel(option: { value: WorkspaceStatusFilter; label: string }, locale: Locale = "en"): string {
+  return text(locale, option.label, STATUS_FILTER_LABELS_DE[option.value]);
+}
+
 export function asWorkspaceStatusFilter(value: string): WorkspaceStatusFilter {
   return value === "inactive" || value === "all" ? value : "active";
 }
@@ -29,6 +40,7 @@ export function filterWorkspaces<T extends WorkspaceListItem>(
   workspaces: readonly T[] | null | undefined,
   query: string,
   status: WorkspaceStatusFilter,
+  problems: Record<string, { total: number; problem: number }> | null = null,
 ): T[] {
   const items = Array.isArray(workspaces) ? workspaces : [];
   const needle = query.trim().toLowerCase();
@@ -42,10 +54,13 @@ export function filterWorkspaces<T extends WorkspaceListItem>(
         .some((value) => value.includes(needle));
     })
     .sort((left, right) => {
-      // The protected system workspace stays on top, the rest is alphabetical.
+      // The protected system workspace stays on top, then the ones with open problems, then by name.
       if (Boolean(left.is_system) !== Boolean(right.is_system)) {
         return left.is_system ? -1 : 1;
       }
+      const open = (key: "problem" | "total") => (problems?.[right.id]?.[key] ?? 0) - (problems?.[left.id]?.[key] ?? 0);
+      const byProblems = open("problem") || open("total");
+      if (byProblems) return byProblems;
       return String(left.name || "").localeCompare(String(right.name || ""));
     });
 }

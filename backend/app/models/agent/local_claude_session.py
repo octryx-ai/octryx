@@ -6,8 +6,8 @@ import secrets
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String, Text, UniqueConstraint
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 

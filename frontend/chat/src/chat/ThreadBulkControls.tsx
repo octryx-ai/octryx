@@ -1,9 +1,11 @@
 import { createPortal } from "react-dom";
 
 import type { ThreadGroup } from "../chatThreadTypes";
+import { text, useLocale } from "../i18n/index";
 import { ArchiveIcon, TrashIcon } from "./ChatShellIcons";
 import { ThreadBulkDialogView } from "./threadBulkDialog";
-import { plural } from "./threadBulkText";
+import { bulkHeaderText } from "./threadBulkText";
+import { hiddenSelectedCount } from "./threadSelection";
 import { CloseIcon, UndoIcon } from "./threadSidebarIcons";
 import type { ThreadBulkController } from "./useThreadBulk";
 
@@ -11,39 +13,35 @@ import type { ThreadBulkController } from "./useThreadBulk";
 export function ThreadBulkHeader({
   threadBulk,
   visibleIds,
+  visibleProjectIds,
 }: {
   threadBulk: ThreadBulkController;
   visibleIds: string[];
+  visibleProjectIds: string[];
 }) {
   const count = threadBulk.selectedCount;
-  const visible = new Set(visibleIds);
-  const hiddenBySearch = threadBulk.query
-    ? Object.keys(threadBulk.selection.ids).filter((id) => !visible.has(id)).length
-    : 0;
+  const hidden = hiddenSelectedCount(threadBulk.selection, visibleIds, visibleProjectIds);
+  const locale = useLocale();
+  const { title, hint } = bulkHeaderText(count, hidden, locale);
+  const exitLabel = text(locale, "Exit selection (Esc)", "Auswahl beenden (Esc)");
   return (
     <div className="sidebar__bulk-head">
       <button
         type="button"
         className="icon-button sidebar__icon-btn"
-        aria-label="Exit selection (Esc)"
-        title="Exit selection (Esc)"
+        aria-label={exitLabel}
+        title={exitLabel}
         onClick={threadBulk.exit}
       >
         <CloseIcon />
       </button>
       <div className="sidebar__bulk-count" aria-live="polite">
-        {count ? plural(count, "chat selected", "chats selected") : "Select chats"}
-        <small>
-          {hiddenBySearch
-            ? `${hiddenBySearch} of them hidden by the search`
-            : count
-              ? "Shift-click selects a range"
-              : "Click rows to select · Shift-click for a range"}
-        </small>
+        {title}
+        <small>{hint}</small>
       </div>
       {count ? (
         <button type="button" className="admin-panel__action-btn" onClick={threadBulk.clear}>
-          Clear
+          {text(locale, "Clear", "Aufheben")}
         </button>
       ) : null}
     </div>
@@ -69,8 +67,10 @@ export function ThreadBulkActionBar({
   groups: ThreadGroup[];
 }) {
   const count = threadBulk.selectedCount;
+  const locale = useLocale();
+  const archive = text(locale, "Archive", "Archivieren");
   return (
-    <div className="sidebar__bulk-bar" role="toolbar" aria-label="Selected chats">
+    <div className="sidebar__bulk-bar" role="toolbar" aria-label={text(locale, "Selected chats", "Ausgewählte Chats")}>
       <button
         type="button"
         className="admin-panel__action-btn"
@@ -78,7 +78,7 @@ export function ThreadBulkActionBar({
         onClick={() => void threadBulk.openDialog("archive", notLoadedCount(threadBulk, groups))}
       >
         <ArchiveIcon />
-        {count ? `Archive ${count}` : "Archive"}
+        {count ? text(locale, `Archive ${count}`, `${count} archivieren`) : archive}
       </button>
       {threadBulk.canDeleteThreads ? (
         <button
@@ -88,16 +88,17 @@ export function ThreadBulkActionBar({
           onClick={() => void threadBulk.openDialog("delete", notLoadedCount(threadBulk, groups))}
         >
           <TrashIcon />
-          Delete
+          {text(locale, "Delete", "Löschen")}
         </button>
       ) : null}
       <span className="sidebar__bulk-spacer" />
-      <span className="sidebar__bulk-hint">Esc to exit</span>
+      <span className="sidebar__bulk-hint">{text(locale, "Esc to exit", "Esc beendet")}</span>
     </div>
   );
 }
 
 export function ThreadBulkOverlays({ threadBulk }: { threadBulk: ThreadBulkController }) {
+  const locale = useLocale();
   const toast = threadBulk.toast;
   // Portalled: the sidebar clips its content, the dialog and the toast belong to the page.
   return createPortal(
@@ -116,7 +117,7 @@ export function ThreadBulkOverlays({ threadBulk }: { threadBulk: ThreadBulkContr
                 onClick={() => void threadBulk.undo()}
               >
                 <UndoIcon />
-                Undo
+                {text(locale, "Undo", "Rückgängig")}
               </button>
               <span className="thread-bulk-toast__timer">{toast.secondsLeft}s</span>
             </>

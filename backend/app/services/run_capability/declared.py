@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from ...tools.capability_requirements import CAPABILITY_READ_ONLY, is_known_tool, tool_required_capability
+from app.tool_contracts.capability_requirements import (
+    CAPABILITY_READ_ONLY,
+    DECLARED_CAPABILITY_KEY,
+    is_known_tool,
+    tool_required_capability,
+)
+
 from .chat_writes import CHAT_CONNECTOR_WRITES_KEY
 from .classes import CAPABILITY_CLASSES, RUN_CAPABILITY_CLASS_KEY, capability_covers, normalize_capability_class
 
-DECLARED_CAPABILITY_KEY = "capability_class"
 # Session metadata a programmatic caller of ``run_agent`` sets (see ``resolution``).
 DECLARED_RUN_CAPABILITY_METADATA_KEY = "declared_run_capability"
 
@@ -131,33 +136,41 @@ def resumed_run_capability_metadata(session_metadata: Any) -> dict[str, Any]:
 
 
 def validate_declared_capability_class(
-    raw_class: Any, *, tool_names: Iterable[str], subject: str
+    raw_class: Any,
+    *,
+    tool_names: Iterable[str],
+    subject: str,
+    tool_calls: Iterable[tuple[str, Mapping[str, Any]]] = (),
 ) -> list[dict[str, str]]:
+    # ``tool_calls`` are calls whose arguments are already stored; they are judged as dispatch judges them.
     declared = declared_run_capability(raw_class, source=SOURCE_FLOW_DEFINITION)
     if declared.capability_class is None:
         return [{"code": "unsupported_capability_class", "message": f"{subject}: {declared.error}"}]
-    exceeding: dict[str, list[str]] = {}
-    unknown: list[str] = []
-    for name in sorted({str(item).strip() for item in tool_names if str(item or "").strip()}):
-        if not is_known_tool(name):
-            unknown.append(name)
+    exceeding: dict[str, set[str]] = {}
+    unknown: set[str] = set()
+    for item, params in [*((name, None) for name in tool_names), *tool_calls]:
+        name = str(item or "").strip()
+        if not name:
             continue
-        required = tool_required_capability(name)
+        if not is_known_tool(name):
+            unknown.add(name)
+            continue
+        required = tool_required_capability(name, params)
         if not capability_covers(declared.capability_class, required):
-            exceeding.setdefault(required, []).append(name)
+            exceeding.setdefault(required, set()).add(name)
     hint = (
         " Nothing is declared, so it runs 'read_only'; declare capability_class."
         if declared.source == SOURCE_UNDECLARED_READ_ONLY
         else ""
     )
     return [
-        {"code": "unknown_tool", "message": f"{subject}: unknown tool: {name}."} for name in unknown
+        {"code": "unknown_tool", "message": f"{subject}: unknown tool: {name}."} for name in sorted(unknown)
     ] + [
         {
             "code": "capability_class_exceeded",
             "message": (
                 f"{subject}: a '{declared.capability_class}' run cannot use tools that need '{required}': "
-                f"{', '.join(names)}.{hint}"
+                f"{', '.join(sorted(names))}.{hint}"
             ),
         }
         for required, names in sorted(exceeding.items())

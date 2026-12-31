@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement as h } from "react";
-import { act, byId, digest, mount, noop, text } from "./adminDigestRenderHarness.mjs";
+import { act, byId, digest, labels, mount, noop, text } from "./adminDigestRenderHarness.mjs";
 
 // --- Policy lists ---------------------------------------------------------------------------------------------------
 
@@ -21,16 +21,28 @@ const POLICY_LISTS = {
 };
 
 test("policy lists: cards with seed state, pinned entries and the text editor", async () => {
-  const stubs = { "/utils/adminPanelHelpers": { readJson: async () => POLICY_LISTS } };
+  const stubs = { "/adminPanelHelpers": { readJson: async () => POLICY_LISTS } };
   const view = await mount("admin/components/AdminPolicyListsSection.tsx", "AdminPolicyListsSection", {}, { stubs });
   assert.match(text(view.root), /edited \(seed seed-1\) · stored record unreadable, seed live/);
   assert.match(text(view.root), /Pinned by code/);
-  assert.equal(view.root.findAllByType("pre").length, 2);
-  assert.equal(digest(view), "4c57fcf6664a79b848fbd3487d0ab76a71ad5ec02483770aa5db57aa6de79a0c");
+  const values = view.root.findAllByType("pre").map(text);
+  assert.equal(values.length, 2);
+  assert.equal(values[0], "gemma\nqwen");
+  assert.match(values[1], /vision/);
+  assert.match(text(view.root), /Model families/);
+  assert.match(text(view.root), /Caps/);
+  assert.match(labels(view.root, "policy-list__pinned")[0], /gemma/);
+  // The title leads with the actions beside it; the technical key and seed are a separate line, never in that row.
+  const heads = labels(view.root, "policy-list__head");
+  assert.deepEqual(heads, ["Weak modelsEditReset to seed", "CapabilitiesEdit"]);
+  assert.deepEqual(byId(view.root, "policy-list-meta").map(text), [
+    "Technical key: weak-models · edited (seed seed-1) · stored record unreadable, seed live", "Technical key: caps · seed seed-2"]);
   const edit = view.root.findAll((node) => node.type === "button" && text(node) === "Edit")[0];
   await act(async () => edit.props.onClick());
+  assert.equal(view.root.findAllByType("textarea")[0].props["aria-label"], "Weak models");
   assert.equal(view.root.findAllByType("textarea")[0].props.value, "gemma\nqwen");
-  assert.equal(digest(view), "ec52bb108f56d08eb75dcec5efe58b72f767706ff708fe0b1d6ebdfb3a979cc5");
+  assert.deepEqual(labels(view.root, "policy-list__head"), ["Weak models", "CapabilitiesEdit"], "an open editor has its own actions");
+  assert.match(text(view.root), /Save as next versionCancel/);
 });
 
 // --- Problem alerts -------------------------------------------------------------------------------------------------
@@ -95,7 +107,7 @@ test("export preview: the form and, after a preview, the decision table", async 
         redaction_types: [], original_classification: "public" },
     ],
   };
-  const stubs = { "/utils/adminPanelHelpers": { readJson: async () => payload } };
+  const stubs = { "/adminPanelHelpers": { readJson: async () => payload } };
   const path = "admin/components/AdminEngineeringKnowledgeExportPreviewPanel.tsx";
   const view = await mount(path, "AdminEngineeringKnowledgeExportPreviewPanel", { onError: noop }, { stubs });
   assert.match(text(view.root), /Export-control preview/);
@@ -146,8 +158,10 @@ test("actions list: the table and the open action's card with every passed prop"
   assert.match(text(view.root), /"stepFormTimeout","ctx.stepFormTimeout"/);
   assert.equal(digest(view), "73a40cead1f043567c18fcfdd98c7818d34450aa4c5bfb0d7fca2d819a01c138");
   const closed = await mount(path, "AdminTasksList", { ctx: { ...ctx, tasks: [], expandedTask: null, taskRuns: {}, onOpenTaskForm: noop } }, { stubs });
-  assert.equal(byId(closed.root, "actions-empty").length > 0, true);
-  assert.equal(digest(closed), "cc3e4657fcb59c55b3ef1a4613adc350febe7b183b3f42e5ba3afd1201b0bb59");
+  // The empty list only says so: "New action" is the page's header button and is not offered twice.
+  assert.equal(byId(closed.root, "actions-empty").length, 1);
+  assert.equal(text(closed.root), "No actions yet.");
+  assert.equal(closed.root.findAllByType("button").length, 0);
 });
 
 // --- Confluence page picker -----------------------------------------------------------------------------------------

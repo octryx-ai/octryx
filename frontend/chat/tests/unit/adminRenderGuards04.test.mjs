@@ -32,8 +32,8 @@ test("the observability overview shows the tiles, what needs attention and the h
   const view = await createAsync(createElement(ObservabilityOverviewPage, { projects: [], readJson }));
   includesAll(text(view.root), ["Checked", "Refresh", "Needs attention", "2", "1 failing · 1 waiting", "Health", "2 degraded",
     "2 degraded · 1 unknown · 4 ok", "Spend · March", "25 % of tokens unpriced → the real figure is higher", "Decisions · today", "3 denied",
-    "Each item opens the page where it is fixed.", "Indexer", "Disk full", "Open runs →", "Decide →", "Health at a glance", "Open Health",
-    "Database", "Queue", "slow"]);
+    "Indexer", "Disk full", "Open runs →", "Decide →", "Health at a glance", "Open Health", "Database", "Queue", "slow"]);
+  assert.doesNotMatch(text(view.root), /Each item opens/, "the action buttons already say where they lead");
   assert.equal(view.root.findAll((node) => node.props.className === "ob-tile").length, 4);
   assert.equal(view.root.findAll((node) => node.props.className === "ob-item").length, 2);
   assert.equal(all(view, "button").length, 4 + 1 + 2 + 1 + 2);
@@ -47,7 +47,8 @@ test("the observability overview shows the tiles, what needs attention and the h
 
   const empty = await createAsync(createElement(ObservabilityOverviewPage, { projects: [], readJson: jsonRoutes({
     "/api/v1/observability/overview": { ...payload, attention: [], spend: { ...payload.spend, priced_coverage: 1 } } }).readJson }));
-  includesAll(text(empty.root), ["Nothing needs attention. Last checked", "all platform-billed tokens are priced", "nothing needs attention"]);
+  includesAll(text(empty.root), ["all platform-billed tokens are priced", "nothing needs attention"]);
+  assert.equal(text(empty.root).match(/needs attention/gi).length, 2, "only the tile (label and breakdown) says that nothing needs attention");
   const failed = await createAsync(createElement(ObservabilityOverviewPage, { projects: [], readJson: async () => { throw new Error("down"); } }));
   assert.equal(failed.root.findAll((node) => node.props.role === "alert").length, 1);
   assert.equal(failed.root.findAll((node) => node.props.className === "ob-tiles").length, 0);
@@ -98,7 +99,7 @@ test("the decisions page lists decisions with filters, pages, approval links and
 });
 
 test("the audit log lists changes, filters them and opens one in its drawer", async () => {
-  const { ObservabilityAuditPage } = loadStubbed("admin/components/observability/ObservabilityAuditPage.tsx", ["../projectsTab/SettingsDrawer"]);
+  const { ObservabilityAuditPage } = loadStubbed("admin/components/observability/ObservabilityAuditPage.tsx", ["/SettingsDrawer"]);
   const items = [
     { id: "a1", time: "2026-03-04T05:06:07Z", actor: "Ann", change: "PUT /api/v1/x", object: "policy · p-1", category: "policy",
       ip_address: "10.0.0.1", details: { before: { a: 1 }, after: { a: 2 } } },

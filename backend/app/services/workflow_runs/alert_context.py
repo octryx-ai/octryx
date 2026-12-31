@@ -1,11 +1,11 @@
-"""The alert on a workflow run: one versioned shape, and the readers every consumer uses."""
+"""Building the versioned alert a workflow run keeps; ``workflow_run_contracts.run_alert`` reads it."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from ..inbound_alerts.normalize import MAX_OCCURRENCES, iso_instant, parse_instant
+from ..inbound_alert_contracts import MAX_OCCURRENCES, iso_instant, parse_instant
 
 ALERT_CONTEXT_VERSION = 1
 DEFAULT_LOOKBACK_MINUTES = 30
@@ -70,38 +70,10 @@ def alert_run_context(inbound_alert: dict, *, now: datetime) -> dict:
     return {"alert": context, "alert_target": dict(target) if target else None}
 
 
-def _context(run: Any) -> dict[str, Any]:
-    context = getattr(run, "context", None)
-    return context if isinstance(context, dict) else {}
-
-
-def alert_of(run: Any) -> dict | None:
-    alert = _context(run).get("alert")
-    return alert if isinstance(alert, dict) else None
-
-
-def alert_target_of(run: Any) -> dict | None:
-    target = _context(run).get("alert_target")
-    return target if isinstance(target, dict) else None
-
-
-def alert_window_of(run: Any) -> tuple[datetime, datetime | None] | None:
-    window = (alert_of(run) or {}).get("window")
-    if not isinstance(window, dict):
-        return None
-    start = parse_instant(window.get("start"))
-    if start is None:
-        return None
-    return start, parse_instant(window.get("end"))
-
-
 __all__ = [
     "ALERT_CONTEXT_VERSION",
     "DEFAULT_LOOKBACK_MINUTES",
     "MAX_LOOKBACK_MINUTES",
-    "alert_of",
     "alert_run_context",
-    "alert_target_of",
     "alert_window",
-    "alert_window_of",
 ]

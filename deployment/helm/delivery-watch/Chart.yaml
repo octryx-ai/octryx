@@ -1,0 +1,5 @@
+apiVersion: v2
+name: delivery-watch
+description: Collect delivery evidence for one deployment target without granting the application cluster access
+type: application
+version: 0.1.0

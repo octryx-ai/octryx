@@ -7,13 +7,13 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..policy_evaluation.policy_text import Statement
+from ..policy_evaluation.published_set import published_version
 from . import catalog
 from .builder_model import PolicyModel
 from .builder_parse import parse_est
 from .entity_listing import NameIndex, load_name_index
-from .policy_text import Statement
 from .policy_view import CHANGE_REMOVED, describe, index
-from .runtime import published_version
 
 PUBLIC_FIELDS = ("id", "name", "description", "source", "sentence", "scope", "groups")
 OTHER_WORKSPACE = "another Workspace"

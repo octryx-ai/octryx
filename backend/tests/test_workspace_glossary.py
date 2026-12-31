@@ -12,14 +12,8 @@ from app.services.flows.generation_prompt import user_message
 from app.services.workflow_runs.spec_studio.design import effective_design
 from app.services.workflow_runs.spec_studio.gates import open_points
 from app.services.workflow_runs.spec_studio.schema import validate_spec_studio
-from app.services.workspace_settings.glossary import (
-    GlossaryError,
-    checked_entries,
-    lookup,
-    run_glossary,
-    usable_mapping,
-    validated,
-)
+from app.services.workspace_glossary import lookup, run_glossary
+from app.services.workspace_settings.glossary import GlossaryError, checked_entries, usable_mapping, validated
 from tests.flow_post_support import FLOWS, flow_body, person
 from tests.flow_support import SOURCE, gateway_model, tickets  # noqa: F401 - fixtures
 

@@ -8,10 +8,10 @@ import httpx
 import pytest
 
 import app.services.connector_auth.servicenow_password_grant as grant_module
+from app.connector_packs.servicenow.health import check as connection_test
 from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import validate_auth_config
 from app.services.connector_auth.servicenow import resolve_servicenow_auth
-from app.services.connector_test.servicenow import test_servicenow_connection as connection_test
 from app.services.tool_config.secret_rebind import SecretRebindRequiredError, evaluate_secret_rebind
 from app.tools.context import ToolContext
 from tests.servicenow_stub_support import CLIENT_SECRET, PASSWORD, StubInstance, config, stub_instance

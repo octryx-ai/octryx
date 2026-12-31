@@ -7,6 +7,9 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User
+from ...models.runtime.work_role_model import WorkRole
+from ..workspace_access.access_decision import active_identity
+from .image_scope import image_may_change
 
 PLATFORM_ADMIN = "a platform admin"
 WORKSPACE_ADMIN = "a Workspace admin or a person with the function 'Assign roles' in this Workspace"
@@ -26,7 +29,7 @@ def version_conflict(kind: str) -> WorkRoleError:
 
 
 async def is_platform_admin(db: AsyncSession, user: User) -> bool:
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     return await is_global_admin(db, user.id)
 
@@ -63,5 +66,27 @@ async def require_scope_admin(db: AsyncSession, user: User, workspace_id: str | 
         await require_workspace_admin(db, user, workspace_id, setting)
 
 
+async def _require_active_scope_admin(db: AsyncSession, user: User, workspace_id: str | None, setting: str) -> None:
+    # A platform admin role or a role assignment outlives the deactivation of the account.
+    if not await active_identity(db, user.id) and not await image_may_change(db, user, workspace_id, setting):
+        raise WorkRoleError("forbidden", f"Only an active account changes {setting}.", 403, setting=setting,
+                            who_can_change=PLATFORM_ADMIN if workspace_id is None else WORKSPACE_ADMIN)
+    await require_scope_admin(db, user, workspace_id, setting)
+
+
+async def role_locked_for_edit(db: AsyncSession, user: User, role: WorkRole, setting: str) -> WorkRole:
+    # The role, locked and read again once the caller may edit it: the seed upgrade at a platform start and other
+    # admins change roles too, so the version is compared under the lock.
+    role_id, workspace_id = role.id, role.project_id
+    await _require_active_scope_admin(db, user, workspace_id, setting)
+    locked = await db.get(WorkRole, role_id, populate_existing=True, with_for_update=True)
+    # The lock may have waited while the caller lost the right or the account; the role version does not show that.
+    await _require_active_scope_admin(db, user, workspace_id, setting)
+    if locked is None:
+        raise WorkRoleError("role_not_found", "Role not found.", 404)
+    return locked
+
+
 __all__ = ["PLATFORM_ADMIN", "WORKSPACE_ADMIN", "WorkRoleError", "is_platform_admin", "may_admin_workspace",
-           "require_platform_admin", "require_scope_admin", "require_workspace_admin", "version_conflict"]
+           "require_platform_admin", "require_scope_admin", "require_workspace_admin", "role_locked_for_edit",
+           "version_conflict"]

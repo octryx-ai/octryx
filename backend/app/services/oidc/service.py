@@ -18,6 +18,7 @@ from ...http_security import set_auth_cookies
 from ...models import IdentityProvider, OAuthSession
 from ...time_utils import ensure_utc, utc_now, utc_now_aware
 from ..auth import create_access_token, create_refresh_token, rotate_refresh_token
+from ..auth.return_target import DEFAULT_RETURN_PATH, safe_return_path
 from ..oidc_claims import merge_oidc_claims, resolve_identity_claims
 from ..oidc_provider_config import build_authorization_url, resolve_provider_endpoints
 from .id_token import _decode_id_token_claims
@@ -58,9 +59,10 @@ def _oauth_cookie_redirect(
 
 
 def _normalize_target_path(target_path: str | None) -> str:
-    candidate = str(target_path or "/chat").strip() or "/chat"
-    if not candidate.startswith("/"):
-        return "/chat"
+    candidate = safe_return_path(target_path)
+    # A longer target does not fit the stored sign-in; cutting it would return to a different page.
+    if candidate is None or len(candidate) > OAuthSession.redirect_path.type.length:
+        return DEFAULT_RETURN_PATH
     return candidate
 
 

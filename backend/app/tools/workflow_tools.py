@@ -28,8 +28,8 @@ def _count_keyless_select_workflow_calls(context: ToolContext) -> int:
 
 
 def _user_selected_no_workflow(context: ToolContext) -> bool:
-    from ..services.workflow_routing.proposal_states import WORKFLOW_PROPOSAL_KEY
-    from ..services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+    from ..services.workflow_selection.resolution_states import WORKFLOW_PROPOSAL_KEY
+    from ..services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
     resolution = _request_analysis_from_context(context).get(ROUTING_RESOLUTION_KEY)
     record = resolution.get(WORKFLOW_PROPOSAL_KEY) if isinstance(resolution, dict) else None

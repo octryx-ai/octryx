@@ -10,9 +10,9 @@ import pytest
 
 import app.services.secure_work.jira.jira_connector as connector_module
 import app.services.secure_work.jira.jira_state_sync as state_sync_module
+from app.services.jira_connector.api import text_to_adf
 from app.services.secure_work.jira.jira_mapping import jira_issue_to_work_item_payload
 from app.services.secure_work.sync_policy import SYNC_MODE_EXECUTE
-from app.tools.jira_impl._jira_cloud import text_to_adf
 from app.tools.jira_impl._jira_query_search import SearchJiraTickets
 from app.tools.jira_impl._jira_query_ticket_actions import AddJiraComment
 from app.tools.jira_impl._jira_ticket_tools import CreateJiraTicket
@@ -23,6 +23,7 @@ from tests.tools.jira_impl.jira_cloud_api_support import (  # noqa: F401
     _no_server_only_request,
     cloud,
 )
+from tests.work_binding_support import unstored_bound_item
 
 DC_URL = "https://jira.example.com/jira"
 
@@ -37,7 +38,7 @@ def _sync_config() -> SimpleNamespace:
 
 @pytest.mark.asyncio
 async def test_the_work_item_sync_pages_by_token_and_reads_descriptions_as_text(cloud, monkeypatch):  # noqa: F811
-    import app.tools.jira_impl._jira_cloud as cloud_module
+    import app.services.jira_connector.api as cloud_module
 
     async def config(_db, _config):
         return _cloud_config()
@@ -64,7 +65,7 @@ async def test_state_sync_write_back_posts_an_adf_comment_on_v3(cloud, monkeypat
 
     # The write-back uses the connection serving the item (its intake's or its project's), not the project config.
     monkeypatch.setattr(state_sync_module, "work_item_connection_config", item_connection)
-    item = SimpleNamespace(source_type="jira", source_key="OPS-2", project_id="p1", title="T", id="w1")
+    item = unstored_bound_item(source_key="OPS-2")
     workflow = SimpleNamespace(sync_policy_json={"sync_mode": SYNC_MODE_EXECUTE})
     preview = {"to_state": "review", "jira_sync_preview": {"sync_back": True, "comment_template": "Moved to review"}}
 

@@ -11,9 +11,9 @@ from sqlalchemy import select
 
 from app.models import Approval, ClarificationQuestion, WorkflowRunDecision
 from app.models.runtime.secure_work import WorkChangePlan, WorkItem
-from app.services.approval.resolution_service import decide_pending_approval
 from app.services.governance.approval_rule import set_approval_rule
 from app.services.inbox.service import personal_inbox
+from app.services.workflow_runs.approvals import decide_pending_approval
 from app.services.workflow_runs.binding import run_turn_resolution
 from app.services.workflow_runs.records import new_chat_session, start_run
 from app.services.workflow_runs.sweep import sweep_waiting_runs
@@ -257,3 +257,17 @@ async def test_a_drafted_ticket_is_confirmed_on_the_phase_answer_it_shows(db):
     await phase_turn(db, session.id, resolution, ["knowledge_search"])
     assert run.waiting_kind == "awaiting_confirmation"
     assert run.node_state["waiting"]["payload"] == {"subject": "ticket_draft", "text": "Done."}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("route", "expected"), [(False, "stopped"), (True, "blocked")])
+async def test_stop_without_an_authored_exit_finishes_once_and_respects_explicit_routes(db, route, expected):
+    from app.services.workflow_runs.actions import perform_action
+
+    node = {"id": "check", "type": "user_confirmation", "label": "Continue?", "config": {"subject": "advance"}}
+    user, run, _ = await _start(db, _definition(node, CONFIRM_ROUTES if route else CONFIRM_ROUTES[:-1]))
+    await perform_action(db, run, user=user, body={"action": "stop", "reason": "End this run"})
+    assert (run.status, run.outcome, run.waiting_kind) == ("completed", expected, None)
+    assert run.completed_at is not None
+    decisions = (await db.scalars(select(WorkflowRunDecision).where(WorkflowRunDecision.run_id == run.id))).all()
+    assert [decision.action for decision in decisions] == ["stopped"]
