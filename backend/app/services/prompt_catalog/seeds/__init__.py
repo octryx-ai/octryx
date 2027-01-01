@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.optional_sdks import OFFICE_AVAILABLE
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
 from ..contract import PromptKeySpec
 from . import (

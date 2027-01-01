@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.optional_sdks import OFFICE_AVAILABLE
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
 RUNTIME_SETTINGS_RESPONSE_KEYS = (
     "agent_default_model",

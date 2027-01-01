@@ -1,9 +1,8 @@
 """Combine the host and installed provider tool names in definition order."""
 
-from app.optional_sdks import OFFICE_AVAILABLE
-
 from . import provider_modules, providers
 from .core_catalog import DOMAINS
+from .optional_sdks import OFFICE_AVAILABLE
 
 
 def _catalog() -> dict[str, tuple[str, ...]]:

@@ -28,7 +28,7 @@ if not enabled:
 
     sys.meta_path.insert(0, Absent())
 
-from app.optional_sdks import OFFICE_AVAILABLE
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 from app.services.admin.provider._admin_runtime_payload import RUNTIME_SETTINGS_RESPONSE_KEYS, unknown_runtime_settings
 from app.tool_contracts.core_catalog import DOMAINS
 from app.tool_contracts.catalog import BUILT_IN_TOOL_NAMES

@@ -350,7 +350,7 @@ SLOP_BASELINE: dict[str, tuple[int, int, int, int, int]] = {
     "backend/app/tools/visibility.py": (0, 0, 0, 1, 5),
     "backend/app/tools/worktree.py": (0, 5, 0, 0, 0),
     "backend/app/trusted_proxy_policy.py": (0, 0, 0, 41, 0),
-    "backend/app/web/__init__.py": (0, 0, 0, 0, 50),
+    "backend/app/web/__init__.py": (0, 0, 0, 0, 49),
     "backend/app/web/routers/chat_api_v1.py": (0, 0, 0, 0, 5),
     "backend/app/web/routers/panel_calls.py": (0, 1, 0, 0, 0),
     "backend/app/web/routers/plugins.py": (0, 4, 0, 0, 0),

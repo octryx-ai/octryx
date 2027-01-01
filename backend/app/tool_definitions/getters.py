@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.connector_registry import providers, resolve
-from app.optional_sdks import OFFICE_AVAILABLE
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
 from .admin import get_admin_definitions
 from .cicd import get_cicd_definitions

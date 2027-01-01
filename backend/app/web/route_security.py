@@ -67,7 +67,7 @@ def chat_app_index_path() -> Path:
 
 
 def chat_shell(index_path: Path) -> str:
-    from app.optional_sdks import OFFICE_AVAILABLE
+    from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
     page = index_path.read_text(encoding="utf-8")
     if not OFFICE_AVAILABLE:
@@ -81,7 +81,7 @@ def chat_shell(index_path: Path) -> str:
 
 
 def _resolve_global_artifact_root(resolved: Path) -> Path | None:
-    from app.optional_sdks import OFFICE_AVAILABLE
+    from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
     roots = [chat_upload_root()]
     if OFFICE_AVAILABLE:

@@ -9,7 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.optional_sdks import OFFICE_AVAILABLE
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
 from ..corp_identity.registry import load_registry
 from ..corp_identity.storage import describe_profile_storage_lifecycle

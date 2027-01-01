@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.connector_registry import classes, providers, resolve
-from app.optional_sdks import OFFICE_AVAILABLE
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 from app.tools.browser import (
     BrowserClickTool,
     BrowserCloseTool,

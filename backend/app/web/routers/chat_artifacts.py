@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.optional_sdks import OFFICE_AVAILABLE
 from app.services.workspace_root_service import resolve_workspace_path
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 
 from ...db import get_db
 from ...services.session.artifact_visibility import resolve_user_diagram_artifact
