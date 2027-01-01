@@ -1,15 +1,15 @@
 // Phased workflow graph: boxes, arrows, badges and groups built from the editor payload.
 import type { PhasedEdge, PhasedView } from "./phasedWorkflowModel";
+import { countOf, orWord, say } from "./canvasText";
 import type { BoxBadge, GraphArrow, GraphBox, GraphGroup, PhasedGraph } from "./phasedGraphTypes";
 import {
   boxSubtitle,
   edgeLabel,
   edgeTone,
-  FAMILY_LABELS,
   GOOD_OUTCOMES,
   HUMAN_KINDS,
   isErrorEnd,
-  KIND_LABELS,
+  kindLabelOf,
   nodeFamily,
   repeats,
   shortTitle,
@@ -21,8 +21,9 @@ import {
 // is taken whatever the result.
 function exitCondition(whens: Array<string | null>): string {
   const said = [...new Set(whens.filter((when): when is string => Boolean(when)))];
-  if (!said.length || said.some((when) => SUCCESS_WHENS.has(when))) return "then";
-  return `on ${said.map((when) => (when === "failed" ? "failure" : whenWords(when))).join(" or ")}`;
+  if (!said.length || said.some((when) => SUCCESS_WHENS.has(when))) return say("then", "danach");
+  const results = said.map((when) => (when === "failed" ? say("failure", "Fehler") : whenWords(when))).join(orWord());
+  return say(`on ${results}`, `bei ${results}`);
 }
 
 function badgeOf(arrow: GraphArrow, edges: PhasedEdge[], target: GraphBox): BoxBadge {
@@ -32,11 +33,12 @@ function badgeOf(arrow: GraphArrow, edges: PhasedEdge[], target: GraphBox): BoxB
   const when = whens[0] ?? null;
   if (arrow.loop) {
     const limit = arrow.maxIterations ? ` (max ${arrow.maxIterations})` : "";
-    const route = whens.filter(Boolean).map((when) => whenWords(when)).join(" or ") || "again";
-    const times = arrow.maxIterations ? `, at most ${arrow.maxIterations} ${arrow.maxIterations === 1 ? "time" : "times"}` : "";
+    const route = whens.filter(Boolean).map((when) => whenWords(when)).join(orWord()) || say("again", "nochmals");
+    const times = arrow.maxIterations
+      ? say(", at most ", ", höchstens ") + countOf(arrow.maxIterations, ["time", "Mal"], ["times", "Mal"]) : "";
     return {
-      tone: "loop", label: `↻ back to ${short}${limit}`, target: arrow.target, edgeIds, when,
-      title: `${arrow.title ? `${arrow.title}: ` : ""}${route} → back to ${target.title}${times}`,
+      tone: "loop", label: `↻ ${say("back to", "zurück zu")} ${short}${limit}`, target: arrow.target, edgeIds, when,
+      title: `${arrow.title ? `${arrow.title}: ` : ""}${route} → ${say("back to", "zurück zu")} ${target.title}${times}`,
     };
   }
   const condition = exitCondition(whens);
@@ -110,7 +112,8 @@ function stepGroups(boxes: GraphBox[], ways: GraphArrow[], grouped: Set<string>)
     }
     if (members.length < 2) continue;
     members.forEach((id) => grouped.add(id));
-    const title = !agentIn(reach(box.id, before)) ? "Preparation" : !agentIn(reach(members.at(-1)!, next)) ? "Wrap-up" : "Platform steps";
+    const title = !agentIn(reach(box.id, before)) ? say("Preparation", "Vorbereitung")
+      : !agentIn(reach(members.at(-1)!, next)) ? say("Wrap-up", "Abschluss") : say("Platform steps", "Plattformschritte");
     groups.push({ id: `steps:${box.id}`, title, family: "action", members, kind: "steps" });
   }
   return groups;
@@ -126,7 +129,7 @@ type PhasedNode = PhasedView["nodes"][number];
 function graphBoxes(nodes: PhasedNode[], errorEnds: Set<string>): GraphBox[] {
   return nodes.map((node) => {
     const family = nodeFamily(node.kind);
-    const kindLabel = KIND_LABELS[node.kind] ?? FAMILY_LABELS[family];
+    const kindLabel = kindLabelOf(node.kind);
     const title = node.title || node.id;
     const subtitle = boxSubtitle(node);
     return {
@@ -159,8 +162,8 @@ function graphArrows(edges: PhasedEdge[], byId: Map<string, PhasedNode>, errorEn
     if (existing) {
       existing.edgeIds.push(edge.id);
       const label = edgeLabel(edge);
-      if (label && !existing.label.split(" or ").includes(label)) {
-        existing.label = existing.label ? `${existing.label} or ${label}` : label;
+      if (label && !existing.label.split(orWord()).includes(label)) {
+        existing.label = existing.label ? `${existing.label}${orWord()}${label}` : label;
       }
       if (existing.tone !== tone) existing.tone = loop ? "loop" : "neutral";
       continue;
@@ -195,7 +198,7 @@ function joinStackedLabels(arrows: GraphArrow[]): void {
   }
   for (const same of together.values()) {
     if (same.length < 2) continue;
-    const label = [...new Set(same.map((arrow) => arrow.label).filter(Boolean))].join(" or ");
+    const label = [...new Set(same.map((arrow) => arrow.label).filter(Boolean))].join(orWord());
     for (const arrow of same) arrow.label = label;
   }
 }

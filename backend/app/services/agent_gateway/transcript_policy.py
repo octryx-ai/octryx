@@ -15,6 +15,7 @@ from .transcript_policy_keys import (
     TranscriptPolicyError,
     normalize_transcript_policy,
 )
+from .workspace_section import write_gateway_section
 
 AUDIT_ACTION = "admin.agent_gateway.session_transcripts_updated"
 REASON_POLICY_INVALID = "agent_gateway_policy_invalid"
@@ -33,12 +34,7 @@ async def set_workspace_transcript_policy(
         except AgentGatewayPolicyError as error:
             raise TranscriptPolicyError(REASON_POLICY_INVALID, error.path) from None
     before = stored.get(SESSION_TRANSCRIPTS_KEY) if isinstance(stored, dict) else None
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
-    await apply_project_config_patch(
-        db, project=project, patch={AGENT_GATEWAY_POLICY_CONFIG_KEY: {SESSION_TRANSCRIPTS_KEY: section}},
-        actor_user_id=actor_id,
-    )
+    await write_gateway_section(db, project=project, section={SESSION_TRANSCRIPTS_KEY: section}, actor_id=actor_id)
     db.add(AuditLog(user_id=actor_id, action=AUDIT_ACTION, resource_type="workspace", resource_id=project.id,
                     details={"before": before, "after": section}))
     await db.flush()

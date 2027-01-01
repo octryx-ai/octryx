@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { providerPacks } from "./scripts/providerPacks";
 
 function getPackageName(id: string) {
   const nodeModulesIndex = id.lastIndexOf("node_modules/");
@@ -55,7 +56,7 @@ function adminPagesStylesheet(): Plugin {
 
 export default defineConfig({
   base: "/admin/static/chat/",
-  plugins: [react(), adminPagesStylesheet()],
+  plugins: [providerPacks(__dirname, process.env.OCTRYX_PROVIDERS), react(), adminPagesStylesheet()],
   worker: {
     format: "es",
   },
@@ -65,6 +66,7 @@ export default defineConfig({
     exclude: ["@cedar-policy/cedar-wasm"],
   },
   build: {
+    license: { fileName: "THIRD-PARTY-LICENSES.md" },
     outDir: resolve(__dirname, "../../backend/app/web/static/chat"),
     emptyOutDir: true,
     rollupOptions: {
@@ -87,7 +89,7 @@ export default defineConfig({
           }
           const packageName = getPackageName(id);
           if (!packageName) {
-            return "vendor";
+            return undefined;
           }
           if (
             packageName === "@iconify/react" ||
@@ -116,7 +118,8 @@ export default defineConfig({
           ) {
             return "syntax";
           }
-          return "vendor";
+          // Let Rollup keep editor dependencies behind their dynamic imports.
+          return undefined;
         },
       },
     },

@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AgentBoardMessage, AgentPresence, Notification, WorkItem, WorkItemClaim
 from ...models.worker.teaming import NotificationPreference
 from ...time_utils import utc_now
-from ..agent_gateway.presence import STATE_LIMIT_REACHED, session_key_hash
-from ..project.service import get_project_access_details
+from ..work_claims.agent_session import STATE_LIMIT_REACHED, session_key_hash
+from ..workspace_access.memberships import get_project_access_details
 from .action_needed_handoffs import (
     ITEM_AVAILABLE_HANDOFF,
     ITEM_HANDOFF_CONFIRM,

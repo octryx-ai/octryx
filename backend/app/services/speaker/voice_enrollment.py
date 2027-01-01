@@ -94,6 +94,10 @@ def detect_enrollment_command(command_text: str, caller_display_name: str = "") 
     return None
 
 
+def needs_caller_name(enrollment_name: str) -> bool:
+    return enrollment_name == _UNKNOWN_CALLER_PLACEHOLDER
+
+
 def start_enrollment(call_id: str, speaker_name: str, project_id: str) -> EnrollmentSession:
     session = EnrollmentSession(
         speaker_name=speaker_name,

@@ -1,4 +1,4 @@
-"""Shared Change Plan records: versions, superseding, Jira sync previews and audit rows (a plan's workflow is
+"""Shared Change Plan records: versions, superseding, source sync previews and audit rows (a plan's workflow is
 loaded through ``related_rows.load_related``)."""
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from ....models import (
     WorkItem,
     WorkItemWorkflowDefinition,
 )
+from ....models.runtime.work_persistence_compat import WRITES_KEY
 from ....time_utils import utc_now
 from ..sync_policy import mapped_status, mapped_transition
 
@@ -53,7 +54,7 @@ async def _supersede_open_plans(
     return superseded_plan_id
 
 
-def _jira_sync_preview(
+def _source_sync_preview(
     *,
     workflow: WorkItemWorkflowDefinition | None,
     target_state: str,
@@ -65,7 +66,7 @@ def _jira_sync_preview(
         "source": source,
         "workflow_id": workflow.id if workflow else None,
         "target_state": target_state,
-        "will_mutate_jira": False,
+        WRITES_KEY: False,
         "sync_back": bool(mapping.get("sync_back")),
         "target_status": mapped_status(mapping),
         "transition": mapped_transition(mapping),

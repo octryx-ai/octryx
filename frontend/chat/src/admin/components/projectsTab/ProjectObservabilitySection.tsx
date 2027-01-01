@@ -31,9 +31,8 @@ function readMode(value: string | undefined): CaptureMode {
   return value === "minimal" ? "minimal" : "standard";
 }
 
-export function ProjectObservabilitySection({ ctx }: ProjectObservabilitySectionProps) {
-  const { configuringProjectQuality, readJson } = ctx as Record<string, unknown>;
-  const project = configuringProjectQuality as AdminProjectQuality | null;
+// The Workspace's stored capture mode, choosing another one and saving it.
+function useRunCapture(project: AdminProjectQuality | null, readJson: unknown) {
   const [mode, setMode] = useState<CaptureMode>("standard");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -72,6 +71,19 @@ export function ProjectObservabilitySection({ ctx }: ProjectObservabilitySection
     }
   };
 
+  const chooseMode = (next: CaptureMode) => {
+    setMode(next);
+    setSaved(false);
+  };
+
+  return { mode, chooseMode, saving, saved, error, handleSave };
+}
+
+export function ProjectObservabilitySection({ ctx }: ProjectObservabilitySectionProps) {
+  const { configuringProjectQuality, readJson } = ctx as Record<string, unknown>;
+  const project = configuringProjectQuality as AdminProjectQuality | null;
+  const { mode, chooseMode, saving, saved, error, handleSave } = useRunCapture(project, readJson);
+
   if (!project) return null;
 
   return (
@@ -98,7 +110,7 @@ export function ProjectObservabilitySection({ ctx }: ProjectObservabilitySection
         {CAPTURE_MODES.map((option) => (
           <label key={option.value} className="admin-option-card">
             <input type="radio" name={`run-capture-${project.id}`} value={option.value}
-              checked={mode === option.value} onChange={() => { setMode(option.value); setSaved(false); }} />
+              checked={mode === option.value} onChange={() => chooseMode(option.value)} />
             <span className="admin-option-card__body">
               <span className="admin-option-card__title">{option.label}</span>
               <span className="admin-option-card__desc">{option.help}</span>

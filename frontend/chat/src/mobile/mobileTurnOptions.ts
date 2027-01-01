@@ -6,6 +6,8 @@ export type TurnOptions = {
   model: string;
   effort: string;
   permissionMode: string;
+  // Set while the person's pick of `model` waits for its message; no device id: picked before a runner took the turn.
+  modelPick?: { deviceId: string };
 };
 export const DEFAULT_TURN_OPTIONS: TurnOptions = {
   model: "",
@@ -29,6 +31,28 @@ export const MODE_CHOICES: { id: string; label: string }[] = [
 
 const TURN_OPTIONS_KEY = "octryx.mobile.turnOptions";
 
+function readModelPick(raw: unknown): TurnOptions["modelPick"] {
+  const deviceId = (raw as { deviceId?: unknown } | null | undefined)?.deviceId;
+  return typeof deviceId === "string" ? { deviceId } : undefined;
+}
+
+export function modelChosenOn(options: TurnOptions, deviceId: string): boolean {
+  const { model, modelPick } = options;
+  return !!model && !!modelPick && (modelPick.deviceId === "" || modelPick.deviceId === deviceId);
+}
+
+export function modelPickPatch(model: string, deviceId: string): Partial<TurnOptions> {
+  return { model, modelPick: model ? { deviceId } : undefined };
+}
+
+/** The options after ``sent`` was delivered: its pick is spent, a different one made meanwhile is kept. */
+export function withoutSentPick(options: TurnOptions, sent: TurnOptions): TurnOptions {
+  const same = options.model === sent.model && options.modelPick?.deviceId === sent.modelPick?.deviceId;
+  if (!same || !options.modelPick) return options;
+  const { modelPick: _spent, ...rest } = options;
+  return rest;
+}
+
 /** The options kept for a thread (or the last ones used for a new chat); invalid values fall back to the default. */
 export function readTurnOptions(raw: string | null): TurnOptions {
   try {
@@ -39,7 +63,9 @@ export function readTurnOptions(raw: string | null): TurnOptions {
         ? item.slice(0, 200)
         : "";
     };
+    const modelPick = readModelPick(value.modelPick);
     return {
+      ...(modelPick ? { modelPick } : {}),
       model: pick("model", null),
       effort: pick(
         "effort",

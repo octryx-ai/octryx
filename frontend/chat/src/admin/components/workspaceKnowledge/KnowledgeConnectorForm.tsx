@@ -1,17 +1,21 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { MAX_SCHEDULE_INTERVAL_MINUTES, MIN_SCHEDULE_INTERVAL_MINUTES } from "./connectorTypes";
-import { accessModeOf } from "./connectorConfig";
-import { intervalText } from "./connectorDisplay";
-import type { ConnectorConfig, ConnectorKind, SourceConnector } from "./connectorTypes";
+import { MAX_SCHEDULE_INTERVAL_MINUTES, MIN_SCHEDULE_INTERVAL_MINUTES } from "../../../features/workspaceKnowledge/connectorTypes";
+import { accessModeOf } from "../../../features/workspaceKnowledge/connectorConfig";
+import { intervalText } from "../../../features/workspaceKnowledge/connectorDisplay";
+import type { ConnectorConfig, ConnectorKind, SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
 import { SCHEDULE_PRESETS, resetScope, schedulePresetOf } from "./connectorFormModel";
 import type { FormState } from "./connectorFormModel";
 import { KnowledgeConnectorScopeFields } from "./KnowledgeConnectorScopeFields";
 import { KnowledgeFormField } from "./KnowledgeFormField";
 import { KnowledgeConnectionRepositoryForm } from "./KnowledgeConnectionRepositoryForm";
 import { KnowledgeGitConnectionSelect } from "./KnowledgeGitConnectionSelect";
-import { instanceSchedulerText } from "./connectorFreshness";
-import type { InstanceScheduler } from "./connectorFreshness";
+import { instanceSchedulerText } from "../../../features/workspaceKnowledge/connectorFreshness";
+import type { InstanceScheduler } from "../../../features/workspaceKnowledge/connectorFreshness";
+import { InstalledConnectorsNotice } from "../../../features/connectors/InstalledConnectorsNotice";
+import { EmptyLine } from "../../../layout/EmptyLine";
+import { LoadingState } from "../../../layout/LoadingState";
+import { text, useLocale } from "../../../i18n/index";
 import { KnowledgeRestSourceFields } from "./rest/KnowledgeRestSourceFields";
 import { RestSourceDryRun } from "./rest/RestSourceDryRun";
 import { ConnectorAdvancedFields, ConnectorKindAndName, RepositoryFromChoice } from "./KnowledgeConnectorFormParts";
@@ -67,6 +71,18 @@ function ScheduleFields({ form, set, instance }: {
 }
 
 /** The id of the source form: its submit button sits in the side panel's footer (form attribute). */
+function ConnectorStateField({ form, set }: { form: FormState; set: (patch: Partial<FormState>) => void }) {
+  return (
+    <KnowledgeFormField label="State">
+      <select className="admin-panel__input" style={{ width: "auto" }} value={form.state} aria-label="State"
+        onChange={(event) => set({ state: event.target.value as FormState["state"] })}>
+        <option value="active">Active</option>
+        <option value="paused">Paused</option>
+      </select>
+    </KnowledgeFormField>
+  );
+}
+
 export const CONNECTOR_FORM_ID = "knowledge-connector-form";
 
 type KnowledgeConnectorFormProps = {
@@ -90,6 +106,15 @@ type KnowledgeConnectorFormProps = {
   saveRefusal?: unknown;
 };
 
+function SourceKindsNotice({ state: s }: { state: ReturnType<typeof useConnectorForm> }) {
+  const locale = useLocale();
+  if (s.installed.status === "unavailable") return <InstalledConnectorsNotice installed={s.installed} />;
+  if (s.installed.status === "ready" && !s.kinds.length) {
+    return <EmptyLine text={text(locale, "No source system is installed.", "Kein Quellsystem ist installiert.")} testId="source-kinds-none" />;
+  }
+  return <LoadingState label={text(locale, "source systems", "Quellsysteme")} variant="table" rows={2} />;
+}
+
 // Create or replace one connector's configuration. The kind and name of an existing connector are fixed.
 // A new Git repository comes from a public URL, or from a Bitbucket connection (its own picker and save, which can
 // add it to several Workspaces at once). The panel title names the form and its footer holds Cancel and the submit
@@ -98,7 +123,7 @@ export function KnowledgeConnectorForm({
   editing, busy, onSave, onCancel, instance = "unknown", scopeRefusal = null, workspaceId, onConnectionSaved,
   onOwnActions, isPlatformAdmin = false, saveRefusal = null,
 }: KnowledgeConnectorFormProps) {
-  const s = useConnectorForm({ editing, workspaceId, onOwnActions, isPlatformAdmin, saveRefusal });
+  const s = useConnectorForm({ editing, workspaceId, onOwnActions, saveRefusal });
   const { asked, form, set, repositoryFrom, setRepositoryFrom, connections, fromConnection, problem, gitByUrl, git, linked, setConnection, rest,
     catalog, restRefusal, setRestRefusal } = s;
   const { restProblems, restErrors } = restFieldErrors(s, isPlatformAdmin);
@@ -107,10 +132,11 @@ export function KnowledgeConnectorForm({
 
   const changeKind = (kind: ConnectorKind) => set(resetScope(kind));
 
+  if (s.listed && !s.offered) return <SourceKindsNotice state={s} />;
   return (
     <form id={CONNECTOR_FORM_ID} className="knowledge-connector-form" onSubmit={(event) => void submit(event)}>
       <div className="admin-panel__stack admin-panel__stack--compact">
-        <ConnectorKindAndName form={form} set={set} editing={editing} fromConnection={fromConnection} changeKind={changeKind} />
+        <ConnectorKindAndName form={form} set={set} editing={editing} fromConnection={fromConnection} changeKind={changeKind} kinds={s.kinds} />
         {!editing && form.kind === "git_repository" && workspaceId && connections.length ? (
           <RepositoryFromChoice repositoryFrom={repositoryFrom} setRepositoryFrom={setRepositoryFrom} />
         ) : null}
@@ -133,13 +159,7 @@ export function KnowledgeConnectorForm({
             {scopeRefusal ? (
               <div className="admin-panel__hint" role="alert" style={{ margin: 0 }} data-testid="scope-refusal">{scopeRefusal}</div>
             ) : null}
-            <KnowledgeFormField label="State">
-              <select className="admin-panel__input" style={{ width: "auto" }} value={form.state} aria-label="State"
-                onChange={(event) => set({ state: event.target.value as FormState["state"] })}>
-                <option value="active">Active</option>
-                <option value="paused">Paused</option>
-              </select>
-            </KnowledgeFormField>
+            <ConnectorStateField form={form} set={set} />
             <ScheduleFields form={form} set={set} instance={instance} />
             <ConnectorAdvancedFields form={form} set={set} />
             {problem ? <div className="admin-panel__hint" role="alert" style={{ margin: 0 }}>{problem}</div> : null}

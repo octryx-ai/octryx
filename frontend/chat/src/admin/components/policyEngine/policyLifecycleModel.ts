@@ -2,8 +2,8 @@
 // the server describes it for the viewer, the version history with author and reviewer, a line diff of two set
 // texts, and the generated impact examples with their answers.
 
-import { readTestReport } from "./policyEngineVersions";
-import type { TestReport } from "./policyEngineVersions";
+import { readTestReport } from "../../../features/policyEngine/policyEngineVersions";
+import type { TestReport } from "../../../features/policyEngine/policyEngineVersions";
 
 type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);

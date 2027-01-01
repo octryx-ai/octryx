@@ -119,10 +119,10 @@ async def test_platform_billing_is_decided_by_the_driver_not_the_provider_name(d
 async def test_the_gateway_answers_an_unpriced_model_with_needs_configuration(monkeypatch):
     from types import SimpleNamespace
 
-    from app.services.model_gateway.inbound import governed_dispatch as inbound
+    from app.services.gateway_requests import governed_dispatch as inbound
 
     async def daily_ok(*_args, **_kwargs):
-        return SimpleNamespace(allowed=True)
+        return SimpleNamespace(allowed=True, unresolved_attempts=0)
 
     async def unpriced(*_args, **_kwargs):
         raise UnpricedModelUnderCostCapError(provider_name="bedrock", model_id=MODEL)

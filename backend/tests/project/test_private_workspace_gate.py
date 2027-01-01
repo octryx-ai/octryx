@@ -185,7 +185,7 @@ async def test_the_session_content_routes_exist():
     from fastapi.routing import APIRoute
 
     from app.main import app
-    from app.web._helpers.private_workspace_gate import SESSION_CONTENT_ROUTES
+    from app.web.route_gates.private_workspace_gate import SESSION_CONTENT_ROUTES
 
     served = {(method, route.path) for route in app.routes if isinstance(route, APIRoute) for method in route.methods}
     assert SESSION_CONTENT_ROUTES <= served, SESSION_CONTENT_ROUTES - served
@@ -202,7 +202,7 @@ async def test_the_own_session_and_shell_routes_exist():
     from fastapi.routing import APIRoute
 
     from app.main import app
-    from app.web._helpers.private_workspace_gate import CHAT_SHELL_ROUTES, OWN_SESSION_ROUTES
+    from app.web.route_gates.private_workspace_gate import CHAT_SHELL_ROUTES, OWN_SESSION_ROUTES
 
     assert OWN_SESSION_ROUTES | CHAT_SHELL_ROUTES <= {route.path for route in app.routes if isinstance(route, APIRoute)}
 

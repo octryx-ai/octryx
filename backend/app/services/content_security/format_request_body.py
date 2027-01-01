@@ -14,6 +14,7 @@ from ..content_detection.request_examination import RequestExaminer, strict_json
 from ..content_detection.request_spans import SpannedText, spanned_text
 from ..content_detection.request_text import UnreadableRequestError, credential_findings, opaque
 from ..content_detection.scanner import DetectorSet, Segment
+from ..content_detection.transport import TransportRun
 from ..content_detection.vocabulary import (
     DETECTOR_CREDENTIAL_ASSIGNMENT,
     DETECTOR_PROMPT_INJECTION,
@@ -21,13 +22,12 @@ from ..content_detection.vocabulary import (
     SOURCE_PROMPT,
     SOURCE_TOOL_RESULT,
 )
+from ..content_handling.plan import SURFACE_GATEWAY, shipped_plan
 from ..content_routing.decision import (
     ContentScans,
     content_detectors,
 )
-from .handling import SURFACE_GATEWAY, shipped_plan
 from .model_call_masking import credential_finding
-from .transport import TransportRun
 
 #: The kinds the shipped defaults act on (a Workspace's plan names its own).
 SHIPPED_ACTING = shipped_plan(SURFACE_GATEWAY).acting

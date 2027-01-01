@@ -7,8 +7,8 @@ import json
 
 import pytest
 
+from app.services.flow_definitions.seeding import SEEDS_PATH
 from app.services.workflow_runs.refusals import _matches, react, times_refused
-from app.services.workflow_runs.seeding import SEEDS_PATH
 from tests.phased_workflow_fixtures import admin_user, publish_phased, run_workspace
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.test_workflow_size_class_merge import _definition

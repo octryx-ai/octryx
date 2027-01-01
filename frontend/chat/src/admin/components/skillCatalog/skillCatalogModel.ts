@@ -1,7 +1,9 @@
 // The skill catalog page model: response types of the admin API, refusal texts and the small display
 // helpers every view shares. Pure functions only (unit-tested in tests/unit/skillCatalogModel.test.mjs).
 
+import type { Locale } from "../../../i18n/index";
 import { REFUSALS } from "./skillCatalogRefusals";
+import { skillCatalogWords } from "./skillCatalogText";
 import type { CategoryNode, MergeReport, SkillRow, SourceRef, VersionState } from "./skillCatalogTypes";
 import type { Readiness } from "./skillDeliveryTypes";
 
@@ -31,17 +33,19 @@ export function stateBadge(state: string): string {
 }
 
 /** The row's version cell: the published version, plus the open one when there is one. */
-export function versionLine(row: Pick<SkillRow, "published" | "open">): string {
+export function versionLine(row: Pick<SkillRow, "published" | "open">, locale: Locale = "en"): string {
+  const { versionStates } = skillCatalogWords(locale);
   const parts: string[] = [];
   if (row.published) parts.push(`v${row.published.version}`);
-  if (row.open) parts.push(`v${row.open.version} ${STATE_LABELS[row.open.state].toLowerCase()}`);
-  return parts.length ? parts.join(" · ") : "retired";
+  if (row.open) parts.push(`v${row.open.version} ${versionStates[row.open.state]}`);
+  return parts.length ? parts.join(" · ") : versionStates.retired;
 }
 
-export function trustLabel(source: Pick<SourceRef, "trust" | "kind"> | null): string {
-  if (!source) return "Written here";
-  if (source.kind === "upload") return "Uploaded";
-  return source.trust === "official" ? "Official" : source.trust === "internal" ? "Internal" : "Community";
+export function trustLabel(source: Pick<SourceRef, "trust" | "kind"> | null, locale: Locale = "en"): string {
+  const { trust } = skillCatalogWords(locale);
+  if (!source) return trust.written;
+  if (source.kind === "upload") return trust.upload;
+  return source.trust === "official" ? trust.official : source.trust === "internal" ? trust.internal : trust.community;
 }
 
 export function shortCommit(commit: string | null | undefined): string {

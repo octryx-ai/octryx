@@ -1,7 +1,8 @@
+import { useLocale } from "../../../i18n/index";
 import { DataTable } from "../../../layout/DataTable";
 import { FormSection } from "../../../layout/FormSection";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { formatExactTime } from "../../utils/dateTime";
+import { formatExactTime } from "../../../features/format/dateTime";
 
 type ConfiguredConnectorHealthToolsProps = {
   connector: any;
@@ -18,6 +19,7 @@ export function ConfiguredConnectorHealthTools({
   healthHistory,
   ctx,
 }: ConfiguredConnectorHealthToolsProps) {
+  const locale = useLocale();
   const {
     connectorHealthLoading,
     formatConnectorHealthStatus,
@@ -26,9 +28,9 @@ export function ConfiguredConnectorHealthTools({
 
   if (!connector.configured) return null;
   return (
-    <FormSection title="Health checks" testId="connector-health-checks">
+    <FormSection title={locale === "de" ? "Zustandsprüfungen" : "Health checks"} testId="connector-health-checks">
       <DataTable<HealthEntry>
-        label="Health checks"
+        label={locale === "de" ? "Zustandsprüfungen" : "Health checks"}
         testId="connector-health-table"
         loading={connectorHealthLoading === connector.tool_name}
         loadingLabel="Loading health checks…"

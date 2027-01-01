@@ -6,12 +6,12 @@ import uuid
 from pathlib import Path
 
 import pytest
+from octryx_code_intelligence.native.outline_java import java_outline
 
 from app.models import Project
 from app.services.code_intelligence.indexing import (
     run_code_index,
 )
-from app.services.code_intelligence.outline_java import _tree_sitter_java_outline
 from app.services.code_intelligence.outline_queries import (
     get_file_outline,
 )
@@ -120,7 +120,7 @@ def test_tree_sitter_java_outline_extracts_java_symbols(tmp_path: Path):
         encoding="utf-8",
     )
 
-    outline = _tree_sitter_java_outline(target, target.read_text(encoding="utf-8"))
+    outline = java_outline(target, target.read_text(encoding="utf-8"))
 
     kinds = {(item["name"], item["kind"]) for item in outline}
     assert ("Example", "class") in kinds
@@ -140,7 +140,7 @@ def test_tree_sitter_java_outline_survives_multibyte_characters(tmp_path: Path):
         encoding="utf-8",
     )
 
-    outline = _tree_sitter_java_outline(target, target.read_text(encoding="utf-8"))
+    outline = java_outline(target, target.read_text(encoding="utf-8"))
 
     names = {item["name"] for item in outline if item["kind"] == "class"}
     assert names == {"StatusController"}

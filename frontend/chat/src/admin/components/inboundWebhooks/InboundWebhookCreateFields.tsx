@@ -46,7 +46,7 @@ export function InboundCreateFooter({
       <button
         type="button"
         className="admin-panel__action-btn admin-panel__action-btn--primary"
-        disabled={busy || !name.trim() || !projectId}
+        disabled={busy || !form.source || !name.trim() || !projectId}
         onClick={() => void create()}
       >
         {busy ? "Creating…" : "Create webhook"}
@@ -192,15 +192,17 @@ function InboundResultField({ form }: FormProps) {
 
 function InboundTimestampAndNotes({ form }: FormProps) {
   const { polled, untimestamped, setUntimestamped, source, error } = form;
+  // The source's own label names its installed hosts, so the note names none.
+  const fixedReason = timestampFixedReason(source, "Its senders");
   return (
     <>
       {!polled ? (
         <label className="admin-panel__checkbox">
           <input
             type="checkbox"
-            checked={untimestamped || Boolean(timestampFixedReason(source))}
-            disabled={Boolean(timestampFixedReason(source))}
-            title={timestampFixedReason(source) || undefined}
+            checked={untimestamped || Boolean(fixedReason)}
+            disabled={Boolean(fixedReason)}
+            title={fixedReason || undefined}
             onChange={(event) => setUntimestamped(event.target.checked)}
           />
           <span>
@@ -210,9 +212,9 @@ function InboundTimestampAndNotes({ form }: FormProps) {
           </span>
         </label>
       ) : null}
-      {!polled && timestampFixedReason(source) ? (
+      {!polled && fixedReason ? (
         <small className="automation-muted" data-testid="webhook-timestamp-fixed">
-          {timestampFixedReason(source)}
+          {fixedReason}
         </small>
       ) : null}
       <p className="automation-muted">

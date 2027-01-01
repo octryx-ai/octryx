@@ -74,6 +74,9 @@ test("rendered: the workspace trends show the team, load per person and requests
   const rows = byTestId(view, "work-trends-row").map(text);
   assert.deepEqual(rows, ["New items6 new", "Dana Example3 taken on", "Acme Retail4 requests",
     "A requester (bbbbbb)1 requests"]);
+  const headings = view.root.findAll((node) => /^h[1-6]$/.test(node.type)).map((node) => [node.type, text(node)]);
+  assert.deepEqual(headings, [["h2", "The team"], ["h2", "Load per person"], ["h2", "Requests per customer"]],
+    "the groups follow the page's h1 without skipping a level");
   act(() => view.unmount());
 });
 

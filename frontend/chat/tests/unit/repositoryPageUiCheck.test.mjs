@@ -10,10 +10,10 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { useWorkspaceRepositoryList } from "../../src/chat/coding/repository/useWorkspaceRepositoryList.ts";
-import { useKnowledgePermissionState } from "../../src/chat/knowledge/useKnowledgePermissions.ts";
+import { useKnowledgePermissionState } from "../../src/features/knowledge/useKnowledgePermissions.ts";
 import { sourceRows, sourceStatus } from "../../src/chat/coding/repository/repositoryPresenter.ts";
 import { workspaceRepositoryRows } from "../../src/chat/coding/repository/workspaceRepositoryRows.ts";
-import { reasonText } from "../../src/admin/components/workspaceKnowledge/connectorReasons.ts";
+import { reasonText } from "../../src/features/workspaceKnowledge/connectorReasons.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { act } = TestRenderer;
@@ -77,9 +77,9 @@ test("Setting up for runs is offered on a synced source without a record only, u
   assert.deepEqual(rows.map((row) => row.canSetUp), [false, true, true]);
   const page = source("chat/coding/repository/RepositoryPage.tsx");
   assert.match(page, /if \(!mayAuthor \|\| !row\.canSetUp\) return null;/);
-  assert.match(page, />Set up for runs<\/button>/);
-  assert.doesNotMatch(page, />Set up<\/button>/);
-  assert.match(page, /header: "Access"/);
+  assert.match(page, />\{repoText\(locale, "Set up for runs"\)\}<\/button>/);
+  assert.doesNotMatch(page, />Set up<\/button>|repoText\(locale, "Set up"\)/);
+  assert.match(page, /header: fixed\("Access"\)/);
 });
 
 test("The sources and the permission read say when they are in", async () => {
@@ -117,9 +117,9 @@ test("The sources and the permission read say when they are in", async () => {
 
   const list = source("chat/coding/repository/RepositoryList.tsx");
   assert.match(list, /listed = list\.recordsListed && permission\.resolved && \(!mayAuthor \|\| list\.sourcesListed\)/);
-  assert.match(list, /!listed \? <LoadingState label="repositories" \/> : <RepositoryOverview/);
+  assert.match(list, /!listed \? <LoadingState label=\{repoText\(locale, "repositories"\)\} \/> : <RepositoryOverview/);
   // The Sessions skeleton belongs to the Sessions pages, not under Work › Repositories.
-  assert.match(source("chat/coding/CodingAreaWorkspace.tsx"), /\{loading && activeQueue \? <LoadingState label="coding sessions"/);
+  assert.match(source("chat/coding/CodingAreaWorkspace.tsx"), /\{loading && activeQueue \? <LoadingState label=\{sessionsText\(locale, "coding sessions"\)\}/);
 });
 
 test("The first session picked is not written into the address, on any page", () => {

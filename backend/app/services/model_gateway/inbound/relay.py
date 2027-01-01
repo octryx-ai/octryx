@@ -11,8 +11,9 @@ from typing import Any, Protocol
 import anyio
 import httpx
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.types import Receive, Scope, Send
 
-from ..litellm.errors import (
+from ...gateway_contract.errors import (
     GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
     GATEWAY_STATE_TIMEOUT,
     GATEWAY_STATE_UNREACHABLE,
@@ -36,6 +37,9 @@ MAX_RESPONSE_BODY_BYTES = 16 * 1024 * 1024
 REASON_UPSTREAM_READ_TIMEOUT = "upstream_read_timeout"
 REASON_UPSTREAM_READ_FAILED = "upstream_read_failed"
 REASON_RESPONSE_TOO_LARGE = "response_body_too_large"
+# The client left (or the relay broke) before an answer was handed over.
+REASON_RELAY_ABORTED = "relay_aborted"
+_MAYBE_BILLED_REASONS = frozenset({REASON_UPSTREAM_READ_TIMEOUT, REASON_UPSTREAM_READ_FAILED, REASON_RELAY_ABORTED})
 
 RecordFactory = Callable[[Observation, str, int, str], GatewayCallRecord]
 ErrorRenderer = Callable[[InboundRefusal], Response]
@@ -51,6 +55,9 @@ class StreamRelay(Protocol):
     def feed(self, chunk: bytes) -> list[bytes]: ...
 
     def finish(self) -> list[bytes]: ...
+
+    def interrupted(self) -> list[bytes]: ...
+
 
 _STATUS_FOR_UPSTREAM_ERROR_TYPE = {ERROR_TYPE_RATE_LIMIT: 429, ERROR_TYPE_OVERLOADED: 529}
 
@@ -73,18 +80,65 @@ def refusal_for_relay(exc: RelayRefused, headers: dict[str, str]) -> InboundRefu
 
 
 def _read_failure(exc: httpx.HTTPError, headers: dict[str, str]) -> InboundRefusal:
+    headers = {**headers, "x-should-retry": "false"}
     if isinstance(exc, httpx.TimeoutException):
         return InboundRefusal(GATEWAY_STATE_TIMEOUT, REASON_UPSTREAM_READ_TIMEOUT, 504, headers=headers)
     return InboundRefusal(GATEWAY_STATE_UNREACHABLE, REASON_UPSTREAM_READ_FAILED, 502, headers=headers)
 
 
-def _elapsed_ms(started: float) -> int:
-    return int((time.perf_counter() - started) * 1000)
+def _refusal(exc: RelayRefused | httpx.HTTPError, headers: dict[str, str]) -> InboundRefusal:
+    return refusal_for_relay(exc, headers) if isinstance(exc, RelayRefused) else _read_failure(exc, headers)
 
 
-async def _record(make_record: RecordFactory, observation: Observation, request_id: str, started: float,
-                  refused_reason: str = "") -> None:
-    await record_gateway_call(make_record(observation, request_id, _elapsed_ms(started), refused_reason))
+# One upstream call: closed and recorded exactly once, also when the client leaves while it is read or answered.
+class _UpstreamCall:
+    def __init__(self, response: httpx.Response, client: httpx.AsyncClient, observation: Observation, *,
+                 started: float, make_record: RecordFactory) -> None:
+        self._response = response
+        self._client = client
+        self._observation = observation
+        self._started = started
+        self._make_record = make_record
+        self._settled = False
+        self.headers = relayed_response_headers(response.headers)
+        self.pending: asyncio.Future[Any] | None = None
+
+    async def settle(self, refused_reason: str = "") -> None:
+        if self._settled:
+            return
+        self._settled = True
+        with anyio.CancelScope(shield=True):
+            try:
+                await self._close()
+            finally:
+                # A refusal without usage is recorded only when the upstream may have billed the call it started.
+                if not refused_reason or refused_reason in _MAYBE_BILLED_REASONS or self._observation.usage:
+                    duration_ms = int((time.perf_counter() - self._started) * 1000)
+                    await record_gateway_call(self._make_record(
+                        self._observation, self.headers.get("request-id", ""), duration_ms, refused_reason))
+
+    async def _close(self) -> None:
+        if self.pending is not None:
+            # The read must be over before its connection is closed under it.
+            self.pending.cancel()
+            await asyncio.gather(self.pending, return_exceptions=True)
+        try:
+            await self._response.aclose()
+        finally:
+            await self._client.aclose()
+
+
+# A body iterator the server never started, or left suspended in a send, does not run its own cleanup.
+class _RelayedResponse(StreamingResponse):
+    def __init__(self, call: _UpstreamCall, body: AsyncIterator[bytes], **kwargs: Any) -> None:
+        super().__init__(body, **kwargs)
+        self._call = call
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self._call.settle()
 
 
 async def _verified_head(
@@ -104,55 +158,42 @@ async def _verified_head(
 
 
 async def _relayed_body(
-    response: httpx.Response,
-    client: httpx.AsyncClient,
-    relay: SseRelay | StreamRelay,
-    iterator: AsyncIterator[bytes],
-    head: list[bytes],
-    *,
+    call: _UpstreamCall, relay: SseRelay | StreamRelay, iterator: AsyncIterator[bytes], head: list[bytes],
     keepalive: bytes,
-    started: float,
-    request_id: str,
-    make_record: RecordFactory,
 ) -> AsyncIterator[bytes]:
-    pending: asyncio.Future[Any] | None = None
-    upstream_ended = False
+    observation = relay.observation
     try:
-        for piece in head:
-            yield piece
-        while True:
-            if pending is None:
-                pending = asyncio.ensure_future(iterator.__anext__())
-            done, _ = await asyncio.wait({pending}, timeout=KEEPALIVE_PING_SECONDS)
-            if not done:
-                yield keepalive
-                continue
-            task, pending = pending, None
-            try:
-                chunk = task.result()
-            except StopAsyncIteration:
-                upstream_ended = True
-                break
-            for piece in relay.feed(chunk):
+        try:
+            for piece in head:
                 yield piece
-        for piece in relay.finish():
-            yield piece
-    except (RelayRefused, httpx.HTTPError):
-        # Mid-stream the status is already sent: the stream ends here and is
-        # recorded as incomplete.
-        pass
+            while True:
+                if call.pending is None:
+                    call.pending = asyncio.ensure_future(iterator.__anext__())
+                done, _ = await asyncio.wait({call.pending}, timeout=KEEPALIVE_PING_SECONDS)
+                if not done:
+                    yield keepalive
+                    continue
+                task, call.pending = call.pending, None
+                try:
+                    chunk = task.result()
+                except StopAsyncIteration:
+                    break
+                for piece in relay.feed(chunk):
+                    yield piece
+            for piece in relay.finish():
+                yield piece
+            if observation.stop_reason and not observation.upstream_error_type:
+                # A body ending after a ``message_delta`` with a stop reason is a
+                # complete answer even without ``message_stop``.
+                observation.stream_completed = True
+        except (RelayRefused, httpx.HTTPError):
+            pass  # an incomplete answer, handled like an upstream that just stops
+        if not observation.stream_completed and not observation.upstream_error_type:
+            # The status is already sent and the call is never repeated here: the client is told in the stream.
+            for piece in relay.interrupted():
+                yield piece
     finally:
-        if pending is not None:
-            pending.cancel()
-        observation = relay.observation
-        if upstream_ended and observation.stop_reason and not observation.upstream_error_type:
-            # A body ending after a ``message_delta`` with a stop reason is a
-            # complete answer even without ``message_stop``.
-            observation.stream_completed = True
-        with anyio.CancelScope(shield=True):
-            await response.aclose()
-            await client.aclose()
-            await _record(make_record, observation, request_id, started)
+        await call.settle()
 
 
 async def relay_stream(
@@ -166,31 +207,36 @@ async def relay_stream(
     keepalive: bytes = PING_EVENT,
     missing_start_reason: str = REASON_MISSING_MESSAGE_START,
 ) -> Response:
-    headers = relayed_response_headers(response.headers)
-    request_id = headers.get("request-id", "")
+    call = _UpstreamCall(response, client, relay.observation, started=started, make_record=make_record)
     iterator = response.aiter_bytes()
-    head: list[bytes] = []
-    refused: InboundRefusal | None = None
     try:
         head = await _verified_head(relay, iterator, missing_start_reason)
-    except RelayRefused as exc:
-        refused = refusal_for_relay(exc, headers)
-    except httpx.HTTPError as exc:
-        refused = _read_failure(exc, headers)
-    if refused is not None:
-        await response.aclose()
-        await client.aclose()
-        if relay.observation.usage:
-            # The upstream already billed the call it started; account for it.
-            await _record(make_record, relay.observation, request_id, started, refused.reason)
+    except (RelayRefused, httpx.HTTPError) as exc:
+        refused = _refusal(exc, call.headers)
+        await call.settle(refused.reason)
         return render(refused)
-    return StreamingResponse(
-        _relayed_body(response, client, relay, iterator, head, keepalive=keepalive, started=started,
-                      request_id=request_id, make_record=make_record),
+    except BaseException:  # the client left, or a defect: the call is closed and recorded, then the error goes on
+        await call.settle(REASON_RELAY_ABORTED)
+        raise
+    return _RelayedResponse(
+        call,
+        _relayed_body(call, relay, iterator, head, keepalive),
         status_code=response.status_code,
         media_type="text/event-stream",
-        headers={**headers, "cache-control": "no-cache"},
+        headers={**call.headers, "cache-control": "no-cache"},
     )
+
+
+async def _json_body(response: httpx.Response) -> Any:
+    raw = b""
+    async for chunk in response.aiter_bytes():
+        raw += chunk
+        if len(raw) > MAX_RESPONSE_BODY_BYTES:
+            raise RelayRefused(GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION, REASON_RESPONSE_TOO_LARGE)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        raise RelayRefused(GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION, REASON_RESPONSE_NOT_JSON) from None
 
 
 async def relay_json(
@@ -204,33 +250,18 @@ async def relay_json(
     render: ErrorRenderer = anthropic_error_response,
     answer: JsonAnswer = relay_json_message,
 ) -> Response:
-    headers = relayed_response_headers(response.headers)
-    request_id = headers.get("request-id", "")
-    raw = b""
-    refused: InboundRefusal | None = None
+    call = _UpstreamCall(response, client, observation, started=started, make_record=make_record)
     try:
-        async for chunk in response.aiter_bytes():
-            raw += chunk
-            if len(raw) > MAX_RESPONSE_BODY_BYTES:
-                raise RelayRefused(GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION, REASON_RESPONSE_TOO_LARGE)
-        try:
-            parsed = json.loads(raw)
-        except ValueError:
-            raise RelayRefused(GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION, REASON_RESPONSE_NOT_JSON) from None
-        content = answer(entry, parsed, observation)
-    except RelayRefused as exc:
-        refused = refusal_for_relay(exc, headers)
-    except httpx.HTTPError as exc:
-        refused = _read_failure(exc, headers)
-    finally:
-        await response.aclose()
-        await client.aclose()
-    if refused is not None:
-        if observation.usage:
-            await _record(make_record, observation, request_id, started, refused.reason)
+        content = answer(entry, await _json_body(response), observation)
+    except (RelayRefused, httpx.HTTPError) as exc:
+        refused = _refusal(exc, call.headers)
+        await call.settle(refused.reason)
         return render(refused)
-    await _record(make_record, observation, request_id, started)
-    return JSONResponse(status_code=response.status_code, content=content, headers=headers)
+    except BaseException:  # as in ``relay_stream``
+        await call.settle(REASON_RELAY_ABORTED)
+        raise
+    await call.settle()
+    return JSONResponse(status_code=response.status_code, content=content, headers=call.headers)
 
 
 __all__ = [

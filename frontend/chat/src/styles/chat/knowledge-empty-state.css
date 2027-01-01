@@ -40,6 +40,11 @@
   margin-bottom: 0.75rem;
 }
 
+/* The builder's version fields shrink with their grid columns, so the form fits a phone. */
+.knowledge-entry .connector-field__input {
+  min-width: 0;
+}
+
 .empty-state {
   width: min(46rem, 100%);
   margin: 2rem auto 0;
@@ -49,69 +54,15 @@
   background: transparent;
 }
 
-.empty-state__badge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--ds-radius-pill);
-  padding: 0.25rem 0.5rem;
-  background: var(--surface-overlay-strong);
-  color: var(--muted-strong);
-  font-size: var(--ds-text-2xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.empty-state h2 {
-  margin: var(--ds-space-4) 0 var(--ds-space-2);
-  /* On the UI set (rc1 smoke: the clamp gave 32px/23.2px, the browser's h2 700). */
-  font-size: var(--ds-text-3xl);
-  font-weight: var(--ds-weight-strong);
-  letter-spacing: -0.05em;
-}
-
-@media (max-width: 640px) {
-  .empty-state h2 {
-    font-size: var(--ds-text-2xl);
-  }
-}
-
 .empty-state p {
   margin: 0;
-  color: var(--muted-strong);
-  font-size: var(--ds-text-lg);
-  line-height: 1.65;
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-md);
+  line-height: var(--ds-leading);
   max-width: 38rem;
 }
 
-.empty-state__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.empty-state__meta span {
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--ds-radius-pill);
-  background: var(--surface-overlay-strong);
-  color: var(--muted-strong);
-  font-size: var(--ds-text-xs);
-}
-
-/* Chat first use: starter requests fill the composer only. */
-.empty-state__starters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
 .empty-state p.empty-state__secondary {
-  margin-top: 1rem;
+  margin-top: var(--ds-space-3);
   font-size: var(--ds-text-sm);
-  color: var(--muted);
-}
-
-.empty-state__secondary a {
-  color: var(--accent-strong);
 }

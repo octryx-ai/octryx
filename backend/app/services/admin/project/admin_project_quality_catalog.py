@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.services.agent_provider_policy import markers as provider_markers
+from app.services.agent_provider_policy import priority
+
 from ....models import AgentDefinition
 
 PROJECT_AGENT_CATEGORY_DEFINITIONS: list[tuple[str, str, tuple[str, ...]]] = [
-    ("delivery-pm", "Delivery & PM", ("jira", "release", "sprint", "project manager", "delivery", "pm")),
+    ("delivery-pm", "Delivery & PM", (*provider_markers("delivery-pm"), "release", "sprint", "project manager", "delivery", "pm")),
     ("engineering", "Engineering", ("backend", "frontend", "engineer", "coding", "repo", "repository")),
     ("operations", "Operations", ("incident", "sre", "ops", "investigator", "deployment", "k8s", "on-call")),
-    ("documentation-knowledge", "Documentation & Knowledge", ("document", "knowledge", "confluence", "readme")),
+    ("documentation-knowledge", "Documentation & Knowledge", ("document", "knowledge", *provider_markers("documentation-knowledge"), "readme")),
     ("security-review", "Security & Review", ("security", "review", "compliance")),
     ("reporting", "Reporting", ("analytics", "report", "reporting", "cost", "presentation")),
 ]
@@ -50,7 +53,7 @@ def classify_project_agent_category(
         return "documentation-knowledge", "Documentation & Knowledge", True
     if any(marker in haystack for marker in ("analytics", "report", "reporting", "cost", "presentation", "powerpoint")):
         return "reporting", "Reporting", True
-    if any(marker in haystack for marker in ("document", "knowledge", "confluence", "readme")):
+    if any(marker in haystack for marker in ("document", "knowledge", *provider_markers("documentation-knowledge"), "readme")):
         return "documentation-knowledge", "Documentation & Knowledge", True
     if any(marker in haystack for marker in ("incident", "sre", "investigator", "ops", "deployment", "k8s", "on-call")):
         return "operations", "Operations", True
@@ -58,7 +61,7 @@ def classify_project_agent_category(
         return "security-review", "Security & Review", True
     if any(marker in haystack for marker in ("backend", "frontend", "engineer", "coding")):
         return "engineering", "Engineering", True
-    if any(marker in haystack for marker in ("jira", "release", "sprint", "project manager", "delivery", "pm")):
+    if any(marker in haystack for marker in (*provider_markers("delivery-pm"), "release", "sprint", "project manager", "delivery", "pm")):
         return "delivery-pm", "Delivery & PM", True
     for key, label, markers in PROJECT_AGENT_CATEGORY_DEFINITIONS:
         if any(marker in haystack for marker in markers):
@@ -87,8 +90,6 @@ def serialize_project_agent_catalog(
     primary_score = 0
     for marker, score in (
         ("project manager", 35),
-        ("jira sprint planner", 40),
-        ("jira release coordinator", 40),
         ("security reviewer", 35),
         ("incident triage", 30),
         ("sre investigator", 28),
@@ -101,8 +102,7 @@ def serialize_project_agent_catalog(
             primary_score += score
     if "presentation designer" in normalized_name:
         primary_score -= 10
-    if "stable jira worker" in normalized_name:
-        primary_score -= 8
+    primary_score += priority(normalized_name, admin=True)
     if agent.group_id:
         primary_score += 5
     return {

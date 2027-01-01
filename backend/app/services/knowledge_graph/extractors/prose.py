@@ -9,13 +9,15 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.content_security.untrusted_fence import untrusted_section
+from app.services.content_fencing.untrusted import untrusted_section
 from app.services.prompt_catalog import prompt_set_scope, render_prompt
 from app.services.prompt_catalog.out_of_turn import scoped_prompt_set
 
-from ..ontology import resolve_ontology
-from ..store import add_claim, normalize_alias, upsert_edge, upsert_node
-from .common import slugify
+from ..identity import attribute_source
+from ..ontology import resolve_active_ontology
+from ..store import add_claim, normalize_alias, upsert_edge
+from .named_identity import upsert_named_node
+from .records.people import ingest_person_identity
 
 GenerateFn = Callable[[str], Awaitable[str]]
 
@@ -122,12 +124,26 @@ class _GraphWriter:
         self.seen_relations: set[tuple[str, str, str]] = set()
         self.seen_claims: set[tuple[str, str]] = set()
         self.created_entities = self.created_relations = self.created_claims = 0
+        self.outside_ontology = {"entities": 0, "relations": 0}
 
     async def apply(self, data: dict[str, Any]) -> int:
         added = await self._apply_entities(data["entities"])
         added += await self._apply_relations(data["relations"])
         added += await self._apply_claims(data["claims"])
         return added
+
+    async def _upsert_entity(self, node_type: str, name: str, description: str) -> Any:
+        if node_type == "person":
+            return await ingest_person_identity(
+                self.db, project_id=self.project_id, display_name=name, description=description,
+                source_ref=self.source_ref,
+            )
+        node = await upsert_named_node(
+            self.db, project_id=self.project_id, node_type=node_type, name=name, description=description,
+            source_refs=[self.source_ref],
+        )
+        await attribute_source(self.db, node, matched_alias=normalize_alias(name), source_ref=self.source_ref)
+        return node
 
     async def _apply_entities(self, entities: list[Any]) -> int:
         added = 0
@@ -136,7 +152,10 @@ class _GraphWriter:
                 continue
             name = str(entity.get("name") or "").strip()
             node_type = str(entity.get("type") or "").strip().lower()
-            if not name or node_type not in self.allowed_entities:
+            if not name:
+                continue
+            if node_type not in self.allowed_entities:
+                self.outside_ontology["entities"] += 1
                 continue
             if node_type == "person" and _is_noise_person(name):
                 continue
@@ -144,15 +163,7 @@ class _GraphWriter:
                 continue
             if normalize_alias(name) in self.node_by_name:
                 continue
-            node = await upsert_node(
-                self.db,
-                project_id=self.project_id,
-                node_type=node_type,
-                node_key=slugify(name),
-                display_name=name,
-                description=str(entity.get("description") or "").strip(),
-                source_refs=[self.source_ref],
-            )
+            node = await self._upsert_entity(node_type, name, str(entity.get("description") or "").strip())
             self.node_by_name[normalize_alias(name)] = node
             self.created_entities += 1
             added += 1
@@ -166,7 +177,10 @@ class _GraphWriter:
             relation_type = str(relation.get("type") or "").strip().lower()
             source = self.node_by_name.get(normalize_alias(relation.get("source")))
             target = self.node_by_name.get(normalize_alias(relation.get("target")))
-            if relation_type not in self.allowed_relations or source is None or target is None:
+            if relation_type not in self.allowed_relations:
+                self.outside_ontology["relations"] += 1
+                continue
+            if source is None or target is None:
                 continue
             relation_key = (source.id, relation_type, target.id)
             if relation_key in self.seen_relations:
@@ -228,7 +242,7 @@ async def extract_graph_from_text(
     gleaning_rounds: int = 1,
 ) -> dict[str, Any]:
     """LLM extraction constrained to the ontology, with gleaning and claims."""
-    ontology = resolve_ontology(project)
+    ontology = await resolve_active_ontology(db, project_id=project_id, project=project)
     writer = _GraphWriter(db, project_id=project_id, source_ref=source_ref, ontology=ontology)
 
     async with scoped_prompt_set(db, workspace_id=project_id) as prompts:
@@ -243,4 +257,7 @@ async def extract_graph_from_text(
         if await writer.apply(gleaned) == 0:
             break
 
-    return {"entities": writer.created_entities, "relations": writer.created_relations, "claims": writer.created_claims}
+    return {
+        "entities": writer.created_entities, "relations": writer.created_relations, "claims": writer.created_claims,
+        "outside_ontology": writer.outside_ontology,
+    }

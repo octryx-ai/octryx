@@ -1,5 +1,7 @@
 import { createElement, useEffect, useState } from "react";
 
+import { text, useLocale } from "../i18n/index";
+
 // Plain .ts with createElement (no JSX, no CSS import) so every component and its unit-test loader can require it.
 
 type LoadingStateProps = {
@@ -18,6 +20,7 @@ export function sentenceStart(label: string): string {
 }
 
 export function LoadingState({ label, variant = "table", rows = 4, onRetry, timeoutMs = LOADING_TIMEOUT_MS }: LoadingStateProps) {
+  const locale = useLocale();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     // A sandbox without timers (some unit-test loaders) simply never reaches the slow state.
@@ -32,18 +35,19 @@ export function LoadingState({ label, variant = "table", rows = 4, onRetry, time
     return createElement(
       "div",
       { className: "loading-state loading-state--slow", role: "status", "data-testid": "loading-slow" },
-      createElement("span", null, `${sentenceStart(label)} ${label.endsWith("s") ? "are" : "is"} taking longer than usual.`),
+      createElement("span", null, text(locale, `${sentenceStart(label)} ${label.endsWith("s") ? "are" : "is"} taking longer than usual.`,
+        `${sentenceStart(label)}: Das Laden dauert länger als üblich.`)),
       createElement(
         "button",
         { type: "button", className: "admin-panel__action-btn", onClick: () => (onRetry ? onRetry() : globalThis.location?.reload()) },
-        "Try again",
+        text(locale, "Try again", "Erneut versuchen"),
       ),
     );
   }
   return createElement(
     "div",
     { className: `loading-state loading-state--${variant}`, role: "status", "aria-busy": "true", "data-testid": "loading-state" },
-    createElement("span", { className: "loading-state__label" }, `Loading ${label}…`),
+    createElement("span", { className: "loading-state__label" }, text(locale, `Loading ${label}…`, `Wird geladen: ${label}…`)),
     ...Array.from({ length: rows }, (_, index) =>
       createElement("div", { key: index, className: "loading-state__block", "aria-hidden": "true" })),
   );

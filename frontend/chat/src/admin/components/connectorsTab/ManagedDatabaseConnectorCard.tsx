@@ -1,3 +1,4 @@
+import { text, useLocale } from "../../../i18n/index";
 import { healthPhrase, healthTone } from "../../utils/healthPhrase";
 import { ManagedDatabaseConnectorFields } from "./ManagedDatabaseConnectorFields";
 
@@ -37,6 +38,7 @@ export function ManagedDatabaseConnectorCard({
 }
 
 function DatabaseConnectorBody({ connector, ctx }: PartProps) {
+  const locale = useLocale();
   const {
     databaseConnectorError, databaseConnectorSaving, databaseConnectorTestBusy, databaseTools, getDatabaseConnectorDraft,
     handleDeleteDatabaseTool, handleSaveDatabaseConnector, handleTestDatabaseConnector, openCreateDatabaseTool,
@@ -49,8 +51,8 @@ function DatabaseConnectorBody({ connector, ctx }: PartProps) {
   return (
     <div className="connector-card__body">
       <p className="connector-card__description">
-        Register predefined query tools with row-level rules such as{" "}
-        <code>tenant_id = $user.id</code> or{" "}
+        {locale === "de" ? "Vordefinierte Abfragen mit Regeln auf Zeilenebene einrichten, etwa" : "Register predefined query tools with row-level rules such as"}{" "}
+        <code>tenant_id = $user.id</code>{locale === "de" ? " oder" : " or"}{" "}
         <code>tenantid = $group.rls.tenantid</code>.
       </p>
       <ManagedDatabaseConnectorFields
@@ -69,7 +71,7 @@ function DatabaseConnectorBody({ connector, ctx }: PartProps) {
           disabled={databaseConnectorSaving}
           onClick={() => void handleSaveDatabaseConnector(connector)}
         >
-          {databaseConnectorSaving ? "Saving…" : "Save"}
+          {databaseConnectorSaving ? text(locale, "Saving…", "Wird gespeichert…") : text(locale, "Save", "Speichern")}
         </button>
         <button
           type="button"
@@ -78,15 +80,15 @@ function DatabaseConnectorBody({ connector, ctx }: PartProps) {
           onClick={() => void handleTestDatabaseConnector(connector.id)}
         >
           {databaseConnectorTestBusy === connector.id
-            ? "Testing…"
-            : "Test Connection"}
+            ? text(locale, "Testing…", "Wird getestet…")
+            : text(locale, "Test Connection", "Verbindung testen")}
         </button>
         <button
           type="button"
           className="admin-panel__action-btn"
           onClick={() => openCreateDatabaseTool(connector.id)}
         >
-          Add Query Tool
+          {locale === "de" ? "Abfragewerkzeug hinzufügen" : "Add Query Tool"}
         </button>
       </div>
     </div>
@@ -94,13 +96,14 @@ function DatabaseConnectorBody({ connector, ctx }: PartProps) {
 }
 
 function DatabaseToolList({ connectorTools, onDelete }: { connectorTools: any[]; onDelete: (id: string, name: string) => unknown }) {
+  const locale = useLocale();
   const handleDeleteDatabaseTool = onDelete;
   return (
     <div className="connector-card__tools">
-      <div className="connector-card__tools-label">Database tools</div>
+      <div className="connector-card__tools-label">{locale === "de" ? "Datenbankwerkzeuge" : "Database tools"}</div>
       {connectorTools.length === 0 ? (
         <div className="connector-card__health-empty">
-          No query tools registered yet.
+          {locale === "de" ? "Noch keine Abfragewerkzeuge eingerichtet." : "No query tools registered yet."}
         </div>
       ) : (
         <div className="connector-card__tools-list">
@@ -110,8 +113,8 @@ function DatabaseToolList({ connectorTools, onDelete }: { connectorTools: any[];
                 {tool.tool_name}
               </span>
               <span className="connector-tool__desc">
-                {tool.description || "No description"} · rows{" "}
-                {tool.max_rows} · timeout {tool.timeout_seconds}s
+                {tool.description || "No description"}{locale === "de" ? " · Zeilen" : " · rows"}{" "}
+                {tool.max_rows}{locale === "de" ? " · Zeitlimit " : " · timeout "}{tool.timeout_seconds}s
               </span>
               <span className="connector-tool__desc">
                 RLS:{" "}
@@ -126,7 +129,7 @@ function DatabaseToolList({ connectorTools, onDelete }: { connectorTools: any[];
                   void handleDeleteDatabaseTool(tool.id, tool.tool_name)
                 }
               >
-                Delete
+                {locale === "de" ? "Löschen" : "Delete"}
               </button>
             </div>
           ))}
@@ -137,6 +140,7 @@ function DatabaseToolList({ connectorTools, onDelete }: { connectorTools: any[];
 }
 
 function DatabaseConnectorHeader({ connector, ctx, isOpen }: PartProps & { isOpen: boolean }) {
+  const locale = useLocale();
   const { databaseConnectorTestResult, handleExpandDatabaseConnector } = ctx as Record<string, any>;
   const testResult = databaseConnectorTestResult[connector.id];
   const dbColor = getDatabaseColor(connector.db_type);
@@ -155,7 +159,7 @@ function DatabaseConnectorHeader({ connector, ctx, isOpen }: PartProps & { isOpe
             {connector.db_type}
           </span>
           <span className="connector-card__meta-badge">
-            {connector.tool_count} tool{connector.tool_count === 1 ? "" : "s"}
+            {connector.tool_count}{locale === "de" ? " Werkzeug" : " tool"}{connector.tool_count === 1 ? "" : "s"}
           </span>
         </div>
         <div
@@ -164,17 +168,17 @@ function DatabaseConnectorHeader({ connector, ctx, isOpen }: PartProps & { isOpe
           {healthPhrase(connector.health, connector.is_active)}
         </div>
         <div className="connector-card__meta">
-          {connector.description || "Managed read-only database connector."}
+          {connector.description || text(locale, "Managed read-only database connector.", "Verwaltete Datenbankverbindung mit Lesezugriff.")}
         </div>
         <div className="connector-card__meta">
           Host:{" "}
           {String(connector.public_fields.host || connector.public_fields.file_path || "configured")}{" "}
-          · password {connector.secret_status.password ? " stored" : " empty"}{" "}
+          {locale === "de" ? "· Passwort " : "· password "}{connector.secret_status.password ? " stored" : " empty"}{" "}
           · dsn {connector.secret_status.dsn ? " stored" : " empty"}
         </div>
         {testResult ? (
           <div className="connector-card__meta">
-            {testResult.ok ? "Healthy" : "Failed"} · {testResult.summary}
+            {testResult.ok ? text(locale, "Healthy", "Verfügbar") : text(locale, "Failed", "Fehlgeschlagen")} · {testResult.summary}
             {testResult.details ? ` · ${testResult.details}` : ""}
           </div>
         ) : null}

@@ -11,8 +11,9 @@ import pytest
 
 import app.services.connector_auth.oidc_client_credentials as oidc
 import app.services.connector_auth.oidc_token_cache as oidc_tokens
+from app.connector_packs.jira.signin import KEY as JIRA
 from app.services.connector_auth.atlassian import request_auth
-from app.services.connector_auth.atlassian_modes import JIRA, AtlassianAuthConfigError
+from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import validate_auth_config
 from app.services.connector_auth.servicenow import resolve_servicenow_auth, validate_servicenow_auth_config
 from app.services.knowledge.sources.sync.connections import SourceConnection
@@ -191,14 +192,14 @@ def test_the_presets_carry_no_example_host_principal_or_secret():
 
 
 async def test_no_secret_or_token_reaches_a_log_line_or_a_result(world, caplog):
-    from app.services.connector_test.collab import test_jira_connection
+    from app.connector_packs.jira.health import check as check_jira
 
     caplog.set_level(logging.DEBUG)
-    results = [await _priorities(_jira()), await test_jira_connection(_jira(), httpx_module=httpx)]
+    results = [await _priorities(_jira()), await check_jira(_jira(), httpx_module=httpx)]
     for answer in ((401, {"error": "invalid_client", "error_description": SECRET}), (302, {}), (200, {})):
         oidc_tokens.clear_token_cache()
         world.idp.answer = answer
-        results.append(await test_jira_connection(_jira(), httpx_module=httpx))
+        results.append(await check_jira(_jira(), httpx_module=httpx))
         with pytest.raises(oidc.OidcTokenError) as failed:
             await oidc_tokens.access_token(request_auth(JIRA, _jira())._credentials)
         results.append(str(failed.value))

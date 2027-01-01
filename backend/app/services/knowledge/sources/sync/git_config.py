@@ -6,29 +6,26 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ...ledger.errors import InvalidEvidenceRequestError
-from .git_hosts import (
-    HOST_BITBUCKET_DATACENTER,
-    SHA,
-    RepositoryLocation,
-    parse_datacenter_repository,
-    parse_repository_url,
+from ....registered_repositories import (
+    ACCESS_MODE,
+    ACCESS_MODES,
+    ACCESS_READ_ONLY,
+    ACCESS_READ_WRITE,
+    FETCH_REMOTE_GIT,
+    HOST_BASE,
+    HOST_KIND,
 )
+from ....repository_hosts import HOST_BITBUCKET_DATACENTER, SHA, RepositoryLocation
+from ...ledger.errors import InvalidEvidenceRequestError
+from .git_hosts import parse_datacenter_repository, parse_repository_url
 from .git_paths import PathFilter, validate_globs
 from .git_snapshot import SnapshotLimits
 
-FETCH_REMOTE_GIT = "remote_git"
 FETCH_LOCAL_SNAPSHOT = "local_snapshot"
 FETCH_MODES = (FETCH_REMOTE_GIT, FETCH_LOCAL_SNAPSHOT)
 HEAD_COMMIT = "head_commit"
 HEAD_DIRTY = "head_dirty"
 RUN_STATE_KEYS = (HEAD_COMMIT, HEAD_DIRTY)
-ACCESS_MODE = "access_mode"
-ACCESS_READ_ONLY = "read_only"
-ACCESS_READ_WRITE = "read_write"
-ACCESS_MODES = (ACCESS_READ_ONLY, ACCESS_READ_WRITE)
-HOST_KIND = "host"
-HOST_BASE = "host_base"
 # Keys a configuration change is not compared on: run state and the agents' access mode.
 _NOT_CONTENT_KEYS = (*RUN_STATE_KEYS, ACCESS_MODE)
 
@@ -36,7 +33,7 @@ DEFAULT_MAX_FILES = 2000
 MAX_MAX_FILES = 5000
 DEFAULT_MAX_FILE_BYTES = 512 * 1024
 MIN_MAX_FILE_BYTES = 1024
-MAX_MAX_FILE_BYTES = 2 * 1024 * 1024
+MAX_MAX_FILE_BYTES = 8 * 1024 * 1024
 MAX_REF_CHARS = 100
 _REF = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 

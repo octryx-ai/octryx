@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createPromptCatalogApi } from "../../src/admin/components/promptCatalog/promptCatalogApi.ts";
 import {
-  describePromptRefusal,
   diffLines,
   groupByArea,
   placeholderPreview,
   scopeLabel,
 } from "../../src/admin/components/promptCatalog/promptCatalogModel.ts";
+import { describePromptRefusal } from "../../src/admin/components/promptCatalog/promptRefusals.ts";
 
 function item(key, area) {
   return { key, area, title: key, description: "", risk: "standard", placeholders: [], published: null, seed_digest: "", open_versions: 0, override_count: 0 };

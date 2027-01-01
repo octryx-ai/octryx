@@ -1,6 +1,6 @@
 // The server patches the budget onto the Work item before the run; its other limits stay and its stories inherit it.
 
-import type { RuntimeTarget } from "../workflowRun/runtimeTargetModel";
+import type { RuntimeTarget } from "../../features/workflowRun/runtimeTargetModel";
 import { costBudgetValue } from "../work/workItemLimitsModel";
 
 const DEVICE_PREFIX = "device:";

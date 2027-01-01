@@ -1,15 +1,12 @@
-"""Whether a Workspace accepts session episodes, and where their citations link to. Both are explicit configuration on
-the Workspace row and default to no."""
+"""Whether a Workspace accepts session episodes and captures platform turns. Both are explicit configuration on the
+Workspace row and default to no."""
 
 from __future__ import annotations
-
-from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ....config import get_settings
 from ....models import AuditLog, Project
 
 EPISODE_POLICY_KEY = "knowledge_episode_policy"
@@ -94,27 +91,6 @@ async def set_episodes_accepted(db: AsyncSession, project_id: str, *, accepted: 
     await set_episode_policy(db, project_id, accepted=accepted)
 
 
-def public_origin(raw: object = None) -> str | None:
-    value = str(get_settings().platform_public_origin if raw is None else raw or "").strip()
-    if not value:
-        return None
-    parts = urlsplit(value)
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
-        return None
-    if parts.path not in {"", "/"} or parts.query or parts.fragment or parts.username or parts.password:
-        return None
-    try:
-        port = parts.port
-    except ValueError:
-        return None
-    host = parts.hostname if ":" not in parts.hostname else f"[{parts.hostname}]"
-    return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
-
-
-def session_link(origin: str, session_id: str) -> str:
-    return f"{origin}/chat?session_id={session_id}"
-
-
 __all__ = [
     "ACCEPT_SESSION_EPISODES",
     "CAPTURE_PLATFORM_TURNS",
@@ -126,8 +102,6 @@ __all__ = [
     "platform_turn_capture_by",
     "platform_turn_capture_enabled",
     "platform_turn_capture_stored",
-    "public_origin",
-    "session_link",
     "set_episode_policy",
     "set_episodes_accepted",
 ]

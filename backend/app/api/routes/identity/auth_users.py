@@ -9,13 +9,13 @@ from ....db import get_db
 from ....models import Personality, Role, User, UserRole
 from ....schemas.core.auth import RegisterRequest, UserMeUpdate, UserResponse, UserUpdate
 from ....services.auth import get_current_user, hash_password, verify_password
-from ....web._helpers.api_guards import _enforce_same_origin_for_cookie_auth
+from ....web.route_security import enforce_same_origin_for_cookie_auth
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 def _require_same_origin_access_cookie(request: Request) -> None:
-    _enforce_same_origin_for_cookie_auth(request, cookie_names=("access_token",))
+    enforce_same_origin_for_cookie_auth(request, cookie_names=("access_token",))
 
 
 async def role_names(db: AsyncSession, user_id: str) -> list[str]:
@@ -191,9 +191,9 @@ async def update_user(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
         if body.email != user.email and str(user_id) != str(current_user.id):
             # An admin's email change is account recovery: the person is told.
-            from ....services.admin.governance.admin_user_service import _notify_account_recovery  # noqa: PLC0415
+            from ....services.admin.governance.account_recovery_notice import notify_email_changed  # noqa: PLC0415
 
-            await _notify_account_recovery(db, user.id, "Your email address was changed by an administrator")
+            await notify_email_changed(db, user.id)
         user.email = body.email
     if body.display_name is not None:
         user.display_name = body.display_name

@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
-from ....services.knowledge.episodes.policy import public_origin
 from ....services.octryx_client.artifact import ClientArtifactError, current_artifact
 from ....services.octryx_client.installers import (
     INSTALL_PS1,
@@ -17,6 +16,7 @@ from ....services.octryx_client.installers import (
     valid_base_url,
     valid_workspace,
 )
+from ....services.platform_links import public_origin
 
 router = APIRouter(prefix="/octryx-claude", tags=["octryx-claude-install"])
 

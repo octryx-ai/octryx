@@ -174,7 +174,7 @@ function startView(overrides = {}) {
   return {
     workflowKey: "wf", projectId: "p1", workflowTitle: "Delivery", summary: "Deliver the change",
     item: { mode: "new", typeLabel: "Story", title: "Add login", description: "Short", longDescription: false, key: null, href: null, id: null },
-    jiraProject: null, jiraLabel: "+ Jira MM", notes: ["note one"], steps: ["Plan", "Build"],
+    issueProject: null, issueLabel: "+ Jira MM", notes: ["note one"], steps: ["Plan", "Build"],
     runOn: { options: [{ key: "cloud", label: "Cloud", help: "Runs in the cloud", offline: false }], selected: "cloud" },
     repository: { name: null, id: null, sourceText: null, options: [{ id: "r1", name: "repo" }] },
     outcome: { kind: "none" }, ...overrides,
@@ -195,18 +195,18 @@ test("WorkflowStartCard: an open start, a refused start and a started run", () =
   assert.deepEqual(buttons(view), ["Don't start", "Other workflow…", "Start"]);
   assert.equal(view.root.findByProps({ "data-testid": "workflow-start-blocked" }).children.join(""), "Choose the repository the run works in");
   assert.equal(view.root.findAllByType("li").length, 3);
-  for (const id of ["run-on", "model-budget", "start-repository", "workflow-start-jira"]) assert.ok(view.root.findByProps({ "data-testid": id }), id);
+  for (const id of ["run-on", "model-budget", "start-repository", "workflow-start-issue"]) assert.ok(view.root.findByProps({ "data-testid": id }), id);
   assert.match(texts(view.root), /Start a workflow\|Deliver the change\|Because/);
-  const failed = { kind: "error", reason: "No budget", itemId: "i1", itemKey: "W-1", itemHref: "/w/1", jiraKey: "MM-1", jiraProblem: null };
+  const failed = { kind: "error", reason: "No budget", itemId: "i1", itemKey: "W-1", itemHref: "/w/1", issueKey: "MM-1", issueProblem: null };
   act(() => view.update(createElement(WorkflowStartCard, { ...base, decided: "apply", view: startView({ outcome: failed, repository: null }) })));
   assert.deepEqual(buttons(view), ["Don't start", "Other workflow…", "Start again"]);
   assert.match(texts(view.root), /Delivery did not start: No budget/);
-  assert.ok(view.root.findByProps({ "data-testid": "workflow-start-jira-key" }));
-  const started = { kind: "started", href: "/run/1", runId: "r1", itemId: "i1", itemKey: "W-1", itemHref: null, jiraKey: null, jiraProblem: "denied" };
+  assert.ok(view.root.findByProps({ "data-testid": "workflow-start-issue-key" }));
+  const started = { kind: "started", href: "/run/1", runId: "r1", itemId: "i1", itemKey: "W-1", itemHref: null, issueKey: null, issueProblem: "denied" };
   act(() => view.update(createElement(WorkflowStartCard, { ...base, decided: "apply", view: startView({ outcome: started }) })));
   assert.equal(buttons(view).length, 0);
   assert.ok(view.root.findByProps({ "data-testid": "workflow-start-open-run" }));
-  assert.ok(view.root.findByProps({ "data-testid": "workflow-start-jira-problem" }));
+  assert.ok(view.root.findByProps({ "data-testid": "workflow-start-issue-problem" }));
   assert.match(texts(view.root), /Workflow started/);
   act(() => view.unmount());
 });

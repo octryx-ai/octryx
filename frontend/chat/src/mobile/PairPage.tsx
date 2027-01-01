@@ -3,7 +3,8 @@
 // Screen app (the address the app will start from) and shows it as a code to type, in case iOS does not.
 
 import { useEffect, useState } from "react";
-import { pairingStatus, scanCode, type MobileError } from "./mobileSession";
+import { CopyButton } from "./CopyButton";
+import { pairingStatus, scanCode, type MobileError, type Scan } from "./mobileSession";
 import { parseHash } from "./mobileDeviceChats";
 import { OctryxMark } from "./OctryxMark";
 
@@ -26,7 +27,60 @@ const standalone = () =>
   window.matchMedia?.("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-export function PairPage({ onClaim }: { onClaim: (claim: string) => void }) {
+type SetStep = (step: Step) => void;
+type OnClaim = (claim: string) => void;
+
+function claimConfirmed(claim: string, setStep: SetStep, onClaim: OnClaim) {
+  if (standalone()) {
+    onClaim(claim); // pairing again from inside the app: sign in right here
+    return;
+  }
+  // The Home Screen app starts from this address and redeems the claim on its first start.
+  window.history.replaceState(
+    null,
+    "",
+    `/m/#claim=${encodeURIComponent(claim)}`,
+  );
+  setStep({ kind: "confirmed", claim });
+}
+
+/** Redeems the code and asks for the Mac's confirmation until it comes; returns what stops the asking. */
+function followPairing(code: string, setStep: SetStep, onClaim: OnClaim): () => void {
+  let stopped = false;
+  let timer = 0;
+  const fail = (error: unknown) => {
+    const code = (error as MobileError).code ?? "";
+    if (!stopped)
+      setStep({
+        kind: "failed",
+        message:
+          MESSAGES[code] ??
+          "The platform could not be reached. Is the VPN on?",
+      });
+  };
+  const poll = (scan: Scan) => {
+    pairingStatus(scan.pairing_id, scan.scan_secret).then((status) => {
+      if (stopped) return;
+      if (status.state === "confirmed") claimConfirmed(status.claim, setStep, onClaim);
+      else timer = window.setTimeout(() => poll(scan), 1500);
+    }, (error: unknown) => {
+      // A lost connection is not an answer: the number stays and the phone keeps asking.
+      if ((error as Partial<MobileError>).status) fail(error);
+      else if (!stopped) timer = window.setTimeout(() => poll(scan), 3000);
+    });
+  };
+  scanCode(code).then((scan) => {
+    if (stopped) return;
+    setStep({ kind: "waiting", number: scan.match_number });
+    poll(scan);
+  }, fail);
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+  };
+}
+
+export function PairPage({ onClaim }: { onClaim: OnClaim }) {
   const [step, setStep] = useState<Step>({ kind: "scanning" });
 
   useEffect(() => {
@@ -40,53 +94,21 @@ export function PairPage({ onClaim }: { onClaim: (claim: string) => void }) {
       });
       return;
     }
-    let stopped = false;
-    let timer = 0;
-    const fail = (error: unknown) => {
-      const code = (error as MobileError).code ?? "";
-      if (!stopped)
-        setStep({
-          kind: "failed",
-          message:
-            MESSAGES[code] ??
-            "The platform could not be reached. Is the VPN on?",
-        });
-    };
-    scanCode(code).then((scan) => {
-      if (stopped) return;
-      setStep({ kind: "waiting", number: scan.match_number });
-      const poll = () => {
-        pairingStatus(scan.pairing_id, scan.scan_secret).then((status) => {
-          if (stopped) return;
-          if (status.state === "confirmed") {
-            if (standalone()) {
-              onClaim(status.claim); // pairing again from inside the app: sign in right here
-              return;
-            }
-            // The Home Screen app starts from this address and redeems the claim on its first start.
-            window.history.replaceState(
-              null,
-              "",
-              `/m/#claim=${encodeURIComponent(status.claim)}`,
-            );
-            setStep({ kind: "confirmed", claim: status.claim });
-          } else {
-            timer = window.setTimeout(poll, 1500);
-          }
-        }, fail);
-      };
-      poll();
-    }, fail);
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-    };
+    return followPairing(code, setStep, onClaim);
   }, [onClaim]);
 
   return (
     <main className="m-center">
       <OctryxMark size={56} />
       <h1 className="m-title">Connect your iPhone</h1>
+      <PairStep step={step} />
+    </main>
+  );
+}
+
+function PairStep({ step }: { step: Step }) {
+  return (
+    <>
       {step.kind === "scanning" && (
         <p className="m-muted">Checking the code…</p>
       )}
@@ -111,6 +133,7 @@ export function PairPage({ onClaim }: { onClaim: (claim: string) => void }) {
           <section className="m-card m-step">
             <span className="m-eyebrow">If Octryx asks for a code</span>
             <strong className="m-code">{step.claim}</strong>
+            <CopyButton value={step.claim} label="Copy code" />
             <p className="m-muted">Valid for 15 minutes, once.</p>
           </section>
         </>
@@ -120,6 +143,6 @@ export function PairPage({ onClaim }: { onClaim: (claim: string) => void }) {
           {step.message}
         </p>
       )}
-    </main>
+    </>
   );
 }

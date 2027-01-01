@@ -1,29 +1,34 @@
 import type { ReactNode } from "react";
 
+import { useLocale } from "../../../i18n/index";
 import { SURFACES } from "./skillCatalogTypes";
 import { trustLabel } from "./skillCatalogModel";
+import { skillCatalogWords } from "./skillCatalogText";
 import type { SourceRef, Surface } from "./skillCatalogTypes";
 
 // Small shared pieces of the catalog list and the detail page (mock `kindBadge`, `trustBadge`, `surf`, `checkRows`).
 
 export function KindBadge({ kind }: { kind: string }) {
-  return kind === "mcp_server" ? <span className="skills__kind">MCP server</span> : null;
+  const words = skillCatalogWords(useLocale());
+  return kind === "mcp_server" ? <span className="skills__kind">{words.mcpServer}</span> : null;
 }
 
 export function TrustBadge({ source }: { source: Pick<SourceRef, "trust" | "kind"> | null }) {
+  const locale = useLocale();
   if (!source) return null;
   const official = source.trust === "official" && source.kind !== "upload";
-  return <span className={`work-badge ${official ? "work-badge--running" : "work-badge--neutral"}`}>{trustLabel(source)}</span>;
+  return <span className={`work-badge ${official ? "work-badge--running" : "work-badge--neutral"}`}>{trustLabel(source, locale)}</span>;
 }
 
 const SHORT: Record<Surface, string> = { platform_chat: "Chat", octryx_claude: "octryx-claude" };
 
 export function SurfaceBadges({ available }: { available: Partial<Record<Surface, boolean>> }) {
+  const words = skillCatalogWords(useLocale());
   const on = SURFACES.filter((surface) => available[surface]);
   return (
     <span className="skills__surfaces">
       {on.map((surface) => <span key={surface} className="work-badge work-badge--neutral">{SHORT[surface]}</span>)}
-      {on.length ? null : <span className="admin-panel__cell--muted">nowhere</span>}
+      {on.length ? null : <span className="admin-panel__cell--muted">{words.nowhere}</span>}
     </span>
   );
 }

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...tools.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
-
-CAPABILITY_CLASSES: tuple[str, ...] = (CAPABILITY_READ_ONLY, CAPABILITY_CHANGE, CAPABILITY_DELIVER)
-_CAPABILITY_RANK = {name: index for index, name in enumerate(CAPABILITY_CLASSES)}
+from app.tool_contracts.capability_requirements import (
+    CAPABILITY_CHANGE,
+    CAPABILITY_CLASSES,
+    CAPABILITY_DELIVER,
+    CAPABILITY_READ_ONLY,
+    capability_covers,
+)
 
 # Agent mode a workflow run uses for its prompt persona and tool surface.
 _WORKFLOW_RUN_AGENT_MODE = {
@@ -29,13 +32,7 @@ RUN_CAPABILITY_CLASS_KEY = "class"
 def normalize_capability_class(value: Any) -> str | None:
     """Return the class for an exact closed value, otherwise ``None`` (no coercion)."""
     candidate = value.strip() if isinstance(value, str) else ""
-    return candidate if candidate in _CAPABILITY_RANK else None
-
-
-def capability_covers(run_class: str, required_class: str) -> bool:
-    run_rank = _CAPABILITY_RANK.get(run_class)
-    required_rank = _CAPABILITY_RANK.get(required_class)
-    return run_rank is not None and required_rank is not None and required_rank <= run_rank
+    return candidate if candidate in CAPABILITY_CLASSES else None
 
 
 def guardrail_capability_type(capability_class: str) -> str:

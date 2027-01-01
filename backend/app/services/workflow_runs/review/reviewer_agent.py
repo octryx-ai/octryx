@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import UsageEvent, WorkflowRun
-from ...platform_agents.catalog import REVIEWER
+from ...platform_agent_contracts.identity import REVIEWER
 from ..phase_agents import agent_refusal, platform_agent
 from .model import DISPATCH_OWNER
 

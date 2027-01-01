@@ -11,10 +11,12 @@ from app.tools.registry_impl._registry_toolset_workspace import TOOL_CLASSES_WOR
 
 from ..services.ai_marking_tools import marked_arguments
 from ..services.named_connections.tool_routing import routed_execute
+from ..tool_contracts.handler_clock import timed_handler
+from ..tool_definitions import get_tool_definition_metadata
+from ..tool_definitions.catalog import get_all_tools_with_plugins as get_all_tools_with_plugins
+from ..tool_definitions.catalog import get_tool_definitions as get_tool_definitions
 from .connectors.web_url_sources import link_configured_web_sources
 from .context import ToolContext
-from .definitions import get_all_definitions, get_tool_definition_metadata, is_tool_definition_available_for_agent_type
-from .definitions.connector_ownership import SERVICE_ONLY_TOOLS
 from .registry_dispatch import (
     _breaker_gate,
     _execute_database_tool,
@@ -23,7 +25,7 @@ from .registry_dispatch import (
     _execute_rest_tool,
     _record_breaker,
 )
-from .registry_governance import _run_governed_tool_checks
+from .registry_governance import run_governed_tool_checks as _run_governed_tool_checks
 from .registry_impl._registry_toolset_aux import TOOL_CLASSES_AUX
 from .result_content import content_checked
 from .results import annotate_tool_result_payload, safe_tool_error_message
@@ -142,7 +144,7 @@ async def _dispatch_registered_tool(tool_name: str, params: dict, context: ToolC
         # Every server command this tool call causes is audited as this person's.
         with command_actor(CommandActor(db=getattr(context, "db", None), user_id=getattr(context, "user_id", None),
                                         session_id=getattr(context, "session_id", None), tool_name=tool_name)):
-            result = await routed_execute(tool_name, params, context, tool.execute)
+            result = await routed_execute(tool_name, params, context, timed_handler(context, tool.execute))
         if getattr(context, "chat_write_plan_calls", None):
             from ..services.run_capability.chat_write_plan import record_plan_created
 
@@ -162,15 +164,23 @@ async def _dispatch_registered_tool(tool_name: str, params: dict, context: ToolC
 
 
 def unfenced_arguments(params: Any) -> Any:
-    from ..services.content_security.knowledge_fence import unfenced_result
+    from ..fence_marks import unfenced_result
 
     return unfenced_result(params)
 
 
-async def execute_tool(tool_name: str, params: dict, context: ToolContext) -> dict:
-    from ..services.flows.trigger_outbox import tool_call_cause
+async def _sent_arguments(tool_name: str, params: Any, context: ToolContext) -> Any:
+    from ..services.workflow_runs.pr_links import linked_arguments
 
-    params = await marked_arguments(tool_name, unfenced_arguments(params), context)
+    # The links go in first: the marker stays the last line of the text that is approved and sent.
+    linked = await linked_arguments(tool_name, unfenced_arguments(params), context)
+    return await marked_arguments(tool_name, linked, context)
+
+
+async def execute_tool(tool_name: str, params: dict, context: ToolContext) -> dict:
+    from ..services.workflow_run_contracts.tool_call_cause import tool_call_cause
+
+    params = await _sent_arguments(tool_name, params, context)
     blocked = await _run_governed_tool_checks(tool_name, params, context)
     if blocked is not None:
         return blocked
@@ -179,38 +189,11 @@ async def execute_tool(tool_name: str, params: dict, context: ToolContext) -> di
     return await content_checked(tool_name, _without_echoed_secrets(result, params), context)
 
 
-def get_tool_definitions(agent_type: str = "change") -> list[dict]:
-    """Return OpenRouter-compatible tool definitions filtered by agent_type (service-only tools are never offered)."""
-    definitions = get_all_definitions()
-
-    return [
-        definition
-        for name, definition in definitions.items()
-        if name not in SERVICE_ONLY_TOOLS and is_tool_definition_available_for_agent_type(name, agent_type)
-    ]
-
-
-def get_all_tools_with_plugins(agent_type: str = "diagnosis") -> list[dict]:
-    """Return all tool definitions including plugins."""
-    base_tools = get_tool_definitions(agent_type)
-
-    plugin_tools: list[dict] = []
-    try:
-        from ..plugins.core.manager import get_plugin_tools, load_plugins
-
-        load_plugins()
-        plugin_tools = get_plugin_tools()
-    except (ImportError, AttributeError, RuntimeError, ValueError, OSError):
-        pass
-
-    return base_tools + plugin_tools
-
-
 async def execute_tool_with_plugins(tool_name: str, params: dict, context: ToolContext) -> dict:
     """Execute a tool (MCP tools first, then plugins, then built-in tools); its result passes the content check."""
-    from ..services.flows.trigger_outbox import tool_call_cause
+    from ..services.workflow_run_contracts.tool_call_cause import tool_call_cause
 
-    params = await marked_arguments(tool_name, unfenced_arguments(params), context)
+    params = await _sent_arguments(tool_name, params, context)
     async with tool_call_cause(context):  # what the tool changes carries the run its session belongs to
         result = await _execute_tool_with_plugins(tool_name, params, context)
     return await content_checked(tool_name, _without_echoed_secrets(result, params), context)

@@ -1,4 +1,22 @@
-/* Work Runs and Work Epics pages. */
+/* Work Runs and Work Epics pages, and the list head they share with Plans. */
+.work-list-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-4); }
+.work-list-head > * { min-width: 0; max-width: 100%; }
+.work-area__button.work-list-refresh { flex: 0 0 auto; width: var(--ds-control-md); margin-left: auto; padding: 0; }
+.work-list-refresh svg {
+  width: var(--ds-icon-md); height: var(--ds-icon-md); fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.work-runs__states {
+  display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4);
+  margin: 0; color: var(--cs-ink-muted); font-size: var(--ds-text-sm);
+}
+.work-runs__state strong { color: var(--cs-ink); font-variant-numeric: tabular-nums; }
+.work-runs__state--needs strong { color: var(--ds-tone-attention-ink); }
+.work-runs__state--failed strong { color: var(--ds-tone-problem-ink); }
+.work-epics__next { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-2); margin: 0; font-size: var(--ds-text-md); }
+.work-epics__next .work-link { min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.work-epics__error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-4); overflow-wrap: anywhere; }
+
 /* Work › Runs: what waits for the person first, then every run. */
 .work-runs { display: grid; gap: 1rem; }
 .work-runs__waiting { display: grid; gap: 0.5rem; }
@@ -86,3 +104,20 @@
 .work-trends__bars { display: flex; align-items: flex-end; gap: 2px; height: 1.5rem; }
 .work-trends__bar { flex: 1; min-width: 3px; background: var(--accent); border-radius: 1px; opacity: 0.8; }
 .work-trends__total { color: var(--muted); font-size: var(--ds-text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Narrow screens: full-width choices, touch-sized controls. Last, so it wins over the rules above. */
+@media (max-width: 760px) {
+  .work-area__button.work-list-refresh { width: var(--ds-control-touch); min-height: var(--ds-control-touch); }
+  .work-runs__filters { flex: 1 1 100%; }
+  .work-runs__card .work-area__button,
+  .work-runs .work-empty .work-area__button,
+  .work-runs__error .work-area__button,
+  .work-epics__error .work-area__button,
+  .work-epics__next .work-link,
+  .work-epics__row-name { min-height: var(--ds-control-touch); }
+  .work-epics__row-name { flex-basis: 100%; }
+  .work-epics__switch { flex: 1 1 100%; min-height: var(--ds-control-touch); }
+  .work-trends__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .work-trends__name { white-space: normal; overflow-wrap: anywhere; }
+  .work-trends__bars { grid-column: 1 / -1; grid-row: 2; }
+}

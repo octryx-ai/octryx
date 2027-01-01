@@ -10,7 +10,7 @@ OUR_CATEGORIES = frozenset({"denied_by_policy", "validation_error", "not_configu
                             "configuration_error", "invalid_arguments", "refused"})
 _OUR_TEXT = re.compile(
     r"denied by [\w\s-]*policy|disabled by the configured|not allowed by|is not configured|no (github|gitlab|"
-    r"bitbucket|jira|confluence)? ?(token|credential|connection)|missing (token|credential)|invalid (argument|"
+    r"[a-z][a-z0-9_-]{1,39})? ?(token|credential|connection)|missing (token|credential)|invalid (argument|"
     r"parameter|request)|is required|must be (allowed|one of)|unknown (repository|tool)|repository is required",
     re.IGNORECASE)
 _STATUS = re.compile(r"\b(4\d\d|5\d\d)\b")

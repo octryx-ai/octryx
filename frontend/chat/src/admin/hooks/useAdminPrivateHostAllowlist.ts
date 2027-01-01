@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   loadPrivateHostAllowlist,
   savePrivateHostEntries,
@@ -27,6 +27,86 @@ export type PrivateHostAllowlistState = {
   save: (connection: string) => Promise<void>;
 };
 
+type SetDrafts = Dispatch<SetStateAction<PrivateHostDraft[]>>;
+
+type DraftEditingArgs = {
+  drafts: PrivateHostDraft[];
+  inputs: Record<string, string>;
+  setDrafts: SetDrafts;
+  setInputs: Dispatch<SetStateAction<Record<string, string>>>;
+  setInputRefusals: Dispatch<SetStateAction<Record<string, string | null>>>;
+};
+
+function updateDraft(
+  setDrafts: SetDrafts,
+  connection: string,
+  change: (draft: PrivateHostDraft) => PrivateHostDraft,
+) {
+  setDrafts((current) =>
+    current.map((draft) =>
+      draft.connection === connection ? change(draft) : draft,
+    ),
+  );
+}
+
+// The local edits of a connection's list; nothing here reaches the server.
+function createDraftEditing({
+  drafts,
+  inputs,
+  setDrafts,
+  setInputs,
+  setInputRefusals,
+}: DraftEditingArgs) {
+  const setRefusal = (connection: string, reason: string | null) => {
+    setInputRefusals((current) => ({ ...current, [connection]: reason }));
+  };
+
+  const setInput = (connection: string, value: string) => {
+    setInputs((current) => ({ ...current, [connection]: value }));
+    setRefusal(connection, null);
+  };
+
+  const add = (connection: string) => {
+    const draft = drafts.find((item) => item.connection === connection);
+    if (!draft) return;
+    const result = addEntry(draft, inputs[connection] ?? "");
+    if (!result.ok) {
+      setRefusal(connection, result.reason);
+      return;
+    }
+    updateDraft(setDrafts, connection, () => result.draft);
+    setInputs((current) => ({ ...current, [connection]: "" }));
+  };
+
+  const remove = (connection: string, rowKey: string) => {
+    updateDraft(setDrafts, connection, (draft) => removeEntry(draft, rowKey));
+  };
+
+  const discard = (connection: string) => {
+    updateDraft(setDrafts, connection, (draft) =>
+      draftFromEntries(connection, draft.saved),
+    );
+    setRefusal(connection, null);
+  };
+
+  return { setInput, add, remove, discard };
+}
+
+// Saves one list: the stored entries replace the draft, a refusal is marked on it.
+async function saveDraft(draft: PrivateHostDraft, setDrafts: SetDrafts) {
+  const { connection } = draft;
+  const outcome = await savePrivateHostEntries(connection, entriesOf(draft));
+  if (outcome.ok) {
+    updateDraft(setDrafts, connection, () =>
+      draftFromEntries(connection, outcome.entries),
+    );
+  } else {
+    updateDraft(setDrafts, connection, (current) =>
+      applyRefusal(current, outcome.refusal),
+    );
+  }
+}
+
 export function useAdminPrivateHostAllowlist(): PrivateHostAllowlistState {
   const [drafts, setDrafts] = useState<PrivateHostDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,66 +133,12 @@ export function useAdminPrivateHostAllowlist(): PrivateHostAllowlistState {
     void reload();
   }, [reload]);
 
-  const updateDraft = (
-    connection: string,
-    change: (draft: PrivateHostDraft) => PrivateHostDraft,
-  ) => {
-    setDrafts((current) =>
-      current.map((draft) =>
-        draft.connection === connection ? change(draft) : draft,
-      ),
-    );
-  };
-
-  const setInput = (connection: string, value: string) => {
-    setInputs((current) => ({ ...current, [connection]: value }));
-    setInputRefusals((current) => ({ ...current, [connection]: null }));
-  };
-
-  const add = (connection: string) => {
-    const draft = drafts.find((item) => item.connection === connection);
-    if (!draft) return;
-    const result = addEntry(draft, inputs[connection] ?? "");
-    if (!result.ok) {
-      setInputRefusals((current) => ({
-        ...current,
-        [connection]: result.reason,
-      }));
-      return;
-    }
-    updateDraft(connection, () => result.draft);
-    setInputs((current) => ({ ...current, [connection]: "" }));
-  };
-
-  const remove = (connection: string, rowKey: string) => {
-    updateDraft(connection, (draft) => removeEntry(draft, rowKey));
-  };
-
-  const discard = (connection: string) => {
-    updateDraft(connection, (draft) =>
-      draftFromEntries(connection, draft.saved),
-    );
-    setInputRefusals((current) => ({ ...current, [connection]: null }));
-  };
-
   const save = async (connection: string) => {
     const draft = drafts.find((item) => item.connection === connection);
     if (!draft || savingConnection) return;
     setSavingConnection(connection);
     try {
-      const outcome = await savePrivateHostEntries(
-        connection,
-        entriesOf(draft),
-      );
-      if (outcome.ok) {
-        updateDraft(connection, () =>
-          draftFromEntries(connection, outcome.entries),
-        );
-      } else {
-        updateDraft(connection, (current) =>
-          applyRefusal(current, outcome.refusal),
-        );
-      }
+      await saveDraft(draft, setDrafts);
     } finally {
       setSavingConnection(null);
     }
@@ -126,10 +152,7 @@ export function useAdminPrivateHostAllowlist(): PrivateHostAllowlistState {
     inputRefusals,
     savingConnection,
     reload,
-    setInput,
-    add,
-    remove,
-    discard,
+    ...createDraftEditing({ drafts, inputs, setDrafts, setInputs, setInputRefusals }),
     save,
   };
 }

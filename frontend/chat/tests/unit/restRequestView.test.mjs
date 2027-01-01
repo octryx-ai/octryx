@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { restRequestLines, restRequestView } from "../../src/chat/approval/restRequestView.ts";
-import { writePlanView } from "../../src/chat/approval/writePlanView.ts";
+import { restRequestLines, restRequestView } from "../../src/features/approval/restRequestView.ts";
+import { writePlanView } from "../../src/features/approval/writePlanView.ts";
 
 const DETAILS = [
   "api: Demo Tickets",

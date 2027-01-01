@@ -2,27 +2,27 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, NamedTuple
 
+from .execution_gate_contract import (
+    EXECUTION_PROFILE_STATUS_ALLOWED,
+    EXECUTION_PROFILE_STATUS_DENIED,
+    EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION,
+    EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
+    ExecutionProfileStatus,
+)
 from .execution_strategy_intent import ROUTING_INTENT_SOURCE_EXPLICIT, ROUTING_INTENT_SOURCE_SIGNATURE
 from .project_activity import PROJECT_INACTIVE
 from .run_admission.denials import WORKFLOW_ARCHIVED
 from .run_capability.declared import SOURCE_WORKER_PROFILE
 from .workflow_contracts.variant import WORKFLOW_VARIANT_DECISION_SOURCE, unresolved_workflow_variant
 
-ExecutionProfileStatus = Literal[
-    "allowed",
-    "denied",
-    "needs_approval",
-    "needs_configuration",
-    "needs_clarification",
-]
 
-EXECUTION_PROFILE_STATUS_ALLOWED: ExecutionProfileStatus = "allowed"
-EXECUTION_PROFILE_STATUS_DENIED: ExecutionProfileStatus = "denied"
-EXECUTION_PROFILE_STATUS_NEEDS_APPROVAL: ExecutionProfileStatus = "needs_approval"
-EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION: ExecutionProfileStatus = "needs_configuration"
-EXECUTION_PROFILE_STATUS_NEEDS_CLARIFICATION: ExecutionProfileStatus = "needs_clarification"
+class ProfileDecision(NamedTuple):
+    status: ExecutionProfileStatus
+    source: str
+    reason: str
+
 
 # The explicit decision of each remaining routing source: the caller's explicit mode (also when it reaches the
 # profile only as the routing source), the support-request error signature and a registered worker profile.
@@ -106,7 +106,7 @@ def _resolution_status_and_source(resolution: dict[str, Any]) -> tuple[Execution
     return None
 
 
-def _decide_status(
+def decide_profile_status(
     *,
     prompt: str,
     agent_type_explicit: bool,
@@ -116,7 +116,7 @@ def _decide_status(
     capability_section: dict[str, Any],
     workflow_contract: dict[str, Any] | None,
     governed_origin: str | None,
-) -> tuple[ExecutionProfileStatus, str, str]:
+) -> ProfileDecision:
     status, decision_source, reason = _derive_profile_status_and_source(
         prompt=prompt,
         agent_type_explicit=agent_type_explicit,
@@ -141,4 +141,4 @@ def _decide_status(
     origin = str(governed_origin or "").strip()
     if origin and status == EXECUTION_PROFILE_STATUS_ALLOWED and decision_source not in _WORKFLOW_DECISION_SOURCES:
         decision_source, reason = origin, f"The run's declared origin '{origin}' governs this turn."
-    return status, decision_source, reason
+    return ProfileDecision(status, decision_source, reason)

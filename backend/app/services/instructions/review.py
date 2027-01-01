@@ -7,6 +7,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import AgentDefinition, Approval, User
 from ...models.runtime.instruction import (
     INSTRUCTION_SCOPE_AGENT,
@@ -16,13 +18,12 @@ from ...models.runtime.instruction import (
 )
 from ...time_utils import utc_now
 from ..access_control import get_project_role_for_user
-from ..admin.governance.admin_access_service import is_global_admin
 from ..governance.four_eyes import (
     FOUR_EYES_PASSING_STATUSES,
+    SelfApproval,
     SelfApprovalRefusedError,
     decide_four_eyes,
     record_self_approval_audit,
-    self_approve_review,
 )
 from .conflicts import check_conflicts
 from .lifecycle_core import InstructionRefusal, _audit, _facts, load_version
@@ -83,7 +84,7 @@ async def _may_approve(db: AsyncSession, user_id: str, workspace_id: str | None)
 
 
 async def publish(
-    db: AsyncSession, *, version_id: str, user: User, self_approve: bool = False,
+    db: AsyncSession, *, version_id: str, user: User, self_approve: SelfApproval | None = None,
 ) -> tuple[InstructionVersion, dict[str, Any]]:
     instruction, version = await load_version(db, version_id)
     if version.state != "in_review":
@@ -97,7 +98,7 @@ async def publish(
     approval_id = version.approval_id
     if self_approve:
         try:
-            approval_id = await self_approve_review(db, approval_id, actor_id=user.id)
+            approval_id = await self_approve(db, approval_id, actor_id=user.id)
         except SelfApprovalRefusedError as error:
             raise InstructionRefusal(error.code) from None
     approval = await db.get(Approval, approval_id) if approval_id else None

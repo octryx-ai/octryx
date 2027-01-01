@@ -95,3 +95,13 @@
   min-height: 0;
   background: var(--surface-overlay);
 }
+
+@media (min-width: 981px) {
+  .app-shell > .chat-app { padding: 0; }
+  .chat-app .sidebar {
+    border: 0;
+    border-right: 1px solid var(--cs-line);
+    border-radius: 0;
+    background: var(--cs-rail);
+  }
+}

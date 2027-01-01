@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   activeOptionCount, availabilityRows, availabilitySummary, hitMetaLine, optionsLabel, passageNeedsExpand,
   resultCountLabel, searchHint, searchRefusal,
-} from "../../src/admin/components/workspaceKnowledge/knowledgeSearchPresenter.ts";
+} from "../../src/features/workspaceKnowledge/knowledgeSearchPresenter.ts";
 
 test("results header counts the returned passages for the submitted query", () => {
   assert.equal(resultCountLabel(3, "Jackson 2"), "3 source passages for “Jackson 2”");

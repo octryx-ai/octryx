@@ -10,8 +10,8 @@ from sqlalchemy import select
 from app.models import UsageEvent, WorkflowRun
 from app.models.runtime.secure_work import WorkItem
 from app.models.runtime.team_facts import OutcomeFactDaily, TeamFactSalt
-from app.services.observability.team_facts import person_key
 from app.services.secure_work.pull_requests.record_identity import identity_of
+from app.services.team_facts.store import person_key
 from app.services.workflow_runs import outcome, records
 from app.services.workflow_runs.records import WorkflowRunError, bind_session, new_machine_session, record_event
 from app.services.workflow_runs.watch_events import PR_MERGED, WatchEvent

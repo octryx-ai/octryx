@@ -6,6 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 import jwt
+from octryx_plugins.manifest import MCP_METHOD, SETTINGS_METHOD
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,7 +14,6 @@ from ...config import get_settings
 from ...models import AuditLog, Session
 from ...models.runtime.plugin_install import STATUS_ACTIVE, PluginInstall, PluginUiFile
 from ...time_utils import utc_now_aware
-from .manifest import MCP_METHOD, SETTINGS_METHOD
 
 TOKEN_AUDIENCE = "octryx-plugin-ui"
 TOKEN_ISSUER = "octryx-backend"
@@ -193,10 +193,11 @@ async def _session(db: AsyncSession, row: PluginInstall, user_id: str, workspace
 
 
 async def _tool_context(db: AsyncSession, user_id: str, workspace_id: str, session_id: str):
-    from app.tools.capability_requirements import CAPABILITY_READ_ONLY
+    from app.tool_contracts.capability_requirements import CAPABILITY_READ_ONLY
+    from app.tool_contracts.context import ToolContext
 
-    from ...tools.context import ToolContext
     from ..mcp_extra_scope import chat_tool_project_config
+    from ..mcp_parity_dispatch import SESSION_RUN_TOOLS
     from ..run_capability.declared import DeclaredRunCapability
     from ..work_role_model.surfaces import chat_turn_grant
 
@@ -205,7 +206,7 @@ async def _tool_context(db: AsyncSession, user_id: str, workspace_id: str, sessi
     context = ToolContext(user_id=user_id, project_ids=[workspace_id], roles=[], session_id=session_id,
                           project_config=await chat_tool_project_config(db, user_id=user_id,
                                                                         workspace_id=workspace_id), db=db,
-                          run_capability=capability.tool_context_state())
+                          run_capability=capability.tool_context_state(), run_tools=SESSION_RUN_TOOLS)
     context.work_role_grant = await chat_turn_grant(db, user_id=user_id, workspace_id=workspace_id)
     return context
 
@@ -241,7 +242,7 @@ async def bridge(db: AsyncSession, row: PluginInstall, *, user_id: str, workspac
         session_id = await _session(db, row, user_id, workspace_id)
         context = await _tool_context(db, user_id, workspace_id, session_id)
         try:
-            from ..content_security.knowledge_fence import unfenced_result
+            from ...fence_marks import unfenced_result
 
             outcome = _outcome(unfenced_result(await execute_tool_with_plugins(tool, dict(params or {}), context)))
         except Exception as error:  # noqa: BLE001 - a tool that raises is a refused call, never a 500 to the plugin

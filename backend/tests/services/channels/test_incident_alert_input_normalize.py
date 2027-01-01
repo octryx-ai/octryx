@@ -5,12 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 
-from app.services.inbound_alerts.normalize import (
-    MAX_OCCURRENCES,
-    NormalizedAlert,
-    normalize_alert,
-    parse_instant,
-)
+from app.services.inbound_alert_contracts import MAX_OCCURRENCES, parse_instant
+from app.services.inbound_alert_format import NormalizedAlert, normalize_alert
 from app.services.inbound_alerts.samples import sample_payload
 
 # An Alertmanager v0.34 webhook body (``version: "4"``) as it sends a group of two firing alerts and a resolved one:

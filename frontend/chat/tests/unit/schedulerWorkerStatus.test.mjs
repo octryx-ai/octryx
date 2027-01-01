@@ -156,8 +156,8 @@ function makeLoader(stubs) {
   return (relative) => load(path.join(ADMIN, relative));
 }
 
-const loadModule = makeLoader({ "/utils/adminPanelHelpers": { readJson: recordedRead } });
-const { AdminNavigationContext } = loadModule("adminNavigation.ts");
+const loadModule = makeLoader({ "/adminPanelHelpers": { readJson: recordedRead } });
+const { AdminNavigationContext } = loadModule("../features/navigation/adminNavigation.ts");
 const { AdminSchedulersTab } = loadModule("components/AdminSchedulersTab.tsx");
 const { useAdminWorkflowState } = loadModule("hooks/useAdminWorkflowState.ts");
 const { useAdminTaskSchedulerActions } = loadModule("hooks/useAdminTaskSchedulerActions.ts");
@@ -249,7 +249,7 @@ test("a paused row stays readable with its own marker; the caveats live in the p
   assert.equal(paused.is_active, false);
 
   assert.equal(ui.intro(), 0, "no explanatory list on the page");
-  const help = fs.readFileSync(new URL("../../help/admin/schedulers.md", import.meta.url), "utf8");
+  const help = fs.readFileSync(new URL("../../help/workflows/schedulers.md", import.meta.url), "utf8");
   assert.match(help, /decides \*\*when\*\*/);
   assert.match(help, /already queued or running are not cancelled/);
   assert.match(help, /not whether a run succeeded/);

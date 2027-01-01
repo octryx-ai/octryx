@@ -1,7 +1,7 @@
 import pytest
 
-import app.tools.definitions as tool_definitions_module
-from app.tools.definitions.admin import get_admin_definitions
+import app.tool_definitions as tool_definitions_module
+from app.tool_definitions.admin import get_admin_definitions
 
 
 def test_get_all_definitions_rejects_duplicate_names(monkeypatch: pytest.MonkeyPatch) -> None:

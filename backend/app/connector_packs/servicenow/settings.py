@@ -1,0 +1,55 @@
+PRESET = {
+    "label": "ServiceNow",
+    "description": (
+        "ServiceNow instance URL plus an explicit authentication mode (OpenID Connect / OAuth client "
+        "credentials, OAuth with username and password, bearer token or username and password) and the "
+        "endpoint style (Table API or the instance's Scripted REST API) for incidents, changes and CMDB lookups."
+    ),
+    "fields": [
+        "servicenow_url",
+        "servicenow_auth_mode",
+        "servicenow_client_id",
+        "servicenow_client_secret",
+        "servicenow_token_url",
+        "servicenow_oauth_scope",
+        "servicenow_oidc_audience",
+        "servicenow_oidc_client_auth",
+        "servicenow_username",
+        "servicenow_password",
+        "servicenow_token",
+        "servicenow_allowed_tables",
+        "servicenow_assignment_groups",
+        "servicenow_services",
+        "servicenow_filter_mode",
+        "servicenow_api_style",
+        "servicenow_incidents_path",
+        "servicenow_changes_path",
+        "servicenow_journal_path",
+        "servicenow_page_size",
+        "servicenow_worknote_mode",
+        "servicenow_worknote_path",
+    ],
+    "secret_fields": [
+        "servicenow_client_secret",
+        "servicenow_password",
+        "servicenow_token",
+    ],
+    "tools": [
+        {"name": "list_servicenow_records", "description": "List records from an allowed ServiceNow table"},
+        {"name": "get_servicenow_record", "description": "Read a single ServiceNow record by sys_id"},
+        {"name": "list_servicenow_incidents", "description": "List ServiceNow incidents"},
+        {"name": "list_servicenow_changes", "description": "List ServiceNow change requests"},
+    ],
+    "example": {
+        "servicenow_url": "https://servicenow.example",
+        "servicenow_auth_mode": "oidc_client_credentials",
+        "servicenow_oidc_client_auth": "client_secret_post",
+        "servicenow_api_style": "table",
+        "servicenow_page_size": 100,
+        "servicenow_worknote_mode": "off",
+        "servicenow_allowed_tables": ["incident", "change_request", "cmdb_ci"],
+        "servicenow_assignment_groups": [],
+        "servicenow_services": [],
+        "servicenow_filter_mode": "all",
+    },
+}

@@ -13,6 +13,7 @@ from app.services.prompt_catalog.out_of_turn import prompt_set_for, single_works
 from ....models import KnowledgeCommunity
 from ...knowledge_embedding import EmbeddingConfigurationError, resolve_knowledge_embedding_runtime
 from ...knowledge_embedding.scoring import compute_semantic_similarity
+from ...knowledge_search_ranking import keyword_signal
 from .reports import GenerateFn
 
 # The package name keeps the log records under the communities logger.
@@ -48,8 +49,6 @@ async def global_search(
 
 
 def _score_rows(rows: list[Any], query_text: str, query_embedding: list[float]) -> list[tuple[Any, float]]:
-    from ..retrieval import keyword_signal
-
     scored: list[tuple[KnowledgeCommunity, float]] = []
     for row in rows:
         keyword = keyword_signal(query_text, f"{row.title} {row.summary}")

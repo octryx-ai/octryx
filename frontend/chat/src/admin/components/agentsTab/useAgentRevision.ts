@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import type { AgentExecutionSource, AgentRevision } from "./agentWorkspaceModel";
 
 const documentUrl = (agentId: string) => `/admin/chat/api/panel/agents/${encodeURIComponent(agentId)}/designer-document`;

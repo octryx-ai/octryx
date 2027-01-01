@@ -7,8 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentDefinition
-from ..platform_agents.catalog import ASSISTANT, PLATFORM_AGENT_KEYS
-from .turn_refusals import TurnRefusalState, TurnRefusedError
+from ..platform_agent_contracts.identity import ASSISTANT, PLATFORM_AGENT_KEYS
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 
 
 async def platform_default_agent_id(db: AsyncSession) -> str:

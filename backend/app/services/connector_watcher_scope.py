@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import User
 from .access_control import require_visible_workspace
-from .project.private_workspace import hidden_private_ids
 from .secure_work.access import work_scope_project_ids
+from .workspace_access.private_workspace import hidden_private_ids
 
 
 @dataclass(frozen=True)

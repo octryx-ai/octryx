@@ -5,9 +5,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from app.services.gateway_contract.alias_catalog import resolve_alias_admission
+
+from ...gateway_contract.alias_entry import GATEWAY_CONFIG_KEY, AliasEntry
+from ...gateway_contract.errors import (
+    GATEWAY_STATE_ALIAS_DENIED,
+    GATEWAY_STATE_DATA_POLICY_DENIED,
+    LiteLLMGatewayError,
+)
 from ..data_policy import DataPolicyDecision
-from .alias_catalog import GATEWAY_CONFIG_KEY, AliasEntry, resolve_alias_admission
-from .errors import GATEWAY_STATE_ALIAS_DENIED, GATEWAY_STATE_DATA_POLICY_DENIED, LiteLLMGatewayError
 from .project_admission import ProjectModelAdmission
 
 

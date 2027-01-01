@@ -23,6 +23,11 @@ async def _engine_of_session(db: AsyncSession, session_id: str, *, other_than: s
     return (await db.execute(query.order_by(DeviceJob.created_at.desc()).limit(1))).scalar_one_or_none()
 
 
+async def session_engine(db: AsyncSession, session_id: str, *, other_than: str | None = None) -> str:
+    # A session no other job knows is the Mac's own Claude Code session.
+    return await _engine_of_session(db, session_id, other_than=other_than) or ENGINE_CLAUDE_CODE
+
+
 async def _default_engine(db: AsyncSession, job: DeviceJob) -> str:
     setting = await effective_engine(db, user_id=job.owner_user_id, workspace_id=job.workspace_id)
     if setting.source != SOURCE_PLATFORM:
@@ -42,13 +47,12 @@ async def job_engine(db: AsyncSession, job: DeviceJob) -> str:
         engine = ENGINE_CLAUDE_CODE  # a take-over of a Claude Code profile on the Mac
     elif session:
         # The session's engine, from the job that ran it: the epic chain gives the next story's job the epic's
-        # session as its own (story 2 of a Codex epic must not resume the Codex thread as Claude Code). A
-        # session no other job knows is the Mac's own Claude Code session.
-        engine = await _engine_of_session(db, session, other_than=job.id) or ENGINE_CLAUDE_CODE
+        # session as its own (story 2 of a Codex epic must not resume the Codex thread as Claude Code).
+        engine = await session_engine(db, session, other_than=job.id)
     else:
         engine = await _default_engine(db, job)
     job.engine = engine
     return engine
 
 
-__all__ = ["job_engine"]
+__all__ = ["job_engine", "session_engine"]

@@ -8,7 +8,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..system_config import get_agent_runtime_settings
+from app.exceptions.base import ExecutionRuntimeUnavailableError
+
+from .stored_settings import load_stored_runtime_settings
 
 DEFAULT_EXECUTION_RUNTIME_PROVIDER = "host"
 DEFAULT_EXECUTION_RUNTIME_DOCKER_IMAGE = "python:3.11-slim"
@@ -23,27 +25,25 @@ ALLOWED_EXECUTION_RUNTIME_SANDBOX_MODES = {"compat", "hard"}
 RuntimeSettingsLoader = Callable[[AsyncSession], Awaitable[Mapping[str, Any]]]
 
 
-def _as_bool(value: Any, default: bool = False) -> bool:
+def _as_bool(value: Any) -> bool:
     if isinstance(value, bool):
         return value
-    if value is None:
-        return default
     return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _normalize_provider(raw_value: Any) -> str:
-    value = str(raw_value or DEFAULT_EXECUTION_RUNTIME_PROVIDER).strip().lower()
-    return value if value in ALLOWED_EXECUTION_RUNTIME_PROVIDERS else DEFAULT_EXECUTION_RUNTIME_PROVIDER
+class InvalidRuntimeConfigurationError(ExecutionRuntimeUnavailableError):
+    pass
 
 
-def _normalize_network_mode(raw_value: Any) -> str:
-    value = str(raw_value or DEFAULT_EXECUTION_RUNTIME_NETWORK_MODE).strip().lower()
-    return value if value in ALLOWED_EXECUTION_RUNTIME_NETWORK_MODES else DEFAULT_EXECUTION_RUNTIME_NETWORK_MODE
-
-
-def _normalize_sandbox_mode(raw_value: Any) -> str:
-    value = str(raw_value or DEFAULT_EXECUTION_RUNTIME_SANDBOX_MODE).strip().lower()
-    return value if value in ALLOWED_EXECUTION_RUNTIME_SANDBOX_MODES else DEFAULT_EXECUTION_RUNTIME_SANDBOX_MODE
+def _selector(project: Mapping[str, Any], system: Mapping[str, Any], key: str, default: str,
+              allowed: set[str], *, alias: str | None = None) -> str:
+    # An explicitly empty value is a broken override, not permission to inherit host execution.
+    fallback = system.get(key, default)
+    raw = project.get(key, project.get(alias, fallback) if alias else fallback)
+    choice = raw.strip().lower() if isinstance(raw, str) else ""
+    if choice not in allowed:
+        raise InvalidRuntimeConfigurationError(f"Invalid runtime configuration: {key}.")
+    return choice
 
 
 def _bounded_int(raw_value: Any, *, default: int, minimum: int, maximum: int) -> int:
@@ -83,18 +83,13 @@ def _docker_limits(project_config: Mapping[str, Any], runtime_settings: Mapping[
     return docker_memory_mb, docker_pids_limit
 
 
-async def _resolve_execution_runtime_config_impl(
-    db: AsyncSession | None,
-    *,
-    project_config: Mapping[str, Any] | None = None,
-    runtime_settings_loader: RuntimeSettingsLoader = get_agent_runtime_settings,
+def runtime_config_from_settings(
+    project_config: Mapping[str, Any], runtime_settings: Mapping[str, Any],
 ) -> ExecutionRuntimeConfig:
-    runtime_settings = await runtime_settings_loader(db) if db is not None else {}
-    project_config = project_config or {}
-    provider = _normalize_provider(
-        project_config.get("execution_runtime_provider")
-        or runtime_settings.get("execution_runtime_provider")
-        or DEFAULT_EXECUTION_RUNTIME_PROVIDER
+    # The runtime a command gets: the project's choice over the platform's, refused when either is invalid.
+    provider = _selector(
+        project_config, runtime_settings, "execution_runtime_provider",
+        DEFAULT_EXECUTION_RUNTIME_PROVIDER, ALLOWED_EXECUTION_RUNTIME_PROVIDERS,
     )
     docker_image = (
         str(
@@ -104,20 +99,18 @@ async def _resolve_execution_runtime_config_impl(
         ).strip()
         or DEFAULT_EXECUTION_RUNTIME_DOCKER_IMAGE
     )
-    docker_network_mode = _normalize_network_mode(
-        project_config.get("execution_runtime_docker_network_mode")
-        or project_config.get("execution_runtime_network_mode")
-        or runtime_settings.get("execution_runtime_docker_network_mode")
-        or DEFAULT_EXECUTION_RUNTIME_NETWORK_MODE
+    docker_network_mode = _selector(
+        project_config, runtime_settings, "execution_runtime_docker_network_mode",
+        DEFAULT_EXECUTION_RUNTIME_NETWORK_MODE, ALLOWED_EXECUTION_RUNTIME_NETWORK_MODES,
+        alias="execution_runtime_network_mode",
     )
     allow_host_fallback = _as_bool(
-        project_config.get("execution_runtime_allow_host_fallback"),
-        _as_bool(runtime_settings.get("execution_runtime_allow_host_fallback"), False),
+        project_config.get("execution_runtime_allow_host_fallback",
+                           runtime_settings.get("execution_runtime_allow_host_fallback")),
     )
-    sandbox_mode = _normalize_sandbox_mode(
-        project_config.get("execution_runtime_sandbox_mode")
-        or runtime_settings.get("execution_runtime_sandbox_mode")
-        or DEFAULT_EXECUTION_RUNTIME_SANDBOX_MODE
+    sandbox_mode = _selector(
+        project_config, runtime_settings, "execution_runtime_sandbox_mode",
+        DEFAULT_EXECUTION_RUNTIME_SANDBOX_MODE, ALLOWED_EXECUTION_RUNTIME_SANDBOX_MODES,
     )
     docker_memory_mb, docker_pids_limit = _docker_limits(project_config, runtime_settings)
     if sandbox_mode == "hard":
@@ -131,6 +124,16 @@ async def _resolve_execution_runtime_config_impl(
         docker_memory_mb=docker_memory_mb,
         docker_pids_limit=docker_pids_limit,
     )
+
+
+async def _resolve_execution_runtime_config_impl(
+    db: AsyncSession | None,
+    *,
+    project_config: Mapping[str, Any] | None = None,
+    runtime_settings_loader: RuntimeSettingsLoader = load_stored_runtime_settings,
+) -> ExecutionRuntimeConfig:
+    runtime_settings = await runtime_settings_loader(db) if db is not None else {}
+    return runtime_config_from_settings(project_config or {}, runtime_settings)
 
 
 async def resolve_execution_runtime_config(

@@ -2,12 +2,13 @@
 // version and enforcement.
 import { Fragment } from "react";
 
-import { useAdminNavigation } from "../../../adminNavigation";
-import { resolveAdminAreaForTab } from "../../../config/adminPanelAreas";
-import type { AdminTab } from "../../../types/adminPanelTypes.governance";
+import { useAdminNavigation } from "../../../../features/navigation/adminNavigation";
+import { resolveAdminAreaForTab } from "../../../../features/navigation/adminPanelAreas";
+import type { AdminTab } from "../../../../features/governance/adminPanelTypes.governance";
 import { ClassBadge, EnforcedBadge } from "../awBadges";
 import "../agentsWorkflows.css";
-import { budgetShares, type EffectiveSetup, type SetupPart } from "./effectiveSetupModel";
+import { LoadProblem } from "../ListFeedback";
+import { budgetShares, setupScopeText, type EffectiveSetup, type SetupPart } from "./effectiveSetupModel";
 import { SetupPartBody } from "./SetupPartBody";
 import { useEffectiveSetup } from "./useEffectiveSetup";
 
@@ -18,7 +19,8 @@ type Page = ReturnType<typeof useEffectiveSetup>;
 export function EffectiveSetupPage() {
   const { openAdminTab } = useAdminNavigation();
   const page = useEffectiveSetup();
-  const { setup, problem, loading } = page;
+  const { setup, problem, loading, load, query, options, optionsFailed, loadOptions } = page;
+  const scope = setupScopeText(query, options);
   const openSource = (tab: string | null) => {
     if (tab) openAdminTab(tab as AdminTab);
   };
@@ -32,8 +34,13 @@ export function EffectiveSetupPage() {
       <section className="admin-panel__card" aria-label="Setup inputs">
         <SetupPickers page={page} />
       </section>
-      {problem ? <p className="admin-panel__error" role="alert">{problem}</p> : null}
+      {optionsFailed ? (
+        <LoadProblem testId="effective-setup-options-error" onReload={() => void loadOptions()}
+          text="The choices for this Workspace could not be loaded. Your selection is kept." />
+      ) : null}
+      {problem ? <LoadProblem text={problem} busy={loading} onReload={() => void load()} /> : null}
       {!setup && loading ? <p className="admin-panel__hint" role="status">Preparing the setup…</p> : null}
+      {setup && scope ? <p className="aw-scope" role="status" data-testid="effective-setup-scope">{`Setup for: ${scope}`}</p> : null}
       {setup ? (
         <div className="aw-split">
           <div className="aw-layers" data-testid="effective-setup-parts">
@@ -48,13 +55,20 @@ export function EffectiveSetupPage() {
   );
 }
 
+/** A chosen value the options do not (or no longer) name stays visible instead of leaving an empty field. */
+function KeptChoice({ value, known }: { value: string; known: string[] }) {
+  return value && !known.includes(value) ? <option value={value}>{`${value.slice(0, 12)} (not in this list)`}</option> : null;
+}
+
 function SetupPickers({ page: { query, options, change } }: { page: Page }) {
+  const ids = (items: { id: string }[]) => items.map((item) => item.id);
   return (
     <div className="aw-pickers">
       <label className="admin-panel__field">
         <span>Workspace</span>
         <select value={query.projectId} onChange={(event) => change({ projectId: event.target.value, agentId: "", workflowKey: "" })}>
           <option value="">No Workspace</option>
+          <KeptChoice value={query.projectId} known={ids(options.projects)} />
           {options.projects.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
@@ -62,6 +76,7 @@ function SetupPickers({ page: { query, options, change } }: { page: Page }) {
         <span>User</span>
         <select value={query.userId} onChange={(event) => change({ userId: event.target.value })}>
           <option value="">Current user</option>
+          <KeptChoice value={query.userId} known={ids(options.users)} />
           {options.users.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
@@ -69,6 +84,7 @@ function SetupPickers({ page: { query, options, change } }: { page: Page }) {
         <span>Agent</span>
         <select value={query.agentId} onChange={(event) => change({ agentId: event.target.value })}>
           <option value="">No agent</option>
+          <KeptChoice value={query.agentId} known={ids(options.agents)} />
           {options.agents.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
       </label>
@@ -77,6 +93,7 @@ function SetupPickers({ page: { query, options, change } }: { page: Page }) {
         <select value={query.workflowKey} onChange={(event) => change({ workflowKey: event.target.value })}>
           <option value="">Automatic</option>
           <option value="none">No workflow</option>
+          <KeptChoice value={query.workflowKey} known={["none", ...options.workflows.map((item) => item.key)]} />
           {options.workflows.map((item) => (
             <option key={item.key} value={item.key}>{`${item.key} · ${item.capability.replace("_", "-")}`}</option>
           ))}
@@ -127,6 +144,7 @@ function SetupSide({ setup }: { setup: EffectiveSetup }) {
           <dt>Capability</dt><dd><ClassBadge value={setup.capabilityClass} /></dd>
           <dt>Workflow</dt><dd>{setup.workflowKey || "none"}</dd>
           <dt>Turn state</dt><dd>{setup.profileStatus || "–"}</dd>
+          {setup.profileReason ? <><dt>Reason</dt><dd>{setup.profileReason}</dd></> : null}
           <dt>Sources</dt><dd>{`${setup.parts.length} parts · all versioned`}</dd>
         </dl>
       </section>

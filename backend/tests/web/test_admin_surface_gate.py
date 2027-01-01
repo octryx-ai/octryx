@@ -19,18 +19,18 @@ from app.models import Project, Role, Session, SessionAccess, User, UserProject,
 from app.services.admin.governance.admin_access_service import is_admin_capable
 from app.services.auth.tokens import create_access_token, hash_password
 from app.services.auth_rate_limit import clear_all_auth_rate_limits
-from app.web._helpers.admin_surface_gate import (
+from app.web.route_gates.admin_surface_gate import (
     enforces_admin_itself,
     is_admin_surface_path,
     requires_admin_capability,
     requires_global_admin,
 )
-from app.web._helpers.admin_surface_root_routes import ADMIN_ONLY_ROUTES_OUTSIDE_ADMIN_PATH
-from app.web._helpers.admin_surface_user_routes import USER_LEVEL_ADMIN_SURFACE_ROUTES
+from app.web.route_gates.admin_surface_root_routes import ADMIN_ONLY_ROUTES_OUTSIDE_ADMIN_PATH
+from app.web.route_gates.admin_surface_user_routes import USER_LEVEL_ADMIN_SURFACE_ROUTES
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 GLOBAL_ADMIN_GUARDS = frozenset(
-    {"_require_admin", "_require_admin_api", "require_admin_user", "require_global_admin", "require_page_admin"}
+    {"_require_admin", "require_admin_api", "require_admin_user", "require_global_admin", "require_page_admin"}
 )
 ADMIN_DETAILS = {"Admin role required", "Admin access required"}
 

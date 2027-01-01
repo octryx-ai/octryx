@@ -6,13 +6,14 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
+from ....metrics.knowledge_metrics import knowledge_hits, web_result_ok
 from ....models import ToolCall, WorkflowRun
 from ...agent_gateway.capability import FILE_MUTATION_TOOLS, PLATFORM_MCP_TOOL_PREFIX
-from ...agent_gateway.command_match import command_segments, segment_matches
 from ...agent_gateway.read_evidence import native_read_use, native_web_use
-from ...agent_gateway.tool_check import runs_shell, shell_command
+from ...command_analysis.command_match import segment_matches
+from ...command_analysis.command_parser import command_segments
+from ...gateway_contract.shell_tools import runs_shell, shell_command
 from ...model_gateway.inbound.seat_transcript import HOSTED_SEARCH_TOOL
-from ...observability.knowledge_metrics import knowledge_hits, web_result_ok
 from ...workflow_checks.library import ToolUse, TurnEvidence
 from ...workflow_checks.test_command_outcome import NOT_RUN_TOOL, RAN, classify, environment_failure
 from ..gateway_tests import bash_test_results, gateway_test_run

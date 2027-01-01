@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Message, Session
-from ..mcp_external_session import EXTERNAL_AGENT_TYPE
+from ..gateway_contract.agent import EXTERNAL_AGENT_TYPE
 
 
 async def linked_session_digest(

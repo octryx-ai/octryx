@@ -1,17 +1,20 @@
-// The head of a mobile chat: back, title, the job's run line and context use, and copy of the whole chat.
+// The head of a mobile chat: back, title, its Workspace, the job's run line and context use, and copy of the whole chat.
 
-import type { DeviceJob } from "../chat/devices/deviceJobTypes";
-import { compactions, contextLabel, contextUsage } from "./mobileUsageModel";
+import type { DeviceJob } from "../chat/devices/api";
+import { text, useLocale } from "../i18n/index";
+import { compactions, contextUsage } from "./mobileUsageModel";
 import { folderName } from "./mobileDeviceChats";
 import { routeLabel, routeSuggestion } from "./mobileTurnOptions";
 import { runLine } from "./engineSeatModel";
+import { contextText, localRunLine } from "./mobileChatText";
 import { RunLineSubline } from "./RunLine";
 import { Icon } from "./icons";
 import { copy } from "./mobileChatBrowser";
 import type { Message } from "./chatPageMessages";
 
-export function ChatPageHeader({ title, forkThreadId, job, context, compacted, route, messages, onBack }: {
+type Props = {
   title: string;
+  workspace?: string;
   forkThreadId?: string;
   job: DeviceJob | null;
   context: ReturnType<typeof contextUsage> | null;
@@ -19,60 +22,56 @@ export function ChatPageHeader({ title, forkThreadId, job, context, compacted, r
   route: ReturnType<typeof routeSuggestion> | null;
   messages: Message[];
   onBack: () => void;
-}) {
+};
+
+const conversation = (messages: Message[]) =>
+  messages.map((message) => `${message.role === "user" ? "You" : "Claude"}: ${message.content}`).join("\n\n");
+
+function contextTone(percent: number | null): string {
+  if ((percent ?? 0) >= 90) return " m-context-full";
+  return (percent ?? 0) >= 70 ? " m-context-high" : "";
+}
+
+function ChatFacts({ title, workspace, forkThreadId, job, context, compacted, route }: Omit<Props, "messages" | "onBack">) {
+  const locale = useLocale();
   return (
-  <header className="m-top">
-    <button
-      type="button"
-      className="m-icon-button"
-      aria-label="Back"
-      onClick={onBack}
-    >
-      <Icon name="back" />
-    </button>
     <div className="m-top-text">
       <strong>
         {title || "Chat"}
         {forkThreadId && <span className="m-tag">Fork</span>}
       </strong>
+      {workspace && <span className="m-chat-workspace" data-testid="m-chat-workspace">{text(locale, "Workspace", "Arbeitsbereich")}: {workspace}</span>}
       {job && (
         // Engine, route and model of the job (reported model, else the one the chat asked for), then the Mac.
         <RunLineSubline
-          line={runLine({ engine: job.engine, profile: job.profile, model: job.model || job.requestedModel })}
+          line={localRunLine(locale, runLine({ engine: job.engine, profile: job.profile, model: job.model || job.requestedModel }))}
           more={[job.deviceName, folderName(job.folder)]}
         />
       )}
-      {context && (
-        <span
-          className={`m-context${(context.percent ?? 0) >= 90 ? " m-context-full" : (context.percent ?? 0) >= 70 ? " m-context-high" : ""}`}
-        >
-          {contextLabel(context)}
-          {compacted.count
-            ? ` · compacted ${compacted.count}× (−${Math.round(compacted.freed / 1000)}k)`
-            : ""}
-        </span>
-      )}
+      {context && <span className={`m-context${contextTone(context.percent)}`}>{contextText(locale, context, compacted)}</span>}
       {route && <span className="m-context">{routeLabel(route)}</span>}
     </div>
-    {messages.length > 0 && (
-      <button
-        type="button"
-        className="m-icon-button"
-        aria-label="Copy the whole chat"
-        onClick={() =>
-          copy(
-            messages
-              .map(
-                (message) =>
-                  `${message.role === "user" ? "You" : "Claude"}: ${message.content}`,
-              )
-              .join("\n\n"),
-          )
-        }
-      >
-        <Icon name="copy" size={20} />
+  );
+}
+
+export function ChatPageHeader({ messages, onBack, ...facts }: Props) {
+  const locale = useLocale();
+  return (
+    <header className="m-top">
+      <button type="button" className="m-icon-button" aria-label={text(locale, "Back", "Zurück")} onClick={onBack}>
+        <Icon name="back" />
       </button>
-    )}
-  </header>
+      <ChatFacts {...facts} />
+      {messages.length > 0 && (
+        <button
+          type="button"
+          className="m-icon-button"
+          aria-label={text(locale, "Copy the whole chat", "Ganzen Chat kopieren")}
+          onClick={() => copy(conversation(messages))}
+        >
+          <Icon name="copy" size={20} />
+        </button>
+      )}
+    </header>
   );
 }

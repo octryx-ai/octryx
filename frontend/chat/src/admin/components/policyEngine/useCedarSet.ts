@@ -2,10 +2,23 @@ import { useCallback, useState } from "react";
 
 import type { LiveIssue } from "./cedarValidation";
 import { createDraft, loadVersion, saveDraft, validatePolicies } from "./policyEngineApi";
-import { readIssues, readVersion, refusalText } from "./policyEngineVersions";
-import type { PolicyIssue, PolicyVersion } from "./policyEngineVersions";
+import { readIssues, readVersion, refusalText } from "../../../features/policyEngine/policyEngineVersions";
+import type { PolicyIssue, PolicyVersion } from "../../../features/policyEngine/policyEngineVersions";
+
+import { getLocale, text as t, type Locale } from "../../../i18n/index";
 
 export type Message = { ok: boolean; text: string };
+
+/** How many problems the browser found while typing, or that it cannot check. */
+export function liveText(live: LiveIssue[] | null, locale: Locale): string {
+  if (live === null) {
+    return t(locale, "Live validation is not available in this browser; the server validates on save.",
+      "Die Live-Prüfung ist in diesem Browser nicht verfügbar; der Server prüft beim Speichern.");
+  }
+  if (!live.length) return t(locale, "No problem found while typing.", "Bei der Eingabe wurde kein Problem gefunden.");
+  return live.length === 1 ? t(locale, "1 problem found while typing.", "1 Problem bei der Eingabe gefunden.")
+    : t(locale, `${live.length} problems found while typing.`, `${live.length} Probleme bei der Eingabe gefunden.`);
+}
 
 const CONFLICT = "policy_set_draft_conflict";
 const isConflict = (error: unknown) => (error as { code?: unknown } | null)?.code === CONFLICT;
@@ -54,7 +67,8 @@ export function cedarSetActions(state: CedarSet, working: PolicyVersion | null, 
     try {
       const answer = await validatePolicies(text) as { valid?: unknown };
       setIssues(readIssues(answer));
-      setMessage(answer.valid === true ? { ok: true, text: "The server accepts these policies." } : { ok: false, text: "The server refuses these policies." });
+      setMessage(answer.valid === true ? { ok: true, text: t(getLocale(), "The server accepts these policies.", "Der Server akzeptiert diese Richtlinien.") }
+        : { ok: false, text: t(getLocale(), "The server refuses these policies.", "Der Server lehnt diese Richtlinien ab.") });
       return answer.valid === true;
     } catch (error) {
       setMessage({ ok: false, text: refusalText(error) });
@@ -72,7 +86,7 @@ export function cedarSetActions(state: CedarSet, working: PolicyVersion | null, 
         const saved = readVersion(await (working?.state === "draft"
           ? saveDraft(working.version, text, note, etag) : createDraft(text, note)));
         if (saved) setBase(saved.digest);
-      }, "Draft saved; the saved test cases ran against it.", true);
+      }, t(getLocale(), "Draft saved; the saved test cases ran against it.", "Entwurf gespeichert und mit den gespeicherten Testfällen getestet."), true);
     } catch (error) {
       if (!isConflict(error) || !working) throw error;
       setConflict(readVersion(await loadVersion(working.version).catch(() => null)));

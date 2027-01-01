@@ -29,6 +29,7 @@ from .build_states import (
 )
 from .facts import Extraction
 from .layers import BuildContext, LayerSpec, layer_specs
+from .reparse import first_span_ordinal, spans_unchanged
 from .sources import Candidate
 from .store import write_revision
 from .store_revisions import partial_revisions, retire_revisions
@@ -147,15 +148,26 @@ async def _save(run: _SliceRun, state: str) -> str:
 async def _extract_one(
     run: _SliceRun, spec: LayerSpec, layer: str, entry: dict, plan: LayerPlan, candidate: Candidate
 ) -> str | None:
+    project_id, revision_id = run.build.project_id, candidate.revision_id
+    first_ordinal = await first_span_ordinal(run.db, project_id, revision_id)
     try:
         extractor, extraction = await spec.extract(run.context, candidate)
     except StructuredSourceError as error:
         extractor, extraction = f"failed:{error.token}"[:40], Extraction()
         extraction.warn(error.token)
         entry["failed"] += 1
+    if not await spans_unchanged(
+        run.db, project_id=project_id, source_id=candidate.source_id, revision_id=revision_id,
+        first_ordinal=first_ordinal,
+    ):
+        # A repeated parse replaced the spans just read: nothing is written, and its own rebuild reads the new ones.
+        await run.db.commit()
+        run.processed += 1
+        _merge_warnings(entry, {"spans_replaced": 1})
+        return None
     try:
         counts, complete = await write_revision(
-            run.db, project_id=run.build.project_id, revision_id=candidate.revision_id, layer=layer,
+            run.db, project_id=project_id, revision_id=revision_id, layer=layer,
             profile_id=run.context.profile.profile_id, extractor=extractor, extraction=extraction,
             resume=candidate.revision_id in plan.partial, deadline=run.deadline, lease=run.lease,
         )

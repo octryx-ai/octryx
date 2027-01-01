@@ -15,8 +15,8 @@ from ....time_utils import utc_now
 from ..coding_serializers import (
     serialize_coding_audit_event,
 )
-from ..jira_values import blank_to_none, object_value
 from ..serializers import serialize_work_item
+from ..work_item_values import blank_to_none, object_value
 from .audit_evidence_bundle import _evidence_bundle
 from .audit_quality_gates import _dict_items, _gate_summary, _pr_summary, _quality_gates
 from .audit_timeline import _audit_events, _timeline

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { loadClassificationWorkspaces } from "../dataClassification/dataClassificationApi";
+import { loadClassificationWorkspaces } from "../../../features/dataClassification/dataClassificationApi";
 import { readWorkspaceClasses, type WorkspaceClasses } from "./workspaceListRow";
 
 // Only platform admins read the levels: a refusal leaves them unknown (null), never "not set".

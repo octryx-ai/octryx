@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from app.models.security.oauth_provider import OAuthClient
-from app.services.mcp_governed_knowledge import CALLER_BOUND_MCP_TOOLS, GOVERNED_MCP_TOOLS
+from app.services.mcp_governed_dispatch import CALLER_BOUND_MCP_TOOLS, GOVERNED_MCP_TOOLS
 from app.services.mcp_parity_dispatch import PARITY_MCP_TOOLS
 from app.services.oauth_provider import metadata
 from app.services.oauth_provider.clients import (

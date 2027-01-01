@@ -117,7 +117,7 @@ test("ServiceNow setup: URL, sign-in methods (none saved, switching, OIDC, passw
     assert.equal(byId(view.root, "servicenow-auth").length, 1);
     digests.push(digest(view));
   }
-  assert.equal(digests.join(","), "5531007f0fe83b851fae6721136f0940dcc3e5bd0003ea80a22afe29e098f3ac,d7291addbe2f0289095183192bc3624965f9dc2f0a628360bc86e61e4bf3dff0,472de4956d027f417566f975c6a881c19eafb2e26b0c007713bdec7cbb5ac177,91744acdf71b581dd26c5fcdfb59029fffa292ed9e69323f6b109ed6ba470e0b,2c38ab3a6f76d8e62f1b0e943adb4b7f0abb4890c58a50d56461e6bf60df5b85");
+  assert.equal(digests.join(","), "cf6ede1dac3797407053fb843a61da51fdf81de397c51493bdf77c7fb62d8a02,2a97d15eecaacdae70fd181f9a4f957d9ceea1c3d8247e64a758f7b69a9b84b3,9e480d3072476e38dcbb4483c2ac477d763e771cf3921fcf6eec1a74ee073bbe,dfaa5d427537dbaf0571c33b9b5fab9e9c4f381e30ebef532c6644e9161e7955,dd97a5c2ad0e7821aff8f1578e2e1350271a3289c754fcfec8844ea3a3dc5178");
 });
 
 // --- Teams delivery targets -----------------------------------------------------------------------------------------

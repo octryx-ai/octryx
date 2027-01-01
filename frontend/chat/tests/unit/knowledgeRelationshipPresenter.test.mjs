@@ -62,3 +62,9 @@ test("counts are truthful about the range and about a query page", () => {
   assert.equal(relationshipCountText({ facts: facts.slice(0, 5), kind_counts: { REMOVED: 5 } }, true, "4.0"),
     "Showing the 5 best matches up to version 4.0.");
 });
+
+test("missing totals never claim complete relationship coverage", () => {
+  const result = { facts: [{}] };
+  assert.equal(relationshipCountText(result, false, "1"), "Loaded 1 relationship up to version 1.");
+  assert.equal(relationshipCountText(result, false, "1", "de"), "1 Beziehung bis Version 1 geladen.");
+});

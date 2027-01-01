@@ -6,7 +6,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from ..model_gateway.data_policy.classification import DATA_CLASSIFICATION_ORDER
+from .levels import level_registry
 from .policy_rules import (
     _ALIAS_PATTERN,
     _BOOL_RULES,
@@ -93,7 +93,7 @@ def normalize_policy_levels(levels: Any) -> dict[str, dict[str, Any]]:
         if not isinstance(item, Mapping) or set(item) - {"level", "rules"}:
             raise ClassificationPolicyError(ERROR_LEVELS_INVALID, path)
         level = item.get("level")
-        if level not in DATA_CLASSIFICATION_ORDER:
+        if level not in level_registry():
             raise ClassificationPolicyError(ERROR_LEVEL_UNKNOWN, f"{path}.level")
         if level in seen:
             raise ClassificationPolicyError(ERROR_LEVEL_DUPLICATE, f"{path}.level")

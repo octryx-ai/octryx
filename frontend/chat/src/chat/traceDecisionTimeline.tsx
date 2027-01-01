@@ -1,22 +1,8 @@
 import { toolStatusLabel } from "./toolStatusLabel";
-import type { DecisionTimelineEvent, TurnTrace } from "../chatThreadTypes";
+import type { TurnTrace } from "../chatThreadTypes";
+import { decisionTimelineFromTrace } from "./traceDecisionTimelineModel";
+import { stepTone } from "./traceOutcomeModel";
 import { TraceValue } from "./traceUiComponents";
-
-function isDecisionTimelineEvent(value: unknown): value is DecisionTimelineEvent {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const event = value as Partial<DecisionTimelineEvent>;
-  return Boolean(event.phase && event.title && event.status);
-}
-
-function decisionTimelineFromTrace(trace: TurnTrace): DecisionTimelineEvent[] {
-  const rawTimeline = trace.contextSnapshot?.decision_timeline;
-  if (!Array.isArray(rawTimeline)) {
-    return [];
-  }
-  return rawTimeline.filter(isDecisionTimelineEvent);
-}
 
 function statusClassName(status: string) {
   const normalized = String(status || "info")
@@ -25,10 +11,10 @@ function statusClassName(status: string) {
   if (["ok", "success", "completed"].includes(normalized)) {
     return "turn-decision-timeline__status turn-decision-timeline__status--ok";
   }
-  if (["error", "failed", "blocked"].includes(normalized)) {
+  if (stepTone(normalized) === "problem") {
     return "turn-decision-timeline__status turn-decision-timeline__status--error";
   }
-  if (["pending", "waiting"].includes(normalized)) {
+  if (["pending", "waiting"].includes(normalized) || stepTone(normalized) === "attention") {
     return "turn-decision-timeline__status turn-decision-timeline__status--pending";
   }
   return "turn-decision-timeline__status";

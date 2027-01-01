@@ -10,7 +10,7 @@ import type {
 import type { WorkChangePlan } from "../work/workChangePlanTypes";
 import type { WorkChangeUnit } from "../work/workPullRequestTypes";
 import type { WorkItem } from "../work/workItemTypes";
-import type { WorkStateEvent } from "../work/workSyncWorkflowTypes";
+import type { WorkStateEvent } from "../../features/work/workSyncWorkflowTypes";
 import { recordCount } from "./codingEvidenceModel";
 import { planNextAction } from "./codingPlanLifecycle";
 import { countValues, hasFailedEvidence, recordValue, type UnknownRecord } from "./codingSessionValues";
@@ -22,28 +22,15 @@ const REPLAN_STATES = new Set(["needs_replan", "needs-replan", "replan_required"
 const HUMAN_REVIEW_STATES = new Set(["needs_human_review", "needs-human-review", "human_review_required"]);
 const TEST_STATES = new Set(["testing", "validating", "validation", "qa"]);
 const REVIEW_STATES = new Set(["review", "ready_for_review", "review_ready", "in_review"]);
-export function deriveCodingState({
-  item,
-  latestPlan,
-  pullRequests,
-  sourceFields,
-  latestState,
-  review,
-}: {
+
+type HaltEvidence = {
   item: WorkItem;
-  latestPlan: WorkChangePlan | null;
-  pullRequests: string[];
   sourceFields: UnknownRecord | null;
-  latestState: WorkStateEvent | null;
   review: CodingReviewSummary;
-}): CodingSessionState {
-  // Plan status is deliberately excluded: a plan in review is planning, not delivery review.
-  const values = [
-    latestState?.to_state,
-    item.work_state,
-    item.source_status,
-    item.sync_state,
-  ].map((value) => String(value || "").trim().toLowerCase());
+};
+
+/** The state of a session that ended, is blocked or waits for someone; it outranks any recorded progress. */
+function haltedState(values: string[], { item, sourceFields, review }: HaltEvidence): CodingSessionState | null {
   if (values.some((value) => CANCELLED_STATES.has(value))) {
     return "cancelled";
   }
@@ -66,6 +53,11 @@ export function deriveCodingState({
   if (values.includes("changes_requested") || review.status === "block") {
     return "changes_requested";
   }
+  return null;
+}
+
+/** How far a session that nothing holds up has come. */
+function progressState(values: string[], pullRequests: string[], latestPlan: WorkChangePlan | null): CodingSessionState {
   if (pullRequests.length > 0) {
     return "pr_open";
   }
@@ -85,6 +77,28 @@ export function deriveCodingState({
     return "planned";
   }
   return "draft";
+}
+
+export function deriveCodingState({
+  item,
+  latestPlan,
+  pullRequests,
+  sourceFields,
+  latestState,
+  review,
+}: HaltEvidence & {
+  latestPlan: WorkChangePlan | null;
+  pullRequests: string[];
+  latestState: WorkStateEvent | null;
+}): CodingSessionState {
+  // Plan status is deliberately excluded: a plan in review is planning, not delivery review.
+  const values = [
+    latestState?.to_state,
+    item.work_state,
+    item.source_status,
+    item.sync_state,
+  ].map((value) => String(value || "").trim().toLowerCase());
+  return haltedState(values, { item, sourceFields, review }) ?? progressState(values, pullRequests, latestPlan);
 }
 
 export function hasCodingIntent({

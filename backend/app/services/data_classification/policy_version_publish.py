@@ -15,9 +15,8 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_RETIRED,
 )
 from ...time_utils import utc_now
-from ..access_control import _user_is_admin
+from ..access_control import user_is_admin
 from ..governance.four_eyes import decide_four_eyes, record_self_approval_audit, self_approval_source
-from ..knowledge.projection.workspace_classification_default import set_instance_default
 from .effect_rules import publish_effect_rules, rules_from_content
 from .level_catalog import content_registry, publish_catalog
 from .policy_matrix_admin import set_classification_policy
@@ -39,15 +38,16 @@ from .policy_version_store import (
     get_version,
     published_version,
 )
+from .version_steps import VersionSteps
+from .workspace_level import set_instance_default
 
 
-async def approve_and_publish(db: AsyncSession, version: int, *, actor_id: str) -> ClassificationPolicyVersion:
-    from ..approval.resolution_service import decide_pending_approval
-
+async def approve_and_publish(db: AsyncSession, version: int, *, actor_id: str,
+                              steps: VersionSteps) -> ClassificationPolicyVersion:
     row = await get_version(db, version)
     if row.state != REVISION_STATE_IN_REVIEW or not row.approval_id:
         raise ClassificationVersionError(REFUSAL_NOT_IN_REVIEW)
-    if not await _user_is_admin(db, actor_id):
+    if not await user_is_admin(db, actor_id):
         raise ClassificationVersionError(REFUSAL_APPROVER_NOT_ADMIN, 403)
     approval = await db.get(Approval, row.approval_id)
     if approval is None or approval.status not in {"pending", "approved"}:
@@ -56,19 +56,19 @@ async def approve_and_publish(db: AsyncSession, version: int, *, actor_id: str) 
     decision = await decide_four_eyes(db, approval.requested_by, approver, authors=(row.created_by, row.submitted_by))
     if not decision.approved:
         raise ClassificationVersionError(REFUSAL_SELF_APPROVAL, 403)
-    report = await run_draft_cases(db, row.content)
+    report = await run_draft_cases(db, row.content, steps)
     if not report["ok"]:
         row.test_report = report
         await db.flush()
         raise ClassificationVersionError(REFUSAL_TESTS_FAILED, test_report=report)
     if approval.status == "pending":
-        decided = await decide_pending_approval(db, approval_id=approval.id, resolved_by=actor_id, status="approved",
-                                                reason=f"Approved classification policy version {row.version}")
+        decided = await steps.decide_approval(db, approval_id=approval.id, resolved_by=actor_id, status="approved",
+                                              reason=f"Approved classification policy version {row.version}")
         if decided is None:
             raise ClassificationVersionError(REFUSAL_REVIEW_DECIDED)
     record_self_approval_audit(db, decision, resource_type="classification_policy_version", resource_id=row.id,
                                approval_id=approval.id, project_id=None)
-    await _apply_content(db, row.content, actor_id=actor_id)
+    await _apply_content(db, row.content, actor_id=actor_id, steps=steps)
     now = utc_now()
     previous = await published_version(db)
     if previous is not None:
@@ -84,29 +84,28 @@ async def approve_and_publish(db: AsyncSession, version: int, *, actor_id: str) 
     return row
 
 
-async def _apply_content(db: AsyncSession, content: Mapping[str, Any], *, actor_id: str) -> None:
+async def _apply_content(db: AsyncSession, content: Mapping[str, Any], *, actor_id: str, steps: VersionSteps) -> None:
     if isinstance(content.get("level_catalog"), list):
         await publish_catalog(db, content_registry(content), actor_id=actor_id)
     await publish_effect_rules(db, rules_from_content(content), actor_id=actor_id)
     overrides = content.get("overrides") or {}
     await set_classification_policy(db, levels=[{"level": level, "rules": rules} for level, rules in overrides.items()],
-                                    actor_id=actor_id)
+                                    actor_id=actor_id, read_policy=steps.read_policy)
     if content.get("default_level") != await stored_default_level(db):
         await set_instance_default(db, classification=content.get("default_level"), actor_id=actor_id,
                                    apply_to_unclassified=False)
 
 
-async def reject_version(db: AsyncSession, version: int, *, comment: Any, actor_id: str) -> ClassificationPolicyVersion:
-    from ..approval.resolution_service import decide_pending_approval
-
+async def reject_version(db: AsyncSession, version: int, *, comment: Any, actor_id: str,
+                         steps: VersionSteps) -> ClassificationPolicyVersion:
     row = await get_version(db, version)
     if row.state != REVISION_STATE_IN_REVIEW or not row.approval_id:
         raise ClassificationVersionError(REFUSAL_NOT_IN_REVIEW)
-    if not await _user_is_admin(db, actor_id):
+    if not await user_is_admin(db, actor_id):
         raise ClassificationVersionError(REFUSAL_APPROVER_NOT_ADMIN, 403)
     reason = _note(comment) or f"Rejected classification policy version {row.version}"
-    decided = await decide_pending_approval(db, approval_id=row.approval_id, resolved_by=actor_id, status="rejected",
-                                            reason=reason)
+    decided = await steps.decide_approval(db, approval_id=row.approval_id, resolved_by=actor_id, status="rejected",
+                                          reason=reason)
     if decided is None:
         raise ClassificationVersionError(REFUSAL_REVIEW_DECIDED)
     row.state, row.updated_at = REVISION_STATE_DRAFT, utc_now()
@@ -116,13 +115,14 @@ async def reject_version(db: AsyncSession, version: int, *, comment: Any, actor_
     return row
 
 
-async def rollback_to(db: AsyncSession, version: int, *, actor_id: str) -> ClassificationPolicyVersion:
+async def rollback_to(db: AsyncSession, version: int, *, actor_id: str,
+                      steps: VersionSteps) -> ClassificationPolicyVersion:
     source = await get_version(db, version)
     content = dict(source.content)
     return await save_draft(db, levels=[{"level": level, "rules": rules}
                                         for level, rules in (content.get("overrides") or {}).items()],
                             default_level=content.get("default_level"), note=f"Rollback to version {source.version}",
-                            actor_id=actor_id, level_catalog=content.get("level_catalog"),
+                            actor_id=actor_id, steps=steps, level_catalog=content.get("level_catalog"),
                             effect_rules=content.get("effect_rules") or [])
 
 

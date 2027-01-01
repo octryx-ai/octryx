@@ -17,7 +17,7 @@ from ....models import (
     WorkItemChangeUnit,
 )
 from ....time_utils import utc_now
-from ..jira_values import blank_to_none, object_value
+from ..work_item_values import blank_to_none, object_value
 from .plan_write_lock import lock_work_item_for_plan_write
 
 SUPERSEDED_UNIT_STATUS = "superseded"
@@ -63,7 +63,7 @@ async def redeclare_work_item(
                 to_status="superseded",
                 reason=reason,
                 required_changes_json=[],
-                jira_sync_preview_json={},
+                source_sync_preview_json={},
                 evidence_json=object_value(payload.get("evidence")),
             )
         )

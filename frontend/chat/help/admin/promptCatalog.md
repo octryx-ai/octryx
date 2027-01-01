@@ -10,7 +10,7 @@ Every text the platform agent reads ships with the product. You rarely need to c
 - Have the override reviewed by a second person.
 
 ### Next steps
-- [Review agents](/chat?area=workflows&tab=agents)
+- [Review agents](/chat?area=agents&tab=agents)
 
 ### Good to know
 - An override is a draft with a diff against the shipped text and needs a second reviewer. Each turn records which version it used.

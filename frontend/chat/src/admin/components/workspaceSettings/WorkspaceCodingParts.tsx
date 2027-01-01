@@ -2,10 +2,10 @@
 // the command & file rules. Saving always sends the whole draft.
 import type { Dispatch, SetStateAction } from "react";
 
-import type { AdminNavigation } from "../../adminNavigation";
-import { ChipListEditor, ToggleRow } from "../settingsKit/SettingsKit";
-import type { Coding, RoleCeiling } from "./workspaceSettingsModel";
-import { CEILING_OPTIONS, ROLE_ROWS, ruleKindLabel, ruleTarget } from "./workspaceSettingsModel";
+import type { AdminNavigation } from "../../../features/navigation/adminNavigation";
+import { ChipListEditor, ToggleRow } from "../../../features/settingsKit/SettingsKit";
+import type { Coding, RoleCeiling } from "../../../features/workspaceSettings/workspaceSettingsModel";
+import { CEILING_OPTIONS, ROLE_ROWS, ruleKindLabel, ruleTarget } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 type DraftProps = {
   draft: Coding;

@@ -10,7 +10,7 @@ Not a production, EKS, or shared-environment manifest.
 | `compose.yaml` | Dedicated Compose project `octryx-object-store` (independent of the root `docker-compose.yml`) |
 | `fixture.sh` | Deterministic start / readiness / smoke / cleanup, plus the generated test-only credentials |
 | `product_smoke.py` | Live acceptance of the real `KnowledgeObjectStore` |
-| `retention_smoke.py` | Live acceptance of the real `KnowledgeObjectMaintenance` (inventory + delete) |
+| `retention_smoke.py` | Live acceptance of the real `KnowledgeObjectMaintenance` (inventory only) |
 | `fixture_contract.py` | The identity/bucket/Workspace contract shared with `fixture.sh`, and the credential intake |
 | `fixture_client.py` | Fixture-only S3 client (bucket creation, planting a corrupt object, probing a refused read) |
 | `wire_observer.py` | Passive botocore recorder proving which S3 operations the product issued |
@@ -44,23 +44,13 @@ degrades to a pass.
 
 ## Selected component and license evidence
 
-`ghcr.io/chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882`
+`ghcr.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef`
 
-- **Upstream**: `seaweedfs/seaweedfs`, tag `4.47` (released 2026-09-14). The running binary reports
-  `version 30GB 4.47 c50733600`.
-- **License**: Apache-2.0. Verified by reading `LICENSE` at tag `4.47`
-  (`https://raw.githubusercontent.com/seaweedfs/seaweedfs/4.47/LICENSE`, 200 lines,
-  SHA-256 `d789d433cc11da163273d1e39be2e8fa67642f9a58ef220d3f258fa9c14ef613`), and by the GitHub
-  license API for the repository (`spdx_id: Apache-2.0`).
-- **Image provenance**: built by the upstream repository's own workflow
-  `.github/workflows/container_release_unified.yml` from `docker/Dockerfile.go_build`, published to
-  `ghcr.io/chrislusf/seaweedfs` and copied to `docker.io/chrislusf/seaweedfs`. Both registries serve
-  the **same** index digest `sha256:ce9e796f…6bf882`.
-- **Platforms** in that index: `linux/amd64` (`sha256:f83509b0…320362`), `linux/arm64`
-  (`sha256:d4cf6772…6cb32e`), plus `linux/386` and `linux/arm/v7`. amd64 covers the EKS node
-  architecture, arm64 covers Apple Silicon development.
-- **Not verified**: the image's cosign signature, an SBOM, and a CVE scan of the exact digest. Those
-  belong to the component adoption gate, not to this local fixture.
+- **Upstream**: `seaweedfs/seaweedfs`, tag `4.59`.
+- **License**: Apache-2.0. The [tagged license](https://raw.githubusercontent.com/seaweedfs/seaweedfs/4.59/LICENSE)
+  has SHA-256 `d789d433cc11da163273d1e39be2e8fa67642f9a58ef220d3f258fa9c14ef613`.
+- **Platforms**: verify the pinned index on linux/amd64 and linux/arm64.
+  Check the upstream signature and SBOM separately before release.
 
 The fixture requires `ChecksumSHA256` together with `IfNoneMatch: "*"`. The pinned SeaweedFS image
 supports both on `PutObject`: the conditional write is refused with `ErrPreconditionFailed`, and a
@@ -87,7 +77,7 @@ pinned digest:
 `wire_observer.py` additionally proves, per phase, that the only operations the immutable store put
 on the wire were `PutObject` and `GetObject`, that each request was path-style on the configured
 loopback endpoint and signed, that every write carried `x-amz-checksum-sha256` and
-`If-None-Match: *`, and that the Workspace and bucket refusals are decided locally with **no**
+`If-None-Match: *`, and that the foreign Workspace refusals are decided locally with **no**
 request at all.
 
 ### Reconciliation capability
@@ -98,17 +88,13 @@ holds **no** `Read` grant:
 | Product behavior | Server answer | Product result |
 |---|---|---|
 | `ListObjectsV2` with `Prefix` = one Workspace's derived key prefix, bounded `MaxKeys` | `200` | one page of content addresses, sizes and write times (naive UTC) |
-| a key under the Workspace prefix that the product never derives | `200`, key listed | counted as unrecognized, never a candidate, and `delete_one` refuses it |
+| a key under the Workspace prefix that the product never derives | `200`, key listed | counted as unrecognized, never a candidate |
 | a bounded page followed by `StartAfter` = the last key | `200`, `IsTruncated` | every object returned exactly once, no server cursor retained |
 | listing another Workspace | `200` | only that Workspace's objects; no key of the first appears |
-| `delete_one` of another Workspace's key, or of a non-derived key | — | `not_found` with **no** request on the wire |
-| `DeleteObject` of one own derived key | `204` | the object is gone, the sibling object is untouched |
+| Inventory identity tries PutObject or DeleteObject on a disposable probe | 403 AccessDenied | no mutation |
 | `GetObject` with the reconciliation identity (fixture-level) | `403 AccessDenied` | the identity cannot read Workspace bytes at all |
 
-The observer asserts that the only operations this capability put on the wire were `ListObjectsV2`
-and `DeleteObject`, and that **every** listing carried the Workspace prefix — a bucket-wide list
-would fail the run. The smoke also asserts the two classes stay separate: the store never grows a
-list/delete method and the maintenance capability never grows a read method.
+Only ListObjectsV2 is allowed on the inventory wire. Each request must carry its Workspace prefix.
 
 ## Least-privilege S3 operations
 
@@ -151,8 +137,7 @@ object is an open AWS-activation decision, not something this local gate settles
 
 In this fixture the product identity is `octryx-local-smoke-knowledge-client` with
 `Read:<bucket>`, `Write:<bucket>` and the same pair for the deliberately absent bucket. The
-reconciliation identity is `octryx-local-smoke-retention-client` with `List:<bucket>` and `Write:<bucket>`
-and **no** `Read` grant, which is why the fixture can show that it cannot read an object. Creating the
+reconciliation identity receives only a bucket listing grant. Creating the
 bucket and planting the corrupt object are done by a **separate** `octryx-local-smoke-fixture-admin`
 identity on a separate boto3 session, so no product call ever runs with administrative rights.
 
@@ -160,15 +145,7 @@ identity on a separate boto3 session, so no product call ever runs with administ
 
 One passing local implementation is not a statement about every S3-compatible vendor.
 
-- **SeaweedFS grants are coarser than IAM.** `Write:<bucket>` also authorizes `DeleteObject`
-  (verified: a delete of a stored object answers `204`), and `ReadBuckets`/`ListBuckets` is allowed
-  for any authenticated identity. SeaweedFS therefore cannot express either least-privilege set
-  above; AWS S3 can. The fixture proves the product *does not use* more than the actions listed per
-  capability, not that the local server could stop it. Concretely: the reconciliation
-  identity is granted `List` + `Write` because SeaweedFS has no delete-only action, so on this server
-  it *could* also overwrite an object — on AWS the same role gets `s3:ListBucket` +
-  `s3:DeleteObject` and cannot. What the fixture does show is that the identity holds no `Read`
-  grant and that a `GetObject` with it is refused.
+- The content writer has a coarse Write grant on this server. The inventory identity only has List.
 - **An absent object is only `not_found` because this server does not require a list grant.** See
   the `s3:ListBucket` note above: SeaweedFS answers `404 NoSuchKey` without any list grant, AWS S3
   would answer `403 AccessDenied` under the recorded least-privilege policy, and the product would
@@ -188,10 +165,6 @@ One passing local implementation is not a statement about every S3-compatible ve
 - **No versioning, object lock, replication, erasure coding, or multipart path** is exercised; the
   boundary uses none of them. A versioned bucket would need a versioned delete, which this capability
   deliberately does not implement.
-- **Deletion is not raced against a concurrent write here.** The PostgreSQL hold, the settle window
-  and the ledger re-verification that make a deletion safe against an in-flight ingestion are proven
-  in `backend/tests/services/knowledge/test_knowledge_object_retention_race.py`, not by this fixture: they are database
-  behavior, not S3 protocol behavior.
 - **Not qualified**: AWS S3 itself, and any customer-selected implementation. Both remain separate
   decisions.
 

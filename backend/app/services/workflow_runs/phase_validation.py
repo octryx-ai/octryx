@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..policy_lists.model_capabilities import required_model_capability_errors
-from ..run_capability.definition_contract import validate_definition_capability_class
-from ..safety_gate import MUTATING_TOOL_NAMES
-from ..workflow_checks.library import validate_checks
-from ..workflow_checks.steps import validate_steps
-from ..workflow_routing.tool_policy import (
+from app.tool_contracts.visibility import (
     normalized_tool_policy,
     tool_name_is_allowed_by_policy,
     tool_name_matches_any_pattern,
     tool_policy_has_allow_rules,
 )
+
+from ..policy_lists.model_capabilities import required_model_capability_errors
+from ..run_capability.definition_contract import validate_definition_capability_class
+from ..safety_gate import MUTATING_TOOL_NAMES
+from ..workflow_checks.library import validate_checks
+from ..workflow_checks.steps import validate_steps
 
 
 def _string_list(value: Any) -> list[str]:

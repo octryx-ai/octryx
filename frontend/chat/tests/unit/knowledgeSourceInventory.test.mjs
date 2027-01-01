@@ -12,7 +12,7 @@ import {
   sourceListingSummary,
   sourceRow,
 } from "../../src/chat/knowledge/sourceInventoryModel.ts";
-import { originalContentUrl } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import { originalContentUrl } from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
 import { matchedIds } from "../../src/admin/components/entityGraph/entityGraphMatches.ts";
 
 test("every page says whether older sources exist; the filter runs on the server (J-C-001)", () => {

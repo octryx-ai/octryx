@@ -29,15 +29,9 @@ from tests.services.knowledge.knowledge_evidence_ledger_order_support import (
     _ingest,
     _ledger_counts,
 )
-from tests.support.postgres_env import postgres_url
+from tests.support.postgres_env import postgres_requirement, postgres_url
 
-POSTGRES_URL_ENV = "OCTRYX_TEST_LEDGER_POSTGRES_URL"
-
-
-requires_ledger_postgres = pytest.mark.skipif(
-    not postgres_url("LEDGER_POSTGRES_URL"),
-    reason=f"set {POSTGRES_URL_ENV} to a disposable PostgreSQL database migrated to head",
-)
+requires_ledger_postgres = postgres_requirement("LEDGER_POSTGRES_URL")
 
 
 async def _purge(session: AsyncSession, workspace_id: str) -> None:

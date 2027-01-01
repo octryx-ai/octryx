@@ -9,7 +9,7 @@ from typing import Any
 
 from ..content_detection.examination import Examination, RequestBudget
 from ..content_detection.final_check import FinalCheck, FinalCheckRefused, examine_request
-from .handling import ACTION_REFUSE, ACTION_REPORT, KIND_IDS, MASKING, REROUTING, HandlingPlan
+from ..content_handling.plan import ACTION_REFUSE, ACTION_REPORT, KIND_IDS, MASKING, REROUTING, HandlingPlan
 from .message_trust import TRUST_AUTHORED, checked_trust
 
 REASON_UNBOUND = "content_final_check_unbound"

@@ -69,8 +69,8 @@ A13. the closest kcal first (4.2)
 def _patch(text: str, *, new: bool = True) -> str:
     lines = "".join(f"+{line}\n" for line in text.splitlines())
     mode = "new file mode 100644\nindex 0000000..1111111\n" if new else "index 1111111..2222222 100644\n"
-    return (f"diff --git a/docs/stories/CHEF-9.md b/docs/stories/CHEF-9.md\n{mode}--- /dev/null\n"
-            f"+++ b/docs/stories/CHEF-9.md\n@@ -0,0 +1,{len(text.splitlines())} @@\n{lines}")
+    return (f"diff --git a/docs/stories/CHEF-9.md b/docs/stories/CHEF-9.md\n{mode}"
+            f"--- {'/dev/null' if new else 'a/docs/stories/CHEF-9.md'}\n+++ b/docs/stories/CHEF-9.md\n@@ -0,0 +1,{len(text.splitlines())} @@\n{lines}")
 
 
 def _run_with_plan(instructions: str) -> SimpleNamespace:

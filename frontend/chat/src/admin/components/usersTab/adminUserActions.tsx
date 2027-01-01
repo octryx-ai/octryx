@@ -1,7 +1,7 @@
 // User account actions of the users tab: open the edit panel, save profile/roles/groups/password, (de)activate.
 import type { Dispatch, SetStateAction } from "react";
 
-import type { ConfirmRequest } from "../confirm/useConfirmAction";
+import type { ConfirmRequest } from "../../../features/confirm/useConfirmAction";
 import type { AdminReadJsonFn, AdminUserOidcIdentityRow, AdminUserRow, AdminUsersTabCtx } from "./identityTypes";
 import { userDisplayName } from "./userDisplayName";
 
@@ -9,6 +9,7 @@ export type AdminUserActionsDeps = Pick<
   AdminUsersTabCtx,
   "onRoleChange" | "onDeactivateUser" | "onUpdateUser" | "onResetUserPassword"
 > & {
+  editGeneration: { current: number };
   readJson: AdminReadJsonFn;
   ask: (request: ConfirmRequest) => void;
   loadUserApiKeys: (user: AdminUserRow) => unknown;
@@ -25,8 +26,10 @@ export function createAdminUserActions(deps: AdminUserActionsDeps) {
   const {
     loadUserApiKeys, onRoleChange, onUpdateUser, onResetUserPassword, setEditingUser, setUserActionError, setOidcIdentities, setOidcIdentityError,
   } = deps;
-  const loadUserOidcIdentities = oidcIdentityLoader(deps);
+  const { editGeneration = { current: 0 } } = deps;
+  const loadUserOidcIdentities = oidcIdentityLoader({ ...deps, editGeneration });
   const openEditUser = (user: AdminUserRow) => {
+    editGeneration.current += 1;
     setEditingUser(user);
     setUserActionError(null);
     setOidcIdentities([]);
@@ -44,8 +47,9 @@ export function createAdminUserActions(deps: AdminUserActionsDeps) {
       account_type: string;
     },
   ) => {
+    const id = editGeneration.current;
     const updated = await onUpdateUser(userId, payload);
-    setEditingUser(updated);
+    if (id === editGeneration.current) setEditingUser(updated);
   };
 
   const handleSaveRole = async (userId: string, roles: string[]) => {
@@ -69,23 +73,26 @@ export function createAdminUserActions(deps: AdminUserActionsDeps) {
   };
 }
 
-function oidcIdentityLoader({ readJson, setOidcIdentities, setOidcIdentityLoading, setOidcIdentityError }: AdminUserActionsDeps) {
+function oidcIdentityLoader({ editGeneration, readJson, setOidcIdentities, setOidcIdentityLoading, setOidcIdentityError }: AdminUserActionsDeps) {
   return async (userId: string) => {
+    const id = editGeneration.current;
     setOidcIdentityLoading(true);
     try {
       const data = await readJson<AdminUserOidcIdentityRow[]>(
         `/admin/chat/api/panel/users/${userId}/oidc-identities`,
       );
+      if (id !== editGeneration.current) return;
       setOidcIdentities(Array.isArray(data) ? data : []);
       setOidcIdentityError(null);
     } catch (error) {
+      if (id !== editGeneration.current) return;
       setOidcIdentityError(
         error instanceof Error
           ? error.message
           : "Failed to load OIDC identities",
       );
     } finally {
-      setOidcIdentityLoading(false);
+      if (id === editGeneration.current) setOidcIdentityLoading(false);
     }
   };
 }
@@ -121,10 +128,12 @@ function userGroupChanger({ onUpdateUser, loadGroups, setUserActionLoading, setU
       await onUpdateUser(user.id, { group_ids: groupIds });
       await loadGroups();
       setUserActionError(null);
+      return true;
     } catch (error) {
       setUserActionError(
         error instanceof Error ? error.message : "Failed to update user groups",
       );
+      return false;
     } finally {
       setUserActionLoading(null);
     }

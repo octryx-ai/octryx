@@ -11,7 +11,9 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import AuditLog
+from ..models import AuditLog, ToolCall
+from .knowledge.retrieval.stage_timing import STAGES, StageTimer
+from .request_context import get_current_request_id, safe_request_id
 
 MCP_KNOWLEDGE_RATE_LIMIT_MAX_REQUESTS = 60
 MCP_KNOWLEDGE_RATE_LIMIT_WINDOW_SECONDS = 60
@@ -90,6 +92,8 @@ async def audit_mcp_knowledge_tool_call(
     error_detail: str = "",
     transport: str = "http",
     grant_scope: dict[str, Any] | None = None,
+    activity: ToolCall | None = None,
+    retrieval: StageTimer | None = None,
 ) -> None:
     # No tokens.
     record_mcp_knowledge_counter(tool_name, status_value)
@@ -102,6 +106,17 @@ async def audit_mcp_knowledge_tool_call(
         "arguments": _sanitize_arguments(arguments),
         "result": _result_metadata(result),
     }
+    # The HTTP request's id, client-suppliable and so never unique; ``tool_calls.request_id`` names a model's tool use.
+    correlation_id = safe_request_id(get_current_request_id())
+    if correlation_id is not None:
+        details["correlation_id"] = correlation_id
+    if activity is not None and activity.duration_ms is not None:
+        details["tool_call_id"] = activity.id
+        if retrieval is not None:
+            # Nested stages overlap. The handler duration is the total, never the sum of these values.
+            stages = {k: ms for k, ms in retrieval.as_dict().items() if k in STAGES}
+            if stages:
+                details["retrieval_ms"] = stages
     if error_detail:
         details["error"] = error_detail[:500]
     if grant_scope is not None:
@@ -143,6 +158,8 @@ def _sanitize_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
         "query",
         "task",
         "repository",
+        "repository_ids",
+        "work_item_key",
         "layers",
         "categories",
         "semantic",

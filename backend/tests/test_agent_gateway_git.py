@@ -145,8 +145,8 @@ async def test_a_runners_folder_is_its_own_for_the_person_of_its_turn(kind, gran
 
     from app.models.security.device import DEVICE_STATUS_ACTIVE, UserDevice
     from app.models.security.oauth_provider import OAuthGrant
-    from app.services.agent_gateway.repository_root import device_folder_refusal
     from app.services.devices.runner_pool import RUNNER_SERVICE_KIND
+    from app.services.workflow_runs.repository_root import device_folder_refusal
 
     device = SimpleNamespace(status=DEVICE_STATUS_ACTIVE, owner_user_id="runner-account", folders=["/workspace"],
                              service_kind=RUNNER_SERVICE_KIND if kind else None)
@@ -164,7 +164,7 @@ async def test_a_runners_folder_is_its_own_for_the_person_of_its_turn(kind, gran
 
 def test_upload_pack_streams_under_uvloop_also_when_git_stops_reading_early(tmp_path):
     uvloop = pytest.importorskip("uvloop")
-    from app.services.agent_gateway import git_upload
+    from app.services.workflow_runs import git_upload
 
     root = tmp_path / "copy"
     root.mkdir()

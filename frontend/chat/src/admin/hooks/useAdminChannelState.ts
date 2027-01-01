@@ -6,11 +6,7 @@ import type {
   AdminChannelSessionRow as AdminChannelSession,
 } from "../components/channelTypes";
 
-export function useAdminChannelState() {
-  const [channels, setChannels] = useState<AdminChannel[]>([]);
-  const [channelSessions, setChannelSessions] = useState<AdminChannelSession[]>(
-    [],
-  );
+function useChannelDeliveryState() {
   const [channelDeliveryTargets, setChannelDeliveryTargets] = useState<
     AdminChannelDeliveryTarget[]
   >([]);
@@ -26,50 +22,8 @@ export function useAdminChannelState() {
   const [channelDeliveryError, setChannelDeliveryError] = useState<
     string | null
   >(null);
-  const [configuringChannel, setConfiguringChannel] =
-    useState<AdminChannel | null>(null);
-  const [channelConfigJson, setChannelConfigJson] = useState("");
-  const [channelFormValues, setChannelFormValues] = useState<
-    Record<string, unknown>
-  >({});
-  const [channelFormName, setChannelFormName] = useState("");
-  const [channelFormProjectId, setChannelFormProjectId] = useState("");
-  const [channelShowRawJson, setChannelShowRawJson] = useState(false);
-  const [channelFormEnabled, setChannelFormEnabled] = useState(false);
-  const [channelFormLoading, setChannelFormLoading] = useState(false);
-  const [channelFormError, setChannelFormError] = useState<string | null>(null);
-  const [showAddChannel, setShowAddChannel] = useState(false);
-  const [channelCatalogSearch, setChannelCatalogSearch] = useState("");
-  const [availableChannels, setAvailableChannels] = useState<AdminChannel[]>(
-    [],
-  );
-  const [availableLoading, setAvailableLoading] = useState(false);
 
   return {
-    availableChannels,
-    setAvailableChannels,
-    availableLoading,
-    setAvailableLoading,
-    channelCatalogSearch,
-    setChannelCatalogSearch,
-    channelConfigJson,
-    setChannelConfigJson,
-    channelFormEnabled,
-    setChannelFormEnabled,
-    channelFormError,
-    setChannelFormError,
-    channelFormLoading,
-    setChannelFormLoading,
-    channelFormName,
-    setChannelFormName,
-    channelFormProjectId,
-    setChannelFormProjectId,
-    channelFormValues,
-    setChannelFormValues,
-    channels,
-    setChannels,
-    channelSessions,
-    setChannelSessions,
     channelDeliveryTargets,
     setChannelDeliveryTargets,
     channelDeliveryLogs,
@@ -86,11 +40,81 @@ export function useAdminChannelState() {
     setChannelDeliveryLoading,
     channelDeliveryError,
     setChannelDeliveryError,
-    channelShowRawJson,
-    setChannelShowRawJson,
+  };
+}
+
+function useChannelFormState() {
+  const [configuringChannel, setConfiguringChannel] =
+    useState<AdminChannel | null>(null);
+  const [channelConfigJson, setChannelConfigJson] = useState("");
+  const [channelFormValues, setChannelFormValues] = useState<
+    Record<string, unknown>
+  >({});
+  const [channelFormName, setChannelFormName] = useState("");
+  const [channelFormProjectId, setChannelFormProjectId] = useState("");
+  const [channelShowRawJson, setChannelShowRawJson] = useState(false);
+  const [channelFormEnabled, setChannelFormEnabled] = useState(false);
+  const [channelFormLoading, setChannelFormLoading] = useState(false);
+  const [channelFormError, setChannelFormError] = useState<string | null>(null);
+
+  return {
     configuringChannel,
     setConfiguringChannel,
+    channelConfigJson,
+    setChannelConfigJson,
+    channelFormValues,
+    setChannelFormValues,
+    channelFormName,
+    setChannelFormName,
+    channelFormProjectId,
+    setChannelFormProjectId,
+    channelShowRawJson,
+    setChannelShowRawJson,
+    channelFormEnabled,
+    setChannelFormEnabled,
+    channelFormLoading,
+    setChannelFormLoading,
+    channelFormError,
+    setChannelFormError,
+  };
+}
+
+function useChannelCatalogState() {
+  const [showAddChannel, setShowAddChannel] = useState(false);
+  const [channelCatalogSearch, setChannelCatalogSearch] = useState("");
+  const [availableChannels, setAvailableChannels] = useState<AdminChannel[]>(
+    [],
+  );
+  const [availableLoading, setAvailableLoading] = useState(false);
+
+  return {
     showAddChannel,
     setShowAddChannel,
+    channelCatalogSearch,
+    setChannelCatalogSearch,
+    availableChannels,
+    setAvailableChannels,
+    availableLoading,
+    setAvailableLoading,
+  };
+}
+
+export function useAdminChannelState() {
+  const [channels, setChannels] = useState<AdminChannel[]>([]);
+  const [channelSessions, setChannelSessions] = useState<AdminChannelSession[]>(
+    [],
+  );
+  const delivery = useChannelDeliveryState();
+  const form = useChannelFormState();
+  const catalog = useChannelCatalogState();
+
+  return {
+    channels,
+    setChannels,
+    channelSessions,
+    setChannelSessions,
+    ...delivery,
+    ...form,
+    ...catalog,
   };
 }

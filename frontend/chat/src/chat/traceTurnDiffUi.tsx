@@ -1,5 +1,64 @@
 import { normalizeTurnDiff, summarizeTurnDiffEntry, turnDiffBadgeTone } from "./traceTurnDiff";
 
+type DiffKind = "command" | "file" | "policy";
+type DiffEntry = Record<string, unknown>;
+
+/** The words of one entry: its title, the quieter detail beside it and the badge's value. */
+type DiffEntryView = { title: string; detail: string | null; status: unknown; fallbackStatus: string };
+
+const SECTIONS: Record<DiffKind, { label: string; icon: string; keyPart: string }> = {
+  command: { label: "Commands", icon: ">_", keyPart: "cmd" },
+  file: { label: "File changes", icon: "#", keyPart: "file" },
+  policy: { label: "Policy events", icon: "!", keyPart: "policy" },
+};
+
+function diffEntryView(kind: DiffKind, entry: DiffEntry): DiffEntryView {
+  const summary = summarizeTurnDiffEntry(entry, kind);
+  if (kind === "command") {
+    return { title: summary, detail: entry.cwd ? `cwd ${String(entry.cwd)}` : null, status: entry.status, fallbackStatus: "command" };
+  }
+  if (kind === "file") {
+    return {
+      title: String(entry.path || summary), detail: entry.details ? String(entry.details) : null,
+      status: entry.action, fallbackStatus: "change",
+    };
+  }
+  return { title: summary, detail: entry.reason ? String(entry.reason) : null, status: entry.action, fallbackStatus: "policy" };
+}
+
+function TurnDiffItem({ kind, entry }: { kind: DiffKind; entry: DiffEntry }) {
+  const { title, detail, status, fallbackStatus } = diffEntryView(kind, entry);
+  return (
+    <div className="trace-turn-diff__item">
+      <span className="trace-turn-diff__item-icon" aria-hidden="true">
+        {SECTIONS[kind].icon}
+      </span>
+      <div className="trace-turn-diff__item-copy">
+        <strong>{title}</strong>
+        {detail !== null ? <span className="trace-turn-diff__subtle">{detail}</span> : null}
+      </div>
+      <span
+        className={`trace-turn-diff__badge trace-turn-diff__badge--${turnDiffBadgeTone(String(status || ""))}`}
+      >
+        {String(status || fallbackStatus)}
+      </span>
+    </div>
+  );
+}
+
+function TurnDiffGroup({ kind, entries, keyPrefix }: { kind: DiffKind; entries: DiffEntry[]; keyPrefix: string }) {
+  if (!entries.length) return null;
+  const { label, keyPart } = SECTIONS[kind];
+  return (
+    <div className={`trace-turn-diff__section trace-turn-diff__section--${kind}`}>
+      <div className="trace-turn-diff__label">{label}</div>
+      {entries.map((entry, index) => (
+        <TurnDiffItem key={`${keyPrefix}-${keyPart}-${index}`} kind={kind} entry={entry} />
+      ))}
+    </div>
+  );
+}
+
 export function TraceTurnDiffSection({
   turnDiff,
   className = "trace-turn-diff",
@@ -17,98 +76,9 @@ export function TraceTurnDiffSection({
   return (
     <section className={className}>
       <div className="trace-turn-diff__header">Execution diff</div>
-      {commands.length ? (
-        <div className="trace-turn-diff__section trace-turn-diff__section--command">
-          <div className="trace-turn-diff__label">Commands</div>
-          {commands.map((command, index) => (
-            <div
-              key={`${keyPrefix}-cmd-${index}`}
-              className="trace-turn-diff__item"
-            >
-              <span className="trace-turn-diff__item-icon" aria-hidden="true">
-                {">_"}
-              </span>
-              <div className="trace-turn-diff__item-copy">
-                <strong>{summarizeTurnDiffEntry(command, "command")}</strong>
-                {command.cwd ? (
-                  <span className="trace-turn-diff__subtle">
-                    cwd {String(command.cwd)}
-                  </span>
-                ) : null}
-              </div>
-              <span
-                className={`trace-turn-diff__badge trace-turn-diff__badge--${turnDiffBadgeTone(
-                  String(command.status || ""),
-                )}`}
-              >
-                {String(command.status || "command")}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {fileChanges.length ? (
-        <div className="trace-turn-diff__section trace-turn-diff__section--file">
-          <div className="trace-turn-diff__label">File changes</div>
-          {fileChanges.map((entry, index) => (
-            <div
-              key={`${keyPrefix}-file-${index}`}
-              className="trace-turn-diff__item"
-            >
-              <span className="trace-turn-diff__item-icon" aria-hidden="true">
-                {"#"}
-              </span>
-              <div className="trace-turn-diff__item-copy">
-                <strong>
-                  {String(entry.path || summarizeTurnDiffEntry(entry, "file"))}
-                </strong>
-                {entry.details ? (
-                  <span className="trace-turn-diff__subtle">
-                    {String(entry.details)}
-                  </span>
-                ) : null}
-              </div>
-              <span
-                className={`trace-turn-diff__badge trace-turn-diff__badge--${turnDiffBadgeTone(
-                  String(entry.action || ""),
-                )}`}
-              >
-                {String(entry.action || "change")}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {policyEvents.length ? (
-        <div className="trace-turn-diff__section trace-turn-diff__section--policy">
-          <div className="trace-turn-diff__label">Policy events</div>
-          {policyEvents.map((entry, index) => (
-            <div
-              key={`${keyPrefix}-policy-${index}`}
-              className="trace-turn-diff__item"
-            >
-              <span className="trace-turn-diff__item-icon" aria-hidden="true">
-                {"!"}
-              </span>
-              <div className="trace-turn-diff__item-copy">
-                <strong>{summarizeTurnDiffEntry(entry, "policy")}</strong>
-                {entry.reason ? (
-                  <span className="trace-turn-diff__subtle">
-                    {String(entry.reason)}
-                  </span>
-                ) : null}
-              </div>
-              <span
-                className={`trace-turn-diff__badge trace-turn-diff__badge--${turnDiffBadgeTone(
-                  String(entry.action || ""),
-                )}`}
-              >
-                {String(entry.action || "policy")}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <TurnDiffGroup kind="command" entries={commands} keyPrefix={keyPrefix} />
+      <TurnDiffGroup kind="file" entries={fileChanges} keyPrefix={keyPrefix} />
+      <TurnDiffGroup kind="policy" entries={policyEvents} keyPrefix={keyPrefix} />
     </section>
   );
 }

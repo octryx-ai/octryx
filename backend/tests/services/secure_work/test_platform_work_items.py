@@ -10,7 +10,6 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, Message, Project, Session, User
-from app.services.secure_work.jira.jira_state_sync import execute_jira_state_sync
 from app.services.secure_work.platform_item_context import build_work_item_context
 from app.services.secure_work.platform_item_sessions import link_session_to_work_item
 from app.services.secure_work.platform_items import add_work_item_note, create_platform_work_item
@@ -90,6 +89,8 @@ async def test_a_story_is_a_platform_type_under_its_epic(db):
 
 @pytest.mark.asyncio
 async def test_platform_item_never_reaches_jira_write_back(db):
+    from app.services.secure_work.jira.jira_state_sync import execute_jira_state_sync
+
     admin, project = await _admin_and_project(db)
     item = await create_platform_work_item(
         db, current_user=admin, project_id=project.id, title="local only"

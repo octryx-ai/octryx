@@ -5,11 +5,11 @@ import json
 import pytest
 from sqlalchemy import select
 
+from app.metrics import check_proposal_metrics
 from app.models import AuditLog, Team, TeamMember, TeamProject, WorkflowRun
 from app.models.runtime import AgentCheck
-from app.services.check_proposals.agent_checks import run as check_run
-from app.services.check_proposals.agent_checks.store import active
-from app.services.observability import check_proposal_metrics
+from app.services.agent_checks import run as check_run
+from app.services.agent_checks.store import active
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 
 BASE = "/api/v1/workspaces/{ws}/agent-checks"
@@ -132,8 +132,8 @@ async def test_each_check_gets_a_verdict_in_bounded_calls_and_nothing_is_dropped
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("scripted_pool")
 async def test_the_review_bot_posts_one_status_per_check(db, monkeypatch, tmp_path):
-    from app.services.pr_review_bot.events import pull_request_event
     from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+    from app.services.pull_request_events import pull_request_event
     from app.services.workflow_runs.review.runner import run_due_reviews
     from tests.pr_review_bot_flow_support import HEADERS, _origin, _payload, _tools, _workspace
     from tests.workflow_run_review_support import ScriptedReviewer
@@ -151,7 +151,7 @@ async def test_the_review_bot_posts_one_status_per_check(db, monkeypatch, tmp_pa
     async def review_model(_db, _run, _factory):
         return model
 
-    monkeypatch.setattr("app.services.check_proposals.worker.model_for_run", review_model)
+    monkeypatch.setattr("app.services.workflow_runs.review.call_inputs.check_model_for_run", review_model)
     started = await start_review(db, project_id, pull_request_event(_payload(head), HEADERS), trigger=TRIGGER_WEBHOOK)
     review = {"verdict": "changes", "summary": "Rounds wrongly.", "findings": [
         {"severity": "high", "file": "totals.py", "line": 3, "fix": "Use half-away-from-zero rounding."}]}

@@ -4,33 +4,11 @@
 import { useState } from "react";
 
 import type { DefNode, DesignerCatalog, FieldIssue } from "../types";
-import { Card, Problems, SelectField, TextField, ToggleField } from "./fields";
-import { CAPABILITY_ORDER, capabilityName } from "./labels";
-import { roleTemplate } from "./nodeDefaults";
+import { Problems, SelectField, ToggleField } from "./fields";
+import { record, text } from "./inspectorValues";
+import { nextRoleName, renameRole, roleTemplate } from "./nodeDefaults";
+import { ParallelRoleCard } from "./ParallelRoleCard";
 import { issuesAt } from "./patch";
-import { modelDisplayName } from "../../../../../../chat/header/runDetailsFacts";
-
-type Config = Record<string, unknown>;
-
-const text = (value: unknown) => (typeof value === "string" ? value : "");
-const record = (value: unknown): Config =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Config) : {};
-
-export const ROLE_NAME = /^[a-z][a-z0-9_-]{0,39}$/;
-
-/** A free role name: "role", "role-2", … */
-export function nextRoleName(roles: Config): string {
-  if (!("role" in roles)) return "role";
-  let n = 2;
-  while (`role-${n}` in roles) n += 1;
-  return `role-${n}`;
-}
-
-/** The roles with ``from`` renamed to ``to``, in the same order; unchanged when ``to`` is taken or not a role name. */
-export function renameRole(roles: Config, from: string, to: string): Config {
-  if (from === to || to in roles || !ROLE_NAME.test(to)) return roles;
-  return Object.fromEntries(Object.entries(roles).map(([key, value]) => [key === from ? to : key, value]));
-}
 
 type Props = {
   node: DefNode;
@@ -40,6 +18,9 @@ type Props = {
   issues: FieldIssue[];
   set: (path: string, value: unknown) => void;
 };
+
+const concernsRole = (issue: FieldIssue, role: string) =>
+  issue.message.includes(`'${role}'`) || issue.path.startsWith(`config.roles.${role}`);
 
 export function ParallelWorkForm({ node, nodes, catalog, editable, issues, set }: Props) {
   const config = node.config ?? {};
@@ -53,7 +34,22 @@ export function ParallelWorkForm({ node, nodes, catalog, editable, issues, set }
     else next.add(role);
     return next;
   });
-  const setRole = (role: string, path: string, value: unknown) => set(`roles.${role}.${path}`, value);
+  const rename = (role: string, typed: string) => {
+    const next = typed.trim().toLowerCase();
+    setDraftName((current) => ({ ...current, [role]: typed }));
+    const renamed = renameRole(roles, role, next);
+    if (renamed !== roles) {
+      set("roles", renamed);
+      setDraftName(({ [role]: _gone, ...rest }) => rest);
+      setOpen((current) => new Set([...current].map((key) => (key === role ? next : key))));
+    }
+  };
+  const remove = (role: string) => set("roles", Object.fromEntries(Object.entries(roles).filter(([key]) => key !== role)));
+  const addRole = () => {
+    const name = nextRoleName(roles);
+    set(`roles.${name}`, roleTemplate());
+    setOpen((current) => new Set(current).add(name));
+  };
   const planners = nodes.filter((item) => item.type === "phase" && item.id !== node.id);
   const roleIssues = issuesAt(issues, "config.roles");
   return (
@@ -67,62 +63,18 @@ export function ParallelWorkForm({ node, nodes, catalog, editable, issues, set }
         <h4 className="dsi-group__title">Roles the plan may use</h4>
         <span className="admin-panel__hint">Each item of the plan runs as one of these roles, in its own session.</span>
         {!names.length ? <span className="admin-panel__hint">No role yet. Add at least one.</span> : null}
-        {names.map((role) => {
-          const template = record(roles[role]);
-          const contract = record(template.workflow_contract);
-          const agent = catalog.agents.find((item) => item.key === text(template.agent));
-          const ceiling = agent ? CAPABILITY_ORDER.indexOf(agent.capability_ceiling) : CAPABILITY_ORDER.length - 1;
-          const model = text(template.model);
-          const meta = [agent?.name, model ? modelDisplayName(model) : "", capabilityName(text(contract.capability_class))]
-            .filter(Boolean).join(" · ");
-          const own = roleIssues.filter((issue) => issue.message.includes(`'${role}'`) || issue.path.startsWith(`config.roles.${role}`));
-          const shownName = draftName[role] ?? role;
-          return (
-            <Card key={role} title={role} meta={meta} open={open.has(role)} problem={own.length > 0}
-              onToggle={() => toggle(role)} removeLabel="Remove role"
-              onRemove={editable ? () => set("roles", Object.fromEntries(Object.entries(roles).filter(([key]) => key !== role)))
-                : undefined}>
-              <TextField label="Role name" value={shownName} disabled={!editable}
-                hint={ROLE_NAME.test(shownName) ? "Lower-case, e.g. backend." : "Lower-case letters, digits, - or _; starts with a letter."}
-                onChange={(value) => {
-                  const next = value.trim().toLowerCase();
-                  setDraftName((current) => ({ ...current, [role]: value }));
-                  const renamed = renameRole(roles, role, next);
-                  if (renamed !== roles) {
-                    set("roles", renamed);
-                    setDraftName(({ [role]: _gone, ...rest }) => rest);
-                    setOpen((current) => new Set([...current].map((key) => (key === role ? next : key))));
-                  }
-                }} />
-              <SelectField label="Agent" value={text(template.agent)} disabled={!editable}
-                options={catalog.agents.map((item) => ({ value: item.key, label: item.name }))}
-                onChange={(key) => setRole(role, "agent", key)} />
-              <TextField label="Model (optional)" value={model} disabled={!editable} placeholder="e.g. claude-haiku-5-5"
-                hint={model ? `Shown as ${modelDisplayName(model)}.` : "Empty: the agent's own model."}
-                onChange={(value) => setRole(role, "model", value.trim() || undefined)} />
-              <SelectField label="What it may do" value={text(contract.capability_class)} disabled={!editable}
-                hint={agent ? `${agent.name} may do at most: ${capabilityName(agent.capability_ceiling)}.` : undefined}
-                options={CAPABILITY_ORDER.filter((_item, index) => index <= ceiling)
-                  .map((item) => ({ value: item, label: capabilityName(item) }))}
-                onChange={(value) => setRole(role, "workflow_contract.capability_class", value)} />
-              <ToggleField label="Its items prove their change with a test" checked={template.needs_proof !== false}
-                disabled={!editable} onChange={(on) => setRole(role, "needs_proof", on ? undefined : false)} />
-              <Problems issues={own} />
-            </Card>
-          );
-        })}
+        {names.map((role) => (
+          <ParallelRoleCard key={role} role={role} config={roles[role]} shownName={draftName[role] ?? role} catalog={catalog}
+            editable={editable} issues={roleIssues.filter((issue) => concernsRole(issue, role))} open={open.has(role)}
+            onToggle={() => toggle(role)} onRename={(typed) => rename(role, typed)} onRemove={() => remove(role)}
+            setRole={(path, value) => set(`roles.${role}.${path}`, value)} />
+        ))}
         {editable ? (
-          <button type="button" className="admin-panel__action-btn" data-testid="parallel-add-role"
-            onClick={() => {
-              const name = nextRoleName(roles);
-              set(`roles.${name}`, roleTemplate());
-              setOpen((current) => new Set(current).add(name));
-            }}>
+          <button type="button" className="admin-panel__action-btn" data-testid="parallel-add-role" onClick={addRole}>
             + Add role
           </button>
         ) : null}
-        <Problems issues={roleIssues.filter((issue) => !names.some((role) => issue.message.includes(`'${role}'`)
-          || issue.path.startsWith(`config.roles.${role}`)))} />
+        <Problems issues={roleIssues.filter((issue) => !names.some((role) => concernsRole(issue, role)))} />
       </section>
       <ToggleField label="Items without dependencies run at the same time" checked={config.parallel !== false}
         disabled={!editable} hint={config.parallel === false ? "Off: one item after the other, each in its own session." : undefined}

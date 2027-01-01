@@ -29,8 +29,8 @@ INTERFACES: Mapping[str, frozenset[str] | None] = {
     # wrapped with.
     "app.services.content_routing.tool_results": frozenset({"check_tool_result"}),
     "app.services.content_security.enforcement_inbound": frozenset({"enforce_inbound"}),
-    "app.services.model_gateway.inbound.service": frozenset({"content_plan", "governed_plan"}),
-    "app.services.model_gateway.inbound.seat_content": frozenset({"seat_content_plan"}),
+    "app.services.gateway_requests.service": frozenset({"content_plan", "governed_plan"}),
+    "app.services.gateway_requests.seat_content": frozenset({"seat_content_plan"}),
     "app.services.content_security.model_call": frozenset({"enforced_chat"}),
     # Result-consuming edges: the gateway's scan of the forwarded body and the decisions that consume it (fixed
     # rules, the Workspace's content handling, the Cedar and tool-result refusals).

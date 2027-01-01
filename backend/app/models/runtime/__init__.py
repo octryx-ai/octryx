@@ -134,3 +134,6 @@ _export_module(_impl_tool_config)
 
 # Keys every new llm_models row; registered here, as the provider models never import it (no cycle).
 from . import catalog_key as _catalog_key  # noqa: E402,F401 - side effect: registers the insert listener
+
+# Work item changes write their trigger events wherever the models are mapped; trigger.py never imports it (no cycle).
+from . import trigger_work_items as _trigger_work_items  # noqa: E402,F401 - side effect: registers the collector

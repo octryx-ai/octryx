@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 
 import type { AdminIdentityProviderRow, AdminReadJsonFn } from "./identityTypes";
 import { mappingRecord, mappingRows } from "./identityMappingRows";
-import type { IdentityProviderMappingDraft } from "./useAdminIdentityProviders";
+import type { IdentityProviderMappingDraft } from "./identityProviderTypes";
 
 const DEFAULT_CLAIM_MAPPINGS = {
   subject: "sub",
@@ -84,7 +84,8 @@ export async function loadProviders(readJson: AdminReadJsonFn, setters: Provider
   }
 }
 
-export async function createProvider(readJson: AdminReadJsonFn, payload: NewIdentityProvider, setters: ProviderSetters) {
+/** Registers a provider and answers its id, or null when the server refused (the reason is the provider error). */
+export async function createProvider(readJson: AdminReadJsonFn, payload: NewIdentityProvider, setters: ProviderSetters): Promise<string | null> {
   const { setProviders, setProviderDrafts, setProviderLoading, setProviderError } = setters;
   setProviderLoading("create");
   try {
@@ -114,12 +115,14 @@ export async function createProvider(readJson: AdminReadJsonFn, payload: NewIden
       [created.id]: createDraft(created),
     }));
     setProviderError(null);
+    return created.id;
   } catch (error) {
     setProviderError(
       error instanceof Error
         ? error.message
         : "Failed to create identity provider",
     );
+    return null;
   } finally {
     setProviderLoading(null);
   }
@@ -144,13 +147,14 @@ function providerSaveBody(draft: IdentityProviderMappingDraft) {
   };
 }
 
+/** Saves the draft and answers whether the server took it; a refused draft stays as it was typed. */
 export async function saveProvider(
   readJson: AdminReadJsonFn,
   provider: AdminIdentityProviderRow,
   draft: IdentityProviderMappingDraft | undefined,
   setters: ProviderSetters,
-) {
-  if (!draft) return;
+): Promise<boolean> {
+  if (!draft) return false;
   const { setProviders, setProviderDrafts, setProviderLoading, setProviderError } = setters;
   setProviderLoading(`save:${provider.id}`);
   try {
@@ -169,12 +173,14 @@ export async function saveProvider(
       [updated.id]: createDraft(updated),
     }));
     setProviderError(null);
+    return true;
   } catch (error) {
     setProviderError(
       error instanceof Error
         ? error.message
         : "Failed to save identity provider",
     );
+    return false;
   } finally {
     setProviderLoading(null);
   }

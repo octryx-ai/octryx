@@ -1,0 +1,52 @@
+/* The one "nothing here yet" block of a page (Work, Workflows, Operations): centred in a quiet frame, a title, one
+   sentence, at most two actions. */
+.work-empty {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  align-content: center;
+  min-height: 12rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+/* The page header already names the page; the block's own eyebrow would repeat it. */
+.work-empty > .work-empty__eyebrow { display: none; }
+
+.work-empty h2 {
+  margin: 0;
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-strong);
+  letter-spacing: -0.01em;
+  color: var(--highlight, var(--text));
+}
+
+.work-empty p {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--muted-strong);
+  font-size: var(--ds-font-size, 0.82rem);
+  line-height: 1.5;
+}
+
+.work-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.work-area__loading,
+.work-area__error {
+  padding: 0.75rem;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--ds-radius-lg);
+  color: var(--muted-strong);
+  background: var(--surface-overlay-strong);
+}
+
+.work-area__error {
+  border-color: color-mix(in srgb, var(--status-error) 28%, transparent);
+  color: var(--status-error-ink);
+}

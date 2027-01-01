@@ -77,6 +77,14 @@ def _normalize_scopes(raw: Any) -> list[str]:
     return requested
 
 
+def requested_authorization_scopes(raw: Any) -> list[str]:
+    # Asking for no scope is refused, never widened to a default.
+    requested = _normalize_scopes(raw)
+    if not requested:
+        raise OAuthClientRegistrationError("At least one scope is required")
+    return requested
+
+
 def _redirect_uris(payload: dict[str, Any]) -> list[str]:
     redirect_uris_raw = payload.get("redirect_uris")
     if not isinstance(redirect_uris_raw, list) or not redirect_uris_raw:

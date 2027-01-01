@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.models import User, WorkflowRunEvent
-from app.services.devices.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
+from app.services.device_contracts.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
 from app.services.devices.workspace_policy import set_workspace_device_runs
 from app.services.flow_definitions import validate_flow_definition
 from app.services.workflow_runs import pr_size

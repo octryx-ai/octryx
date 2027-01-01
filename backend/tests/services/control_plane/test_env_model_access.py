@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
+from app.agent.contracts.sampling import sampling_temperature
 from app.agent.providers.provider_registry import infer_provider_runtime
-from app.agent.providers.sampling_capabilities import sampling_temperature
 from app.models import LLMProvider
 from app.services.control_plane.config import ensure_default_control_plane_provider
 from app.services.control_plane.env_model_access import EnvModelAccess, env_model_access, env_model_access_problem
-from app.services.model_gateway import bundled_litellm
+from app.services.provider_setup import bundled_litellm
 from tests.services.models_and_providers.test_bundled_routes import litellm  # noqa: F401
 
 
@@ -123,7 +123,7 @@ async def test_without_the_bundled_litellm_or_a_supported_value_nothing_is_creat
         calls.append(access)
 
     monkeypatch.setattr(bundled_litellm, "register_bundled_provider", no_bundled)
-    monkeypatch.setattr("app.services.model_gateway.bundled_routes.ensure_route", ensure_route)
+    monkeypatch.setattr("app.services.provider_setup.bundled_routes.ensure_route", ensure_route)
 
     assert await _first_start(db, _settings(llm_provider="anthropic", llm_api_key="k", agent_default_model="m")) is None
     assert await _first_start(db, _settings(llm_provider="gemini", agent_default_model="m")) is None

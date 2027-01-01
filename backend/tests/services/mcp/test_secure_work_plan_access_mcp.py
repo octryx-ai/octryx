@@ -7,8 +7,8 @@ import uuid
 import pytest
 from fastapi import HTTPException
 
-from app.services import mcp_secure_work_tools as work_tools
 from app.services.mcp_work_access import build_work_grant_scope
+from app.services.secure_work.agent_actions import handlers as work_tools
 from tests.support.secure_work_plan_access_support import _side_effects, world  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -23,19 +23,19 @@ def _with_unrestricted_grant(handler):
     return call
 
 
-mcp_change_plan_decide = _with_unrestricted_grant(work_tools.mcp_change_plan_decide)
+mcp_change_plan_decide = _with_unrestricted_grant(work_tools.change_plan_decide)
 
 
-mcp_change_plan_generate = _with_unrestricted_grant(work_tools.mcp_change_plan_generate)
+mcp_change_plan_generate = _with_unrestricted_grant(work_tools.change_plan_generate)
 
 
-mcp_work_item_context = _with_unrestricted_grant(work_tools.mcp_work_item_context)
+mcp_work_item_context = _with_unrestricted_grant(work_tools.work_item_context)
 
 
-mcp_work_item_find = _with_unrestricted_grant(work_tools.mcp_work_item_find)
+mcp_work_item_find = _with_unrestricted_grant(work_tools.work_item_find)
 
 
-mcp_work_item_redeclare = _with_unrestricted_grant(work_tools.mcp_work_item_redeclare)
+mcp_work_item_redeclare = _with_unrestricted_grant(work_tools.work_item_redeclare)
 
 
 async def test_mcp_plan_mutations_require_work_operator_before_lookup(db, world):  # noqa: F811

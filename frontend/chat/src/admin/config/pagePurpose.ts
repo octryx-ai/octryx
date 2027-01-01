@@ -1,4 +1,4 @@
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 
 // One sentence per page, in the user's words, shown under the page title. Anything
 // longer belongs in the page help (frontend/chat/help/<area>/<page>.md). Pure data, so a test can check that
@@ -79,9 +79,9 @@ export const ADMIN_PAGE_PURPOSE: Partial<Record<AdminTab, string>> = {
   restApiCalls: "Every call to a REST API: who, where, within which scope, and what came back.",
   tts: "Voices for reading answers aloud, and speech input.",
   // Automation
-  connectors: "Connections to Jira, Confluence, ServiceNow and other systems.",
+  connectors: "Setup of the installed connectors, and private hosts.",
   databases: "Databases agents may query.",
-  channels: "Channels such as Teams or Slack where agents can be reached.",
+  channels: "Channels where agents can be reached.",
   webhooks: "Webhooks that start work or report events.",
   schedulers: "Work that runs on a schedule.",
   tasks: "Actions agents and schedules can run.",

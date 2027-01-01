@@ -1,5 +1,5 @@
-import type { EvidenceHit } from "../workspaceKnowledgeTypes";
-import { originKindOf } from "./searchFacets";
+import type { EvidenceHit } from "../../../../features/workspaceKnowledge/workspaceKnowledgeTypes";
+import { originKindOf } from "../../../../features/workspaceKnowledge/search/searchFacets";
 
 // Only title and place are compared; the ranking inside each kind of hit stays the server's.
 

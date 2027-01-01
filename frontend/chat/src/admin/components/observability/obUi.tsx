@@ -1,6 +1,7 @@
+import { useOpsText } from "./opsText";
 import type { ReactNode } from "react";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
-import { sentenceCase } from "../agentsWorkflows/awBadges";
+import { sentenceCase } from "../agentsWorkflows/badgeLabels";
 
 // Shared presentation for the Observability pages (approved mock, WP observability audit).
 // Status is never colour alone: every badge carries an icon character and a label.
@@ -22,6 +23,7 @@ export function WorkspaceSelect({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useOpsText();
   return (
     <select
       className="admin-users__toolbar-select"
@@ -29,7 +31,7 @@ export function WorkspaceSelect({
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      <option value="">All Workspaces</option>
+      <option value="">{t("All Workspaces", "Alle Workspaces")}</option>
       {projects.map((project) => (
         <option key={project.id} value={project.id}>
           {project.name}

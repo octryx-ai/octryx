@@ -16,16 +16,18 @@ _ONE_MILLION = Decimal("1000000")
 _ZERO = Decimal("0")
 
 
-def _rate(value: Any) -> Decimal | None:
-    return None if value is None else Decimal(str(value))
-
-
 @dataclass(frozen=True, slots=True)
 class ModelPricing:
     input: Decimal | None = None
     output: Decimal | None = None
     cache_read: Decimal | None = None
     cache_write: Decimal | None = None
+
+    @classmethod
+    def from_rates(cls, input: Any, output: Any, cache_read: Any, cache_write: Any) -> ModelPricing:
+        # A missing rate stays None: unpriced, not free.
+        rates = (input, output, cache_read, cache_write)
+        return cls(*(None if rate is None else Decimal(str(rate)) for rate in rates))
 
     @property
     def priced(self) -> bool:
@@ -67,7 +69,7 @@ async def resolve_model_pricing(db: AsyncSession, *, provider_name: str, model_i
     row = (await db.execute(stmt)).first()
     if not row:
         return ModelPricing()
-    return ModelPricing(_rate(row[0]), _rate(row[1]), _rate(row[2]), _rate(row[3]))
+    return ModelPricing.from_rates(*row)
 
 
 __all__ = ["ModelPricing", "resolve_model_pricing"]

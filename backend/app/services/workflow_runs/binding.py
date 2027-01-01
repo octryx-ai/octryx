@@ -82,7 +82,7 @@ async def run_turn_resolution(
 
 
 def run_marker(request_analysis: dict[str, Any] | None) -> dict[str, Any] | None:
-    from ..workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+    from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
     resolution = (request_analysis or {}).get(ROUTING_RESOLUTION_KEY)
     marker = resolution.get(RUN_RESOLUTION_KEY) if isinstance(resolution, dict) else None

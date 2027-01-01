@@ -9,9 +9,15 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.connector_packs.confluence.health import check as check_confluence
+from app.connector_packs.jira.health import check as check_jira
 from app.services import connector_test_service
 from app.services.connector_test import cloud, collab, devtools, incident, infra, platforms
 from app.services.connector_test.failure import CONNECTION_TEST_FAILURE_REASONS
+from app.tools import kubernetes
+from app.tools.connectors import aws_core as tool_aws_core
+from app.tools.connectors import azure as tool_azure
+from app.tools.connectors import gcp_core as tool_gcp_core
 
 FAKE_TOKEN = "octryx-fake-token-9f8e7d6c5b4a"
 FAKE_HOST = "internal-host.example.test"
@@ -112,15 +118,15 @@ def _raising_dispatch(run_test):
 
 
 CASES = {
-    "jira": _http(collab.test_jira_connection, JIRA),
+    "jira": _http(check_jira, JIRA),
     "bitbucket": _http(collab.test_bitbucket_connection, BITBUCKET),
     "github": _http(
         collab.test_github_connection, {"github_url": "https://api.github.com", "github_token": FAKE_TOKEN}
     ),
-    "confluence": _http(collab.test_confluence_connection, CONFLUENCE),
+    "confluence": _http(check_confluence, CONFLUENCE),
     "kubernetes_api": _http(incident.test_kubernetes_connection, K8S_API),
     "kubernetes_kubectl": _kubectl(
-        incident, lambda: incident.test_kubernetes_connection(K8S_KUBECTL, httpx_module=LEAKY_HTTPX)
+        kubernetes, lambda: incident.test_kubernetes_connection(K8S_KUBECTL, httpx_module=LEAKY_HTTPX)
     ),
     "pagerduty": _http(incident.test_pagerduty_connection, {"pagerduty_token": FAKE_TOKEN}),
     "opsgenie": _http(incident.test_pagerduty_connection, {"opsgenie_token": FAKE_TOKEN}),
@@ -163,9 +169,9 @@ CASES = {
         devtools.test_azure_devops_connection,
         {"azure_devops_url": f"https://{FAKE_HOST}", "azure_devops_pat": FAKE_TOKEN},
     ),
-    "aws": _cloud((cloud.aws_core, "_aws_json"), cloud.test_aws_connection, {}),
-    "azure": _cloud((cloud.azure, "_azure_token"), cloud.test_azure_connection, {"azure_subscription_ids": "s1"}),
-    "gcp": _cloud((cloud.gcp_core, "_gcp_access_token"), cloud.test_gcp_connection, {}),
+    "aws": _cloud((tool_aws_core, "_aws_json"), cloud.test_aws_connection, {}),
+    "azure": _cloud((tool_azure, "_azure_token"), cloud.test_azure_connection, {"azure_subscription_ids": "s1"}),
+    "gcp": _cloud((tool_gcp_core, "_gcp_access_token"), cloud.test_gcp_connection, {}),
     "terraform": lambda monkeypatch: infra.test_terraform_connection({}, **PROBE),
     "ldap": lambda monkeypatch: infra.test_ldap_connection(
         {"ldap_server_url": "ldap://directory", "ldap_base_dn": "dc=example"}, **PROBE

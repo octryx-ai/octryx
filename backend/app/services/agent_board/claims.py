@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -16,8 +16,6 @@ from ...time_utils import utc_now
 from .claim_listing import _display_names
 from .claim_values import (
     ADMIN_RELEASE_AUDIT_ACTION,
-    DEFAULT_LEASE_SECONDS,
-    KIND_GATEWAY_SESSION,
     RELEASE_ADMIN,
     RELEASE_EXPIRED,
     RELEASE_RELEASED,
@@ -130,39 +128,6 @@ async def release_own_claim(db: AsyncSession, *, item: WorkItem, kind: str, ref_
     return {"released": True, "claim_id": current.id}
 
 
-async def renew_gateway_claims(db: AsyncSession, ref_hash: str, now: datetime) -> None:
-    rows = (
-        await db.execute(
-            select(WorkItemClaim).where(
-                WorkItemClaim.holder_kind == KIND_GATEWAY_SESSION,
-                WorkItemClaim.holder_ref_hash == ref_hash,
-                WorkItemClaim.released_at.is_(None),
-                WorkItemClaim.lease_until > now,
-            )
-        )
-    ).scalars().all()
-    for claim in rows:
-        claim.lease_until = now + timedelta(seconds=claim.lease_seconds or DEFAULT_LEASE_SECONDS)
-
-
-async def release_holder_claims(db: AsyncSession, *, kind: str, ref_hash: str, reason: str) -> int:
-    rows = (
-        await db.execute(
-            select(WorkItemClaim).where(
-                WorkItemClaim.holder_kind == kind,
-                WorkItemClaim.holder_ref_hash == ref_hash,
-                WorkItemClaim.released_at.is_(None),
-            )
-        )
-    ).scalars().all()
-    now = utc_now()
-    for claim in rows:
-        claim.released_at = now
-        claim.release_reason = reason
-    await db.flush()
-    return len(rows)
-
-
 async def admin_release_claim(db: AsyncSession, *, claim: WorkItemClaim, actor_user_id: str) -> dict[str, Any]:
     if claim.released_at is None:
         claim.released_at = utc_now()
@@ -190,7 +155,5 @@ __all__ = [
     "held_by",
     "lost_to_takeover",
     "live_claim",
-    "release_holder_claims",
     "release_own_claim",
-    "renew_gateway_claims",
 ]

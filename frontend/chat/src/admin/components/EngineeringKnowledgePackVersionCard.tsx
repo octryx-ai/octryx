@@ -1,5 +1,6 @@
 // Engineering knowledge packs: one version in the pack's detail drawer (status, actions, quality, retrieval,
 // manifest, source and target versions, source evidence and the first retrievable items).
+import { text as t, useLocale } from "../../i18n/index";
 import { AdminEngineeringKnowledgeRetrievalPanel } from "./AdminEngineeringKnowledgeRetrievalPanel";
 import { statusBadge } from "./engineeringKnowledgeStatusBadge";
 import type { AdminKnowledgeTabProps } from "./knowledgeTypes";
@@ -13,6 +14,7 @@ import { RetrievableItemReview, SourceEvidenceTable } from "./EngineeringKnowled
 type PackVersion = NonNullable<EngineeringKnowledgePack["versions"]>[number];
 
 function PackVersionHeaderRow({ version, ctx }: { version: PackVersion; ctx: AdminKnowledgeTabProps }) {
+  const locale = useLocale();
   return (
     <div
       style={{
@@ -31,16 +33,16 @@ function PackVersionHeaderRow({ version, ctx }: { version: PackVersion; ctx: Adm
       >
         v{version.version}
       </span>
-      {statusBadge(version.status)}
-      {versionQualityBadge(version.quality_status)}
+      {statusBadge(version.status, locale)}
+      {versionQualityBadge(version.quality_status, locale)}
       <span
         style={{
           fontSize: "var(--ds-text-xs)",
           color: "var(--text-muted)",
         }}
       >
-        {version.source_count} sources · {version.item_count}{" "}
-        items
+        {version.source_count}{t(locale, " sources", version.source_count === 1 ? " Quelle" : " Quellen")} · {version.item_count}{" "}
+        {t(locale, "items", version.item_count === 1 ? "Eintrag" : "Einträge")}
       </span>
       {version.assignment_count > 0 && (
         <span
@@ -49,7 +51,7 @@ function PackVersionHeaderRow({ version, ctx }: { version: PackVersion; ctx: Adm
             color: "var(--text-muted)",
           }}
         >
-          {version.active_assignment_count} active assignments
+          {version.active_assignment_count}{t(locale, " active assignments", version.active_assignment_count === 1 ? " aktive Zuweisung" : " aktive Zuweisungen")}
         </span>
       )}
       <PackVersionActions
@@ -64,6 +66,7 @@ function PackVersionHeaderRow({ version, ctx }: { version: PackVersion; ctx: Adm
 }
 
 function PackVersionEvidence({ version }: { version: PackVersion }) {
+  const locale = useLocale();
   return (
     <>
       <div
@@ -73,26 +76,26 @@ function PackVersionEvidence({ version }: { version: PackVersion }) {
           color: "var(--text-muted)",
         }}
       >
-        Sources:{" "}
+        {t(locale, "Sources:", "Ausgangsversionen:")}{" "}
         {Object.entries(version.source_versions || {})
           .map(([k, v]) => `${k}: ${v}`)
           .join(", ") || "—"}
         {" · "}
-        Targets:{" "}
+        {t(locale, "Targets:", "Zielversionen:")}{" "}
         {Object.entries(version.target_versions || {})
           .map(([k, v]) => `${k}: ${v}`)
           .join(", ") || "—"}
       </div>
       <div style={{ marginTop: "0.55rem" }}>
         <p className="user-edit-panel__section-label">
-          Source Evidence
+          {t(locale, "Source Evidence", "Quellennachweise")}
         </p>
         <SourceEvidenceTable sources={version.sources ?? []} />
       </div>
       {(version.items?.length ?? 0) > 0 && (
         <div style={{ marginTop: "0.55rem" }}>
           <p className="user-edit-panel__section-label">
-            Retrievable Items
+            {t(locale, "Retrievable Items", "Abrufbare Einträge")}
           </p>
           <div style={{ display: "grid", gap: "0.45rem" }}>
             {version.items?.slice(0, 8).map((item) => (

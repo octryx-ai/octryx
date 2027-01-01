@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
+from .host_read import ReadPullRequestHost
 from .refresh import SWEEP_BATCH, sweep_pull_requests
 
 logger = logging.getLogger(__name__)
@@ -14,8 +15,10 @@ TICK_SECONDS = 60
 
 
 class PullRequestRefreshWorker:
-    def __init__(self, session_factory, *, interval_seconds: int = TICK_SECONDS, batch: int = SWEEP_BATCH) -> None:
+    def __init__(self, session_factory, *, read_host: ReadPullRequestHost, interval_seconds: int = TICK_SECONDS,
+                 batch: int = SWEEP_BATCH) -> None:
         self._session_factory = session_factory
+        self._read_host = read_host
         self._interval_seconds = interval_seconds
         self._batch = batch
         self._task: asyncio.Task | None = None
@@ -35,7 +38,7 @@ class PullRequestRefreshWorker:
 
     async def run_once(self) -> dict[str, int]:
         async with self._session_factory() as db:
-            return await sweep_pull_requests(db, batch=self._batch)
+            return await sweep_pull_requests(db, read_host=self._read_host, batch=self._batch)
 
     async def _run_loop(self) -> None:
         while True:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import NS_A, NS_P
+from ..office_open_xml.namespaces import NS_A, NS_P
 
 _PAINTING_FILLS = ("solidFill", "gradFill", "blipFill", "pattFill")
 

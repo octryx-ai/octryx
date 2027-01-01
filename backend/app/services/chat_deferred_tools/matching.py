@@ -21,8 +21,8 @@ from .catalog import (
 )
 
 _CLOSEST_RESULTS = 3
-# Verbs say what a tool does, not what it is about: a guessed ``get_jira_transitions`` must find
-# ``list_jira_transitions``, so the read verbs count as one and no verb alone makes a tool "close".
+# Verbs say what a tool does, not what it is about: a guessed ``get_issue_transitions`` must find
+# ``list_issue_transitions``, so the read verbs count as one and no verb alone makes a tool "close".
 _READ_VERBS = {"get", "list", "read", "fetch", "show", "find", "search", "describe", "view", "lookup"}
 _VERBS = _READ_VERBS | {"create", "update", "delete", "add", "set", "post", "remove", "write", "edit", "start"}
 # Words that say nothing about a tool's subject (``select:no_such_tool`` must stay "not available").
@@ -54,7 +54,7 @@ def closest_tool_names(query: str, catalog: dict[str, dict], *, limit: int = _CL
     terms = _tokens(query)
     asks_write = bool(terms & (_VERBS - _READ_VERBS))
     # Close reads come before close writes unless the query asks for a write (with the listing reduced to families,
-    # "confluence page" must reach get_confluence_page and search_confluence before the writes).
+    # "document" must reach get_document and search_documents before the writes).
     scored = [(not asks_write and _is_write_name(name), -score, name) for name, definition in catalog.items()
               if (score := _closeness(terms, name, definition, by_name=by_name))]
     return [name for _write, _score, name in sorted(scored)[:limit]]

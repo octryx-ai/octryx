@@ -9,16 +9,17 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.tools.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
+from app.tool_contracts.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
 
 from ...models import Session
+from ..command_analysis.command_match import segment_matches
+from ..command_analysis.command_parser import command_segments, writes_by_redirection
+from ..command_analysis.command_tokens import without_data_heredocs
 from ..exec_policy import get_effective_exec_policy_config
 from ..run_capability.classes import CAPABILITY_CLASSES
 from ..security_analyzer.builtins import read_only_command_finding
 from ..security_analyzer.invocation import read_only_invocation_refusal
 from .capability_session import EffectiveCapability, _bound_root, _mode, effective_capability
-from .command_match import command_segments, segment_matches, writes_by_redirection
-from .command_tokens import without_data_heredocs
 from .tool_check import DECISION_DENY, ToolDecision, candidate_paths, shell_command
 
 PLATFORM_MCP_TOOL_PREFIX = "mcp__octryx-knowledge__"
@@ -204,7 +205,7 @@ async def enforce_capability(
     # the Workspace denies unknown tools. A read-only session (plan mode, a read-only Workspace) keeps refusing them.
     defaults = None
     if capability.capability_class != CAPABILITY_READ_ONLY:
-        from ..devices.device_runs_keys import device_runs_section, tool_defaults  # noqa: PLC0415
+        from ..device_contracts.device_runs_keys import device_runs_section, tool_defaults  # noqa: PLC0415
         from .policy import load_workspace_policy  # noqa: PLC0415
 
         loaded = await load_workspace_policy(db, session.project_id) if session.project_id else None

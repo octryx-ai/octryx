@@ -123,17 +123,7 @@ async def test_a_chosen_model_is_checked_offered_and_reported(client, db, auth_h
             "execution_target": {"kind": "device", "device_id": device.id, "folder": FOLDER, "profile": "governed",
                                  "model": model}})
 
-    from app.models import Project
-
-    project = await db.get(Project, session.project_id)
-    config = dict(project.config or {})
-    gateway = dict(config.get("agent_gateway_policy") or {})
-    gateway["device_runs"] = {**dict(gateway.get("device_runs") or {}), "tool_defaults": {"device_models": "list_only"}}
-    project.config = {**config, "agent_gateway_policy": gateway}
-    await db.commit()
     refused = await send("claude-not-offered")
-    project.config = config
-    await db.commit()
     assert refused.status_code == 403
     assert refused.json()["detail"]["reason"] == "device_model_not_allowed"
     assert "not available" in refused.json()["detail"]["message"]

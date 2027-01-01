@@ -104,6 +104,16 @@
   overflow-wrap: anywhere;
 }
 
+.pc-group__key {
+  color: var(--muted);
+  font-size: var(--ds-text-xs);
+}
+
+.pc-group__about {
+  flex: 1 0 100%;
+  font-size: var(--ds-text-xs);
+}
+
 .pc-group[open] > .pc-group__summary {
   border-bottom: 1px solid var(--border-soft);
 }
@@ -178,4 +188,65 @@
   font-size: var(--ds-text-xs);
   justify-self: start;
   text-decoration: none;
+}
+
+/* On a phone each key is a card: the key with its action, then the values under it, so nothing runs off the side. */
+@media (max-width: 42rem) {
+  .pc-row > .pc-search,
+  .pc-row > .admin-users__toolbar-select {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: var(--ds-control-touch);
+  }
+
+  .pc-list .pc-table,
+  .pc-list .pc-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .pc-list .pc-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .pc-list .pc-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--ds-space-2);
+    padding: var(--ds-space-3);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .pc-list .pc-table tbody tr.pc-subgroup {
+    display: block;
+    padding: 0;
+  }
+
+  .pc-list .pc-table tbody tr.pc-subgroup > th {
+    position: static;
+    display: block;
+    height: auto;
+    white-space: normal;
+  }
+
+  .pc-list .pc-table tbody tr td {
+    grid-column: 1 / -1;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pc-list .pc-table tbody tr td:first-child { grid-area: 1 / 1; }
+  .pc-list .pc-table tbody tr td:last-child { grid-area: 1 / 2; }
+  .pc-list .pc-table td[data-label]::before { content: attr(data-label) ": "; }
+  .pc-list .pc-open { min-height: var(--ds-control-touch); }
 }

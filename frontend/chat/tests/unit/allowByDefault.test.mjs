@@ -10,7 +10,7 @@ import test from "node:test";
 import {
   allowedToolProblem, readToolDefaults, showsAllowedTools, toolDefaultsErrorField, toolDefaultsErrorText,
   toolDefaultsPatch,
-} from "../../src/chat/devices/toolDefaultsModel.ts";
+} from "../../src/features/devices/toolDefaultsModel.ts";
 import {
   readRemedy, remedyBody, remedyChangeText, remedyDoneText, remedyErrorText, remedyOfResult,
 } from "../../src/chat/devices/remedyModel.ts";
@@ -19,7 +19,7 @@ import { applyJobEvent, readJobs } from "../../src/chat/devices/deviceJobsModel.
 import { turnView } from "../../src/chat/devices/deviceTurnView.ts";
 import { runHistory } from "../../src/chat/workflowRun/runHistoryModel.ts";
 import { foldDeviceToolSteps, foldToolSteps } from "../../src/chat/toolStepFoldModel.ts";
-import { seatStateView } from "../../src/admin/components/dataClassification/seatStateModel.ts";
+import { seatStateView } from "../../src/features/dataClassification/seatStateModel.ts";
 import { seatRules } from "../../src/mobile/engineSeatModel.ts";
 
 const payload = (effective, extra = {}) => ({ project_id: "ws-1", can_edit: true, tool_defaults_effective: effective, ...extra });
@@ -39,6 +39,12 @@ test("tool defaults PUT: only the changed key (the server merges); back at the d
   assert.deepEqual(toolDefaultsPatch({ web_tools: "all" }), { tool_defaults: { web_tools: null } });
   assert.deepEqual(toolDefaultsPatch({ allowed_tools: ["web.run"] }), { tool_defaults: { allowed_tools: ["web.run"] } });
   assert.deepEqual(toolDefaultsPatch({ allowed_tools: [] }), { tool_defaults: { allowed_tools: null } });
+});
+
+test("device models: refusing an unlisted model is the default; the nearest one is sent as an explicit choice", () => {
+  assert.equal(readToolDefaults(payload({})).effective.device_models, "list_only");
+  assert.deepEqual(toolDefaultsPatch({ device_models: "nearest" }), { tool_defaults: { device_models: "nearest" } });
+  assert.deepEqual(toolDefaultsPatch({ device_models: "list_only" }), { tool_defaults: { device_models: null } });
 });
 
 test("allowed tools: the server's limits in words before anything is sent", () => {

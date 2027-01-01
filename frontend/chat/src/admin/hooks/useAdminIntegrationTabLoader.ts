@@ -14,8 +14,8 @@ import type {
   AdminOutboundWebhookRow as AdminOutboundWebhook,
   AdminWebhookRow as AdminWebhook,
 } from "../components/webhookTypes";
-import type { AdminConnector, AdminDatabaseConnector, AdminDatabaseTool, AdminToolCatalogEntry } from "../types/adminPanelTypes.usersProviders";
-import { DEFAULT_BRANDING } from "../../chat/defaultBranding";
+import type { AdminConnector, AdminDatabaseConnector, AdminDatabaseTool, AdminToolCatalogEntry } from "../../features/governance/adminPanelTypes.usersProviders";
+import { DEFAULT_BRANDING } from "../../features/branding/defaultBranding";
 
 type ReadJsonFn = <T>(input: RequestInfo, init?: RequestInit) => Promise<T>;
 

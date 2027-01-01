@@ -2,7 +2,33 @@
 # octryx-runner: the platform's server runner. The same launcher, Codex driver and hooks as a device; one image for
 # every repository, language toolchains are the customer's layer on top (see README.md here).
 # Build from the repository root: docker build -f docker/runner/Dockerfile -t octryx-runner .
-FROM python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+# Build only pure Python wheels on the native builder. No build tools or backend code enter the runner.
+FROM --platform=$BUILDPLATFORM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runner-packages
+WORKDIR /build
+COPY backend/uv.lock backend/uv.lock
+RUN python - <<'PYTHON'
+import subprocess, sys, tomllib
+from pathlib import Path
+lock = tomllib.loads(Path("backend/uv.lock").read_text())
+[backend] = [package for package in lock["package"] if package["name"] == "setuptools"]
+hashes = " ".join("--hash=" + wheel["hash"] for wheel in backend["wheels"])
+Path("build.txt").write_text(f"setuptools=={backend['version']} {hashes}\n")
+subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "--no-deps",
+                "--require-hashes", "-r", "build.txt"], check=True)
+PYTHON
+COPY backend/knowledge-sdk/ backend/knowledge-sdk/
+COPY backend/code-intelligence-sdk/ backend/code-intelligence-sdk/
+COPY backend/workflow-sdk/ backend/workflow-sdk/
+COPY backend/review-sdk/ backend/review-sdk/
+COPY backend/scripts/ingest_claude_session.py backend/scripts/mcp_session_ingest_common.py \
+     backend/scripts/transcript_secrets.py backend/scripts/secret_patterns.py backend/scripts/
+COPY clients/octryx-claude/LICENSE clients/octryx-claude/NOTICE clients/octryx-claude/
+COPY clients/octryx-claude/pyproject.toml clients/octryx-claude/setup.py clients/octryx-claude/
+COPY clients/octryx-claude/octryx_claude/ clients/octryx-claude/octryx_claude/
+RUN --network=none python -m pip wheel --no-deps --no-build-isolation --no-index -w /wheels \
+    ./clients/octryx-claude ./backend/knowledge-sdk ./backend/code-intelligence-sdk ./backend/workflow-sdk ./backend/review-sdk
+
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runner
 
 ARG TARGETARCH
 ARG CODEX_VERSION=0.169.0
@@ -28,11 +54,13 @@ RUN case "$TARGETARCH" in \
 
 # The launcher's own dependencies at the versions it pins, without claude-agent-sdk: it bundles the Claude Code CLI,
 # which may not be redistributed, and a runner only drives Codex.
+COPY docker/runner/requirements.txt /tmp/runner-requirements.txt
 RUN python -m venv /opt/octryx/venv \
- && /opt/octryx/venv/bin/pip install --no-cache-dir httpx==0.28.1 cryptography==50.0.1 websockets==16.0 \
-    ast-grep-cli==0.51.0 playwright==1.64.1 ruff==0.15.7
+ && /opt/octryx/venv/bin/pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/runner-requirements.txt
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+# Both browser clients use headless Chromium. Drop the virtual display installed by Playwright.
 RUN /opt/octryx/venv/bin/playwright install --with-deps chromium \
+ && apt-get purge -y xvfb xserver-common \
  && rm -rf /var/lib/apt/lists/* /root/.cache
 
 # A run phase's browser (launcher browser_mcp): the Playwright MCP server at the versions of browser-mcp/package-lock.json,
@@ -56,12 +84,14 @@ RUN case "$TARGETARCH" in \
  && node node_modules/playwright/cli.js install chromium \
  && rm -rf /opt/node/lib/node_modules/npm /opt/node/bin/npm /opt/node/bin/npx /opt/node/bin/corepack /root/.npm /root/.cache
 
-COPY clients/octryx-claude/octryx_claude /opt/octryx/lib/octryx_claude
-# The platform scripts the published wheel vendors (backend/app/services/octryx_client/artifact.py): the secret rules
-# that redact every job output before it leaves the runner.
-COPY backend/scripts/ingest_claude_session.py backend/scripts/mcp_session_ingest_common.py \
-     backend/scripts/transcript_secrets.py backend/scripts/secret_patterns.py \
-     /opt/octryx/lib/octryx_claude/_platform_scripts/
+# Keep the launcher outside the agent's normal import path. Install the independent SDKs in the venv.
+RUN --network=none --mount=type=bind,from=runner-packages,source=/wheels,target=/wheels \
+    /opt/octryx/venv/bin/pip install --no-deps --no-index /wheels/octryx_code_intelligence-*.whl \
+    /wheels/octryx_knowledge-*.whl /wheels/octryx_review-*.whl /wheels/octryx_workflow-*.whl \
+ && /opt/octryx/venv/bin/pip install --no-deps --no-index --target /opt/octryx/lib /wheels/octryx_claude-*.whl \
+ && /opt/octryx/venv/bin/python -I -c 'import octryx_code_intelligence, octryx_knowledge, octryx_review, octryx_workflow' \
+ && /opt/octryx/venv/bin/octryx-impact --help >/dev/null
+COPY docker/runner/split.py /opt/split/runner.py
 COPY docker/runner/entry.sh /opt/octryx/entry.sh
 
 # The launcher's account owns the state; the agent's account runs Codex, its tools and hooks and cannot change the
@@ -70,7 +100,8 @@ RUN groupadd --gid 10001 octryx && groupadd --gid 10002 agent \
  && useradd --uid 10001 --gid octryx --groups agent --no-create-home --shell /usr/sbin/nologin octryx \
  && useradd --uid 10002 --gid agent --no-create-home --shell /bin/bash agent \
  && python -m compileall -q /opt/octryx/lib \
- && chmod -R a-w /opt/octryx /opt/node /usr/local/bin/codex
+ && chmod -R a+rX,a-w /opt/octryx/lib /opt/split /opt/octryx/entry.sh \
+ && find /opt/octryx /opt/node /usr/local/bin/codex ! -type l -perm /022 -exec chmod go-w {} +
 
 ENV PATH=/opt/octryx/venv/bin:/usr/local/bin:/usr/bin:/bin \
     OCTRYX_CLAUDE_HOME=/var/lib/octryx \
@@ -82,4 +113,5 @@ ENV PATH=/opt/octryx/venv/bin:/usr/local/bin:/usr/bin:/bin \
     HOME=/tmp/home
 
 WORKDIR /workspace
-ENTRYPOINT ["/usr/bin/tini", "--", "/opt/octryx/entry.sh"]
+USER 10001:10001
+ENTRYPOINT ["/opt/octryx/entry.sh"]

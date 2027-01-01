@@ -61,8 +61,8 @@ async def ensure_default_control_plane_provider(
     infer_provider_runtime_func: Any,
 ) -> LLMProvider | None:
     # The bundled LiteLLM provider with the environment's model as a route and the default (``env_model_access``).
-    from ..model_gateway.bundled_litellm import register_bundled_provider
-    from ..model_gateway.bundled_routes import ensure_route
+    from ..provider_setup.bundled_litellm import register_bundled_provider
+    from ..provider_setup.bundled_routes import ensure_route
 
     access = env_model_access(settings)
     if access is None:
@@ -190,7 +190,7 @@ async def ensure_default_runtime_target(
 
 
 def is_seed_runtime_target(target: ControlPlaneRuntimeTarget, provider: LLMProvider | None, *, settings: Any) -> bool:
-    from ..model_gateway.bundled_litellm import PROVIDER_NAME
+    from ..provider_setup.bundled_litellm import PROVIDER_NAME
 
     access = env_model_access(settings)
     return bool(provider and access and provider.name == PROVIDER_NAME and target.model_id == access.alias)

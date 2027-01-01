@@ -6,9 +6,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import WorkflowRunEvent
+from app.services.workflow_run_contracts.artefact_verdict import evaluate, parse_verdict, verdict_rejection
 from app.services.workflow_runs.graph_validation import validate_phased_definition
-from app.services.workflow_runs.review.artefact_contract import parse_verdict, verdict_rejection
-from app.services.workflow_runs.review.artefact_gate import evaluate
 from app.services.workflow_runs.review.runner import run_due_reviews
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.workflow_artefact_review_support import CHANGES, PASS, definition, prepared

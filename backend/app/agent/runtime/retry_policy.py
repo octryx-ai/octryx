@@ -6,14 +6,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, TypeAlias, TypedDict
 
-from app.agent.runtime.runtime_errors import NON_FALLBACKABLE_RUNTIME_ERROR_CLASSES
-from app.agent.runtime.runtime_fallback_policy import (
+from app.agent.contracts.fallback_policy import (
     FALLBACK_MODE_SOURCE_DEFAULT,
     FALLBACK_MODE_SOURCE_GOVERNED_SETTING,
     FALLBACK_MODE_SOURCE_INVALID_SETTING,
     RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
     RUNTIME_FALLBACK_MODES,
 )
+from app.agent.contracts.runtime_errors import NON_FALLBACKABLE_RUNTIME_ERROR_CLASSES
 
 DEFAULT_RUNTIME_UNREACHABLE_RETRY_MAX_RETRIES = 2
 DEFAULT_RUNTIME_UNREACHABLE_RETRY_PAUSE_SECONDS = 3

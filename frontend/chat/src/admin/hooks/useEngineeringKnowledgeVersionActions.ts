@@ -11,33 +11,49 @@ type VersionActionsArgs = {
   setEngineeringKnowledgeError: Dispatch<SetStateAction<string | null>>;
 };
 
-export function useEngineeringKnowledgeVersionActions({
+type VersionRequest = {
+  versionId: string;
+  action: "publish" | "reject" | "assignments";
+  body?: Record<string, unknown>;
+  failureText: string;
+};
+
+// Posts one version action with the shared busy and error state, then refreshes the packs.
+function useVersionRequest({
   readJson,
   refreshEngineeringKnowledgePacks,
   setEngineeringKnowledgeBusy,
   setEngineeringKnowledgeError,
 }: VersionActionsArgs) {
-  const handlePublishEngineeringKnowledgeVersion = useCallback(
-    async (versionId: string) => {
+  return useCallback(
+    async ({ versionId, action, body, failureText }: VersionRequest) => {
       setEngineeringKnowledgeBusy(true);
       setEngineeringKnowledgeError(null);
       try {
         await readJson(
-          `/admin/chat/api/panel/engineering-knowledge/versions/${encodeURIComponent(versionId)}/publish`,
-          { method: "POST" },
+          `/admin/chat/api/panel/engineering-knowledge/versions/${encodeURIComponent(versionId)}/${action}`,
+          body ? { method: "POST", body: JSON.stringify(body) } : { method: "POST" },
         );
         await refreshEngineeringKnowledgePacks();
       } catch (error) {
         setEngineeringKnowledgeError(
-          error instanceof Error
-            ? error.message
-            : "Engineering pack publish failed",
+          error instanceof Error ? error.message : failureText,
         );
       } finally {
         setEngineeringKnowledgeBusy(false);
       }
     },
     [readJson, refreshEngineeringKnowledgePacks, setEngineeringKnowledgeBusy, setEngineeringKnowledgeError],
+  );
+}
+
+export function useEngineeringKnowledgeVersionActions(args: VersionActionsArgs) {
+  const requestVersionAction = useVersionRequest(args);
+
+  const handlePublishEngineeringKnowledgeVersion = useCallback(
+    (versionId: string) =>
+      requestVersionAction({ versionId, action: "publish", failureText: "Engineering pack publish failed" }),
+    [requestVersionAction],
   );
 
   const handleRejectEngineeringKnowledgeVersion = useCallback(
@@ -45,60 +61,31 @@ export function useEngineeringKnowledgeVersionActions({
       const reason =
         window.prompt("Reason for rejecting this Engineering Pack version?") ||
         "";
-      setEngineeringKnowledgeBusy(true);
-      setEngineeringKnowledgeError(null);
-      try {
-        await readJson(
-          `/admin/chat/api/panel/engineering-knowledge/versions/${encodeURIComponent(versionId)}/reject`,
-          {
-            method: "POST",
-            body: JSON.stringify({ reason }),
-          },
-        );
-        await refreshEngineeringKnowledgePacks();
-      } catch (error) {
-        setEngineeringKnowledgeError(
-          error instanceof Error
-            ? error.message
-            : "Engineering pack rejection failed",
-        );
-      } finally {
-        setEngineeringKnowledgeBusy(false);
-      }
+      await requestVersionAction({
+        versionId,
+        action: "reject",
+        body: { reason },
+        failureText: "Engineering pack rejection failed",
+      });
     },
-    [readJson, refreshEngineeringKnowledgePacks, setEngineeringKnowledgeBusy, setEngineeringKnowledgeError],
+    [requestVersionAction],
   );
 
   const handleAssignEngineeringKnowledgeVersion = useCallback(
-    async (versionId: string) => {
-      setEngineeringKnowledgeBusy(true);
-      setEngineeringKnowledgeError(null);
-      try {
-        await readJson(
-          `/admin/chat/api/panel/engineering-knowledge/versions/${encodeURIComponent(versionId)}/assignments`,
-          {
-            method: "POST",
-            body: JSON.stringify({
-              scope_type: "global",
-              assignment_policy: {
-                resolution: "automatic",
-                manual_user_selection: false,
-              },
-            }),
+    (versionId: string) =>
+      requestVersionAction({
+        versionId,
+        action: "assignments",
+        body: {
+          scope_type: "global",
+          assignment_policy: {
+            resolution: "automatic",
+            manual_user_selection: false,
           },
-        );
-        await refreshEngineeringKnowledgePacks();
-      } catch (error) {
-        setEngineeringKnowledgeError(
-          error instanceof Error
-            ? error.message
-            : "Engineering pack assignment failed",
-        );
-      } finally {
-        setEngineeringKnowledgeBusy(false);
-      }
-    },
-    [readJson, refreshEngineeringKnowledgePacks, setEngineeringKnowledgeBusy, setEngineeringKnowledgeError],
+        },
+        failureText: "Engineering pack assignment failed",
+      }),
+    [requestVersionAction],
   );
 
   return {

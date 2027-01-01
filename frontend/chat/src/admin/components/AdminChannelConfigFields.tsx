@@ -1,4 +1,7 @@
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { channelHelp } from "./channelHelp";
+import { useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { text, useLocale } from "../../i18n/index";
+import { channelFieldLabel, channelOptionLabel } from "./channelConfigText";
 import type { AdminChannelConfigFieldRow } from "./channelTypes";
 
 type AdminChannelConfigFieldsProps = {
@@ -9,12 +12,6 @@ type AdminChannelConfigFieldsProps = {
   setChannelFormValues: Dispatch<SetStateAction<Record<string, unknown>>>;
   secretFields?: Record<string, { has_value: boolean }>;
 };
-
-function toFieldLabel(value: string) {
-  return value
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
 
 function isSecretField(field: AdminChannelConfigFieldRow) {
   const name = field.name.toLowerCase();
@@ -35,9 +32,10 @@ export function AdminChannelConfigFields({
   setChannelFormValues,
   secretFields = {},
 }: AdminChannelConfigFieldsProps) {
+  const locale = useLocale();
   if (configFields.length === 0) {
     return (
-      <textarea
+      <textarea aria-label={text(locale, "Configuration JSON", "Konfiguration als JSON")}
         className="admin-panel__form-input"
         rows={10}
         value={channelConfigJson}
@@ -70,7 +68,9 @@ type FieldProps = {
 };
 
 function ChannelConfigField({ field, value, setChannelFormValues, secretFields }: FieldProps) {
-  const fieldLabel = toFieldLabel(field.name);
+  const locale = useLocale();
+  const id = useId();
+  const fieldLabel = channelFieldLabel(field.name, locale);
   const required = field.required ? (
     <span className="admin-form-field__required"> *</span>
   ) : null;
@@ -78,22 +78,22 @@ function ChannelConfigField({ field, value, setChannelFormValues, secretFields }
   return (
     <div className="admin-form-field">
       {field.type === "boolean" ? (
-        <BooleanField field={field} value={value} setChannelFormValues={setChannelFormValues} fieldLabel={fieldLabel} required={required} />
+        <BooleanField id={id} field={field} value={value} setChannelFormValues={setChannelFormValues} fieldLabel={fieldLabel} required={required} />
       ) : (
         <>
-          <label className="admin-form-field__label">
+          <label htmlFor={id} className="admin-form-field__label">
             {fieldLabel}
             {required}
           </label>
-          <FieldInput field={field} value={value} setChannelFormValues={setChannelFormValues} secretFields={secretFields} />
+          <FieldInput id={id} field={field} value={value} setChannelFormValues={setChannelFormValues} secretFields={secretFields} />
         </>
       )}
       {field.type !== "boolean" && field.description ? (
         <div
-          className="admin-panel__cell--muted"
+          id={id + "-help"} className="admin-panel__cell--muted"
           style={{ fontSize: "var(--ds-text-xs)" }}
         >
-          {field.description}
+          {channelHelp(locale, field.description)}
         </div>
       ) : null}
     </div>
@@ -101,12 +101,14 @@ function ChannelConfigField({ field, value, setChannelFormValues, secretFields }
 }
 
 function BooleanField({
+  id,
   field,
   value,
   setChannelFormValues,
   fieldLabel,
   required,
-}: Omit<FieldProps, "secretFields"> & { fieldLabel: string; required: ReactNode }) {
+}: Omit<FieldProps, "secretFields"> & { id: string; fieldLabel: string; required: ReactNode }) {
+  const locale = useLocale();
   return (
     <label className="admin-form-toggle-row">
       <div className="admin-form-toggle-copy">
@@ -115,10 +117,10 @@ function BooleanField({
           {required}
         </span>
         {field.description ? (
-          <div className="admin-form-help">{field.description}</div>
+          <div id={id + "-help"} className="admin-form-help">{channelHelp(locale, field.description)}</div>
         ) : null}
       </div>
-      <span
+      <button type="button" aria-label={fieldLabel} aria-describedby={field.description ? id + "-help" : undefined}
         className={`toggle-switch ${Boolean(value) ? "toggle-switch--on" : ""}`}
         onClick={() =>
           setChannelFormValues((prev) => ({
@@ -128,27 +130,21 @@ function BooleanField({
         }
         role="switch"
         aria-checked={Boolean(value)}
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.key === " " || event.key === "Enter") {
-            setChannelFormValues((prev) => ({
-              ...prev,
-              [field.name]: !Boolean(value),
-            }));
-          }
-        }}
       />
     </label>
   );
 }
 
 // Each kind returns its element directly (no wrapper component), so an input is reused when a field changes kind.
-function FieldInput({ field, value, setChannelFormValues, secretFields }: FieldProps) {
+function FieldInput({ id, field, value, setChannelFormValues, secretFields }: FieldProps & { id: string }) {
+  const [listDraft, setListDraft] = useState<string | null>(null);
+  const input = { id, "aria-describedby": field.description ? id + "-help" : undefined, "aria-required": field.required };
+  const locale = useLocale();
   const update = (next: unknown) => setChannelFormValues((prev) => ({ ...prev, [field.name]: next }));
   const shown = value === undefined || value === null ? "" : String(value);
   if (field.type === "number") {
     return (
-      <input
+      <input {...input}
         type="number"
         className="admin-panel__form-input"
         value={shown}
@@ -158,10 +154,10 @@ function FieldInput({ field, value, setChannelFormValues, secretFields }: FieldP
   }
   if (field.type === "select" && field.options) {
     return (
-      <select className="admin-panel__form-input" value={shown} onChange={(event) => update(event.target.value)}>
+      <select {...input} className="admin-panel__form-input" value={shown} onChange={(event) => update(event.target.value)}>
         {field.options.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {channelOptionLabel(field.name, option, locale)}
           </option>
         ))}
       </select>
@@ -169,22 +165,28 @@ function FieldInput({ field, value, setChannelFormValues, secretFields }: FieldP
   }
   if (field.type === "list") {
     return (
-      <input
+      <input {...input}
         type="text"
         className="admin-panel__form-input"
-        placeholder="comma-separated values"
-        value={Array.isArray(value) ? (value as string[]).join(", ") : shown}
-        onChange={(event) => update(event.target.value.split(",").map((entry) => entry.trim()).filter(Boolean))}
+        placeholder={text(locale, "comma-separated values", "Werte, durch Kommas getrennt")}
+        value={listDraft ?? (Array.isArray(value) ? value.join(", ") : shown)}
+        onBlur={() => setListDraft(null)}
+        onChange={(event) => {
+          const raw = event.target.value;
+          setListDraft(raw);
+          update(raw.split(",").map((entry) => entry.trim()).filter(Boolean));
+        }}
       />
     );
   }
   const secret = isSecretField(field);
   return (
-    <input
+    <input {...input}
       type={secret ? "password" : "text"}
       autoComplete={secret ? "new-password" : undefined}
       className="admin-panel__form-input"
-      placeholder={secret && secretFields[field.name]?.has_value ? "Stored. Leave empty to keep it." : undefined}
+      placeholder={secret && secretFields[field.name]?.has_value
+        ? text(locale, "Stored. Leave empty to keep it.", "Gespeichert. Leer lassen, um den Wert beizubehalten.") : undefined}
       value={shown}
       onChange={(event) => update(event.target.value)}
     />

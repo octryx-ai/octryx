@@ -15,8 +15,8 @@ from ....models import (
     WorkItemChangeUnit,
     WorkRepositoryProfile,
 )
-from ..jira_values import string_list
 from ..plans.redeclare import SUPERSEDED_UNIT_STATUS
+from ..work_item_values import string_list
 
 
 async def _get_work_item(db: AsyncSession, work_item_id: str) -> WorkItem:
@@ -45,7 +45,9 @@ async def _approved_plan(
     ).scalars().first()
 
 
-async def _selected_units(db: AsyncSession, item: WorkItem, raw_ids: Any) -> list[WorkItemChangeUnit]:
+async def selected_change_units(db: AsyncSession, item: WorkItem, raw_ids: Any) -> list[WorkItemChangeUnit]:
+    # The one selection of a coding start: the access check and the execution must see the same units. Only the item's
+    # own, never a superseded one; no ids means all of them.
     ids = string_list(raw_ids)
     stmt = (
         select(WorkItemChangeUnit)

@@ -7,8 +7,8 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
-from app.db import Base
-from app.db.workspace_bound import WorkspaceBound
+from app.orm import Base
+from app.orm.workspace_bound import WorkspaceBound
 from app.time_utils import utc_now
 
 

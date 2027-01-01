@@ -1,5 +1,8 @@
 import type { ThreadGroup } from "../chatThreadTypes";
+import type { Locale } from "../i18n/index";
+import { bulkScopeLabel } from "./threadBulkText";
 import type { ThreadGroupBanner, ThreadGroupBulk } from "./ThreadGroupBulkParts";
+import type { ListedThreadGroup } from "./threadStatus";
 import { groupCheckState, isThreadSelected, type ThreadRef, type ThreadSelection } from "./threadSelection";
 import type { ThreadBulkController } from "./useThreadBulk";
 
@@ -8,15 +11,17 @@ export function threadGroupBanner({
   group,
   query,
   searchCount,
+  locale = "en",
 }: {
   selection: ThreadSelection;
   group: ThreadGroup;
   query: string;
   searchCount: number | undefined;
+  locale?: Locale;
 }): ThreadGroupBanner | null {
   const projectId = group.projectId ?? "";
   const visibleIds = group.sessions.map((thread) => thread.id);
-  const label = query ? `matching “${query}”` : `in ${group.projectName}`;
+  const label = bulkScopeLabel(group.projectName, query, locale);
   const scope = selection.scopes[projectId];
   if (scope) {
     return {
@@ -39,8 +44,9 @@ export function threadGroupBanner({
 
 export function threadGroupBulk(
   threadBulk: ThreadBulkController,
-  group: ThreadGroup,
+  group: ListedThreadGroup,
   orderedRefs: ThreadRef[],
+  locale: Locale = "en",
 ): ThreadGroupBulk {
   const projectId = group.projectId ?? "";
   const visibleIds = group.sessions.map((thread) => thread.id);
@@ -49,11 +55,13 @@ export function threadGroupBulk(
     isSelected: (threadId) => isThreadSelected(threadBulk.selection, { id: threadId, projectId }),
     onToggleRow: (thread, shift) => threadBulk.toggle({ id: thread.id, projectId }, shift, orderedRefs),
     onGroupCheck: () => threadBulk.groupCheck(projectId, visibleIds),
-    banner: threadGroupBanner({
+    // "Select all" is resolved by the server, which does not know the status filter: no offer while one is active.
+    banner: group.statusFilter ? null : threadGroupBanner({
       selection: threadBulk.selection,
       group,
       query: threadBulk.query,
       searchCount: threadBulk.searchOffers[projectId],
+      locale,
     }),
     onSelectScope: () => void threadBulk.selectScope(projectId),
     onClearScope: () => threadBulk.clearScope(projectId),

@@ -1,5 +1,9 @@
 // Folding is a view only: it never moves a box, so a hand-made layout stays as it is.
-import { BOX_HEIGHT, BOX_WIDTH, GROUP_HEAD, GROUP_PAD, type BoxBadge, type GraphArrow, type GraphBox, type GraphGroup, type PhasedGraph, type Point } from "./phasedGraphTypes";
+import { orWord, say } from "./canvasText";
+import { BOX_HEIGHT, BOX_WIDTH, GROUP_HEAD, GROUP_PAD, type BoxBadge, type GraphArrow, type GraphBox, type GraphGroup, type GroupKind, type PhasedGraph, type Point } from "./phasedGraphTypes";
+
+export const groupCount = (count: number, kind: GroupKind | undefined): string => (kind === "steps"
+  ? say(`${count} steps`, `${count} Schritte`) : say(`${count} boxes`, `${count} Boxen`));
 
 export type Frame = { x: number; y: number; width: number; height: number };
 
@@ -16,26 +20,27 @@ export function groupFrame(members: string[], positions: Map<string, Point>, hei
 export function foldedBox(group: GraphGroup, graph: PhasedGraph): GraphBox {
   const members = group.members.map((id) => graph.boxes.find((box) => box.id === id)!);
   const badges: BoxBadge[] = [];
+  const repeated = say("↻ repeats", "↻ wiederholt sich");
   for (const badge of members.flatMap((box) => box.badges)) {
     const inside = group.members.includes(badge.target);
-    const label = inside ? badge.label.replace(/^↻ back to .*?( \(max \d+\))?$/, "↻ repeats$1") : badge.label;
+    const label = inside && badge.tone === "loop" ? `${repeated}${/ \(max \d+\)$/.exec(badge.label)?.[0] ?? ""}` : badge.label;
     if (!badges.some((item) => item.label === label)) badges.push({ ...badge, label });
   }
   // A loop inside the group disappears with the fold; the folded box says it repeats instead.
   for (const arrow of graph.arrows) {
     if (!arrow.loop || arrow.badge || !group.members.includes(arrow.source) || !group.members.includes(arrow.target)) continue;
-    const label = `↻ repeats${arrow.maxIterations ? ` (max ${arrow.maxIterations})` : ""}`;
+    const label = `${repeated}${arrow.maxIterations ? ` (max ${arrow.maxIterations})` : ""}`;
     if (badges.some((item) => item.label === label)) continue;
     badges.unshift({ tone: "loop", label, target: arrow.target, title: arrow.title || label, edgeIds: [...arrow.edgeIds],
       when: arrow.when });
   }
-  const count = group.kind === "steps" ? `${members.length} steps` : `${members.length} boxes`;
+  const count = groupCount(members.length, group.kind);
   return {
     id: group.id,
     kind: "group",
     family: group.family,
-    kindLabel: "Group",
-    kindLine: `Group · ${count}`,
+    kindLabel: say("Group", "Gruppe"),
+    kindLine: `${say("Group", "Gruppe")} · ${count}`,
     title: group.title,
     subtitle: (group.kind === "phase" || !group.kind ? members.slice(1) : members).map((box) => box.title).join(" · "),
     errorPath: false,
@@ -77,8 +82,8 @@ export function foldArrows(arrows: GraphArrow[], groups: GraphGroup[], folded: R
     const key = `${source}->${target}`;
     const existing = seen.get(key);
     if (existing) {
-      if (arrow.label && !existing.label.split(" or ").includes(arrow.label)) {
-        existing.label = existing.label ? `${existing.label} or ${arrow.label}` : arrow.label;
+      if (arrow.label && !existing.label.split(orWord()).includes(arrow.label)) {
+        existing.label = existing.label ? `${existing.label}${orWord()}${arrow.label}` : arrow.label;
       }
       if (existing.tone !== arrow.tone) existing.tone = "neutral";
       continue;

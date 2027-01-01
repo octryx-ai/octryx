@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.models import Scheduler, Task, WorkItem, WorkItemStateEvent, WorkItemSyncRun
+from app.models import Scheduler, Task, WorkItem, WorkItemStateEvent, WorkItemSyncConfig, WorkItemSyncRun
 from app.services.secure_work.intake.scheduled import run_scheduled_intake
 from app.services.secure_work.servicenow.config import normalize_intake
 from app.services.secure_work.servicenow.intake import (
@@ -15,6 +15,7 @@ from app.services.secure_work.servicenow.intake import (
     put_intake,
     run_intake,
 )
+from app.services.work_item_analysis.auto_start import auto_analyze_after_sync
 from tests.servicenow_intake_support import (
     CHANGES_PATH,
     INCIDENTS_PATH,
@@ -38,7 +39,8 @@ def sn(monkeypatch):
 
 async def _intake(db, payload=None, **connection):
     project_id, admin = await workspace(db, **connection)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", **(payload or {})}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", **(payload or {})}, user=admin,
+                           activate_new=True)
     await db.commit()
     return project_id, admin, row
 
@@ -163,7 +165,7 @@ async def test_the_table_api_style_lists_active_records_with_display_values(db, 
     await run_intake(db, row=row, user=admin, dry_run=False)
     path, params, _auth = sn.api_requests[-1]
     assert path == TABLE_PATH and params["sysparm_query"] == "priority=1^ORDERBYDESCnumber"
-    assert params["sysparm_display_value"] == "true"
+    assert params["sysparm_display_value"] == "all"
     assert set(await _items(db, project_id)) == {"INC0000001"}
 
 
@@ -205,7 +207,7 @@ async def test_the_schedule_is_a_deterministic_task_and_runs_the_sync(db, sn):
     class Run:
         output = None
 
-    output = await run_scheduled_intake(db, task=task, task_run=Run())
+    output = await run_scheduled_intake(db, task=task, task_run=Run(), analyze=auto_analyze_after_sync)
     assert output["summary"]["imported"] == 3 and output["mode"] == SERVICENOW_SYNC_TASK_TYPE
     await put_intake(db, project_id=project_id, payload={"connection_id": "default", "schedule": {"preset": "manual"}},
                      user=admin)
@@ -224,6 +226,12 @@ async def test_the_scheduler_entry_still_runs_jira_tasks(db, monkeypatch):
         return {"mode": "jira"}
 
     monkeypatch.setattr(jira_sync_task, "run_scheduled_jira_work_item_sync", jira)
-    task = Task(dispatch_binding="task_definition", name="j", task_type="secure_work_jira_sync", config={}, owner_id="x")
-    assert await run_scheduled_intake(db, task=task, task_run=None) == {"mode": "jira"}
+    project_id, admin = await workspace(db)
+    row = WorkItemSyncConfig(name="j", project_id=project_id, source_type="jira", created_by=admin.id, is_active=True)
+    db.add(row)
+    await db.commit()
+    task = Task(dispatch_binding="task_definition", name="j", task_type="secure_work_jira_sync",
+                project_id=project_id, config={"sync_config_id": row.id}, owner_id=admin.id)
+    assert await run_scheduled_intake(db, task=task, task_run=None, analyze=None) == {
+        "mode": "jira", "auto_analyze": {"started": 0, "results": [], "error": "auto_analyze_not_configured"}}
     assert calls == ["secure_work_jira_sync"]

@@ -12,24 +12,31 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models.project.knowledge_evidence import (
     OUTBOX_OPERATION_PARSE_REVISION,
     OUTBOX_OPERATION_PROJECT_REVISION,
+    OUTBOX_STATE_APPLIED,
     OUTBOX_STATE_DEAD_LETTER,
     OUTBOX_STATE_PENDING,
+    PROJECTION_FAILURE_PARSER_PARTIAL,
+    REVISION_STATE_PROJECTED,
     KnowledgeProjectionOutboxEntry,
+    KnowledgeSourceRevision,
 )
 from ....models.security.compliance_audit import AUDIT_RUNTIME_ACTION, OUTCOME_ALLOWED
 from ....time_utils import utc_now
 from ...compliance_audit.service import create_audit_record
+from ...projection_recovery_vocabulary import (
+    ALL_RECOVERY_OPERATIONS,
+    AUDIT_RESOURCE_TYPE,
+    RECOVERY_OPERATION_REQUEUE,
+    RECOVERY_RESULT_REQUEUED,
+    RECOVERY_RESULT_RETRY_SCHEDULED,
+    REQUEUE_OPERATIONS,
+)
 from ...request_context import get_current_request_id, safe_request_id
 from ..access.authorization import AuthorizedWorkspace, WorkspaceWriteForbiddenError
 from ..ledger.errors import EvidenceLedgerContractError, EvidenceRecordNotFoundError
 from .recovery_vocabulary import (
     _MAX_ACTOR_ROLE_CHARS,
     _MAX_ID_CHARS,
-    ALL_RECOVERY_OPERATIONS,
-    AUDIT_RESOURCE_TYPE,
-    RECOVERY_RESULT_REQUEUED,
-    RECOVERY_RESULT_RETRY_SCHEDULED,
-    REQUEUE_OPERATIONS,
     ProjectionRecovery,
     _audit_details,
     _Obligation,
@@ -48,6 +55,7 @@ async def _load(db: AsyncSession, project_id: str, revision_id: str, now: dateti
                 KnowledgeProjectionOutboxEntry.state,
                 KnowledgeProjectionOutboxEntry.next_attempt_at,
                 KnowledgeProjectionOutboxEntry.operation,
+                KnowledgeProjectionOutboxEntry.last_failure,
             ).where(
                 KnowledgeProjectionOutboxEntry.project_id == project_id,
                 KnowledgeProjectionOutboxEntry.revision_id == revision_id,
@@ -57,15 +65,44 @@ async def _load(db: AsyncSession, project_id: str, revision_id: str, now: dateti
             )
         )
     ).all()
-    row = next((item for item in rows if item[3] == OUTBOX_OPERATION_PROJECT_REVISION), rows[0] if rows else None)
-    if row is None:
+    by_operation = {item[3]: item for item in rows}
+    project = by_operation.get(OUTBOX_OPERATION_PROJECT_REVISION)
+    parse = by_operation.get(OUTBOX_OPERATION_PARSE_REVISION)
+    if project is None and parse is None:
         raise EvidenceRecordNotFoundError()
-    return _Obligation(entry_id=row[0], state=row[1], next_attempt_at=row[2], due=row[2] <= now)
+    partial = (
+        parse is not None
+        and parse[1] == OUTBOX_STATE_APPLIED
+        and parse[4] == PROJECTION_FAILURE_PARSER_PARTIAL
+        and await _is_projected(db, project_id, revision_id)
+    )
+    # The projection comes first; once it is applied, a parse that is partial or being repeated is what is still open.
+    parse_open = parse is not None and (partial or parse[1] != OUTBOX_STATE_APPLIED)
+    row = parse if project is None or (project[1] == OUTBOX_STATE_APPLIED and parse_open) else project
+    return _Obligation(
+        entry_id=row[0], state=row[1], next_attempt_at=row[2], due=row[2] <= now, partial=partial and row is parse
+    )
+
+
+async def _is_projected(db: AsyncSession, project_id: str, revision_id: str) -> bool:
+    state = await db.execute(
+        select(KnowledgeSourceRevision.state).where(
+            KnowledgeSourceRevision.id == revision_id, KnowledgeSourceRevision.project_id == project_id
+        )
+    )
+    return state.scalar_one_or_none() == REVISION_STATE_PROJECTED
+
+
+def is_dead_letter(state: str) -> bool:
+    return state == OUTBOX_STATE_DEAD_LETTER
 
 
 def _may_apply(obligation: _Obligation, operation: str) -> bool:
     if operation in REQUEUE_OPERATIONS:
-        return obligation.state == OUTBOX_STATE_DEAD_LETTER
+        # A partial parse is repeated only on an explicit request: an identical re-upload must not start one each time.
+        return is_dead_letter(obligation.state) or (
+            obligation.partial and operation == RECOVERY_OPERATION_REQUEUE
+        )
     return obligation.state == OUTBOX_STATE_PENDING and not obligation.due
 
 
@@ -76,6 +113,11 @@ async def _apply(
     # it.
     if operation in REQUEUE_OPERATIONS:
         conditions = (KnowledgeProjectionOutboxEntry.state == OUTBOX_STATE_DEAD_LETTER,)
+        if obligation.partial:
+            conditions = (
+                KnowledgeProjectionOutboxEntry.state == OUTBOX_STATE_APPLIED,
+                KnowledgeProjectionOutboxEntry.last_failure == PROJECTION_FAILURE_PARSER_PARTIAL,
+            )
         # ``projected_through_ordinal`` is deliberately absent: the cursor is
         # already-projected work, and rewinding it would re-upsert spans.
         values: dict[str, object] = {

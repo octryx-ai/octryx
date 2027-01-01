@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 
-import { ADMIN_AREA_CONFIGS, resolveAdminAreaTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, resolveAdminAreaTab } from "../../src/features/navigation/adminPanelAreas.ts";
 import { ADMIN_PAGE_PURPOSE } from "../../src/admin/config/pagePurpose.ts";
 import { changesOf, draftOf, fieldErrorsOf } from "../../src/admin/components/connections/connectionDraft.ts";
 import {
@@ -499,7 +499,7 @@ test("rendered detail: secrets show set per field; Test hidden for untestable ty
 // under "Earlier".
 import { visibleAccessFields } from "../../src/admin/components/connections/authFields.ts";
 import { errorSentence, recentErrorCount, splitErrors } from "../../src/admin/components/connections/connectionErrors.ts";
-import { ADMIN_ENTRIES } from "../../src/admin/config/adminEntries.ts";
+import { ADMIN_ENTRIES } from "../../src/features/navigation/adminEntries.ts";
 
 const field = (key, extra = {}) => ({ key, label: key, required: false, secret: false, kind: "text", options: [], authKinds: [], ...extra });
 const JIRA_FIELDS = [field("jira_url", { kind: "url" }), field("jira_auth_mode", { kind: "select" }), field("jira_email"),

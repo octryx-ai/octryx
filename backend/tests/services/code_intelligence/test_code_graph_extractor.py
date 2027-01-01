@@ -4,11 +4,11 @@ import uuid
 from pathlib import Path
 
 import pytest
+from octryx_code_intelligence.native.graph_language_extractors import list_native_language_extractors
 from sqlalchemy import select
 
 from app.models import CodeGraphFile, CodeGraphStaleness, Project
 from app.services.code_intelligence.graph_extractor import build_native_code_graph_payload
-from app.services.code_intelligence.graph_language_extractors import list_native_language_extractors
 from app.services.code_intelligence.indexing import (
     run_code_index,
 )
@@ -206,3 +206,29 @@ async def test_native_indexing_persists_parse_failures_without_aborting(db, tmp_
     ).scalar_one()
     assert staleness.status == "error"
     assert "SyntaxError" in staleness.reason
+
+
+@pytest.mark.parametrize("problem", ["too_large", "invalid_encoding", "grew_after_listing"])
+def test_unscanned_resource_paths_still_disambiguate_deployment_candidates(tmp_path, problem):
+    from octryx_code_intelligence.resources import MAX_FILE_CHARS
+
+    other = "other/settings/main.ini"
+    content = b"\xff" if problem == "invalid_encoding" else b"x" * (MAX_FILE_CHARS + 1)
+    resources = []
+    for path, data in {
+        "run.properties": b"config=/opt/settings/main.ini",
+        "settings/main.ini": b"enabled=true",
+        other: content,
+    }.items():
+        target = tmp_path / path
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(data)
+        size = 1 if path == other and problem == "grew_after_listing" else len(data)
+        resources.append({"path": path, "size_bytes": size})
+    payload = build_native_code_graph_payload(repo_root=tmp_path, snapshot={"graph_resources": resources})
+    assert not any(edge["kind"] == "runtime_reference" for edge in payload["edges"])
+    [unscanned] = [node for node in payload["nodes"] if node["path"] == other and node["kind"] == "file"]
+    assert unscanned["metadata"]["content_sha256"] == ""
+    assert any(other in warning for warning in payload["resource_warnings"])
+    assert payload["resource_diagnostics"]["scan_incomplete"] is True
+    assert any("ambiguous" in warning for warning in payload["resource_warnings"])

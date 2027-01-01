@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { useAdminNavigation } from "../../adminNavigation";
-import { readJson } from "../../utils/adminPanelHelpers";
-import "../settingsKit/settingsKit.css";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import "../../../features/settingsKit/settingsKit.css";
 import type { Contract, WorkspaceModels } from "./workspaceModelsModel";
 import { contractProblems, modelsSaveBody, readWorkspaceModels, saveErrorText } from "./workspaceModelsModel";
 import { ModelsDefaultsCard, ModelsSeatsCard, ModelsWhichCard, type Level } from "./WorkspaceModelsParts";

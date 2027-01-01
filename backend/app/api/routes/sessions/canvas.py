@@ -8,7 +8,7 @@ from ....models import User
 from ....services.auth import decode_session_stream_token, decode_token, get_current_user
 from ....services.canvas import canvas_manager
 from ....services.data_access import bind_request_viewer
-from ....services.session.collaboration import get_session_access_role, require_session_access
+from ....services.session_contracts.access import get_session_access_role, require_session_access
 
 router = APIRouter(prefix="/api/v1/canvas", tags=["canvas"])
 logger = logging.getLogger(__name__)

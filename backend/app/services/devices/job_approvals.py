@@ -96,7 +96,7 @@ async def _approval_requested(db: AsyncSession, job: DeviceJob, body: dict[str, 
         return existing
     tool = str(body.get("tool") or "")[:120] or "unknown"
     preview = _clip(str(body.get("input_preview") or ""), MAX_PREVIEW_CHARS)
-    from ..agent_gateway.decision_confirmation import device_decision_preview
+    from ..agent_gateway.decision_preview import device_decision_preview
 
     # A run decision shows the owner the platform's full ask text (payload hash first), not only the tool input.
     preview = await device_decision_preview(db, owner_user_id=job.owner_user_id, tool=tool, preview=preview) or preview

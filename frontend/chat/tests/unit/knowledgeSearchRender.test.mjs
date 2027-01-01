@@ -1,68 +1,10 @@
-// Knowledge → Search reading flow (WP rework): toolbar, results rows and status strip,
-// rendered through a transpile + vm harness (no browser; layout itself is unverified here).
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { originalContentUrl } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
-import * as api from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
-import * as request from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
-import * as presenter from "../../src/admin/components/workspaceKnowledge/knowledgeSearchPresenter.ts";
-import * as entryModel from "../../src/chat/knowledge/knowledgeEntryModel.ts";
-import * as entryStatus from "../../src/chat/knowledge/knowledgeEntryStatus.ts";
-import * as searchFacets from "../../src/admin/components/workspaceKnowledge/search/searchFacets.ts";
-import * as searchFamilies from "../../src/admin/components/workspaceKnowledge/search/searchFamilies.ts";
-import * as snippet from "../../src/admin/components/workspaceKnowledge/search/snippet.ts";
-import * as searchProgress from "../../src/admin/components/workspaceKnowledge/search/searchProgress.ts";
-import * as askInChat from "../../src/admin/components/workspaceKnowledge/search/askInChat.ts";
-import * as answerApi from "../../src/admin/components/workspaceKnowledge/search/answerApi.ts";
-import * as dateTime from "../../src/admin/utils/dateTime.ts";
-import * as SidePanel from "../../src/layout/SidePanel.ts";
-import * as connectorFreshness from "../../src/admin/components/workspaceKnowledge/connectorFreshness.ts";
-import * as searchStartModel from "../../src/admin/components/workspaceKnowledge/search/searchStartModel.ts";
-
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
-const { act } = TestRenderer;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const src = fileURLToPath(new URL("../../src/", import.meta.url));
-const modules = { workspaceKnowledgeApi: api, workspaceKnowledgeRequest: request, knowledgeSearchPresenter: presenter, knowledgeEntryModel: entryModel,
-  knowledgeEntryStatus: entryStatus, searchFacets, searchFamilies, snippet, searchProgress, askInChat, answerApi, dateTime, SidePanel, connectorFreshness,
-  searchStartModel };
-
-// Loads a .tsx component; relative imports resolve to stubs, the pure modules above or further .tsx files.
-function load(file, stubs) {
-  const exports = {};
-  const output = ts.transpileModule(fs.readFileSync(path.join(src, file), "utf8"),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(output, { exports, require(name) {
-    if (!name.startsWith(".")) return require(name);
-    if (name.endsWith(".css")) return {};
-    const base = path.basename(name);
-    if (stubs[base]) return stubs[base];
-    if (modules[base]) return modules[base];
-    const target = path.join(path.dirname(file), `${name}.tsx`);
-    if (fs.existsSync(path.join(src, target))) return load(target, stubs);
-    throw new Error(`unexpected import ${name} from ${file}`);
-  } });
-  return exports;
-}
-
-function searchStub() {
-  const state = { busy: false, error: null, query: "", result: null, calls: [] };
-  // Bodies are built inside the vm realm; a JSON copy compares them by value.
-  state.submit = async (body) => { state.calls.push(JSON.parse(JSON.stringify(body))); };
-  return { state, stubs: {
-    useKnowledgeSearch: { useKnowledgeSearch: () => state },
-    KnowledgeEntryOverview: { KnowledgeEntryOverview: () => null },
-    useKnowledgeEntryOverview: { useKnowledgeEntryOverview: () => ({ listing: null }) },
-  } };
-}
+import { originalContentUrl } from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import * as presenter from "../../src/features/workspaceKnowledge/knowledgeSearchPresenter.ts";
+import { act, button, load, renderSearch, searchStub, text } from "./knowledgeSearchHarness.mjs";
 
 const hits = [
   { evidence_key: "web", text: "Jackson 2 ".repeat(40), citation: "Spring Boot 4 release notes, rev 1", source_title: "Release notes",
@@ -72,15 +14,6 @@ const hits = [
   { evidence_key: "bound", text: "Shared passage.", citation: "Team notes, rev 1", source_title: "Team notes",
     source_url: null, source_id: "s9", revision_id: "r9", products: [], version: null, section: null, bound: true, workspace: "Team B" },
 ];
-
-function renderSearch(state, stubs) {
-  const { KnowledgeSearchPanel } = load("admin/components/workspaceKnowledge/KnowledgeSearchPanel.tsx", stubs);
-  let view;
-  act(() => { view = TestRenderer.create(createElement(KnowledgeSearchPanel, { workspaceId: "w1", showOverview: false })); });
-  return view;
-}
-const text = (node) => node.children.map((child) => (typeof child === "string" ? child : text(child))).join("");
-const button = (view, label) => view.root.findAll((n) => n.type === "button" && text(n).startsWith(label))[0];
 
 test("the toolbar is one labelled field with Search and an Options disclosure", () => {
   const { state, stubs } = searchStub();
@@ -215,7 +148,6 @@ test("busy, error and empty answers keep their status, alert and message", () =>
   assert.equal(view.root.findAllByType("ol").length, 0);
   act(() => view.unmount());
 });
-
 const NO_SOURCES = { connectors: [] };
 function renderOverview({ mayAuthor, listing, research, connectors = NO_SOURCES, isAdmin = false }) {
   const calls = [];
@@ -224,8 +156,11 @@ function renderOverview({ mayAuthor, listing, research, connectors = NO_SOURCES,
     knowledgeEntryIntent: { requestDocumentUpload: (id) => calls.push(["upload", id]) },
     knowledgeNavigation: { keepWorkspaceInUrl: (id) => calls.push(["keep", id]) },
     useKnowledgePermissions: { useKnowledgePermissions: () => mayAuthor },
+    installedConnectors: { useInstalledConnectors: () => ({ status: "ready", retry() {}, native: [
+      { key: "confluence", label: "Confluence", knowledge: true, tools: 1 }, { key: "jira", label: "Jira", knowledge: true, tools: 1 },
+    ] }) },
   };
-  const { KnowledgeEntryOverview } = load("chat/knowledge/KnowledgeEntryOverview.tsx", stubs);
+  const { KnowledgeEntryOverview } = load("features/knowledge/KnowledgeEntryOverview.tsx", stubs);
   const overview = { workspaceId: "w1", listing, sourcesFailed: false, connectors, connectorsFailed: false, research, researchFailed: false };
   let view;
   act(() => { view = TestRenderer.create(createElement(KnowledgeEntryOverview, { overview, isAdmin })); });
@@ -233,7 +168,6 @@ function renderOverview({ mayAuthor, listing, research, connectors = NO_SOURCES,
 }
 const source = (id) => ({ source_id: id, source_key: id, display_title: id, revision_count: 1, latest_revision_ordinal: 1 });
 const proposals = { mode: "open", sources: [{ id: "a", state: "proposed" }, { id: "b", state: "proposed" }] };
-
 const syncedSource = (key) => ({ connector_key: key, kind: "jira", state: "active", running: false, scope: {},
   schedule: { enabled: true, interval_minutes: 360, next_run_at: null },
   cursor: { pass_number: 1, pass_started_at: null, completed_passes: 1, last_completed_at: new Date().toISOString() },
@@ -296,7 +230,6 @@ test("an empty workspace offers connecting Confluence or Jira first, upload seco
 });
 
 // ---- UI check K-Search: the area under the field was empty before the first search -----------------
-
 const DAY = 86400000;
 const connector = (key, kind, scope, overrides = {}) => ({
   connector_key: key, kind, scope, products: [], version: null, max_items_per_run: 100, state: "active",
@@ -316,26 +249,29 @@ const OVERVIEW = {
 };
 
 function renderStart(state, overview = OVERVIEW) {
-  const stubs = { ...searchStub().stubs, useKnowledgeSearch: { useKnowledgeSearch: () => state },
-    useKnowledgeEntryOverview: { useKnowledgeEntryOverview: () => overview } };
-  const { KnowledgeSearchPanel } = load("admin/components/workspaceKnowledge/KnowledgeSearchPanel.tsx", stubs);
-  let view;
-  act(() => { view = TestRenderer.create(createElement(KnowledgeSearchPanel, { workspaceId: "w1", showOverview: true })); });
-  return view;
+  return renderSearch(state, { ...searchStub().stubs, useKnowledgeSearch: { useKnowledgeSearch: () => state },
+    useKnowledgeEntryOverview: { useKnowledgeEntryOverview: () => overview } }, true);
 }
 const byId = (view, id) => view.root.findAll((node) => node.props?.["data-testid"] === id);
 
-test("K-Search: before a search, three example questions from the sources, a click runs one", () => {
+test("K-Search: before a search, only documents the server listed are suggested, never an invented question; a click searches one", () => {
   const { state } = searchStub();
   const view = renderStart(state);
-  const examples = byId(view, "search-example").map((node) => text(node));
-  // The failed Jira source still has items to find; the repository never synced, so no question about it.
-  assert.deepEqual(examples, ["What is documented in ENG?", "Which OPS issues are still open?", "What does Runbook say?"]);
-  act(() => byId(view, "search-example")[1].props.onClick());
+  const suggestions = () => byId(view, "search-suggestion");
+  assert.deepEqual(suggestions().map(text), ["Runbook.pdf"]);
+  assert.equal(suggestions()[0].props["aria-label"], "Search for Runbook.pdf");
+  assert.doesNotMatch(text(byId(view, "search-start")[0]), /\?/, "no question made up from a source's name");
+  const input = () => view.root.findAll((node) => node.type === "input" && node.props.type === "text")[0];
+  // Typing narrows the suggested titles without searching.
+  act(() => input().props.onChange({ target: { value: "invoice" } }));
+  assert.equal(suggestions().length, 0);
+  act(() => input().props.onChange({ target: { value: "runb" } }));
+  assert.deepEqual(suggestions().map(text), ["Runbook.pdf"]);
+  assert.equal(state.calls.length, 0);
+  act(() => suggestions()[0].props.onClick());
   assert.equal(state.calls.length, 1);
-  assert.equal(state.calls[0].query_text, "Which OPS issues are still open?");
-  const input = view.root.findAll((node) => node.type === "input" && node.props.type === "text")[0];
-  assert.equal(input.props.value, "Which OPS issues are still open?", "the question stays in the field to change it");
+  assert.equal(state.calls[0].query_text, "Runbook");
+  assert.equal(input().props.value, "Runbook", "the title stays in the field to change it");
   act(() => view.unmount());
 });
 

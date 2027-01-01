@@ -8,11 +8,11 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-import app.services.connector_test.collab as collab_module
+import app.connector_packs.jira.health as jira_health
 import app.services.secure_work.jira.jira_connector as connector_module
 import app.services.secure_work.jira.jira_item_upsert as upsert_module
 from app.models import Project, WorkItem
-from app.tools.jira_impl._jira_api_versions import api_versions, instance_key, remember_api_version
+from app.services.jira_connector.api_versions import api_versions, instance_key, remember_api_version
 from tests.jira_intake_support import create_jira_intake, run_jira_intake
 
 DC_URL = "https://jira.example.com/jira"
@@ -177,11 +177,11 @@ async def test_a_remembered_version_that_stops_answering_falls_back_and_is_repla
 async def test_the_connection_check_remembers_the_version_too(monkeypatch):
     seen: list[str] = []
     transport = _dc_transport(seen)
-    monkeypatch.setattr(collab_module, "egress_transport", lambda *_args, **_kwargs: transport)
+    monkeypatch.setattr(jira_health, "egress_transport", lambda *_args, **_kwargs: transport)
     config = {"jira_url": DC_URL, "jira_username": "u", "jira_password": "p", "jira_auth_mode": "basic"}
 
-    first = await collab_module.test_jira_connection(config, httpx_module=httpx)
-    second = await collab_module.test_jira_connection(config, httpx_module=httpx)
+    first = await jira_health.check(config, httpx_module=httpx)
+    second = await jira_health.check(config, httpx_module=httpx)
 
     assert first["ok"] is True and second["ok"] is True
     assert "REST API 2" in second["summary"]

@@ -9,9 +9,9 @@ import pytest
 from app.services.content_detection.custom_validation import check_detector_set
 from app.services.content_detection.scanner import Segment
 from app.services.content_routing.decision import decide_model_content, scan_for
-from app.services.policy_engine.draft_shadow import pending_buckets
-from app.services.policy_engine.runtime import current_runtime, set_policy_runtime
-from app.services.policy_engine.shadow import LegacyDecision
+from app.services.policy_evaluation.draft_shadow import pending_buckets
+from app.services.policy_evaluation.runtime import current_runtime, set_policy_runtime
+from app.services.policy_evaluation.shadow import LegacyDecision
 from tests.content_detection.content_admission_support import BLOCK_IBAN, IBAN
 from tests.model_gateway.conftest import ALIAS, verified_admission
 from tests.policy_engine_support import use_custom_policies
@@ -53,7 +53,7 @@ def test_draft_shadow_sees_draft_only_custom_detectors():
 
 
 def test_alias_catalog_reads_approved_categories_and_refuses_a_malformed_list():
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
     from tests.model_gateway.conftest import gateway_config
 
     config = gateway_config()
@@ -68,7 +68,7 @@ def test_alias_catalog_reads_approved_categories_and_refuses_a_malformed_list():
 async def test_alias_approvals_snapshot_intersects_providers(db):
     import uuid
 
-    from app.services.policy_engine.runtime import alias_approvals
+    from app.services.policy_evaluation.runtime import alias_approvals
     from tests.model_gateway.conftest import gateway_config, gateway_provider
 
     first, second = gateway_config(), gateway_config()
@@ -94,7 +94,7 @@ def test_model_query_carries_the_snapshot_approvals_and_empty_content():
 
 
 def test_with_sensitive_sets_the_session_categories_only():
-    from app.services.policy_engine.entities import principal_entities, with_sensitive
+    from app.services.policy_evaluation.entities import principal_entities, with_sensitive
 
     session, records = principal_entities("u1", session_id="s1", profile="seat", client="c")
     updated = with_sensitive(session, records, ["pii", "pii", "secrets"])
@@ -106,7 +106,7 @@ def test_with_sensitive_sets_the_session_categories_only():
 def test_sticky_category_on_the_principal_denies_a_clean_request():
     policy = ('@id("pii-stays")\nforbid (principal, action == Action::"call_model", resource)\n'
               'when { principal is AgentSession && principal.sensitive.contains("pii") };')
-    from app.services.policy_engine.entities import principal_entities
+    from app.services.policy_evaluation.entities import principal_entities
 
     use_custom_policies(policy, mode="enforce")
     scans = scan_for([Segment("hello", "prompt")], "ws-1")
@@ -120,7 +120,7 @@ def test_sticky_category_on_the_principal_denies_a_clean_request():
 
 
 def test_a_governed_question_without_its_admission_is_refused_not_turned_into_seat():
-    from app.services.policy_engine.content_points import model_content_query
+    from app.services.policy_evaluation.content_points import model_content_query
 
     with pytest.raises(ValueError):
         model_content_query(route="governed", alias=ALIAS, content={}, workspace_id="ws-1")

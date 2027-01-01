@@ -12,8 +12,8 @@ from sqlalchemy import select
 from app.models import Message, WorkflowRun, WorkflowRunDecision
 from app.services.agent_gateway.identity import GatewayIdentity
 from app.services.agent_gateway.policy import load_workspace_policy
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
-from app.services.agent_gateway.tool_decision import decide_tool_check
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.mcp_governed_knowledge import McpCaller
 from app.services.mcp_workflow_run_tools import mcp_workflow_decide
 from app.services.workflow_runs.limits import pause_run
@@ -254,7 +254,7 @@ async def test_the_prompt_shows_the_payload_hash_first_and_a_too_long_decision_g
 @pytest.mark.asyncio
 async def test_a_terminal_decision_carries_its_channel_and_a_device_approval_shows_the_ask_text(db):
     from app.models import WorkflowRunEvent
-    from app.services.agent_gateway.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL, device_decision_preview
+    from app.services.agent_gateway.decision_preview import WORKFLOW_DECIDE_HOOK_TOOL, device_decision_preview
 
     terminal = await _terminal(db, CONFIRM)
     run = terminal.run

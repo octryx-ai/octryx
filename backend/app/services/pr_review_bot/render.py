@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from ...tools.connectors.review_status_names import REVIEW_CONTEXT
+from ...tool_contracts.review_status_names import REVIEW_CONTEXT
 from .diff_lines import ADDED, CONTEXT, FileChange, line_kind, old_line_of, range_in_diff
+from .provider_contract import plain_suggestion
+from .providers import BOTS
 from .render_summary import acceptance, cell, footer, incremental_lines, walkthrough, where
 from .suggestion_names import problem
 from .suggestion_range import cover
@@ -24,9 +26,9 @@ class InlineComment:
     line: int
     body: str
     start_line: int = 0  # 0: a single-line comment
-    line_type: str = ADDED  # Bitbucket Server/Data Center's anchor line type
+    line_type: str = ADDED  # added or context, for a platform that anchors by it
     finding_id: str = ""  # which finding it carries (its thread is answered by a later pass); not sent
-    old_line: int = 0  # GitLab: a context line's old-side number (it anchors unchanged lines on both sides)
+    old_line: int = 0  # a context line's old-side number, where the platform anchors on both sides
 
     def to_dict(self) -> dict[str, Any]:
         record = {"path": self.path, "line": self.line, "body": self.body, "line_type": self.line_type}
@@ -70,11 +72,9 @@ def _comment_body(finding: dict[str, Any], provider: str, above: int = 0, refuse
     if refused:
         return (f"{body}\n\nSuggested change (apply by hand and complete it: {refused}):\n\n"
                 f"{fence}\n{suggestion.rstrip()}\n{fence}")
-    if provider == "github":
-        return f"{body}\n\n{fence}suggestion\n{suggestion.rstrip()}\n{fence}"
-    if provider == "gitlab":
-        return f"{body}\n\n{fence}suggestion:-{above}+0\n{suggestion.rstrip()}\n{fence}"
-    return f"{body}\n\nSuggested change:\n\n{fence}\n{suggestion.rstrip()}\n{fence}"
+    bot = BOTS.get(provider)
+    written = bot.suggestion if bot is not None else plain_suggestion
+    return f"{body}\n\n{written(fence, suggestion.rstrip(), above)}"
 
 
 def _inline(finding: dict[str, Any], files: dict[str, FileChange], provider: str,
@@ -97,7 +97,8 @@ def _inline(finding: dict[str, Any], files: dict[str, FileChange], provider: str
     source = (sources or {}).get(path.lstrip("./"))
     refused = problem(path, source, start or line, line, suggestion) if suggestion.strip() else ""
     start = 0 if refused else start  # a text block is no range: the comment sits on its line
-    old = old_line_of(files, path, line) if provider == "gitlab" and kind == CONTEXT else 0
+    bot = BOTS.get(provider)
+    old = old_line_of(files, path, line) if bot is not None and bot.old_side_lines and kind == CONTEXT else 0
     return InlineComment(path, line, _comment_body(finding, provider, line - start if start else 0, refused), start,
                          kind, str(finding.get("id") or ""), old)
 

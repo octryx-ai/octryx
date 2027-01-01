@@ -9,9 +9,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
+
 from ..corp_identity.registry import load_registry
 from ..corp_identity.storage import describe_profile_storage_lifecycle
-from ..office.documents import get_office_template_library
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CORP_IDENTITY_ROOT = (REPO_ROOT / "uploads" / "corp-identities").resolve()
@@ -185,7 +186,9 @@ async def collect_disk_hygiene_candidates(
             if candidate is not None:
                 candidates.append(candidate)
 
-    if include_office_import_candidates:
+    if include_office_import_candidates and OFFICE_AVAILABLE:
+        from ..office.documents import get_office_template_library
+
         library = await get_office_template_library(db=db, project_config=None)
         referenced_package_roots = _referenced_office_package_roots(library, import_root=import_root)
         if import_root.exists():

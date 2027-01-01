@@ -6,6 +6,7 @@ from app.services.tool_config.web_url import OPSGENIE_WEB_URL_FIELD, WEB_URL_FIE
 from app.tools.connectors.web_url_sources import WEB_URL_LINKERS
 
 UNSOURCED_REASONS: dict[str, str] = {
+    "cluster_api": "Cluster objects have API identities but no canonical browser page on the configured API server.",
     "aggregate_report": (
         "A multi-resource analysis or report (topology, exposure, drift, posture, cost, timeline): it has no "
         "single item page; the resources it names are cited through the cloud list tools."
@@ -119,7 +120,24 @@ def _linker_field(name: str) -> str:
 
 WEB_URL_LINKED_CONNECTOR_READS: dict[str, str] = {name: _linker_field(name) for name in WEB_URL_LINKERS}
 
+
 UNSOURCED_CONNECTOR_READS: dict[str, str] = {
+    "query_loki": _METRICS,
+    "query_prometheus": _METRICS,
+    "get_pod_logs": _METRICS,
+    "get_k8s_resource_usage": _METRICS,
+    "run_kubectl": _RUNTIME,
+    "kubernetes_topology_snapshot": _AGGREGATE,
+    **{
+        name: "cluster_api"
+        for name in (
+            "describe_k8s_deployment", "describe_k8s_node", "describe_k8s_pod", "get_k8s_configmap",
+            "get_k8s_deployments", "get_k8s_events", "list_failed_pods", "list_k8s_cronjobs",
+            "list_k8s_daemonsets", "list_k8s_endpoints", "list_k8s_hpas", "list_k8s_ingresses",
+            "list_k8s_jobs", "list_k8s_namespaces", "list_k8s_network_policies", "list_k8s_nodes",
+            "list_k8s_pods", "list_k8s_pvcs", "list_k8s_secrets", "list_k8s_services", "list_k8s_statefulsets",
+        )
+    },
     **{
         name: _AGGREGATE
         for name in (

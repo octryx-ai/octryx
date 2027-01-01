@@ -11,7 +11,7 @@ export type WorkNavKey =
 
 export type WorkFilters = {
   search: string;
-  // "jira" or "servicenow" (empty: every source).
+  // A source key of workSourceModel.ts (empty: every source).
   sourceType: string;
   sourceProject: string;
   sourceStatuses: string[];

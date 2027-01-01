@@ -65,20 +65,22 @@ async def test_the_item_scope_key_comes_from_the_source_and_an_unknown_one_is_re
 
 async def test_the_generic_task_type_runs_the_intake_of_its_source(db, sn):
     project_id, admin = await workspace(db)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default"}, user=admin,
+                           activate_new=True)
     await db.commit()
     task = Task(dispatch_binding="task_definition", name="generic", task_type=GENERIC_SYNC_TASK_TYPE, config={"sync_config_id": row.id},
                 owner_id=admin.id, project_id=project_id)
     run = SimpleNamespace(output=None)
-    output = await run_scheduled_intake(db, task=task, task_run=run)
+    output = await run_scheduled_intake(db, task=task, task_run=run, analyze=None)
     assert output["summary"]["imported"] == 2 and run.output is output
     assert {item.source_key for item in (await db.execute(
         select(WorkItem).where(WorkItem.project_id == project_id))).scalars()} == {"INC0000001", "INC0000002"}
 
 
-async def test_the_scheduled_servicenow_sync_starts_the_automatic_analyses(db, sn, monkeypatch):
+async def test_the_scheduled_servicenow_sync_starts_the_automatic_analyses(db, sn):
     project_id, admin = await workspace(db)
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "schedule": {"preset": "every_15_min"}}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", "schedule": {"preset": "every_15_min"}}, user=admin,
+                           activate_new=True)
     await db.commit()
     task = (await db.execute(select(Task).where(Task.task_type == SERVICENOW_SYNC_TASK_TYPE))).scalars().all()
     task = next(entry for entry in task if entry.config["sync_config_id"] == row.id)
@@ -88,9 +90,8 @@ async def test_the_scheduled_servicenow_sync_starts_the_automatic_analyses(db, s
         calls.append((project_id, source_type, actor.id))
         return {"started": 1, "results": []}
 
-    monkeypatch.setattr("app.services.work_item_analysis.auto_start.auto_analyze_after_sync", after_sync)
     run = SimpleNamespace(output=None)
-    output = await run_scheduled_intake(db, task=task, task_run=run)
+    output = await run_scheduled_intake(db, task=task, task_run=run, analyze=after_sync)
     assert calls == [(project_id, "servicenow", admin.id)]
     assert output["auto_analyze"] == {"started": 1, "results": []} and run.output["summary"]["imported"] == 2
 

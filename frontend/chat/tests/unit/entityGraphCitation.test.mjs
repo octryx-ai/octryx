@@ -5,9 +5,10 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import * as links from "../../src/chat/evidence/answerSourceLinks.ts";
-import * as api from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
-import * as request from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import * as i18n from "../../src/i18n/index.ts";
+import * as links from "../../src/features/evidence/answerSourceLinks.ts";
+import * as api from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import * as request from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const exports = {};
@@ -17,6 +18,8 @@ vm.runInNewContext(ts.transpileModule(source, {compilerOptions:{module:ts.Module
     if (name.endsWith("answerSourceLinks")) return links;
     if (name.endsWith("workspaceKnowledgeApi")) return api;
     if (name.endsWith("workspaceKnowledgeRequest")) return request;
+    if (name.endsWith("i18n/index")) return i18n;
+    if (name.endsWith(".css")) return {};
     return require(name);
   },
 });
@@ -46,5 +49,20 @@ test("graph citation never invents a retained link or renders unsafe website URL
   })); });
   assert.equal(view.root.findAllByType("a").length,0);
   assert.match(JSON.stringify(view.toJSON()), /Captured source link unavailable/);
+  act(() => view.unmount());
+});
+
+test("code citations distinguish the cited commit and an independently indexed repository", () => {
+  let view;
+  act(() => { view = TestRenderer.create(createElement(exports.EntityGraphCitation, {
+    workspaceId: "workspace", evidence: { repository: {
+      path: "src/example.py", commit: "a".repeat(40), last_indexed_commit: "b".repeat(40),
+      connector_id: "source", repository_id: "repository",
+    } },
+  })); });
+  const text = JSON.stringify(view.toJSON());
+  assert.match(text, /src\/example.py/);
+  assert.match(text, /aaaaaaaa/);
+  assert.match(text, /bbbbbbbb/);
   act(() => view.unmount());
 });

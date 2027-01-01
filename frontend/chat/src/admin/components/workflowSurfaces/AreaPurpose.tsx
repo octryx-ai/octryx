@@ -1,5 +1,6 @@
-import { useAdminNavigation } from "../../adminNavigation";
-import type { AdminTab } from "../../types/adminPanelTypes.governance";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import type { AdminTab } from "../../../features/governance/adminPanelTypes.governance";
+import { text, useLocale } from "../../../i18n/index";
 import "./areaPurpose.css";
 
 export type AreaPurposeLink = { tab: AdminTab; label: string };
@@ -10,11 +11,12 @@ type Props = { links?: AreaPurposeLink[] };
 // use" are in the page's help (help/<area>/<page>.md), not on the page.
 export function AreaPurpose({ links = [] }: Props) {
   const { openAdminTab } = useAdminNavigation();
+  const locale = useLocale();
   if (!links.length) return null;
   return (
     <div className="area-purpose">
-      <nav className="area-purpose__links" aria-label="Related pages">
-        <span className="area-purpose__label">Related</span>
+      <nav className="area-purpose__links" aria-label={text(locale, "Related pages", "Verwandte Seiten")}>
+        <span className="area-purpose__label">{text(locale, "Related", "Verwandt")}</span>
         {links.map((link) => (
           <button key={link.tab} type="button" className="area-purpose__link" onClick={() => openAdminTab(link.tab)}>
             {link.label}

@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.models import Approval, ChangePreview, User
 from app.models import Session as AgentSession
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.named_connections.routes_model import (
     NAMED_CONNECTIONS_KEY,
     NamedConnectionRoutes,

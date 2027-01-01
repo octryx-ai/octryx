@@ -7,8 +7,9 @@ from app.models import AuditLog, BuiltInToolConfig, ConnectorPolicy, StoredSecre
 from app.services.admin.connector import (
     _admin_connector_activation,
     admin_connector_service,
+    connector_tool_catalog,
 )
-from app.web._helpers.panel_serializers import _serialize_connector
+from app.web.panel_payloads import serialize_connector
 
 
 def test_connector_activation_states_define_runtime_visibility_source_of_truth():
@@ -79,7 +80,7 @@ def test_connector_activation_state_requires_runtime_visible_config_key():
 
 @pytest.mark.asyncio
 async def test_connector_tool_catalog_filters_inactive_and_unconfigured_connector_tools(db):
-    initial_by_name = {entry["name"]: entry for entry in await _admin_connector_activation.list_tool_catalog_payload(db)}
+    initial_by_name = {entry["name"]: entry for entry in await connector_tool_catalog.list_tool_catalog_payload(db)}
     assert "list_oncall" not in initial_by_name
     assert "list_github_action_runs" not in initial_by_name
 
@@ -109,7 +110,7 @@ async def test_connector_tool_catalog_filters_inactive_and_unconfigured_connecto
     )
     await db.commit()
 
-    configured_by_name = {entry["name"]: entry for entry in await _admin_connector_activation.list_tool_catalog_payload(db)}
+    configured_by_name = {entry["name"]: entry for entry in await connector_tool_catalog.list_tool_catalog_payload(db)}
     assert configured_by_name["list_oncall"]["connectors"] == ["pagerduty"]
     assert configured_by_name["list_oncall"]["runtime_visibility"]["visible"] is True
     assert configured_by_name["list_oncall"]["runtime_visibility"]["connector"] == "incident_management"
@@ -140,7 +141,7 @@ async def test_connector_tool_catalog_respects_connector_policy_disabled_tools(d
     )
     await db.commit()
 
-    by_name = {entry["name"]: entry for entry in await _admin_connector_activation.list_tool_catalog_payload(db)}
+    by_name = {entry["name"]: entry for entry in await connector_tool_catalog.list_tool_catalog_payload(db)}
 
     assert "search_jira_tickets" not in by_name
     assert by_name["get_jira_ticket"]["runtime_visibility"]["visible"] is True
@@ -159,7 +160,7 @@ async def test_save_connector_stores_secret_fields_as_secret_refs_and_redacts_pa
             "jira_email": "agent@example.com",
             "jira_token": "jira-token-value",
         },
-        serialize_connector=_serialize_connector,
+        serialize_connector=serialize_connector,
         owner_id=auth_user.id,
     )
 

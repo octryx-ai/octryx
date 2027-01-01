@@ -8,71 +8,20 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..model_gateway.data_policy.classification import DATA_POLICY_CONFIG_KEY
+from ..data_policy_contract import DATA_POLICY_CONFIG_KEY
+from .override_shape import ACCESS_ORDER, OVERRIDES_FIELD, STRICT_SWITCHES, OverrideError, shape_checked
 from .policy_matrix import level_rules
-from .policy_rules import (
-    ACCESS_NONE,
-    ACCESS_READ,
-    ACCESS_READ_WRITE,
-    CONNECTOR_FAMILIES,
-    LevelRules,
-)
+from .policy_rules import LevelRules
+from .workspace_section import write_data_policy_section
 
-OVERRIDES_FIELD = "overrides"
-# The value that restricts, for each switch.
-STRICT_SWITCHES: dict[str, bool] = {
-    "seat_allowed": False,
-    "requires_governed_routing": True,
-    "reranker_allowed": False,
-    "remote_embeddings_allowed": False,
-    "device_runs_allowed": False,
-    "log_masking_required": True,
-}
-_ACCESS_ORDER = {ACCESS_NONE: 0, ACCESS_READ: 1, ACCESS_READ_WRITE: 2}
-MAX_RETENTION_DAYS = 36_500
-
-ERROR_OVERRIDES_INVALID = "classification_overrides_invalid"
-ERROR_OVERRIDE_UNKNOWN = "classification_override_unknown"
 ERROR_OVERRIDE_LOOSER = "classification_override_looser"
 ERROR_LEVEL_MISSING = "classification_override_level_missing"
-
-
-class OverrideError(ValueError):
-    def __init__(self, code: str, path: str, reason: str = "") -> None:
-        super().__init__(f"{path}: {code}")
-        self.code = code
-        self.path = path
-        self.reason = reason
 
 
 def stored_overrides(config: Any) -> dict[str, Any]:
     section = config.get(DATA_POLICY_CONFIG_KEY) if isinstance(config, Mapping) else None
     overrides = section.get(OVERRIDES_FIELD) if isinstance(section, Mapping) else None
     return dict(overrides) if isinstance(overrides, Mapping) else {}
-
-
-def shape_checked(raw: Any) -> dict[str, Any]:
-    if not isinstance(raw, Mapping):
-        raise OverrideError(ERROR_OVERRIDES_INVALID, OVERRIDES_FIELD)
-    checked: dict[str, Any] = {}
-    for key, value in raw.items():
-        path = f"{OVERRIDES_FIELD}.{key}"
-        if key in STRICT_SWITCHES:
-            if type(value) is not bool:
-                raise OverrideError(ERROR_OVERRIDES_INVALID, path)
-            checked[key] = value
-        elif key == "connectors":
-            if not isinstance(value, Mapping) or any(family not in CONNECTOR_FAMILIES or access not in _ACCESS_ORDER
-                                                     for family, access in value.items()):
-                raise OverrideError(ERROR_OVERRIDES_INVALID, path)
-            checked[key] = dict(value)
-        elif key == "transcript_retention_days":
-            if type(value) is not int or not 1 <= value <= MAX_RETENTION_DAYS:
-                raise OverrideError(ERROR_OVERRIDES_INVALID, path)
-            checked[key] = value
-        else:
-            raise OverrideError(ERROR_OVERRIDE_UNKNOWN, path)
-    return checked
 
 
 def checked_overrides(raw: Any, rules: LevelRules) -> dict[str, Any]:
@@ -91,7 +40,7 @@ def checked_overrides(raw: Any, rules: LevelRules) -> dict[str, Any]:
             stricter = {}
             for family, access in value.items():
                 level_access = rules.connector_access(family)
-                if _ACCESS_ORDER[access] > _ACCESS_ORDER[level_access]:
+                if ACCESS_ORDER[access] > ACCESS_ORDER[level_access]:
                     raise OverrideError(ERROR_OVERRIDE_LOOSER, f"{path}.{family}",
                                         f"the level allows only {level_access} for {family}")
                 if access != level_access:
@@ -117,7 +66,7 @@ def apply_overrides(rules: LevelRules, overrides: Mapping[str, Any]) -> LevelRul
     if isinstance(overrides.get("connectors"), Mapping):
         connectors = dict(rules.connectors)
         for family, access in overrides["connectors"].items():
-            if access in _ACCESS_ORDER and _ACCESS_ORDER[access] < _ACCESS_ORDER[rules.connector_access(family)]:
+            if access in ACCESS_ORDER and ACCESS_ORDER[access] < ACCESS_ORDER[rules.connector_access(family)]:
                 connectors[family] = access
         values["connectors"] = connectors
     days = overrides.get("transcript_retention_days")
@@ -146,8 +95,7 @@ WORKSPACE_OVERRIDES_AUDIT_ACTION = "admin.data_classification.workspace_override
 
 async def set_workspace_overrides(db: AsyncSession, *, project: Any, overrides: Any, actor_id: str) -> dict[str, Any]:
     from ...models import AuditLog
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-    from ..model_gateway.data_policy.classification import declared_classification
+    from ..data_policy_contract import declared_classification
 
     config = project.config if isinstance(project.config, Mapping) else {}
     stored = config.get(DATA_POLICY_CONFIG_KEY)
@@ -158,8 +106,7 @@ async def set_workspace_overrides(db: AsyncSession, *, project: Any, overrides: 
     before = stored_overrides(config)
     kept = checked_overrides(overrides, await level_rules(db, level))
     section[OVERRIDES_FIELD] = kept  # always sent: the config merge is one level deep, so {} clears the overrides
-    await apply_project_config_patch(db, project=project, patch={DATA_POLICY_CONFIG_KEY: section},
-                                     actor_user_id=actor_id)
+    await write_data_policy_section(db, project=project, section=section, actor_id=actor_id)
     db.add(AuditLog(user_id=actor_id, action=WORKSPACE_OVERRIDES_AUDIT_ACTION, resource_type="workspace",
                     resource_id=project.id, details={"level": level, "before": before, "after": kept}))
     await db.flush()

@@ -9,11 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_source_acl import KnowledgeWorkspaceAclMarker
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..access.acl_keys import PUBLIC_ACL_KEY
 from ..evidence_index.base import EvidenceIndexClient
 from ..evidence_index.errors import EvidenceIndexContractError
 from ..evidence_index.operations import MARK_UNMARKED_EVIDENCE
-from ..identity.workspace import WorkspaceId
 
 logger = logging.getLogger(__name__)
 

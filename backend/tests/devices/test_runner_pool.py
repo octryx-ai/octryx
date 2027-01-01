@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import select
 
@@ -9,13 +11,13 @@ from app.config import get_settings
 from app.models import DeviceJob, Project, Session, User, UserDevice
 from app.services.devices.hub import device_hub
 from app.services.devices.jobs_channel import DeviceJobHandlers
-from app.services.devices.runner_identity import runner_turn_owner
 from app.services.devices.runner_pool import (
     RUNNER_ACCOUNT_TYPE,
     RUNNER_SERVICE_KIND,
     RUNNER_USERNAME,
     runners_online,
 )
+from app.services.runner_access.runner_identity import runner_turn_owner
 from app.services.workflow_runs.runtime_target.target import target_options
 from tests.devices.device_support import (
     RecordingConnection,
@@ -226,8 +228,8 @@ async def test_a_turn_in_a_private_workspace_reaches_the_runner_and_keeps_it_fro
     from app.services.data_access import as_viewer
     from app.services.devices.channel import DeviceChannelSession
     from app.services.devices.runner_pool import serves_someone_else
-    from app.services.devices.runner_tenant import runner_channel_viewer
     from app.services.project.private_workspace import ensure_private_workspace
+    from app.services.runner_access.runner_tenant import runner_channel_viewer
     from tests.devices.device_support import FakeSocket, SharedSession
 
     runner = await db.get(UserDevice, (await _enroll(client, db)).json()["device"]["id"])
@@ -261,11 +263,10 @@ async def test_a_turn_in_a_private_workspace_reaches_the_runner_and_keeps_it_fro
 
 async def test_a_runners_mcp_calls_act_for_the_turns_owner_and_its_writes_wait_for_approval(
         client, db, auth_headers, auth_user, monkeypatch):
-    import json
-
+    from app.services.approval_resolution.resolution_service import resolve_approval_request
     from app.services.devices.contract import DEVICE_JOB_SCOPES
     from app.services.oauth_provider.tokens import mint_access_token
-    from tests.mcp_claude_code_parity_support import _native
+    from tests.mcp_claude_code_parity_support import _native, checked_turn_session
     from tests.mcp_native_support import mcp_request
 
     _native(db, monkeypatch)
@@ -286,13 +287,104 @@ async def test_a_runners_mcp_calls_act_for_the_turns_owner_and_its_writes_wait_f
     await db.commit()
     assert "workflow_runs" in await call("tool_call", {"name": "product_run_list"}), "acts for the turn's owner"
     write = {"name": "knowledge_episode_summary", "arguments": {"summary": "x"}}
+    headers["X-Octryx-Session"] = await checked_turn_session(db, auth_user.id, project.id, write["name"])
     held = await call("tool_call", write)
     assert held["approval_required"] is True and held["approval_id"], held
-    from app.services.approval.resolution_service import resolve_approval_request
-
     await resolve_approval_request(db, approval_id=held["approval_id"], resolved_by=auth_user.id, status="approved")
     await db.commit()
     assert "approval_required" not in await call("tool_call", write), "the approved write runs"
     project.config = {**(project.config or {}), "tool_policy": {"denylist": ["product_run_list"]}}
     await db.commit()
     assert (await call("tool_call", {"name": "product_run_list"}))["reason"] == "tool_not_offered"
+
+
+@pytest.mark.asyncio
+async def test_pool_prefers_a_fresh_runner_and_refreshes_cached_disconnects(client, db, auth_user):
+    from datetime import timedelta
+
+    from sqlalchemy import update
+
+    from app.services.devices.runner_pool import resolve_runner
+    from app.time_utils import utc_now
+
+    project = (await db.execute(select(Project).where(Project.name == "acme-orders"))).scalar_one()
+    runners = [await db.get(UserDevice, (await _enroll(client, db, name)).json()["device"]["id"])
+               for name in ("old", "new")]
+    old, new = sorted(runners, key=lambda r: r.id)
+    old.last_seen_at = utc_now() - timedelta(seconds=10)
+    new.last_seen_at = utc_now()
+    await db.commit()
+    args = {"owner_user_id": auth_user.id, "workspace_id": project.id}
+    assert (await resolve_runner(db, **args)).device.id == new.id
+    await db.execute(update(UserDevice).where(UserDevice.id == new.id).values(last_seen_at=None)
+                     .execution_options(synchronize_session=False))
+    assert (await resolve_runner(db, **args, previous={"pool": True, "device_id": new.id})).device.id == old.id
+
+
+async def test_stale_runner_preview_and_reversible_pause(client, db):
+    from datetime import timedelta
+
+    from app.services.devices.runner_pool import pause_stale_runners
+    from app.time_utils import utc_now
+
+    old = await _enroll(client, db, name="unused")
+    recent = await _enroll(client, db, name="recent")
+    old_device = await db.get(UserDevice, old.json()["device"]["id"])
+    recent_device = await db.get(UserDevice, recent.json()["device"]["id"])
+    old_device.created_at = utc_now() - timedelta(days=4)
+    old_device.last_seen_at = None
+    recent_device.created_at = old_device.created_at
+    recent_device.last_seen_at = utc_now()
+    await db.flush()
+    assert await pause_stale_runners(db, dry_run=True) == 1
+    assert not old_device.paused
+    assert await pause_stale_runners(db, dry_run=False) == 1
+    assert old_device.paused and not recent_device.paused and not old_device.revoked_at
+    assert await pause_stale_runners(db, dry_run=False) == 0
+
+
+async def test_runner_maintenance_preserves_job_history_and_connected_runners(client, db):
+    from datetime import timedelta
+
+    from app.services.devices.runner_pool import pause_stale_runners
+    from app.time_utils import utc_now
+
+    history, connected = [
+        await db.get(UserDevice, (await _enroll(client, db, name=name)).json()["device"]["id"])
+        for name in ("history", "connected")
+    ]
+    for device in (history, connected):
+        device.created_at = utc_now() - timedelta(days=4)
+        device.last_seen_at = None
+    device_hub._connections[connected.id] = Connected(connected.id)
+    user = await user_named(db, "job-owner")
+    project = (await db.execute(select(Project).where(Project.name == "acme-orders"))).scalar_one()
+    db.add(DeviceJob(device_id=history.id, owner_user_id=user.id, session_id=(await chat_session(db, user)).id,
+                     workspace_id=project.id, folder="/workspace/example", profile="governed", status="idle"))
+    await db.flush()
+    assert await pause_stale_runners(db, dry_run=False) == 0
+    assert not history.paused and not connected.paused
+
+
+async def test_runner_operator_preview_audits_job_visibility_before_reading(db, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from app.services.data_access import viewer
+    from app.services.devices import runner_maintenance as operator
+
+    audits = []
+
+    async def audit(state, actor):
+        audits.append(state.reason)
+
+    @asynccontextmanager
+    async def shared():
+        assert audits == [operator.HISTORY_REASON]
+        assert isinstance(viewer.current_viewer(), viewer.PlatformMaintenance)
+        yield db
+
+    monkeypatch.setattr(viewer, "_audit", audit)
+    monkeypatch.setattr(operator, "async_session_factory", shared)
+    with viewer.reading_as(None):
+        assert await operator.run(False) == 0
+        assert viewer.current_viewer() is None

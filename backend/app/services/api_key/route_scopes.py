@@ -99,6 +99,7 @@ PREFIX_SCOPES: Final[dict[str, RouteScopes]] = {
     "/api/v1/workspaces/{}": WORKSPACE,
     "/api/v1/workspaces/{}/agent-gateway": PEOPLE_ONLY,
     "/api/v1/workspaces/{}/connections": CONNECTORS,
+    "/api/v1/workspaces/{}/integration-catalog": PEOPLE_ONLY,
     "/api/v1/workspaces/{}/integrations": PEOPLE_ONLY,
     "/api/v1/workspaces/{}/invocations": RouteScopes(ANY_KEY, ANY_KEY),
     "/api/v1/workspaces/{}/knowledge": KNOWLEDGE,
@@ -130,6 +131,11 @@ def route_named_scopes() -> frozenset[str]:
 
 
 def required_scope(method: str, path: str) -> str | None:
+    # This query uses a body for a batch of paths. Do not relax the scope for other repository operations.
+    if method.upper() == "POST" and _segments(path) == _segments(
+        "/api/v1/workspaces/{}/repositories/code-graph/change-impact"
+    ):
+        return SOURCE_CONTROL.read
     rule = route_rule(path)
     if rule is None:
         return None

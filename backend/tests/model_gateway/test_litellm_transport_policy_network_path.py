@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
+from app.services.gateway_contract.errors import GATEWAY_STATE_CONFIGURATION_INVALID
 from app.services.model_gateway.litellm import LiteLLMGatewayError, build_gateway_config
 from app.services.model_gateway.litellm.client import LiteLLMGatewayHttpClient
 from app.services.model_gateway.litellm.content_logging import (
@@ -18,7 +19,6 @@ from app.services.model_gateway.litellm.content_logging import (
     CONTENT_LOGGING_DENIAL_PROMPT_RETENTION,
     CONTENT_LOGGING_DENIAL_RESPONSE_RETENTION,
 )
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_CONFIGURATION_INVALID
 from app.services.model_gateway.litellm.network_path import (
     DIRECTION_EGRESS_ONLY,
     HOP_ROLE_DIRECT_EGRESS,

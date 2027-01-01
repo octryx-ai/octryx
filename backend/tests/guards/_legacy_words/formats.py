@@ -23,7 +23,7 @@ EXTERNAL_FORMAT = concept(
             '# A numeric last label is how resolvers accept legacy IPv4 forms ("127.1").'),
     *within("backend/app/services/knowledge/ingestion/media_types.py", "<module>",
             'b"\\xd0\\xcf\\x11\\xe0", # legacy OLE compound file: doc, xls, ppt'),
-    *within("backend/app/services/knowledge/sources/sync/confluence_pinned.py", "<module>",
+    *within("backend/app/connector_packs/confluence/runtime/services/knowledge/sources/sync/confluence_pinned.py", "<module>",
             '"""The pinned source read of one published page: the legacy-view profile, its refusals and its '
             'document."""',
             '"id": "confluence-cloud-legacy-view@2026-10-13",'),
@@ -31,7 +31,7 @@ EXTERNAL_FORMAT = concept(
             "#: OOXML only: legacy binary formats (.doc/.xls/.ppt) are neither read by the engine nor rendered."),
     *within("backend/app/services/office/render_sandbox.py", "<module>",
             "#: OOXML only: the legacy binary import filters (.doc/.xls/.ppt) are not exposed to user files."),
-    *within("backend/app/services/workflow_runs/documentation/knowledge.py", "_pinned_refusal",
+    *within("backend/app/connector_packs/confluence/runtime/services/workflow_runs/documentation/publication_source.py", "pinned_refusal",
             'return CLASS_PARSE_FAILED, "the legacy view read is unavailable for this page (profile removal " \\',
             'return CLASS_PARSE_FAILED, "the pinned read answered outside the legacy-view profile", facts'),
 )

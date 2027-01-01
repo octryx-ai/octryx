@@ -55,7 +55,7 @@ def brief(command: str, output: str, stacks: dict[str, Any] | None = None) -> st
 async def hook_brief(db: Any, workspace_id: str, hook_input: dict[str, Any]) -> str:
     tool_input = hook_input.get("tool_input") if isinstance(hook_input.get("tool_input"), dict) else {}
     response = hook_input.get("tool_response") if isinstance(hook_input.get("tool_response"), dict) else {}
-    from ..agent_gateway.tool_check import shell_command
+    from ..gateway_contract.shell_tools import shell_command
 
     command = shell_command(hook_input.get("tool_name"), tool_input)
     if command is None or settings(command) is None:

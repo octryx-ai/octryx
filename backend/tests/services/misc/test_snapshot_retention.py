@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import BackgroundWorkerRunState, Session
-from app.services.session.workspace import SESSION_WORKSPACE_BASE_DIR_ENV, SessionWorkspaceCleanupWorker
+from app.services.session_workspace.workspace import SESSION_WORKSPACE_BASE_DIR_ENV, SessionWorkspaceCleanupWorker
 from app.services.snapshot import SnapshotService, service
 
 pytestmark = pytest.mark.asyncio

@@ -9,9 +9,6 @@ from dataclasses import dataclass, field
 from .descriptor import ConnectorDescriptor
 from .descriptors import DESCRIPTORS, descriptor_of
 
-CONFLUENCE = "confluence"
-JIRA = "jira"
-SERVICENOW = "servicenow"
 NAMED_CONNECTION_CONNECTORS = tuple(DESCRIPTORS)
 DEFAULT_CONNECTION_NAME = "default"
 MAX_BOUND_SCOPES = 100
@@ -48,7 +45,10 @@ def require_descriptor(tool_name: object) -> ConnectorDescriptor:
     descriptor = descriptor_of(tool_name)
     if descriptor is None:
         labels = ", ".join(item.label for item in DESCRIPTORS.values())
-        raise NamedConnectionError(CODE_CONNECTOR_UNSUPPORTED, f"Named connections exist for {labels}.")
+        raise NamedConnectionError(
+            CODE_CONNECTOR_UNSUPPORTED,
+            f"Named connections exist for {labels}." if labels else "No installed connector has named connections.",
+        )
     return descriptor
 
 
@@ -124,13 +124,10 @@ __all__ = [
     "CODE_SCOPES_INVALID",
     "CODE_SCOPE_BOUND_TWICE",
     "CODE_TOO_MANY",
-    "CONFLUENCE",
     "DEFAULT_CONNECTION_NAME",
-    "JIRA",
     "MAX_BOUND_SCOPES",
     "MAX_CONNECTIONS_PER_SCOPE",
     "NAMED_CONNECTION_CONNECTORS",
-    "SERVICENOW",
     "NamedConnection",
     "NamedConnectionError",
     "bound_elsewhere",

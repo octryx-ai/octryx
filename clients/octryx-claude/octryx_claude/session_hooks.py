@@ -11,7 +11,7 @@ import httpx
 
 from octryx_claude import contract_notices
 
-from . import pipeline, run_contract
+from . import answer_quality, pipeline, run_contract
 from .digest import build_redacted_digest, transcript_inside
 from .handoff_hooks import is_handoff_prompt, run_prompt_handoff, with_notice
 from .hook_evidence import _remember, launcher_texts
@@ -57,6 +57,8 @@ def run_user_prompt_submit(state: LocalState, http: httpx.Client) -> int:
             output = with_notice(None, seat_notice(state))  # a seat failure of the last turn, once
             context = SessionContext.from_env()
             if context is not None:
+                answer_quality.on_hook(state, context, hook_input)
+                output = _with_context(output, "UserPromptSubmit", answer_quality.research_brief(prompt))
                 proposal = _prompt_context(state, context, http, prompt)
                 # The run's current phase for the model; a pending decision and where it is taken for the user.
                 contract = run_contract.current(state, context.session_key)

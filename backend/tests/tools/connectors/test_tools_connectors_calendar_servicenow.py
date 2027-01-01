@@ -8,7 +8,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 from app.models import Approval, Session, User
-from app.services.approval import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services import connector_test_service as connector_test_service_module
 from app.services.connector_test_service import run_connector_connection_test
 from app.tools.connectors import common as connector_common
@@ -71,7 +71,9 @@ async def _fake_token(_context, *, scope):
     return "graph-token"
 
 
-async def _fake_http_json(method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None):
+async def _fake_http_json(
+    method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None, reads=False
+):
     assert headers is not None
     if url.endswith("/calendar/getSchedule"):
         return _GRAPH_SCHEDULES

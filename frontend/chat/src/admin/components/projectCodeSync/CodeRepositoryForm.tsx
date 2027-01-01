@@ -1,5 +1,7 @@
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 
+import { InstalledConnectorsNotice } from "../../../features/connectors/InstalledConnectorsNotice";
+import { installedOptions, isOffered, useInstalledConnectors, withStoredOption, type InstalledConnectorsState } from "../../../features/connectors/installedConnectors";
 import { FormSelectField, FormTextField, FormToggleRow, type FieldOption } from "./CodeRepositoryFields";
 
 type CodeRepositoryFormProps = {
@@ -31,13 +33,18 @@ type CodeRepositoryFormProps = {
   resetProjectCodeRepositoryForm: () => void;
 };
 
-const PROVIDER_OPTIONS: FieldOption[] = [["local", "Local"], ["github", "GitHub"], ["bitbucket", "Bitbucket"]];
+const LOCAL_OPTION: FieldOption = ["local", "Local"];
+// The remote providers this form supports; each is offered only when its connector is installed.
+const REMOTE_OPTIONS: FieldOption[] = [["github", "GitHub"], ["bitbucket", "Bitbucket"]];
 const INDEX_OPTIONS: FieldOption[] = [["auto", "Auto"], ["zoekt", "Zoekt"], ["ripgrep", "Ripgrep fallback"]];
 const SEMANTIC_OPTIONS: FieldOption[] = [["auto", "Auto"], ["lsp", "LSP"], ["regex", "Regex fallback"]];
 const STRUCTURE_OPTIONS: FieldOption[] = [["auto", "Auto"], ["tree-sitter", "Tree-sitter"], ["regex", "Regex fallback"]];
 const GRAPH_OPTIONS: FieldOption[] = [["disabled", "Disabled"], ["auto", "Auto"], ["code_graph", "Native graph"]];
 
-function CodeRepositoryFieldGrid(props: CodeRepositoryFormProps) {
+type ProviderChoice = { installed: InstalledConnectorsState; offered: FieldOption[]; blocked: boolean };
+
+function CodeRepositoryFieldGrid({ installed, offered, blocked, ...props }: CodeRepositoryFormProps & ProviderChoice) {
+  const providers = withStoredOption(offered, props.projectCodeRepositoryProvider, installed.status);
   return (
     <div className="admin-form-grid">
       <FormTextField id="project-code-repo-name" label="Repository name" value={props.projectCodeRepositoryName}
@@ -45,11 +52,12 @@ function CodeRepositoryFieldGrid(props: CodeRepositoryFormProps) {
       <FormTextField id="project-code-repo-root" label="Repo root" value={props.projectCodeRepositoryRoot}
         onChange={props.setProjectCodeRepositoryRoot} placeholder="/workspace/backend" />
       <FormSelectField id="project-code-repo-provider" label="Provider" value={props.projectCodeRepositoryProvider}
-        onChange={props.setProjectCodeRepositoryProvider} options={PROVIDER_OPTIONS} />
+        onChange={props.setProjectCodeRepositoryProvider} options={providers} />
+      <InstalledConnectorsNotice installed={installed} blocked={blocked} none={offered.length === 1} />
       <FormTextField id="project-code-repo-branch" label="Default branch" value={props.projectCodeRepositoryBranch}
         onChange={props.setProjectCodeRepositoryBranch} placeholder="main" />
       <FormTextField id="project-code-repo-remote" label="Remote URL" value={props.projectCodeRepositoryRemoteUrl}
-        onChange={props.setProjectCodeRepositoryRemoteUrl} placeholder="https://github.com/org/repo.git" />
+        onChange={props.setProjectCodeRepositoryRemoteUrl} placeholder="https://git.example.com/org/repo.git" />
       <FormTextField id="project-code-repo-desc" label="Description" value={props.projectCodeRepositoryDescription}
         onChange={props.setProjectCodeRepositoryDescription} placeholder="Primary API codebase" />
       <FormSelectField id="project-code-repo-index" label="Search backend" value={props.projectCodeRepositoryIndexBackend}
@@ -75,12 +83,19 @@ export function CodeRepositoryForm(props: CodeRepositoryFormProps) {
     editingProjectCodeRepositoryId,
     resetProjectCodeRepositoryForm,
   } = props;
+  const installed = useInstalledConnectors();
+  const offered = [LOCAL_OPTION, ...installedOptions(REMOTE_OPTIONS, installed.native)];
+  const blocked = !isOffered(offered, props.projectCodeRepositoryProvider);
+  const submit = (event: FormEvent) => {
+    if (blocked) event.preventDefault();
+    else void handleSaveProjectCodeRepository(event);
+  };
   return (
     <form
       className="admin-modal__stack"
-      onSubmit={(e) => void handleSaveProjectCodeRepository(e)}
+      onSubmit={submit}
     >
-      <CodeRepositoryFieldGrid {...props} />
+      <CodeRepositoryFieldGrid {...props} installed={installed} offered={offered} blocked={blocked} />
       <FormToggleRow
         on={projectCodeRepositoryActive}
         title={projectCodeRepositoryActive ? "Repository active" : "Repository inactive"}
@@ -96,7 +111,7 @@ export function CodeRepositoryForm(props: CodeRepositoryFormProps) {
         <button
           type="submit"
           className="admin-panel__action-btn admin-panel__action-btn--primary"
-          disabled={projectCodeRepositoryLoading}
+          disabled={projectCodeRepositoryLoading || blocked}
         >
           {projectCodeRepositoryLoading
             ? "Saving…"

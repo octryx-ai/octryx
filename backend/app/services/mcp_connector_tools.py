@@ -1,5 +1,5 @@
-"""Read-only connector tools on the Knowledge MCP (Confluence, Jira, ServiceNow, Kubernetes, AWS), chat gates. Each runs
-the same chat tool class behind the chat's dispatch gates."""
+"""Read-only tools of the installed connectors on the Knowledge MCP. Each runs the same chat tool class behind the
+chat's dispatch gates."""
 
 from __future__ import annotations
 
@@ -8,40 +8,20 @@ from typing import Any
 
 import httpx
 
-from app.tools.jira_impl._jira_query_search import SearchJiraTickets
-from app.tools.jira_impl._jira_query_ticket_actions import GetJiraTicket
+from app.connector_registry import mcp_classes, providers
+from app.tool_contracts.context import ToolContext
+from app.tool_contracts.metadata import get_tool_definition_metadata
 
-from ..tools.confluence import GetConfluencePage, SearchConfluence
-from ..tools.connectors.servicenow import (
-    GetServiceNowRecordTool,
-    ListServiceNowChangesTool,
-    ListServiceNowIncidentsTool,
-    ListServiceNowRecordsTool,
-)
-from ..tools.context import ToolContext
-from ..tools.definitions import get_tool_definition_metadata
-from ..tools.knowledge_evidence._scope import authorized_workspace
-from ..tools.knowledge_evidence.confluence_updates import ListConfluencePageUpdatesTool
+from ..tools.knowledge_evidence import authorized_workspace
 from ..tools.visibility import connector_activation_decision
 from .classification_tool_policy import classification_tool_decision
 from .mcp_extra_scope import chat_tool_project_config, refusal
-from .mcp_infra_tools import (
-    AWS,
-    AWS_CREDENTIALS_REQUIRED,
-    AWS_READ_TOOLS,
-    CREDENTIALS_REQUIRED,
-    DEACTIVATED,
-    KUBERNETES,
-    KUBERNETES_READ_TOOLS,
-    audit_platform_credentials,
-    aws_activation,
-    kubernetes_activation,
-    uses_platform_credentials,
-    with_data_notice,
-)
+from .mcp_infra_tools import ACCESS_RULES, audit_platform_credentials, with_data_notice
+from .mcp_providers.contract import DEACTIVATED, ProviderAccess
+from .mcp_read_only_tools import require_read_only
 from .named_connections.route_planner import plan_route
 from .named_connections.tool_routing import routed_execute
-from .policy_engine.request_principal import policy_principal_scope
+from .policy_evaluation.request_principal import policy_principal_scope
 from .tool_access_policy import tool_project_policy_decision
 from .tool_approval.rules import tool_approval_requirement
 
@@ -70,49 +50,30 @@ APPROVAL_REQUIRED = refusal(
     "The Workspace approval policy requires an approval for this tool; run it in Octryx.",
 )
 REQUEST_FAILED = refusal("unavailable", "connector_request_failed", "The connector request failed.")
-KUBERNETES_CREDENTIALS_REQUIRED = refusal(
-    "needs_configuration",
-    CREDENTIALS_REQUIRED,
-    "Kubernetes over MCP needs this Workspace's own k8s_api_url and k8s_token, without kubeconfig or kubectl.",
-)
-AWS_CREDENTIALS_REQUIRED_REFUSAL = refusal(
-    "needs_configuration",
-    AWS_CREDENTIALS_REQUIRED,
-    "AWS over MCP needs this Workspace's own access key id and secret access key or an aws_role_arn; "
-    "the platform's credentials need the admin opt-in allow_platform_credentials on the AWS connector.",
-)
-_CREDENTIAL_REFUSALS = {
-    CREDENTIALS_REQUIRED: KUBERNETES_CREDENTIALS_REQUIRED,
-    AWS_CREDENTIALS_REQUIRED: AWS_CREDENTIALS_REQUIRED_REFUSAL,
-}
 
 
-def require_read_only(tool_name: str) -> None:
-    # Only a connector tool whose metadata says it only reads is served over MCP.
-    metadata = get_tool_definition_metadata(tool_name)
-    if metadata.risk != "read" or metadata.mutates_state or metadata.change_only:
-        raise ValueError(f"MCP connector tools must be read-only: {tool_name}")
+def credentials_refusal(access: ProviderAccess, reason: str) -> dict[str, Any]:
+    return refusal("needs_configuration", reason, access.refusals[reason])
 
 
 class McpConnectorReadTool:
-    def __init__(self, tool: Any, *, connector: str | None = None, activation=None, data_notice: bool = False) -> None:
+    def __init__(self, tool: Any, *, connector: str | None = None, access: ProviderAccess | None = None) -> None:
         self.name = str(tool.name)
         metadata = get_tool_definition_metadata(self.name)
-        if not (metadata.owner_type == "connector" and metadata.connector) and not (connector and activation):
+        if not (metadata.owner_type == "connector" and metadata.connector) and not (connector and access):
             raise ValueError(f"Not a connector tool: {self.name}")
         require_read_only(self.name)
         self.connector = metadata.connector or connector
-        self._activation = activation
-        self._notice = data_notice
+        self._access = access
         self._tool = tool
 
     def _activation_refusal(self, config: dict[str, Any]) -> dict[str, Any] | None:
-        if self._activation is not None:
-            reason = self._activation(config)
+        if self._access is not None:
+            reason = self._access.activation(config)
             if reason is None:
                 return None
-            if reason in _CREDENTIAL_REFUSALS:
-                return dict(_CREDENTIAL_REFUSALS[reason])
+            if reason in self._access.refusals:
+                return credentials_refusal(self._access, reason)
             return _not_active(self.connector) if reason == DEACTIVATED else _not_configured(self.connector)
         active, reason, _ = connector_activation_decision(self.connector, config)
         if active:
@@ -121,7 +82,7 @@ class McpConnectorReadTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         result = await self._execute(params, context)
-        return with_data_notice(result) if self._notice else result
+        return with_data_notice(result) if self._access is not None else result
 
     async def _execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         authorized = await authorized_workspace(params, context)
@@ -150,10 +111,11 @@ class McpConnectorReadTool:
             refused = self._activation_refusal(connection_config) if routed else None
             if refused is not None:
                 return refused
-            if uses_platform_credentials(self.connector, connection_config):
+            opt_in = self._access.platform_opt_in(connection_config) if self._access is not None else None
+            if opt_in:
                 await audit_platform_credentials(
-                    context, tool_name=self.name, workspace_id=authorized.project_id,
-                    connection_id=call_context.connection_id,
+                    context, connector=self.connector, opt_in=opt_in, tool_name=self.name,
+                    workspace_id=authorized.project_id, connection_id=call_context.connection_id,
                 )
             return await self._tool.execute(call_params, call_context)
 
@@ -166,32 +128,17 @@ class McpConnectorReadTool:
 
 
 def _connector_tools() -> dict[str, Any]:
-    tools = [
-        McpConnectorReadTool(tool)
-        for tool in (
-            SearchConfluence(),
-            GetConfluencePage(),
-            SearchJiraTickets(),
-            GetJiraTicket(),
-            GetServiceNowRecordTool(),
-            ListServiceNowRecordsTool(),
-            ListServiceNowIncidentsTool(),
-            ListServiceNowChangesTool(),
-        )
-    ]
-    tools += [
-        McpConnectorReadTool(tool, connector=AWS, activation=aws_activation, data_notice=True)
-        for tool in AWS_READ_TOOLS
-    ]
-    tools += [
-        McpConnectorReadTool(tool, connector=KUBERNETES, activation=kubernetes_activation, data_notice=True)
-        for tool in KUBERNETES_READ_TOOLS
-    ]
+    tools = []
+    ledger = {}
+    for key in sorted(providers(), key=lambda k: providers()[k].knowledge_order):
+        for cls in mcp_classes(key):
+            if cls.name in providers()[key].ledger:
+                require_read_only(cls.name)
+                ledger[cls.name] = cls()
+            else:
+                tools.append(McpConnectorReadTool(cls(), connector=key, access=ACCESS_RULES.get(key)))
     served: dict[str, Any] = {tool.name: tool for tool in tools}
-    # A governed Source Sync ledger read (not a live connector call), already Workspace-scoped and
-    # ACL re-checked by the chat class itself; the chat offers it without a connector gate too.
-    require_read_only("list_confluence_page_updates")
-    served["list_confluence_page_updates"] = ListConfluencePageUpdatesTool()
+    served.update(ledger)
     return served
 
 
@@ -202,5 +149,5 @@ __all__ = [
     "CONNECTOR_NOT_ACTIVE",
     "CONNECTOR_NOT_CONFIGURED",
     "McpConnectorReadTool",
-    "require_read_only",
+    "credentials_refusal",
 ]

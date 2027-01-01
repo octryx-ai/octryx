@@ -8,7 +8,8 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...security_analyzer import normalize_security_analyzer_chain
+from ...command_analysis.contract import normalize_security_analyzer_chain
+from ...config_store.values import set_system_config_value
 from ...system_config import (
     AGENT_EXECUTION_RUNTIME_ALLOW_HOST_FALLBACK_KEY,
     AGENT_EXECUTION_RUNTIME_DOCKER_IMAGE_KEY,
@@ -16,7 +17,6 @@ from ...system_config import (
     AGENT_EXECUTION_RUNTIME_PROVIDER_KEY,
     AGENT_EXECUTION_RUNTIME_SANDBOX_MODE_KEY,
     AGENT_SECURITY_ANALYZER_CHAIN_KEY,
-    set_system_config_value,
 )
 from ._admin_runtime_update_thresholds import (
     DOCKER_LIMIT_SETTINGS,

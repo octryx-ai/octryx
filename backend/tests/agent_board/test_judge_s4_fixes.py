@@ -140,8 +140,8 @@ async def test_an_unknown_section_key_is_echoed_only_when_safe(db, board, key, f
 
 @pytest.mark.asyncio
 async def test_a_secret_section_key_never_reaches_the_audit(db, board):
+    from app.services.agent_board.handoff_actions import handoff_tool_handlers
     from app.services.mcp_work_access import run_secure_work_tool
-    from app.services.mcp_work_handoff_tools import handoff_tool_handlers
 
     with pytest.raises(HTTPException):
         await run_secure_work_tool(db, handlers=handoff_tool_handlers({"x-octryx-session": board.anna_key}),
@@ -173,9 +173,10 @@ async def test_a_failing_automation_never_fails_the_allowance_update(db, board, 
 
 @pytest.mark.asyncio
 async def test_takeover_decisions_need_an_interactive_platform_session(client, db, board):
-    from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
     from app.services.auth.tokens import create_session_stream_token
+    from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
     from app.services.oauth_provider import mint_access_token
+    from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 
     takeover = await board.ben_requests(db)
     path = f"/api/v1/agent-board/takeovers/{takeover['id']}/confirm"

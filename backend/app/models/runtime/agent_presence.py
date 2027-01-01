@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, String, Text
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 

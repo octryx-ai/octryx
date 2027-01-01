@@ -8,14 +8,18 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.mcp_grant_scopes import RUN_TOOL_SCOPES
+from app.tool_contracts.session_run_tools import SessionRunTools
+
 from ..models import User
-from ..tools.result_content import mcp_result_checked
 from .knowledge.access.authorization import authorize_tool_workspace
 from .knowledge.ledger.errors import EvidenceLedgerError
 from .mcp_auto_session import record_mcp_tool_activity
+from .mcp_caller_workspace import failure, resolve_mcp_workspace
 from .mcp_extra_tools import EXTRA_HANDLER_MCP_TOOLS
-from .mcp_governed_knowledge import CHAT_TRANSPORT, McpCaller, failure, resolve_mcp_workspace
+from .mcp_governed_caller import CHAT_TRANSPORT, McpCaller
 from .mcp_knowledge_observability import audit_mcp_knowledge_tool_call, enforce_mcp_knowledge_rate_limit
+from .mcp_result_content import mcp_result_checked
 from .mcp_work_status_tools import mcp_approval_get, mcp_product_run_list
 from .mcp_workflow_run_tools import (
     PHASE_OUTPUT_MCP_HANDLERS,
@@ -31,20 +35,23 @@ from .mcp_workflow_tools import (
 
 Handler = Callable[..., Awaitable[dict[str, Any]]]
 
-PARITY_MCP_TOOLS: dict[str, tuple[Handler, str]] = {
-    "workflow_catalog": (mcp_workflow_catalog, "workflow:read"),
-    "workflow_select": (mcp_workflow_select, "workflow:read"),
-    "workflow_confirm": (mcp_workflow_confirm, "workflow:execute"),
+_RUN_HANDLERS: dict[str, Handler] = {
+    "workflow_catalog": mcp_workflow_catalog,
+    "workflow_select": mcp_workflow_select,
+    "workflow_confirm": mcp_workflow_confirm,
     # The run an octryx-claude session follows, and platform actions on the server for it.
-    "workflow_run_status": (mcp_workflow_run_status, "workflow:read"),
-    "workflow_action_request": (mcp_workflow_action_request, "workflow:execute"),
+    "workflow_run_status": mcp_workflow_run_status,
+    "workflow_action_request": mcp_workflow_action_request,
     # The requester's decision of what the run waits for, only after the user's permission prompt.
-    "workflow_decide": (mcp_workflow_decide, "workflow:execute"),
-    # A phase's structured output on the session's run (only while its phase offers the tool): A's Definition of
-    # Ready, B's test contract, C's reproduction, E's incident hypothesis.
-    **{tool: (handler, "workflow:execute") for tool, handler in PHASE_OUTPUT_MCP_HANDLERS.items()},
-    "approval_get": (mcp_approval_get, "sessions:read"),
-    "product_run_list": (mcp_product_run_list, "sessions:read"),
+    "workflow_decide": mcp_workflow_decide,
+    # A phase's structured output, only while its phase offers the tool.
+    **PHASE_OUTPUT_MCP_HANDLERS,
+    "approval_get": mcp_approval_get,
+    "product_run_list": mcp_product_run_list,
+}
+# A handler without a scope in the contract fails here, at import.
+PARITY_MCP_TOOLS: dict[str, tuple[Handler, str]] = {
+    tool: (handler, RUN_TOOL_SCOPES[tool]) for tool, handler in _RUN_HANDLERS.items()
 }
 # The Knowledge sources listing and answer feedback.
 PARITY_MCP_TOOLS.update(EXTRA_HANDLER_MCP_TOOLS)
@@ -57,7 +64,7 @@ async def run_parity_handler(
 ) -> dict[str, Any]:
     # Inside the session MCP endpoint's chain (``mcp_registry_tools``), which already checked the user, the rate
     # limit and the Workspace and audits the call; only the tool's own scope is left.
-    from .content_security.knowledge_fence import unfenced_result
+    from ..fence_marks import unfenced_result
 
     handler, required_scope = PARITY_MCP_TOOLS[tool_name]
     if required_scope not in caller.scopes:
@@ -70,7 +77,7 @@ async def run_parity_mcp_tool(
     db: AsyncSession, *, caller: McpCaller, tool_name: str, arguments: dict[str, Any]
 ) -> dict[str, Any]:
     # Fence markers the device's model copied are dropped: the fence is only for a model's input.
-    from .content_security.knowledge_fence import unfenced_result
+    from ..fence_marks import unfenced_result
 
     arguments = unfenced_result(arguments)
     handler, required_scope = PARITY_MCP_TOOLS[tool_name]
@@ -116,4 +123,7 @@ async def run_parity_mcp_tool(
     return result
 
 
-__all__ = ["PARITY_MCP_TOOLS", "run_parity_handler", "run_parity_mcp_tool"]
+#: What a surface that runs registry tools passes into its tool context (``ToolContext.run_tools``).
+SESSION_RUN_TOOLS = SessionRunTools(from_chat=run_parity_mcp_tool, in_session=run_parity_handler)
+
+__all__ = ["PARITY_MCP_TOOLS", "SESSION_RUN_TOOLS", "run_parity_handler", "run_parity_mcp_tool"]

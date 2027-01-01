@@ -6,9 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Message, Session
 from ...time_utils import utc_now
-from ..session.run_state import RUN_STATUS_IN_PROGRESS, set_session_run_state
-from ..session.turn_approval_state import begin_chat_turn
-from .rewind import rewind_chat_history
+from ..chat_history.rewind import rewind_chat_history
+from ..session.run_state import set_session_run_state
+from ..session_contracts.paused_turns import begin_chat_turn
+from ..session_contracts.run_state import RUN_STATUS_IN_PROGRESS
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ async def prepare_chat_rerun(
     prompt: str,
 ) -> ChatRerunPreparation:
     """Rewind the thread to ``target_message`` and mark it as the server turn in flight (commits)."""
-    from ..workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+    from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
     rewound = await rewind_chat_history(db, session=session, target_message=target_message, prompt=prompt)
     target_message, clean_prompt = rewound.target_message, rewound.prompt

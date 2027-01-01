@@ -112,11 +112,11 @@ def test_a_product_change_without_a_system_test_does_not_finish_the_phase():
 def test_a_system_test_that_does_nothing_does_not_count():
     from app.services.workflow_runs.octryx.system_tests import empty_tests
 
-    patch = ("diff --git a/tests/system/test_corpus_system.py b/tests/system/test_corpus_system.py\n"
+    patch = ("diff --git a/tests/system/test_corpus_system.py b/tests/system/test_corpus_system.py\n@@ -0,0 +1,7 @@\n"
              "+def test_starts(benchmark_url, playwright):\n+    api = playwright.request.new_context()\n"
              "+    assert api\n+\n"
              "+def test_fails_with_invalid_corpus():\n+    # covered by unit tests\n+    pass\n"
-             "diff --git a/src/benchmark/run.py b/src/benchmark/run.py\n+def test_not_a_system_test():\n+    pass\n")
+             "diff --git a/src/benchmark/run.py b/src/benchmark/run.py\n@@ -0,0 +1,2 @@\n+def test_not_a_system_test():\n+    pass\n")
     change = {"base": "a" * 40, "patch": patch}
     assert empty_tests(SYSTEM, change) == ["tests/system/test_corpus_system.py::test_fails_with_invalid_corpus"]
     system = {"command": SYSTEM, "rule": RULE}
@@ -128,7 +128,7 @@ def test_a_system_test_that_does_nothing_does_not_count():
 def test_a_system_test_without_an_assertion_does_not_count():
     from app.services.workflow_runs.octryx.system_tests import empty_tests
 
-    patch = ("diff --git a/tests/system/test_search_system.py b/tests/system/test_search_system.py\n"
+    patch = ("diff --git a/tests/system/test_search_system.py b/tests/system/test_search_system.py\n@@ -0,0 +1,8 @@\n"
              "+def test_search_text_filter(page, benchmark_url, shot):\n+    page.goto(benchmark_url)\n"
              "+    page.fill(\"input[name='q']\", \"a\")\n+    shot(page, \"search-text-results\")\n+\n"
              "+def test_cards(page, benchmark_url):\n+    page.goto(benchmark_url)\n"

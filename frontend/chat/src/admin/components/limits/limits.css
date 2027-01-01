@@ -7,6 +7,18 @@
   flex-wrap: wrap;
 }
 
+/* The page says in words what is loading; elsewhere the skeleton's label is for screen readers only. */
+.limits__loading .loading-state__label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  color: var(--muted-strong);
+  font-size: var(--ds-text-sm);
+}
+
 .limits__input {
   max-width: 8rem;
 }

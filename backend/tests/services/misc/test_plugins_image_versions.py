@@ -57,6 +57,7 @@ async def test_a_new_image_upgrades_rolls_back_and_switches_off_every_workspace_
     service = await db.get(User, part.installed_by)
     assert (part.scope, part.version, part.source_json["kind"]) == ("platform", "1.1.0", "image")
     assert (service.username, service.is_active) == (SERVICE_USERNAME, False)
+    service_id = service.id
 
     for workspace_id in (ours_id, other_id):
         assert (await _switch(client, user_id, "octryx.release-notes", workspace_id)).status_code == 200
@@ -76,6 +77,14 @@ async def test_a_new_image_upgrades_rolls_back_and_switches_off_every_workspace_
     assert (rows[ours_id].status, rows[other_id].status) == ("active", "disabled")
     assert await _published(db, "release-notes") == (notes_id, notes_version + 1)
     assert (await _published(db, "release-readiness"))[1] is None
+    audits = (await db.execute(select(AuditLog).where(
+        AuditLog.resource_type == "skill_version", AuditLog.user_id == service_id))).scalars().all()
+    published = {row.details["version"]: row.details for row in audits
+                 if row.action == "skill_catalog.published" and row.details["skill_id"] == notes_id}
+    assert {key: published[notes_version + 1][key] for key in ("plugin_version", "previous_version", "approval_mode")
+            } == {"plugin_version": "1.2.0", "previous_version": notes_version, "approval_mode": "plugin_install"}
+    assert any(row.action == "skill_catalog.retired" and row.details.get("replaced_by") == notes_version + 1
+               and row.details["plugin"] == "octryx.release-notes" for row in audits)
     assert await _delivered(db, ours_id) == {"release-notes": ""}
     assert set((await _delivered(db, third_id)).values()) == {"plugin_not_installed_here"}
     assert (await db.get(FlowDefinition, flow_id)).current_version_id == flow_version

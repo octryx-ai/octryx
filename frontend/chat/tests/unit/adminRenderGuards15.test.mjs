@@ -92,12 +92,14 @@ test("the structured graph panel builds chosen layers, filters the report and sh
   const { StructuredGraphPanel } = loadStubbed("admin/components/workspaceKnowledge/StructuredGraphPanel.tsx", ["./HandbookReportView"], {},
     { "./structuredGraphApi": { STRUCTURED_LAYERS: ["manual", "configuration", "operations"], structuredGraphApi: api } });
   const view = await createAsync(createElement(StructuredGraphPanel, { workspaceId: "w1" }));
-  includesAll(text(view.root), ["Structured graph", "Rule-based, cited", "1 sources · 2 nodes · 3 relationships", "not built",
+  assert.equal(all(view, "section")[0].props["aria-label"], "Structured graph", "named, without repeating the page title");
+  assert.deepEqual(all(view, "h2").map(text), ["Handbook vs. reality"]);
+  includesAll(text(view.root), ["Rule-based, cited", "1 sources · 2 nodes · 3 relationships", "not built",
     "No structured graph has been built", "The build runner last reported at now.", "Layers to build", "Build structured graph", "Refresh",
     "Handbook vs. reality", "Filter"]);
   assert.equal(stubs(view, "HandbookReportView").length, 1);
   assert.equal(all(view, "input").length, 6);
-  assert.equal(hostCount(view), 28);
+  assert.equal(hostCount(view), 33);
   act(() => all(view, "input")[1].props.onChange());
   act(() => all(view, "input")[3].props.onChange({ target: { value: "Lock" } }));
   await act(async () => all(view, "form")[0].props.onSubmit({ preventDefault() {} }));
@@ -148,7 +150,7 @@ test("the settings drawer is a labelled dialog that closes on Escape, the backdr
   const focused = [];
   const document = { activeElement: { focus: () => focused.push("back") }, addEventListener: (name, fn) => { listeners[name] = fn; },
     removeEventListener: (name) => { delete listeners[name]; } };
-  const { SettingsDrawer } = loadStubbed("admin/components/projectsTab/SettingsDrawer.tsx", [], { document });
+  const { SettingsDrawer } = loadStubbed("features/projectsTab/SettingsDrawer.tsx", [], { document });
   const closed = [];
   let view;
   act(() => { view = TestRenderer.create(createElement(SettingsDrawer, { eyebrow: "Edit", title: "Harbor", size: "detail", onClose: () => closed.push(1),

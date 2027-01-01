@@ -18,13 +18,14 @@ from ..models.project.knowledge_evidence import (
     KnowledgeSourceRevision,
     KnowledgeSourceRevisionOrigin,
 )
+from .citation_format import markdown_citation
 from .knowledge.access.authorization import authorize_tool_workspace
 from .knowledge.access.source_acl import visible_source
 from .knowledge.ledger.errors import EvidenceLedgerError
 from .knowledge.ledger.queries import DEFAULT_SOURCE_LIMIT, MAX_SOURCE_LIMIT
-from .knowledge.retrieval.locator import markdown_citation
+from .knowledge.memory.answer_feedback import SessionFeedbackRefusedError, submit_session_message_feedback
 from .mcp_extra_scope import refusal
-from .session.feedback import SessionFeedbackRefusedError, submit_session_message_feedback
+from .session.feedback import load_feedback_target
 
 MAX_OFFSET = 10_000
 _MAX_ID_CHARS = 64
@@ -40,6 +41,8 @@ FEEDBACK_MESSAGES = {
     "secret_detected": "A feedback text looks like it contains a credential; nothing was recorded.",
     "workspace_required": "This answer's chat has no Workspace to keep feedback in.",
     "workspace_not_accessible": "No such answer of yours in this Workspace.",
+    "person_rating_exists": "The person already rated this answer; they change it with the chat's thumbs.",
+    "not_active": "This feedback was withdrawn; an agent cannot record it again.",
 }
 
 
@@ -171,6 +174,7 @@ async def mcp_knowledge_feedback(
     try:
         record = await submit_session_message_feedback(
             db,
+            load_target=load_feedback_target,
             session_id=session_id,
             message_id=message_id,
             rating=arguments.get("rating"),
@@ -178,6 +182,7 @@ async def mcp_knowledge_feedback(
             disliked=arguments.get("disliked"),
             aspects=arguments.get("aspects"),
             user_id=str(user.id),
+            submitted_by_agent=True,
         )
     except SessionFeedbackRefusedError as error:
         message = FEEDBACK_MESSAGES.get(error.reason, FEEDBACK_MESSAGES["invalid_request"])
@@ -192,6 +197,8 @@ async def mcp_knowledge_feedback(
         "message_id": record.message_id,
         "rating": record.rating,
         "aspects": dict(record.aspects),
+        # An agent's submission is a report, kept apart from the ratings people gave themselves.
+        "counted_as_person_rating": False,
     }
 
 

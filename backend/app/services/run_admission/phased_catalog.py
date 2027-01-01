@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import FlowDefinition, FlowDefinitionVersion, Project
-from ..platform_agents.catalog import CLASS_ORDER, class_rank
+from ..platform_agent_contracts.ceilings import CLASS_ORDER, class_rank
 
 WORKFLOW_RUN_REQUIRED = "workflow_run_required"
 EXECUTION_KIND_PHASED = "phased"
@@ -20,19 +20,23 @@ def _phases(definition: dict[str, Any]) -> list[dict[str, Any]]:
     return [node for node in definition.get("nodes") or [] if isinstance(node, dict) and node.get("type") == "phase"]
 
 
+def phase_steps(definition: dict[str, Any]) -> list[dict[str, str]]:
+    return [{"title": str(node.get("label") or node.get("id") or "")} for node in _phases(definition)]
+
+
 def highest_class(definition: dict[str, Any]) -> str:
     classes = [str(dict(dict(node.get("config") or {}).get("workflow_contract") or {}).get("capability_class")
                    or "read_only") for node in _phases(definition)]
     return CLASS_ORDER[max((class_rank(item) for item in classes), default=0)]
 
 
-# ``publish_metadata`` flag of a workflow the platform publishes for its own tests (``attention.fixtures``): never
+# ``publish_metadata`` flag of a workflow the platform publishes for its own tests (``companion_fixtures``): never
 # offered to people: the composer would otherwise list them next to the real workflows.
 TEST_FIXTURE_FLAG = "test_fixture"
 
 
 def hidden_from_people(flow: FlowDefinition, version: FlowDefinitionVersion) -> bool:
-    from ..workflow_runs.start_trigger import STARTED_BY_PULL_REQUEST, started_by
+    from app.services.workflow_run_contracts.start_trigger import STARTED_BY_PULL_REQUEST, started_by
 
     if dict(version.publish_metadata or {}).get(TEST_FIXTURE_FLAG):
         return True
@@ -69,7 +73,7 @@ async def published_phased_workflows(db: AsyncSession, *, project_id: str | None
             "when_to_use": str(definition.get("when_to_use") or "").strip() or flow.description or "",
             "capability": "diagnosis" if capability_class == "read_only" else "change",
             "capability_class": capability_class,
-            "steps": [{"title": str(node.get("label") or node.get("id") or "")} for node in _phases(definition)],
+            "steps": phase_steps(definition),
             "workflow_id": None,
             "workflow_class": EXECUTION_KIND_PHASED,
             "project_id": flow.project_id,
@@ -82,7 +86,7 @@ async def published_phased_workflows(db: AsyncSession, *, project_id: str | None
 
 
 async def phased_key(db: AsyncSession, key: str, *, project_id: str | None) -> bool:
-    from ..workflow_runs.engine import published_phased_flow
+    from app.services.workflow_run_contracts.published_flows import published_phased_flow
 
     return bool(key) and await published_phased_flow(db, key, project_id) is not None
 

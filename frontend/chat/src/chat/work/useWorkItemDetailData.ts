@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { loadWorkItemChangeUnits } from "./workChangePlanApi";
 import { loadWorkItemLifecycle } from "./workApi";
-import type { WorkItemDetailTab } from "./WorkItemDetailPanel";
+import type { WorkItemDetailTab } from "./workItemDetailTab";
 import type { WorkChangeUnit } from "./workPullRequestTypes";
 import type { WorkItemLifecycle } from "./workItemTypes";
 
@@ -15,7 +15,9 @@ export function useWorkItemDetailData(
   setStarting: (starting: boolean) => void,
 ) {
   const [changeUnits, setChangeUnits] = useState<WorkChangeUnit[]>([]);
-  const [lifecycle, setLifecycle] = useState<WorkItemLifecycle | null>(null);
+  // False while loading and after a failure: only a finished read may say that no impact is recorded.
+  const [changeUnitsLoaded, setChangeUnitsLoaded] = useState(false);
+  const [lifecycle, setLifecycle] =useState<WorkItemLifecycle | null>(null);
   const [changeUnitError, setChangeUnitError] = useState<string | null>(null);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [timelineKey, setTimelineKey] = useState(0);
@@ -24,11 +26,17 @@ export function useWorkItemDetailData(
 
   useEffect(() => {
     let cancelled = false;
+    setChangeUnits([]);
+    setChangeUnitsLoaded(false);
     setChangeUnitError(null);
     setLifecycleError(null);
     setLifecycle(null);
     void loadWorkItemChangeUnits(itemId)
-      .then((units) => { if (!cancelled) setChangeUnits(units); })
+      .then((units) => {
+        if (cancelled) return;
+        setChangeUnits(units);
+        setChangeUnitsLoaded(true);
+      })
       .catch((err) => { if (!cancelled) setChangeUnitError(err instanceof Error ? err.message : "Failed to load repository impact"); });
     void loadWorkItemLifecycle(itemId)
       .then((payload) => { if (!cancelled) setLifecycle(payload); })
@@ -37,7 +45,7 @@ export function useWorkItemDetailData(
   }, [itemId]);
 
   const pullRequests = lifecycle?.pull_requests ?? [];
-  return { changeUnits, pullRequests, lifecycle, changeUnitError, lifecycleError, timelineKey, setTimelineKey };
+  return { changeUnits, changeUnitsLoaded, pullRequests, lifecycle, changeUnitError, lifecycleError, timelineKey, setTimelineKey };
 }
 
 export type WorkItemDetailData = ReturnType<typeof useWorkItemDetailData>;

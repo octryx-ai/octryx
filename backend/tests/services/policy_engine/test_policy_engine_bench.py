@@ -12,11 +12,11 @@ from sqlalchemy import select
 from app.models import PolicyDecisionLog, Project, Session
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
-from app.services.agent_gateway.tool_decision import decide_tool_check
-from app.services.policy_engine.decision_log import flush_decision_log
-from app.services.policy_engine.runtime import current_runtime, set_policy_runtime
-from app.services.policy_engine.shadow import reset_shadow_state
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.policy_engine.test_bench import policy_source_text
+from app.services.policy_evaluation.decision_log import flush_decision_log
+from app.services.policy_evaluation.runtime import current_runtime, set_policy_runtime
+from app.services.policy_evaluation.shadow import reset_shadow_state
 from tests.policy_engine_support import BASE, ROLLOUT_POLICY, approve, bearer, grant_role, make_user, publish
 
 pytestmark = pytest.mark.without_baseline_runtime

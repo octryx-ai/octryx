@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { graphDestination, graphExplorerUrl, graphNotice } from "../../src/admin/components/entityGraph/entityGraphPresentation.ts";
 import { assignTypeSlots, slotColor } from "../../src/admin/components/entityGraph/kgView.ts";
+import { ADMIN_AREA_CONFIGS } from "../../src/features/navigation/adminPanelAreas.ts";
+import { areaTabLabel, areaTitle, navGroupLabel } from "../../src/features/navigation/navigationText.ts";
 
 const payload = (state, nodes=[]) => ({state,nodes});
 test("current graph calls are workspace required and query values cannot escape scope", () => {
@@ -50,8 +52,18 @@ test("unextracted graph guides source preparation and the real admin extraction 
   const notice = graphNotice(payload("not_extracted"), 0, "");
   assert.match(notice.text, /Check source processing, product and version in Documents/);
   assert.match(notice.text, /Uploading alone does not create the graph/);
-  assert.match(notice.text, /Admin › Knowledge › Changes/);
+  assert.match(notice.text, /under Knowledge › Advanced › Changes/);
   assert.match(notice.text, /knowledge authoring access/);
   assert.match(notice.text, /ask your workspace owner/);
   assert.equal(notice.reset, false);
+});
+
+test("the extraction path uses the labels of the navigation in both languages", () => {
+  const group = ADMIN_AREA_CONFIGS.knowledge.groups.find(({ tabs }) => tabs.some((tab) => tab.id === "knowledgeChanges"));
+  for (const [locale, word] of [["en", "under"], ["de", "unter"]]) {
+    const path = [areaTitle(locale, "knowledge"), navGroupLabel(locale, group.label),
+      areaTabLabel(locale, "knowledge", "knowledgeChanges")].join(" › ");
+    const notice = graphNotice(payload("not_extracted"), 0, "", "", locale);
+    assert.ok(notice.text.includes(`${word} ${path}`), `${locale}: ${path}`);
+  }
 });

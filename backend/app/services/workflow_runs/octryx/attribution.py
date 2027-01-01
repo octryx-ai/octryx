@@ -51,7 +51,7 @@ async def moved_to(db: AsyncSession, run: WorkflowRun) -> None:
 
 
 def use_for(session: Any) -> None:
-    from ...observability import attribution
+    from ....metrics import attribution
 
     labels = (getattr(session, "metadata_", None) or {}).get(METADATA_KEY)
     attribution.use(**(labels if isinstance(labels, dict) else {}))

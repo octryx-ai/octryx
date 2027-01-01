@@ -107,7 +107,7 @@ async def _jobs(db, session_id: str) -> list[DeviceJob]:
 
 
 async def _gateway_session(db, admin, project_id: str, key: str) -> Session:
-    from app.services.agent_gateway.contract import EXTERNAL_AGENT_TYPE, SESSION_KEY_METADATA
+    from app.services.gateway_contract.agent import EXTERNAL_AGENT_TYPE, SESSION_KEY_METADATA
 
     session = Session(user_id=admin.id, project_id=project_id, agent_type=EXTERNAL_AGENT_TYPE, status="active",
                       origin="model_gateway", metadata_={SESSION_KEY_METADATA: key})

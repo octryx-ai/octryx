@@ -3,6 +3,9 @@ agent text, never a user prompt, and never selects the agent a turn runs with.""
 
 from typing import Any
 
+from app.services.agent_provider_policy import markers as provider_markers
+from app.services.agent_provider_policy import priority
+
 from ..models import AgentDefinition
 from .agent_mode import DEFAULT_AGENT_MODE_KEY
 
@@ -61,15 +64,24 @@ def classify_agent_catalog_entry(*, agent: AgentDefinition) -> tuple[str, str, b
         return "engineering", "Engineering", True
     if any(
         token in haystack
-        for token in ("jira", "sprint", "release", "project manager", "delivery", "roadmap", "handover")
+        for token in (
+            *provider_markers("delivery-pm"),
+            "sprint",
+            "release",
+            "project manager",
+            "delivery",
+            "roadmap",
+            "handover",
+        )
     ):
         return "delivery-pm", "Delivery & PM", True
     if any(token in haystack for token in ("incident", "sre", "deployment validation", "k8s", "on-call", "operations")):
         return "operations", "Operations", True
-    if any(token in haystack for token in ("knowledge", "document", "confluence", "readme", "trace sync")):
+    if any(
+        token in haystack
+        for token in ("knowledge", "document", *provider_markers("documentation-knowledge"), "readme", "trace sync")
+    ):
         return "documentation-knowledge", "Documentation & Knowledge", True
-    if any(token in haystack for token in ("stable jira worker",)):
-        return "delivery-pm", "Delivery & PM", True
     return "specialized", "Specialized", False
 
 
@@ -77,12 +89,9 @@ def agent_catalog_priority_score(*, agent: AgentDefinition, category_id: str) ->
     normalized_name = str(agent.name or "").strip().lower()
     score = len(list(getattr(agent, "steps", []) or []))
     if category_id == "delivery-pm":
-        if "jira sprint planner" in normalized_name or "jira release coordinator" in normalized_name:
-            score += 40
+        score += priority(normalized_name)
         if "project manager" in normalized_name:
             score += 30
-        if "stable jira worker" in normalized_name:
-            score -= 10
     elif category_id == "engineering":
         if "backend engineer" in normalized_name:
             score += 20

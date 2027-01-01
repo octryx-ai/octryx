@@ -9,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.data_classification.policy_rules import LevelRules
 
+from ..agent_gateway.seat_admission import POINT_SEAT, seat_query
 from ..data_classification.workspace_overrides import workspace_rules_by_id
 from ..model_gateway.data_policy.source import resolve_workspace_data_classification
-from ..policy_engine.points import POINT_SEAT, seat_query
-from ..policy_engine.runtime import maintain_policy_runtime
-from ..policy_engine.shadow import REASON_CEDAR_POLICY_DENIED, LegacyDecision, enforced_denial, shadow_decision
+from ..policy_evaluation.runtime import maintain_policy_runtime
+from ..policy_evaluation.shadow import REASON_CEDAR_POLICY_DENIED, LegacyDecision, enforced_denial, shadow_decision
 from .policy import GatewayPolicy, load_workspace_policy
 from .seat_policy_keys import (
     BASELINE_SEAT_MODELS,

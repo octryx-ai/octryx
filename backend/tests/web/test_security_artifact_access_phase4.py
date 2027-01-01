@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.web import _context as web_context
-from app.web._helpers import api_guards
+from app.services import workspace_root_service
 
 
 async def _register_and_login_user(client, admin_headers: dict[str, str], *, username: str) -> dict[str, str]:
@@ -35,8 +34,7 @@ async def test_admin_cannot_inline_preview_global_html_artifact(client, auth_hea
     artifact_path.parent.mkdir(parents=True, exist_ok=True)
     artifact_path.write_text("<html><body>report</body></html>", encoding="utf-8")
 
-    monkeypatch.setattr(web_context, "WORKSPACE_ROOT", workspace_root.resolve())
-    monkeypatch.setattr(api_guards, "WORKSPACE_ROOT", workspace_root.resolve())
+    monkeypatch.setattr(workspace_root_service, "APP_WORKSPACE_ROOT", workspace_root.resolve())
 
     resp = await client.get(
         "/admin/chat/api/artifact-preview",

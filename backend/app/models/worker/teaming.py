@@ -3,8 +3,9 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import relationship, validates
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...fence_marks import unfence_text
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -74,8 +75,6 @@ class Notification(Base):
     def _unfenced(self, _key, value):
         # A person reads notifications, and fences belong only at a model's input; every notification creator passes
         # here.
-        from ...services.content_security.knowledge_fence import unfence_text
-
         return unfence_text(value)
 
 

@@ -10,8 +10,11 @@ _INTERACTIVE = "needs an interactive (cookie) login"
 _STORE = "needs the Postgres knowledge store or an attachment store, absent in the test database"
 _STATE = "needs route state the generic seed does not build"
 _SAME_REQUEST = "its other path parameter is no seeded row, so the request names nothing that exists"
+_CHAT_MESSAGE = "names a chat message, but message_id seeds a board message (covered by test_answer_corrections)"
 
 NO_POSITIVE_CONTROL: dict[str, str] = {
+    "/api/v1/workspaces/{workspace_id}/knowledge/verifications/{case_id}/evidence case_id":
+        "requires confirmed, matching evidence (see test_verification_evidence_is_workspace_bound)",
     "/admin/chat/api/panel/corp-identities/{profile_id} profile_id": _FILES,
     "/admin/chat/api/panel/corp-identities/{profile_id}/corporate-identity profile_id": _FILES,
     "/admin/chat/api/panel/engineering-knowledge/build-runs/{build_run_id} build_run_id": _PLATFORM,
@@ -19,6 +22,10 @@ NO_POSITIVE_CONTROL: dict[str, str] = {
         "the admin panel leaves out every private Workspace's nodes, its owner's too",
     "/admin/chat/api/panel/rest-apis/{definition_id} definition_id": _PLATFORM,
     "/admin/chat/api/panel/rest-apis/{definition_id}/connections definition_id": _PLATFORM,
+    "/admin/chat/api/sessions/{session_id}/messages/{message_id}/corrections session_id": _CHAT_MESSAGE,
+    "/admin/chat/api/sessions/{session_id}/messages/{message_id}/corrections message_id": _CHAT_MESSAGE,
+    "/chat/api/sessions/{session_id}/messages/{message_id}/corrections session_id": _CHAT_MESSAGE,
+    "/chat/api/sessions/{session_id}/messages/{message_id}/corrections message_id": _CHAT_MESSAGE,
     "/api/v1/admin/policy-engine/policy-sets/{version}/policies/{policy_id:path} policy_id": _SAME_REQUEST,
     "/api/v1/agent-board/handoff-attachments/{attachment_id} attachment_id": _STORE,
     "/api/v1/agent-gateway/git/{run_id}/info/refs run_id": "authenticates with a run-bound git token, not a session",
@@ -31,6 +38,8 @@ NO_POSITIVE_CONTROL: dict[str, str] = {
     "/api/v1/device-jobs/{job_id}/files/{file_id}/content job_id": _INTERACTIVE,
     "/api/v1/device-jobs/{job_id}/files/{file_id}/content file_id": _INTERACTIVE,
     "/api/v1/devices/jobs/{job_id}/session-state job_id":
+        "authenticates with the device credential of the job's active turn, not a session",
+    "/api/v1/devices/jobs/{job_id}/wip-permission job_id":
         "authenticates with the device credential of the job's active turn, not a session",
     "/api/v1/flows/{flow_id}/versions/{version_id}/composition flow_id": _SAME_REQUEST,
     "/api/v1/invocations/{invocation_id}/events/stream invocation_id":

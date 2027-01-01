@@ -99,7 +99,7 @@ def stub_instance(monkeypatch, instance: StubInstance):
     def transport(*_args, inner=None, **_kwargs):
         return inner or instance.transport()
 
-    import app.services.connector_test.servicenow as connection_test
+    import app.connector_packs.servicenow.health as connection_test
     import app.services.knowledge.sources.sync.egress as sync_egress
     import app.tools.connectors.common as connector_common
     import app.tools.connectors.servicenow_scripted_tools as scripted_tools

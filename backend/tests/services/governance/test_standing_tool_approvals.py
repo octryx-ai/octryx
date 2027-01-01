@@ -10,18 +10,18 @@ from sqlalchemy import select
 
 from app.models import Approval, AuditLog, ChangePreview, Project, User, UserProject
 from app.models import Session as ChatSession
+from app.services.approval_resolution.standing import decide_approval_always
 from app.services.auth import create_access_token
 from app.services.change_preview import serialize_change_preview
-from app.services.security_analyzer.contract import SecurityAnalyzerFinding
+from app.services.command_analysis.contract import SecurityAnalyzerFinding
 from app.services.standing_approvals.argument_class import (
     command_argument_class,
     command_review_scope,
     standing_rule_scope,
 )
-from app.services.standing_approvals.decision import decide_approval_always
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.tools.context import ToolContext
-from app.web._helpers.approval_serialization import _serialize_approval
+from app.web.chat.approvals import serialize_approval
 
 POLICY = {"approval_policy": {"require_for_tools": ["run_cli_command"]}}
 
@@ -89,7 +89,7 @@ async def test_always_is_admin_only_answers_the_next_call_and_is_revocable_with_
     blocked = await _call(db, member_session, project, "git status")
     assert blocked["approval_required"] is True
     preview = (await db.execute(select(ChangePreview).where(ChangePreview.approval_id == blocked["approval_id"])))
-    view = _serialize_approval(
+    view = serialize_approval(
         await db.get(Approval, blocked["approval_id"]), change_preview=serialize_change_preview(preview.scalar_one())
     )
     assert view["standingRule"] == {"toolName": "run_cli_command", "argumentClass": "git status"}

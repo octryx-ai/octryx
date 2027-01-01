@@ -1,4 +1,5 @@
-import { useAdminNavigation } from "../../adminNavigation";
+import { text as t, useLocale } from "../../../i18n/index";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 
 type ConnectorOverviewSectionProps = {
   ctx: Record<string, unknown>;
@@ -16,15 +17,16 @@ export function ConnectorOverviewSection({
     setConnectorCatalogSearch,
     setShowAddConnector,
   } = ctx as Record<string, any>;
+  const locale = useLocale();
   const { openAdminTab } = useAdminNavigation();
 
   return (
     <div className="connector-settings__head">
       <button type="button" className="admin-panel__action-btn" onClick={() => openAdminTab("adminConnections")}
         data-testid="connector-settings-back">
-        ← Connections
+        {t(locale, "← Connections", "← Verbindungen")}
       </button>
-      <h3 className="connector-settings__title">Connector settings</h3>
+      <h2 className="connector-settings__title">{t(locale, "Connector settings", "Connector-Einstellungen")}</h2>
       <button
         type="button"
         className="ds-link-button connector-settings__setup"
@@ -33,10 +35,12 @@ export function ConnectorOverviewSection({
           setShowAddConnector(true);
         }}
         disabled={availableConnectors.length === 0}
-        title={availableConnectors.length === 0 ? "Every built-in connector is set up." : "Set up a built-in connector from the catalog"}
+        title={availableConnectors.length === 0
+          ? t(locale, "Every built-in connector is set up.", "Alle integrierten Connectors sind eingerichtet.")
+          : t(locale, "Set up a built-in connector from the catalog", "Einen integrierten Connector aus dem Katalog einrichten")}
         data-testid="connector-add"
       >
-        Set up a built-in connector
+        {t(locale, "Set up a built-in connector", "Integrierten Connector einrichten")}
       </button>
     </div>
   );

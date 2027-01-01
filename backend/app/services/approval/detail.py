@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Approval, User
-from .presentation import approval_texts
+from ..change_preview.presentation import approval_texts
 
 
 async def latest_preview_payload(db: AsyncSession, approval_id: str) -> dict[str, Any] | None:

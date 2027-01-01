@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from ....agent.providers import infer_provider_runtime
+from ....agent.contracts.provider_drivers import infer_provider_runtime
 from ....models import LLMProvider
 
 

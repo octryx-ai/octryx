@@ -1,4 +1,5 @@
 // The actions of one Engineering Pack version: publish a passed draft, assign a published version, reject a draft.
+import { text as t, useLocale } from "../../i18n/index";
 import type { EngineeringKnowledgePackVersion } from "../types/engineeringKnowledgeTypes";
 import type { AdminKnowledgeTabProps } from "./knowledgeTypes";
 
@@ -10,7 +11,14 @@ type PackVersionActionsProps = {
   onReject: AdminKnowledgeTabProps["handleRejectEngineeringKnowledgeVersion"];
 };
 
+const COMPACT_BUTTON_STYLE = {
+  fontSize: "var(--ds-text-2xs)",
+  padding: "0.18rem 0.5rem",
+};
+
 export function PackVersionActions({ version, busy, onPublish, onAssign, onReject }: PackVersionActionsProps) {
+  const locale = useLocale();
+  const undecided = version.status === "draft" || version.status === "pending_review";
   return (
     <div
       style={{
@@ -19,61 +27,37 @@ export function PackVersionActions({ version, busy, onPublish, onAssign, onRejec
         marginLeft: "auto",
       }}
     >
-      {(version.status === "draft" ||
-        version.status === "pending_review") &&
-        version.quality_status === "passed" && (
-          <button
-            type="button"
-            className="admin-panel__action-btn admin-panel__action-btn--primary"
-            style={{
-              fontSize: "var(--ds-text-2xs)",
-              padding: "0.18rem 0.5rem",
-            }}
-            disabled={busy}
-            onClick={() =>
-              void onPublish(
-                version.id,
-              )
-            }
-          >
-            Publish
-          </button>
-        )}
+      {undecided && version.quality_status === "passed" && (
+        <button
+          type="button"
+          className="admin-panel__action-btn admin-panel__action-btn--primary"
+          style={COMPACT_BUTTON_STYLE}
+          disabled={busy}
+          onClick={() => void onPublish(version.id)}
+        >
+          {t(locale, "Publish", "Veröffentlichen")}
+        </button>
+      )}
       {version.status === "published" && (
         <button
           type="button"
           className="admin-panel__action-btn"
-          style={{
-            fontSize: "var(--ds-text-2xs)",
-            padding: "0.18rem 0.5rem",
-          }}
+          style={COMPACT_BUTTON_STYLE}
           disabled={busy}
-          onClick={() =>
-            void onAssign(
-              version.id,
-            )
-          }
+          onClick={() => void onAssign(version.id)}
         >
-          Assign Global
+          {t(locale, "Assign Global", "Global zuweisen")}
         </button>
       )}
-      {(version.status === "draft" ||
-        version.status === "pending_review") && (
+      {undecided && (
         <button
           type="button"
           className="admin-panel__danger-btn"
-          style={{
-            fontSize: "var(--ds-text-2xs)",
-            padding: "0.18rem 0.5rem",
-          }}
+          style={COMPACT_BUTTON_STYLE}
           disabled={busy}
-          onClick={() =>
-            void onReject(
-              version.id,
-            )
-          }
+          onClick={() => void onReject(version.id)}
         >
-          Reject
+          {t(locale, "Reject", "Ablehnen")}
         </button>
       )}
     </div>

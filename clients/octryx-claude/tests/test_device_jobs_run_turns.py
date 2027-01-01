@@ -172,3 +172,29 @@ def test_a_compaction_is_reported_as_the_runs_event(state, monkeypatch):
     session_hooks._report_compaction(state, {"trigger": "auto", "compact_summary": "abc"}, "post", http=None)
     assert sent == [("/sessions/compaction", {"stage": "pre", "trigger": "auto"}),
                     ("/sessions/compaction", {"stage": "post", "trigger": "auto", "summary_chars": 3})]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("capability", ["read_only", None, "change", "deliver"])
+async def test_only_a_changing_phase_publishes_work_in_progress(state, tmp_path, monkeypatch, capability):
+    from octryx_claude import run_wip
+    from tests.device_jobs_support import Prepare
+
+    pushed = []
+
+    def push(folder, run_id, trailer, _permitted):
+        pushed.append(run_id)
+        return {"state": "unchanged"}
+
+    def prepare(*args, **kwargs):
+        session = Prepare()(*args, **kwargs)
+        session.extra["workflow_capability"] = capability
+        return session
+
+    monkeypatch.setattr(run_wip, "push_run_wip", push)
+    driver = FakeDriver()
+    manager, _, repo = _manager(state, tmp_path, driver=driver, prepare=prepare)
+    await manager.handle("job_offer", _offer(repo, workflow_run_id="run-1"))
+    await _settle(manager)
+    assert driver.calls
+    assert pushed == (["run-1"] if capability in ("change", "deliver") else [])

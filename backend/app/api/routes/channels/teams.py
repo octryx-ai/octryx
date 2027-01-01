@@ -6,6 +6,7 @@ from ....models import User
 from ....schemas.core.team import TeamCreateRequest, TeamMemberAddRequest, TeamProjectGrantRequest, TeamResponse
 from ....services.access_control import require_project_access
 from ....services.auth import get_current_user
+from ....services.check_proposals.approver import may_approve
 from ....services.team_notification import add_team_member, create_team, grant_team_project, list_teams
 
 router = APIRouter(prefix="/api/v1/teams", tags=["teams"])
@@ -64,4 +65,5 @@ async def post_team_project(
         current_user=current_user,
         project_id=body.project_id,
         role=body.role,
+        may_approve=may_approve,
     )

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ...tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
+
 from ..tool_approval.rules import tool_approval_requirement
 from .resource_audit import DISPATCH_DISCOVERY, OUTCOME_DENIED, record_mcp_resource_discovery
 from .resource_decision import McpResourceDecision, blocked_mcp_resource_result

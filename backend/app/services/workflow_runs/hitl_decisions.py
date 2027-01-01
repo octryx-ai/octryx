@@ -17,6 +17,8 @@ from .confirmation_steps import (
     _decide_test_contract,
     _decide_watched,
 )
+from .definition_pin import hold_unpinned, require_pinned_definition
+from .execution_authority import hold_revoked
 from .graph import APPROVED, CHANGED, CONFIRMED, REJECTED, STOPPED, SUBJECT_DECISIONS, SUBJECT_FUNCTIONAL_ACCEPTANCE
 from .hitl_actions import (
     _ANSWER_INPUTS,
@@ -46,6 +48,7 @@ from .states import (
 
 
 async def decide(db: AsyncSession, run: WorkflowRun, *, user: User, action: str, body: dict[str, Any]) -> bool:
+    await require_pinned_definition(db, run)
     waiting = _waiting(run)
     if action == "reply":
         await _decide_reply(db, run, user, body)
@@ -62,7 +65,7 @@ async def decide(db: AsyncSession, run: WorkflowRun, *, user: User, action: str,
         if not await _may_allow_tool(db, run, user):
             raise WorkflowRunError("not_requester", "Only the run's requester or its responsible person allows its "
                                                     "steps.", 403)
-        from ..approval.resolution_service import decide_pending_approval
+        from .approvals import decide_pending_approval
 
         decided = await decide_pending_approval(
             db, approval_id=str(waiting.get("approval_id") or ""), resolved_by=user.id,
@@ -174,7 +177,7 @@ async def _decide_approval(db: AsyncSession, run: WorkflowRun, user: User, actio
         waiting = _waiting(run)
     if not await _viewer_may_approve(db, run, user):
         raise WorkflowRunError("four_eyes", "Another admin approves this step (approval rule: four-eyes).", 403)
-    from ..approval.resolution_service import decide_pending_approval
+    from .approvals import decide_pending_approval
 
     approval_id = str(waiting.get("approval_id") or "")
     decided = await decide_pending_approval(db, approval_id=approval_id, resolved_by=user.id,
@@ -203,6 +206,10 @@ async def approval_decided(db: AsyncSession, approval: Approval, *, run: Workflo
             "message": "the approval was not decided in time",
             "resume": {"kind": "approval"},
         })
+        return
+    if await hold_unpinned(db, run, actor_id=approval.approved_by):
+        return  # before anything of the approval is recorded on the run
+    if await hold_revoked(db, run, actor_id=approval.approved_by):
         return
     resolution = None
     actor = await db.get(User, approval.approved_by) if approval.approved_by else None

@@ -1,6 +1,6 @@
 import { FormSection } from "../../layout/FormSection";
 import { SidePanel } from "../../layout/SidePanel";
-import type { ProjectOptionRow, AdminOutboundWebhookRow } from "./webhookTypes";
+import { lastDeliveryFailed, type ProjectOptionRow, type AdminOutboundWebhookRow } from "./webhookTypes";
 
 type Props = {
   show: boolean;
@@ -144,6 +144,11 @@ export function AdminOutboundWebhookDrawer(props: Props) {
           void onSave();
         }}
       >
+        {isEditing && entry && entry.last_error && lastDeliveryFailed(entry) ? (
+          <p className="connect-note connect-note--problem" role="note" data-testid="outbound-webhook-last-error">
+            {`Last delivery failed: ${entry.last_error} · Check the target URL below.`}
+          </p>
+        ) : null}
         <OutboundWebhookTargetSection {...props} />
 
         <OutboundWebhookEventsSection {...props} />

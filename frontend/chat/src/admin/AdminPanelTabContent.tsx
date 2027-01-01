@@ -1,8 +1,8 @@
 // The admin panel content with the derived tab contexts of the container.
 import { AdminPanelContent } from "./components/AdminPanelContent";
 import type { useAdminPanelDerived } from "./hooks/useAdminPanelContainerCore";
-import { readJson } from "./utils/adminPanelHelpers";
-import type { AdminTab } from "./types/adminPanelTypes.governance";
+import { readJson } from "../features/format/adminPanelHelpers";
+import type { AdminTab } from "../features/governance/adminPanelTypes.governance";
 import type { ProjectOption } from "../chatOptionTypes";
 
 type AdminPanelTabContentProps = {

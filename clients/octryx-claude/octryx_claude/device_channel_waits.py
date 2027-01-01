@@ -89,7 +89,7 @@ class ChannelWaits:
         self._status(connected=False, needs_login=reason == "needs_login", idle_reason=reason)
         if retry_after is None and reason == "needs_login":
             retry_after = NEEDS_LOGIN_RETRY_SECONDS
-        watched = [self.state.root / device_state.DEVICE_FILE,
+        watched = [device_state.device_path(self.state),
                    self.state.with_credential_set("device").credentials_path]
 
         def stamp() -> tuple[float, ...]:

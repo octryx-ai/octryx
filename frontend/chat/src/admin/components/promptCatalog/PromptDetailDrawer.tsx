@@ -1,3 +1,4 @@
+import { text as t, useLocale } from "../../../i18n/index";
 import { GovernedDrawer } from "../governedRegistry/GovernedDrawer";
 import { PromptRefusalBox } from "./PromptRefusalBox";
 import { RiskBadge } from "./PromptCatalogList";
@@ -20,6 +21,7 @@ type Props = {
 
 // The title, the description and the placeholders (or that the text is served verbatim).
 function PromptContract({ detail }: { detail: PromptDetail }) {
+  const locale = useLocale();
   return (
     <>
       <div className="ws-section">
@@ -31,10 +33,10 @@ function PromptContract({ detail }: { detail: PromptDetail }) {
       </div>
       <div className="ws-section">
         <div className="admin-panel__section-header">
-          <span>Placeholders</span>
+          <span>{t(locale, "Placeholders", "Platzhalter")}</span>
         </div>
         {detail.literal ? (
-          <span className="ws-muted">Served verbatim: braces are plain text, not placeholders.</span>
+          <span className="ws-muted">{t(locale, "Served verbatim: braces are plain text, not placeholders.", "Wird wörtlich verwendet: Geschweifte Klammern sind normaler Text, keine Platzhalter.")}</span>
         ) : (
           <PromptPlaceholderList placeholders={detail.placeholders} descriptions={detail.placeholder_descriptions} />
         )}
@@ -47,6 +49,7 @@ function PromptContract({ detail }: { detail: PromptDetail }) {
 // Workspace / agent rows stay listed for the audit trail), the lifecycle of the selected version and
 // "Revert to shipped" when the published text is an override.
 export function PromptDetailDrawer({ model, initialScope, currentUserId, onNewDraft, onClose }: Props) {
+  const locale = useLocale();
   const { detail } = model;
   const { selectedId, setSelectedId, scope, setScope, choices, projectNames } = usePromptDetailScope(detail, initialScope);
   const chosen = choices.find((choice) => scopeKey(choice) === scopeKey(scope));
@@ -60,8 +63,8 @@ export function PromptDetailDrawer({ model, initialScope, currentUserId, onNewDr
     : false;
 
   return (
-    <GovernedDrawer variant="detail" eyebrow="Prompt" title={detail?.key ?? "Loading…"} onClose={onClose}>
-      {!detail && model.busy === "load" ? <div className="admin-panel__empty-state">Loading prompt…</div> : null}
+    <GovernedDrawer variant="detail" eyebrow="Prompt" title={detail?.key ?? t(locale, "Loading…", "Wird geladen…")} onClose={onClose}>
+      {!detail && model.busy === "load" ? <div className="admin-panel__empty-state">{t(locale, "Loading prompt…", "Prompt wird geladen…")}</div> : null}
       {model.notice ? <div className="ws-alert ws-alert--success">{model.notice}</div> : null}
       <PromptRefusalBox refusal={model.refusal} />
       {detail ? (
@@ -91,10 +94,10 @@ export function PromptDetailDrawer({ model, initialScope, currentUserId, onNewDr
             onView={(versionId) => { model.clearMessages(); setSelectedId(versionId); }} />
           <div className="ws-section">
             <div className="admin-panel__section-header">
-              <span>Shipped text</span>
+              <span>{t(locale, "Shipped text", "Mitgelieferter Text")}</span>
               <code className="ws-mono">{detail.seed_digest.slice(0, 19)}…</code>
             </div>
-            <span className="ws-muted">Served when no reviewed override is published.</span>
+            <span className="ws-muted">{t(locale, "Served when no reviewed override is published.", "Wird verwendet, solange kein geprüfter eigener Text veröffentlicht ist.")}</span>
             <pre className="pc-body">{detail.seed}</pre>
           </div>
         </>

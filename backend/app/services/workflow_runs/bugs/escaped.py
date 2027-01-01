@@ -17,9 +17,12 @@ _KEY = re.compile(r"\b([A-Z][A-Z0-9]{1,9}-\d{1,7})\b")
 MAX_CANDIDATES = 10
 
 
-def candidate_keys(item: WorkItem) -> list[str]:
-    from ...secure_work.jira.jira_scope import _linked_key
+def _linked_key(link: dict[str, Any]) -> str:
+    linked = link.get("outwardIssue") or link.get("inwardIssue") or {}
+    return str(linked.get("key") or "") if isinstance(linked, dict) else ""
 
+
+def candidate_keys(item: WorkItem) -> list[str]:
     keys = [_linked_key(link) for link in item.linked_issues_json or [] if isinstance(link, dict)]
     keys += [str(item.parent_key or "")]
     keys += _KEY.findall(f"{item.title}\n{item.description or ''}")

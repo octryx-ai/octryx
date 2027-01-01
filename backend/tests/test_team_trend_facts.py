@@ -13,9 +13,9 @@ from app.services.flows.trigger_catalog import bindable_types
 from app.services.flows.trigger_dispatch import dispatch_pending, subscribe, unsubscribe
 from app.services.linked_accounts.contract import ATLASSIAN
 from app.services.linked_accounts.store import save_account
-from app.services.observability.team_facts import customer_key, person_key
-from app.services.observability.team_trends import record_team_facts
 from app.services.privacy.personal_records import delete_personal_records
+from app.services.team_facts.store import customer_key, person_key
+from app.services.team_facts.work_items import record_team_facts
 from app.time_utils import utc_now
 from tests.devices.device_support import user_named
 from tests.flow_support import connect, tickets  # noqa: F401 - fixture

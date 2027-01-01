@@ -12,7 +12,7 @@ from ....services.privacy import (
     list_retention_policies,
     upsert_retention_policy,
 )
-from ....web._helpers.permissions import require_global_admin
+from ....web.permissions import require_global_admin
 
 router = APIRouter(prefix="/admin", tags=["admin-privacy"])
 

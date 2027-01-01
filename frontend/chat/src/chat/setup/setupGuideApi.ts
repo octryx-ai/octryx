@@ -1,4 +1,4 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import { readSetupStatus, type SetupStatus } from "./setupGuideModel";
 import { prefetch, takePrefetched } from "../startupPrefetch";
 

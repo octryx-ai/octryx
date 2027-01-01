@@ -7,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkItem, WorkItemChangeUnit, WorkPullRequest
-from ..workflow_runs.documentation.page import documentation_pages
+from ..workflow_run_contracts.work_item_results import documentation_pages
 from .coding.coding_agent_sessions import list_work_item_agent_sessions
 from .plan_serializers import serialize_change_unit
+from .public_aliases import aliased
 from .pull_requests.record_identity import in_item_workspace
 from .serializers import serialize_pull_request, serialize_work_item
 
@@ -44,7 +45,9 @@ async def get_work_item_lifecycle(db: AsyncSession, work_item_id: str) -> dict[s
         "links": {
             "work_url": f"/chat?area=work&work_item_id={item.id}",
             "coding_url": f"/chat?area=coding&work_item_id={item.id}",
-            "jira_url": item.source_url,
+            "source_type": item.source_type,
+            "source_url": item.source_url,
+            **aliased("LINK_ALIAS", item.source_url),
             "active_chat_url": active_session["chat_url"] if active_session else None,
         },
         "agent_sessions": agent_sessions,

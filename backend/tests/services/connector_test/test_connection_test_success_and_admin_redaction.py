@@ -10,8 +10,15 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.connector_packs.confluence.health import check as check_confluence
+from app.connector_packs.jira.health import check as check_jira
 from app.services.connector_test import cloud, collab, devtools, incident, infra, platforms
 from app.services.connector_test.failure import strict_version
+from app.tools import kubernetes
+from app.tools.connectors import aws_core as tool_aws_core
+from app.tools.connectors import azure as tool_azure
+from app.tools.connectors import gcp as tool_gcp
+from app.tools.connectors import gcp_core as tool_gcp_core
 from tests.support.connection_test_redaction_support import FAKE_HOST, FAKE_TOKEN, LEAK, LEAK_MARKERS, NARROW_TEXT
 
 NARROW_DETAILS = re.compile(r"^[a-z0-9_=. ]+$")
@@ -104,7 +111,7 @@ def _http(fn, config):
 
 
 def _kubectl(monkeypatch):
-    monkeypatch.setattr(incident, "_run_kubectl", _ok_kubectl)
+    monkeypatch.setattr(kubernetes, "_run_kubectl", _ok_kubectl)
     return incident.test_kubernetes_connection({"k8s_use_kubectl": True}, httpx_module=OK_HTTPX)
 
 
@@ -116,11 +123,11 @@ def _cloud(fn, config):
         return FAKE_TOKEN
 
     def run(monkeypatch):
-        monkeypatch.setattr(cloud.aws_core, "_aws_json", _leaky_json)
-        monkeypatch.setattr(cloud.azure, "_http_json", _leaky_json)
-        monkeypatch.setattr(cloud.gcp, "_http_json", _leaky_json)
-        monkeypatch.setattr(cloud.azure, "_azure_token", _leaky_token)
-        monkeypatch.setattr(cloud.gcp_core, "_gcp_access_token", _leaky_token)
+        monkeypatch.setattr(tool_aws_core, "_aws_json", _leaky_json)
+        monkeypatch.setattr(tool_azure, "_http_json", _leaky_json)
+        monkeypatch.setattr(tool_gcp, "_http_json", _leaky_json)
+        monkeypatch.setattr(tool_azure, "_azure_token", _leaky_token)
+        monkeypatch.setattr(tool_gcp_core, "_gcp_access_token", _leaky_token)
         return fn(config)
 
     return run
@@ -128,7 +135,7 @@ def _cloud(fn, config):
 
 SUCCESS_CASES = {
     "jira": _http(
-        collab.test_jira_connection,
+        check_jira,
         {"jira_url": URL, "jira_auth_mode": "cloud_api_token", "jira_email": "a@x.test", "jira_token": FAKE_TOKEN},
     ),
     "bitbucket": _http(
@@ -137,7 +144,7 @@ SUCCESS_CASES = {
     ),
     "github": _http(collab.test_github_connection, {"github_url": URL, "github_token": FAKE_TOKEN}),
     "confluence": _http(
-        collab.test_confluence_connection,
+        check_confluence,
         {"confluence_url": URL, "confluence_auth_mode": "cloud_api_token", "confluence_username": "a",
          "confluence_token": FAKE_TOKEN},
     ),
@@ -238,7 +245,7 @@ async def test_valid_versions_and_counts_are_kept():
         {"bitbucket_url": URL, "bitbucket_auth_mode": "bearer_pat", "bitbucket_token": FAKE_TOKEN},
         httpx_module=versioned,
     )
-    confluence = await collab.test_confluence_connection(
+    confluence = await check_confluence(
         {"confluence_url": URL, "confluence_auth_mode": "cloud_api_token", "confluence_username": "a",
          "confluence_token": FAKE_TOKEN},
         httpx_module=versioned,

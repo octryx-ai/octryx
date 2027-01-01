@@ -1,3 +1,8 @@
+
+from app.connector_registry import provider_paths
+
+__path__ = [*__path__, *provider_paths(__name__)]
+
 from .access import require_work_operator, require_work_reader
 from .cicd.cicd_findings import (
     list_work_item_cicd_findings,
@@ -33,8 +38,6 @@ from .coding_serializers import (
     serialize_coding_review_event,
 )
 from .external_activity_context import build_external_activity_context
-from .jira.jira_filters import build_jira_query_preview
-from .jira.jira_sync_task import run_scheduled_jira_work_item_sync
 from .plan_serializers import serialize_change_plan, serialize_change_plan_decision, serialize_change_unit
 from .plans.change_plans import (
     decide_change_plan,
@@ -90,7 +93,6 @@ __all__ = [
     "build_external_activity_context",
     "decide_change_plan",
     "apply_reviewer_override",
-    "build_jira_query_preview",
     "dry_run_work_item_transition",
     "control_coding_pipeline_run",
     "evaluate_coding_quality_gates",
@@ -122,7 +124,6 @@ __all__ = [
     "record_work_item_cicd_pipeline_trace",
     "require_work_operator",
     "require_work_reader",
-    "run_scheduled_jira_work_item_sync",
     "plan_work_item_change_units",
     "serialize_change_unit",
     "serialize_cicd_build",

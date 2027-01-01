@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..workflow_runs.phase_marker import is_run_phase_contract
+from app.services.workflow_run_contracts.phase_marker import is_run_phase_contract
+
+from ..workflow_selection.selection import workflow_selection_from_analysis
 from .coding_change import coding_change_tdd_definition
 from .knowledge_request import knowledge_request_definition
 from .models import WorkflowDefinition
@@ -46,8 +48,6 @@ def build_task_workflow_contract(
     project_id: str | None = None,
     capability_type: str | None = None,
 ) -> dict[str, Any]:
-    from ..workflow_routing.workflow_selection import workflow_selection_from_analysis
-
     selection = workflow_selection_from_analysis(request_analysis)
     if not selection.selected:
         return {}

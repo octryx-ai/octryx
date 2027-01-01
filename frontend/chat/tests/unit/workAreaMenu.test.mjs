@@ -14,7 +14,7 @@ const LEFT_THE_MENU = { work: ["writeback"], coding: ["pipelines"] };
 
 test("every Work and Coding page has exactly one entry, or left the menu on purpose (E6)", () => {
   const work = keysOf("chat/work/WorkNav.tsx", /\{ key: "(\w+)", label:/g).filter((key) => !LEFT_THE_MENU.work.includes(key));
-  const coding = keysOf("chat/coding/CodingAreaNav.tsx", /\{ key: "(\w+)", label:/g).filter((key) => !LEFT_THE_MENU.coding.includes(key));
+  const coding = keysOf("chat/coding/codingNav.ts", /\{ key: "(\w+)", label:/g).filter((key) => !LEFT_THE_MENU.coding.includes(key));
   assert.deepEqual(WORK_AREA_ENTRIES.filter((entry) => entry.host === "work").map((entry) => entry.key).sort(), [...work].sort());
   assert.deepEqual(WORK_AREA_ENTRIES.filter((entry) => entry.host === "coding").map((entry) => entry.key).sort(), [...coding].sort());
   assert.deepEqual([...new Set(WORK_AREA_ENTRIES.map((entry) => entry.group))], ["Plan", "Deliver", "Configure"]);

@@ -1,4 +1,4 @@
-"""Agent sessions become knowledge-graph fuel at ingest time."""
+"""An agent session in the knowledge graph: its record node, its links and the entities of its text."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User
 from ..error_facts import error_text
-from ..knowledge_chunking import index_source_chunks
 from .extractors import ingest_person_from_source
 from .extractors.prose import extract_graph_from_text
 from .llm_runtime import ROLE_EXTRACT, KnowledgeLLMUnavailableError, build_generate_fn
@@ -34,11 +33,6 @@ class AgentSessionRecord:
     @property
     def source_ref(self) -> str:
         return f"agent-session:{self.session_id}"
-
-
-def _session_text(record: AgentSessionRecord) -> str:
-    parts = [record.summary, record.content]
-    return "\n\n".join(part for part in parts if part.strip()).strip()
 
 
 async def _link_person(
@@ -125,27 +119,7 @@ async def ingest_agent_session_record(
     return session_node
 
 
-async def _index_chunks(
-    db: AsyncSession, *, project_id: str, record: AgentSessionRecord, text: str, result: dict[str, Any]
-) -> None:
-    try:
-        chunks = await index_source_chunks(
-            db,
-            project_id=project_id,
-            source_ref=record.source_ref,
-            text=text,
-            source_kind="agent_session",
-            tags=list(record.tags),
-        )
-        result["chunks_indexed"] = int(chunks.get("created") or 0) + int(chunks.get("updated") or 0)
-        if chunks.get("embed_error"):
-            result["errors"].append(f"chunk embed: {chunks['embed_error']}")
-    except Exception as exc:  # noqa: BLE001 - chunking must not sink the ingest
-        result["errors"].append(f"chunks: {error_text('agent_session_chunking_failed', exc)}")
-        logger.exception("agent_session_graph.chunk_failed", extra={"session_id": record.session_id})
-
-
-async def _extract_entities(
+async def extract_agent_session_entities(
     db: AsyncSession, *, project_id: str, record: AgentSessionRecord, text: str, result: dict[str, Any]
 ) -> None:
     try:
@@ -174,44 +148,4 @@ async def _extract_entities(
         logger.exception("agent_session_graph.extract_failed", extra={"session_id": record.session_id})
 
 
-async def process_agent_session_knowledge(
-    db: AsyncSession,
-    *,
-    project_id: str,
-    record: AgentSessionRecord,
-    user: User,
-    workspace_ref: str = "",
-    models: list[str] | None = None,
-) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        "chunks_indexed": 0,
-        "graph_entities": 0,
-        "graph_relations": 0,
-        "extraction": "skipped",
-        "errors": [],
-    }
-    text = _session_text(record)
-    if not text:
-        return result
-
-    await _index_chunks(db, project_id=project_id, record=record, text=text, result=result)
-
-    try:
-        await ingest_agent_session_record(
-            db,
-            project_id=project_id,
-            record=record,
-            user=user,
-            workspace_ref=workspace_ref,
-            models=models,
-        )
-        result["graph_entities"] += 1
-    except Exception as exc:  # noqa: BLE001
-        result["errors"].append(f"record: {error_text('agent_session_record_failed', exc)}")
-        logger.exception("agent_session_graph.record_failed", extra={"session_id": record.session_id})
-
-    await _extract_entities(db, project_id=project_id, record=record, text=text, result=result)
-    return result
-
-
-__all__ = ["AgentSessionRecord", "ingest_agent_session_record", "process_agent_session_knowledge"]
+__all__ = ["AgentSessionRecord", "extract_agent_session_entities", "ingest_agent_session_record"]

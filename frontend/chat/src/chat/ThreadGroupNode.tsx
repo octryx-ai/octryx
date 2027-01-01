@@ -2,9 +2,12 @@
 import type { Dispatch, KeyboardEvent, MouseEvent, MutableRefObject, ReactNode, SetStateAction } from "react";
 
 import type { ThreadSummary } from "../chatThreadTypes";
-import { getThreadSignalKind } from "./threadSignalKind";
+import { text, type Locale } from "../i18n/index";
+import { nestedStatusText, threadMatchesStatus, threadStatusKind } from "./threadStatus";
+import type { ThreadStatusGroup } from "./threadStatusText";
 import { ThreadMarker, ThreadRenameInput, ThreadRowMeta } from "./ThreadRowParts";
-import { threadTimeLabel } from "./threadTime";
+import { ThreadMatch, ThreadRowSummary } from "./ThreadRowMeta";
+import { threadTitleKey, threadTreeMatches } from "./threadRowSummary";
 import type { ThreadGroupBulk } from "./ThreadGroupBulkParts";
 import { ThreadRowMenu } from "./ThreadRowMenu";
 import {
@@ -24,7 +27,12 @@ export type ThreadNodeRendererContext = {
   setOpenMenuThreadId: Dispatch<SetStateAction<string | null>>;
   menuTriggers: MutableRefObject<Record<string, HTMLButtonElement | null>>;
   canDeleteThreads: boolean;
-  toggleParent: (threadId: string) => void;
+  searchQuery?: string;
+  statusFilter?: ThreadStatusGroup;
+  locale?: Locale;
+  /** Normalized titles that several rows of the group share. */
+  lookalikes?: Set<string>;
+  toggleParent: (threadId: string, expanded: boolean) => void;
   runAction: (thread: ThreadSummary, action: ThreadActionHandler) => Promise<void>;
   handleRowClick: (thread: ThreadSummary, selectable: boolean, event: MouseEvent<HTMLButtonElement>) => void;
   handleRowKeyDown: (thread: ThreadSummary, selectable: boolean, event: KeyboardEvent<HTMLButtonElement>) => void;
@@ -64,7 +72,7 @@ function renderThreadCard(ctx: Ctx, thread: ThreadSummary, depth: number, isChec
   const { bulkMode, renamingThreadId, setRenamingThreadId, onRename, handleRowClick, handleRowKeyDown } = ctx;
   const { startLongPress, cancelLongPress, onRowHover } = ctx;
   const selectable = depth === 0;
-  const signalKind = getThreadSignalKind(thread);
+  const signalKind = threadStatusKind(thread);
   return renamingThreadId === thread.id ? (
     <div className="thread-card thread-card--renaming">
       <ThreadMarker kind={signalKind} stopReason={thread.latestTurnStopReason} />
@@ -81,7 +89,8 @@ function renderThreadCard(ctx: Ctx, thread: ThreadSummary, depth: number, isChec
   ) : (
     <button
       type="button"
-      className={`thread-card ${depth > 0 ? "thread-card--subthread" : ""} ${thread.isSelected && !bulkMode ? "thread-card--active" : ""} ${isChecked ? "thread-card--selected" : ""}`}
+      aria-current={thread.isSelected && !bulkMode ? "page" : undefined}
+      className={`thread-card thread-card--summary ${depth > 0 ? "thread-card--subthread" : ""} ${thread.isSelected && !bulkMode ? "thread-card--active" : ""} ${isChecked ? "thread-card--selected" : ""}`}
       onClick={(event) => handleRowClick(thread, selectable, event)}
       onKeyDown={(event) => handleRowKeyDown(thread, selectable, event)}
       onTouchStart={() => startLongPress(thread, selectable)}
@@ -93,8 +102,14 @@ function renderThreadCard(ctx: Ctx, thread: ThreadSummary, depth: number, isChec
       onFocus={() => onRowHover?.(null, null)}
     >
       <ThreadMarker kind={signalKind} stopReason={thread.latestTurnStopReason} />
-      <span className="thread-card__title-text">{thread.title}</span>
-      <ThreadRowMeta thread={thread} timeLabel={threadTimeLabel(thread.lastActivityAt ?? thread.startedAt)} />
+      <span className="thread-card__body">
+        <span className="thread-card__headline">
+          <span className="thread-card__title-text"><ThreadMatch text={thread.title} query={ctx.searchQuery} /></span>
+          <ThreadRowMeta thread={thread} />
+        </span>
+        <ThreadRowSummary thread={thread} query={ctx.searchQuery}
+          lookalike={ctx.lookalikes?.has(threadTitleKey(thread.title))} />
+      </span>
     </button>
   );
 }
@@ -113,7 +128,7 @@ function renderThreadMenu(ctx: Ctx, thread: ThreadSummary, selectable: boolean) 
         }}
         type="button"
         className={`thread-card__menu-trigger ${openMenuThreadId === thread.id ? "thread-card__menu-trigger--open" : ""}`}
-        aria-label={`Actions for ${thread.title}`}
+        aria-label={text(ctx.locale ?? "en", `Actions for ${thread.title}`, `Aktionen für ${thread.title}`)}
         aria-haspopup="menu"
         aria-expanded={openMenuThreadId === thread.id}
         onClick={() =>
@@ -153,14 +168,55 @@ function renderThreadMenu(ctx: Ctx, thread: ThreadSummary, selectable: boolean) 
   );
 }
 
+// Sub-chats start folded (a run's items can be many); they open by themselves only when one of them
+// is the open chat or matches the search or the status filter. Opening the parent alone keeps them folded.
+function subThreadsExpanded(ctx: Ctx, thread: ThreadSummary, subThreads: ThreadSummary[]): boolean {
+  const { expandedParents, statusFilter } = ctx;
+  const findsStatus = (child: ThreadSummary) =>
+    Boolean(statusFilter && statusFilter !== "idle" && threadMatchesStatus(child, statusFilter));
+  return expandedParents[thread.id] ?? subThreads.some((child) =>
+    threadTreeContainsSelected(child) || threadTreeMatches(child, ctx.searchQuery ?? "") || findsStatus(child));
+}
+
+function renderSubThreadToggle({ toggleParent, locale = "en" }: Ctx, thread: ThreadSummary, isExpanded: boolean) {
+  const toggleLabel = isExpanded
+    ? text(locale, "Collapse subchats", "Unterchats einklappen")
+    : text(locale, "Expand subchats", "Unterchats ausklappen");
+  return (
+    <button
+      type="button"
+      className="thread-node__toggle"
+      onClick={() => toggleParent(thread.id, isExpanded)}
+      aria-label={toggleLabel}
+      title={toggleLabel}
+    >
+      <ChevronIcon open={isExpanded} />
+    </button>
+  );
+}
+
+function renderFoldedSubThreads({ toggleParent, locale = "en" }: Ctx, thread: ThreadSummary, subThreads: ThreadSummary[]) {
+  const foldedStatus = nestedStatusText(subThreads, locale);
+  return (
+    <button
+      type="button"
+      className="thread-node__more"
+      onClick={() => toggleParent(thread.id, false)}
+      data-testid="thread-subchats-folded"
+    >
+      {subThreads.length === 1
+        ? text(locale, "1 subchat", "1 Unterchat")
+        : text(locale, `${subThreads.length} subchats`, `${subThreads.length} Unterchats`)}
+      {foldedStatus ? ` · ${foldedStatus}` : ""}
+    </button>
+  );
+}
+
 function renderThreadNode(ctx: Ctx, thread: ThreadSummary, depth: number): ReactNode {
-  const { expandedParents, bulk, bulkMode, renamingThreadId, toggleParent } = ctx;
+  const { bulk, bulkMode, renamingThreadId } = ctx;
   const subThreads = thread.subThreads ?? [];
   const hasSubThreads = subThreads.length > 0;
-  // Sub-chats start folded (a run's items can be many); they open by themselves only when one of them
-  // is the open chat, so it stays visible. Opening the parent alone keeps them folded.
-  const isExpanded =
-    expandedParents[thread.id] ?? subThreads.some((child) => threadTreeContainsSelected(child));
+  const isExpanded = subThreadsExpanded(ctx, thread, subThreads);
   // Only top-level chats are selectable: sub-chats go with their parent.
   const selectable = depth === 0;
   const isChecked = Boolean(bulk && selectable && bulk.isSelected(thread.id));
@@ -175,17 +231,7 @@ function renderThreadNode(ctx: Ctx, thread: ThreadSummary, depth: number): React
       <div
         className={`thread-node__row ${depth > 0 ? "thread-node__row--child" : ""}`}
       >
-        {hasSubThreads ? (
-          <button
-            type="button"
-            className="thread-node__toggle"
-            onClick={() => toggleParent(thread.id)}
-            aria-label={isExpanded ? "Collapse subchats" : "Expand subchats"}
-            title={isExpanded ? "Collapse subchats" : "Expand subchats"}
-          >
-            <ChevronIcon open={isExpanded} />
-          </button>
-        ) : depth > 0 ? (
+        {hasSubThreads ? renderSubThreadToggle(ctx, thread, isExpanded) : depth > 0 ? (
           <span className="thread-node__toggle thread-node__toggle--placeholder" />
         ) : null}
         {bulk && selectable ? renderBulkCheckbox(bulk, thread, isChecked) : null}
@@ -197,16 +243,7 @@ function renderThreadNode(ctx: Ctx, thread: ThreadSummary, depth: number): React
           {subThreads.map((child) => renderThreadNode(ctx, child, depth + 1))}
         </div>
       ) : null}
-      {hasSubThreads && !isExpanded ? (
-        <button
-          type="button"
-          className="thread-node__more"
-          onClick={() => toggleParent(thread.id)}
-          data-testid="thread-subchats-folded"
-        >
-          {subThreads.length === 1 ? "1 subchat" : `${subThreads.length} subchats`}
-        </button>
-      ) : null}
+      {hasSubThreads && !isExpanded ? renderFoldedSubThreads(ctx, thread, subThreads) : null}
     </div>
   );
 }

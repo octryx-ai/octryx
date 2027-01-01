@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
-import { reasonText } from "../../src/admin/components/workspaceKnowledge/connectorReasons.ts";
+import { configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
+import { reasonText } from "../../src/features/workspaceKnowledge/connectorReasons.ts";
 import { initialForm, resetScope, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
 import { gitRunCountsText, gitRunRevision } from "../../src/admin/components/workspaceKnowledge/gitRepositoryReport.ts";
-import { gitScopeSummary, isLocalSnapshot } from "../../src/admin/components/workspaceKnowledge/gitRepositoryScope.ts";
+import { gitScopeSummary, isLocalSnapshot } from "../../src/features/workspaceKnowledge/gitRepositoryScope.ts";
 
 const GIT_ONLY = ["fetch_mode", "repository_url", "ref", "include_globs", "exclude_globs", "max_files", "max_file_bytes"];
 const OTHER_KINDS_ONLY = ["spaces", "project_keys", "jql", "knowledge_bases", "tables", "article_query", "record_query", "releases"];
@@ -112,11 +112,11 @@ test("the file limits are whole numbers within the server bounds", () => {
   assert.match(problemOf(gitForm({ maxFiles: "5001" })), /Max files/);
   assert.match(problemOf(gitForm({ maxFiles: "1.5" })), /Max files/);
   assert.match(problemOf(gitForm({ maxFileBytes: "1023" })), /Max file size/);
-  assert.match(problemOf(gitForm({ maxFileBytes: "2097153" })), /Max file size/);
-  const checked = validate(gitForm({ maxFiles: "5000", maxFileBytes: "2097152" }));
+  assert.match(problemOf(gitForm({ maxFileBytes: "8388609" })), /Max file size/);
+  const checked = validate(gitForm({ maxFiles: "5000", maxFileBytes: "8388608" }));
   assert.ok("config" in checked);
   assert.equal(checked.config.max_files, 5000);
-  assert.equal(checked.config.max_file_bytes, 2097152);
+  assert.equal(checked.config.max_file_bytes, 8388608);
 });
 
 test("an existing git repository connector loads back from its listed scope and saves unchanged", () => {

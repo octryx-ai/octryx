@@ -1,8 +1,8 @@
 // State of the phone app: sign-in phase, tab, detail pages, Workspace choice and the lists the tabs show.
 import { useMemo, useState } from "react";
-import { needsYou } from "../chat/companion/companionGroups";
-import { type AttentionItem } from "../chat/companion/companionTypes";
-import type { MyDevice } from "../chat/devices/devicesModel";
+import { needsYou } from "../chat/companion/api";
+import { type AttentionItem } from "../features/companion/companionTypes";
+import type { MyDevice } from "../features/devices/devicesModel";
 import type { ProjectOption } from "../chatOptionTypes";
 import type { PhoneSession } from "./mobileSession";
 import { parseHash, type DeviceThread, type LocalSession } from "./mobileDeviceChats";

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..model_gateway.inbound.secret_scan import secret_kinds
+from ..secret_scan import secret_kinds
 from .bundle import KIND_SCRIPT, classify
 from .spec import EXECUTION_FRONTMATTER_KEYS, SKILL_FILE, SkillSpecError, parse_skill_md, stripped_keys
 

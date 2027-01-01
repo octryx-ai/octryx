@@ -53,7 +53,7 @@ function documentStub() {
 
 test("a reason typed character by character keeps the focus and reaches the action in full", async () => {
   const document = documentStub();
-  const { useConfirmAction } = load("admin/components/confirm/useConfirmAction.tsx", { document, console, Error, Promise });
+  const { useConfirmAction } = load("features/confirm/useConfirmAction.tsx", { document, console, Error, Promise });
   const runs = [];
   let focusCalls = 0;
   function Host() {
@@ -85,7 +85,7 @@ test("a reason typed character by character keeps the focus and reaches the acti
 
 test("Escape still cancels with the latest handler after re-renders", async () => {
   const document = documentStub();
-  const { ConfirmDialog } = load("admin/components/confirm/ConfirmDialog.tsx", { document, console });
+  const { ConfirmDialog } = load("features/confirm/ConfirmDialog.tsx", { document, console });
   const cancelled = [];
   let focusCalls = 0;
   const dialog = (round) => createElement(ConfirmDialog, {

@@ -15,6 +15,7 @@ from app.services.agent_gateway.policy_keys import (
     over_baseline,
 )
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
+from app.services.agent_gateway.workspace_section import write_gateway_section
 
 from ...models import Project
 from ..agent_gateway.role_modes import role_ceilings
@@ -47,12 +48,8 @@ def gateway_policy_base(config: Mapping[str, Any]) -> dict[str, Any]:
     return over_baseline(config.get(AGENT_GATEWAY_POLICY_CONFIG_KEY))
 
 
-async def _write(db: AsyncSession, project: Project, patch: dict[str, Any], actor_id: str) -> None:
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
-    await apply_project_config_patch(
-        db, project=project, patch=patch, actor_user_id=actor_id, replace_keys=frozenset(patch)
-    )
+async def _write_policy(db: AsyncSession, project: Project, policy: dict[str, Any], actor_id: str) -> None:
+    await write_gateway_section(db, project=project, section=policy, actor_id=actor_id, replace=True)
     await db.flush()
 
 
@@ -93,7 +90,7 @@ async def save_coding(
     if not platform_admin:
         bounds.check_coding(current, normalized)
         bounds.check_role_modes(role_ceilings(project), normalized.get("role_modes") or {})
-    await _write(db, project, {AGENT_GATEWAY_POLICY_CONFIG_KEY: normalized}, actor_id)
+    await _write_policy(db, project, normalized, actor_id)
     return coding_view(project)
 
 
@@ -160,7 +157,7 @@ async def save_budget(
         normalized = normalize_agent_gateway_policy(policy)
     except AgentGatewayPolicyError as error:
         raise WorkspaceSettingsError(ERROR_INVALID, error.path, error.reason) from None
-    await _write(db, project, {AGENT_GATEWAY_POLICY_CONFIG_KEY: normalized}, actor_id)
+    await _write_policy(db, project, normalized, actor_id)
     return await budget_view(db, project)
 
 

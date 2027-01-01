@@ -11,7 +11,7 @@ import {
   writePlanNotice,
   writePlanResult,
   writePlanView,
-} from "../../src/chat/approval/writePlanView.ts";
+} from "../../src/features/approval/writePlanView.ts";
 import { foldToolSteps } from "../../src/chat/toolStepFoldModel.ts";
 
 const LONG = "As a cook I see this week's meals.\n".repeat(30);

@@ -52,7 +52,7 @@ def device_side(monkeypatch):
     async def device_answers(seconds):
         import json
 
-        from app.services.agent_gateway.analysis_tools import review_tool_decision
+        from app.services.gateway_actions.analysis_tools import review_tool_decision
 
         db, job = state.db, None
         job = (await db.execute(select(DeviceJob).where(  # the seat's review turn, not the runners' phase turn

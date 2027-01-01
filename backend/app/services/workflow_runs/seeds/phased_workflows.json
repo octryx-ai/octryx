@@ -81,7 +81,7 @@
           "type": "platform_action",
           "label": "Bug ticket",
           "config": {
-            "action": "jira.create_issue",
+            "action": "$provider.ticket.create",
             "params": {
               "issue_type": "Bug",
               "summary_from": "work_item",
@@ -176,7 +176,7 @@
                 "todo_read",
                 "todo_write",
                 "work_item_context",
-                "get_jira_ticket",
+                "$provider.ticket.read",
                 "submit_reproduction"
               ],
               "denylist": []
@@ -410,7 +410,7 @@
           "type": "platform_action",
           "label": "Work item in review",
           "config": {
-            "action": "jira.transition",
+            "action": "$provider.ticket.transition",
             "params": {
               "work_state": "review"
             }
@@ -968,9 +968,9 @@
     }
   },
   {
-    "key": "jira-intake-triage",
+    "key": "ticket-intake-triage",
     "availability": "optional",
-    "name": "Jira intake & triage",
+    "name": "Ticket intake & triage",
     "description": "Load the ticket, understand it read-only, record its Definition of Ready; ready items get your go to start delivery, otherwise the open questions you confirm are posted on the ticket.",
     "definition": {
       "execution_kind": "phased",
@@ -989,7 +989,7 @@
           "type": "platform_action",
           "label": "Load ticket",
           "config": {
-            "tool": "get_jira_ticket",
+            "tool": "$provider.ticket.read",
             "arguments": {
               "ticket_id": "{ticket_key}"
             },
@@ -1026,8 +1026,8 @@
             "tool_policy": {
               "allowlist": [
                 "work_item_context",
-                "get_jira_ticket",
-                "search_jira_tickets",
+                "$provider.ticket.read",
+                "$provider.ticket.search",
                 "knowledge_search",
                 "knowledge_read",
                 "code_search",
@@ -1079,7 +1079,7 @@
           "type": "platform_action",
           "label": "Questions on the ticket",
           "config": {
-            "action": "jira.comment",
+            "action": "$provider.ticket.comment",
             "params": {
               "text_from": "dor_questions"
             }
@@ -1090,7 +1090,7 @@
           "type": "platform_action",
           "label": "Work item in clarification",
           "config": {
-            "action": "jira.transition",
+            "action": "$provider.ticket.transition",
             "params": {
               "work_state": "clarification"
             }
@@ -1281,12 +1281,12 @@
                 "list_pipelines",
                 "get_pipeline_logs",
                 "aws_deployment_timeline",
-                "search_jira_tickets",
-                "get_jira_ticket",
+                "$provider.ticket.search",
+                "$provider.ticket.read",
                 "get_run_alert",
-                "list_servicenow_incidents",
-                "get_servicenow_record",
-                "list_servicenow_changes"
+                "$provider.desk.incidents",
+                "$provider.desk.record",
+                "$provider.desk.changes"
               ],
               "denylist": []
             }
@@ -1358,12 +1358,12 @@
                 "list_pipelines",
                 "get_pipeline_logs",
                 "aws_deployment_timeline",
-                "search_jira_tickets",
-                "get_jira_ticket",
+                "$provider.ticket.search",
+                "$provider.ticket.read",
                 "get_run_alert",
-                "list_servicenow_incidents",
-                "get_servicenow_record",
-                "list_servicenow_changes",
+                "$provider.desk.incidents",
+                "$provider.desk.record",
+                "$provider.desk.changes",
                 "submit_incident_hypothesis"
               ],
               "denylist": []
@@ -1386,7 +1386,7 @@
           "type": "platform_action",
           "label": "Bug ticket",
           "config": {
-            "action": "jira.create_issue",
+            "action": "$provider.ticket.create",
             "params": {
               "issue_type": "Bug",
               "summary_from": "hypothesis",
@@ -1715,7 +1715,7 @@
               "capability_class": "read_only",
               "routing_intent": "coding",
               "required_model_capability": "coding",
-              "when_to_use": "The product owner accepted the specification; you split the epic into stories that are then built one after another, each on its own branch from the previous one. Read this run's work item, the epic, with work_item_context, then the specification. A story is one capability a user can see and use end to end (for example \"search and open a product\"): it holds every screen, endpoint, data file and test that capability needs; its pieces are not stories (the story's agent builds them in one session, with its own subagents). So never a story per screen, component, endpoint or data file. Call submit_story_plan with the stories in build order, each with: title \"<product> S<n>: <capability>\"; goal, one sentence; criteria, the numbered acceptance criteria, each checkable by a test with its expected value (one per behaviour the user sees, screens and texts included); spec_sections, the specification sections it builds, by number and heading; depends_on_titles, the earlier stories it builds on. When the product has a user interface, S1 always builds the design system and the app shell: one tokens file and the base components of the section \"UI and design\" (a living style guide page shows every component in every state), and the navigation to every screen of the specification, where a screen of a later story shows a short \"coming soon\" notice until that story builds it. Every later story reuses and extends that design system: no stylesheet per story, no color or size literal outside the tokens; a component it needs and the design system lacks is added there and to the style guide page. Do not change any file and create no work item yourself: the next step creates the stories (under a Jira epic as its children) and keeps the stories the epic already has. End with the list of the stories in build order.",
+              "when_to_use": "The product owner accepted the specification; you split the epic into stories that are then built one after another, each on its own branch from the previous one. Read this run's work item, the epic, with work_item_context, then the specification. A story is one capability a user can see and use end to end (for example \"search and open a product\"): it holds every screen, endpoint, data file and test that capability needs; its pieces are not stories (the story's agent builds them in one session, with its own subagents). So never a story per screen, component, endpoint or data file. Call submit_story_plan with the stories in build order, each with: title \"<product> S<n>: <capability>\"; goal, one sentence; criteria, the numbered acceptance criteria, each checkable by a test with its expected value (one per behaviour the user sees, screens and texts included); spec_sections, the specification sections it builds, by number and heading; depends_on_titles, the earlier stories it builds on. When the product has a user interface, S1 always builds the design system and the app shell: one tokens file and the base components of the section \"UI and design\" (a living style guide page shows every component in every state), and the navigation to every screen of the specification, where a screen of a later story shows a short \"coming soon\" notice until that story builds it. Every later story reuses and extends that design system: no stylesheet per story, no color or size literal outside the tokens; a component it needs and the design system lacks is added there and to the style guide page. Do not change any file and create no work item yourself: the next step creates the stories (under an external epic as its children) and keeps the stories the epic already has. End with the list of the stories in build order.",
               "checks": [
                 {
                   "type": "tool_called",
@@ -1775,7 +1775,7 @@
         {
           "id": "docs",
           "type": "platform_action",
-          "label": "Spec page in Confluence (optional)",
+          "label": "Spec page in the knowledge base (optional)",
           "config": {
             "action": "documentation.publish_spec"
           }
@@ -2629,7 +2629,7 @@
         {
           "id": "docs",
           "type": "platform_action",
-          "label": "Feature and epic pages in Confluence (optional)",
+          "label": "Feature and epic pages in the knowledge base (optional)",
           "config": {
             "action": "documentation.publish_feature"
           }

@@ -12,6 +12,9 @@ from .normalized_template_manifest import (
     read_normalization_manifest,
 )
 
+WORKSPACE_ROOT = Path(__file__).resolve().parents[4]
+CORP_IDENTITY_ROOT = (WORKSPACE_ROOT / "uploads" / "corp-identities").resolve()
+
 GENERATED_PROFILE_FILENAMES: tuple[str, ...] = (
     "brand-profile.json",
     "layout-catalog.json",

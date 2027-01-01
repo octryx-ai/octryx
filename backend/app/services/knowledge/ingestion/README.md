@@ -38,3 +38,15 @@ located span from a parsed document `p. <page>` or `pp. <first>-<last>`. A displ
 `MAX_DISPLAY_TITLE_CHARS` (300) characters; a longer one is refused, never cut. In the citation the section label is
 capped at 120 characters, and the title is trimmed to what `MAX_CITATION_CHARS` (512) leaves after the suffix, so a
 citation always names its revision and its range.
+
+## Sandbox task recovery
+
+The Docling adapter checks the configured Serve version before submission, polling and result retrieval.
+A worker may resume a saved task after the sandbox restarts. Transport errors, HTTP 408, 429 and server
+errors leave the saved task available for retry. HTTP 404 or 410 on a task's status or result endpoint
+allows the lease owner to discard that reference and submit again. A missing version endpoint does not
+indicate task loss.
+
+Submission has no remote idempotency guarantee. If the sandbox accepts a request and the worker loses
+the response or crashes before saving the task ID, a retry may start another conversion. Partial
+conversions produce a warning and retain the available evidence. They do not establish page completeness.

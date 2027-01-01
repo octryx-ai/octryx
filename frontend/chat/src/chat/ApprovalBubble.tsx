@@ -1,20 +1,21 @@
 import { useState } from "react";
 
 import type { ApprovalSummary } from "../chatDecisionTypes";
+import { useLocale } from "../i18n/index";
 import {
   approvalCardModel,
   standingRuleScopeLabel,
-  type ApprovalDecisionKind,
-} from "./approvalCardActions";
+} from "../features/approval/approvalCardActions";
 import { approvalEyebrow, readPreviewRecord } from "./approvalBubbleModel";
 import { ApprovalInlineActions, ApprovalInlineDetails } from "./ApprovalInlineParts";
 import { approvalInlineView, type ApprovalInlineView } from "./approvalInlineView";
-import { approvalTexts } from "./approval/approvalDetailModel";
-import { ConnectorWriteCard } from "./approval/ConnectorWriteCard";
-import { connectorWriteView } from "./approval/connectorWriteView";
-import { WritePlanCard } from "./approval/WritePlanCard";
-import { RedactedText } from "./redaction/RedactedText";
-import { writePlanView } from "./approval/writePlanView";
+import { approvalTexts } from "../features/approval/approvalDetailModel";
+import { ConnectorWriteCard } from "../features/approval/ConnectorWriteCard";
+import { connectorWriteView } from "../features/approval/connectorWriteView";
+import { WritePlanCard } from "../features/approval/WritePlanCard";
+import { RedactedText } from "../features/redaction/RedactedText";
+import { writePlanView } from "../features/approval/writePlanView";
+import { useSingleDecision, type DecisionHandler } from "./useSingleDecision";
 
 function ApprovalShieldIcon() {
   return (
@@ -30,7 +31,7 @@ function ApprovalInlineBody({ title, view }: { title: string; view: ApprovalInli
   return (
     <div className="approval-inline__body">
       <div className="approval-inline__eyebrow">
-        {approvalEyebrow(view.approvalStatus)}
+        {approvalEyebrow(view.approvalStatus, useLocale())}
       </div>
       <div className="approval-inline__title" data-testid="approval-title">
         <RedactedText value={title} />
@@ -52,7 +53,7 @@ function ApprovalInlineBody({ title, view }: { title: string; view: ApprovalInli
 
 type ApprovalBubbleProps = {
   approval: ApprovalSummary;
-  onDecision: (approval: ApprovalSummary, decision: ApprovalDecisionKind) => void;
+  onDecision: DecisionHandler;
   onRetryFromApproval?: (approvalId: string, prompt: string) => Promise<void>;
   onRetryFromChangePreview?: (
     previewId: string,
@@ -67,7 +68,9 @@ type ApprovalBubbleProps = {
 };
 
 export function ApprovalBubble(props: ApprovalBubbleProps) {
-  const { approval, onDecision, actionsDisabled = false, currentUserId = null } = props;
+  const { approval, currentUserId = null } = props;
+  const { deciding, decide: onDecision } = useSingleDecision(approval.id, props.onDecision);
+  const actionsDisabled = Boolean(props.actionsDisabled) || deciding;
   // The rerun's busy state lives here, above the card choice, so it survives a change of card type.
   const retry = useApprovalRetry(approval.id, props.onRetryFromApproval, props.retryPrompt, actionsDisabled);
   // A chat's write plan: one card for every write of the request, confirmed once.
@@ -98,7 +101,10 @@ export function ApprovalBubble(props: ApprovalBubbleProps) {
       />
     );
   }
-  return <ApprovalInlineCard {...props} texts={texts} previewRecord={previewRecord} retry={retry} />;
+  return (
+    <ApprovalInlineCard {...props} onDecision={onDecision} actionsDisabled={actionsDisabled}
+      texts={texts} previewRecord={previewRecord} retry={retry} />
+  );
 }
 
 // The rerun of a held request from its approval card, with its busy state.
@@ -146,7 +152,7 @@ function ApprovalInlineCard({
     canRetry: Boolean(retryPrompt && onRetryFromApproval),
     canGrantStandingConfirmation,
   });
-  const view = approvalInlineView(approval, previewRecord, texts.subtitle);
+  const view = approvalInlineView(approval, previewRecord, texts.subtitle, useLocale());
 
   return (
     <article className="message-row message-row--approval">

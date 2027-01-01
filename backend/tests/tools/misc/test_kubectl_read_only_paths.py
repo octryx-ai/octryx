@@ -1,20 +1,17 @@
 """No read-only kubectl path can change the cluster: one closed read-verb table
-(``tools/kubernetes_kubectl_argv.py``) decides on every path."""
+(``tool_contracts/kubectl_read_only.py``) decides on every path."""
 
 from __future__ import annotations
 
 import pytest
 
-from app.services.classification_tool_policy import tool_writes
+from app.services.data_classification.tool_facts import tool_writes
 from app.services.exec_policy import DEFAULT_EXEC_POLICY_CONFIG
 from app.services.security_analyzer.builtins import read_only_command_finding
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only
 from app.tools import kubernetes
 from app.tools.context import ToolContext
-from app.tools.kubernetes_kubectl_argv import (
-    KUBECTL_SUBCOMMAND_FORBIDDEN,
-    kubectl_is_read_only,
-    kubectl_subcommand_refusal,
-)
+from app.tools.kubernetes_kubectl_argv import KUBECTL_SUBCOMMAND_FORBIDDEN, kubectl_subcommand_refusal
 from app.tools.runtime_impl._runtime_kubectl_tool import RunKubectlCommandTool, _validate_kubectl_args
 
 WRITE_ARGS = [

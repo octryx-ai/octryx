@@ -1,0 +1,187 @@
+/* Work items, plans, epics, intake, code impact and code review. Import after the Work and Coding styles. */
+.work-card__reason {
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.work-area__button--icon {
+  width: var(--ds-control-md);
+  height: var(--ds-control-md);
+  padding: 0;
+}
+
+.work-area__button--icon svg,
+.work-filter-chips__chip svg {
+  flex: none;
+  width: var(--ds-icon-md);
+  height: var(--ds-icon-md);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.work-area__button[aria-busy="true"],
+.work-intake__actions [aria-disabled="true"] { opacity: 0.6; }
+
+.work-card:focus-visible,
+.work-source-link:focus-visible,
+.work-filter-multi__trigger:focus-visible,
+.work-filter-multi__clear:focus-visible,
+.work-area__button:focus-visible,
+.work-link:focus-visible,
+.work-table__detail:focus-visible,
+.work-epics__row-name:focus-visible,
+.work-run-line a:focus-visible,
+.coding-review button:focus-visible,
+.coding-review a:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+#work-detail-plan:focus { outline: none; }
+#work-detail-plan:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+/* Runs of an item: one that waits for a person stands out. */
+.work-run-line { overflow-wrap: anywhere; }
+
+.work-run-line.is-waiting {
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--ds-tone-attention-line);
+}
+
+.work-run-line__next { font-weight: var(--ds-weight-strong); white-space: nowrap; }
+
+/* Plans and epics */
+.work-plan-list__failure { display: grid; gap: 0.5rem; justify-items: start; }
+.work-plan-list__table td .work-badge + .work-badge { margin-left: 0.25rem; }
+
+.work-epics__failure {
+  flex: 1 1 100%;
+  color: var(--ds-tone-problem-ink);
+  font-size: var(--ds-text-sm);
+}
+
+/* Intake */
+.work-intake__intake[data-saved] { border-color: var(--ds-focus); }
+.work-intake__kv .work-intake__failed { border-color: var(--ds-tone-problem-line); color: var(--ds-tone-problem-ink); }
+
+/* Code impact: the item, its repositories and what each still misses. */
+.work-impact-map__filter { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.work-impact-map__route { margin: 0; }
+
+.work-impact-map__gaps {
+  margin: 0;
+  color: var(--ds-tone-attention-ink);
+  font-size: var(--ds-text-xs);
+}
+
+.work-impact-map__unit[data-selected] { border-color: var(--ds-focus); }
+
+.work-impact-graph {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+.work-impact-graph__item {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-md);
+  color: var(--cs-ink);
+  font-family: var(--font-mono);
+  font-size: var(--ds-text-xs);
+}
+
+.work-impact-graph__repositories {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0 0 1rem;
+  border-left: 2px solid var(--cs-border);
+  list-style: none;
+}
+
+.work-impact-graph__repositories li { position: relative; min-width: 0; }
+
+.work-impact-graph__repositories li::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -1rem;
+  width: 1rem;
+  border-top: 2px solid var(--cs-border);
+}
+
+.work-impact-graph__node {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.work-impact-graph__node small { color: var(--cs-ink-muted); font-size: var(--ds-text-xs); }
+.work-impact-graph__node.has-gaps { border-color: var(--ds-tone-attention-line); }
+.work-impact-graph__node.has-gaps small { color: var(--ds-tone-attention-ink); }
+.work-impact-graph__node[aria-pressed="true"] { border-color: var(--ds-focus); background: var(--cs-accent-soft); }
+
+/* Code review: the fields follow the theme. */
+.coding-review__context a { color: var(--cs-accent); font-size: var(--ds-text-xs); }
+
+.coding-review .coding-review__form input,
+.coding-review .coding-review__form select,
+.coding-review .coding-review__form textarea { background: var(--cs-surface); }
+
+/* Phone: the board's columns stand below each other, and every control of Work items is a full touch target. */
+@media (max-width: 760px) {
+  .work-board { display: flex; flex-direction: column; align-items: stretch; overflow-x: visible; }
+  .work-board__column { min-width: 0; }
+
+  .work-items__toolbar .work-area__button,
+  .work-items__toolbar .ds-segments__tab,
+  .work-items__toolbar .work-filter-multi__clear,
+  .work-items__toolbar .work-filter-multi__option,
+  .work-board__note .work-area__button,
+  .work-board__cards > .work-area__button,
+  .work-table-view .work-area__button,
+  .work-empty .work-area__button { min-height: var(--ds-control-touch); }
+
+  .work-area__filters--compact > input,
+  .work-area__filters--compact select,
+  .work-area__filters--compact .work-filter-multi__trigger { height: var(--ds-control-touch); }
+
+  .work-area__button--icon,
+  .work-source-link { width: var(--ds-control-touch); height: var(--ds-control-touch); }
+
+  .work-card-shell > .work-source-link { right: 0; bottom: 0; }
+  .work-card-shell > .work-card:not(:last-child) .work-card__meta { min-height: 1.5rem; padding-right: var(--ds-control-touch); }
+}
+
+@media (max-width: 760px) {
+  .work-table.work-plan-list__table { min-width: 0; }
+
+  .work-table.work-plan-list__table td {
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .work-plan-list__table .work-table__detail,
+  .work-impact-graph__node,
+  .work-impact-map__filter .work-area__button,
+  .work-epics__failure .work-area__button { min-height: 2.75rem; }
+
+  .work-run-line__next { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .work-impact-graph { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .work-impact-graph__item { justify-self: start; }
+  .work-impact-map__route { grid-template-columns: minmax(0, 1fr); }
+}

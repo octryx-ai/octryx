@@ -1,3 +1,4 @@
+import "./officeInstalled.mjs";
 // Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/brandingFeatureSwitch.test.mjs
 //
 // Branding is an off-by-default platform feature (server config only): no sidebar entry while
@@ -10,7 +11,7 @@ import {
   isAdminTabRefEnabled,
   listAdminAreaTabRefs,
   resolveAdminAreaTab,
-} from "../../src/admin/config/adminPanelAreas.ts";
+} from "../../src/features/navigation/adminPanelAreas.ts";
 import { resolveBranding } from "../../src/chat/branding.ts";
 
 const brandingRef = () => listAdminAreaTabRefs("admin").find((ref) => ref.id === "branding");

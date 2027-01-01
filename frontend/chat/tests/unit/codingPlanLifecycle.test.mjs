@@ -25,7 +25,7 @@ function plan(status, overrides = {}) {
     assumptions: [], open_questions: [], affected_repositories: [], change_units: [], proposed_branches: [], planned_files: [],
     validation_plan: [{ command: "Manual verification of Work Plan outcome required.", source: "manual_required" }],
     acceptance_criteria: [], security_risks: [], reviewer_recommendations: [], required_approvals: [{ type: "work_plan", required: true }],
-    expected_prs: [], rollback_plan: "", trace_refs: [], evidence: { plan_type: "analysis" }, jira_sync_preview: {}, created_by: "u1",
+    expected_prs: [], rollback_plan: "", trace_refs: [], evidence: { plan_type: "analysis" }, source_sync_preview: {}, created_by: "u1",
     ...overrides,
   };
 }

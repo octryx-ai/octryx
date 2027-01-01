@@ -16,12 +16,9 @@ from .lean_template_package import (
     PRESENTATION_CT,
     SLIDE_REL_TYPE,
     TEMPLATE_CT,
-    _build_layout_to_example_slide,
-    _clear_text_in_xml,
-    _collect_media_refs,
-    _get_slide_order,
-    _read_rels,
-    _serialize_xml_with_ns,
+    PresentationPackage,
+    serialize_part,
+    without_text,
 )
 
 
@@ -59,19 +56,12 @@ def build_lean_ai_template(
 
 
 def _write_lean_pptx(src: zipfile.ZipFile, output_pptx: Path) -> list[str]:
-    all_names = set(src.namelist())
-
-    example_map = _build_layout_to_example_slide(src)  # layoutN → 1-based slide index in source
-    slides_in_order = _get_slide_order(src)
-    selected_1based = sorted(set(example_map.values()))
-    selected_paths = {slides_in_order[i - 1] for i in selected_1based if 0 < i <= len(slides_in_order)}
-
-    needed_media = _needed_media(src, all_names, selected_paths)
+    package = PresentationPackage(src)
+    selected_paths = package.example_slides()
+    needed_media = _needed_media(package, selected_paths)
 
     pres_xml = ET.fromstring(src.read("ppt/presentation.xml"))
-    pres_rels_raw = _read_rels(src, "ppt/_rels/presentation.xml.rels")
-    slide_rels = [r for r in pres_rels_raw if r["Type"] == SLIDE_REL_TYPE]
-    kept_rel_ids, new_slide_order = _kept_slides(slide_rels, selected_paths)
+    kept_rel_ids, new_slide_order = _kept_slides(package.slide_relationships(), selected_paths)
 
     slide_id_list = pres_xml.find(f"{{{NS_P}}}sldIdLst")
     if slide_id_list is not None:
@@ -98,18 +88,18 @@ def _write_lean_pptx(src: zipfile.ZipFile, output_pptx: Path) -> list[str]:
     return new_slide_order
 
 
-def _needed_media(src: zipfile.ZipFile, all_names: set[str], selected_paths: set[str]) -> set[str]:
+def _needed_media(package: PresentationPackage, selected_paths: set[str]) -> set[str]:
     needed_media: set[str] = set()
-    for name in all_names:
+    for name in package.names:
         if re.match(r"ppt/slideMasters/slideMaster\d+\.xml$", name):
-            needed_media |= _collect_media_refs(src, name)
+            needed_media |= package.media_of(name)
         if re.match(r"ppt/slideLayouts/slideLayout\d+\.xml$", name):
-            needed_media |= _collect_media_refs(src, name)
+            needed_media |= package.media_of(name)
     for slide_path in selected_paths:
-        needed_media |= _collect_media_refs(src, slide_path)
+        needed_media |= package.media_of(slide_path)
 
     # Also keep theme media
-    for name in all_names:
+    for name in package.names:
         if name.startswith("ppt/theme/") and not name.endswith(".xml"):
             needed_media.add(name)
     return needed_media
@@ -168,14 +158,14 @@ def _patched_part(
     ct_root: ET.Element,
 ) -> bytes:
     if name == "ppt/presentation.xml":
-        data = _serialize_xml_with_ns(pres_xml, NS_P)
+        data = serialize_part(pres_xml, NS_P)
 
     elif name == "ppt/_rels/presentation.xml.rels":
-        data = _serialize_xml_with_ns(rels_root, NS_REL)
+        data = serialize_part(rels_root, NS_REL)
 
     # Patch content types: ensure PPTX type (not POTX)
     elif name == "[Content_Types].xml":
-        ct_data = _serialize_xml_with_ns(ct_root, NS_CT)
+        ct_data = serialize_part(ct_root, NS_CT)
         data = ct_data.replace(TEMPLATE_CT.encode(), PRESENTATION_CT.encode())
 
     elif name.startswith("ppt/slides/_rels/") and name.endswith(".rels"):
@@ -186,12 +176,12 @@ def _patched_part(
                 rel_type = rel_el.get("Type", "")
                 if "notesSlide" in target or "notes" in rel_type.lower():
                     rel_root.remove(rel_el)
-            data = _serialize_xml_with_ns(rel_root, NS_REL)
+            data = serialize_part(rel_root, NS_REL)
         except ET.ParseError:
             pass
 
     elif name.startswith("ppt/slides/") and name.endswith(".xml") and name in selected_paths:
-        data = _clear_text_in_xml(data)
+        data = without_text(data)
     return data
 
 

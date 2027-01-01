@@ -34,7 +34,7 @@ async def _require_list_scope(db: AsyncSession, *, session_id: str | None, user:
     if session_id:
         await require_session_resource_access(db, session_id=session_id, user_id=user.id)
         return
-    from ....services.admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     if not await is_global_admin(db, user.id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")

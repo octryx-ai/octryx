@@ -17,10 +17,12 @@ from ....models import (
 from ...access_control import require_existing_workspace
 from ...source_control.branch_naming import DEFAULT_BRANCH_RULE, render_branch
 from ..config_visibility import refuse_userinfo, scope_filter, visible_rows
-from ..jira_values import blank_to_none, list_value, object_value, optional_int, string_list
 from ..plan_serializers import serialize_change_unit
+from ..public_aliases import given
 from ..related_rows import REPOSITORY_PROFILE, load_optional_related
+from ..repositories.hosts import repository_connectors
 from ..serializers import serialize_repository_profile
+from ..work_item_values import blank_to_none, list_value, object_value, optional_int, string_list
 from .redeclare import SUPERSEDED_UNIT_STATUS
 
 PROFILE_REQUIRED_FIELDS = (
@@ -53,8 +55,7 @@ VALIDATION_COMMAND_FIELDS = ("lint_commands_json", "test_commands_json", "build_
 
 
 async def list_repository_profiles(
-    db: AsyncSession,
-    *,
+    db: AsyncSession, *,
     project_id: str | None = None,
     include_inactive: bool = False,
     project_scope: set[str] | None,
@@ -70,8 +71,7 @@ async def list_repository_profiles(
 
 
 async def plan_work_item_change_units(
-    db: AsyncSession,
-    *,
+    db: AsyncSession, *,
     work_item_id: str,
     current_user: User,
     payload: dict[str, Any],
@@ -126,10 +126,10 @@ async def list_work_item_change_units(db: AsyncSession, work_item_id: str) -> li
 
 def suggest_branch_name(item: WorkItem, profile: WorkRepositoryProfile | None, override_rule: str | None = None) -> str:
     rule = override_rule or (profile.branch_naming_rule if profile else None) or DEFAULT_BRANCH_RULE
-    jira_key = _safe_token(item.source_key).upper()
+    source_key = _safe_token(item.source_key).upper()
     slug = _safe_token(item.title).lower()
-    branch = render_branch(rule, branch_type="feature", key=jira_key, slug=slug)
-    return re.sub(r"[/_-]+$", "", branch[:240]) or f"feature/{jira_key.lower()}"
+    branch = render_branch(rule, branch_type="feature", key=source_key, slug=slug)
+    return re.sub(r"[/_-]+$", "", branch[:240]) or f"feature/{source_key.lower()}"
 
 
 async def normalized_profile_payload(db: AsyncSession, user_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -147,7 +147,8 @@ async def normalized_profile_payload(db: AsyncSession, user_id: str, payload: di
         "technology_baseline_id": None,
         "name": name[:220],
         "provider": str(
-            payload.get("provider") or (code_repository.provider if code_repository else "bitbucket")
+            payload.get("provider") or (code_repository.provider if code_repository
+                                        else next(iter(repository_connectors()), "unknown"))
         ).strip()[:50],
         "repository_url": refuse_userinfo(blank_to_none(
             payload.get("repository_url") or (code_repository.remote_url if code_repository else None)
@@ -156,7 +157,7 @@ async def normalized_profile_payload(db: AsyncSession, user_id: str, payload: di
             payload.get("default_branch") or (code_repository.default_branch if code_repository else None)
         ),
         "protected_branches_json": string_list(payload.get("protected_branches")),
-        "jira_project_keys_json": string_list(payload.get("jira_project_keys")),
+        "source_project_keys_json": string_list(given(payload, "source_project_keys", "PROJECT_KEYS_ALIAS")),
         "service_description": blank_to_none(payload.get("service_description")),
         "owners_json": string_list(payload.get("owners")),
         "default_reviewers_json": string_list(payload.get("default_reviewers")),
@@ -200,8 +201,7 @@ async def _get_code_repository(db: AsyncSession, code_repository_id: str | None)
 
 
 async def _change_unit_from_payload(
-    db: AsyncSession,
-    *,
+    db: AsyncSession, *,
     current_user: User,
     item: WorkItem,
     payload: dict[str, Any],

@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.models import Approval, Message, Project, User
 from app.models import Session as AgentSession
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from tests.conftest import ADMIN_PASSWORD
 from tests.shell_expansion_support import _granted_session, _runtime, exec_config  # noqa: F401
 

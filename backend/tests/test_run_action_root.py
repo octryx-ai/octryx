@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from app.models import Session
-from app.services.session.workspace import resolve_session_workspace_root
+from app.services.session_workspace.workspace import resolve_session_workspace_root
 from app.services.workflow_runs.platform import dispatch, repo_ref, scm
 from app.services.workflow_runs.records import main_session_id, new_chat_session, start_run
 from app.tools.context import ToolContext

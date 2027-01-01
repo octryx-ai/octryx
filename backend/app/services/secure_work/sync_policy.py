@@ -5,14 +5,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import NoInspectionAvailable
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.util import identity_key
 
-from ...models import WorkItem, WorkItemSyncConfig
+from ...models import WorkItem, WorkItemSyncConfig, WorkItemWorkflowDefinition
+from .activation import CODE_WRITE_DISABLED, WorkActivationError, binding_problem, require_active_binding
 
+DEFAULT_MOVE = "default_status_category"
 SYNC_MODE_EXECUTE = "execute"
 SYNC_MODE_DRY_RUN = "dry_run_only"
 SYNC_MODES = (SYNC_MODE_DRY_RUN, SYNC_MODE_EXECUTE)
@@ -54,10 +56,10 @@ def _loaded_intake(item: Any) -> Any:
 
 
 async def load_item_intake(db: AsyncSession, item: Any) -> None:
-    # The synchronous gates must see the intake's own ``sync_mode``.
+    # The synchronous gates must see the intake's stored ``is_active`` and ``sync_mode``, not an earlier read.
     config_id = getattr(item, "sync_config_id", None)
     if config_id and isinstance(db, AsyncSession) and isinstance(item, WorkItem):
-        intake = await db.get(WorkItemSyncConfig, config_id)
+        intake = await db.get(WorkItemSyncConfig, config_id, populate_existing=True)
         if intake is not None:
             # Held on the item: the session's identity map is weak and would drop an unreferenced row again.
             set_committed_value(item, "sync_config", intake)
@@ -73,7 +75,26 @@ def effective_sync_mode(policy: Any, item: Any = None, *, source_mode: str = "")
 
 
 def executes(policy: Any, item: Any = None, *, source_mode: str = "") -> bool:
+    if item is not None and binding_problem(item, _loaded_intake(item)) is not None:
+        return False
     return effective_sync_mode(policy, item, source_mode=source_mode) == SYNC_MODE_EXECUTE
+
+
+async def require_write_back(db: AsyncSession, item_id: str, workflow_id: str | None) -> None:
+    # The last gate before a write reads stored state only; the caller's objects may be stale.
+    options = await require_active_binding(db, item_id)
+    policy = None
+    if workflow_id != DEFAULT_MOVE:
+        workspace = select(WorkItem.project_id).where(WorkItem.id == item_id).scalar_subquery()
+        flow = WorkItemWorkflowDefinition
+        row = (await db.execute(select(flow.sync_policy_json).where(
+            flow.id == workflow_id, flow.is_active.is_(True),
+            flow.project_id.is_(None) | (flow.project_id == workspace)))).one_or_none()
+        if row is None:
+            raise WorkActivationError(CODE_WRITE_DISABLED)
+        policy = row.sync_policy_json
+    if not executes(policy, source_mode=intake_sync_mode(options)):
+        raise WorkActivationError(CODE_WRITE_DISABLED)
 
 
 def mapped_status(entry: Any) -> Any:
@@ -85,6 +106,7 @@ def mapped_transition(entry: Any) -> Any:
 
 
 __all__ = [
+    "DEFAULT_MOVE",
     "SOURCE_SYNC_MODE_KEY",
     "STATUS_KEY",
     "SYNC_MODES",
@@ -98,5 +120,6 @@ __all__ = [
     "load_item_intake",
     "mapped_status",
     "mapped_transition",
+    "require_write_back",
     "sync_mode",
 ]

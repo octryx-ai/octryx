@@ -13,8 +13,8 @@ from app.services.agent_gateway.capability_session import (
     effective_capability,
 )
 from app.services.agent_gateway.identity import GatewayIdentity
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
 from app.services.exec_policy.policy_config import DEFAULT_EXEC_POLICY_CONFIG
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
 
 ROOT = "/work/repo"

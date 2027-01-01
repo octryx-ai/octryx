@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from app.models import Project, User, UserProject
 from app.models.project.knowledge_graph import KnowledgeGraphEdge, KnowledgeGraphNode
-from app.services.mcp_entity_graph_tools import mcp_entity_neighbors, mcp_entity_search
+from app.services.knowledge.access.linked_rows import LinkedRowReader
+from app.services.knowledge_retrieval.entity_lookup import entity_tool_handlers
+
+ENTITY_TOOLS = entity_tool_handlers(LinkedRowReader)
+mcp_entity_search, mcp_entity_neighbors = ENTITY_TOOLS["entity_search"], ENTITY_TOOLS["entity_neighbors"]
 
 
 async def _fixture(db):

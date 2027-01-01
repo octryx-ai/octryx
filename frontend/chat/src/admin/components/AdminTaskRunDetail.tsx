@@ -40,10 +40,16 @@ export function AdminTaskRunDetail({
   run,
   taskPaused = false,
 }: AdminTaskRunDetailProps) {
+  const failedStep = run.steps_log?.find((step) => step.status === "error" || step.status === "failed");
   return (
     // Themed surface (actionRunError.css); the old undefined-token light fallback made the
     // guidance illegible in the dark theme.
     <td colSpan={7} className="action-run-detail">
+      {failedStep ? (
+        <p className="connect-note connect-note--problem" data-testid="action-failed-step">
+          {`Failed at step ${failedStep.position}: ${failedStep.name || failedStep.step_id}`}
+        </p>
+      ) : null}
       <RunError run={run} taskPaused={taskPaused} />
       {run.steps_log && run.steps_log.length > 0 ? (
         <div>

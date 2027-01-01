@@ -1,8 +1,8 @@
 // One canonical place to manage an agent.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listAdminAreaTabRefs, resolveAdminAreaTab } from "../../src/admin/config/adminPanelAreas.ts";
-import { agentPageHref, readAgentIdFromSearch, withAgentId } from "../../src/admin/agentLinks.ts";
+import { listAdminAreaTabRefs, resolveAdminAreaTab } from "../../src/features/navigation/adminPanelAreas.ts";
+import { agentPageHref, readAgentIdFromSearch, withAgentId } from "../../src/features/navigation/agentLinks.ts";
 import {
   agentTestChatHref,
   executionSourceLabel,
@@ -12,16 +12,17 @@ import {
 } from "../../src/admin/components/agentsTab/agentWorkspaceModel.ts";
 
 test("Agents is the one agent place; an unknown page id opens the area's default", () => {
-  assert.equal(listAdminAreaTabRefs("workflows").find((ref) => ref.id === "modes"), undefined);
-  assert.equal(resolveAdminAreaTab("workflows", "modes"), "agents");
-  const agentPlaces = listAdminAreaTabRefs("workflows").filter((ref) => !ref.hidden && /agent/i.test(ref.label ?? ""));
+  assert.equal(listAdminAreaTabRefs("agents").find((ref) => ref.id === "modes"), undefined);
+  assert.equal(resolveAdminAreaTab("agents", "modes"), "agents");
+  const agentPlaces = [...listAdminAreaTabRefs("agents"), ...listAdminAreaTabRefs("workflows")]
+    .filter((ref) => !ref.hidden && /agent/i.test(ref.label ?? ""));
   assert.deepEqual(agentPlaces.map((ref) => ref.id), ["agents"]);
 });
 
 test("workflows link to the canonical agent page", () => {
   const href = agentPageHref("a-1");
   assert.equal(readAgentIdFromSearch(new URL(href, "http://x").search), "a-1");
-  assert.match(href, /tab=agents/);
+  assert.match(href, /area=agents&tab=agents/);
   assert.equal(new URL(withAgentId("http://x/chat?tab=agents&agent_id=a", null)).searchParams.has("agent_id"), false);
 });
 

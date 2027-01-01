@@ -15,24 +15,10 @@ def agent_tests(run: WorkflowRun | None) -> str:
 
 
 def pipeline_later(graph: Any, node_id: str) -> bool:
-    from ..graph import EDGE_LOOP, NODE_GATE, NODE_PARALLEL, NODE_PHASE, NODE_PLATFORM_ACTION
-    from ..pipeline import ACTION
+    from ..pipeline import pipeline_reachable
 
-    nodes = dict(getattr(graph, "nodes", None) or {})
-    edges = [edge for edge in getattr(graph, "edges", None) or [] if getattr(edge, "kind", None) != EDGE_LOOP]
-    seen, frontier = {node_id}, [node_id]
-    while frontier:
-        source = frontier.pop()
-        for edge in edges:
-            target = nodes.get(edge.target) if edge.source == source else None
-            if target is None or edge.target in seen:
-                continue
-            if target.kind == NODE_PLATFORM_ACTION and target.config.get("action") == ACTION:
-                return True
-            if target.kind in (NODE_PHASE, NODE_PARALLEL, NODE_GATE):
-                seen.add(edge.target)
-                frontier.append(edge.target)
-    return False
+    # A later pipeline covers the full suite even when an intervening gate judges the current phase.
+    return pipeline_reachable(graph, node_id, cross_gates=True)
 
 
 __all__ = ["AFFECTED", "FULL", "agent_tests", "pipeline_later"]

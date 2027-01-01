@@ -11,8 +11,8 @@ import pytest
 from app.models import ConnectorNamedConnection, IdentityGroup, Project, UserGroup
 from app.services.policy_engine import catalog
 from app.services.policy_engine.custom_policies import custom_digest
-from app.services.policy_engine.policy_text import index_statements, join_statements, split_statements
-from app.services.policy_engine.schema import ACTIONS, SCHEMA_VERSION, schema_text
+from app.services.policy_evaluation.policy_text import index_statements, join_statements, split_statements
+from app.services.policy_evaluation.schema import ACTIONS, SCHEMA_VERSION, schema_text
 from tests.policy_engine_support import BASE, bearer, grant_role, make_user, publish
 
 

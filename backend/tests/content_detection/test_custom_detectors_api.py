@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.models import AuditLog, PolicySetVersion, Project
 from app.services.policy_engine.custom_policies import custom_digest
-from app.services.policy_engine.runtime import current_runtime
+from app.services.policy_evaluation.runtime import current_runtime
 from tests.policy_engine_support import BASE, approve, bearer, make_user
 
 PATTERN = r"\bQX-\d{4}-\d{6}\b"

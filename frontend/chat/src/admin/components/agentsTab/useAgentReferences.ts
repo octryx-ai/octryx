@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { agentReferencesUrl, type AgentReferencesPayload } from "./agentReferencesModel";
 
 export type AgentReferencesState = "loading" | "ready" | "error";

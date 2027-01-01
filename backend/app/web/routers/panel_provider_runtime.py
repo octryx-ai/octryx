@@ -9,9 +9,9 @@ from app.schemas.admin.admin_provider_panel import (
     ProviderModelCreateRequest,
     ProviderModelUpdateRequest,
 )
-from app.services.admin.provider._admin_provider_models import add_model as admin_add_model
-from app.services.admin.provider._admin_provider_models import update_model as admin_update_model
-from app.web._helpers.api_guards import _require_admin_api
+from app.services.admin.provider.provider_model_edit import add_model as admin_add_model
+from app.services.admin.provider.provider_model_edit import update_model as admin_update_model
+from app.web.route_security import require_admin_api
 
 from .panel_runtime_settings import router as panel_runtime_settings_router
 
@@ -26,7 +26,7 @@ async def panel_update_model(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_model(
             db,
@@ -45,7 +45,7 @@ async def panel_add_model(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_add_model(
             db,

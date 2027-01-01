@@ -27,7 +27,7 @@ PHASE_NEXT_ACTIONS: dict[str, dict[str, str]] = {
     },
     "inspected": {
         "key": "inspect_scope",
-        "label": "Inspect Jira evidence and the approved repository paths.",
+        "label": "Inspect the source evidence and the approved repository paths.",
     },
     "edited": {
         "key": "edit_or_block",

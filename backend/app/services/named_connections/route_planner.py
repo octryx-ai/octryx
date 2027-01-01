@@ -161,7 +161,7 @@ def plan_route(tool_name: str, params: dict | None, base: dict | None, *, agent_
         provider = clean_text(args.get(PROVIDER_PARAM)).lower()
         descriptor = next((item for item in claimants if item.connector == provider), None)
         if descriptor is None:
-            unnamed = not provider  # a provider of another connector (e.g. azure_devops) is not routed here
+            unnamed = not provider  # a provider without named connections is not routed here
             if claimants and unnamed and (routes.unavailable or any(routes.has(item.connector) for item in claimants)):
                 names = ", ".join(item.connector for item in claimants)
                 return RoutePlan(claimants[0], refusal=refusal(

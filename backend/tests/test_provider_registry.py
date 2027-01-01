@@ -5,8 +5,8 @@ import uuid
 
 import pytest
 
+from app.agent.contracts.runtime_errors import ProviderRuntimeError
 from app.agent.providers import get_driver_spec, get_provider, infer_provider_runtime
-from app.agent.runtime.runtime_errors import ProviderRuntimeError
 from app.models import LLMProvider
 from app.services.admin.provider.admin_provider_service import create_provider
 from app.services.control_plane_service import build_provider_client_kwargs_async

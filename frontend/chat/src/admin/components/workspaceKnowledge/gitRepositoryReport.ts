@@ -1,4 +1,4 @@
-import type { RunReport } from "./connectorTypes";
+import type { RunReport } from "../../../features/workspaceKnowledge/connectorTypes";
 
 // A Git repository run report as per-file outcome counts and the commit the run read. The skipped total is split by
 // its fixed reasons (skipped_reasons); a skipped remainder without a known reason is shown as "other skipped".

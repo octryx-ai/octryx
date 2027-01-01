@@ -1,4 +1,4 @@
-import { publishProveStatus, type PublishProve } from "./publishProveView";
+import { publishProveStatus, type PublishProve } from "../../features/workflowRun/publishProveView";
 
 export function PublishProveStatus({ value }: { value?: PublishProve | null }) {
   const lines = publishProveStatus(value);

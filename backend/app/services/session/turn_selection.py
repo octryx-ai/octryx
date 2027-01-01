@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..workflow_contracts.decisions import record_workflow_decisions
+from ..workflow_selection.decisions import record_workflow_decisions
 
 
 def record_turn_selection(

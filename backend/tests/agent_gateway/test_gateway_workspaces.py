@@ -8,8 +8,9 @@ import pytest
 
 from app.models import OAuthGrant
 from app.models.security.user import UserProject
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 from tests.agent_gateway.seat_presence_support import _workspace
 from tests.knowledge_evidence_seed_support import seed_member
 

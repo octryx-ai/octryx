@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.office_ai_template.presentation import PRESENTATION_REL_NS
-from app.services.office_template_package.assets import _asset_index_entry
+from app.services.office_template_package.assets import refresh_asset_entry
 
 
 def _slide_media_targets(source: Path) -> dict[int, set[str]]:
@@ -49,17 +49,8 @@ def _enrich_manifest_assets(
 
     enriched: list[dict[str, Any]] = []
     for raw_item in manifest_assets:
-        item = dict(raw_item)
-        path = Path(str(item.get("path") or "")).expanduser()
-        if not path.exists():
-            alt_path = extracted_root / "assets" / "media" / path.name
-            if alt_path.exists():
-                path = alt_path
-                item["path"] = str(path)
-        category = str(item.get("category") or "").strip() or "binary"
-        file_name = str(item.get("file_name") or path.name)
-        if path.exists():
-            item.update(_asset_index_entry(path, category=category))
+        item = refresh_asset_entry(raw_item, extracted_root)
+        file_name = str(item.get("file_name") or Path(str(item.get("path") or "")).name)
         preferred_roles = {str(role).strip() for role in item.get("preferred_roles") or [] if str(role).strip()}
         for role_name, media_names in role_media.items():
             if file_name in media_names:
@@ -68,3 +59,18 @@ def _enrich_manifest_assets(
             item["preferred_roles"] = sorted(preferred_roles)
         enriched.append(item)
     return enriched
+
+
+def build_asset_catalog(
+    manifest: dict[str, Any],
+    *,
+    extracted_root: Path,
+    roles: list[dict[str, Any]],
+    source: Path,
+) -> dict[str, Any]:
+    enriched_assets = _enrich_manifest_assets(extracted_root, manifest.get("assets", []), roles, source)
+    return {
+        "theme_colors": manifest.get("theme_colors", {}),
+        "vector_assets": [item for item in enriched_assets if item.get("category") == "vector"],
+        "raster_assets": [item for item in enriched_assets if item.get("category") == "raster"],
+    }

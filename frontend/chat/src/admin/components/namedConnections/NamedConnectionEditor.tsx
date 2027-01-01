@@ -1,10 +1,8 @@
-import { AtlassianAuthFields } from "../connectorsTab/AtlassianAuthFields";
-import type { atlassianAuthView } from "../connectorsTab/atlassianAuthView";
-import type { serviceNowAuthView } from "../connectorsTab/serviceNowAuthModel";
+import { providerUi } from "../../providers/uis";
+import type { SignInView } from "../../providers/types";
 import { connectorFieldInputId } from "../../secretRebind/useConnectorSecretRebind";
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
 import { NamedFieldsForm } from "./NamedFieldsForm";
-import { NamedServiceNowAuthFields } from "./NamedServiceNowAuthFields";
 import { KeyTagInput } from "../keyTags/KeyTagInput";
 import { canonical, parseScopes, scopeLabel } from "./namedConnectionsForm";
 import type { NamedConnection, NamedDescriptor } from "./namedConnectionsTypes";
@@ -16,8 +14,7 @@ type Props = {
   descriptor: NamedDescriptor;
   editing: Editing;
   asConnector: AdminConnector;
-  authView: ReturnType<typeof atlassianAuthView> | null;
-  snView: ReturnType<typeof serviceNowAuthView> | null;
+  signInView: SignInView | null;
   genericView: FieldsView | null;
   problems: string[];
   attempted: boolean;
@@ -30,14 +27,15 @@ type Props = {
 };
 
 // The add/edit form of one named connection: name, bound keys and the sign-in form of the descriptor's form kind
-// (Atlassian ServiceNow, or the generic fields of any other connector). The id is the server's.
+// (from the connector's provider pack, or the generic fields of any other connector). The id is the server's.
 export function NamedConnectionEditor({
-  descriptor, editing, asConnector, authView, snView, genericView, problems, attempted, busy, setEditing, set,
+  descriptor, editing, asConnector, signInView, genericView, problems, attempted, busy, setEditing, set,
   onTest, onSave, onCancel,
 }: Props) {
   const connector = descriptor.connector;
   const scope = scopeLabel(descriptor);
   const draft = editing.draft;
+  const SignInFields = providerUi(connector)?.SignInFields;
   return (
     <div className="connector-card__fields" data-testid="named-connection-editor">
       {editing.connection ? (
@@ -62,12 +60,9 @@ export function NamedConnectionEditor({
           rule={{ pattern: descriptor.binding.pattern, canonical: (key) => canonical(descriptor, key) }}
           onChange={(keys) => setEditing({ ...editing, scopes: keys.join(", ") })} />
       </div>
-      {snView ? (
-        <NamedServiceNowAuthFields toolName={`${connector}-named`} draft={draft} view={snView} set={set}
+      {signInView && SignInFields ? (
+        <SignInFields toolName={`${connector}-named`} connector={asConnector} draft={draft} view={signInView} set={set}
           showAllErrors={attempted} />
-      ) : authView ? (
-        <AtlassianAuthFields product={connector as "confluence" | "jira"} connector={asConnector} draft={draft}
-          view={authView} set={set} rebind={{ flow: null }} showAllErrors={attempted} />
       ) : genericView ? (
         <NamedFieldsForm descriptor={descriptor} draft={draft} view={genericView} set={set} showAllErrors={attempted} />
       ) : null}

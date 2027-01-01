@@ -1,5 +1,7 @@
+import { providerNames } from "../../../providers/presentation";
 // The server is authoritative; this only catches obvious shape errors before a round trip.
 // Only fixed reason codes are shown; server free text never reaches the UI.
+import { text as t, type Locale } from "../../../i18n/index";
 
 export const MAX_PRIVATE_HOST_ENTRIES = 50;
 
@@ -29,18 +31,17 @@ const PLAIN = /^([^:[\]\s]+):(\d{1,5})$/;
 const FALLBACK_REASON = "request_refused";
 
 const CONNECTION_LABELS: Record<string, string> = {
+  ...providerNames,
   azure_devops: "Azure DevOps Server",
   bitbucket: "Bitbucket",
-  confluence: "Confluence",
   github: "GitHub",
   gitlab: "GitLab",
-  jira: "Jira",
   outbound_webhook: "Outbound webhooks",
-  servicenow: "ServiceNow",
   sonarqube: "SonarQube Server",
 };
 
-export function connectionLabel(connection: string): string {
+export function connectionLabel(connection: string, locale: Locale = "en"): string {
+  if (locale === "de" && connection === "outbound_webhook") return "Ausgehende Webhooks";
   return CONNECTION_LABELS[connection] ?? connection;
 }
 
@@ -223,6 +224,14 @@ const REFUSAL_SENTENCES: Record<string, string> = {
   entry_not_private: "This is a public address; only private hosts need to be listed.",
 };
 
-export function refusalSentence(code: string | null | undefined): string {
-  return REFUSAL_SENTENCES[String(code || "")] ?? "The server refused this entry.";
+const GERMAN_REFUSAL_SENTENCES: Record<string, string> = {
+  entry_malformed: "Kein Eintrag im Format Host:Port.",
+  entry_port_required: "Ergänzen Sie den Port, zum Beispiel :443.",
+  entry_pod_local_refused: "Pod-lokale Adressen und Metadatenadressen sind nie erlaubt.",
+  entry_not_private: "Dies ist eine öffentliche Adresse; nur private Hosts müssen aufgeführt werden.",
+};
+
+export function refusalSentence(code: string | null | undefined, locale: Locale = "en"): string {
+  return (locale === "de" ? GERMAN_REFUSAL_SENTENCES : REFUSAL_SENTENCES)[String(code || "")]
+    ?? t(locale, "The server refused this entry.", "Der Server hat diesen Eintrag abgelehnt.");
 }

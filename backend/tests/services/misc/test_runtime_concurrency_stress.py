@@ -145,7 +145,7 @@ async def test_timeout_respects_minimum(db):
 
 @pytest.mark.asyncio
 async def test_workspace_paths_are_session_isolated(db):
-    from app.services.session.workspace import get_session_workspace_root
+    from app.services.session_workspace.workspace import get_session_workspace_root
 
     s1 = await _create_session(db)
     s2 = await _create_session(db)

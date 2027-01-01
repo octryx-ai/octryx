@@ -26,7 +26,7 @@ ALLOWED_OPERATIONS = frozenset({"PutObject", "GetObject"})
 # And the two the operator-owned maintenance capability may use. The sets are kept
 # apart on purpose: a phase asserts against exactly the one its capability owns, so a store
 # that ever issued a delete, or a maintenance pass that ever read an object, fails here.
-MAINTENANCE_OPERATIONS = frozenset({"ListObjectsV2", "DeleteObject"})
+MAINTENANCE_OPERATIONS = frozenset({"ListObjectsV2"})
 
 # Narrow shape of a retained prefix: the product derives it from a Workspace id.
 _PREFIX_VALUE = re.compile(r"^[a-z0-9][a-z0-9/_-]{0,255}$")

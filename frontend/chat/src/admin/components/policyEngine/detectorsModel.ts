@@ -3,6 +3,9 @@
 // decide. Custom detectors live in the policy-set version, so they are saved into the draft like a policy edit.
 // The drawer's test text is a per-request preview and is never part of a definition (see `buildDetectorsBody`).
 
+import { policyText } from "../../../features/policyEngine/policyGerman";
+import { text as t, type Locale } from "../../../i18n/index";
+
 export const CUSTOM_PREFIX = "custom.";
 export const MAX_PATTERN_CHARS = 300;
 export const MAX_CONTEXT_WORDS = 10;
@@ -101,7 +104,7 @@ export function parseContextWords(text: string): string[] {
   return [...new Set(text.split(/[,\n]/).map((item) => item.trim().toLowerCase()).filter(Boolean))];
 }
 
-export const maskLabel = (style: string) => MASK_LABELS[style] ?? style;
+export const maskLabel = (style: string, locale: Locale = "en") => (MASK_LABELS[style] ? policyText(locale, MASK_LABELS[style]) : style);
 
 export function filterDetectors(rows: DetectorRow[], query: string, category: string): DetectorRow[] {
   const needle = query.trim().toLowerCase();
@@ -115,11 +118,11 @@ export function categoryLabel(categories: DetectorCategory[], id: string): strin
 }
 
 /** "Built-in", or "Custom · <scope> · <state>" for the version that holds it. */
-export function sourceLabel(row: DetectorRow, state: string | null, workspaceName: (id: string) => string): string {
-  if (row.builtin || !row.custom) return "Built-in";
-  const scope = row.custom.workspaceId ? workspaceName(row.custom.workspaceId) : "All Workspaces";
-  const stage = state === "draft" ? " · draft" : state === "in_review" ? " · in review" : "";
-  return `Custom · ${scope}${stage}`;
+export function sourceLabel(row: DetectorRow, state: string | null, workspaceName: (id: string) => string, locale: Locale = "en"): string {
+  if (row.builtin || !row.custom) return t(locale, "Built-in", "Integriert");
+  const scope = row.custom.workspaceId ? workspaceName(row.custom.workspaceId) : t(locale, "All Workspaces", "Alle Workspaces");
+  const stage = state === "draft" ? t(locale, " · draft", " · Entwurf") : state === "in_review" ? t(locale, " · in review", " · in Prüfung") : "";
+  return `${t(locale, "Custom", "Eigener")} · ${scope}${stage}`;
 }
 
 const definition = (item: CustomDetector) => ({

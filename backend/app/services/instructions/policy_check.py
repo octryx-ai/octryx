@@ -27,7 +27,7 @@ def _deny_list_reason(tool: str, project_config: dict[str, Any]) -> dict[str, st
 
 
 async def _role_sets(db: AsyncSession, instruction: Instruction) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
-    from ..policy_engine.principals import user_roles_and_groups
+    from ..policy_evaluation.principals import user_roles_and_groups
 
     sets: list[tuple[tuple[str, ...], tuple[str, ...]]] = [((), ())]
     if instruction.scope_type == INSTRUCTION_SCOPE_WORKSPACE and instruction.scope_id:
@@ -48,10 +48,10 @@ async def _role_sets(db: AsyncSession, instruction: Instruction) -> list[tuple[t
 async def _cedar_reason(
     tool: str, section: dict[str, Any], custom: str, role_sets: list[tuple[tuple[str, ...], tuple[str, ...]]],
 ) -> dict[str, str] | None:
-    from ..policy_engine.engine import compile_policy_set, evaluate
-    from ..policy_engine.entities import principal_entities
-    from ..policy_engine.points import tool_query
-    from ..policy_engine.test_bench import policy_source_text
+    from ..policy_evaluation.engine import compile_policy_set, evaluate
+    from ..policy_evaluation.entities import principal_entities
+    from ..policy_evaluation.policy_text import policy_source_text
+    from ..policy_evaluation.tool_admission import tool_query
 
     determining: tuple[str, ...] = ()
     text = ""
@@ -73,14 +73,15 @@ async def forbidden_tool_findings(db: AsyncSession, instruction: Instruction, to
     if not tools:
         return []
     from ..classification_tool_policy import CLASSIFICATION_TOOL_POLICY_KEY
-    from ..policy_engine.test_bench import SOURCE_PUBLISHED, custom_text
+    from ..policy_evaluation.published_set import published_version
     from ..project.service import get_project_config
 
     workspace_id = instruction.scope_id if instruction.scope_type == INSTRUCTION_SCOPE_WORKSPACE else None
     project_config = await get_project_config(workspace_id, db)
     section = project_config.get(CLASSIFICATION_TOOL_POLICY_KEY) if workspace_id else None
     section = dict(section) if isinstance(section, dict) else {"level": None}
-    custom = (await custom_text(db, SOURCE_PUBLISHED)).text
+    published = await published_version(db)
+    custom = str(published.policies_text) if published is not None else ""
     role_sets = await _role_sets(db, instruction)
     findings = []
     for tool in tools:

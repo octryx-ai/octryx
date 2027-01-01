@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import NS_A, NS_P, slugify
+from ..office_open_xml.elements import slugify
+from ..office_open_xml.namespaces import NS_A, NS_P
 from .icon_slots import icon_anchors as _icon_anchors
 from .layout_authoring import layout_origin
 from .layout_backdrop import has_fill as _has_fill

@@ -1,0 +1,29 @@
+.kg-schema { min-width: 0; font-size: var(--ds-text-sm); }
+.kg-schema button[aria-expanded="true"] { background: var(--surface-overlay-hover); border-color: var(--border-strong); }
+.kg-schema__body { margin-top: 8px; padding: 12px 16px; max-height: min(55vh, 34rem); overflow: auto;
+  border: 1px solid var(--border); border-radius: var(--ds-radius-lg); background: var(--panel-strong); overflow-wrap: anywhere; }
+.kg-schema__columns { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 15rem),1fr)); gap: 20px; }
+.kg-schema h4 { margin: 12px 0; font-size: var(--ds-text-sm); color: var(--text); }
+.kg-schema summary, .kg-schema__leaf { cursor: pointer; border-top: 1px solid var(--border-soft); padding: 9px 0; }
+.kg-schema__leaf { cursor: default; padding-left: 14px; }
+.kg-schema strong { float: right; font-variant-numeric: tabular-nums; font-weight: var(--ds-weight-medium); }
+.kg-schema p, .kg-schema summary span { color: var(--muted); margin: 6px 0; }
+.kg-schema summary:hover { background: var(--surface-overlay-hover); }
+.kg-schema__example, .kg-schema__facet, .kg-schema details > p { padding: 6px 14px 12px; }
+.kg-schema input { width: min(100%, 22rem); margin: 8px 8px 6px 0; }
+.kg-schema > .kg-bar__actions button {
+  font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: var(--ds-radius-md);
+  background-color: var(--panel-strong); padding: 7px 14px; cursor: pointer;
+}
+.kg-schema > .kg-bar__actions button:hover,
+.kg-schema > .kg-bar__actions button[aria-expanded=true] { background: var(--surface-overlay-hover); border-color: var(--border-strong); }
+.kg-code-origin { overflow-wrap: anywhere; margin-block: 4px; }
+.kg-schema__flag { display: inline-block; padding: 0 var(--ds-space-2); border-radius: var(--ds-radius-sm); font-style: normal;
+  font-size: var(--ds-text-xs); font-weight: var(--ds-weight-medium); color: var(--ds-tone-attention-ink); background: var(--ds-tone-attention-bg); }
+.kg-schema__body:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.kg-schema .kg-schema__help { margin-top: 0; color: var(--text); }
+.kg-schema summary:focus-visible, .kg-schema > .kg-bar__actions button:focus-visible {
+  outline: none; border-radius: var(--ds-radius-sm); box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (pointer: coarse) {
+  .kg-schema button, .kg-schema :is(input, select), .kg-schema summary { min-height: var(--ds-control-touch); box-sizing: border-box; }
+}

@@ -17,11 +17,26 @@ def test_github_connector_package_exports_its_service_surface() -> None:
         "_normalize_github_owner_type",
         "_resolved_github_config",
         "create_github_connector_repository",
+        "github_api_access",
         "list_github_connector_repositories",
     )
 
     for name in exported_names:
         assert getattr(github_connector_service, name) is getattr(github_connector_package_service, name)
+
+
+@pytest.mark.asyncio
+async def test_github_api_access_names_the_api_and_never_prints_its_token(db) -> None:
+    with pytest.raises(HTTPException, match="not configured"):
+        await github_connector_service.github_api_access(db)
+    db.add(BuiltInToolConfig(tool_name="github", project_id=None, is_active=True,
+                             config={"github_url": "https://github.com", "github_token": "gh-token"}))
+    await db.commit()
+
+    access = await github_connector_service.github_api_access(db)
+
+    assert access.base_url == "https://api.github.com"
+    assert access.headers["Authorization"] == "Bearer gh-token" and "gh-token" not in repr(access)
 
 
 def test_normalize_github_owner_type_contract_is_stable() -> None:

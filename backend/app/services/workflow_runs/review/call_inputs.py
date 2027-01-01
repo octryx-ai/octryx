@@ -32,6 +32,21 @@ async def _review_model(factory: Any, db: AsyncSession, run: WorkflowRun, setup:
     return await factory(db, project_id=run.project_id, reviewer=setup, **extra)
 
 
+async def review_model_for_run(db: AsyncSession, run: WorkflowRun, model_factory: Any = None) -> Any:
+    # The run's governed review model, or the reason (a text) why it has none.
+    from .choice import review_choice
+    from .model import governed_review_model
+    from .reviewer_agent import reviewer_setup
+
+    setup = await reviewer_setup(db, run)
+    if isinstance(setup, str):
+        return setup
+    choice = await review_choice(db, run, {})
+    if isinstance(choice, str):
+        return choice
+    return await _review_model(model_factory or governed_review_model, db, run, setup, choice)
+
+
 def _screens(run: WorkflowRun, config: dict[str, Any], review: Any = None, root: Any = None) -> list[Any]:
     if config.get("screens") is not True:
         return []
@@ -44,3 +59,8 @@ def _screens(run: WorkflowRun, config: dict[str, Any], review: Any = None, root:
         return of_change(shots, diff=review.diff, changed=review.changed, root=root)
     except OSError:
         return []
+
+
+async def check_model_for_run(db: AsyncSession, run: WorkflowRun, model_factory: Any) -> Any:
+    model = await review_model_for_run(db, run, model_factory)
+    return f"no review model for this run: {model}" if isinstance(model, str) else model

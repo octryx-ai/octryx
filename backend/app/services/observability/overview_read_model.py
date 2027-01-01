@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import Approval, ClarificationQuestion, PolicyDecisionLog, Session
 from ...time_utils import ensure_utc, utc_now
 from ..decisions.timeline import decisions_today
-from ..project.private_workspace import outside_foreign_private
+from ..workspace_access.private_workspace import outside_foreign_private
 from .health_read_model import health_overview
 from .usage_read_model import usage_overview
 

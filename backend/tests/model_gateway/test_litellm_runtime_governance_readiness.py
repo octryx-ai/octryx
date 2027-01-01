@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.agent.contracts.fallback_policy import RUNTIME_FALLBACK_MODE_ALL_RUNTIMES
 from app.agent.providers.provider_registry import get_driver_spec
 from app.agent.runtime.retry_policy import build_runtime_retry_policy
-from app.agent.runtime.runtime_fallback_policy import RUNTIME_FALLBACK_MODE_ALL_RUNTIMES
 from app.services.model_gateway.litellm import apply_model_policy_to_runtimes
 from app.services.provider import READINESS_NEEDS_CONFIGURATION, READINESS_UNKNOWN, resolve_provider_readiness
 from tests.model_gateway.conftest import PROJECT_ID, backup_runtime, gateway_config, gateway_provider, gateway_runtime

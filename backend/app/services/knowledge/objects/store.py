@@ -11,8 +11,8 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from ..identity.workspace import WorkspaceId
-from ..retrieval.errors import InvalidWorkspaceError
+from ...knowledge_contracts.errors import InvalidWorkspaceError
+from ...knowledge_contracts.workspace import WorkspaceId
 from .config import KnowledgeObjectStoreConfig
 from .errors import (
     KnowledgeObjectContractError,

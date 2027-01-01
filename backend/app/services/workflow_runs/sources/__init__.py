@@ -3,6 +3,10 @@ sends it to a place bound to the Workspace."""
 
 from __future__ import annotations
 
+from app.connector_registry import provider_paths
+
+__path__ = [*__path__, *provider_paths(__name__)]
+
 from ..platform.catalog import CHANNEL_POST, COMPOSE_BRIEF, SOURCE_LIST, TEAM_TRENDS, TEAM_WHO_DOES_WHAT
 from .builtin import register_builtin_sources
 from .compose import compose as compose_brief

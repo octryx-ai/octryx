@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ADMIN_AREA_CONFIGS, isAdminTabRefVisible, listAdminAreaTabRefs } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, isAdminTabRefVisible, listAdminAreaTabRefs } from "../../src/features/navigation/adminPanelAreas.ts";
 import { attentionBreakdown, decisionsBreakdown } from "../../src/admin/components/observability/overviewModel.ts";
 
 test("Observability opens on Overview; the navigation is Overview · Operate · Govern · Cost", () => {
@@ -12,7 +12,7 @@ test("Observability opens on Overview; the navigation is Overview · Operate · 
     ["", "Operate", "Govern", "Cost"]);
   assert.deepEqual(listAdminAreaTabRefs("operations").filter((ref) => !ref.hidden).map((ref) => ref.id), [
     // Operations › Live leads the Operate group.
-    "observabilityOverview", "operationsLive", "operationsCosts", "observabilityHealth", "observabilityRuns", "observabilityDecisions", "observabilityAudit", "complianceAudit", "usage",
+    "observabilityOverview", "operationsLive", "operationsCosts", "observabilityHealth", "adminProblems", "restApiCalls", "observabilityRuns", "observabilityDecisions", "observabilityAudit", "complianceAudit", "usage",
   ]);
 });
 

@@ -7,8 +7,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ...content_security.untrusted_fence import fenced_untrusted, new_fence
-from ...platform_agents.catalog import REVIEWER
+from ...content_fencing.untrusted import fenced_untrusted, new_fence
+from ...platform_agent_contracts.identity import REVIEWER
 from ...platform_agents.seeds import SEEDS_BY_KEY
 from .map_facts import MAP_FACTS_RULE, render_map_facts
 from .verdict import (

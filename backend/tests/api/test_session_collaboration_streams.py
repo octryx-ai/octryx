@@ -34,7 +34,7 @@ class _FakeWebSocket:
 
     async def receive_text(self):
         self.received += 1
-        raise RuntimeError("stop")
+        raise WebSocketDisconnect
 
 
 class _FakeCanvasWebSocket:

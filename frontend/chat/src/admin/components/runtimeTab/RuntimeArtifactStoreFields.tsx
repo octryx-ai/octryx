@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { text as t, useLocale } from "../../../i18n/index";
 import type { ReadJsonFn } from "../../hooks/useAdminRuntimeManagement.types";
 import { RuntimeField, RuntimeSettingsGroup } from "./RuntimeSettingsGroup";
 import type { RuntimeTabCtx } from "./types";
@@ -24,6 +25,7 @@ function draftFrom(source: Record<string, unknown> | null | undefined): Artifact
 
 // The draft of the artifact-store fields, changed one field at a time and saved with its own narrow PUT.
 function useArtifactStoreDraft(ctx: RuntimeTabCtx) {
+  const locale = useLocale();
   const readJson = ctx.readJson as ReadJsonFn;
   const [draft, setDraft] = useState<ArtifactStoreDraft>(() => draftFrom(ctx.runtimeSettings));
   const [saving, setSaving] = useState(false);
@@ -40,11 +42,12 @@ function useArtifactStoreDraft(ctx: RuntimeTabCtx) {
         body: JSON.stringify(draft),
       });
       setDraft(draftFrom(updated));
-      setMessage({ tone: "ok", text: "Artifact store settings saved." });
+      setMessage({ tone: "ok", text: t(locale, "Artifact store settings saved.", "Einstellungen des Artefaktspeichers gespeichert.") });
     } catch (err) {
       setMessage({
         tone: "error",
-        text: err instanceof Error ? err.message : "Failed to save artifact store settings",
+        text: err instanceof Error ? err.message
+          : t(locale, "Failed to save artifact store settings", "Die Einstellungen des Artefaktspeichers konnten nicht gespeichert werden"),
       });
     } finally {
       setSaving(false);
@@ -57,24 +60,24 @@ function useArtifactStoreDraft(ctx: RuntimeTabCtx) {
 // Large tool artifacts and outputs. Saved on its own with a narrow PUT carrying
 // only the artifact-store fields.
 export function RuntimeArtifactStoreFields({ ctx }: { ctx: RuntimeTabCtx }) {
+  const locale = useLocale();
   const { draft, saving, message, change, save } = useArtifactStoreDraft(ctx);
 
   const textField = (field: ArtifactStoreField, label: string, placeholder: string) => (
     <RuntimeField id={`runtime-${field}`} label={label}>
       <input
-        id={`runtime-${field}`}
-        className="admin-panel__input"
-        value={draft[field]}
+        id={`runtime-${field}`} className="admin-panel__input"
+        value={draft[field]} placeholder={placeholder}
         onChange={(e) => change(field, e.target.value)}
-        placeholder={placeholder}
       />
     </RuntimeField>
   );
 
   return (
     <RuntimeSettingsGroup
-      title="Artifact store"
-      purpose="Where large tool artifacts and outputs are kept. S3 and GCS need credentials or pod identity."
+      title={t(locale, "Artifact store", "Artefaktspeicher")}
+      purpose={t(locale, "Where large tool artifacts and outputs are kept. S3 and GCS need credentials or pod identity.",
+        "Wo große Tool-Artefakte und Ausgaben liegen. S3 und GCS benötigen Zugangsdaten oder Pod-Identität.")}
     >
       <div className="admin-form-grid">
         <RuntimeField id="runtime-artifact_store_backend" label="Backend">
@@ -84,15 +87,15 @@ export function RuntimeArtifactStoreFields({ ctx }: { ctx: RuntimeTabCtx }) {
             value={draft.artifact_store_backend}
             onChange={(e) => change("artifact_store_backend", e.target.value)}
           >
-            <option value="filesystem">File system</option>
+            <option value="filesystem">{t(locale, "File system", "Dateisystem")}</option>
             <option value="s3">Amazon S3</option>
             <option value="gcs">Google Cloud Storage</option>
           </select>
         </RuntimeField>
         {textField("artifact_store_bucket", "Bucket", "my-artifacts-bucket")}
-        {textField("artifact_store_prefix", "Prefix", "artifacts")}
-        {textField("artifact_store_s3_region", "S3 region", "us-east-1")}
-        {textField("artifact_store_s3_endpoint_url", "S3 endpoint URL (for MinIO)", "https://minio.local:9000")}
+        {textField("artifact_store_prefix", t(locale, "Prefix", "Präfix"), "artifacts")}
+        {textField("artifact_store_s3_region", t(locale, "S3 region", "S3-Region"), "us-east-1")}
+        {textField("artifact_store_s3_endpoint_url", t(locale, "S3 endpoint URL (for MinIO)", "S3-Endpunkt-URL (für MinIO)"),"https://minio.local:9000")}
       </div>
       {message ? (
         <div
@@ -109,7 +112,7 @@ export function RuntimeArtifactStoreFields({ ctx }: { ctx: RuntimeTabCtx }) {
           disabled={saving}
           onClick={() => void save()}
         >
-          {saving ? "Saving…" : "Save artifact store"}
+          {saving ? t(locale, "Saving…", "Wird gespeichert…") : t(locale, "Save artifact store", "Artefaktspeicher speichern")}
         </button>
       </div>
     </RuntimeSettingsGroup>

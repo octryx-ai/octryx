@@ -9,14 +9,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Project, User
-from .project import get_user_project_ids
+from .workspace_access.access_decision import active_identity, decision
+from .workspace_access.memberships import get_user_project_ids
 
 
 async def mcp_list_projects(db: AsyncSession, *, user: User, bound_project_ids: list[str] | None) -> dict[str, Any]:
-    project_ids = await get_user_project_ids(user.id, db)
-    bound = {str(item) for item in bound_project_ids or []}
-    if bound:
-        project_ids = [pid for pid in project_ids if pid in bound]
+    if not await active_identity(db, user.id):
+        return {"projects": []}
+    bound = None if bound_project_ids is None else set(bound_project_ids)
+    project_ids = [pid for pid in await get_user_project_ids(user.id, db)
+                   if decision(user.id, pid, "mcp.discover", allowed=bound is None or pid in bound,
+                               refusal="outside_grant").allowed]
     if not project_ids:
         return {"projects": []}
     rows = (

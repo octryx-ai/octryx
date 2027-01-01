@@ -7,6 +7,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import WorkItem
+from app.services.jira_connector.issue_scope import allowed_issues
+from app.services.jira_connector.jql import UnsafeJqlError, jql_problem
 from app.services.knowledge.ledger.errors import InvalidEvidenceRequestError
 from app.services.knowledge.sources.sync.config import validate_config
 from app.services.knowledge.sources.sync.contract import ConnectorError
@@ -14,9 +16,7 @@ from app.services.knowledge.sources.sync.http import SourceReader
 from app.services.knowledge.sources.sync.jira import JiraConnector, build_jql
 from app.services.knowledge.sources.sync.jira_releases import release_jql, search_release_issues
 from app.services.secure_work.jira.jira_scope import restrict_jql
-from app.tools.jira_impl._jira_allowlist import allowed_issues
 from app.tools.jira_impl._jira_helpers_jql import _inject_project_restriction
-from app.tools.jira_impl._jira_jql_confine import UnsafeJqlError, jql_problem
 from app.tools.jira_impl._jira_query_search import SearchJiraTickets
 from app.tools.registry import ToolContext
 from tests.egress_support import public_source_dns  # noqa: F401 - the fixture, used by name

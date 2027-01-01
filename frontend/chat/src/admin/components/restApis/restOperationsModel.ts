@@ -1,3 +1,4 @@
+import { text as inLocale, type Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
 import type { RestDefinition, RestDefinitionListEntry, RestOperation, WriteCapability } from "./restApisApi";
 import { BATCH_HINT, BATCH_LABEL, isBatch } from "./restOdataModel";
@@ -74,12 +75,13 @@ export type DefinitionRow = {
   warnings: number;
 };
 
-export function definitionRow(entry: RestDefinitionListEntry): DefinitionRow {
+export function definitionRow(entry: RestDefinitionListEntry, locale: Locale = "en"): DefinitionRow {
   return {
     id: entry.id,
     key: entry.key,
     name: entry.name,
-    source: entry.source_kind === "openapi" ? "OpenAPI import" : "Entered by hand",
+    source: entry.source_kind === "openapi" ? inLocale(locale, "OpenAPI import", "OpenAPI-Import")
+      : inLocale(locale, "Entered by hand", "Von Hand erfasst"),
     enabled: entry.enabled_operations ?? 0,
     total: entry.operations ?? 0,
     connections: entry.connections ?? 0,

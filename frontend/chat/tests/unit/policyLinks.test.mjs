@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { POLICY_FILTER_PARAMS, clearPolicyFilter, openPolicies, writePolicyFilter } from "../../src/admin/components/policyEngine/policyLinks.ts";
+import { POLICY_FILTER_PARAMS, clearPolicyFilter, openPolicies, writePolicyFilter } from "../../src/features/policyEngine/policyLinks.ts";
 import { readPolicyReferences } from "../../src/admin/components/policyEngine/usePolicyReferences.ts";
 import { readWorkspacePolicy } from "../../src/chat/agents/workspacePolicyModel.ts";
 import { STATUS, act, byTestId, load, server, text, tick } from "./policyEngineHarness.mjs";

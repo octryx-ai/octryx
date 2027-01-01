@@ -11,10 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AgentDefinition, Session, Task, User
 from ....models.integration import Invocation
+from ...action_run_contracts.start import TaskNotRunnableError
 from ...agent_visibility import visible_agent_clause, workspace_agent_clause
 from ...data_access import Viewer, run_as
+from ...session_contracts.turn_end import CompletedTurnHandler
+from ...workflow_run_contracts.invocation_input import INVOCATION_INPUT_KEY
 from .inputs import checked_against
-from .run_input import INVOCATION_INPUT_KEY, TRIGGER_INVOCATION
+from .run_input import TRIGGER_INVOCATION
 from .states import DENIED, NEEDS_APPROVAL, NEEDS_CLARIFICATION, NEEDS_CONFIGURATION, QUEUED, RUNNING
 
 AGENT_PROMPT_FIELD = "prompt"
@@ -32,8 +35,9 @@ def _refused(state: str, code: str, message: str) -> Started:
 
 
 async def start_workflow(db: AsyncSession, user: User, invocation: Invocation) -> Started:
+    from app.services.workflow_run_contracts.published_flows import published_phased_flow
+
     from ...workflow_runs.access import require_start_scope
-    from ...workflow_runs.engine import published_phased_flow
     from ...workflow_runs.records import WorkflowRunError, new_chat_session, start_run
 
     published = await published_phased_flow(db, invocation.target_key, invocation.project_id)
@@ -85,7 +89,6 @@ async def _may_invoke(db: AsyncSession, user: User, task: Task) -> bool:
 
 async def start_action(db: AsyncSession, user: User, invocation: Invocation) -> Started:
     from ....runtime_lifecycle import get_task_scheduler
-    from ....scheduler.dispatch.backend import TaskNotRunnableError
 
     task = await db.get(Task, invocation.target_key)
     if task is None or task.project_id != invocation.project_id or not await _may_invoke(db, user, task):
@@ -110,9 +113,9 @@ async def start_action(db: AsyncSession, user: User, invocation: Invocation) -> 
     if payload.get("status") != "queued":
         return _refused(DENIED, "action_not_started", str(payload.get("reason") or payload.get("status")))
     task_run_id = str(payload["task_run_id"])
-    if await scheduler.claim_queued_run(task_run_id):
+    if claim := await scheduler.claim_queued_run(task_run_id):
         # Like "Run now": this process runs it; a lost claim means a dispatcher already has it.
-        run = scheduler._execute_task(task.id, trigger_type=TRIGGER_INVOCATION, task_run_id=task_run_id)
+        run = scheduler._execute_task(task.id, trigger_type=TRIGGER_INVOCATION, task_run_id=task_run_id, claim=claim)
         asyncio.create_task(run_as(Viewer(user.id, workspace_id=invocation.project_id), run))
     return Started(QUEUED, links={"task_run_id": task_run_id})
 
@@ -128,10 +131,12 @@ def _turn_key(invocation: Invocation) -> str:
     return f"invocation:{invocation.id}"
 
 
-async def start_agent(db: AsyncSession, user: User, invocation: Invocation) -> Started:
-    from ...session.turn_refusals import TurnRefusal
-    from ...session.turn_request import SESSION_SCOPE_EXISTING, SESSION_SCOPE_OWN_OR_NEW, TurnRequest
+async def start_agent(db: AsyncSession, user: User, invocation: Invocation, *,
+                      on_turn_completed: CompletedTurnHandler) -> Started:
+    from ...secure_work.coding.coding_pipeline_session_sync import fail_pipeline_runs_for_session
     from ...session.turn_start import start_turn
+    from ...session_contracts.turn_refusals import TurnRefusal
+    from ...session_contracts.turn_request import SESSION_SCOPE_EXISTING, SESSION_SCOPE_OWN_OR_NEW, TurnRequest
 
     value = dict(invocation.input or {})
     prompt = value.get(AGENT_PROMPT_FIELD)
@@ -146,7 +151,8 @@ async def start_agent(db: AsyncSession, user: User, invocation: Invocation) -> S
     prepared = await start_turn(TurnRequest(
         user_id=user.id, prompt=prompt.strip(), project_id=invocation.project_id, project_id_explicit=True,
         agent_id=invocation.target_key, idempotency_key=_turn_key(invocation), session_id=thread,
-        session_scope=SESSION_SCOPE_EXISTING if thread else SESSION_SCOPE_OWN_OR_NEW))
+        session_scope=SESSION_SCOPE_EXISTING if thread else SESSION_SCOPE_OWN_OR_NEW),
+        on_turn_unfinished=fail_pipeline_runs_for_session, on_turn_completed=on_turn_completed)
     if isinstance(prepared, TurnRefusal):
         detail = prepared.detail if isinstance(prepared.detail, dict) else {"message": str(prepared.detail)}
         return _refused(DENIED, str(getattr(prepared.state, "value", prepared.state)),

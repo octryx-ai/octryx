@@ -1,3 +1,4 @@
+import { currentText, statusText } from "./opsText";
 // Observability → Runs: one row per run of every source, read from turn_traces + tool_calls.
 import type { BadgeTone } from "./obUi";
 
@@ -85,7 +86,7 @@ export const RUN_WINDOWS = [
 ];
 
 export function outcomeLabel(outcome: RunOutcome | null): string {
-  return outcome ? outcome.replace("_", " ") : "unknown";
+  return statusText(outcome ?? "unknown", outcome?.replace("_", " ") ?? "unknown");
 }
 
 export function outcomeTone(outcome: RunOutcome | null): BadgeTone {
@@ -103,6 +104,24 @@ export function outcomeTone(outcome: RunOutcome | null): BadgeTone {
   }
 }
 
+export type TimelineEntry = { lastProblem: boolean } & (
+  | { kind: "step"; step: RunStep }
+  | { kind: "tool"; tool: RunDetail["tools"][number] }
+);
+
+/** Steps and tool calls in the order they happened; the last problem of an unfinished run is marked. */
+export function runTimeline(detail: Pick<RunDetail, "outcome" | "steps" | "tools">): TimelineEntry[] {
+  const at = (time: string | null) => (time ? Date.parse(time) || Infinity : Infinity);
+  const entries = [
+    ...detail.steps.map((step) => ({ entry: { kind: "step" as const, step }, time: at(step.time),
+      problem: ["danger", "attention"].includes(outcomeTone(step.outcome)) })),
+    ...detail.tools.map((tool) => ({ entry: { kind: "tool" as const, tool }, time: at(tool.time), problem: tool.status !== "success" })),
+  ].sort((a, b) => (a.time === b.time ? 0 : a.time - b.time));
+  const unfinished = detail.outcome !== null && detail.outcome !== "completed";
+  const last = unfinished ? entries.map((item) => item.problem).lastIndexOf(true) : -1;
+  return entries.map(({ entry }, index) => ({ ...entry, lastProblem: index === last }));
+}
+
 export function toolsLabel(row: Pick<RunRow, "tool_count" | "tool_failed">): string {
   if (row.tool_count === null) return "–";
   if (!row.tool_count) return "0";
@@ -110,7 +129,8 @@ export function toolsLabel(row: Pick<RunRow, "tool_count" | "tool_failed">): str
 }
 
 export function windowLabel(hours: number): string {
-  return hours === 1 ? "the last hour" : hours === 168 ? "the last 7 days" : `the last ${hours} h`;
+  return currentText(hours === 1 ? "the last hour" : hours === 168 ? "the last 7 days" : `the last ${hours} h`,
+    hours === 1 ? "der letzten Stunde" : hours === 168 ? "den letzten 7 Tagen" : `den letzten ${hours} Std.`);
 }
 
 export function runsQuery(params: {

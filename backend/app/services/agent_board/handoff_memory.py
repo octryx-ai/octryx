@@ -16,10 +16,11 @@ from ...models.project.knowledge_memory import (
 )
 from ...time_utils import utc_now
 from ..knowledge.access.authorization import AuthorizedWorkspace
-from ..knowledge.identity.workspace import WorkspaceId
 from ..knowledge.memory.capture import MemoryProvenance, remember
 from ..knowledge.memory.errors import MemoryRefusedError
+from ..knowledge.memory.text_guard import content_hash
 from ..knowledge.memory.visibility import recallable
+from ..knowledge_contracts.workspace import WorkspaceId
 from .handoffs import AUTHOR_AGENT, latest_handoff
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,34 @@ async def _previous(db: AsyncSession, project_id: str, key: str) -> KnowledgeMem
     return (await db.execute(statement)).scalar_one_or_none()
 
 
+async def _is_withdrawn(
+    db: AsyncSession, *, handoff: WorkItemHandoff, item: WorkItem, section: str, text: str, replaced: bool
+) -> bool:
+    # A tombstone keeps no text or hash, but it names the handoff it came from, whose section still renders the
+    # withdrawn wording. A person may state it again in a later handoff; an agent carrying it over may not.
+    states = [MemoryState.FORGOTTEN.value]
+    if not replaced:
+        # No current item of this section although one was superseded: a person corrected it.
+        states += [MemoryState.SUPERSEDED.value, MemoryState.CONTRADICTED.value]
+    memory = KnowledgeMemoryItem
+    rows = await db.execute(
+        select(WorkItemHandoff.sections, memory.state_changed_at)
+        .join(memory, memory.session_id == WorkItemHandoff.id)
+        .where(
+            memory.project_id == handoff.project_id,
+            WorkItemHandoff.project_id == handoff.project_id,
+            memory.turn_ref == memory_key(handoff.work_item_id, section),
+            memory.state.in_(states),
+        )
+    )
+    digest = content_hash(text)
+    return any(
+        content_hash(_text(item, section, dict(sections or {}).get(section))) == digest
+        and (handoff.author_kind == AUTHOR_AGENT or changed_at is None or handoff.created_at <= changed_at)
+        for sections, changed_at in rows.all()
+    )
+
+
 async def capture_handoff_memory(db: AsyncSession, handoff: WorkItemHandoff) -> list[str]:
     item = await db.get(WorkItem, handoff.work_item_id)
     try:
@@ -71,6 +100,11 @@ async def capture_handoff_memory(db: AsyncSession, handoff: WorkItemHandoff) -> 
             continue
         key = memory_key(handoff.work_item_id, section)
         previous = await _previous(db, handoff.project_id, key)
+        if (previous is None or previous.content_hash != content_hash(text)) and await _is_withdrawn(
+            db, handoff=handoff, item=item, section=section, text=text, replaced=previous is not None
+        ):
+            outcomes.append("withdrawn")
+            continue
         try:
             result = await remember(
                 db, authorized=authorized,

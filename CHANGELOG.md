@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.0.4-alpha (2027-01-01)
+
+### Upgrade notes
+
+- Office authoring is now optional. To keep document editing and template management, enable the
+  [Office SDK](backend/office-sdk/README.md). PDF and PNG conversion require a separate renderer.
+  Core uploads and Knowledge ingestion remain available without Office.
+
+- Upgrade the runner image and its deployment configuration together. The default image user is now 10001
+  for the split launcher. For single-container runners use the explicit bootstrap user and capabilities from
+  the supplied Compose or Helm configuration. See [runner isolation](docker/runner/README.md).
+- Rebuild standalone provider wheels and the web bundle for the same installed connector selection. Keep the
+  distribution notices. Check source settings and access after reinstalling each provider.
+- Before upgrading, rehearse [recovery](deployment/RECOVERY.md) with the previous images and an isolated copy
+  of the database. Verify migration a0037delivery_description before reopening writes. Restore the matched
+  data snapshot and old images together if the upgrade fails.
+- Knowledge phases now stop before Claude starts when any named knowledge tool is missing or denied.
+  Check the effective device permissions and tool list before retrying.
+
+### Changes
+
+- A device turn asking for a model outside the Workspace's list is now refused by default. To run it on the
+  nearest listed model instead, a Workspace admin sets Model not in the list to Nearest listed model. The
+  thread's details then name both models. Before this change, choosing Nearest was not stored because it was the
+  default, so Workspaces relying on it must choose it again.
+
+- CI watches now require a real result. Missing GitHub Actions access keeps the run waiting and retries
+  automatically. For repositories without CI, add a separate `ci.absent` exit to the watch. It becomes
+  eligible after ten minutes only when a successful repository query returns an empty build list.
+  Existing watches without this exit no longer advance on an empty response.
+
+- Scope taxonomy and ontology to the active term, separating text mentions from matching structured labels
+  and directly connected entities. The optional graph schema query preserves the workspace view when empty.
+
+- Group literal graph matches by connector with title filtering, paged previews and highlighted citations.
+  Switch to Network to inspect individual edges.
+
+- Explore derives a taxonomy of visible source formats and entity classes and an ontology of observed
+  relationship patterns. Each pattern can be inspected with a cited example from the workspace.
+
+- Explore searches older relationship batches and includes cited text mentions across current, readable sources.
+  Browse all matching sources in pages without inferring identities from names.
+
+- Explore lists descriptive relationships by default. Select Only changes to restrict results to version changes.
+
+- Set `OCTRYX_BITBUCKET_DC_OIDC_REST=true` on the API to read linked Data Center repositories
+  at a single commit through REST when no repository Git token is configured. Set
+  `OCTRYX_BITBUCKET_DC_GITLEAKS` to an absolute Gitleaks 8.30.1 executable path to filter sensitive
+  filenames, assignments and scanner findings. A failed scan stops the pass.
+
+- The Helm chart can run Docling Serve 1.43.0 on demand. A separate worker consumes the durable parse queue.
+  KEDA scales the worker and its Unix-socket sandbox to zero when no conversions remain.
+- `octryx-claude knowledge upload` sends the original file to the Knowledge API and checks the upload receipt.
+  Repeat uploads report the existing revision state. Multipart admission recognizes scoped API keys in the Bearer header as well as X-API-Key.
+- PDF citations include continued paragraphs and avoid bridging omitted index pages. Tables with
+  missing structure retain available cell or child text.
+- Knowledge retrieval preserves exact Jira, ServiceNow incident and change keys through lexical recall and hybrid ranking.
+- The Helm chart can use an existing model gateway and run the server launcher and agent as separate non-root users.
+- The launcher package version follows the product version. Standalone wheels include the code map and pet subpackages.
+
 ## 0.0.3-alpha (2026-12-03)
 
 ### Upgrade notes

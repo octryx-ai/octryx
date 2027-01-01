@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildChatSendBody } from "../../src/chat/chatSendPayload.ts";
+import { buildChatSendBody } from "../../src/features/composer/chatSendPayload.ts";
 import {
   adoptNewThreadTarget,
   readExecutionTarget,
   setExecutionTarget,
-} from "../../src/chat/devices/executionTarget.ts";
+} from "../../src/features/devices/executionTarget.ts";
 import { applyJobEvent, jobState, readJob, readJobs, restoresDeviceTarget } from "../../src/chat/devices/deviceJobsModel.ts";
 import { turnView } from "../../src/chat/devices/deviceTurnView.ts";
 
@@ -23,7 +23,7 @@ test("a device target sends execution_target and no Server-only selection", () =
     executionTarget: { kind: "device", deviceId: "dev_a", folder: "/home/sample/src", profile: "seat" },
   });
   assert.deepEqual(body.execution_target, { kind: "device", device_id: "dev_a", folder: "/home/sample/src",
-    profile: "seat", model: "", permission_mode: "", effort: "" });  // The device's defaults
+    profile: "seat", model: "", model_chosen: false, permission_mode: "", effort: "" });  // The device's defaults
   for (const key of ["workflow_key", "runtime_target_id", "agent_id"]) {
     assert.equal(body[key] ?? "", "", key);
   }

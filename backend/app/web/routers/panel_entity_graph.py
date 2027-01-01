@@ -2,19 +2,83 @@
 
 from __future__ import annotations
 
+import logging
+import re
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.services.knowledge_graph.visualization import build_entity_graph, get_entity_node_detail
+from app.models import User
+from app.services.knowledge.access.authorization import authorize_workspace
+from app.services.knowledge.access.linked_rows import LinkedRowReader
+from app.services.knowledge.ledger.citations import resolve_citations
+from app.services.knowledge.ledger.errors import EvidenceLedgerContractError, WorkspaceNotAccessibleError
+from app.services.knowledge.ledger.origin_links import resolve_origin_links
+from app.services.knowledge.ledger.references import recover_paths, recover_references
+from app.services.knowledge.structured.read import present
+from app.services.knowledge_graph.visualization import CitationLookup, build_entity_graph, get_entity_node_detail
 from app.services.knowledge_retrieval import build_context_block, retrieve_knowledge
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# The shape of an evidence key: a revision id and a span ordinal. The shape only selects what is worth looking up;
+# whether a reference is a citation is the ledger's answer.
+_EVIDENCE_KEY = re.compile(r"[0-9a-f-]{32,64}:[1-9][0-9]{0,9}")
+_LOOKUP_CHUNK = 500
+
+
+def _citation_lookup(db: AsyncSession, viewer: User) -> CitationLookup:
+
+    async def lookup(project_id: str, refs: frozenset[str]) -> dict[str, dict[str, Any]]:
+        keys = sorted(ref for ref in refs if _EVIDENCE_KEY.fullmatch(ref))
+        urls = sorted(ref for ref in refs if len(ref) <= 2048 and ref.startswith(("http://", "https://")))
+        if not keys and not urls:
+            return {}
+        found: dict[str, dict[str, Any]] = {}
+        try:
+            authorized = await authorize_workspace(db, current_user=viewer, workspace_id=project_id)
+            for start in range(0, len(urls), _LOOKUP_CHUNK):
+                found.update(await resolve_origin_links(db, authorized, urls[start : start + _LOOKUP_CHUNK]))
+            for start in range(0, len(keys), _LOOKUP_CHUNK):
+                resolved = await resolve_citations(
+                    db,
+                    authorized.project_id,
+                    tuple(keys[start : start + _LOOKUP_CHUNK]),
+                    principal_keys=authorized.principal_keys,
+                )
+                found.update({key: present(citation) for key, citation in resolved.items()})
+        except WorkspaceNotAccessibleError:
+            return {}
+        except EvidenceLedgerContractError:
+            # The graph stays readable, but nothing in this Workspace is called verified.
+            logger.warning("Entity graph citations not verified: evidence ledger contract error", exc_info=True)
+            return {}
+        return found
+
+    class ViewerLookup:
+        __call__ = staticmethod(lookup)
+
+        @staticmethod
+        async def recover(project_id, edges, links):
+            try:
+                auth = await authorize_workspace(db, current_user=viewer, workspace_id=project_id)
+                proofs = await recover_references(db, auth, edges, links)
+                paths = await recover_paths(db, auth, edges, links)
+                return paths | {
+                    pair: {**present(proof), "scope": "literal_reference"} for pair, proof in proofs.items()
+                }
+            except (WorkspaceNotAccessibleError, EvidenceLedgerContractError):
+                return {}
+
+    return ViewerLookup()
 
 
 async def _private_ids(db: AsyncSession) -> frozenset[str]:
@@ -52,8 +116,8 @@ async def panel_entity_graph(
     max_nodes: int = 150,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
-    private, _scope = await _admin_scope(db, project_id)
+    admin = await require_admin_api(request, db)
+    private, scope = await _admin_scope(db, project_id)
     types = [part.strip().lower() for part in node_types.split(",") if part.strip()]
     payload = await build_entity_graph(
         db,
@@ -63,6 +127,8 @@ async def panel_entity_graph(
         node_types=types or None,
         focus_node_id=focus_node_id,
         max_nodes=max_nodes,
+        lookup=_citation_lookup(db, admin),
+        visible=LinkedRowReader(db, admin, scope),
     )
     return JSONResponse(payload)
 
@@ -73,13 +139,16 @@ async def panel_entity_graph_node(
     node_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     from app.models import KnowledgeGraphNode  # noqa: PLC0415
 
     node = await db.get(KnowledgeGraphNode, node_id)
-    if node is not None and node.project_id and node.project_id in await _private_ids(db):
+    private, scope = await _admin_scope(db, "")
+    if node is not None and node.project_id and node.project_id in private:
         raise HTTPException(status_code=404, detail="Knowledge graph node not found")
-    detail = await get_entity_node_detail(db, node_id=node_id)
+    detail = await get_entity_node_detail(
+        db, node_id=node_id, lookup=_citation_lookup(db, admin), visible=LinkedRowReader(db, admin, scope)
+    )
     if detail is None:
         raise HTTPException(status_code=404, detail="Knowledge graph node not found")
     return JSONResponse(detail)
@@ -112,18 +181,20 @@ async def panel_entity_graph_federation_export(
     body: FederationExportRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, body.project_id)
+    from app.services.knowledge.access.portable_rows import PortableRowReader
     from app.services.knowledge_graph.federation import (
         export_entity_graph_package,
         sign_entity_graph_package,
     )
 
-    await _admin_scope(db, body.project_id)
+    _private, scope = await _admin_scope(db, body.project_id)
     signing_key = _federation_signing_key()
     package = await export_entity_graph_package(
         db,
         source_instance=request.url.hostname or "local",
+        visible=PortableRowReader(db, admin, scope),
         project_id=body.project_id or None,
         node_types=body.node_types or None,
         max_nodes=body.max_nodes,
@@ -141,7 +212,7 @@ async def panel_entity_graph_federation_import(
     body: FederationImportRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from app.services.knowledge_graph.federation import (
         EntityGraphPackageError,
         import_entity_graph_package,
@@ -170,7 +241,7 @@ async def panel_retrieval_preview(
     body: RetrievalPreviewRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, body.project_id)
     _private, scope = await _admin_scope(db, body.project_id)
     result = await retrieve_knowledge(
@@ -180,6 +251,7 @@ async def panel_retrieval_preview(
         mode=body.mode,
         node_limit=body.node_limit,
         chunk_limit=body.chunk_limit,
+        visible=LinkedRowReader(db, admin, scope),
     )
     result["context_block"] = build_context_block(result)
     return JSONResponse(result)

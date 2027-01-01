@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { POLICY_ENGINE_PATH } from "./policyEngineApi";
 
 // Writes keep the 422 `issues` on the error (readJson drops them) so the drawer can show them inline.

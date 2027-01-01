@@ -4,10 +4,10 @@ are defaults people can change)."""
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
-from functools import lru_cache
-from pathlib import Path
+from dataclasses import dataclass, field, replace
 from typing import Any
+
+from ...workflow_run_contracts.seat_models import MAX_MODEL_CHARS, classes, model_settings
 
 INSTALLATION_KEY = "seat_models"
 WORKSPACE_KEY = "seat_models"
@@ -22,21 +22,12 @@ SOURCE_WORKFLOW = "workflow"
 SOURCE_WORKSPACE = "workspace"
 SOURCE_INSTALLATION = "installation"
 SOURCE_DEVICE = "device"
-MAX_MODEL_CHARS = 120
 EXPLICIT_SOURCES = (SOURCE_NODE, SOURCE_RUN_START, SOURCE_THREAD)
-
-
-@lru_cache(maxsize=1)
-def _file() -> dict[str, Any]:
-    return json.loads(Path(__file__).with_name("seat_models.json").read_text(encoding="utf-8"))
-
-
-def classes() -> tuple[str, ...]:
-    return tuple(_file()["classes"])
+DEFAULT_SOURCES = (SOURCE_WORKFLOW, SOURCE_WORKSPACE, SOURCE_INSTALLATION)
 
 
 def shipped_defaults() -> dict[str, str]:
-    return dict(_file()["installation_defaults"])
+    return dict(model_settings()["installation_defaults"])
 
 
 def class_models(value: Any) -> dict[str, str]:
@@ -51,7 +42,7 @@ def node_class(config: dict[str, Any], capability_class: str = "") -> str:
     own = str(dict(config or {}).get(NODE_CLASS_KEY) or "").strip()
     if own in classes():
         return own
-    return str(_file()["class_of_capability"].get(capability_class or "read_only") or "implement")
+    return str(model_settings()["class_of_capability"].get(capability_class or "read_only") or "implement")
 
 
 @dataclass(frozen=True)
@@ -66,11 +57,13 @@ class Choice:
     model: str
     source: str
     model_class: str
+    origin: str = ""
 
     def message(self) -> str:
         from ..run_texts import run_text
 
-        label = str(_file()["source_labels"].get(self.source) or self.source).format(model_class=self.model_class)
+        template = model_settings()["source_labels"].get(self.source) or self.source
+        label = str(template).format(model_class=self.model_class)
         return run_text("model.chosen", model=self.model or "(device default)", source=label)
 
 
@@ -101,7 +94,7 @@ def choose(levels: Levels, config: dict[str, Any], *, capability_class: str = ""
 
 
 async def installation_models(db: Any) -> dict[str, str]:
-    from ...system_config.values import get_system_config_value
+    from ...config_store.values import get_system_config_value
 
     raw = await get_system_config_value(db, INSTALLATION_KEY)
     try:
@@ -114,7 +107,7 @@ async def installation_models(db: Any) -> dict[str, str]:
 async def levels_for(db: Any, run: Any) -> Levels:
     from ....models import FlowDefinitionVersion
     from ...agent_gateway.policy import load_workspace_policy
-    from ...devices.device_runs_keys import device_runs_section
+    from ...device_contracts.device_runs_keys import device_runs_section
 
     version = await db.get(FlowDefinitionVersion, run.flow_definition_version_id or "") \
         if getattr(run, "flow_definition_version_id", None) else None
@@ -128,30 +121,41 @@ async def levels_for(db: Any, run: Any) -> Levels:
 
 
 def run_start_model(run: Any) -> str:
+    from ...devices.model_origin import DEFAULT, model_origin
     from ..runtime_target.target import stored_target
 
-    return str(dict(stored_target(run) or {}).get("model") or "").strip()
+    stored = stored_target(run) or {}
+    model, origin = str(stored.get("model") or "").strip(), model_origin(stored)
+    # Before origins were stored, a profile switch copied the thread's model without a person (``chosen_by``).
+    copied = not origin and not stored.get("chosen_by") and model in class_default_models(run)
+    return "" if origin == DEFAULT or copied else model
 
 
-async def seat_choice(db: Any, run: Any, node: Any, thread_model: str = "") -> Choice:
+async def seat_choice(db: Any, run: Any, node: Any, thread: dict[str, Any] | None = None) -> Choice:
+    from ...devices.model_origin import DEFAULT, EXPLICIT, PHASE, model_origin
     from ..graph import NODE_PHASE
     from ..phase_contract import phase_definition
     from ..review.choice import run_engine
+    from ..runtime_target.target import stored_target
 
     config = dict(getattr(node, "config", None) or {})
     contract = dict(phase_definition(run, node).get("workflow_contract") or {}) if node.kind == NODE_PHASE else {}
-    if thread_model and thread_model in class_default_models(run):
+    thread_model, thread_origin = str((thread or {}).get("model") or ""), model_origin(thread)
+    if thread_origin == DEFAULT or (thread_origin != EXPLICIT and thread_model in class_default_models(run)):
         # A class default an earlier phase ran is the platform's choice, not a person's, though a turn writes its model
         # onto the thread.
         thread_model = ""
-    return choose(await levels_for(db, run), config, capability_class=str(contract.get("capability_class") or ""),
-                  run_model=run_start_model(run), thread_model=thread_model, engine=await run_engine(db, run))
+    choice = choose(await levels_for(db, run), config, capability_class=str(contract.get("capability_class") or ""),
+                    run_model=run_start_model(run), thread_model=thread_model, engine=await run_engine(db, run))
+    origins = {SOURCE_NODE: PHASE, SOURCE_RUN_START: model_origin(stored_target(run)), SOURCE_THREAD: thread_origin,
+               **dict.fromkeys(DEFAULT_SOURCES, DEFAULT)}
+    return replace(choice, origin=origins.get(choice.source, ""))
 
 
 def class_default_models(run: Any) -> set[str]:
     seen = dict(dict(getattr(run, "context", None) or {}).get(CONTEXT_KEY) or {})
     return {str(entry[0]) for entry in seen.values() if isinstance(entry, list) and len(entry) > 1 and entry[0]
-            and entry[1] in (SOURCE_WORKFLOW, SOURCE_WORKSPACE, SOURCE_INSTALLATION)}
+            and entry[1] in DEFAULT_SOURCES}
 
 
 def note_choice(db: Any, run: Any, node_id: str, choice: Choice) -> None:
@@ -169,8 +173,7 @@ def note_choice(db: Any, run: Any, node_id: str, choice: Choice) -> None:
 
 def chose_class_default(run: Any, node_id: str) -> bool:
     seen = dict(dict(run.context or {}).get(CONTEXT_KEY) or {}).get(node_id)
-    return isinstance(seen, list) and len(seen) > 1 and seen[1] in (SOURCE_WORKFLOW, SOURCE_WORKSPACE,
-                                                                     SOURCE_INSTALLATION)
+    return isinstance(seen, list) and len(seen) > 1 and seen[1] in DEFAULT_SOURCES
 
 
 __all__ = ["CONTEXT_KEY", "EVENT_CHOSEN", "INSTALLATION_KEY", "Choice", "Levels", "choose", "chose_class_default",

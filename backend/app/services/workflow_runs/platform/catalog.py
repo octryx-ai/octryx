@@ -6,7 +6,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from app.connector_registry import providers, resolve
+
 from ..documentation.s1_graph import S1_ACTION_CLASSES, S1_ACTION_PARAMS, S1_ACTION_ROUTES
+from ..write_compat import RAW_STATUS_KEYS
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,11 +24,10 @@ class ActionSpec:
     # A check a workflow's size class may skip (``size_classes.skip_nodes``): its result is no evidence a later step
     # needs. Never a push, a pull request, a ticket or a report.
     skippable: bool = False
+    # What the designer calls an action a provider package contributes; core actions are named by the designer.
+    label: str = ""
 
 
-JIRA_CREATE_ISSUE = "jira.create_issue"
-JIRA_COMMENT = "jira.comment"
-JIRA_TRANSITION = "jira.transition"
 SCM_CREATE_BRANCH = "scm.create_branch"
 SCM_PUSH = "scm.push"
 SCM_OPEN_PR = "scm.open_pr"
@@ -58,16 +60,23 @@ DOCUMENTATION_ROUTES = frozenset({"succeeded", "failed", SKIPPED})
 
 TEXT_SOURCES = frozenset({"work_item", "phase_answer", "findings", "pull_request", "review", "dor_questions",
                           "hypothesis"})
+
+
+def _installed_actions():
+    actions = {}
+    for spec in providers().values():
+        if not spec.workflow_actions:
+            continue
+        for key, (action, target) in resolve(spec.workflow_actions)(ActionSpec, TEXT_SOURCES).items():
+            if key in actions or key != action.key or not key.startswith(spec.key + "."):
+                raise ValueError(f"Invalid workflow action registration: {key}")
+            actions[key] = (action, target)
+    return actions
+
+
+PROVIDER_ACTIONS = _installed_actions()
 ACTIONS: dict[str, ActionSpec] = {
-    JIRA_CREATE_ISSUE: ActionSpec(
-        JIRA_CREATE_ISSUE, "deliver", frozenset({"issue_type", "project_key", "summary_from", "description_from",
-                                                  "follow_up"}),
-        frozenset({"issue_type"}),
-        (("summary_from", TEXT_SOURCES), ("description_from", TEXT_SOURCES)),
-    ),
-    JIRA_COMMENT: ActionSpec(JIRA_COMMENT, "deliver", frozenset({"text_from"}), frozenset({"text_from"}),
-                             (("text_from", TEXT_SOURCES),)),
-    JIRA_TRANSITION: ActionSpec(JIRA_TRANSITION, "deliver", frozenset({"work_state"}), frozenset({"work_state"})),
+    **{key: entry[0] for key, entry in PROVIDER_ACTIONS.items()},
     SCM_CREATE_BRANCH: ActionSpec(SCM_CREATE_BRANCH, "deliver", frozenset({"branch_type"})),
     SCM_PUSH: ActionSpec(SCM_PUSH, "deliver", frozenset()),
     SCM_OPEN_PR: ActionSpec(SCM_OPEN_PR, "deliver", frozenset({"target_branch"})),
@@ -97,8 +106,8 @@ ACTIONS: dict[str, ActionSpec] = {
     TEAM_WHO_DOES_WHAT: ActionSpec(TEAM_WHO_DOES_WHAT, "read_only", frozenset(), requestable=False),
     TEAM_TRENDS: ActionSpec(TEAM_TRENDS, "read_only", frozenset(), requestable=False),
 }
-# Raw Jira status vocabulary is never a workflow parameter: the write-back mapping owns it.
-FORBIDDEN_PARAMS = frozenset({"status", "jira_status", "transition", "transition_id"})
+# A tracker's raw status vocabulary is never a workflow parameter: the write-back mapping owns it.
+FORBIDDEN_PARAMS = frozenset({"status", "transition", "transition_id"}) | RAW_STATUS_KEYS
 
 
 def validate_action_config(node_id: str, config: dict[str, Any]) -> list[dict[str, str]]:
@@ -114,7 +123,7 @@ def validate_action_config(node_id: str, config: dict[str, Any]) -> list[dict[st
         return error("action_params", "params must be an object.")
     forbidden = set(params) & FORBIDDEN_PARAMS
     if forbidden:
-        return error("raw_status_forbidden", "name a Work state (work_state); the write-back maps it to Jira.")
+        return error("raw_status_forbidden", "name a Work state (work_state); the write-back maps it to the source.")
     unknown = set(params) - spec.params
     if unknown:
         return error("unknown_action_param", f"unknown params: {', '.join(sorted(unknown))}.")
@@ -163,9 +172,6 @@ __all__ = [
     "DEPLOY_CONFIGURED",
     "DEPLOY_RUN",
     "DOCUMENTATION_ROUTES",
-    "JIRA_COMMENT",
-    "JIRA_CREATE_ISSUE",
-    "JIRA_TRANSITION",
     "PUBLISH_FEATURE",
     "PUBLISH_SPEC",
     "SCM_CHECKOUT",

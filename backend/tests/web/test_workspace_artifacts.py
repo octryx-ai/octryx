@@ -4,12 +4,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.web._helpers.workspace_artifacts import (
-    _safe_upload_name,
-    _serialize_session_workspace_files,
-    _serialize_tool_artifacts,
-)
-from app.web._helpers.workspace_file_payloads import _build_workspace_file_payload
+from app.services.workspace_root_service import safe_upload_name
+from app.web.chat._tool_artifacts import serialize_session_workspace_files, serialize_tool_artifacts
+from app.web.chat._workspace_files import build_workspace_file_payload
 
 
 @dataclass
@@ -28,7 +25,7 @@ def test_serialize_tool_artifacts_parses_stdout_and_deduplicates_paths(tmp_path:
         }
     )
 
-    serialized = _serialize_tool_artifacts(tool_call, workspace_root=tmp_path)
+    serialized = serialize_tool_artifacts(tool_call, workspace_root=tmp_path)
 
     assert len(serialized) == 1
     assert serialized[0]["path"] == str(artifact)
@@ -50,7 +47,7 @@ def test_serialize_tool_artifacts_exposes_diagram_artifact() -> None:
         },
     )
 
-    serialized = _serialize_tool_artifacts(tool_call)
+    serialized = serialize_tool_artifacts(tool_call)
 
     assert serialized == [
         {
@@ -69,7 +66,7 @@ def test_serialize_session_workspace_files_uses_relative_paths_with_workspace_ro
     artifact.write_text("# Summary\n", encoding="utf-8")
     tool_call = _DummyToolCall(result={"artifacts": [{"path": str(artifact)}]})
 
-    files = _serialize_session_workspace_files([tool_call], workspace_root=tmp_path)
+    files = serialize_session_workspace_files([tool_call], workspace_root=tmp_path)
 
     assert len(files) == 1
     assert files[0]["relativePath"] == "reports/summary.md"
@@ -78,14 +75,14 @@ def test_serialize_session_workspace_files_uses_relative_paths_with_workspace_ro
 
 
 def test_safe_upload_name_strips_path_and_invalid_characters() -> None:
-    assert _safe_upload_name("../Quarterly Plan?.pptx") == "Quarterly-Plan.pptx"
+    assert safe_upload_name("../Quarterly Plan?.pptx") == "Quarterly-Plan.pptx"
 
 
 def test_build_workspace_file_payload_falls_back_to_filename_outside_workspace(tmp_path: Path) -> None:
     artifact = tmp_path / "outside.txt"
     artifact.write_text("hello", encoding="utf-8")
 
-    payload = _build_workspace_file_payload(
+    payload = build_workspace_file_payload(
         artifact={"path": str(artifact), "url": "/artifact"},
         tool_name="write_file",
         created_at=datetime(2026, 4, 19, tzinfo=UTC),

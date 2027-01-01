@@ -22,8 +22,9 @@ from app.models import (
     WorkItemChangeUnit,
     WorkItemWorkflowDefinition,
 )
-from app.services import mcp_knowledge_protocol, mcp_secure_work_tools
+from app.services import mcp_knowledge_protocol
 from app.services.auth.tokens import hash_password
+from app.services.secure_work.agent_actions import handlers as work_actions
 from tests.mcp_native_support import session_factory
 
 WORK_SCOPES = ["work:manage", "knowledge:read"]
@@ -161,7 +162,7 @@ def spies(monkeypatch):
         return _service
 
     for name in SERVICE_NAMES:
-        monkeypatch.setattr(mcp_secure_work_tools, name, _spy(name))
+        monkeypatch.setattr(work_actions, name, _spy(name))
     return entered
 
 

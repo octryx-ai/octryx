@@ -1,7 +1,8 @@
 // Designer saving and publishing: save a draft version, publish, or request publishing from a second admin.
 import type { ReadJsonFn } from "../../../../hooks/useAdminTabLoader.types";
-import { flowPublishPath, flowReviewPath, phasedDefinitionPath, publishProblem, type PhasedView } from "../phasedWorkflowModel";
-import { message, post } from "./designerEditorHelpers";
+import { errorMessage, type CanvasMessage } from "../canvasText";
+import { publishedNotice, PUBLISH_FAILED, flowPublishPath, flowReviewPath, phasedDefinitionPath, publishProblem, type PhasedView } from "../phasedWorkflowModel";
+import { post } from "./designerEditorHelpers";
 import { toDefinition } from "./modelDefinition";
 import { type DesignModel } from "./modelCore";
 
@@ -10,7 +11,7 @@ export function createDesignerPublishing({
 }: {
   readJson: ReadJsonFn; view: PhasedView; model: DesignModel; named: string;
   onView: (view: PhasedView) => void; onReload: () => Promise<void>;
-  setBusy: (busy: boolean) => void; setProblem: (problem: string | null) => void; setNotice: (notice: string | null) => void;
+  setBusy: (busy: boolean) => void; setProblem: (problem: CanvasMessage | null) => void; setNotice: (notice: CanvasMessage | null) => void;
 }) {
   const save = async () => {
     setBusy(true);
@@ -21,9 +22,10 @@ export function createDesignerPublishing({
       }));
       onView(next);
       const errors = next.validation_report.errors.length;
-      setNotice(`Saved as draft v${next.version}.${errors ? " Fix the problems listed above before publishing." : " It can be published."}`);
+      setNotice([`Saved as draft v${next.version}.${errors ? " Fix the problems listed above before publishing." : " It can be published."}`,
+        `Entwurf v${next.version} gespeichert. ${errors ? "Beheben Sie vor der Veröffentlichung die aufgeführten Probleme." : "Die Version kann veröffentlicht werden."}`]);
     } catch (error) {
-      setProblem(message(error, "The draft could not be saved."));
+      setProblem(errorMessage(error, ["The draft could not be saved.", "Der Entwurf konnte nicht gespeichert werden."]));
     } finally {
       setBusy(false);
     }
@@ -33,10 +35,10 @@ export function createDesignerPublishing({
     setProblem(null);
     try {
       await readJson(flowPublishPath(view.version_id), post({}));
-      setNotice(`Published version ${view.version}. New runs use it; running runs keep their version.`);
+      setNotice(publishedNotice(view.version));
       await onReload();
     } catch (error) {
-      setProblem(publishProblem(error, "The version could not be published."));
+      setProblem(publishProblem(error, PUBLISH_FAILED));
     } finally {
       setBusy(false);
     }
@@ -47,10 +49,11 @@ export function createDesignerPublishing({
     setProblem(null);
     try {
       await readJson(flowReviewPath(view.version_id), post({}));
-      setNotice("Publishing requested. Another admin checks this version and publishes it.");
+      setNotice(["Publishing requested. Another admin checks this version and publishes it.",
+        "Veröffentlichung angefragt. Ein anderer Admin prüft diese Version und veröffentlicht sie."]);
       await onReload();
     } catch (error) {
-      setProblem(message(error, "Publishing could not be requested."));
+      setProblem(errorMessage(error, ["Publishing could not be requested.", "Die Veröffentlichung konnte nicht angefragt werden."]));
     } finally {
       setBusy(false);
     }

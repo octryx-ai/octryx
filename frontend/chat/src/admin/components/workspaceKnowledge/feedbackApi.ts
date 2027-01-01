@@ -1,4 +1,4 @@
-import { knowledgeBase, request } from "./workspaceKnowledgeRequest";
+import { knowledgeBase, request } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 // The Workspace's answer feedback (admin or owner only): what people liked and disliked about answers.
 export const FEEDBACK_ASPECTS = ["correctness", "sources", "completeness", "clarity", "tool_use", "speed"] as const;

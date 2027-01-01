@@ -1,4 +1,4 @@
-"""The Definition of Ready of a Work item (Jira intake and triage)."""
+"""The Definition of Ready of a Work item (ticket intake and triage)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
 from ...time_utils import utc_now
+from ..workflow_run_contracts.triage_routes import TRIAGE_WORKFLOW_KEY
+from ..workflow_run_contracts.work_item_results import confirmed_ready
 
 DOR_KEY = "definition_of_ready"
-TRIAGE_WORKFLOW_KEY = "jira-intake-triage"
 # ``incident``: routed to the incident analysis; it needs no type-specific facts.
 TYPES = ("feature", "bug", "task", "incident")
 MAX_ITEMS = 30
@@ -23,7 +24,7 @@ def _texts(value: Any) -> list[str]:
 
 
 def validate_record(raw: Any) -> dict[str, Any]:
-    from .platform.repo_ref import parse_repository
+    from ..repository_identity import parse_repository
 
     raw = raw if isinstance(raw, dict) else {}
     record = {
@@ -54,15 +55,6 @@ def apply_record(run: WorkflowRun, context: dict[str, Any], record: dict[str, An
     context[DOR_KEY] = {**record, "at": utc_now().isoformat()}
     if record["complete"] and not run.repository:
         run.repository = record["repository"]
-
-
-async def confirmed_ready(db: AsyncSession, work_item_id: str | None) -> bool:
-    if not work_item_id:
-        return False
-    row = (await db.execute(select(WorkflowRun.id).where(
-        WorkflowRun.work_item_id == work_item_id, WorkflowRun.workflow_key == TRIAGE_WORKFLOW_KEY,
-        WorkflowRun.status == "completed", WorkflowRun.outcome == "done").limit(1))).first()
-    return row is not None
 
 
 async def default_repository(db: AsyncSession, work_item_id: str | None, project_id: str | None) -> str | None:

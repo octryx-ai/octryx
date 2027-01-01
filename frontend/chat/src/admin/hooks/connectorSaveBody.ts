@@ -1,17 +1,10 @@
-import { atlassianAuthSaveFields } from "../components/connectorsTab/atlassianAuthModel";
-import { authOwnedFields } from "../components/connectorsTab/atlassianAuthModes";
-import { jiraSaveFields } from "../components/connectorsTab/jiraConnectorSetupModel";
-import { serviceNowApiOwnedFields, serviceNowApiSaveFields } from "../components/connectorsTab/serviceNowApiModel";
-import { serviceNowAuthSaveFields, serviceNowOwnedFields } from "../components/connectorsTab/serviceNowAuthModel";
-import { LIMIT_FIELDS, serviceNowGroupsSaveFields } from "../components/connectorsTab/serviceNowGroupsModel";
-import type { AdminConnector } from "../types/adminPanelTypes.usersProviders";
+import { providerModel } from "../providers/models";
+import type { AdminConnector } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { ConnectorPolicyDraft } from "./useAdminConnectorManagement.types";
 
 // The JSON body of the admin connector save (PUT /admin/chat/api/panel/connectors/{tool}), built from the draft.
-// An empty field is left out; a blank secret field therefore keeps the stored secret. Jira is built by its
-// guided setup model, which can also send an explicit clear (""). Confluence's URL and sign-in come
-// from the shared Atlassian model, ServiceNow's from its sign-in, API and assignment-group models;
-// their other fields keep the generic handling below.
+// An empty field is left out; a blank secret field therefore keeps the stored secret. A provider pack with a
+// guided setup writes the fields it owns; the other fields keep the generic handling below.
 
 const JSON_CONFIG_FIELDS = new Set([
   "knowledge_import_scope",
@@ -47,24 +40,10 @@ export function buildConnectorSaveBody(
   policyDraft: ConnectorPolicyDraft,
 ): Record<string, unknown> {
   const body: Record<string, unknown> = { is_active: true };
-  if (connector.tool_name === "jira") Object.assign(body, jiraSaveFields(connector, draft));
-  if (connector.tool_name === "confluence") Object.assign(body, atlassianAuthSaveFields("confluence", connector, draft));
-  if (connector.tool_name === "servicenow") {
-    Object.assign(
-      body,
-      serviceNowAuthSaveFields(connector, draft),
-      serviceNowApiSaveFields(connector, draft),
-      serviceNowGroupsSaveFields(connector, draft),
-    );
-  }
-  const guided =
-    connector.tool_name === "confluence"
-      ? new Set(authOwnedFields("confluence"))
-      : connector.tool_name === "servicenow"
-        ? new Set([...serviceNowOwnedFields(), ...serviceNowApiOwnedFields(), ...LIMIT_FIELDS])
-        : null;
-  const genericFields =
-    connector.tool_name === "jira" ? [] : connector.fields.filter((field) => !guided?.has(field));
+  const guided = providerModel(connector.tool_name)?.save;
+  if (guided) Object.assign(body, guided.fields(connector, draft));
+  const owned = guided?.owned() ?? [];
+  const genericFields = owned === "all" ? [] : connector.fields.filter((field) => !owned.includes(field));
   for (const field of genericFields) {
     const val = draft[field];
     if (val === undefined || val === "") continue;

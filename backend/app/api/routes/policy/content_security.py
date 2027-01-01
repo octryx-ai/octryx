@@ -10,13 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
-from ....services.content_security.coverage import coverage
 from ....services.data_classification.levels import level_registry
-from ....services.data_classification.policy_matrix import load_classification_policy
-from ....services.model_gateway.data_policy.effects import gateway_aliases
+from ....services.gateway_contract.alias_listing import gateway_aliases
+from ....services.model_gateway.level_policy import model_allowlists
+from ....services.policy_engine.content_coverage import coverage
 from ....services.policy_engine.policy_edits import open_or_published
 from ....services.policy_engine.policy_view import edit_target
-from ....services.policy_engine.runtime import alias_approvals
+from ....services.policy_evaluation.runtime import alias_approvals
 from .policy_engine import require_admin
 
 router = APIRouter(prefix="/api/v1/admin/content-security", tags=["content-security"])
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/v1/admin/content-security", tags=["content-secur
 
 async def approved_models(db: AsyncSession) -> list[dict[str, Any]]:
     approvals = await alias_approvals(db)
-    allowlists = (await load_classification_policy(db)).model_allowlists()
+    allowlists = await model_allowlists(db)
     registry = level_registry()
     rows = []
     for alias, data_policy_class in await gateway_aliases(db):

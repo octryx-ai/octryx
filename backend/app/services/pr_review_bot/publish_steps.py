@@ -7,8 +7,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.review_bot_metrics import count_findings
 from ...models import WorkflowRun
-from ..observability.review_bot_metrics import count_findings
 from ..workflow_runs.platform.dispatch import ToolOutcome
 from .incremental import blocking_ids
 from .render import ReviewPost
@@ -32,7 +32,7 @@ def filtered_review(review: dict[str, Any], facts: dict[str, Any], passed: Any) 
     if facts.get("ignored"):
         from .ignore import without_ignored
 
-        kept = without_ignored(list(review.get("findings") or []), list(facts["ignored"]))
+        kept = without_ignored(list(review.get("findings") or []), list(facts["ignored"]), review)
         blocking_left = any(item.get("severity") in ("high", "medium") and not item.get("nonblocking")
                             for item in kept)
         review = {**review, "findings": kept, **({"verdict": "pass"} if not blocking_left else {})}

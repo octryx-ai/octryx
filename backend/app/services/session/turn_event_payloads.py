@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .run_state import RUN_STATUS_AWAITING_APPROVAL
+from ..session_contracts.run_state import RUN_STATUS_AWAITING_APPROVAL
 
 
 def approval_request_payload() -> dict[str, str]:

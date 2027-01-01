@@ -133,7 +133,7 @@ async def test_the_batch_connector_limits_match_the_per_workspace_route_and_leav
 
 @pytest.mark.asyncio
 async def test_without_a_default_workspace_a_new_private_workspace_still_grants_the_cleared_models(db):
-    from app.services.model_gateway.litellm.policy import model_alias_access_decision
+    from app.services.model_access.policy import model_alias_access_decision
     from app.services.project.default_workspace import default_workspace_id
 
     assert await default_workspace_id(db) is None

@@ -105,7 +105,7 @@ async def test_the_policy_summary_names_the_connection_ids_a_policy_can_use(db) 
     ]}
     assert "fake-token-1" not in str(summary)
     from app.models import Project
-    from app.services.data_classification.workspace_policy_summary import workspace_policy_summary
+    from app.services.classification_policy.workspace_summary import workspace_policy_summary
 
     policy = await workspace_policy_summary(db, await db.get(Project, workspace_id))
     assert policy["connections"] == summary, "the Workspace policy summary names the ids a Cedar policy can use"

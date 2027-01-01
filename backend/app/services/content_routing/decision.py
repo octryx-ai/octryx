@@ -7,19 +7,22 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any
 
+from ..content_contract.decision_reasons import (
+    REASON_CONTENT_POLICY_DENIED,
+    REASON_CONTENT_POLICY_UNAVAILABLE,
+    REASON_SCAN_UNFINISHED,
+)
 from ..content_detection.examination import DOMAIN_TEXT, Examination, RequestBudget, compose, examine
 from ..content_detection.masking import PlaceholderSpans
 from ..content_detection.registry import combined_definitions, detector_set_for
 from ..content_detection.scanner import ENFORCEMENT_BUDGET, DetectorSet, ScanReport, Segment
 from ..content_detection.vocabulary import BUILTIN_DETECTOR_IDS
-from ..policy_engine.content_points import model_content_query, tool_result_query
-from ..policy_engine.points import POINT_MODEL_ADMISSION, POINT_TOOL_RESULT, PointQuery
-from ..policy_engine.runtime import MODE_ENFORCE, PolicyRuntime, current_runtime
-from ..policy_engine.shadow import LegacyDecision, PolicyComparison, shadow_decision
-
-REASON_CONTENT_POLICY_DENIED = "content_policy_denied"
-REASON_CONTENT_POLICY_UNAVAILABLE = "content_policy_unavailable"
-REASON_SCAN_UNFINISHED = "content_scan_unfinished"
+from ..policy_evaluation.content_points import POINT_TOOL_RESULT, model_content_query, tool_result_query
+from ..policy_evaluation.model_admission import POINT_MODEL_ADMISSION
+from ..policy_evaluation.point_query import PointQuery
+from ..policy_evaluation.runtime import PolicyRuntime, current_runtime
+from ..policy_evaluation.runtime_state import MODE_ENFORCE
+from ..policy_evaluation.shadow import LegacyDecision, PolicyComparison, shadow_decision
 
 
 @dataclass(frozen=True, slots=True)

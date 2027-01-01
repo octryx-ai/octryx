@@ -7,9 +7,10 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ...models import ConnectionDeviation, ConnectorNamedConnection
 from ...time_utils import utc_now
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 from ..config_effective import CONNECTION_RULES, DeviationNotNarrowerError, check_deviation, effective
 from ..named_connections.descriptors import descriptor_of
 from . import schedules, store

@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import asyncio
 import email.utils
+import re
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
+
+from app.connector_registry import provider_modules
 
 from ....connector_auth.oidc_client_credentials import OidcTokenError
 from ....outbound_egress import EgressRefusedError
@@ -31,7 +33,6 @@ MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 MAX_RETRIES_PER_REQUEST = 2
 MAX_RETRY_AFTER_SECONDS = 30.0
 MAX_BACKOFF_SECONDS_PER_READER = 120.0
-MAX_LINK_CHARS = 2000
 _RETRYABLE = (429, 503)
 
 
@@ -68,10 +69,6 @@ async def _sleep(seconds: float) -> None:
     await asyncio.sleep(seconds)
 
 
-#: The one POST path: Jira Cloud's read-only search (``POST /rest/api/3/search/jql``).
-JIRA_SEARCH_JQL_PATH = "/rest/api/3/search/jql"
-
-
 class SourceReader:
     def __init__(
         self,
@@ -89,26 +86,20 @@ class SourceReader:
     def base_url(self) -> str:
         return self._connection.base_url
 
-    def _context_path(self) -> str:
-        return urlsplit(self._connection.base_url).path.rstrip("/")
-
-    async def get_link(self, link: object) -> dict[str, Any]:
-        if type(link) is not str or not link or len(link) > MAX_LINK_CHARS:
-            raise ConnectorError(REASON_SOURCE_CONTRACT_VIOLATION)
-        context = self._context_path()
-        path = link[len(context):] if context and link.startswith(f"{context}/rest/") else link
-        route = path.split("?", 1)[0]  # an opaque cursor in the query may itself contain slashes
-        if not route.startswith("/rest/api/") or "//" in route or "\\" in route or ".." in route:
-            raise ConnectorError(REASON_SOURCE_CONTRACT_VIOLATION)
-        return await self.get_json(path)
-
     async def get_json(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         return await self._request_json("GET", path, params=params)
 
-    async def post_search_jql(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _search_path(self) -> str:
+        search = provider_modules(point="knowledge.read_search").get(self._connection.kind)
+        path = getattr(search, "SEARCH_PATH", None)
+        if not isinstance(path, str) or not re.fullmatch(r"(/[a-zA-Z0-9_-]+)+", path):
+            raise ConnectorError(REASON_SOURCE_CONTRACT_VIOLATION)
+        return path
+
+    async def post_search(self, body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(body, dict):
             raise ConnectorError(REASON_SOURCE_CONTRACT_VIOLATION)
-        return await self._request_json("POST", JIRA_SEARCH_JQL_PATH, body=body)
+        return await self._request_json("POST", self._search_path(), body=body)
 
     async def _request_json(
         self, method: str, path: str, *, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None
@@ -148,8 +139,9 @@ class SourceReader:
     ) -> httpx.Response:
         # Only the fixed search path (exactly, under the connection's context path) may be POSTed; anything
         # else is a contract violation, never sent.
-        search_path = f"{self._context_path()}{JIRA_SEARCH_JQL_PATH}"
-        if method != "GET" and not (method == "POST" and urlsplit(url).path == search_path):
+        if method != "GET" and not (
+            method == "POST" and url == self.base_url + self._search_path() and isinstance(body, dict)
+        ):
             raise ConnectorError(REASON_SOURCE_CONTRACT_VIOLATION)
         transport = source_egress_transport(
             self._connection.kind, inner=self._transport, verify=getattr(self._connection, "verify", True) is not False
@@ -171,4 +163,4 @@ class SourceReader:
             raise ConnectorError(REASON_SOURCE_UNAVAILABLE) from None
 
 
-__all__ = ["JIRA_SEARCH_JQL_PATH", "SourceReader", "reason_for_status", "retry_after_seconds"]
+__all__ = ["SourceReader", "reason_for_status", "retry_after_seconds"]

@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { MessageFeedbackPayload } from "./messageFeedbackModel";
 
 import type { ApprovalSummary } from "../chatDecisionTypes";
+import { trackSendOwnership } from "./sendOwnership";
 import { createSessionRetryHandlers } from "./useSessionActions.retry";
 import { createSessionRunControlHandlers } from "./useSessionActions.runControl";
 import {
@@ -22,7 +23,10 @@ export function createSessionActionHandlers(args: UseSessionActionsArgs) {
     handleRetryFromApproval,
     handleRetryFromChangePreview,
   } = createSessionRetryHandlers(args);
-  const { handleStop, handleContinue } = createSessionRunControlHandlers(args);
+  const { handleStop, handleContinue } = createSessionRunControlHandlers(
+    args,
+    () => trackSendOwnership(args.selectedSession?.id, args.ownsDraft),
+  );
   const handleArchive = () => archiveSelectedSession(args);
   const handleSubmitMessageFeedback = (messageId: string, payload: MessageFeedbackPayload) =>
     submitMessageFeedback(args, messageId, payload);

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.admin.admin_panel._governance import ReportExportCreateRequest
+from app.schemas.admin.admin_panel import ReportExportCreateRequest
 
 from ....db import get_db
 from ....models import User

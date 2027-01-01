@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from ..model_gateway.litellm.upstream_detail import sanitize_detail
+from ..gateway_contract.upstream_detail import sanitize_detail
 
 MAX_FAILURE_DETAIL_CHARS = 300
 

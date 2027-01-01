@@ -1,8 +1,10 @@
-import type { EntityGraphEdge, EntityGraphNode } from "./entityGraphTypes";
+import { formatLocaleNumber, text, type Locale } from "../../../i18n/index";
+import type { EntityGraphEdge } from "./entityGraphTypes";
+import { sourceHints, type NamedNode } from "./entityGraphNames";
 
 export type ViewBox = { x: number; y: number; w: number; h: number };
 export type Point = { id: string; x: number; y: number; radius: number };
-export type RankedEntity = { id: string; name: string; links: number; selfLinks: number; matched: boolean };
+export type RankedEntity = { id: string; name: string; links: number; selfLinks: number; matched: boolean; hint?: string };
 
 export const LABEL_PX = 12.5;
 const LABEL_MAX_CHARS = 24;
@@ -28,24 +30,27 @@ export function linkCounts(edges: Pick<EntityGraphEdge, "source" | "target">[]):
 
 // Name is the last tie-breaker, so equal inputs always rank equally.
 export function rankEntities(
-  nodes: Pick<EntityGraphNode, "id" | "display_name">[],
+  nodes: NamedNode[],
   edges: Pick<EntityGraphEdge, "source" | "target">[],
   matches: Set<string>,
+  locale: Locale = "en",
 ): RankedEntity[] {
   const counts = linkCounts(edges);
+  const hints = sourceHints(nodes);
   return nodes
     .map((node) => ({
-      id: node.id, name: node.display_name || "Unnamed entity",
+      id: node.id, name: node.display_name || text(locale, "Unnamed entity", "Unbenannte Entität"),
       links: counts.get(node.id)?.links ?? 0, selfLinks: counts.get(node.id)?.selfLinks ?? 0,
-      matched: matches.has(node.id),
+      matched: matches.has(node.id), hint: hints.get(node.id),
     }))
     .sort((a, b) => Number(b.matched) - Number(a.matched) || b.links - a.links
       || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-export function linkLabel(entity: Pick<RankedEntity, "links" | "selfLinks">): string {
-  const base = `${entity.links} ${entity.links === 1 ? "relationship" : "relationships"}`;
-  return entity.selfLinks ? `${base}, ${entity.selfLinks} to itself` : base;
+export function linkLabel(entity: Pick<RankedEntity, "links" | "selfLinks">, locale: Locale = "en"): string {
+  const one = entity.links === 1;
+  const base = `${formatLocaleNumber(locale, entity.links)} ${text(locale, one ? "relationship" : "relationships", one ? "Beziehung" : "Beziehungen")}`;
+  return entity.selfLinks ? `${base}, ${formatLocaleNumber(locale, entity.selfLinks)} ${text(locale, "to itself", "zu sich selbst")}` : base;
 }
 
 export function labelledIds(

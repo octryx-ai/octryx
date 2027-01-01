@@ -91,3 +91,11 @@ def test_the_probe_checks_that_the_hook_can_run(tmp_path):
 def test_the_guard_tells_the_hook_it_is_guarded(tmp_path):
     done = _guarded(tmp_path, f"[ \"$OCTRYX_CODEX_GUARDED\" = 1 ] && echo '{json.dumps(ALLOW)}'")
     assert done.returncode == 0
+
+
+def test_knowledge_only_permits_named_graph_reads_and_denies_writes():
+    for tool in ("code_graph_impact", "code_graph_search", "code_graph_summary", "code_graph_reindex"):
+        direct = {"tool_name": "mcp__octryx_knowledge__" + tool, "tool_input": {}}
+        wrapped = {"tool_name": "mcp__octryx_knowledge__tool_call", "tool_input": {"name": tool}}
+        for event in (direct, wrapped):
+            assert codex_hook_guard.knowledge_read(json.dumps(event).encode()) == (tool != "code_graph_reindex")

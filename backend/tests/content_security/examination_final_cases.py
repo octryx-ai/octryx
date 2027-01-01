@@ -9,7 +9,7 @@ import pytest
 from app.services.content_detection.examination import RequestBudget, examine_text
 from app.services.content_detection.final_check import FinalCheck, FinalCheckRefused, examine_request
 from app.services.content_detection.scanner import DetectorSet
-from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
+from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
 
 TEXT = "deploy notes for 10.11.0.1"
 IP = frozenset({"internal_ip"})

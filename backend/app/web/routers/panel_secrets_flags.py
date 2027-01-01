@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._governance import (
+from app.schemas.admin.admin_panel import (
     FeatureFlagUpsertRequest,
     SecretRevokeRequest,
     SecretRotateRequest,
@@ -31,7 +31,7 @@ from app.services.feature_flag import (
     list_feature_flags,
     upsert_feature_flag,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 from .panel_task_management import router as panel_task_management_router
 
@@ -45,7 +45,7 @@ async def panel_list_stored_secrets(
     limit: int = 200,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_list_stored_secrets(
             db,
@@ -61,7 +61,7 @@ async def panel_list_secret_rotation_log(
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_secret_rotation_logs(db, limit=int(limit)))
 
 
@@ -72,7 +72,7 @@ async def panel_update_stored_secret(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_stored_secret(
             db,
@@ -90,7 +90,7 @@ async def panel_rotate_stored_secret(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_rotate_stored_secret(
             db,
@@ -109,7 +109,7 @@ async def panel_revoke_stored_secret(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_revoke_stored_secret(
             db,
@@ -123,7 +123,7 @@ async def panel_revoke_stored_secret(
 
 @router.get("/chat/api/panel/feature-flags")
 async def panel_list_feature_flags(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await list_feature_flags(db))
 
 
@@ -133,13 +133,13 @@ async def panel_upsert_feature_flag(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(await upsert_feature_flag(db, payload=payload.model_dump(), actor_user_id=admin.id))
 
 
 @router.delete("/chat/api/panel/feature-flags/{key}")
 async def panel_delete_feature_flag(key: str, request: Request, db: AsyncSession = Depends(get_db)):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     try:
         return JSONResponse(await delete_feature_flag(db, key=key, actor_user_id=admin.id))
     except ValueError as exc:

@@ -1,13 +1,17 @@
+import { text, useLocale } from "../../i18n/index";
+import { detailText } from "./codingDetailGerman";
+import { countText, momentText, statusText } from "./codingDetailText";
 import type { WorkCodingObservability, WorkCodingObservabilityEvent } from "./codingTypes";
 
 export function RuntimeObservabilitySummary({ observability }: { observability: WorkCodingObservability | null }) {
+  const locale = useLocale();
   if (!observability) {
     return (
       <section className="coding-runtime-observability is-empty">
         <div>
-          <div className="work-area__eyebrow">Runtime observability</div>
-          <h3>No runtime cost evidence yet</h3>
-          <p>Start a governed coding agent run to capture model usage, tool calls, stop reasons, and audit events.</p>
+          <div className="work-area__eyebrow">{detailText(locale, "Runtime observability")}</div>
+          <h3>{detailText(locale, "No runtime cost evidence yet")}</h3>
+          <p>{detailText(locale, "Start a governed coding agent run to capture model usage, tool calls, stop reasons, and audit events.")}</p>
         </div>
       </section>
     );
@@ -18,23 +22,23 @@ export function RuntimeObservabilitySummary({ observability }: { observability: 
     <section className={`coding-runtime-observability is-${summary.status}`}>
       <div className="coding-runtime-observability__header">
         <div>
-          <div className="work-area__eyebrow">Runtime observability</div>
+          <div className="work-area__eyebrow">{detailText(locale, "Runtime observability")}</div>
           <h3>{summary.next_observation}</h3>
         </div>
         <span className={`work-badge work-badge--${summary.status === "attention" ? "attention" : "neutral"}`}>
-          {summary.status.replaceAll("_", " ")}
+          {statusText(locale, summary.status.replaceAll("_", " "))}
         </span>
       </div>
       <div className="coding-runtime-observability__metrics">
         <RuntimeKeyValue label="Cost" value={`$${summary.total_cost}`} />
-        <RuntimeKeyValue label="Tokens" value={formatNumber(summary.total_tokens)} />
+        <RuntimeKeyValue label="Tokens" value={countText(locale, summary.total_tokens)} />
         <RuntimeKeyValue label="LLM calls" value={String(summary.llm_call_count)} />
         <RuntimeKeyValue label="Tool calls" value={String(summary.tool_call_count)} />
         <RuntimeKeyValue label="Failed tools" value={String(summary.failed_tool_call_count)} />
         <RuntimeKeyValue label="Repeated calls" value={String(summary.repeated_tool_call_count)} />
       </div>
       {summary.latest_stop_reason ? (
-        <p className="coding-detail__warning">Latest stop: {summary.latest_stop_reason}</p>
+        <p className="coding-detail__warning">{detailText(locale, "Latest stop")}: {summary.latest_stop_reason}</p>
       ) : null}
       {topTools.length ? (
         <div className="coding-runtime-observability__tools">
@@ -50,42 +54,52 @@ export function RuntimeObservabilitySummary({ observability }: { observability: 
 }
 
 export function RuntimeObservabilityDeepDive({ observability }: { observability: WorkCodingObservability | null }) {
+  const locale = useLocale();
   if (!observability) {
     return (
       <section className="coding-detail__evidence">
-        <h3>Runtime observability</h3>
-        <p className="work-detail__empty">No runtime events are linked to this Work Item yet.</p>
+        <h3>{detailText(locale, "Runtime observability")}</h3>
+        <p className="work-detail__empty">{detailText(locale, "No runtime events are linked to this Work Item yet.")}</p>
       </section>
     );
   }
   return (
     <section className="coding-detail__evidence">
-      <h3>Runtime observability</h3>
+      <h3>{detailText(locale, "Runtime observability")}</h3>
       <div className="coding-detail__metrics">
         <RuntimeKeyValue label="Sessions" value={String(observability.summary.agent_session_count)} />
         <RuntimeKeyValue label="Cost" value={`$${observability.summary.total_cost}`} />
-        <RuntimeKeyValue label="Tokens in" value={formatNumber(observability.usage.total.tokens_in)} />
-        <RuntimeKeyValue label="Tokens out" value={formatNumber(observability.usage.total.tokens_out)} />
+        <RuntimeKeyValue label="Tokens in" value={countText(locale, observability.usage.total.tokens_in)} />
+        <RuntimeKeyValue label="Tokens out" value={countText(locale, observability.usage.total.tokens_out)} />
         <RuntimeKeyValue
           label="Audit events"
           value={String(observability.summary.coding_audit_event_count + observability.summary.platform_audit_event_count)}
         />
-        <RuntimeKeyValue label="Stop reason" value={observability.summary.latest_stop_reason || "Not captured"} />
+        <RuntimeKeyValue label="Stop reason" value={observability.summary.latest_stop_reason || detailText(locale, "Not captured")} />
       </div>
+      <RuntimeBuckets observability={observability} />
+      <RuntimeTimeline events={observability.timeline.slice(-25)} />
+    </section>
+  );
+}
+
+function RuntimeBuckets({ observability }: { observability: WorkCodingObservability }) {
+  const locale = useLocale();
+  return (
       <div className="coding-runtime-observability__columns">
         <RuntimeBucketList
           title="Model usage"
           rows={observability.usage.by_model.map((row) => ({
             key: row.key,
-            meta: `${formatNumber(row.tokens_total)} tokens · $${row.cost}`,
-            status: `${row.events} calls`,
+            meta: `${countText(locale, row.tokens_total)} ${text(locale, "tokens", "Tokens")} · $${row.cost}`,
+            status: `${row.events} ${text(locale, "calls", row.events === 1 ? "Aufruf" : "Aufrufe")}`,
           }))}
         />
         <RuntimeBucketList
           title="Tool calls"
           rows={observability.tools.by_name.slice(0, 8).map((row) => ({
             key: row.tool_name,
-            meta: `${row.kind} · ${row.success} ok · ${row.failed} failed`,
+            meta: `${row.kind} · ${row.success} ok · ${row.failed} ${text(locale, "failed", "fehlgeschlagen")}`,
             status: `${row.count}`,
           }))}
         />
@@ -99,8 +113,6 @@ export function RuntimeObservabilityDeepDive({ observability }: { observability:
           emptyText="No repeated identical tool calls detected."
         />
       </div>
-      <RuntimeTimeline events={observability.timeline.slice(-25)} />
-    </section>
   );
 }
 
@@ -113,10 +125,11 @@ function RuntimeBucketList({
   rows: Array<{ key: string; meta: string; status: string }>;
   emptyText?: string;
 }) {
+  const locale = useLocale();
   return (
     <div className="coding-runtime-bucket">
-      <h4>{title}</h4>
-      {rows.length === 0 ? <p className="work-detail__empty">{emptyText}</p> : null}
+      <h4>{detailText(locale, title)}</h4>
+      {rows.length === 0 ? <p className="work-detail__empty">{detailText(locale, emptyText)}</p> : null}
       {rows.map((row) => (
         <div key={`${title}-${row.key}-${row.meta}`} className="coding-runtime-bucket__row">
           <div>
@@ -131,8 +144,9 @@ function RuntimeBucketList({
 }
 
 function RuntimeTimeline({ events }: { events: WorkCodingObservabilityEvent[] }) {
+  const locale = useLocale();
   if (events.length === 0) {
-    return <p className="work-detail__empty">No runtime timeline events captured yet.</p>;
+    return <p className="work-detail__empty">{detailText(locale, "No runtime timeline events captured yet.")}</p>;
   }
   return (
     <ol className="coding-runtime-timeline">
@@ -141,7 +155,7 @@ function RuntimeTimeline({ events }: { events: WorkCodingObservabilityEvent[] })
           <span className={`coding-runtime-timeline__dot is-${event.kind}`} />
           <div>
             <strong>{event.title}</strong>
-            <small>{[event.kind, event.status, event.created_at].filter(Boolean).join(" · ")}</small>
+            <small>{[event.kind, statusText(locale, event.status || ""), momentText(locale, event.created_at || "")].filter(Boolean).join(" · ")}</small>
             {event.summary ? <p>{event.summary}</p> : null}
           </div>
         </li>
@@ -151,14 +165,11 @@ function RuntimeTimeline({ events }: { events: WorkCodingObservabilityEvent[] })
 }
 
 function RuntimeKeyValue({ label, value }: { label: string; value: string }) {
+  const locale = useLocale();
   return (
     <dl className="coding-detail__kv">
-      <dt>{label}</dt>
+      <dt>{detailText(locale, label)}</dt>
       <dd>{value}</dd>
     </dl>
   );
-}
-
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat("en-US").format(value);
 }

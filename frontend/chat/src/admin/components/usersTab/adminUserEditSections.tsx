@@ -2,12 +2,13 @@
 import type { FormEvent } from "react";
 
 import { MultiSelect } from "./UserEditMultiSelect";
-import { SectionLabel } from "./userEditPanelParts";
+import { SectionLabel, SectionNote, type SectionNoteValue } from "./userEditPanelParts";
 
-export function AdminUserRolesSection({ roleOptions, selectedRoles, setSelectedRoles, roleSaving, onSave }: {
+export function AdminUserRolesSection({ roleOptions, selectedRoles, setSelectedRoles, note, roleSaving, onSave }: {
   roleOptions: { id: string; name: string }[];
   selectedRoles: string[];
   setSelectedRoles: (roles: string[]) => void;
+  note?: SectionNoteValue;
   roleSaving: boolean;
   onSave: () => void;
 }) {
@@ -30,14 +31,15 @@ export function AdminUserRolesSection({ roleOptions, selectedRoles, setSelectedR
           {roleSaving ? "Saving…" : "Save"}
         </button>
       </div>
+      <SectionNote note={note} />
     </section>
   );
 }
 
-export function AdminUserPasswordSection({ newPassword, setNewPassword, pwOk, pwSaving, onSubmit }: {
+export function AdminUserPasswordSection({ newPassword, setNewPassword, note, pwSaving, onSubmit }: {
   newPassword: string;
   setNewPassword: (password: string) => void;
-  pwOk: boolean;
+  note?: SectionNoteValue;
   pwSaving: boolean;
   onSubmit: (event: FormEvent) => void;
 }) {
@@ -52,9 +54,10 @@ export function AdminUserPasswordSection({ newPassword, setNewPassword, pwOk, pw
           onChange={(e) => setNewPassword(e.target.value)}
           minLength={8}
           required
+          autoComplete="new-password"
+          aria-label="New password"
           placeholder="New password (min 8 chars)"
         />
-        {pwOk && <span className="user-edit-panel__ok">Done</span>}
         <button
           type="submit"
           className="admin-panel__action-btn"
@@ -63,6 +66,7 @@ export function AdminUserPasswordSection({ newPassword, setNewPassword, pwOk, pw
           {pwSaving ? "Resetting…" : "Reset"}
         </button>
       </form>
+      <SectionNote note={note} />
     </section>
   );
 }

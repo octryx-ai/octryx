@@ -8,17 +8,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import DeviceJob, Message, ToolCall, User
+from ...models import DeviceJob, Message, Session, ToolCall, User
 
 DIAGRAM_TOOLS = frozenset({"create_diagram", "edit_diagram"})
 TURN_KEY = "device_turn_id"
 
 
-async def caller_device_job(db: AsyncSession, caller: Any, user: User, workspace: str) -> DeviceJob | None:
-    # The person's device or runner job behind the MCP connection's launcher session, if any.
-    from ..mcp_workflow_run_session import _gateway
-
-    gateway = await _gateway(db, caller, user, workspace) if workspace else None
+async def caller_device_job(db: AsyncSession, gateway: Session | None, user: User, workspace: str) -> DeviceJob | None:
+    # The person's device or runner job behind the MCP call's launcher session, if any.
     job_id = str(((gateway.metadata_ or {}) if gateway is not None else {}).get("device_job_id") or "")
     job = await db.get(DeviceJob, job_id) if job_id else None
     if job is None or job.owner_user_id != str(user.id) or job.workspace_id != workspace:
@@ -26,11 +23,13 @@ async def caller_device_job(db: AsyncSession, caller: Any, user: User, workspace
     return job
 
 
-async def keep_turn_diagram(db: AsyncSession, *, caller: Any, user: User, workspace: str, tool_name: str,
-                            result: Any) -> None:
-    if tool_name not in DIAGRAM_TOOLS or not isinstance(result, dict) or not result.get("diagram_xml"):
-        return
-    job = await caller_device_job(db, caller, user, workspace)
+def made_diagram(tool_name: str, result: Any) -> bool:
+    return tool_name in DIAGRAM_TOOLS and isinstance(result, dict) and bool(result.get("diagram_xml"))
+
+
+async def keep_turn_diagram(db: AsyncSession, *, gateway: Session | None, user: User, workspace: str, tool_name: str,
+                            result: dict[str, Any]) -> None:
+    job = await caller_device_job(db, gateway, user, workspace)
     if job is None:
         return
     db.add(ToolCall(session_id=job.session_id, tool_name=tool_name, status="success", result=dict(result),
@@ -47,4 +46,4 @@ async def attach_turn_results(db: AsyncSession, job: DeviceJob, answer: Message)
             row.message_id = answer.id
 
 
-__all__ = ["DIAGRAM_TOOLS", "attach_turn_results", "caller_device_job", "keep_turn_diagram"]
+__all__ = ["DIAGRAM_TOOLS", "attach_turn_results", "caller_device_job", "keep_turn_diagram", "made_diagram"]

@@ -18,7 +18,7 @@ from ....time_utils import utc_now
 from ...access_control import require_existing_workspace
 from ..coding_serializers import serialize_coding_pipeline_config, serialize_coding_pipeline_run
 from ..config_visibility import scope_filter, unmasked, visible_rows
-from ..jira_values import blank_to_none, object_value, string_list
+from ..work_item_values import blank_to_none, object_value, string_list
 from .pipeline_checks import normalize_checks
 from .pipeline_config_choice import item_pipeline_configs, resolve_item_pipeline_config
 from .pipeline_execution_context import _apply_pipeline_work_item_state, _execution_context

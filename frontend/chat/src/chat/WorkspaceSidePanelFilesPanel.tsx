@@ -1,5 +1,8 @@
 import type { ToolArtifact } from "../chatThreadTypes";
 import type { WorkspaceFileEntry } from "../chatWorkspaceTypes";
+import { text, useLocale, type Locale } from "../i18n/index";
+import { WorkspaceAttachmentLists } from "./WorkspaceAttachmentLists";
+import type { OriginFileEntry } from "./workspaceFileOrigins";
 import { asArtifact, formatTime, humanSize } from "./workspaceSidePanelHelpers";
 import {
   ChevronIcon,
@@ -11,7 +14,7 @@ import {
 } from "./workspaceSidePanelIcons";
 
 type WorkspaceFilesPanelProps = {
-  displayedFiles: WorkspaceFileEntry[];
+  displayedFiles: OriginFileEntry[];
   searchLoading: boolean;
   searchError: string | null;
   loweredQuery: string;
@@ -43,16 +46,16 @@ type TreeContext = Pick<
   | "onToggleExpanded"
   | "onSelectPreviewFile"
   | "onOpenArtifact"
->;
+> & { locale: Locale };
 
-function entryMeta(entry: WorkspaceFileEntry, isDirectory: boolean, isLoading: boolean, childCount: number) {
+function entryMeta(entry: WorkspaceFileEntry, isDirectory: boolean, isLoading: boolean, childCount: number, locale: Locale) {
   return isDirectory
     ? isLoading
-      ? "Loading..."
-      : `${childCount} item${childCount === 1 ? "" : "s"}`
+      ? text(locale, "Loading...", "Wird geladen…")
+      : text(locale, `${childCount} item${childCount === 1 ? "" : "s"}`, `${childCount} ${childCount === 1 ? "Element" : "Elemente"}`)
     : [
         humanSize(entry.sizeBytes),
-        formatTime(entry.modifiedAt || entry.createdAt),
+        formatTime(entry.modifiedAt || entry.createdAt, locale),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -104,7 +107,7 @@ function renderTreeEntry(ctx: TreeContext, entry: WorkspaceFileEntry) {
   const isPreviewActive = selectedPreviewPath === entry.relativePath;
   const isLoading = Boolean(loadingDirectories[entry.relativePath]);
   const childCount = entry.childCount ?? childEntries.length;
-  const meta = entryMeta(entry, isDirectory, isLoading, childCount);
+  const meta = entryMeta(entry, isDirectory, isLoading, childCount, ctx.locale);
 
   return (
     <div key={entry.path} className="workspace-sidepanel__tree-node-shell">
@@ -129,6 +132,7 @@ function renderTreeEntry(ctx: TreeContext, entry: WorkspaceFileEntry) {
           <label className="workspace-sidepanel__tree-check">
             <input
               type="checkbox"
+              aria-label={`Select ${entry.name}`}
               checked={isSelected}
               onChange={() => onToggleSelection(entry.relativePath)}
             />
@@ -196,11 +200,12 @@ function FilesBulkBar({
 
 export function WorkspaceFilesPanel(props: WorkspaceFilesPanelProps) {
   const { displayedFiles, searchLoading, searchError, loweredQuery, bulkMode } = props;
+  const locale = useLocale();
   if (searchLoading) {
     return (
       <div className="workspace-sidepanel__navigator-body">
         <div className="workspace-sidepanel__empty">
-          Searching working files...
+          {text(locale, "Searching working files...", "Arbeitsdateien werden durchsucht…")}
         </div>
       </div>
     );
@@ -217,8 +222,8 @@ export function WorkspaceFilesPanel(props: WorkspaceFilesPanelProps) {
       <div className="workspace-sidepanel__navigator-body">
         <div className="workspace-sidepanel__empty">
           {loweredQuery
-            ? "No working files match the current filter."
-            : "No working files are available yet."}
+            ? text(locale, "No working files match the current filter.", "Keine Arbeitsdateien entsprechen dem Filter.")
+            : text(locale, "No working files are available yet.", "Noch keine Arbeitsdateien vorhanden.")}
         </div>
       </div>
     );
@@ -233,8 +238,15 @@ export function WorkspaceFilesPanel(props: WorkspaceFilesPanelProps) {
           onMove={props.onMove}
           onDelete={props.onDelete}
         />
-      ) : null}
-      <div className="workspace-sidepanel__tree">{renderTree(props)}</div>
+      ) : (
+        <WorkspaceAttachmentLists
+          files={displayedFiles}
+          selectedPreviewPath={props.selectedPreviewPath}
+          onSelectPreviewFile={props.onSelectPreviewFile}
+          onOpenArtifact={props.onOpenArtifact}
+        />
+      )}
+      <div className="workspace-sidepanel__tree">{renderTree({ ...props, locale })}</div>
     </div>
   );
 }

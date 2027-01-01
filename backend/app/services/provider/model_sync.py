@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
 
-from app.agent.runtime.runtime_errors import ProviderRuntimeError
+from app.agent.contracts.runtime_errors import ModelCatalogSyncError, ProviderRuntimeError
+
+from ..model_catalog.listing import MODEL_SYNC_STATE_VALIDATION_FAILED, normalize_model_catalog_payload
 
 try:  # httpx is part of the backend runtime; keep import defensive for narrow test contexts.
     import httpx
@@ -18,7 +19,6 @@ except ImportError:  # pragma: no cover
 MODEL_SYNC_STATE_SUCCESS = "success"
 MODEL_SYNC_STATE_PROVIDER_UNAVAILABLE = "provider_unavailable"
 MODEL_SYNC_STATE_AUTH_DENIED = "auth_denied"
-MODEL_SYNC_STATE_VALIDATION_FAILED = "validation_failed"
 MODEL_SYNC_STATE_STALE_CACHE = "stale_cache"
 MODEL_SYNC_STATE_NO_MODELS = "no_models"
 
@@ -28,42 +28,6 @@ _MODEL_SYNC_ERROR_HTTP_STATUS = {
     MODEL_SYNC_STATE_VALIDATION_FAILED: 422,
     MODEL_SYNC_STATE_STALE_CACHE: 503,
 }
-@dataclass(frozen=True, slots=True)
-class ModelCatalogSyncError(RuntimeError):
-    sync_state: str
-    safe_message: str
-    error_class: str = "ModelCatalogSyncError"
-
-    def __str__(self) -> str:
-        return self.safe_message
-
-
-def normalize_model_catalog_payload(raw_models: Any) -> tuple[list[dict[str, Any]], int]:
-    if raw_models is None:
-        raise ModelCatalogSyncError(
-            MODEL_SYNC_STATE_VALIDATION_FAILED,
-            "Provider model catalog returned an empty response instead of a list.",
-            error_class="EmptyModelCatalogPayload",
-        )
-    if not isinstance(raw_models, list):
-        raise ModelCatalogSyncError(
-            MODEL_SYNC_STATE_VALIDATION_FAILED,
-            "Provider model catalog returned a non-list response.",
-            error_class=type(raw_models).__name__,
-        )
-
-    models: list[dict[str, Any]] = []
-    ignored = 0
-    for item in raw_models:
-        if not isinstance(item, dict):
-            ignored += 1
-            continue
-        model_id = str(item.get("id") or item.get("model_id") or "").strip()
-        if not model_id:
-            ignored += 1
-            continue
-        models.append({**item, "id": model_id, "model_id": model_id})
-    return models, ignored
 
 
 def model_sync_success_payload(
@@ -216,3 +180,22 @@ def _safe_failure_message(*, sync_state: str, failure_state: str) -> str:
     if failure_state == MODEL_SYNC_STATE_PROVIDER_UNAVAILABLE:
         return "Provider model catalog is currently unavailable."
     return "Provider model catalog response could not be validated."
+
+
+__all__ = [
+    "MODEL_SYNC_STATE_AUTH_DENIED",
+    "MODEL_SYNC_STATE_NO_MODELS",
+    "MODEL_SYNC_STATE_PROVIDER_UNAVAILABLE",
+    "MODEL_SYNC_STATE_STALE_CACHE",
+    "MODEL_SYNC_STATE_SUCCESS",
+    "MODEL_SYNC_STATE_VALIDATION_FAILED",
+    "ModelCatalogSyncError",
+    "apply_model_sync_provider_metadata",
+    "classify_model_sync_exception",
+    "model_sync_failure_payload",
+    "model_sync_http_status",
+    "model_sync_no_models_payload",
+    "model_sync_success_payload",
+    "normalize_model_catalog_payload",
+    "raise_model_sync_http_error",
+]

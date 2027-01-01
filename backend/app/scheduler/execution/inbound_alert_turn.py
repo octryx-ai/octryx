@@ -7,24 +7,14 @@ from typing import Any
 
 from sqlalchemy import select
 
-from ...services.content_security.untrusted_fence import untrusted_section
+from ...services.action_run_contracts.inbound_alert import INBOUND_ALERT_KEY, inbound_alert_of
+from ...services.content_fencing.untrusted import untrusted_section
 from ...time_utils import utc_now
 
-INBOUND_ALERT_KEY = "inbound_alert"
 ALERT_TOOL_NAME = "get_run_alert"
 FINGERPRINT_PREFIX = 12
 _SUMMARY_FIELDS = ("title", "status", "severity", "source_type", "reference", "summary")
 _PROMPT_FIELDS = ("title", "status", "severity", "source_type")
-
-
-def inbound_alert_of(task_run: Any) -> dict[str, Any] | None:
-    # A retry of an alert-started run carries the same alert (``alert_retry_identity``) and is one too, as is the turn
-    # an Action re-drives after its run was continued (``workflow_runs.automation.redrive_action_turn``).
-    if getattr(task_run, "trigger_type", None) not in ("webhook", "retry", "workflow_continue"):
-        return None
-    payload = task_run.input_ if isinstance(task_run.input_, dict) else {}
-    alert = payload.get(INBOUND_ALERT_KEY)
-    return alert if isinstance(alert, dict) else None
 
 
 def _target_id(alert: dict[str, Any]) -> str | None:
@@ -98,7 +88,7 @@ async def finalize_alert_event(db: Any, task_run: Any, delivery: dict[str, Any] 
     if not alert or not alert.get("event_id"):
         return
     from ...models.integration.webhook import WebhookEvent
-    from ...services.inbound_alerts.admission import OUTCOME_COMPLETED, OUTCOME_FAILED
+    from ...services.webhook_start_limit import OUTCOME_COMPLETED, OUTCOME_FAILED
 
     event = (await db.execute(select(WebhookEvent).where(WebhookEvent.id == alert["event_id"]))).scalar_one_or_none()
     if event is None:

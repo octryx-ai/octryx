@@ -32,7 +32,7 @@ def tool_surface_dispatch_refusal(tool_name: str, context: Any) -> dict[str, Any
     # The refusal is the typed ``denied_by_policy`` result every dispatch gate returns.
     if not denies_tools(getattr(context, "agent_definition", None)):
         return None
-    from ..tools.results import annotate_tool_result_payload
+    from app.tool_contracts.results import annotate_tool_result_payload
 
     return annotate_tool_result_payload(
         tool_name,

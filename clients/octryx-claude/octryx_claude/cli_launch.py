@@ -17,9 +17,13 @@ from octryx_claude import launch_process, launch_settings, transcript_streams
 
 from . import (
     analyze_cli,
+    answer_quality,
+    claude_lifecycle,
+    claude_readiness,
     cli_session,
     engine_choice,
     launch,
+    model_picker,
     presence_heartbeat,
     profile_choice,
     seat_login,
@@ -59,6 +63,7 @@ class Session:
     aliases: dict[str, str]
     seat_credential: str
     delivery: object
+    purpose: str = ""
 
 
 def _client_policy(state: LocalState, context: SessionContext, workspace_label: str,
@@ -119,6 +124,12 @@ def open_session(args: argparse.Namespace, claude_args: Sequence[str], state: Lo
         return chosen
     profile, seat = chosen
     aliases = cli_session.aliases(config)
+    if profile == launch_process.PROFILE_GOVERNED and "models" in result.body:
+        requested = model_picker.requested_model(claude_args, aliases)
+        resolved = model_picker.governed_aliases(result.body, aliases, requested or "")
+        if requested == "" or resolved is None:
+            return cli_session.fail("session not started: model_not_offered (choose a Workspace model with --model)")
+        aliases = resolved
     with httpx.Client() as http:
         usage_result = usage.fetch_usage(state, context, http=http)
     status_block.write(sys.stderr, status_block.lines_for(
@@ -129,13 +140,15 @@ def open_session(args: argparse.Namespace, claude_args: Sequence[str], state: Lo
     seat_credential, refused = cli_session.register(state, context, profile, purpose)
     if refused:
         return cli_session.fail(f"session not started: {refused}")
-    try:  # The session's catalog skills (a read-only plugin); a failed verification refuses the session
-        with httpx.Client() as http:
-            delivery = skills.prepare(state, context, http=http)
-    except skills.SkillDeliveryRefusedError as exc:
-        return cli_session.fail(f"session not started: denied: {exc.code}")
-    return Session(base_url, workspace_id, workspace_label, work_item, claude, context, result, profile, aliases,
-                    seat_credential, delivery)
+    with claude_lifecycle.startup(state, context) as handed_over:
+        try:  # The session's catalog skills (a read-only plugin); a failed verification refuses the session
+            with httpx.Client() as http:
+                delivery = skills.prepare(state, context, http=http)
+        except skills.SkillDeliveryRefusedError as exc:
+            return cli_session.fail(f"session not started: denied: {exc.code}")
+        handed_over()
+        return Session(base_url, workspace_id, workspace_label, work_item, claude, context, result, profile, aliases,
+                       seat_credential, delivery, purpose)
 
 
 @dataclass
@@ -193,8 +206,18 @@ class SessionNotStartedError(Exception):
 
 @contextlib.contextmanager
 def governed_runtime(args: argparse.Namespace, state: LocalState, session: Session,
-                     claude_session_id: str) -> Iterator[None]:
+                     claude_session_id: str) -> Iterator[claude_lifecycle.Outcome]:
+    with (claude_lifecycle.lifetime(state, session.context) as outcome,
+          _signed(args, state, session, claude_session_id)):
+        yield outcome
+
+
+@contextlib.contextmanager
+def _signed(args: argparse.Namespace, state: LocalState, session: Session, claude_session_id: str) -> Iterator[None]:
     context, profile = session.context, session.profile
+    # An analysis has no other source of evidence and no other way to submit its result.
+    if refused := claude_readiness.refusal(state, context, required=session.purpose == analyze_cli.PURPOSE):
+        raise SessionNotStartedError(f"session not started: {refused}")
     # The hook key lives only in this process: never in a file, env var, argv or log.
     hook_key = signer.new_hook_key()
     with httpx.Client() as http:
@@ -219,9 +242,11 @@ def governed_runtime(args: argparse.Namespace, state: LocalState, session: Sessi
 
 
 def _run_session(args: argparse.Namespace, claude_args: Sequence[str], state: LocalState, session: Session) -> int:
-    process = _session_process(claude_args, state, session)
-    if isinstance(process, int):
-        return process
+    with claude_lifecycle.startup(state, session.context) as handed_over:
+        process = _session_process(claude_args, state, session)
+        if isinstance(process, int):
+            return process
+        handed_over()  # governed_runtime owns the session from here
     argv, env = process
     profile, session_key = session.profile, session.context.session_key
     if profile == launch_process.PROFILE_SEAT and state.first_use("seat-login-notice"):
@@ -233,11 +258,14 @@ def _run_session(args: argparse.Namespace, claude_args: Sequence[str], state: Lo
     sys.stderr.flush()
     try:
         with governed_runtime(args, state, session,
-                              transcript_streams.claude_session_for(session_key, list(claude_args))):
+                              transcript_streams.claude_session_for(session_key, list(claude_args))) as outcome:
             try:
-                code = supervisor.supervise(argv, env)
+                code = outcome.exited(supervisor.supervise(argv, env))
             except OSError:
+                outcome.reason = "process_error"
                 return cli_session.fail("session not started: claude_not_startable")
+            finally:
+                answer_quality.finish(state.session_dir(session_key))
     except SessionNotStartedError as exc:
         return cli_session.fail(str(exc))
     # A rejected subscription login or a reached limit is said here with its fix (``seat_status``).

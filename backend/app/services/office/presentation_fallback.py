@@ -8,7 +8,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..system_config import get_system_config_value, set_system_config_value
+from ..config_store.values import get_system_config_value, set_system_config_value
 from .neutral_presentation_template import NEUTRAL_TEMPLATE_PATH
 
 PRESENTATION_FALLBACK_KEY = "agent.office_presentation_fallback_template"

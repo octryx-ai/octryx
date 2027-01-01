@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.web._helpers.workspace_tree_payloads import (
+from app.web.chat.workspace_payloads import (
     build_session_workspace_response,
     build_workspace_search_response,
     build_workspace_tree_response,

@@ -63,7 +63,7 @@ async def _workspace(db, name: str, owner: User, key: str = "OCX-1") -> tuple[Pr
     project = Project(id=_id(), name=name)
     db.add(project)
     await db.flush()
-    item = WorkItem(id=_id(), project_id=project.id, source_key=key, source_instance=name,
+    item = WorkItem(id=_id(), project_id=project.id, source_type="jira", source_key=key, source_instance=name,
                     title="Discount is subtracted as an amount")
     db.add(item)
     await db.flush()

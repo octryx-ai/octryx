@@ -149,3 +149,13 @@ def test_workflow_decide_sends_a_decide_proof_over_the_run_and_shows_the_exact_p
     assert pre_tool_use_hook.run_pre_tool_use(short_state, httpx.Client(transport=httpx.MockTransport(handler))) == 0
     assert json.loads(capsys.readouterr().out)["hookSpecificOutput"]["permissionDecision"] == "deny"  # no signer
     assert len(bodies) == 1
+
+
+def test_quality_revision_denies_workflow_actions_before_platform_call(short_state, monkeypatch, capsys):
+    _confirm_input(monkeypatch)
+    (short_state.session_dir(KEY) / "quality-revising").touch()
+    with httpx.Client(transport=httpx.MockTransport(lambda _: 1 / 0)) as client:
+        pre_tool_use_hook.run_pre_tool_use(short_state, client)
+    decision = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "deny"
+    assert "answer revision" in decision["permissionDecisionReason"]

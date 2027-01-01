@@ -1,4 +1,9 @@
+import { text, useLocale } from "../../i18n/index";
+import { detailText } from "./codingDetailGerman";
+import { statusText } from "./codingDetailText";
 import type { WorkCodingWorkspace } from "../work/workCodingPipelineTypes";
+
+const COLUMNS = ["Repository", "Base", "Branch", "Workspace", "Status"];
 
 type CodingWorkspaceEvidenceProps = {
   workspaces: WorkCodingWorkspace[];
@@ -11,6 +16,7 @@ export function CodingWorkspaceEvidence({
   compact = false,
   emptyText = "No coding workspace captured yet.",
 }: CodingWorkspaceEvidenceProps) {
+  const locale = useLocale();
   const visible = uniqueWorkspaces(workspaces);
   if (visible.length === 0 && compact) {
     return null;
@@ -19,20 +25,17 @@ export function CodingWorkspaceEvidence({
     <section className="coding-workspace-evidence">
       <div className="coding-workspace-evidence__header">
         <div>
-          <div className="work-area__eyebrow">Workspace evidence</div>
-          <h3>Coding workspace</h3>
+          <div className="work-area__eyebrow">{detailText(locale, "Workspace evidence")}</div>
+          <h3>{detailText(locale, "Coding workspace")}</h3>
         </div>
-        <span className="work-badge">{visible.length} {visible.length === 1 ? "workspace" : "workspaces"}</span>
+        <span className="work-badge">{visible.length} {visible.length === 1
+          ? text(locale, "workspace", "Arbeitsbereich") : text(locale, "workspaces", "Arbeitsbereiche")}</span>
       </div>
-      {visible.length === 0 ? <p className="work-detail__empty">{emptyText}</p> : null}
+      {visible.length === 0 ? <p className="work-detail__empty">{detailText(locale, emptyText)}</p> : null}
       {visible.length > 0 ? (
-        <div className="coding-workspace-evidence__table" role="table" aria-label="Coding workspace evidence">
+        <div className="coding-workspace-evidence__table" role="table" aria-label={detailText(locale, "Coding workspace evidence")}>
           <div className="coding-workspace-evidence__row coding-workspace-evidence__row--head" role="row">
-            <span role="columnheader">Repository</span>
-            <span role="columnheader">Base</span>
-            <span role="columnheader">Branch</span>
-            <span role="columnheader">Workspace</span>
-            <span role="columnheader">Status</span>
+            {COLUMNS.map((column) => <span key={column} role="columnheader">{detailText(locale, column)}</span>)}
           </div>
           {visible.map((workspace) => (
             <WorkspaceRow key={workspace.id} workspace={workspace} compact={compact} />
@@ -44,6 +47,7 @@ export function CodingWorkspaceEvidence({
 }
 
 function WorkspaceRow({ workspace, compact }: { workspace: WorkCodingWorkspace; compact: boolean }) {
+  const locale = useLocale();
   const repositoryLabel = workspace.repository_name || workspace.repository_slug || workspace.repository_url || "-";
   const base = workspace.resolved_base_branch || workspace.base_branch || "-";
   const featureBranch = workspace.feature_branch || "-";
@@ -67,7 +71,7 @@ function WorkspaceRow({ workspace, compact }: { workspace: WorkCodingWorkspace; 
         {!compact && workspace.source_repository_root ? <small>{workspace.source_repository_root}</small> : null}
       </span>
       <span role="cell">
-        <span className={`work-badge work-badge--${workspaceTone(workspace.status)}`}>{workspace.status || "unknown"}</span>
+        <span className={`work-badge work-badge--${workspaceTone(workspace.status)}`}>{statusText(locale, workspace.status || "unknown")}</span>
       </span>
     </div>
   );

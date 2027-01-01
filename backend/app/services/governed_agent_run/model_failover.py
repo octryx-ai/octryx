@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.runtime_errors import (
     CLASSIFICATION_SOURCE_EXCEPTION_TYPE,
     CLASSIFICATION_SOURCE_EXPLICIT,
     RUNTIME_ERROR_TIMEOUT,
@@ -15,6 +15,7 @@ from app.agent.runtime.runtime_errors import (
     RUNTIME_ERROR_UNREACHABLE,
 )
 
+from ..model_dispatch.turn import current_turn
 from ..model_policy.entries import MAX_ENTRIES
 from .provider_failure import failure_detail
 from .refusals import failed
@@ -119,6 +120,8 @@ async def dispatch_with_failover(
         try:
             return await dispatch(chain)
         except Exception as exc:
+            if (turn := current_turn()) and not turn.permits():
+                raise
             failure = transient_failure(getattr(exc, "runtime_attempts", None))
             if failure is None:
                 raise

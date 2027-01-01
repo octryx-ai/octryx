@@ -8,29 +8,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, TaskRun
-from ...time_utils import utc_now
+from ..session_contracts.turn_end import UnfinishedTurnHandler, report_unfinished_turn
+from ..session_workspace.workspace import get_session_workspace_root
+from ..session_workspace.workspace_sync import sync_workspace_full
 from .run_state import RUN_STATUS_STOPPED, set_session_run_state
-from .workspace import get_session_workspace_root
-from .workspace_sync import sync_workspace_full
+from .task_cancellation import cancel_active_run
 
 logger = logging.getLogger(__name__)
-
-_TERMINAL_TASK_RUN_STATUSES = {
-    "success",
-    "completed",
-    "failed",
-    "error",
-    "cancelled",
-    "canceled",
-    "stopped",
-    "skipped",
-}
 
 
 async def finalize_user_stopped_session(
     db: AsyncSession,
     *,
     session: Session,
+    on_turn_unfinished: UnfinishedTurnHandler,
 ) -> None:
     if str(session.status or "").strip().lower() == "running":
         session.status = "active"
@@ -41,15 +32,10 @@ async def finalize_user_stopped_session(
     metadata.pop("run_started_at", None)
     session.metadata_ = metadata
     set_session_run_state(session, RUN_STATUS_STOPPED, "user_cancelled")
-    try:
-        # A user-stopped coding agent must not leave its pipeline run "running".
-        from ..secure_work.coding.coding_pipeline_session_sync import fail_pipeline_runs_for_session
-
-        await fail_pipeline_runs_for_session(
-            db, session_id=session.id, run_status=RUN_STATUS_STOPPED, reason="user_cancelled"
-        )
-    except Exception:  # noqa: BLE001 - pipeline sync must not break the stop flow
-        logger.exception("coding_pipeline_session_sync_failed", extra={"session_id": session.id})
+    # A user-stopped coding agent must not leave its pipeline run "running".
+    await report_unfinished_turn(
+        db, on_turn_unfinished, session_id=session.id, run_status=RUN_STATUS_STOPPED, reason="user_cancelled"
+    )
     try:
         workspace_root = await get_session_workspace_root(db, session.id, create=False)
         sync_result = await sync_workspace_full(
@@ -67,12 +53,7 @@ async def finalize_user_stopped_session(
     if linked_task_run is None:
         return
 
-    normalized_status = str(linked_task_run.status or "").strip().lower()
-    if normalized_status in _TERMINAL_TASK_RUN_STATUSES:
-        return
-
-    linked_task_run.status = "cancelled"
-    linked_task_run.completed_at = linked_task_run.completed_at or utc_now()
+    await cancel_active_run(db, linked_task_run, session_id=session.id)
 
 
 async def _load_linked_task_run(

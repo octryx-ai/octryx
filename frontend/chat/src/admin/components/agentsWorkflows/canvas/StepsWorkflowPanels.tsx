@@ -2,7 +2,7 @@
 // for a new step or check and the panel of a selected node.
 import type { Dispatch, SetStateAction } from "react";
 import { SidePanel } from "../../../../layout/SidePanel";
-import { ActionMenu } from "../../workflowSurfaces/ActionMenu";
+import { ActionMenu } from "../../../../features/workflowSurfaces/ActionMenu";
 import { StepsInspector } from "./StepsInspector";
 import {
   canvasNode, moveNode, patchNode, removeNode, updateCheck, updateStep, type StepsGraphNode, type StepsGraphView,

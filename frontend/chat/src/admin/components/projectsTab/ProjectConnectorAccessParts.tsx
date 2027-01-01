@@ -1,14 +1,12 @@
 // Workspace › Data › Connectors: the parts of a connector's access panel (limits and own connections).
 import { FormSection } from "../../../layout/FormSection";
 import { NamedConnections } from "../namedConnections/NamedConnections";
-import { WorkspaceConfluencePages } from "./WorkspaceConfluencePages";
+import { providerUis } from "../../providers/installedUi";
 import { WorkspaceConnectorConnection } from "./WorkspaceConnectorConnection";
 import type { connectionProduct } from "./workspaceConnectionModel";
-import { KNOWN_LIMIT_FIELDS, labelForLimitField } from "./ProjectConnectorSettingsHelpers";
+import { limitKey, unsupportedLimit } from "./projectConnectorLimitCodec";
+import { labelForLimitField } from "./ProjectConnectorSettingsHelpers";
 import type { ConnectorDraft, ProjectConnectorAccess } from "./ProjectConnectorSettingsHelpers";
-import { KeyTagInput } from "../keyTags/KeyTagInput";
-import { splitKeys } from "../keyTags/keyTagsModel";
-import { SPACE_RULE } from "../connectorsTab/confluenceScopeModel";
 
 type ReadJson = <T = unknown>(url: string, init?: RequestInit) => Promise<T>;
 
@@ -22,7 +20,9 @@ function GenericLimitFields({ fields, draft, update }: { fields: string[]; draft
           <textarea
             className="admin-panel__input"
             rows={3}
-            value={draft.genericLimits[fieldName] || ""}
+            disabled={unsupportedLimit(fieldName, draft.storedLimits?.[fieldName])}
+            value={unsupportedLimit(fieldName, draft.storedLimits?.[fieldName])
+              ? "This limit needs its provider to be edited." : draft.genericLimits[fieldName] || ""}
             onChange={(event) => update({ genericLimits: { ...draft.genericLimits, [fieldName]: event.target.value } })}
             placeholder="Empty: the platform's values apply"
           />
@@ -40,52 +40,17 @@ export function ConnectorAccessLimits({ connector, projectId, readJson, draft, u
   draft: ConnectorDraft;
   update: (patch: Partial<ConnectorDraft>) => void;
 }) {
-  const name = connector.connector_name;
   const limitFields = connector.limit_fields || [];
-  const genericFields = limitFields.filter((fieldName) => !KNOWN_LIMIT_FIELDS.has(fieldName));
+  const genericFields = limitFields.filter((fieldName) => !limitKey(fieldName));
   if (!limitFields.length) return null;
+  const position = (keys: readonly string[] = []) => limitFields.findIndex((field) => keys.includes(field));
+  const panels = providerUis.filter((ui) => position(ui.limitKeys) >= 0)
+    .sort((a, b) => position(a.limitKeys) - position(b.limitKeys));
   return (
     <FormSection title="Workspace limits">
-      {limitFields.includes("jira_allowed_projects") ? (
-        <label className="admin-form-field">
-          <span className="admin-form-field__label">Allowed Jira project keys</span>
-          <textarea
-            className="admin-panel__input"
-            rows={3}
-            value={draft.jiraProjects}
-            onChange={(event) => update({ jiraProjects: event.target.value })}
-            placeholder="Empty: the platform's projects apply"
-          />
-        </label>
-      ) : null}
-      {limitFields.includes("confluence_allowed_spaces") ? (
-        <div className="admin-form-field">
-          <label htmlFor={`project-${name}-spaces`}>Allowed Confluence spaces</label>
-          <KeyTagInput
-            id={`project-${name}-spaces`}
-            noun="space"
-            keys={splitKeys(draft.confluenceSpaces)}
-            rule={SPACE_RULE}
-            onChange={(keys) => update({ confluenceSpaces: keys.join("\n") })}
-            placeholder="No space: the global spaces apply"
-          />
-        </div>
-      ) : null}
-      {limitFields.includes("confluence_allowed_pages") ? (
-        <WorkspaceConfluencePages projectId={projectId} access={connector} draft={draft} readJson={readJson} update={update} />
-      ) : null}
-      {limitFields.includes("bitbucket_allowed_repos") ? (
-        <label className="admin-form-field">
-          <span className="admin-form-field__label">Allowed Bitbucket repositories</span>
-          <textarea
-            className="admin-panel__input"
-            rows={4}
-            value={draft.bitbucketRepos}
-            onChange={(event) => update({ bitbucketRepos: event.target.value })}
-            placeholder="PROJECT/repository, one per line"
-          />
-        </label>
-      ) : null}
+      {panels.map(({ key, LimitFields }) => (LimitFields ? (
+        <LimitFields key={key} connector={connector} projectId={projectId} readJson={readJson} draft={draft} update={update} />
+      ) : null))}
       <GenericLimitFields fields={genericFields} draft={draft} update={update} />
     </FormSection>
   );

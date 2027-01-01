@@ -1,8 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readJson } from "../chatApiClient";
-import { runActionRequest, runBySessionPath } from "./workflowRunRequests";
-import { type RunAction, type RunActionValue, type WorkflowRun } from "./workflowRunTypes";
+import { readJson } from "../../features/api/chatApiClient";
+import { runActionRequest, runBySessionPath } from "../../features/workflowRun/workflowRunRequests";
+import { type RunAction, type RunActionValue, type WorkflowRun } from "../../features/workflowRun/workflowRunTypes";
+
+function fetchSessionRun(sessionId: string) {
+  return readJson<{ run: WorkflowRun | null }>(runBySessionPath(sessionId));
+}
+
+function postRunAction(request: ReturnType<typeof runActionRequest>) {
+  return readJson<{ run: WorkflowRun; session_id?: string }>(request.path, {
+    method: "POST",
+    body: JSON.stringify(request.body),
+  });
+}
+
+function actionFailureText(error: unknown) {
+  return error instanceof Error ? error.message : "The action failed.";
+}
 
 // The run the selected chat session follows. Reloaded whenever `refreshKey` changes (a new message in the
 // timeline), so the banner shows the run's state after every turn.
@@ -27,9 +42,7 @@ export function useWorkflowRun(
       return;
     }
     try {
-      const payload = await readJson<{ run: WorkflowRun | null }>(
-        runBySessionPath(sessionId),
-      );
+      const payload = await fetchSessionRun(sessionId);
       if (currentSession.current === sessionId) setLoaded({ sessionId, run: payload.run });
     } catch {
       if (currentSession.current === sessionId) setLoaded({ sessionId, run: null });
@@ -50,19 +63,11 @@ export function useWorkflowRun(
       setBusy(true);
       setProblem(null);
       try {
-        const payload = await readJson<{
-          run: WorkflowRun;
-          session_id?: string;
-        }>(request.path, {
-          method: "POST",
-          body: JSON.stringify(request.body),
-        });
+        const payload = await postRunAction(request);
         setLoaded({ sessionId: sessionId ?? null, run: payload.run });
         return payload;
       } catch (error) {
-        setProblem(
-          error instanceof Error ? error.message : "The action failed.",
-        );
+        setProblem(actionFailureText(error));
         // A refusal can mean the run changed meanwhile (a refreshed payload, another decision): show it.
         void load();
         return null;

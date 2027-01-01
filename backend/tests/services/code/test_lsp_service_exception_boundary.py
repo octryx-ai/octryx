@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.exceptions.base import ExecutionRuntimeUnavailableError
-from app.services.lsp import LspClient
+from app.services.lsp import LspClient, LspClientManager
 
 
 @pytest.mark.asyncio
@@ -59,3 +59,18 @@ async def test_lsp_client_start_propagates_unexpected_spawn_errors(
 
     with pytest.raises(KeyError, match="unexpected programming error"):
         await client.start()
+
+
+@pytest.mark.asyncio
+async def test_a_file_s_client_says_whether_the_language_or_the_server_is_missing(monkeypatch, tmp_path) -> None:
+    manager = LspClientManager()
+    asked = []
+
+    async def get_or_create(language, workspace_root, **options):
+        asked.append((language, workspace_root, options))
+
+    monkeypatch.setattr(manager, "get_or_create", get_or_create)
+
+    assert await manager.client_for_file("notes.txt", str(tmp_path)) == (None, None) and asked == []
+    assert await manager.client_for_file("App.TSX", str(tmp_path), project_config={"a": 1}) == ("typescript", None)
+    assert asked == [("typescript", str(tmp_path), {"db": None, "project_config": {"a": 1}})]

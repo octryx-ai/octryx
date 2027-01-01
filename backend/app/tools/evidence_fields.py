@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-from ..services.knowledge.retrieval.locator import markdown_citation
+from ..services.citation_format import markdown_citation
 
 MAX_TITLE_CHARS = 200
 

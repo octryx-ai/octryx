@@ -7,11 +7,11 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+from octryx_plugins.manifest import SOURCE_KEY, SOURCE_TOOL
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.runtime.plugin_install import STATUS_ACTIVE, PluginInstall
-from ...plugins.manifest import SOURCE_KEY, SOURCE_TOOL
 from .contract import Source, SourceContractError, SourceRequest, plain_source
 
 PREFIX = "plugin:"
@@ -79,7 +79,7 @@ def _answer(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 async def plugin_items(db: AsyncSession, request: SourceRequest, key: str) -> dict[str, Any]:
-    from .jira import connector_answer
+    from .connector_read import connector_answer
 
     found = await plugin_source(db, request.workspace_id, key)
     if found is None:

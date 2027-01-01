@@ -123,6 +123,8 @@ async def mark_resume_failed(
 async def find_all_recoverable_sessions(
     db: AsyncSession,
     limit: int = 100,
+    *,
+    locked_ids: list[str] | None = None,
 ) -> list[tuple[Session, ContextCheckpoint]]:
     result = await db.execute(
         select(Session, ContextCheckpoint)
@@ -134,6 +136,8 @@ async def find_all_recoverable_sessions(
             Session.run_status == "in_progress",
             ContextCheckpoint.status == "active",
         )
+        .where(Session.id.in_(locked_ids) if locked_ids is not None else True)
+        .execution_options(populate_existing=locked_ids is not None)
         .where(Session.recovery_policy.in_([RECOVERY_POLICY_AUTO_RETRY, RECOVERY_POLICY_MANUAL_RESUME]))
         .limit(limit)
     )

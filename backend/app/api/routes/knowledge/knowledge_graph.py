@@ -18,6 +18,7 @@ from ....services.knowledge.ledger.errors import EvidenceGraphNotConfiguredError
 from ....services.knowledge.retrieval.locator import citation_link
 from ....services.knowledge.runtime import get_evidence_runtime
 from ....services.knowledge.temporal.change_types import CHANGE_EDGE_TYPES
+from ....services.knowledge.temporal.changes_facts import ChangeFact
 from ....services.knowledge.temporal.errors import GraphStoreError
 from ....services.knowledge.temporal.extraction_requests import GraphStatus, graph_status, request_graph_extraction
 from ._knowledge_evidence_http import evidence_http_error
@@ -123,6 +124,25 @@ async def get_workspace_graph_status(
     return {"workspace_id": authorized.project_id, **_status(status), **_capabilities()}
 
 
+def _change_fact(item: ChangeFact, original_links: dict[str, str]) -> dict:
+    return {
+        "fact": item.fact,
+        "relation": item.relation,
+        "subject": item.source_entity,
+        "object": item.target_entity,
+        "version": item.version,
+        "citation": item.citation.citation,
+        "cite_as": citation_link(item.citation),
+        "source_title": item.citation.source_title,
+        "source_url": item.citation.source_url,
+        # Offer a fallback even when the browser rejects the origin URL. Access is checked again on open.
+        "original_url": original_links.get(item.citation.revision_id),
+        "section": " > ".join(item.citation.section_path) or None,
+        "evidence_key": item.citation.evidence_key,
+        "supporting_episodes": item.supporting_episodes,
+    }
+
+
 @router.post("/changes")
 async def list_knowledge_changes(
     workspace_id: str,
@@ -132,6 +152,7 @@ async def list_knowledge_changes(
 ) -> dict:
     """Cited facts that changed in a product between two versions."""
     from ....services.knowledge.access.bindings import resolve_scope
+    from ....services.knowledge.ledger.original_links import recorded_original_links
     from ....services.knowledge.temporal.scoped_changes import scoped_changes
 
     try:
@@ -147,6 +168,10 @@ async def list_knowledge_changes(
             query=body.query,
             limit=body.limit,
             kinds=CHANGE_KINDS if body.changes_only else None,
+        )
+        original_links = await recorded_original_links(
+            db, authorized=authorized, facts_workspace_id=facts_workspace_id,
+            citations=[item.citation for item in result.facts],
         )
     except EvidenceLedgerError as error:
         raise _error(error) from None
@@ -164,23 +189,7 @@ async def list_knowledge_changes(
         # Totals per kind across the whole range; the facts below are one page of them.
         "kind_counts": result.kind_counts,
         "episodes": result.episodes,
-        "facts": [
-            {
-                "fact": item.fact,
-                "relation": item.relation,
-                "subject": item.source_entity,
-                "object": item.target_entity,
-                "version": item.version,
-                "citation": item.citation.citation,
-                "cite_as": citation_link(item.citation),
-                "source_title": item.citation.source_title,
-                "source_url": item.citation.source_url,
-                "section": " > ".join(item.citation.section_path) or None,
-                "evidence_key": item.citation.evidence_key,
-                "supporting_episodes": item.supporting_episodes,
-            }
-            for item in result.facts
-        ],
+        "facts": [_change_fact(item, original_links) for item in result.facts],
     }
 
 
@@ -191,18 +200,26 @@ async def get_current_graph_explorer(
     focus_node_id: str = Query(default="", max_length=100),
     max_nodes: int = Query(default=150, ge=2, le=150),
     layers: str = Query(default="", max_length=100),
+    source_page: int = Query(default=0, ge=0, le=1000000),
+    match_page: int = Query(default=0, ge=0, le=1000000),
     expand_node_id: str = Query(default="", max_length=100),
     # The ids the client already shows (comma-separated); up to 150 ids of 64 characters.
     current_node_ids: str = Query(default="", max_length=12000),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
+    from ....services.knowledge.structured.profile_types import LAYERS
     from ....services.knowledge.structured.workspace_graph import UnknownLayerError, build_workspace_graph, parse_layers
 
     try:
         selected = parse_layers(layers)
     except UnknownLayerError:
         raise HTTPException(422, "Unknown graph layer") from None
+    if source_page and (not query.strip() or focus_node_id or expand_node_id or layers not in ("", "evidence")):
+        raise HTTPException(422, "Source pages require a search across all layers or evidence only")
+    if match_page and (not query.strip() or focus_node_id or expand_node_id or source_page
+                       or not set(selected) & set(LAYERS)):
+        raise HTTPException(422, "Match pages require a search over at least one structured layer")
     if expand_node_id and focus_node_id:
         raise HTTPException(422, "Use either focus_node_id (replace the view) or expand_node_id (add to it)")
     current = frozenset(item.strip() for item in current_node_ids.split(",") if item.strip())
@@ -212,7 +229,8 @@ async def get_current_graph_explorer(
         return await build_workspace_graph(
             db, runtime=get_evidence_runtime(), authorized=authorized,
             query=query, focus_node_id=focus_node_id, max_nodes=max_nodes, layers=selected,
-            expand_node_id=expand_node_id, current_node_ids=current,
+            expand_node_id=expand_node_id, current_node_ids=current, source_page=source_page,
+            match_page=match_page,
         )
     except EvidenceLedgerError as error:
         raise _error(error) from None
@@ -244,3 +262,35 @@ async def get_current_graph_node(
     if result is None:
         raise HTTPException(404, "Knowledge graph node not found")
     return result
+
+
+@router.get("/graph/schema")
+async def get_graph_schema(
+    workspace_id: str, query: str = Query(default="", max_length=500),
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> dict:
+    from ....services.knowledge.structured.graph_schema import graph_schema
+
+    try:
+        authorized = await authorize_workspace(db, current_user=current_user, workspace_id=workspace_id)
+        return await graph_schema(db, authorized, query)
+    except EvidenceLedgerError as error:
+        raise _error(error) from None
+
+
+@router.get("/graph/source-map")
+async def get_source_map(
+    workspace_id: str, query: str = Query(min_length=1, max_length=500),
+    family: str = Query(default="", max_length=100), title: str = Query(default="", max_length=300),
+    page: int = Query(default=1, ge=1, le=1000000),
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> dict:
+    from ....services.knowledge.structured.evidence_mentions import source_map
+
+    if not query.strip():
+        raise HTTPException(422, "Enter a search term")
+    try:
+        authorized = await authorize_workspace(db, current_user=current_user, workspace_id=workspace_id)
+        return await source_map(db, authorized, query.strip(), family, title.strip(), page)
+    except EvidenceLedgerError as error:
+        raise _error(error) from None

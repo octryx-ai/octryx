@@ -3,18 +3,21 @@ taken from tool arguments."""
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.context import ToolContext
+
 from ..models import Role, UserRole
-from ..tools.context import ToolContext
-from ..tools.knowledge_evidence._scope import authorized_workspace
 from .access_control import get_project_role_for_user
 from .project import get_project_config
 
 _DEFAULT_ROLES = ["viewer"]
+# Answers the authorized Workspace, or the refusal (a ``dict``) the caller gets instead of the tool's result.
+WorkspaceAuthorizer = Callable[[dict, ToolContext], Awaitable[Any]]
 
 
 def refusal(state: str, reason: str, error: str) -> dict[str, Any]:
@@ -36,15 +39,16 @@ async def chat_tool_project_config(db: AsyncSession, *, user_id: str, workspace_
 
 
 class WorkspaceBoundTool:
-    def __init__(self, tool: Any) -> None:
+    def __init__(self, tool: Any, *, authorize: WorkspaceAuthorizer) -> None:
         self._tool = tool
+        self._authorize = authorize
         self.name = tool.name
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        authorized = await authorized_workspace(params, context)
+        authorized = await self._authorize(params, context)
         if type(authorized) is dict:
             return authorized
         return await self._tool.execute(params, context)
 
 
-__all__ = ["WorkspaceBoundTool", "chat_tool_project_config", "refusal", "user_platform_roles"]
+__all__ = ["WorkspaceAuthorizer", "WorkspaceBoundTool", "chat_tool_project_config", "refusal", "user_platform_roles"]

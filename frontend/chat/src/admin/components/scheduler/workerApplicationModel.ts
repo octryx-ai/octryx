@@ -5,7 +5,9 @@
 // unknown reads "Status not available", never Applied. A next run is shown as upcoming
 // only when the worker applied this exact version and the date is readable and in the future.
 
+import { formatLocaleDateTime, type Locale } from "../../../i18n/index";
 import type { SchedulerWorkerApplication } from "../taskTypes";
+import { workerWords } from "./workerApplicationText";
 
 export const WORKER_APPLICATION_STATUSES = [
   "paused",
@@ -43,111 +45,65 @@ export function readWorkerApplication(
   return { status, next_run_at, timezone } as SchedulerWorkerApplication;
 }
 
-// "Mon 5 Oct 2026, 09:00 (Europe/Zurich)": built from parts so locale punctuation cannot drift.
-function formatInZone(at: Date, timezone: string | null): string {
-  const options: Intl.DateTimeFormatOptions = {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  };
-  const render = (zone: string) => {
-    const parts = Object.fromEntries(
-      new Intl.DateTimeFormat("en-GB", { ...options, timeZone: zone })
-        .formatToParts(at)
-        .map((part) => [part.type, part.value]),
-    );
-    return `${parts.weekday} ${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute} (${zone})`;
-  };
-  if (timezone) {
+// "Mon 5 Oct 2026, 09:00": built from parts so locale punctuation cannot drift.
+function englishTime(at: Date, zone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      timeZone: zone,
+    }).formatToParts(at).map((part) => [part.type, part.value]),
+  );
+  return `${parts.weekday} ${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}`;
+}
+
+// The time in the worker's zone, which is named: "Mon 5 Oct 2026, 09:00 (Europe/Zurich)".
+function formatInZone(at: Date, timezone: string | null, locale: Locale): string {
+  for (const zone of [timezone, "UTC"]) {
+    if (!zone) continue;
     try {
-      return render(timezone);
+      const time = locale === "de" ? formatLocaleDateTime(locale, at, zone, "") : englishTime(at, zone);
+      if (time) return `${time} (${zone})`;
     } catch {
       // An unknown zone name falls through to UTC rather than to the browser's zone.
     }
   }
-  return render("UTC");
+  return "";
 }
 
-const UNKNOWN: WorkerStatusView = {
-  tone: "unknown",
-  label: "Status not available",
-  detail:
-    "This server did not report whether the scheduling worker has applied this scheduler.",
-  nextRun: null,
-};
+// The worker registered this version: with no further run, a next run that is not current, or an upcoming one.
+function presentApplied(
+  application: SchedulerWorkerApplication,
+  now: Date,
+  locale: Locale,
+): WorkerStatusView {
+  const words = workerWords(locale);
+  if (application.next_run_at === null) return { tone: "applied", ...words.noFurtherRun, nextRun: null };
+  const at = new Date(application.next_run_at);
+  if (Number.isNaN(at.getTime()) || at.getTime() <= now.getTime()) {
+    return { tone: "waiting", ...words.notCurrent, nextRun: null };
+  }
+  return { tone: "applied", ...words.applied, nextRun: formatInZone(at, application.timezone, locale) };
+}
 
 export function presentWorkerApplication(
   value: unknown,
   now: Date,
+  locale: Locale = "en",
 ): WorkerStatusView {
+  const words = workerWords(locale);
   const application = readWorkerApplication(value);
-  if (!application) return UNKNOWN;
-  switch (application.status) {
+  switch (application?.status) {
     case "paused":
-      return {
-        tone: "paused",
-        label: "Paused",
-        detail:
-          "This schedule adds no new runs to the queue while paused. Runs it already queued or that are running are not cancelled, and other triggers of the linked action are not affected.",
-        nextRun: null,
-      };
+      return { tone: "paused", ...words.paused, nextRun: null };
     case "pending":
-      return {
-        tone: "waiting",
-        label: "Waiting for the worker",
-        detail:
-          "Saved, but the scheduling worker has not confirmed this version yet. Check again in a moment.",
-        nextRun: null,
-      };
+      return { tone: "waiting", ...words.pending, nextRun: null };
     case "worker_unavailable":
-      return {
-        tone: "problem",
-        label: "No scheduling worker",
-        detail:
-          "No scheduling worker is registering schedules right now, so this schedule adds no new runs to the queue until one is available. Runs already queued are not affected and may still start.",
-        nextRun: null,
-      };
+      return { tone: "problem", ...words.workerUnavailable, nextRun: null };
     case "invalid_schedule":
-      return {
-        tone: "problem",
-        label: "Schedule not usable",
-        detail:
-          "The scheduling worker could not schedule this expression. Edit the schedule to fix it.",
-        nextRun: null,
-      };
-    case "applied": {
-      if (application.next_run_at === null) {
-        return {
-          tone: "applied",
-          label: "Applied by the worker",
-          detail:
-            "The worker registered this version; its schedule has no further run.",
-          nextRun: null,
-        };
-      }
-      const at = new Date(application.next_run_at);
-      if (Number.isNaN(at.getTime()) || at.getTime() <= now.getTime()) {
-        return {
-          tone: "waiting",
-          label: "Applied, next run not current",
-          detail:
-            "The worker's last reported next run is unreadable or already past. Check again in a moment.",
-          nextRun: null,
-        };
-      }
-      return {
-        tone: "applied",
-        label: "Applied by the worker",
-        detail:
-          "The worker registered this version. This is not a record of runs.",
-        nextRun: formatInZone(at, application.timezone),
-      };
-    }
+      return { tone: "problem", ...words.invalidSchedule, nextRun: null };
+    case "applied":
+      return presentApplied(application, now, locale);
     default:
-      return UNKNOWN;
+      return { tone: "unknown", ...words.unknown, nextRun: null };
   }
 }

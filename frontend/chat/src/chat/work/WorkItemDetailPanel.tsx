@@ -1,45 +1,40 @@
 import { useState, type ReactNode } from "react";
 import { useCanManageWork } from "./workAccess";
 
+import { text, useLocale, type Locale } from "../../i18n/index";
 import type { WorkItem } from "./workItemTypes";
-import type { WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
-import { ExceptionBadges } from "./WorkAreaViews";
-import { workItemDetailStatus, workItemExceptions } from "./workItemExceptions";
+import type { WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
 import { WorkChangePlans } from "./WorkChangePlans";
 import { WorkReviewerRecommendations } from "./WorkReviewerRecommendations";
-import { WorkItemJiraSource } from "./WorkItemJiraSource";
+import { WorkItemSource } from "./WorkItemSource";
 import { WorkItemAnalysis } from "./incident/WorkItemAnalysis";
-import { WorkItemServiceNowSource } from "./incident/WorkItemServiceNowSource";
-import { isServiceNowItem } from "./incident/workSourceModel";
 import { WorkItemRuns } from "./WorkItemRuns";
 import { TaskList } from "../workflowRun/TaskList";
 import { taskProgress } from "../workflowRun/taskListModel";
 import "../workflowRun/workflowRun.css";
 import { workflowsForItem } from "./workTransitionModel";
-import { assigneeLabel } from "./workPeople";
-import { isClosedItem, sourceName } from "./workItemClose";
-import { ourStateLabel, ourStateTone } from "./workItemState";
+import { isClosedItem } from "./workItemClose";
+import { firstString, hasDetailValue, optionalSourceObject, rawFields } from "./workItemDetailValues";
 import {
-  FUTURE_SECTIONS, firstString, hasDetailValue, optionalSourceObject, rawFields, sourceRaw,
-} from "./workItemDetailValues";
-import {
-  AutomationEligibility, DetailSection, FutureData, LifecycleSummary, MappingGrid, ObjectList,
+  AutomationEligibility, DetailDisclosure, DetailSection, FutureData, LifecycleSummary,
 } from "./WorkItemDetailParts";
 import { WorkItemActivityTab, WorkItemDetailHeaderActions, WorkItemStartSection } from "./WorkItemDetailSections";
-import { scrollToStartSection } from "./workItemStartSection";
+import { sourceTabText } from "./WorkItemDetailText";
+import { WorkItemOrientation } from "./WorkItemOrientation";
+import { WorkItemSourceTab } from "./WorkItemSourceTab";
+import type { WorkItemDetailTab } from "./workItemDetailTab";
+import { PLAN_SECTION_ID, scrollToStartSection } from "./workItemStartSection";
 import { useWorkItemDetailData, type WorkItemDetailData } from "./useWorkItemDetailData";
-import { PullRequestList, RepositoryImpactMap } from "./WorkItemRepositoryParts";
+import { PullRequestList } from "./WorkItemRepositoryParts";
+import { RepositoryImpactMap } from "./RepositoryImpactMap";
 import { SidePanel } from "../../layout/SidePanel";
-import { StatusLabel } from "../../layout/StatusLabel";
 import { AdvancedSection } from "../../layout/FormSection";
 import type { ProjectOption } from "../../chatOptionTypes";
 
 // The Work Item detail: the design system's side panel over the dimmed board or list, or the same content
 // as a page. Tabs Overview | Activity | <source>; the header carries Open in <source>, Close item and Start workflow.
-// Overview stays lean: state, priority, assignee, the request and the item's runs (if any); the start form (and the
-// move to another state) appears only after "Start workflow". The source's fields only on its tab.
-
-export type WorkItemDetailTab = "overview" | "activity" | "source";
+// Overview stays lean: where the item stands and what comes next, the request and the item's runs (if any); the start
+// form (and the move to another state) appears only after "Start workflow". The source's fields only on its tab.
 
 type OverviewProps = {
   item: WorkItem;
@@ -52,101 +47,68 @@ type OverviewProps = {
   data: WorkItemDetailData;
 };
 
-// Overview: state, priority, assignee, the request, tasks, runs, the plan and the delivery context.
 function WorkItemOverview({ item, workflows, projects, focusPlanId, changePlanSection, startSection, acceptanceCriteria, data }: OverviewProps) {
-  const serviceNow = isServiceNowItem(item);
+  const locale = useLocale();
+  const canManage = useCanManageWork();
   const capturedReviewers = optionalSourceObject(item, "reviewers");
+  const hasCapturedReviewers = hasDetailValue(capturedReviewers);
   return (
       <>
         {focusPlanId ? changePlanSection : null}
-        <div className="work-detail__status-strip" data-testid="work-detail-status">
-          <StatusLabel label={ourStateLabel(item, workflows)} tone={ourStateTone(item)} testId="work-detail-state" />
-          {item.priority ? <span>Priority {item.priority}</span> : null}
-          <span data-testid="work-detail-assignee">{assigneeLabel(item)}</span>
-          <ExceptionBadges exceptions={workItemExceptions(item)} />
-          <a className="work-detail__source-link" href={`/chat?area=coding&work_item_id=${encodeURIComponent(item.id)}`}>
-            Open in Coding Sessions
-          </a>
-        </div>
+        <WorkItemOrientation item={item} workflows={workflows} planShown={Boolean(focusPlanId)} />
         {startSection}
-        {serviceNow ? <WorkItemServiceNowSource item={item} projects={projects} part="request" />
-          : <WorkItemJiraSource item={item} projects={projects} acceptanceCriteria={acceptanceCriteria} part="request" />}
+        <WorkItemRuns key={item.id} item={item} />
+        <WorkItemSource item={item} projects={projects} acceptanceCriteria={acceptanceCriteria} part="request" />
         {item.task_list?.length ? (
-          <DetailSection title={`Tasks · ${taskProgress(item.task_list)}`}>
+          <DetailSection title={`${text(locale, "Tasks", "Aufgaben")} · ${taskProgress(item.task_list)}`}>
             <div data-testid="work-detail-tasks"><TaskList items={item.task_list} /></div>
           </DetailSection>
         ) : null}
-        <WorkItemRuns key={item.id} item={item} />
         {focusPlanId ? null : changePlanSection}
-        <DetailSection title="Analysis">
+        <DetailSection title={text(locale, "Analysis", "Analyse")}>
           <WorkItemAnalysis key={item.id} item={item} />
         </DetailSection>
-        {/* Repository impact and pull requests only once there is something to show (or a failed load). */}
-        {data.changeUnits.length || data.changeUnitError ? (
-          <DetailSection title="Repository Impact">
-            {data.changeUnitError ? <p className="work-detail__empty">{data.changeUnitError}</p> : null}
-            <RepositoryImpactMap changeUnits={data.changeUnits} pullRequests={data.pullRequests} />
-          </DetailSection>
+        <DeliveryContext item={item} data={data} locale={locale} />
+        {/* The server answers recommendations only to the Work role; reviewers recorded on the item are for every reader. */}
+        {canManage || hasCapturedReviewers ? (
+          <DetailDisclosure title={text(locale, "Reviewer Recommendations", "Empfohlene Reviewer")} testId="work-detail-reviewers">
+            {hasCapturedReviewers ? <FutureData value={capturedReviewers} /> : null}
+            {canManage ? <WorkReviewerRecommendations key={item.id} item={item} /> : null}
+          </DetailDisclosure>
         ) : null}
-        {data.pullRequests.length ? (
-          <DetailSection title="Pull requests">
-            <PullRequestList pullRequests={data.pullRequests} />
-          </DetailSection>
-        ) : null}
-        <DetailSection title="Reviewer Recommendations">
-          {hasDetailValue(capturedReviewers) ? <FutureData value={capturedReviewers} /> : null}
-          <WorkReviewerRecommendations item={item} />
-        </DetailSection>
-        <AdvancedSection label="Automation and lifecycle" testId="work-detail-advanced">
-          <DetailSection title="Octryx Automation">
+        <AdvancedSection label={text(locale, "Automation and lifecycle", "Automatisierung und Ablauf")} testId="work-detail-advanced">
+          <DetailSection title={text(locale, "Octryx Automation", "Octryx-Automatisierung")}>
             <AutomationEligibility item={item} />
           </DetailSection>
-          <DetailSection title="Execution Lifecycle">
-            {data.lifecycleError ? <p className="work-detail__empty">{data.lifecycleError}</p> : null}
-            <LifecycleSummary lifecycle={data.lifecycle} item={item} />
+          <DetailSection title={text(locale, "Execution Lifecycle", "Ausführungsverlauf")}>
+            {data.lifecycleError ? <p className="work-detail__empty" role="alert">{data.lifecycleError}</p> : null}
+            {data.lifecycleError ? null : <LifecycleSummary lifecycle={data.lifecycle} item={item} />}
           </DetailSection>
         </AdvancedSection>
       </>
   );
 }
 
-type SourceTabProps = { item: WorkItem; projects: ProjectOption[]; acceptanceCriteria: string; source: string };
-
-function WorkItemSourceTab({ item, projects, acceptanceCriteria, source }: SourceTabProps) {
-  const serviceNow = isServiceNowItem(item);
-  const raw = sourceRaw(item);
+// Repository impact and pull requests only once there is something to show (or a failed load).
+function DeliveryContext({ item, data, locale }: { item: WorkItem; data: WorkItemDetailData; locale: Locale }) {
   return (
-      <>
-        <div className="work-detail__status-strip" data-testid="work-detail-source-status">
-          <span>{workItemDetailStatus(item)}</span>
-        </div>
-        {serviceNow ? <WorkItemServiceNowSource item={item} projects={projects} part="fields" />
-          : <WorkItemJiraSource item={item} projects={projects} acceptanceCriteria={acceptanceCriteria} part="fields" />}
-        <DetailSection title="Linked Issues">
-          <ObjectList values={item.linked_issues || []} emptyText="No linked issues captured." />
+    <>
+      {data.changeUnits.length || data.changeUnitError ? (
+        <DetailSection title={text(locale, "Repository Impact", "Betroffene Repositories")}>
+          {data.changeUnitError ? <p className="work-detail__empty" role="alert">{data.changeUnitError}</p> : null}
+          <RepositoryImpactMap key={item.id} itemKey={item.source_key} changeUnits={data.changeUnits} pullRequests={data.pullRequests} />
         </DetailSection>
-        <DetailSection title="Source Mapping">
-          {/* The field ownership names internal fields (work_state, sync_state, pr_links): support detail, folded away
-              with the raw evidence. */}
-          <details className="work-detail__raw" data-testid="work-source-mapping-technical">
-            <summary>Technical details</summary>
-            <MappingGrid
-              groups={[
-                { title: `${source}-owned`, values: ["summary", "description", "status", "priority", "assignee", "fixVersion", "sprint"] },
-                { title: "Octryx-owned", values: ["work_state", "sync_state", "change_plan", "execution_runs", "acceptance_state"] },
-                { title: "Sync-back candidates", values: ["workflow_state", "comments", "pr_links", "validation_summary", "review_state"] },
-              ]}
-            />
-            <h4>Raw {source} evidence</h4>
-            <pre>{JSON.stringify(raw || {}, null, 2)}</pre>
-          </details>
+      ) : data.changeUnitsLoaded ? (
+        <p className="work-detail__empty" data-testid="work-impact-unknown">
+          {text(locale, "Repository impact: not determined yet.", "Betroffene Repositories: noch nicht ermittelt.")}
+        </p>
+      ) : null}
+      {data.pullRequests.length ? (
+        <DetailSection title={text(locale, "Pull requests", "Pull Requests")}>
+          <PullRequestList pullRequests={data.pullRequests} />
         </DetailSection>
-        {FUTURE_SECTIONS.map((section) => (
-          <DetailSection key={section.key} title={section.title}>
-            <FutureData value={optionalSourceObject(item, section.key)} />
-          </DetailSection>
-        ))}
-      </>
+      ) : null}
+    </>
   );
 }
 
@@ -176,30 +138,31 @@ type WorkItemDetailPanelProps = {
 
 export function WorkItemDetailPanel({ item, workflows, onClose, focusPlanId = null, onSelectPlan, onPlansChanged,
   projects = [], onItemChanged, mode = "panel", pageHref }: WorkItemDetailPanelProps) {
+  const locale = useLocale();
   const [tab, setTab] = useState<WorkItemDetailTab>("overview");
   const [starting, setStarting] = useState(false);
   const canManage = useCanManageWork();
   const data = useWorkItemDetailData(item.id, setTab, setStarting);
   const acceptanceCriteria = itemAcceptanceCriteria(item);
-  const source = sourceName(item);
 
   const changed = () => { data.setTimelineKey((value) => value + 1); onItemChanged?.(); };
   const startWorkflow = () => { setTab("overview"); setStarting(true); scrollToStartSection(); };
   const movable = workflowsForItem(item, workflows).length > 0;
   // A closed item starts no run; it can still be moved (e.g. reopened) when a workflow covers it.
   const closed = isClosedItem(item);
-  const actionLabel = closed ? "Move item" : "Start workflow";
+  const actionLabel = closed ? text(locale, "Move item", "Vorgang verschieben") : text(locale, "Start workflow", "Workflow starten");
 
   // Mounted once: directly under the heading when a plan was chosen (from a plan list or a
   // `change_plan_id` link), otherwise in its usual place after the delivery context. Keyed by item
   // so a switch to another item never shows the previous item's plans.
   const changePlanSection = (
-    <DetailSection title={focusPlanId ? "Selected Change Plan" : "Change Plan"}>
+    <DetailSection id={PLAN_SECTION_ID}
+      title={focusPlanId ? text(locale, "Selected Change Plan", "Ausgewählter Änderungsplan") : text(locale, "Change Plan", "Änderungsplan")}>
       <WorkChangePlans key={item.id} item={item} workflows={workflows} focusPlanId={focusPlanId}
         onSelectPlan={onSelectPlan} onPlansChanged={onPlansChanged} />
     </DetailSection>
   );
-  const startSection = starting ? (
+  const startSection = starting && canManage ? (
     <WorkItemStartSection item={item} workflows={workflows} actionLabel={actionLabel} closed={closed} movable={movable}
       onCancel={() => setStarting(false)} onApplied={changed} />
   ) : null;
@@ -214,29 +177,29 @@ export function WorkItemDetailPanel({ item, workflows, onClose, focusPlanId = nu
       headerActions={<WorkItemDetailHeaderActions item={item} onClosed={changed} showStart={!((closed && !movable) || !canManage)}
         closed={closed} starting={starting} actionLabel={actionLabel} onStart={startWorkflow} backButton={mode === "page"} onBack={onClose} />}
       testId="work-item-panel"
-      tabs={detailTabs(tab, setTab, source)}
+      tabs={detailTabs(locale, tab, setTab, item)}
     >
-      <div className="work-detail" aria-label="Work Item detail" data-testid="work-item-detail">
+      <div className="work-detail" aria-label={text(locale, "Work Item detail", "Vorgangsdetails")} data-testid="work-item-detail">
         {tab === "overview" ? (
           <WorkItemOverview item={item} workflows={workflows} projects={projects} focusPlanId={focusPlanId}
             changePlanSection={changePlanSection} startSection={startSection} acceptanceCriteria={acceptanceCriteria} data={data} />
         ) : tab === "activity" ? <WorkItemActivityTab item={item} workflows={workflows} timelineKey={data.timelineKey} />
-          : <WorkItemSourceTab item={item} projects={projects} acceptanceCriteria={acceptanceCriteria} source={source} />}
+          : <WorkItemSourceTab item={item} projects={projects} acceptanceCriteria={acceptanceCriteria} />}
       </div>
     </SidePanel>
   );
 }
 
-function detailTabs(tab: WorkItemDetailTab, setTab: (tab: WorkItemDetailTab) => void, source: string) {
+function detailTabs(locale: Locale, tab: WorkItemDetailTab, setTab: (tab: WorkItemDetailTab) => void, item: WorkItem) {
   return {
-    label: "Work item detail",
+    label: text(locale, "Work item detail", "Vorgangsdetails"),
     idPrefix: "work-item-detail",
     value: tab,
     onChange: (key: string) => setTab(key as WorkItemDetailTab),
     tabs: [
-      { key: "overview", label: "Overview" },
-      { key: "activity", label: "Activity" },
-      { key: "source", label: source },
+      { key: "overview", label: text(locale, "Overview", "Übersicht") },
+      { key: "activity", label: text(locale, "Activity", "Aktivität") },
+      { key: "source", label: sourceTabText(locale, item.source_type) },
     ],
   };
 }

@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
+from app.tool_definitions.jira import get_jira_definitions
 from app.tools.context import ToolContext
-from app.tools.definitions.jira import get_jira_definitions
 from app.tools.jira_impl._jira_helpers_api import _jira_search_users_raw
 from app.tools.jira_impl._jira_query_metadata import ListJiraIssueTypes, ListJiraPriorities
 from app.tools.jira_impl._jira_query_search import SearchJiraUsers

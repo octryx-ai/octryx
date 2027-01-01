@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.compatibility.knowledge import KEY_EVENT, KEY_MARKER
 from app.services.data_classification.pii import detect_and_redact_pii
 
 from .federation_export_labels import (
@@ -12,10 +13,10 @@ from .federation_export_labels import (
     EXPORT_LABEL_INTERNAL,
     EXPORT_LABEL_PERSONAL_DATA,
     EXPORT_LABEL_PUBLIC,
-    JIRA_KEY_PATTERN,
     REPOSITORY_PATH_PATTERN,
     REVIEW_REQUIRED_LABELS,
     SECRET_VALUE_PATTERNS,
+    TICKET_KEY_PATTERN,
     UNSAFE_KEY_PARTS,
     URL_PATTERN,
 )
@@ -38,7 +39,7 @@ def _redact_text_patterns(value: Any, *, policy: dict[str, Any], path: str = "")
     if isinstance(value, str):
         result = value
         replacements: list[tuple[bool, re.Pattern[str] | None, str, str]] = [
-            (policy["redact_jira_keys"], JIRA_KEY_PATTERN, "[JIRA_KEY]", "jira_key"),
+            (policy["redact_ticket_keys"], TICKET_KEY_PATTERN, KEY_MARKER, KEY_EVENT),
             (policy["redact_urls"], URL_PATTERN, "[URL]", "url"),
             (policy["redact_repository_paths"], REPOSITORY_PATH_PATTERN, "[REPOSITORY_PATH]", "repository_path"),
         ]

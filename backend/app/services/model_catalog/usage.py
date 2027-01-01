@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ControlPlaneConfig, ControlPlaneRuntimeTarget, Project, WorkspaceCapabilityBinding
-from ..model_gateway.litellm.policy import model_alias_access_decision
+from ..model_access.policy import model_alias_access_decision
 
 RUNTIME_BINDING_PREFIX = "runtime-target:"
 

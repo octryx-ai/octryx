@@ -9,21 +9,26 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import Project, User
 from ....services.access_control import WORKSPACE_NOT_FOUND_MESSAGE, require_visible_workspace
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
-from ....services.linked_accounts.contract import ATLASSIAN, LinkedAccountError, platform
+from ....services.linked_accounts.contract import PLATFORMS, LinkedAccountError, platform
 from ....services.linked_accounts.store import (
     account_row,
     account_rows,
+    dormant_rows,
     platform_catalog,
     remove_account,
+    remove_dormant_account,
     save_account,
     serialize_account,
+    serialize_dormant,
 )
-from ....services.linked_accounts.verification import find_atlassian_account_by_email, verify_account
+from ....services.linked_accounts.verification import find_account_by_email, verify_account
+from ....tools import registry
 
 router = APIRouter(tags=["linked-accounts"])
 
@@ -33,6 +38,11 @@ _STATES = {400: "invalid", 403: "denied", 404: "not_found", 409: "needs_configur
 def _refusal(error: LinkedAccountError) -> JSONResponse:
     return JSONResponse({"state": _STATES.get(error.status, "invalid"), "reason": error.code,
                          "message": error.message}, status_code=error.status)
+
+
+def _found_by_email() -> str:
+    accounts = " or ".join(spec.email.account for spec in PLATFORMS.values() if spec.email)
+    return f"Only {accounts} account is found by email." if accounts else "No linked account is found by email."
 
 
 async def _target(db: AsyncSession, current_user: User, user_id: str) -> User:
@@ -58,8 +68,8 @@ async def _named_workspace(db: AsyncSession, current_user: User, body: dict[str,
 
 
 async def _workspaces(db: AsyncSession, current_user: User) -> list[dict[str, str]]:
-    from ....services.project.private_workspace import outside_foreign_private
     from ....services.secure_work.access import work_scope_project_ids
+    from ....services.workspace_access.private_workspace import outside_foreign_private
 
     scope = await work_scope_project_ids(db, current_user)
     query = select(Project.id, Project.name).where(Project.is_active.is_(True)).order_by(Project.name).limit(200)
@@ -76,6 +86,8 @@ async def _view(db: AsyncSession, current_user: User, target: User) -> dict[str,
     return {
         "user": {"id": target.id, "username": target.username, "display_name": target.display_name},
         "accounts": [serialize_account(row) for row in await account_rows(db, target.id)],
+        "dormant_accounts": [serialize_dormant(row, viewer_id=current_user.id)
+                             for row in await dormant_rows(db, target.id)],
         "platforms": platform_catalog(),
         "workspaces": await _workspaces(db, current_user),
     }
@@ -100,14 +112,16 @@ async def save_linked_account(user_id: str, platform_key: str, body: dict[str, A
         spec = platform(platform_key)
         email = str(body.get("email") or "").strip()
         if email:
-            if spec.key != ATLASSIAN:
-                raise LinkedAccountError("email_lookup_unsupported", "Only an Atlassian account is found by email.")
-            found = await find_atlassian_account_by_email(db, email=email, project_id=project_id, actor=current_user)
+            if spec.email is None:
+                raise LinkedAccountError("email_lookup_unsupported", _found_by_email())
+            found = await find_account_by_email(db, spec, email=email, project_id=project_id, actor=current_user,
+                                                execute=registry.execute_tool_with_plugins)
             row = await save_account(
                 db, user_id=target.id, platform_key=spec.key, identifier=found["account_id"],
                 display_name=found.get("display_name"), actor_id=current_user.id,
                 verified={"status": "verified", "detail": "found by its email", "via": found["via"],
-                          "project_id": project_id, "display_name": found.get("display_name")})
+                          "project_id": project_id, "display_name": found.get("display_name"),
+                          "connections": found.get("connections")})
         else:
             row = await save_account(db, user_id=target.id, platform_key=spec.key,
                                      identifier=str(body.get("identifier") or ""),
@@ -129,7 +143,8 @@ async def verify_linked_account(user_id: str, platform_key: str, body: dict[str,
         row = await account_row(db, target.id, platform(platform_key).key)
         if row is None:
             raise LinkedAccountError("not_linked", "Link the account before checking it.", 404)
-        result = await verify_account(db, row, project_id=project_id, actor=current_user)
+        result = await verify_account(db, row, project_id=project_id, actor=current_user,
+                                      execute=registry.execute_tool_with_plugins)
     except LinkedAccountError as error:
         await db.rollback()
         return _refusal(error)
@@ -143,7 +158,10 @@ async def remove_linked_account(user_id: str, platform_key: str, current_user: U
                                 db: AsyncSession = Depends(get_db)):
     try:
         target = await _target(db, current_user, user_id)
-        removed = await remove_account(db, user_id=target.id, platform_key=platform_key, actor_id=current_user.id)
+        # A dormant account is named by its listed id; its platform key stays unknown here as everywhere else.
+        removed = await remove_dormant_account(
+            db, user_id=target.id, account_id=platform_key, actor_id=current_user.id,
+        ) or await remove_account(db, user_id=target.id, platform_key=platform_key, actor_id=current_user.id)
     except LinkedAccountError as error:
         return _refusal(error)
     await db.commit()

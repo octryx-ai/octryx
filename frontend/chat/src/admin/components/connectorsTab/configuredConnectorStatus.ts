@@ -1,3 +1,5 @@
+import { text as t, type Locale } from "../../../i18n/index";
+
 // "Connected" needs a successful health check; a failing check shows the problem instead.
 
 export type ConnectorStatusTone = "ok" | "error" | "neutral";
@@ -33,38 +35,44 @@ export function connectionTestAvailable(
 export function configuredConnectorStatus(
   connector: ConnectorLike,
   health: HealthLike,
+  locale: Locale = "en",
 ): ConnectorStatusLine {
   const workspaceConnections = connector.workspace_connections ?? 0;
   if (!connector.configured && workspaceConnections > 0)
-    return { text: `Workspace connections only (${workspaceConnections})`, tone: "neutral", errorInStatus: false };
+    return {
+      text: `${t(locale, "Workspace connections only", "Nur Verbindungen von Arbeitsbereichen")} (${workspaceConnections})`,
+      tone: "neutral",
+      errorInStatus: false,
+    };
   if (!connector.configured)
-    return { text: "Not configured", tone: "neutral", errorInStatus: false };
+    return { text: t(locale, "Not configured", "Nicht konfiguriert"), tone: "neutral", errorInStatus: false };
   if (!connector.is_active)
     return {
-      text: "Configured (inactive)",
+      text: t(locale, "Configured (inactive)", "Konfiguriert (inaktiv)"),
       tone: "neutral",
       errorInStatus: false,
     };
   // Not "failing": the platform simply has no test for this preset (neutral, the error line is not repeated).
   if (!connectionTestAvailable(connector, health))
     return {
-      text: "No connection test available",
+      text: t(locale, "No connection test available", "Kein Verbindungstest verfügbar"),
       tone: "neutral",
       errorInStatus: true,
     };
   const status = String(health?.status ?? "").toLowerCase();
   if (status === "error") {
     const error = typeof health?.error === "string" ? health.error.trim() : "";
+    const failing = t(locale, "Connection failing", "Verbindung fehlerhaft");
     return {
-      text: error ? `Connection failing: ${error}` : "Connection failing",
+      text: error ? `${failing}: ${error}` : failing,
       tone: "error",
       errorInStatus: Boolean(error),
     };
   }
   if (status === "ok")
-    return { text: "Connected", tone: "ok", errorInStatus: false };
+    return { text: t(locale, "Connected", "Verbunden"), tone: "ok", errorInStatus: false };
   return {
-    text: "Configured · connection not checked yet",
+    text: t(locale, "Configured · connection not checked yet", "Konfiguriert · Verbindung noch nicht geprüft"),
     tone: "neutral",
     errorInStatus: false,
   };

@@ -24,6 +24,8 @@ from ....services.knowledge.retrieval.evidence import (
 )
 from ....services.knowledge.retrieval.hit_origin import HitRef, hit_origins
 from ....services.knowledge.retrieval.locator import evidence_locator
+from ....services.knowledge.retrieval.ranking_status import ranking_status
+from ....services.knowledge.retrieval.research import supplement
 from ....services.knowledge.retrieval.scoped import scoped_evidence, scoped_read
 from ....services.knowledge.retrieval.stage_timing import StageTimer, measuring, timed_stage
 from ....services.knowledge.runtime import get_evidence_runtime
@@ -122,6 +124,9 @@ async def _hybrid_search(db: AsyncSession, runtime, authorized, request: Evidenc
             products=request.products,
             version=request.version,
         )
+        fused, research = await supplement(
+            db, runtime=runtime, scope=scope, result=fused, products=request.products, version=request.version,
+        )
         with timed_stage("origin"):
             refs = [_hit_ref(item.workspace_id, item.hit.evidence) for item in fused.evidence]
             origins = await hit_origins(db, refs)
@@ -134,10 +139,12 @@ async def _hybrid_search(db: AsyncSession, runtime, authorized, request: Evidenc
     return {
         "workspace_id": authorized.project_id,
         "limit": fused.limit,
+        **({"research": research} if research else {}),
         "mode_states": dict(fused.workspace_states.get(authorized.project_id, {})),
         "workspace_states": {
             scope.name_of(key) or key: states for key, states in fused.workspace_states.items()
         },
+        "ranking": ranking_status(fused.workspace_states).as_dict(),
         "evidence": [
             {
                 **_search_item(

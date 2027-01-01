@@ -1,148 +1,97 @@
-"""Hybrid knowledge retrieval tool: chunks + graph (+ communities) in one call."""
+"""Compatibility views over the same Workspace evidence as knowledge_search."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
-from app.tools.context import ToolContext
-
-from ...models import Project
-from ...services.error_facts import error_text
-from ...services.knowledge_access_policy import load_knowledge_access_policy
-from ...services.knowledge_graph import (
-    ROLE_SUMMARIZE,
-    build_generate_fn,
-    search_communities,
-)
-from ...services.knowledge_graph.communities import global_search
-from ...services.knowledge_graph.llm_runtime import KnowledgeLLMUnavailableError
-from ...services.knowledge_retrieval import (
-    MODE_LOCAL,
-    MODE_MIX,
-    MODE_NAIVE,
-    build_context_block,
-    retrieve_knowledge,
-)
+from ...services.knowledge_retrieval import MODE_LOCAL, MODE_MIX, MODE_NAIVE, build_context_block
+from ...services.knowledge_retrieval.global_answer import synthesize_global_answer
+from ...services.prompt_catalog.out_of_turn import render_prompt_for_scope, single_workspace
+from ...tool_definitions.knowledge_evidence import MAX_TOOL_RESULT_LIMIT
+from ..context import ToolContext
+from ..knowledge_evidence import failure, knowledge_scope
+from ..knowledge_evidence.search import KnowledgeSearchTool
 from ._knowledge_workspace_scope import knowledge_workspace_scope
 
 MODE_GLOBAL = "global"
 _MODES = {MODE_NAIVE, MODE_LOCAL, MODE_MIX, MODE_GLOBAL}
-
-# The registered provider-dispatch owner the global synthesis acts as; the same key
-# names the refusal when a cross-Workspace project id is rejected here.
 DISPATCH_OWNER = "knowledge_graph_runtime"
+
+
+def _graph_views(facts):
+    entities = {}
+    relations = []
+    statements = []
+    for fact in facts:
+        source, target = fact["source_entity"], fact["target_entity"]
+        proof = {key: fact[key] for key in ("workspace", "evidence_key", "revision_id", "cite_as", "source_url")}
+        for endpoint in (source, target):
+            if endpoint:
+                entities.setdefault((fact["workspace"], endpoint), {
+                    "display_name": endpoint, "node_type": "entity", **proof,
+                })
+        if source and target:
+            relations.append({"from": source, "to": target, "edge_type": fact["kind"], **proof})
+        statements.append({"subject": source or fact["kind"], "statement": fact["fact"], **proof})
+    return list(entities.values()), relations, statements
+
+
+def _views(answer, mode, query):
+    graph = answer.get("facts", {})
+    evidence = answer.get("evidence", [])
+    entities, relations, facts = _graph_views(graph.get("facts", []))
+    chunks = [
+        {**item, "id": item["evidence_key"], "source_ref": item["cite_as"]}
+        for item in evidence if mode in (MODE_MIX, MODE_NAIVE)
+    ]
+    # Old community rollups have no span-level ACLs. Build summaries only from this read's cited passages.
+    return {
+        **answer, "mode": mode, "query": query, "project_id": answer.get("workspace_id"),
+        "keywords": {}, "chunks": chunks, "entities": entities, "relations": relations, "facts": facts,
+        "graph_state": graph.get("state", "not_requested"), "communities": [], "global_answer": None,
+        "result_kind": "current_evidence", "community_state": "uncited_reports_excluded",
+    }
 
 
 class KnowledgeRetrieveTool:
     name = "knowledge_retrieve"
-    description = (
-        "Hybrid knowledge retrieval over the project's knowledge base: passages (chunks), "
-        "graph entities with their relationships, and community summaries."
-    )
+    description = "Retrieve cited passages, relationships or a synthesis from authorized Workspace evidence."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         if context.db is None:
-            return {"error": "Database session is required"}
-        # Authorize the raw model argument against the server-stamped turn
-        # Workspace before it can become a database lookup key. Missing turn
-        # context and foreign ids are typed zero-dispatch outcomes.
-        scope = knowledge_workspace_scope(context, project_id=params.get("project_id"))
-        if not scope.allowed:
-            return scope.denial_result(owner=DISPATCH_OWNER)
-        project = await context.db.get(Project, scope.selected_project_id)
-        if not project or not project.is_active:
-            return {"error": "project_id is required when no single active project is available"}
-        query = str(params.get("query") or "").strip()
-        if not query:
-            return {"error": "query is required"}
-
-        access_policy = await load_knowledge_access_policy(context.db, project_id=project.id)
-        project_ids = list(access_policy.candidate_project_ids or [project.id])
-
+            return failure("unavailable")
+        if not isinstance(params, dict):
+            return failure("invalid_request")
+        anchor = knowledge_workspace_scope(context, project_id=params.get("project_id"))
+        if not anchor.allowed:
+            return anchor.denial_result(owner=DISPATCH_OWNER)
+        selected = replace(context, project_config={**context.project_config, "project_id": anchor.selected_project_id})
+        scope = await knowledge_scope(params, selected)
+        if isinstance(scope, dict):
+            return scope
+        query = params.get("query")
+        if not isinstance(query, str) or not query.strip():
+            return failure("invalid_request")
         mode = str(params.get("mode") or MODE_MIX).strip().lower()
-        if mode not in _MODES:
-            mode = MODE_MIX
-        limit = max(1, min(int(params.get("limit") or 8), 25))
-
-        result: dict[str, Any] = {
-            "project_id": project.id,
-            "query": query,
-            "mode": mode,
-            "keywords": {},
-            "chunks": [],
-            "entities": [],
-            "relations": [],
-            "facts": [],
-            "communities": [],
-            "global_answer": None,
-        }
-
-        if mode in (MODE_NAIVE, MODE_LOCAL, MODE_MIX):
-            retrieved = await retrieve_knowledge(
-                context.db,
-                query=query,
-                project_ids=project_ids,
-                mode=mode,
-                chunk_limit=limit,
-                node_limit=limit,
-            )
-            result["keywords"] = retrieved["keywords"]
-            result["chunks"] = retrieved["chunks"]
-            result["entities"] = retrieved["entities"]
-            result["relations"] = retrieved["relations"]
-            result["facts"] = retrieved["facts"]
-
-        if mode in (MODE_GLOBAL, MODE_MIX):
-            result["communities"] = await search_communities(
-                context.db, query=query, project_ids=project_ids, limit=min(limit, 5)
-            )
+        limit = params.get("limit", 8)
+        if mode not in _MODES or type(limit) is not int or not 1 <= limit <= 25:
+            return failure("invalid_request")
+        # Limits above the search maximum stay accepted for existing callers; the answer states what was applied.
+        applied = min(limit, MAX_TOOL_RESULT_LIMIT)
+        answer = await KnowledgeSearchTool().search_in_scope(
+            {**params, "limit": applied}, selected, scope,
+            expand=mode in (MODE_LOCAL, MODE_MIX),
+        )
+        result = _views(answer, mode, query.strip())
+        result["result_limit"] = {"requested": limit, "applied": applied, "maximum": MAX_TOOL_RESULT_LIMIT,
+                                  "capped": limit > applied}
         if mode == MODE_GLOBAL:
-            # Whole-system question: synthesize across community reports with the
-            # governed summarize runtime; fall back to listing reports when no
-            # runtime is configured (logged, explicit).
-            try:
-                generate = await build_generate_fn(
-                    context.db,
-                    # The turn's own Workspace first, then the whole federated
-                    # candidate set: a global synthesis reads all of them, so an
-                    # alias must be admitted by all of them.
-                    project_ids=[*scope.anchor_ids, *project_ids],
-                    role=ROLE_SUMMARIZE,
-                    max_tokens=900,
-                    require_role_match=True,
-                )
-                synthesis = await global_search(
-                    context.db, query=query, generate=generate, project_ids=project_ids
-                )
-                result["global_answer"] = synthesis["answer"] or None
-                result["communities_used"] = synthesis["communities_used"]
-            except KnowledgeLLMUnavailableError as exc:
-                # A Workspace-policy refusal keeps its typed payload instead of
-                # being flattened into a free-text error the model has to guess at.
-                admission = exc.to_result()
-                if admission:
-                    result["global_answer_admission"] = admission
-                    result["global_answer_error"] = exc.state_reason
-                else:
-                    # Platform-authored facts (typed runtime failure or configuration gap).
-                    result["global_answer_error"] = f"{type(exc).__name__}: {exc}"
-            except Exception as exc:  # noqa: BLE001 - synthesis is best-effort
-                result["global_answer_error"] = error_text("global_synthesis_failed", exc)
-
-        context_sections = [build_context_block(result)]
-        if result["global_answer"]:
-            context_sections.insert(0, f"System answer:\n{result['global_answer']}")
-        elif result["communities"]:
-            community_lines = "\n".join(
-                f"- {community['title']}: {community['summary']}" for community in result["communities"]
-            )
-            context_sections.insert(0, f"System overview:\n{community_lines}")
-        result["context"] = "\n\n".join(section for section in context_sections if section).strip()
-        result["counts"] = {
-            "chunks": len(result["chunks"]),
-            "entities": len(result["entities"]),
-            "relations": len(result["relations"]),
-            "facts": len(result["facts"]),
-            "communities": len(result["communities"]),
-        }
+            projects = [*anchor.anchor_ids, *(source.authorized.project_id for source in scope.sources)]
+            project_ids = list(dict.fromkeys(projects))
+            result.update(await synthesize_global_answer(
+                context.db, query.strip(), project_ids=project_ids, workspace_id=single_workspace(project_ids),
+                evidence=result.get("evidence") or [], render_prompt=render_prompt_for_scope))
+        result["context"] = result["global_answer"] or build_context_block(result)
+        result["counts"] = {key: len(result[key]) for key in ("chunks", "entities", "relations", "facts", "communities")}
         return result

@@ -33,7 +33,7 @@ async def chat_context(db):
 
 async def _confirmed_again(db, user_id: str, held: dict, name: str, params: dict, context):
     from app.models import Session as AgentSession
-    from app.services.approval.resolution_service import resolve_approval_request
+    from app.services.approval_resolution.resolution_service import resolve_approval_request
     from app.tools.registry import execute_tool
 
     # The first write of a request proposes the plan; a later one outside it amends it.

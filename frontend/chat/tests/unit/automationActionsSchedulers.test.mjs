@@ -34,7 +34,7 @@ test("the Actions table says what starts an action and its type in a few readabl
 });
 
 test("The outbound catalog lists only emitted events and Channels reach the Voice settings", async () => {
-  const { OUTBOUND_WEBHOOK_EVENT_OPTIONS } = await import("../../src/admin/types/adminPanelTypes.governance.ts");
+  const { OUTBOUND_WEBHOOK_EVENT_OPTIONS } = await import("../../src/features/governance/adminPanelTypes.governance.ts");
   assert.ok(!OUTBOUND_WEBHOOK_EVENT_OPTIONS.includes("knowledge.updated"));
   assert.ok(OUTBOUND_WEBHOOK_EVENT_OPTIONS.includes("worker.monitor.alert"));
   assert.ok(OUTBOUND_WEBHOOK_EVENT_OPTIONS.includes("problem.raised"));

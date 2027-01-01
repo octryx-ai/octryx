@@ -9,9 +9,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, UserProject, WorkspaceContentGovernance, WorkspaceContentHandling
+from app.services.content_handling.plan import SURFACE_GATEWAY, SURFACE_PLATFORM
+from app.services.content_handling.store import content_handling
 from app.services.content_security import handling_settings
-from app.services.content_security.handling import SURFACE_GATEWAY, SURFACE_PLATFORM
-from app.services.content_security.handling_store import content_handling
 from tests.factories import make_project
 from tests.policy_engine_support import bearer, make_user
 

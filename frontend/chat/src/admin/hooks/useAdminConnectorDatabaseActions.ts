@@ -1,5 +1,5 @@
 // Database connector actions: drafts, create, save, test and delete connectors; tool actions are composed in.
-import type { AdminDatabaseConnector } from "../types/adminPanelTypes.usersProviders";
+import type { AdminDatabaseConnector } from "../../features/governance/adminPanelTypes.usersProviders";
 import type {
   DatabaseConnectorDraft,
   UseAdminConnectorManagementArgs,

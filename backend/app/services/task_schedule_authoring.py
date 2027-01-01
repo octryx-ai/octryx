@@ -7,6 +7,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from .cron_schedules import require_schedulable_cron
+
 SCHEDULE_FIELD = "schedule"
 
 __all__ = ["require_task_schedule"]
@@ -32,7 +34,4 @@ async def require_task_schedule(value: Any) -> None:
     if _is_removal(value):
         return
     _require_text(value)
-    # Imported here: ``app.scheduler`` imports the agent runtime, which imports the task services.
-    from ..scheduler.dispatch.cron_schedule import require_schedulable_cron
-
     await require_schedulable_cron(value, field=SCHEDULE_FIELD)

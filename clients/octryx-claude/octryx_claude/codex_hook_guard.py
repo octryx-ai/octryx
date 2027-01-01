@@ -8,6 +8,10 @@ import os
 import subprocess
 import sys
 
+KNOWLEDGE_ONLY = "--knowledge-only"
+READ_TOOLS = ("knowledge_search", "knowledge_read", "work_item_context", "code_graph_search",
+              "code_graph_summary", "code_graph_impact")
+KNOWLEDGE_TOOLS = (*READ_TOOLS, "tool_search", "tool_call")
 BLOCK = 2
 MAX_REASON_CHARS = 2000
 GUARDED_ENV = "OCTRYX_CODEX_GUARDED"
@@ -51,12 +55,30 @@ def answer(returncode: int, stdout: bytes) -> tuple[int, str, str]:
     return 0, (json.dumps({"hookSpecificOutput": shown}) if len(shown) > 1 else ""), ""
 
 
+def knowledge_read(raw: bytes) -> bool:
+    try:
+        event = json.loads(raw)
+    except (ValueError, RecursionError):
+        return False
+    if not isinstance(event, dict) or not isinstance(event.get("tool_input"), dict):
+        return False
+    name = event.get("tool_name")
+    prefix = "mcp__octryx_knowledge__"
+    if name == prefix + "tool_call":
+        return event["tool_input"].get("name") in READ_TOOLS
+    return name in (prefix + tool for tool in (*READ_TOOLS, "tool_search"))
+
+
 def main(argv: list[str]) -> None:
     if argv[:1] == [PROBE]:
         command = argv[1:]
         sys.exit(0 if command and os.access(command[0], os.X_OK) else 1)
     deadline, command = float(argv[0]), argv[1:]
     hook_input = sys.stdin.buffer.read()
+    if command[-1:] == [KNOWLEDGE_ONLY]:
+        command.pop()
+        if not knowledge_read(hook_input):
+            block("Knowledge-only session: use Octryx knowledge or work item reads.")
     try:
         done = subprocess.run(command, input=hook_input, capture_output=True, timeout=deadline, check=False,
                               env={**os.environ, GUARDED_ENV: "1"})

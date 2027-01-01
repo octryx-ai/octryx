@@ -1,6 +1,7 @@
 import type { ToolArtifact } from "../chatThreadTypes";
 import type { WorkspaceFileEntry } from "../chatWorkspaceTypes";
-import { formatChatTime } from "./chatTimestamp";
+import type { Locale } from "../i18n/index";
+import { chatClockText } from "./chatTimeText";
 
 export function humanSize(sizeBytes?: number | null) {
   if (!sizeBytes || sizeBytes <= 0) {
@@ -19,8 +20,8 @@ export function humanSize(sizeBytes?: number | null) {
   return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
-export function formatTime(value?: string | null) {
-  return formatChatTime(value, value || "");
+export function formatTime(value?: string | null, locale: Locale = "en") {
+  return chatClockText(locale, value, value || "");
 }
 
 export function asArtifact(file: WorkspaceFileEntry): ToolArtifact {

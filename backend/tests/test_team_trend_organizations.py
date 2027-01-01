@@ -8,13 +8,13 @@ from sqlalchemy import select
 from app.models import WorkItem
 from app.models.runtime.team_facts import TeamFactDaily
 from app.services.flows.trigger_dispatch import dispatch_pending, subscribe, unsubscribe
-from app.services.observability.team_facts import customer_key
-from app.services.observability.team_trends import record_team_facts
-from app.services.secure_work.intake.jira_discovery import ORGANIZATION_SCHEMA, _field_roles
 from app.services.secure_work.jira.jira_connector import _jira_search_fields
+from app.services.secure_work.jira.jira_discovery import ORGANIZATION_SCHEMA, _field_roles
 from app.services.secure_work.jira.jira_mapping import jira_issue_to_work_item_payload
-from app.services.secure_work.jira_values import organization_value
 from app.services.secure_work.servicenow.records import _fields
+from app.services.secure_work.work_item_values import organization_value
+from app.services.team_facts.store import customer_key
+from app.services.team_facts.work_items import record_team_facts
 from tests.flow_support import connect, tickets  # noqa: F401 - fixture
 from tests.test_flows_api import _person
 from tests.test_trigger_dispatch import _factory, scheduler  # noqa: F401 - fixture

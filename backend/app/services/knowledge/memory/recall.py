@@ -1,10 +1,10 @@
-"""Recall: the memories of one Workspace a user may see, ranked lexically in PostgreSQL. Query terms are data, never
-syntax; answer feedback needs its class named."""
+"""Rank visible workspace memories in PostgreSQL using parameterized query terms."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 
 from sqlalchemy import case, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,21 +26,41 @@ _LIKE_ESCAPE = "\\"
 _CLASSES = frozenset(member.value for member in MemoryClass)
 
 
+class RecallPurpose(StrEnum):
+    SEARCH = "search"
+    LIST = "list"
+
+
+_PURPOSES = frozenset(member.value for member in RecallPurpose)
+
+
 @dataclass(frozen=True, slots=True)
 class RecallRequest:
     terms: tuple[str, ...]
     classes: tuple[str, ...]
     limit: int
+    purpose: RecallPurpose = RecallPurpose.SEARCH
+
+    @property
+    def lacks_terms(self) -> bool:
+        return self.purpose == RecallPurpose.SEARCH and not self.terms
 
 
 def _escape_like(term: str) -> str:
     return term.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2).replace("%", r"\%").replace("_", r"\_")
 
 
-def parse_recall_request(query: object, classes: object, limit: object) -> RecallRequest:
+def parse_recall_request(query: object, classes: object, limit: object, purpose: object = None) -> RecallRequest:
+    if purpose is None:
+        purpose = RecallPurpose.SEARCH.value
+    if not isinstance(purpose, str) or purpose not in _PURPOSES:
+        raise MemoryRefusedError("invalid_request")
     if query is None:
         query = ""
     if type(query) is not str or len(query) > MAX_QUERY_CHARS:
+        raise MemoryRefusedError("invalid_request")
+    if purpose == RecallPurpose.LIST and query.strip():
+        # A list never narrows by words; dropping them silently would misreport what was looked for.
         raise MemoryRefusedError("invalid_request")
     terms = tuple(dict.fromkeys(term for term in _TERM.findall(query.casefold()) if len(term) >= 2))[:MAX_TERMS]
     if classes is None:
@@ -53,7 +73,7 @@ def parse_recall_request(query: object, classes: object, limit: object) -> Recal
         limit = DEFAULT_RECALL_LIMIT
     if type(limit) is not int or not 1 <= limit <= MAX_RECALL_LIMIT:
         raise MemoryRefusedError("invalid_request")
-    return RecallRequest(terms=terms, classes=class_values, limit=limit)
+    return RecallRequest(terms=terms, classes=class_values, limit=limit, purpose=RecallPurpose(purpose))
 
 
 async def usernames(db: AsyncSession, user_ids: set[str]) -> dict[str, str]:
@@ -66,6 +86,8 @@ async def usernames(db: AsyncSession, user_ids: set[str]) -> dict[str, str]:
 async def recall(
     db: AsyncSession, *, authorized: AuthorizedWorkspace, user_id: str, request: RecallRequest
 ) -> list[dict]:
+    if request.lacks_terms:
+        return []
     item = KnowledgeMemoryItem
     matched = [
         case((item.text.ilike(f"%{_escape_like(term)}%", escape=_LIKE_ESCAPE), 1), else_=0) for term in request.terms
@@ -86,4 +108,11 @@ async def recall(
     return [recall_entry(row, recorded_by=names.get(row.author_user_id or "")) for row in rows]
 
 
-__all__ = ["DEFAULT_RECALL_LIMIT", "MAX_RECALL_LIMIT", "RecallRequest", "parse_recall_request", "recall"]
+__all__ = [
+    "DEFAULT_RECALL_LIMIT",
+    "MAX_RECALL_LIMIT",
+    "RecallPurpose",
+    "RecallRequest",
+    "parse_recall_request",
+    "recall",
+]

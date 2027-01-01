@@ -4,10 +4,15 @@ import type { useAppContainerActions } from "./useAppContainerActions";
 import type { useAppContainerData } from "./useAppContainerData";
 import type { useChatProjectSelection } from "./useChatProjectSelection";
 import type { useWorkflowSelection } from "./useWorkflowSelection";
-
-export const CHAT_HISTORY_STORAGE_KEY = "octryx-chat-composer-history";
+import { refreshThreadList } from "./refreshThreadList";
 
 type ContainerState = ReturnType<typeof useAppContainerState>;
+
+// Each send ends its own sending state, so a load that applies meanwhile must not end it.
+const leaveSendingToTheSend = () => {};
+
+// Attachments are stored per chat, so loading another chat's text must not clear them.
+const attachmentsStayWithTheirChat = () => {};
 
 export function appContainerDataArgs(state: ContainerState): Parameters<typeof useAppContainerData>[0] {
   return {
@@ -35,7 +40,7 @@ export function appContainerDataArgs(state: ContainerState): Parameters<typeof u
     setRenameValue: state.setRenameValue,
     setError: state.setError,
     setLoading: state.setLoading,
-    setSending: state.setSending,
+    setSending: leaveSendingToTheSend,
     setPendingPrompt: state.setPendingPrompt,
     setRenameOpen: state.setRenameOpen,
     setSidebarOpen: state.setSidebarOpen,
@@ -43,7 +48,7 @@ export function appContainerDataArgs(state: ContainerState): Parameters<typeof u
     setTaskErrorOpen: state.setTaskErrorOpen,
     setTraceOpen: state.setTraceOpen,
     setTtsEnabled: state.setTtsEnabled,
-    setDraftAttachments: state.setDraftAttachments,
+    setDraftAttachments: attachmentsStayWithTheirChat,
     setComposerHistoryIndex: state.setComposerHistoryIndex,
     composerNavigationDraftRef: state.composerNavigationDraftRef,
     textareaRef: state.textareaRef,
@@ -88,7 +93,7 @@ function actionValues({ state, data, workflowSelection, newChatProjectId }: Acti
     slashCommand: state.slashCommand,
     agentOptions: data.agentOptions,
     composerDraftKey: data.composerDraftKey,
-    chatHistoryStorageKey: CHAT_HISTORY_STORAGE_KEY,
+    chatHistoryStorageKey: state.chatHistoryStorageKey,
     loadState: data.loadState,
     applyState: data.applyState,
   };
@@ -107,8 +112,10 @@ function actionSetters({ state, workflowSelection }: ActionSources) {
     setRenameOpen: state.setRenameOpen,
     beginComposerThreadSwitch: workflowSelection.beginThreadSwitch,
     setDraftAttachments: state.setDraftAttachments,
-    setSending: state.setSending,
-    setPendingPrompt: state.setPendingPrompt,
+    setSending: state.sendSetters.setSending,
+    setPendingPrompt: state.sendSetters.setPendingPrompt,
+    setSendError: state.sendSetters.setError,
+    refreshThreadList: () => void refreshThreadList(state.setChatState),
     setError: state.setError,
     setGenerateTaskResult: state.setGenerateTaskResult,
     setComposerHistory: state.setComposerHistory,
@@ -133,7 +140,8 @@ export function projectSelectionArgs(state: ContainerState, data: ReturnType<typ
     setSelectedAgentGroupId: state.setSelectedAgentGroupId,
     setSelectedAgentId: state.setSelectedAgentId,
     setRoutingOverridesEnabled: state.setRoutingOverridesEnabled,
-    hasSelectedSession: Boolean(data.selectedSession),
+    selectedSessionId: data.selectedSession?.id ?? null,
+    sessionProjectId: data.selectedSession?.projectId,
     allowGlobalProjectSelection: data.allowGlobalProjectSelection,
     chatVisible: state.activeArea === "chat",
     selectedRuntimeTargetId: state.selectedRuntimeTargetId,

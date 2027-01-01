@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from app.services.model_gateway.litellm.endpoint import validate_gateway_endpoint
-from app.services.model_gateway.litellm.errors import (
+from app.services.gateway_contract.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     LiteLLMGatewayError,
 )
+from app.services.model_gateway.litellm.endpoint import validate_gateway_endpoint
 from app.services.model_gateway.litellm.proxy_trust import (
     PROXY_DENIAL_TLS_TRUST_NOT_CONFIGURED,
     PROXY_TLS_TRUST_GATEWAY_CA_BUNDLE,

@@ -1,18 +1,20 @@
 import { useState, type ReactNode } from "react";
-import { areaWithWorkspace, useActiveWorkspaceName } from "../../chat/workspace/activeWorkspaceName";
-import { AdminHeaderSlotContext } from "./adminHeaderSlotContext";
+import { areaWithWorkspace, useActiveWorkspaceName } from "../../features/workspace/activeWorkspaceName";
+import { AdminHeaderSlotContext } from "../../features/shell/adminHeaderSlotContext";
 import {
-  ADMIN_AREA_CONFIGS,
   resolveAdminSidebarTab,
   type AdminAreaKey,
   type AdminPlatformFeatures,
-} from "../config/adminPanelAreas";
-import { getAdminAreaTabGroups } from "../config/adminPanelAreaTabGroups";
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+} from "../../features/navigation/adminPanelAreas";
+import { getAdminAreaTabGroups } from "../../features/navigation/adminPanelAreaTabGroups";
+import { areaSectionLabel, areaTitle, localizedTabGroups, navGroupLabel, tabPurpose } from "../../features/navigation/navigationText";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import { ADMIN_PAGE_PURPOSE } from "../config/pagePurpose";
 import { PageHeader } from "../../layout/PageHeader";
-import { AdminExternalNavButtons, externalOnlyGroups, type AdminExternalNavEntry } from "./AdminExternalNav";
+import type { AdminExternalNavEntry } from "../../features/navigation/AdminExternalNav";
+import { text, useLocale } from "../../i18n/index";
 import { AdminEntryTabs } from "./AdminEntryTabs";
+import { AdminPanelSidebar } from "./AdminPanelSidebar";
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "octryx.admin.sidebarCollapsed";
 let sidebarCollapsedMemoryPreference = false;
@@ -62,11 +64,9 @@ function useSidebarCollapsed() {
 
 // Areas whose pages follow the active Workspace; their head writes it out ("Knowledge · Test"). Admin
 // and Operations are platform-wide and show no Workspace.
-const WORKSPACE_AREAS = new Set<AdminAreaKey>(["knowledge", "workflows"]);
+const WORKSPACE_AREAS = new Set<AdminAreaKey>(["knowledge", "agents", "workflows"]);
 
 type TabGroups = ReturnType<typeof getAdminAreaTabGroups>;
-type TabGroup = TabGroups[number];
-type TabEntry = TabGroup["tabs"][number];
 
 type AdminPanelShellProps = {
   area?: AdminAreaKey;
@@ -99,18 +99,22 @@ export function AdminPanelShell({
   area = "admin", onClose, tab, setTab, currentTabLabel, isAdmin = true, features, canAdminWorkspace = isAdmin,
   canAdminAnyWorkspace = canAdminWorkspace, externalNav = [], children,
 }: AdminPanelShellProps) {
+  const locale = useLocale();
   const { sidebarCollapsed, toggleSidebarCollapsed } = useSidebarCollapsed();
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   const workspaceName = useActiveWorkspaceName();
-  const areaConfig = ADMIN_AREA_CONFIGS[area];
-  // Admin's menu is its seven entries; external pages (Repositories, Jira write-back) are views of
+  const engineering = tab === "knowledge" && area === "knowledge" && isAdmin && externalNav.some((item) => item.key === "coding:knowledge");
+  const title = engineering ? "Coding" : areaTitle(locale, area);
+  // Admin's menu is its seven entries; external pages (Repositories, source write-back) are views of
   // Connections instead of menu entries.
   const entryArea = area === "admin";
-  const sidebarExternalNav = entryArea ? [] : externalNav;
-  const visibleTabGroups = getAdminAreaTabGroups(area, isAdmin, features, canAdminWorkspace, canAdminAnyWorkspace);
+  const visibleTabGroups = engineering ? [] : localizedTabGroups(locale, area,
+    getAdminAreaTabGroups(area, isAdmin, features, canAdminWorkspace, canAdminAnyWorkspace));
   // A hidden page (e.g. the workflow designer under Workflows) keeps its parent entry selected.
   const sidebarTab = resolveAdminSidebarTab(area, tab);
-  const activeGroupLabel = activeGroupLabelOf(visibleTabGroups, sidebarTab, tab, areaConfig.title);
+  const activeGroupLabel = navGroupLabel(locale, activeGroupLabelOf(visibleTabGroups, sidebarTab, tab, title));
+  // A group named like its area ("Betrieb" in "Betrieb") is said once.
+  const eyebrow = entryArea || engineering || activeGroupLabel === title ? title : `${title} · ${activeGroupLabel}`;
 
   const panel = (
       <div
@@ -118,22 +122,12 @@ export function AdminPanelShell({
           sidebarCollapsed ? "admin-panel--sidebar-collapsed" : ""].filter(Boolean).join(" ")}
         onClick={(e) => e.stopPropagation()}
       >
-        <aside className="admin-panel__sidebar">
-          <SidebarHead area={area} title={WORKSPACE_AREAS.has(area) ? areaWithWorkspace(areaConfig.title, workspaceName) : areaConfig.title}
-            sidebarCollapsed={sidebarCollapsed} onToggle={toggleSidebarCollapsed} />
-          {externalOnlyGroups(sidebarExternalNav, visibleTabGroups.map((group) => group.label)).map((group) => (
-            <section key={`external:${group.label}`} className="admin-panel__tab-group">
-              <div className="admin-panel__tab-group-label">{group.label}</div>
-              <AdminExternalNavButtons entries={group.entries} />
-            </section>
-          ))}
-          {visibleTabGroups.map((group) => (
-            <SidebarGroup key={group.label} group={group} tab={tab} sidebarTab={sidebarTab} setTab={setTab}
-              externalNav={sidebarExternalNav} />
-          ))}
-        </aside>
+        <AdminPanelSidebar sectionLabel={engineering ? "Coding" : areaSectionLabel(locale, area)} title={title}
+          fullTitle={WORKSPACE_AREAS.has(area) ? areaWithWorkspace(title, workspaceName) : title}
+          collapsed={sidebarCollapsed} onToggle={toggleSidebarCollapsed} groups={visibleTabGroups}
+          externalNav={entryArea ? [] : externalNav} tab={tab} sidebarTab={sidebarTab} setTab={setTab} />
 
-        <ShellHeader eyebrow={entryArea ? areaConfig.title : `${areaConfig.title} · ${activeGroupLabel}`} tab={tab}
+        <ShellHeader eyebrow={eyebrow} tab={tab}
           currentTabLabel={currentTabLabel} setHeaderSlot={setHeaderSlot} onClose={onClose} />
 
         <ShellBody entryArea={entryArea} tab={tab} setTab={setTab} isAdmin={isAdmin} features={features}
@@ -155,117 +149,21 @@ export function AdminPanelShell({
   );
 }
 
-type NavProps = { tab: AdminTab; sidebarTab: AdminTab; setTab: (tab: AdminTab) => void };
-
-function SidebarHead({ area, title, sidebarCollapsed, onToggle }: {
-  area: AdminAreaKey; title: string; sidebarCollapsed: boolean; onToggle: () => void;
-}) {
-  const areaConfig = ADMIN_AREA_CONFIGS[area];
-  const toggleSidebarCollapsed = onToggle;
-  return (
-    <div className="admin-panel__sidebar-logo">
-      <div className="admin-panel__sidebar-brand">
-        <span className="admin-panel__sidebar-title">
-          {areaConfig.sectionLabel}
-        </span>
-        <span className="admin-panel__sidebar-subtitle">
-          {title}
-        </span>
-      </div>
-      <button
-        type="button"
-        className="admin-panel__sidebar-collapse"
-        onClick={toggleSidebarCollapsed}
-        aria-expanded={!sidebarCollapsed}
-        aria-label={
-          sidebarCollapsed ? "Expand navigation" : "Collapse navigation"
-        }
-        title={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
-      >
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d={sidebarCollapsed ? "M7 5l5 5-5 5" : "M13 5l-5 5 5 5"} />
-        </svg>
-      </button>
-    </div>
-  );
-}
-
-function SidebarGroup({ group, tab, sidebarTab, setTab, externalNav }: NavProps & {
-  group: TabGroup; externalNav: AdminExternalNavEntry[];
-}) {
-  return (
-    <section className="admin-panel__tab-group">
-      {group.label ? <div className="admin-panel__tab-group-label">{group.label}</div> : null}
-      {/* Entries of the same group from the area's other component come first, in the menu's order. */}
-      <AdminExternalNavButtons entries={externalNav.filter((entry) => entry.group === group.label && entry.position !== "end")} />
-      {group.tabs.map((entry) => (
-        <SidebarEntry key={entry.id} entry={entry} tab={tab} sidebarTab={sidebarTab} setTab={setTab} />
-      ))}
-      <AdminExternalNavButtons entries={externalNav.filter((entry) => entry.group === group.label && entry.position === "end")} />
-    </section>
-  );
-}
-
-function SidebarEntry({ entry, tab, sidebarTab, setTab }: NavProps & { entry: TabEntry }) {
-  const childActive = entry.children?.some(
-    (child) => child.id === tab,
-  );
-  return (
-    <div className="admin-panel__tab-tree">
-      <button
-        type="button"
-        className={`admin-panel__tab ${
-          sidebarTab === entry.id || childActive
-            ? "admin-panel__tab--active"
-            : ""
-        }`}
-        onClick={() => setTab(entry.id)}
-        aria-current={tab === entry.id ? "page" : sidebarTab === entry.id ? "location" : undefined}
-        aria-label={entry.label}
-        title={entry.label}
-      >
-        {entry.icon}
-        <span className="admin-panel__tab-label">
-          {entry.label}
-        </span>
-      </button>
-      {entry.children && (tab === entry.id || childActive) ? (
-        <div className="admin-panel__subtabs">
-          {entry.children.map((child) => (
-            <button
-              key={child.id}
-              type="button"
-              className={`admin-panel__subtab ${
-                tab === child.id
-                  ? "admin-panel__subtab--active"
-                  : ""
-              }`}
-              onClick={() => setTab(child.id)}
-              aria-current={tab === child.id ? "page" : undefined}
-            >
-              {child.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 function ShellHeader({ eyebrow, tab, currentTabLabel, setHeaderSlot, onClose }: {
   eyebrow: string; tab: AdminTab; currentTabLabel: string; setHeaderSlot: (node: HTMLDivElement | null) => void;
   onClose?: () => void;
 }) {
+  const locale = useLocale();
   return (
   <div className="admin-panel__header">
     <PageHeader eyebrow={eyebrow} title={currentTabLabel}
-      purpose={ADMIN_PAGE_PURPOSE[tab]} actionsRef={setHeaderSlot}
+      purpose={tabPurpose(locale, tab, ADMIN_PAGE_PURPOSE[tab])} actionsRef={setHeaderSlot}
       trailing={onClose ? (
       <button
         type="button"
         className="admin-panel__close-btn"
         onClick={onClose}
-        aria-label="Close settings"
+        aria-label={text(locale, "Close settings", "Einstellungen schließen")}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <path d="M5 5L15 15M15 5L5 15" />

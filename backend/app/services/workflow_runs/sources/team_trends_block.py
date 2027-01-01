@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
-from ...observability.trend_view import MONTH_DAYS, month_comparison
+from ...team_facts.trends import MONTH_DAYS, month_comparison
 from ..graph import SUCCEEDED, PhasedNode
 from ..platform.dispatch import ToolOutcome
 from .team_view import escaped_markdown

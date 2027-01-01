@@ -11,7 +11,8 @@ from app.time_utils import utc_now
 
 
 async def seed_item(db, workspace_id: str, key: str = "BRD-1", *, title: str = "Fix login", epic: str | None = None):
-    item = WorkItem(id=str(uuid.uuid4()), project_id=workspace_id, source_key=key, title=title, epic_key=epic)
+    item = WorkItem(id=str(uuid.uuid4()), project_id=workspace_id, source_type="jira", source_key=key, title=title,
+                    epic_key=epic)
     db.add(item)
     await db.flush()
     return item

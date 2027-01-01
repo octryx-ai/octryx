@@ -66,8 +66,35 @@ def test_flutter_offers_its_linter_only_no_pattern():
 
 
 @pytest.mark.asyncio
+async def test_the_model_of_a_run_is_its_review_model_or_says_why_there_is_none(monkeypatch):
+    from app.services.check_proposals.worker import model_for_run
+    from app.services.workflow_runs.review import choice, reviewer_agent
+
+    answers = {"setup": "no reviewer", "choice": "no route"}
+
+    async def setup(_db, _run):
+        return answers["setup"]
+
+    async def chosen(_db, _run, _config):
+        return answers["choice"]
+
+    async def factory(_db, *, project_id, reviewer, model):
+        return project_id, reviewer, model
+
+    monkeypatch.setattr(reviewer_agent, "reviewer_setup", setup)
+    monkeypatch.setattr(choice, "review_choice", chosen)
+    run = SimpleNamespace(project_id="w1")
+    assert await model_for_run(None, run, factory) == "no review model for this run: no reviewer"
+    answers["setup"] = reviewer = SimpleNamespace()
+    assert await model_for_run(None, run, factory) == "no review model for this run: no route"
+    answers["choice"] = SimpleNamespace(model="m1")
+    assert await model_for_run(None, run, factory) == ("w1", reviewer, "m1")
+
+
+@pytest.mark.asyncio
 async def test_the_worker_drafts_a_requested_check_with_the_newest_run_s_review_model(db, monkeypatch):
-    from app.services.check_proposals import signature_updated, store, worker
+    from app.services.check_proposal_store import signature_updated, store
+    from app.services.check_proposals import worker
     from tests.knowledge_evidence_seed_support import seed_workspace
 
     workspace_id = await seed_workspace(db)

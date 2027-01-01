@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AuditLog, ChannelConfig, FlowPostTarget, Task, WorkflowRun
-from ....models.project.task import WORKFLOW_RUN_BINDING
 from ....time_utils import utc_now
+from ...flow_tasks import flow_of_workflow
+from ...platform_links import public_origin
 from ..graph import FAILED, SUCCEEDED, PhasedNode
-from ..platform.dispatch import ToolOutcome
+from ..platform.dispatch import ToolOutcome, requester_refusal
 from .compose import COMPOSED_KEY
 from .gather import gathered_view
 from .post_approval import POST_NEEDS_APPROVAL, unseen_posts
@@ -30,12 +30,7 @@ def _brief(run: WorkflowRun, step: Any) -> dict[str, Any] | None:
 
 
 async def flow_of_run(db: AsyncSession, run: WorkflowRun) -> Task | None:
-    from ...flows.dispatch_guard import is_flow
-    from ...flows.views import flow_key
-
-    tasks = (await db.execute(select(Task).where(Task.project_id == run.project_id,
-                                                 Task.dispatch_binding == WORKFLOW_RUN_BINDING))).scalars()
-    return next((task for task in tasks if is_flow(task) and flow_key(task) == run.workflow_key), None)
+    return await flow_of_workflow(db, run.workflow_key, run.project_id)
 
 
 def brief_link(flow_id: str, run_id: str) -> str:
@@ -44,7 +39,6 @@ def brief_link(flow_id: str, run_id: str) -> str:
 
 async def _message(db: AsyncSession, run: WorkflowRun, brief: str, responsible: str) -> str:
     from ...ai_marking import MarkingFacts, with_marker
-    from ...knowledge.episodes.policy import public_origin
 
     flow = await flow_of_run(db, run)
     title = flow.name if flow is not None else "Brief"
@@ -68,7 +62,7 @@ async def post(db: AsyncSession, run: WorkflowRun, params: dict[str, Any],
     from ....plugins import plugin_manager
     from ....plugins.channels.teams_plugin_info import TEAMS_PLUGIN_ID
     from ...ai_marking_responsible import responsible_name
-    from ...flows.post_targets import post_target_refusal
+    from .post_targets import post_target_refusal
 
     step = node.id if node is not None else "post"
     if step in dict(dict(run.context or {}).get(POSTED_KEY) or {}):
@@ -98,7 +92,10 @@ async def post(db: AsyncSession, run: WorkflowRun, params: dict[str, Any],
         return ToolOutcome(FAILED, {"code": "post_responsible_missing"},
                            "Nobody answers for this run, so its brief is not posted."), FAILED
     text = "\n\n".join(part for part in (str(brief["brief"]), posted_section(run), posted_trends(run)) if part)
-    if not await plugin.send_message(target.reference, await _message(db, run, text, responsible)):
+    message = await _message(db, run, text, responsible)
+    if revoked := await requester_refusal(db, run):
+        return revoked, FAILED
+    if not await plugin.send_message(target.reference, message):
         return ToolOutcome(FAILED, {"code": "post_failed"}, f"Teams did not take the post to {target.name}."), FAILED
     entry = {"target_id": target.id, "target": target.name, "at": utc_now().isoformat()}
     run.context = {**dict(run.context or {}),

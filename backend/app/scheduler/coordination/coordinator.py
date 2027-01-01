@@ -11,8 +11,9 @@ from typing import Any
 from sqlalchemy import delete, select
 
 from ...models import Scheduler, SchedulerJobApplication, Task
+from ...services.action_run_contracts.start import TaskNotRunnableError
+from ...services.cron_schedules import build_cron_trigger
 from ...services.runtime_ownership.process_identity import current_process_id
-from ..dispatch.cron_schedule import build_cron_trigger
 from .clock import db_now
 from .fingerprint import (
     SCHEDULER_KIND,
@@ -291,8 +292,6 @@ class SchedulerCoordinator:
             preflight = await db.get(Task, task_id)
             if preflight is None:
                 return self._skip(key, "task_missing")
-            from ..dispatch.backend import TaskNotRunnableError
-
             try:
                 pool_config = await registrar._pool_config(db, preflight)
             except TaskNotRunnableError as refused:  # an Action without its Workspace: typed, nothing queued

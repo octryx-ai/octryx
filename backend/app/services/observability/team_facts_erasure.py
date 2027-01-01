@@ -10,17 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User, UserIdentity, UserLinkedAccount, WorkItem
 from ...models.runtime.team_facts import TeamFactDaily, TeamFactSalt
-from ..secure_work.intake.registry import source_types
-from .team_facts import customer_key_of, person_key_of
+from ..secure_work.intake.registry import declared_source_types
+from ..team_facts.store import customer_key_of, person_key_of
 
-# Event sources no intake adapter registers: a service desk on the Jira site, and Octryx's own items.
+# Event sources no intake adapter registers: a service desk on the same site, and Octryx's own items.
 EVENT_ONLY_SOURCES = ("jsm", "octryx")
 
 
 async def _sources(db: AsyncSession, workspace_id: str) -> list[str]:
     seen = (await db.execute(select(WorkItem.source_type).where(WorkItem.project_id == workspace_id)
                              .distinct())).scalars().all()
-    return sorted(set(EVENT_ONLY_SOURCES) | set(source_types()) | {str(name) for name in seen if name})
+    return sorted(set(EVENT_ONLY_SOURCES) | set(declared_source_types()) | {str(name) for name in seen if name})
 
 
 async def erase_person_facts(db: AsyncSession, workspace_id: str, identifiers: list[Any]) -> int:
@@ -38,7 +38,7 @@ async def erase_person_facts(db: AsyncSession, workspace_id: str, identifiers: l
 
 
 async def erase_user_facts(db: AsyncSession, user: User) -> int:
-    # A tracker keeps a person under the account linked to them (a Jira Cloud accountId), not their sign-in.
+    # A tracker keeps a person under the account linked to them (a stable account ID), not their sign-in.
     identities = (await db.execute(select(UserIdentity).where(UserIdentity.user_id == user.id))).scalars().all()
     accounts = (await db.execute(select(UserLinkedAccount).where(UserLinkedAccount.user_id == user.id))).scalars().all()
     identifiers = [user.email, user.username, user.display_name,

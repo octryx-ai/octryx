@@ -1,4 +1,4 @@
-import { TOOL_DEFAULT_KEYS, optionLabel, toolDefaultRow, type ToolDefaultKey } from "./toolDefaultsModel";
+import { TOOL_DEFAULT_KEYS, optionLabel, toolDefaultRow, type ToolDefaultKey } from "../../features/devices/toolDefaultsModel";
 
 export const REMEDY_PREFIX = "device_runs.tool_defaults.";
 export const REMEDY_BUTTON = "Allow in this Workspace";

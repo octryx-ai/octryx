@@ -155,8 +155,8 @@ export function NamedConnections({ projectId, connector, label, readJson, onRead
         ))}
       </ul>
       {editing ? (
-        <NamedConnectionEditor descriptor={v.descriptor} editing={editing} asConnector={v.asConnector} authView={v.authView}
-          snView={v.snView} genericView={v.genericView} problems={v.problems} attempted={s.attempted} busy={busy} setEditing={s.setEditing} set={actions.set}
+        <NamedConnectionEditor descriptor={v.descriptor} editing={editing} asConnector={v.asConnector} signInView={v.signInView}
+          genericView={v.genericView} problems={v.problems} attempted={s.attempted} busy={busy} setEditing={s.setEditing} set={actions.set}
           onTest={actions.test} onSave={actions.save} onCancel={() => s.setEditing(null)} />
       ) : (
         <div className="connector-card__actions">

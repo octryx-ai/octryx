@@ -53,28 +53,20 @@ async def record_gateway_tests(
     run = await active_run_for_session(db, session_id)
     if run is None:
         return False
-    from ..agent_gateway.command_match import command_segments, segment_matches
-    from ..agent_gateway.tool_check import shell_command
-    from ..agent_gateway.verification import _order_key, _parameters
+    from ..agent_gateway.recorded_calls import call_parameters, in_report_order, runs_command
     from .octryx.hooks import test_prefixes
 
     prefixes = test_prefixes(policy)
-
-    def is_test(row: ToolCall) -> bool:
-        command = shell_command(row.tool_name, _parameters(row))
-        segments = command_segments(command) if command is not None else None
-        return bool(segments) and any(segment_matches(segment, prefix) for segment in segments for prefix in prefixes)
-
-    tests = sorted((row for row in tool_calls if is_test(row)), key=_order_key)
+    tests = in_report_order(row for row in tool_calls if runs_command(row, prefixes))
     if not tests:
         return False
     last = tests[-1]
     result = last.result if isinstance(last.result, dict) else {}
     excerpt = str(result.get("excerpt") or "")
     green = last.status == "success" and result.get("is_error") is False
-    parsed, files = bash_test_results(_parameters(last), excerpt)
+    parsed, files = bash_test_results(call_parameters(last), excerpt)
     outcome = classify({**result, "exit_code": 0} if green else result,
-                       command=str(_parameters(last).get("command") or ""), parsed_results=parsed.executed())
+                       command=str(call_parameters(last).get("command") or ""), parsed_results=parsed.executed())
     if outcome.kind != RAN:
         return False  # no test ran: nothing to record (the phase's evidence says why)
     run = await lock_run(db, run)

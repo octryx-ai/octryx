@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from app.models import ToolCall, WorkflowRun, WorkflowRunEvent
 from app.services.agent_gateway.policy import load_workspace_policy
-from app.services.agent_gateway.tool_decision import decide_tool_check
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.workflow_runs.gateway_tests import record_gateway_tests
 from app.services.workflow_runs.octryx.stop import run_stop
 from app.services.workflow_runs.records import active_run_for_session

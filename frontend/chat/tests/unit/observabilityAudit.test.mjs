@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { resolveAdminAreaForTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { resolveAdminAreaForTab } from "../../src/features/navigation/adminPanelAreas.ts";
 import { auditDiffLines, auditQuery } from "../../src/admin/components/observability/auditModel.ts";
 
 test("the Audit log lives in Observability → Govern", () => {

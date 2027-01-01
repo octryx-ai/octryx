@@ -4,8 +4,8 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from app.services.model_gateway import bundled_litellm, bundled_routes
 from app.services.model_gateway.health import state
+from app.services.provider_setup import bundled_litellm, bundled_routes
 
 URL = "http://127.0.0.1:4000"
 

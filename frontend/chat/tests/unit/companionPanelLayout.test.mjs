@@ -16,7 +16,7 @@ import TestRenderer from "react-test-renderer";
 import { badgeCount, groupAttention } from "../../src/chat/companion/companionGroups.ts";
 import { companionLabel } from "../../src/chat/companion/companionModel.ts";
 import { readAttention, readAttentionItem } from "../../src/chat/companion/companionRead.ts";
-import { cardParts, itemTitle } from "../../src/chat/companion/companionLabels.ts";
+import { cardParts, itemTitle } from "../../src/features/companion/companionLabels.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");

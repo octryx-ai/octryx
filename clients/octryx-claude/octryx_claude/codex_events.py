@@ -18,7 +18,8 @@ MAX_ROLLOUT_TAIL = 4 * 1024 * 1024
 
 _WINDOW_KEYS = ("used_percent", "window_minutes", "resets_at")
 _LIMIT_KINDS = {"usageLimitExceeded": "usage_limit", "rateLimitExceeded": "rate_limit"}
-_HTTP_KINDS = ("httpConnectionFailed", "responseStreamConnectionFailed")
+_HTTP_KINDS = ("httpConnectionFailed", "responseStreamConnectionFailed",
+               "responseStreamDisconnected", "responseTooManyFailedAttempts")
 # The platform keeps the decision's own record; the chat shows only that the call was refused.
 DENIED = "Octryx policy denied this tool call."
 
@@ -73,7 +74,9 @@ def limit_code(error: Any) -> str:
     info = error.get("codexErrorInfo")
     if isinstance(info, str) and info in _LIMIT_KINDS:
         return _LIMIT_KINDS[info]
-    if isinstance(info, dict) and any((info.get(kind) or {}).get("httpStatusCode") == 429 for kind in _HTTP_KINDS):
+    if isinstance(info, dict) and any(
+        isinstance(detail := info.get(kind), dict) and detail.get("httpStatusCode") == 429 for kind in _HTTP_KINDS
+    ):
         return "rate_limit"
     return codex_limit_code({"type": "error", "error": {"message": str(error.get("message") or "")}})
 

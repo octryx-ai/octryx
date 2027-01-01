@@ -1,9 +1,10 @@
-"""Background worker that sends due outbound webhook deliveries."""
+"""Background worker that sends due outbound webhook deliveries, and the callback batch it is wired with."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -12,10 +13,11 @@ from ..background_worker_state import (
     record_background_worker_failure,
     record_background_worker_success,
 )
-from ..workspace_integrations.invocations.callbacks import process_invocation_callbacks
 from .delivery import process_outbound_webhook_delivery_batch
 
 logger = logging.getLogger(__name__)
+# Sends what is due, in a database session of its own, and returns how many it handled.
+CallbackBatch = Callable[[AsyncSession], Awaitable[int]]
 
 
 class OutboundWebhookWorker:
@@ -23,15 +25,19 @@ class OutboundWebhookWorker:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         *,
+        process_callbacks: CallbackBatch | None,  # None switches the callbacks off, with a warning
         poll_interval_seconds: float = 2.0,
     ):
         self._session_factory = session_factory
+        self._process_callbacks = process_callbacks
         self._poll_interval_seconds = poll_interval_seconds
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
         if self._task is not None and not self._task.done():
             return
+        if self._process_callbacks is None:
+            logger.warning("Outbound webhook worker has no callback batch: invocation callbacks are not sent")
         self._task = asyncio.create_task(self._run_loop())
 
     async def stop(self) -> None:
@@ -49,8 +55,9 @@ class OutboundWebhookWorker:
         try:
             async with self._session_factory() as db:
                 processed = await process_outbound_webhook_delivery_batch(db)
-            async with self._session_factory() as db:
-                processed += await process_invocation_callbacks(db)
+            if self._process_callbacks is not None:
+                async with self._session_factory() as db:
+                    processed += await self._process_callbacks(db)
             await record_background_worker_success(
                 self._session_factory,
                 worker_name="outbound_webhook_worker",

@@ -5,11 +5,11 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 from .agent_mode import DEFAULT_AGENT_MODE_KEY
-from .workflow_routing.policy_intent import resolve_workflow_intent_from_resolution
-from .workflow_routing.support_signature import (
+from .support_signature import (
     match_support_request_signature,
     support_request_signature_enabled,
 )
+from .workflow_selection.policy_intent import resolve_workflow_intent_from_resolution
 
 ROUTING_INTENTS = frozenset(
     {"coding", "documentation", "knowledge", "admin_control", "operations", "diagnosis", "support_request"}
@@ -23,7 +23,7 @@ ROUTING_INTENT_SOURCE_DEFAULT = "default"
 # Support-request error-signature classifier: pattern recognition on factual
 # error evidence (stack traces, exceptions, timeouts) — the single allowed
 # matcher in explicit routing mode, with its own switch
-# ``support_request_signature_classifier`` (workflow_routing.support_signature).
+# ``support_request_signature_classifier`` (support_signature).
 ROUTING_INTENT_SOURCE_SIGNATURE = "signature"
 EXPLICIT_CODING_AGENT_TYPES = frozenset({"change", "coding"})
 
@@ -112,6 +112,38 @@ class _Routing(NamedTuple):
     reason: str
     source: str
     confidence: float
+
+
+class TurnRouting(NamedTuple):
+    intent: str
+    reason: str
+    source: str
+    confidence: float
+    effective_agent_type: str
+
+
+def resolve_turn_routing(
+    *,
+    clean_prompt: str,
+    normalized_agent_type: str,
+    agent_id: str,
+    agent_type_explicit: bool,
+    routing_intent_override: str | None,
+    routing_reason_override: str | None,
+    support_request_signature: bool,
+    workflow_routing_policy_resolution: dict[str, Any] | None,
+) -> TurnRouting:
+    routing = _routing_for_turn(
+        clean_prompt=clean_prompt, normalized_agent_type_key=normalized_agent_type.lower(),
+        agent_type_explicit=agent_type_explicit, routing_intent_override=routing_intent_override,
+        routing_reason_override=routing_reason_override, support_request_signature=support_request_signature,
+        workflow_routing_policy_resolution=workflow_routing_policy_resolution,
+    )
+    effective_agent_type, routing = _effective_agent_type(
+        routing, clean_prompt=clean_prompt, normalized_agent_type=normalized_agent_type, agent_id=agent_id,
+        agent_type_explicit=agent_type_explicit, explicit_target_selected=bool(str(agent_id or "").strip()),
+    )
+    return TurnRouting(*routing, effective_agent_type=effective_agent_type)
 
 
 def _routing_for_turn(

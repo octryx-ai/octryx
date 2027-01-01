@@ -18,8 +18,8 @@ from ....models import (
 from ...prompt_catalog import prompt_set_scope, render_prompt
 from ...prompt_catalog.out_of_turn import prompt_set_for
 from ..cicd_serializers import serialize_cicd_pipeline_trace
-from ..jira_values import blank_to_none, object_value, parse_datetime
 from ..related_rows import CICD_PROVIDER, REPOSITORY_PROFILE, load_optional_related
+from ..work_item_values import blank_to_none, object_value, parse_datetime
 
 FAILURE_TYPES = {
     "compile_failure",

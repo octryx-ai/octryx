@@ -61,6 +61,23 @@ async def test_admin_panel_can_manage_multiple_channel_instances(client, db):
     assert any(channel["plugin_id"] == "msteams" for channel in templates_resp.json())
 
 
+async def _sign_in_as_viewer(client, db):
+    from tests.policy_engine_support import grant_role
+
+    viewer = User(
+        username="channel-viewer",
+        email="channel-viewer@example.com",
+        password_hash=hash_password("testpass123"),
+        is_active=True,
+    )
+    db.add(viewer)
+    await db.flush()
+    await grant_role(db, viewer.id, "viewer")
+    await client.post("/admin/logout")
+    viewer_login = await client.post("/admin/login", data={"username": "channel-viewer", "password": "testpass123"})
+    assert viewer_login.status_code == 303
+
+
 @pytest.mark.asyncio
 async def test_admin_panel_lists_channel_sessions_for_admins_only(client, db):
     login_resp = await client.post("/admin/login", data={"username": "admin", "password": ADMIN_PASSWORD})
@@ -116,18 +133,7 @@ async def test_admin_panel_lists_channel_sessions_for_admins_only(client, db):
     assert row["project_name"] == project.name
     assert row["message_count"] == 2
 
-    viewer = User(
-        username="channel-viewer",
-        email="channel-viewer@example.com",
-        password_hash=hash_password("testpass123"),
-        is_active=True,
-    )
-    db.add(viewer)
-    await db.commit()
-    await client.post("/admin/logout")
-    viewer_login = await client.post("/admin/login", data={"username": "channel-viewer", "password": "testpass123"})
-    assert viewer_login.status_code == 303
-
+    await _sign_in_as_viewer(client, db)
     denied = await client.get("/admin/chat/api/panel/channel-sessions")
     assert denied.status_code == 403
 

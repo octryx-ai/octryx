@@ -8,9 +8,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...content_security.model_call_scope import ModelCallScope, model_call_scope, workspace_call
+from ...content_contract.model_call_scope import ModelCallScope, model_call_scope, workspace_call
+from ...model_answer_json import first_json_object
 from ...model_gateway.dispatch_admission import admit_runtimes_for_dispatch
-from ..research.model import first_json_object
 
 logger = logging.getLogger(__name__)
 

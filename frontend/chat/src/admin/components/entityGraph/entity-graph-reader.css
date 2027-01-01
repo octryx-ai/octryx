@@ -29,6 +29,7 @@
 .entity-graph__entity[data-matched] .entity-graph__entity-name { color: var(--accent); }
 /* Full names: wrap, never truncate. */
 .entity-graph__entity-name { font-size: var(--ds-text-md); font-weight: var(--ds-weight-strong); overflow-wrap: anywhere; }
+.entity-graph__entity-source { font-size: var(--ds-text-xs); color: var(--muted-strong); overflow-wrap: anywhere; }
 .entity-graph__entity-basis { font-size: var(--ds-text-xs); color: var(--text); overflow-wrap: anywhere; }
 .entity-graph__entity-meta { font-size: var(--ds-text-xs); color: var(--muted-strong); }
 
@@ -36,3 +37,23 @@
 .entity-graph__all-relations > summary { cursor: pointer; padding: 4px 0; font-size: var(--ds-text-sm); color: var(--muted-strong); border-radius: var(--ds-radius-sm); }
 .entity-graph__all-relations > summary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .entity-graph__all-relations[open] > summary { margin-bottom: 8px; }
+.entity-graph__all-relations td { overflow-wrap: anywhere; }
+
+/* Filter over relationships that are already loaded. */
+.kg-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
+.kg-filter input { flex: 1 1 14rem; min-width: 0; max-width: 28rem; }
+.kg-filter__count { font-size: var(--ds-text-sm); color: var(--muted-strong); font-variant-numeric: tabular-nums; }
+
+/* Narrow graph: each relationship reads as one block, its column names in front of the values. */
+@container kg (max-width: 39.99rem) {
+  .entity-graph__all-relations .admin-panel__table { min-width: 0; }
+  .entity-graph__all-relations :is(table, tbody, tr, td) { display: block; width: auto; height: auto; }
+  .entity-graph__all-relations thead { display: none; }
+  .entity-graph__all-relations tr { padding: var(--ds-space-2) 0; border-top: 1px solid var(--border-soft); }
+  .entity-graph__all-relations tbody td { padding: var(--ds-space-1) var(--ds-space-2); border: 0; }
+  .entity-graph__all-relations td::before { content: attr(data-label); display: block; font-size: var(--ds-text-xs); color: var(--muted-strong); }
+}
+@media (pointer: coarse) {
+  .entity-graph__entity, .kg-filter :is(input, button), .entity-graph__all-relations > .admin-panel__action-btn { min-height: var(--ds-control-touch); }
+  .entity-graph__all-relations > summary { padding: var(--ds-space-3) 0; }
+}

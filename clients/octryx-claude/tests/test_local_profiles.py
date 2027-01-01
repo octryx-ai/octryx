@@ -193,3 +193,16 @@ async def test_every_tool_that_is_not_a_plain_read_asks_the_phone(state, home, m
     # Allow by default, block as an admin option: reading the web asks nobody.
     for tool in ("WebSearch", "WebFetch"):
         assert await hook({"tool_name": tool}, "t3", None) == {"continue_": True}
+
+
+def test_missing_claude_reports_a_session_refusal(state, home, monkeypatch):
+    from octryx_claude import launch
+    from octryx_claude.device_session import SessionRefusedError
+
+    def missing():
+        raise launch.LaunchRefusedError("claude_not_found")
+
+    local_profiles.connect(state, _profile(home, ".claude-private"), name="private")
+    monkeypatch.setattr(launch, "resolve_claude", missing)
+    with pytest.raises(SessionRefusedError, match="claude_not_found"):
+        prepare_local(state, "private")

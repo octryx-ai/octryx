@@ -2,19 +2,20 @@
 // new repository comes from, the connections and Git candidates, and the custom REST catalog, problems and refusal.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { repositoryConnectionOf } from "./connectorConfig";
-import type { ConnectorConfig, SourceConnector } from "./connectorTypes";
-import { initialForm, resetScope, validate } from "./connectorFormModel";
+import { repositoryConnectionOf } from "../../../features/workspaceKnowledge/connectorConfig";
+import type { ConnectorConfig, SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
+import { useInstalledConnectors } from "../../../features/connectors/installedConnectors";
+import { CONNECTOR_KINDS, initialForm, resetScope, validate } from "./connectorFormModel";
 import type { FormState } from "./connectorFormModel";
-import { useGitCandidates } from "./KnowledgeGitConnectionSelect";
+import { useGitCandidates } from "./useGitCandidates";
 import { connectionRepositoriesApi } from "./connectionRepositoriesApi";
 import type { RepositoryConnection } from "./connectionRepositoriesApi";
-import { requestedAddSource } from "./sourceLinks";
+import { requestedAddSource } from "../../../features/workspaceKnowledge/sourceLinks";
 import { useRestCatalog } from "./rest/restSourceApi";
-import { REST_KIND } from "./rest/restSourceForm";
-import { livePathProblems, restKnowledgeProblems } from "./rest/restSourceRules";
-import { restRefusalOf } from "./rest/restSourceRefusals";
-import type { Refusal } from "./rest/restSourceRefusals";
+import { REST_KIND } from "../../../features/workspaceKnowledge/rest/restSourceForm";
+import { livePathProblems, restKnowledgeProblems } from "../../../features/workspaceKnowledge/rest/restSourceRules";
+import { restRefusalOf } from "../../../features/workspaceKnowledge/rest/restSourceRefusals";
+import type { Refusal } from "../../../features/workspaceKnowledge/rest/restSourceRefusals";
 
 // The Bitbucket connections a new Git repository source may be added from; none (or a reader's 403) hides the choice.
 function useRepositoryConnections(workspaceId: string | undefined, wanted: boolean): RepositoryConnection[] {
@@ -34,17 +35,27 @@ type FormInput = {
   editing: SourceConnector | null;
   workspaceId?: string;
   onOwnActions?: (own: boolean) => void;
-  isPlatformAdmin: boolean;
   saveRefusal: unknown;
 };
 
-export function useConnectorForm({ editing, workspaceId, onOwnActions, isPlatformAdmin, saveRefusal }: FormInput) {
+export function useConnectorForm({ editing, workspaceId, onOwnActions, saveRefusal }: FormInput) {
   // A link may open "Add source" on a git repository from a connection (Repositories, a connection's page).
   const asked = editing ? null : requestedAddSource(typeof window === "undefined" ? "" : window.location?.search ?? "");
   const [form, setForm] = useState<FormState>(() => {
     const initial = initialForm(editing);
-    return asked?.kind === "git_repository" ? { ...initial, ...resetScope("git_repository") } : initial;
+    return asked?.kind === "git_repository" && CONNECTOR_KINDS.includes(asked.kind) ? { ...initial, ...resetScope("git_repository") } : initial;
   });
+  // A new source offers the installed systems only, and starts on the first when its own is not installed. The system
+  // of an existing source is fixed, so editing needs no list.
+  const listed = !editing;
+  const installed = useInstalledConnectors(listed);
+  const kinds = !listed ? CONNECTOR_KINDS
+    : CONNECTOR_KINDS.filter((kind) => installed.native.some((entry) => entry.knowledge && entry.key === kind));
+  const offered = kinds.includes(form.kind);
+  const firstKind = kinds[0];
+  useEffect(() => {
+    if (!offered && firstKind) setForm((current) => ({ ...current, ...resetScope(firstKind) }));
+  }, [offered, firstKind]);
   const [repositoryFrom, setRepositoryFrom] = useState<"url" | "connection">(asked?.fromConnection ? "connection" : "url");
   const connections = useRepositoryConnections(workspaceId, !editing && form.kind === "git_repository");
   const fromConnection = !editing && form.kind === "git_repository" && Boolean(workspaceId) && connections.length > 0
@@ -65,7 +76,7 @@ export function useConnectorForm({ editing, workspaceId, onOwnActions, isPlatfor
   useEffect(() => { if (saveRefusal) setRestRefusal(restRefusalOf(saveRefusal)); }, [saveRefusal]);
 
   return {
-    asked, form, setForm, set, repositoryFrom, setRepositoryFrom, connections, fromConnection, problem, setProblem, gitByUrl, git, linked,
+    installed, listed, kinds, offered, asked, form, setForm, set, repositoryFrom, setRepositoryFrom, connections, fromConnection, problem, setProblem, gitByUrl, git, linked,
     setConnection, rest, catalog, showRestProblems, setShowRestProblems, restRefusal, setRestRefusal,
   };
 }
@@ -101,7 +112,7 @@ export async function submitConnectorForm(event: FormEvent, s: ConnectorFormStat
 }) {
   const { form, setForm, fromConnection, rest, setShowRestProblems, setRestRefusal, setProblem } = s;
   event.preventDefault();
-  if (fromConnection) return;
+  if (fromConnection || !s.offered) return;
   if (rest) {
     setShowRestProblems(true);
     setRestRefusal(null);

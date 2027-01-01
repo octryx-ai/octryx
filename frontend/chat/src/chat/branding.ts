@@ -1,4 +1,4 @@
-import { DEFAULT_BRANDING } from "./defaultBranding";
+import { DEFAULT_BRANDING } from "../features/branding/defaultBranding";
 
 type BrandingLike = (Partial<typeof DEFAULT_BRANDING> & { enabled?: boolean }) | null | undefined;
 

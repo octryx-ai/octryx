@@ -1,6 +1,8 @@
 import { AttachIcon } from "./composerIcons";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
+import { useLocale } from "../i18n/index";
+import { composerCopy } from "./composer/composerCopy";
 import { formatBytes } from "./composerShellHelpers";
 import type { DraftAttachment } from "./useComposerInteractions.types";
 
@@ -57,14 +59,15 @@ export function ComposerInputEnhancements({
 
 function SlashCommandPopup({ slashCommand, slashCommands, setComposerValue, setSlashCommand, handleSend }:
   Pick<EnhancementProps, "slashCommand" | "slashCommands" | "setComposerValue" | "setSlashCommand" | "handleSend">) {
+  const copy = composerCopy(useLocale());
   const filteredSlashCommands = slashCommands.filter((command) =>
     command.name.startsWith(slashCommand.query),
   );
   return (
     <div className="composer-popup composer-popup--command">
       <div className="composer-popup__header">
-        <span className="composer-popup__title">Commands</span>
-        <span className="composer-popup__hint">Run directly</span>
+        <span className="composer-popup__title">{copy.commands}</span>
+        <span className="composer-popup__hint">{copy.commandsHint}</span>
       </div>
       {filteredSlashCommands.length > 0 ? (
         filteredSlashCommands.map((command) => (
@@ -81,16 +84,14 @@ function SlashCommandPopup({ slashCommand, slashCommands, setComposerValue, setS
           >
             <span className="composer-popup__name">/{command.name}</span>
             <span className="composer-popup__desc">
-              {command.description}
+              {copy.commandDescription(command.name, command.description)}
             </span>
           </button>
         ))
       ) : (
         <div className="composer-popup__empty">
-          <span className="composer-popup__title">No command matches</span>
-          <span className="composer-popup__hint">
-            Try a different slash keyword.
-          </span>
+          <span className="composer-popup__title">{copy.noCommand}</span>
+          <span className="composer-popup__hint">{copy.noCommandHint}</span>
         </div>
       )}
     </div>
@@ -99,11 +100,12 @@ function SlashCommandPopup({ slashCommand, slashCommands, setComposerValue, setS
 
 function AgentMentionPopup({ groupedAgentOptions, handleSelectAtAgent }:
   Pick<EnhancementProps, "groupedAgentOptions" | "handleSelectAtAgent">) {
+  const copy = composerCopy(useLocale());
   return (
     <div className="composer-popup composer-popup--mention">
       <div className="composer-popup__header">
-        <span className="composer-popup__title">Agents</span>
-        <span className="composer-popup__hint">Mention in message</span>
+        <span className="composer-popup__title">{copy.agents}</span>
+        <span className="composer-popup__hint">{copy.agentsHint}</span>
       </div>
       {groupedAgentOptions.map((group) => (
         <div key={group.label} className="composer-popup__group">
@@ -134,12 +136,13 @@ function AgentMentionPopup({ groupedAgentOptions, handleSelectAtAgent }:
 
 function DraftAttachmentList({ draftAttachments, uploadingAttachments, removeDraftAttachment }:
   Pick<EnhancementProps, "draftAttachments" | "uploadingAttachments" | "removeDraftAttachment">) {
+  const copy = composerCopy(useLocale());
   return (
     <div className="composer-attachments" aria-live="polite">
       <div className="composer-attachments__header">
         <span className="composer-attachments__label">
           <AttachIcon />
-          <span>Attachments</span>
+          <span>{copy.attachments}</span>
         </span>
         {draftAttachments.length > 0 ? (
           <span className="composer-attachments__count">
@@ -165,16 +168,17 @@ function DraftAttachmentList({ draftAttachments, uploadingAttachments, removeDra
             <button
               type="button"
               className="composer-attachment-chip__remove"
-              title={`Remove ${attachment.name}`}
+              title={copy.removeFile(attachment.name)}
+              aria-label={copy.removeFile(attachment.name)}
               onClick={() => removeDraftAttachment(attachment.id)}
             >
-              Remove
+              {copy.remove}
             </button>
           </div>
         ))}
         {uploadingAttachments ? (
           <div className="composer-attachment-chip composer-attachment-chip--status">
-            Uploading attachments…
+            {copy.uploading}
           </div>
         ) : null}
       </div>

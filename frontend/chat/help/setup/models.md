@@ -2,7 +2,7 @@
 title: Set up the models
 ---
 
-Choose a provider and a default model cleared for your data, so agents can answer at all.
+Check your provider and choose a default model approved for the data you plan to use.
 
 ### Next steps
 - [Open Providers](/chat?area=admin&tab=providers)

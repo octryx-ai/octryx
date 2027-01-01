@@ -11,7 +11,7 @@ SEAT_MODELS_KEY = "seat_models"
 # Whether a seat session may also call the Workspace's company (governed) models, billed to the
 # Workspace budget under the governed checks. Default false: a seat session uses the subscription only.
 SEAT_ALLOWS_GOVERNED_MODELS_KEY = "seat_allows_governed_models"
-# The Codex seat (a person's own ChatGPT login through ``model_gateway/inbound/codex_seat``): its own switch, the
+# The Codex seat (a person's own ChatGPT login through ``gateway_requests/codex_seat``): its own switch, the
 # same values and the same classification rules as ``seat_mode``. Default forbidden.
 CODEX_SEAT_MODE_KEY = "codex_seat_mode"
 # The Codex models a Codex seat session may call; absent: every Codex model (Codex picks its own).
@@ -25,14 +25,12 @@ SEAT_MODES = frozenset({SEAT_MODE_FORBIDDEN, SEAT_MODE_ALLOWED})
 
 
 def _baseline() -> tuple[str, ...]:
-    import json
-    from pathlib import Path
 
+    from ..workflow_run_contracts.seat_models import model_settings
     from .engine_keys import ENGINE_CLAUDE_CODE
     from .review_keys import DEFAULT_MODELS
 
-    seats = json.loads((Path(__file__).parents[1] / "workflow_runs" / "octryx" / "seat_models.json").read_text(
-        encoding="utf-8"))
+    seats = model_settings()
     # One source with the model data: every default model, the reviewer's included, is admitted.
     models = [*(seats.get("seat_baseline_also") or []), *dict(seats.get("installation_defaults") or {}).values(),
               DEFAULT_MODELS[ENGINE_CLAUDE_CODE]]

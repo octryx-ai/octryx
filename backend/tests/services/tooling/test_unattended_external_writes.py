@@ -7,10 +7,10 @@ from sqlalchemy import select
 
 from app.models import Session, User
 from app.models import Session as AgentSession
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.tool_approval.gate import enforce_tool_approval
-from app.services.tool_approval.policy import platform_default, set_platform_default
 from app.services.tool_approval.write_kinds import unattended_external_write
+from app.services.tool_approval_policy import platform_default, set_platform_default
 from app.tools.context import ToolContext
 
 WRITE_TOOL = "add_jira_comment"

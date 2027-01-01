@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...models import WorkflowRun
-from ..workflow_runs.platform.repo_ref import parse_repository
+from ..repository_identity import parse_repository
 from .providers import POST_TOOLS, pr_key
 from .starter import CONTEXT_KEY
 

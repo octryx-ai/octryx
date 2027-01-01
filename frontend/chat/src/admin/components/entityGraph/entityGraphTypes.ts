@@ -12,10 +12,11 @@ export type EntityGraphNode = {
   trust_level: string;
   // True for a node that matched the query itself (not one shown as a match's neighbour).
   matched?: boolean;
-  layer?: GraphLayer;
+  layer?: GraphLayer | "evidence";
 };
 
 export type GraphEvidence = {
+  repository?: import("../../../features/workspaceKnowledge/workspaceKnowledgeTypes").RepositoryOrigin;
   citation?: string;
   cite_as?: string;
   evidence_key?: string;
@@ -38,12 +39,13 @@ export type EntityGraphEdge = GraphEvidence & {
   target: string;
   edge_type: string;
   description: string;
-  layer?: GraphLayer;
+  layer?: GraphLayer | "evidence";
   // Every span a structured edge rests on (both ends of a comparison, for instance).
   citations?: GraphEvidence[];
 };
 
 export type EntityGraphStats = {
+  matching_sources?: number;
   shown_nodes: number;
   shown_edges: number;
   total_nodes: number | null;
@@ -53,6 +55,8 @@ export type EntityGraphStats = {
   // Null without a query; the number of matched nodes shown with one.
   matched_nodes?: number | null;
   match_limit?: number;
+  // Readable structured entities whose name matches the search; null without one. Page 0 is the search window.
+  structured_matches?: { total: number; page: number; page_size: number; has_next: boolean } | null;
   // "project": totals cover the selected workspace plus instance-global entities; "instance": everything.
   scope?: "project" | "instance";
   counts_scope?: "visible";
@@ -89,6 +93,12 @@ export type EntityNodeClaim = GraphEvidence & {
 };
 
 export type EntityNodeRelation = GraphEvidence & {
+  provenance?: {
+    state: string;
+    citations: GraphEvidence[];
+    path_evidence?: GraphEvidence[];
+    source_links?: GraphEvidence[];
+  };
   edge_type: string;
   direction: "in" | "out";
   peer_id: string;

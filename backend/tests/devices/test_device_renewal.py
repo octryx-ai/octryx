@@ -11,9 +11,9 @@ from sqlalchemy import event
 
 from app.models import UserDevice
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.devices.contract import DEVICE_AUDIENCE
 from app.services.devices.credential import revoke_device_grant, revoke_user_device_grants
 from app.services.devices.renewal import renew_device_credential, renewal_payload
+from app.services.oauth_provider.audiences import DEVICE_AUDIENCE
 from tests.devices.device_support import (
     device_with_grant,
     keyed_device,

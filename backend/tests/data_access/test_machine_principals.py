@@ -8,9 +8,9 @@ from sqlalchemy import select
 from app.models import ChannelConfig, ConnectorWatcher, DeviceJob, Webhook
 from app.services.data_access import current_viewer, request_scope
 from app.services.data_access.machine_principal import bind_authenticated_owner
-from app.services.devices.contract import DEVICE_AUDIENCE
 from app.services.devices.credential import DeviceCredential, resolve_device_credential
 from app.services.inbound_alerts.signature import TIMESTAMP_HEADER, sign_timestamped
+from app.services.oauth_provider.audiences import DEVICE_AUDIENCE
 from app.services.plugins.package import files_from_folder
 from app.services.plugins.ui import issue_token
 from app.services.project.private_workspace import ensure_private_workspace

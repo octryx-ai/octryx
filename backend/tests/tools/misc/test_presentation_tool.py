@@ -172,7 +172,7 @@ def test_max_slides_trims_but_keeps_the_open_points_slide(tmp_path, composer_tem
 
 
 def test_the_composer_is_available_in_diagnosis_mode():
-    from app.tools.definitions import (
+    from app.tool_definitions import (
         get_tool_definition_metadata,
         is_tool_definition_available_for_agent_type,
     )

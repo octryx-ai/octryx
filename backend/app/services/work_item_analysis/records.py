@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AgentBoardMessage, User, WorkItem, WorkItemAnalysis
 from ...time_utils import utc_now
 from ..agent_board.messages import AUTHOR_AGENT, Author, post_message
-from ..agent_gateway.presence import session_key_hash
+from ..work_claims.agent_session import session_key_hash
 
 NOTE_KIND = "analysis"
 NOTE_AUTHOR_TYPE = "agent"

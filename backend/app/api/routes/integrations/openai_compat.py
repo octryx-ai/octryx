@@ -15,6 +15,7 @@ from ....db import get_db
 from ....models import Session, User
 from ....services.auth import get_current_user
 from ....services.data_access import background_viewer, reading_as
+from ....services.knowledge.turn_captures import capture_completed_turn
 from ....services.workspace_integrations.invocations.openai_compat import (
     answer_text,
     chunk,
@@ -144,7 +145,8 @@ async def chat_completions(request: Request, body: dict[str, Any] = Body(...),
             db, user, workspace_id, kind=target.kind, key=target.key,
             raw_input={"prompt": prompt_of(body["messages"], in_thread=bool(thread))},
             idempotency_key=_idempotency_key(request), callback_url=None, key_scopes=_key_scopes(request),
-            api_key_id=getattr(request.state, "api_key_id", None), thread_id=thread)
+            api_key_id=getattr(request.state, "api_key_id", None), thread_id=thread,
+            on_turn_completed=capture_completed_turn)
     except HTTPException as error:
         detail = error.detail if isinstance(error.detail, dict) else {"message": str(error.detail)}
         return openai_error(error.status_code, str(detail.get("code") or "request_refused"),

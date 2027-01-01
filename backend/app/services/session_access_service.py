@@ -83,11 +83,12 @@ async def require_grant_authority(db: AsyncSession, *, session_id: str, user_id:
     # 404 when the caller cannot see the session, like an unknown id; 403 for a lower role.
     from fastapi import HTTPException
 
-    from .admin.governance.admin_access_service import is_global_admin
-    from .session.collaboration import get_session_access_role
+    from app.services.authorization.authority import is_global_admin
+
+    from .session_contracts.access import get_session_access_role
 
     if await is_global_admin(db, user_id):
-        from .project.private_workspace import refuse_foreign_private_session
+        from .workspace_access.private_workspace import refuse_foreign_private_session
 
         if await db.get(Session, session_id) is None or await refuse_foreign_private_session(db, session_id, user_id):
             raise HTTPException(status_code=404, detail="Session not found")

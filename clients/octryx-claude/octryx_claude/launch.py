@@ -35,6 +35,7 @@ from .platform import (
     HEADER_WORK_ITEM,
     HEADER_WORKFLOW_RUN,
     HEADER_WORKSPACE,
+    valid_header_value,
 )
 from .state import HOME_ENV
 
@@ -64,6 +65,16 @@ def custom_headers(session_key: str, workspace_id: str, work_item: str, seat_cre
 
 def valid_seat_credential(value: object) -> bool:
     return isinstance(value, str) and bool(_SEAT_CREDENTIAL.match(value))
+
+
+def configured_aliases(config: dict) -> dict[str, str]:
+    raw = config.get("aliases") if isinstance(config.get("aliases"), dict) else {}
+    aliases = dict(DEFAULT_ALIASES)
+    for key in aliases:
+        value = str(raw.get(key) or "")
+        if value and valid_header_value(value):
+            aliases[key] = value
+    return aliases
 
 
 def model_env(*, base_url: str, session_key: str, workspace_id: str, work_item: str,
@@ -185,6 +196,7 @@ __all__ = [
     "DEFAULT_ALIASES",
     "HEADER_SEAT_CREDENTIAL",
     "build_child_env",
+    "configured_aliases",
     "custom_headers",
     "model_env",
     "policy_summary",

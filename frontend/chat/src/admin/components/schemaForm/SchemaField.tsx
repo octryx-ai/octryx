@@ -4,30 +4,10 @@ import { SchemaChecklistWidget, SchemaItemsWidget, SchemaMapWidget, SchemaTagsWi
 import { SchemaObjectWidget, SchemaUnionWidget } from "./SchemaObjectFields";
 import { SchemaScalarWidget } from "./SchemaScalarWidgets";
 import { errorsAt, useSchemaFormContext } from "./schemaFormContext";
-import type { JsonSchema } from "./schemaFormTypes";
+import type { SchemaFieldProps, WidgetProps } from "./schemaFieldTypes";
+export type { SchemaFieldProps, WidgetProps } from "./schemaFieldTypes";
 import { fieldDomId } from "./schemaPointer";
-import { describeField, type FieldModel, type SchemaWidget } from "./schemaWidgets";
-
-export interface SchemaFieldProps {
-  pointer: string;
-  /** Property name (or item label); humanized unless `label` is given. */
-  name: string;
-  schema: JsonSchema;
-  required: boolean;
-  value: unknown;
-  onChange: (next: unknown) => void;
-  /** Verbatim label, e.g. a map key. */
-  label?: string;
-}
-
-export interface WidgetProps {
-  model: FieldModel;
-  id: string;
-  value: unknown;
-  onChange: (next: unknown) => void;
-  describedBy: string | undefined;
-  invalid: boolean;
-}
+import { describeField, type SchemaWidget } from "./schemaWidgets";
 
 const GROUP_WIDGETS = new Set<SchemaWidget>(["object", "union", "items", "map", "checklist"]);
 /** Widgets that show every message below their pointer (they render no nested fields). */
@@ -36,17 +16,17 @@ const NESTED_ERROR_WIDGETS = new Set<SchemaWidget>(["json", "unsupported", "tags
 function DefaultWidget(props: WidgetProps): ReactNode {
   switch (props.model.widget) {
     case "object":
-      return <SchemaObjectWidget {...props} />;
+      return <SchemaObjectWidget Field={SchemaField} {...props} />;
     case "union":
-      return <SchemaUnionWidget {...props} />;
+      return <SchemaUnionWidget Field={SchemaField} {...props} />;
     case "tags":
       return <SchemaTagsWidget {...props} />;
     case "checklist":
       return <SchemaChecklistWidget {...props} />;
     case "items":
-      return <SchemaItemsWidget {...props} />;
+      return <SchemaItemsWidget Field={SchemaField} {...props} />;
     case "map":
-      return <SchemaMapWidget {...props} />;
+      return <SchemaMapWidget Field={SchemaField} {...props} />;
     default:
       return <SchemaScalarWidget {...props} />;
   }

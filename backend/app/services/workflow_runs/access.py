@@ -9,8 +9,9 @@ from ...models.project import private_guard
 from ...models.runtime.secure_work import WorkItem
 from ..access_control import WORKSPACE_NOT_FOUND_MESSAGE
 from ..linked_accounts.resolution import account_identifiers
-from ..project.private_workspace import foreign_private, is_private, refuse_foreign_private
 from ..secure_work.access import work_item_in_scope, work_scope_project_ids
+from ..workspace_access.access_decision import decision
+from ..workspace_access.private_workspace import foreign_private, is_private, refuse_foreign_private
 from .records import WorkflowRunError, lock_run
 from .responsible import ACTION_TAKE_OVER, is_responsible
 
@@ -87,12 +88,11 @@ async def run_access(db: AsyncSession, run: WorkflowRun | None, user: User) -> s
     if run is None:
         return "none"
     scope = await work_scope_project_ids(db, user)
-    if run.requested_by == user.id and not (run.project_id and await refuse_foreign_private(db, run.project_id,
-                                                                                            user.id)):
-        return "write"
-    if not await _visible(db, user, scope, run.project_id):
+    visible = await _visible(db, user, scope, run.project_id)
+    if not decision(user.id, run.project_id, "workflow.access", allowed=visible,
+                    refusal="workspace_unavailable").allowed:
         return "none"
-    if scope is None:
+    if scope is None or run.requested_by == user.id:
         return "write"
     item = await db.get(WorkItem, run.work_item_id) if run.work_item_id else None
     return "write" if await is_work_item_owner(db, item, user) else "read"
@@ -106,17 +106,30 @@ async def require_run(db: AsyncSession, run_id: str, user: User, *, write: bool 
     if write and access != "write":
         raise WorkflowRunError("run_read_only", "Only the requester, the Work item owner or an admin acts on "
                                                 "this run.", 403)
-    return await lock_run(db, run) if write else run
+    if write:
+        run = await lock_run(db, run)
+        await _claimed_access(db, run, user, write=True)
+    return run
+
+
+async def _claimed_access(db: AsyncSession, run: WorkflowRun, user: User, *, write: bool = False) -> str:
+    # Claiming may wait for another transaction or refresh the run. Earlier rights are no longer authoritative.
+    access = await run_access(db, run, user)
+    if access == "none":
+        raise WorkflowRunError("unknown_run", "The workflow run does not exist.", 404)
+    if write and access != "write":
+        raise WorkflowRunError("run_read_only", "This run is read-only for you.", 403)
+    return access
 
 
 async def require_run_action(db: AsyncSession, run_id: str, user: User, action: str) -> WorkflowRun:
     # A role grants only its current offered decision, never general Run or execution access.
     run = await require_run(db, run_id, user)
-    access = await run_access(db, run, user)
+    run = await lock_run(db, run)
+    access = await _claimed_access(db, run, user)
     if action == ACTION_TAKE_OVER and access != "write":
         raise WorkflowRunError("take_over_not_permitted", "Only the requester, the Work item owner or an admin "
                                                           "takes this run over.", 403)
-    run = await lock_run(db, run)
     if access == "write":
         return run
     from .hitl_actions import authored_decider, decision_actions

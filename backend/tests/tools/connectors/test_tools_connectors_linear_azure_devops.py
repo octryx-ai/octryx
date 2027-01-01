@@ -10,7 +10,7 @@ from app.tools.registry import execute_tool
 @pytest.mark.asyncio
 @pytest.mark.asyncio
 async def test_linear_tools_cover_issue_listing_create_and_update(monkeypatch):
-    async def fake_linear_graphql(context, query, variables=None):
+    async def fake_linear_graphql(context, query, variables=None, reads=False):
         if "LinearIssueTeam" in query:
             return {"issue": {"team": {"id": "team-acme-orders" if variables["id"] == "lin-2" else "team-other"}}}
         if "team(id: $teamId)" in query:
@@ -65,7 +65,7 @@ async def test_linear_tools_cover_issue_listing_create_and_update(monkeypatch):
             }
         raise AssertionError("unexpected Linear query")
 
-    monkeypatch.setattr("app.tools.connectors.issues._linear_graphql", fake_linear_graphql)
+    monkeypatch.setattr("app.tools.connectors.linear._linear_graphql", fake_linear_graphql)
     monkeypatch.setattr("app.tools.connectors.linear._linear_graphql", fake_linear_graphql)
 
     context = ToolContext(
@@ -139,7 +139,9 @@ async def test_linear_connector_health_supports_native_test(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.asyncio
 async def test_azure_devops_tools_cover_work_items_pipelines_and_logs(monkeypatch):
-    async def fake_http_json(method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None):
+    async def fake_http_json(
+        method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None, reads=False
+    ):
         if method == "POST" and url == "https://dev.azure.com/acme-orders/AcmeOrders/_apis/wit/wiql":
             return {"workItems": [{"id": 17}]}
         if method == "GET" and url == "https://dev.azure.com/acme-orders/AcmeOrders/_apis/wit/workitems":

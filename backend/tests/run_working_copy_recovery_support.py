@@ -74,7 +74,7 @@ def _provider_tool(monkeypatch, origin: Path, *, fail: str = "", during=None, re
 
     monkeypatch.setattr(TOOL_REGISTRY["prepare_bitbucket_repository"], "execute", execute)
     monkeypatch.setattr(dispatch_module, "get_project_config", project_config)
-    monkeypatch.setattr("app.services.agent_gateway.repository_root.connection_hosts", hosts)
+    monkeypatch.setattr("app.services.workflow_runs.repository_root.connection_hosts", hosts)
     return calls
 
 

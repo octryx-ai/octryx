@@ -8,8 +8,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import AgentDefinition, Project, User
-from ..admin.governance.admin_access_service import is_global_admin
 from ..agent_visibility import visible_agent_clause
 from ..workspace_authorization import authorize_workspace
 from .flows import flow_references

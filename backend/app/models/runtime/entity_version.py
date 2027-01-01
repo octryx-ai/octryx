@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, String
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 

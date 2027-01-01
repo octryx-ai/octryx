@@ -17,14 +17,14 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_RETIRED,
 )
 from ...time_utils import utc_now
-from ..access_control import _user_is_admin
+from ..access_control import user_is_admin
 from ..governance.four_eyes import (
     APPROVAL_MODE_FOUR_EYES,
     APPROVAL_MODE_SELF,
+    SelfApproval,
     SelfApprovalRefusedError,
     decide_four_eyes,
     record_self_approval_audit,
-    self_approve_pending,
 )
 from .adoption import approval_action
 from .bundle import BundleFile, bundle_files
@@ -35,6 +35,7 @@ from .settings import LICENCE_INTERNAL, load_settings
 from .spec import SKILL_FILE, SkillSpecError, name_issue, parse_skill_md, render_skill_md, replace_frontmatter
 from .versions import (
     VersionContent,
+    audit_version,
     content_digest,
     content_of,
     new_draft_row,
@@ -50,13 +51,6 @@ AUDIT_RETIRED = "skill_catalog.retired"
 
 OPEN_STATES = (REVISION_STATE_DRAFT, REVISION_STATE_IN_REVIEW)
 HIGH = "high"
-
-
-def _audit(db: AsyncSession, actor_id: str | None, action: str, skill: Skill, row: SkillVersion, **details: Any
-           ) -> None:
-    db.add(AuditLog(user_id=actor_id, action=action, resource_type="skill_version", resource_id=row.id,
-                    details={"skill_id": skill.id, "skill": skill.name, "version": row.version, "digest": row.digest,
-                             **details}))
 
 
 def etag(value: str | None) -> str:
@@ -121,7 +115,7 @@ async def start_draft(db: AsyncSession, skill: Skill, *, actor_id: str) -> tuple
     if published is None:
         raise SkillCatalogError("skill_nothing_to_edit", 409, message="Roll back to an earlier version instead.")
     row = await draft_from(db, skill, published, actor_id=actor_id, note=None, base_version=published.version)
-    _audit(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=True)
+    audit_version(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=True)
     return row, True
 
 
@@ -216,7 +210,7 @@ async def save_draft(db: AsyncSession, skill: Skill, row: SkillVersion, payload:
     if "note" in payload:
         row.note = note_text(payload["note"])
     row.digest = content_digest(row)
-    _audit(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=False)
+    audit_version(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=False)
     await db.flush()
     return row
 
@@ -241,7 +235,7 @@ async def submit(db: AsyncSession, skill: Skill, row: SkillVersion, *, actor_id:
     db.add(approval)
     await db.flush()
     row.approval_id = approval.id
-    _audit(db, actor_id, AUDIT_SUBMITTED, skill, row, approval_id=approval.id)
+    audit_version(db, actor_id, AUDIT_SUBMITTED, skill, row, approval_id=approval.id)
     await db.flush()
     return approval
 
@@ -285,22 +279,21 @@ async def check_publish_gate(db: AsyncSession, row: SkillVersion, approval_id: s
     decision = await decide_four_eyes(db, approval.requested_by, approver, authors=await _version_authors(db, row))
     if not decision.approved:
         raise SkillCatalogError("skill_self_approval")
-    if not await _user_is_admin(db, approver):
+    if not await user_is_admin(db, approver):
         raise SkillCatalogError("skill_approver_not_platform_admin")
     record_self_approval_audit(db, decision, resource_type="skill_version", resource_id=row.id,
                                approval_id=approval.id, project_id=None)
     return PublishGate(approval.id, str(approval.requested_by), approver, decision.self_approved)
 
 
-async def self_approve_review(db: AsyncSession, row: SkillVersion, *, actor_id: str) -> str:
+async def self_approve_review(db: AsyncSession, row: SkillVersion, *, actor_id: str, self_approve: SelfApproval) -> str:
     approval = await db.get(Approval, row.approval_id) if row.approval_id else None
     if approval is None:
         raise SkillCatalogError("skill_approval_required")
     try:
-        await self_approve_pending(db, approval, actor_id=actor_id)
+        return await self_approve(db, approval.id, actor_id=actor_id)
     except SelfApprovalRefusedError as error:
         raise SkillCatalogError("skill_self_approval", reason=error.code) from None
-    return approval.id
 
 
 def blocking_findings(row: SkillVersion) -> dict[str, list[str]]:
@@ -337,11 +330,11 @@ async def publish_checks(db: AsyncSession, skill: Skill, row: SkillVersion) -> N
 
 
 async def publish(db: AsyncSession, skill: Skill, row: SkillVersion, *, approval_id: str | None,
-                  actor_id: str, self_approve: bool = False) -> PublishGate:
+                  actor_id: str, self_approve: SelfApproval | None = None) -> PublishGate:
     if row.state != REVISION_STATE_IN_REVIEW:
         raise SkillCatalogError("skill_version_not_in_review", state=row.state)
     if self_approve and not approval_id:
-        approval_id = await self_approve_review(db, row, actor_id=actor_id)
+        approval_id = await self_approve_review(db, row, actor_id=actor_id, self_approve=self_approve)
     gate = await check_publish_gate(db, row, approval_id)
     await publish_checks(db, skill, row)
     now = utc_now()
@@ -349,7 +342,7 @@ async def publish(db: AsyncSession, skill: Skill, row: SkillVersion, *, approval
     if previous is not None:
         previous.state, previous.retired_by, previous.retired_at = REVISION_STATE_RETIRED, actor_id, now
         previous.updated_at = now
-        _audit(db, actor_id, AUDIT_RETIRED, skill, previous, replaced_by=row.version)
+        audit_version(db, actor_id, AUDIT_RETIRED, skill, previous, replaced_by=row.version)
         await db.flush()
     row.state, row.approval_id, row.published_by = REVISION_STATE_PUBLISHED, gate.approval_id, actor_id
     row.published_at = row.updated_at = now
@@ -363,8 +356,9 @@ async def publish(db: AsyncSession, skill: Skill, row: SkillVersion, *, approval
                                  "current_commit": row.upstream_commit}
     await db.flush()
     await sync_identity(db, skill, row)
-    _audit(db, actor_id, AUDIT_PUBLISHED, skill, row, approval_id=gate.approval_id, approved_by=gate.approved_by,
-           previous_version=previous.version if previous is not None else None, approval_mode=gate.approval_mode)
+    audit_version(db, actor_id, AUDIT_PUBLISHED, skill, row, approval_id=gate.approval_id,
+                  approved_by=gate.approved_by, approval_mode=gate.approval_mode,
+                  previous_version=previous.version if previous is not None else None)
     await db.flush()
     return gate
 
@@ -375,7 +369,7 @@ async def retire(db: AsyncSession, skill: Skill, row: SkillVersion, *, actor_id:
     was_published = row.state == REVISION_STATE_PUBLISHED
     now = utc_now()
     row.state, row.retired_by, row.retired_at, row.updated_at = REVISION_STATE_RETIRED, actor_id, now, now
-    _audit(db, actor_id, AUDIT_RETIRED, skill, row, was_published=was_published)
+    audit_version(db, actor_id, AUDIT_RETIRED, skill, row, was_published=was_published)
     await db.flush()
     if was_published:
         await sync_identity(db, skill, None)
@@ -390,7 +384,7 @@ async def rollback(db: AsyncSession, skill: Skill, version: int, *, actor_id: st
     published = await published_version(db, skill)
     row = await draft_from(db, skill, source, actor_id=actor_id, note=f"Rollback to version {source.version}",
                            base_version=published.version if published else None)
-    _audit(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=True, rollback_of=source.version)
+    audit_version(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=True, rollback_of=source.version)
     return row
 
 
@@ -419,7 +413,7 @@ async def create_skill(db: AsyncSession, payload: dict[str, Any], *, actor_id: s
         licence_spdx=str(payload.get("licence_spdx") or LICENCE_INTERNAL)))
     skill.category_id = row.category_id
     skill.category = (await get_category(db, row.category_id)).key
-    _audit(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=True)
+    audit_version(db, actor_id, AUDIT_DRAFT_SAVED, skill, row, created=True)
     await db.flush()
     return skill, row
 

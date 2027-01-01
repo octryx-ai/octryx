@@ -3,6 +3,13 @@ import {
   type ThreadBulkAction,
   type ThreadSelection,
 } from "./threadSelection";
+import type { Locale } from "../i18n/index";
+import { openChatId } from "./sendOwnership";
+import type { ThreadBulkResult, ThreadBulkSkipReason } from "./threadBulkResult";
+import { bulkResultText } from "./threadBulkText";
+import { refreshChangedThreads, type RefreshThreadListFn } from "./threadChangeRefresh";
+
+export type { ThreadBulkResult, ThreadBulkSkipReason } from "./threadBulkResult";
 
 type ReadJsonFn = <T>(input: string, init?: RequestInit) => Promise<T>;
 
@@ -10,16 +17,6 @@ type LoadStateFn = (
   search?: string,
   options?: { preserveTrace?: boolean; silent?: boolean },
 ) => Promise<void>;
-
-export type ThreadBulkSkipReason = "running" | "not_found" | "failed";
-
-export type ThreadBulkResult = {
-  affectedIds: string[];
-  skipped: Array<{ id: string; reason: ThreadBulkSkipReason }>;
-  running: number;
-  subChats: number;
-  byProject: Array<{ projectId: string; projectName: string; count: number }>;
-};
 
 type ThreadBulkPayload = {
   affected_ids?: string[];
@@ -64,6 +61,7 @@ export function previewThreadBulkAction(
 export async function performThreadBulkAction({
   readJson,
   loadState,
+  refreshThreadList,
   selection,
   action,
   selectedSessionId,
@@ -72,6 +70,7 @@ export async function performThreadBulkAction({
 }: {
   readJson: ReadJsonFn;
   loadState: LoadStateFn;
+  refreshThreadList?: RefreshThreadListFn;
   selection: ThreadSelection;
   action: ThreadBulkAction;
   selectedSessionId: string | null;
@@ -86,13 +85,14 @@ export async function performThreadBulkAction({
     }
     return result;
   } finally {
-    const leftOpenChat =
-      action !== "restore" && Boolean(selectedSessionId && result?.affectedIds.includes(selectedSessionId));
-    if (leftOpenChat) {
+    // The chat open now, not the one open at the click: the user may have switched meanwhile.
+    const openId = openChatId(selectedSessionId);
+    const changedIds = result?.affectedIds ?? [];
+    if (action !== "restore" && openId && changedIds.includes(openId)) {
       window.history.replaceState({}, "", `/chat${newThreadSearch}`);
       await loadState(newThreadSearch);
     } else {
-      await loadState(window.location.search, { preserveTrace: true, silent: true });
+      await refreshChangedThreads({ loadState, refreshThreadList, shownId: selectedSessionId, changedIds });
     }
   }
 }
@@ -100,16 +100,24 @@ export async function performThreadBulkAction({
 export async function restoreThreads({
   readJson,
   loadState,
+  refreshThreadList,
+  selectedSessionId,
   ids,
 }: {
   readJson: ReadJsonFn;
   loadState: LoadStateFn;
+  refreshThreadList?: RefreshThreadListFn;
+  selectedSessionId: string | null;
   ids: string[];
 }): Promise<ThreadBulkResult> {
+  let result: ThreadBulkResult | null = null;
   try {
-    return await postBulk(readJson, { action: "restore", ids, scopes: [] });
+    result = await postBulk(readJson, { action: "restore", ids, scopes: [] });
+    return result;
   } finally {
-    await loadState(window.location.search, { preserveTrace: true, silent: true });
+    await refreshChangedThreads({
+      loadState, refreshThreadList, shownId: selectedSessionId, changedIds: result?.affectedIds ?? [],
+    });
   }
 }
 
@@ -125,22 +133,6 @@ export async function fetchThreadGroupCount(
   return { count: payload.count ?? 0, asOf: payload.asOf ?? "" };
 }
 
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-const SKIP_REASON_LABEL: Record<ThreadBulkSkipReason, string> = {
-  running: "running",
-  not_found: "no longer available",
-  failed: "failed",
-};
-
-export function bulkResultMessage(action: ThreadBulkAction, result: ThreadBulkResult): string {
-  const verb = action === "delete" ? "deleted" : action === "restore" ? "restored" : "archived";
-  const done = `${plural(result.affectedIds.length, "chat", "chats")} ${verb}`;
-  if (!result.skipped.length) {
-    return `${done}.`;
-  }
-  const reasons = Array.from(new Set(result.skipped.map((item) => SKIP_REASON_LABEL[item.reason] ?? item.reason)));
-  return `${done} · ${result.skipped.length} skipped: ${reasons.join(", ")}.`;
+export function bulkResultMessage(action: ThreadBulkAction, result: ThreadBulkResult, locale: Locale = "en"): string {
+  return bulkResultText(action, result, locale);
 }

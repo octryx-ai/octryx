@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
 import { RestGrantEditor } from "./RestGrantEditor";
 import { RestOperationSetup } from "./RestOperationSetup";
 import { RestTestCall } from "./RestTestCall";
@@ -11,8 +11,8 @@ import { callsHref } from "./restCallsModel";
 import { grantProblems, hasProblems, isReadDraft, operationBody, operationDraft, operationWarnings, unsavedHint, type OperationDraft } from "./restOperationEditorModel";
 import { operationKind, operationState, serverWarnings, toolNameFor } from "./restOperationsModel";
 import { restErrorView, type RestErrorView } from "./restErrorsModel";
-import { FormError, Mono, Warnings } from "./restApisParts";
-import type { Workspace } from "./RestApisPage";
+import { FormError, Mono, Warnings } from "../../../features/restApis/restApisParts";
+import type { Workspace } from "./restWorkspace";
 
 type Tab = "setup" | "access" | "test";
 

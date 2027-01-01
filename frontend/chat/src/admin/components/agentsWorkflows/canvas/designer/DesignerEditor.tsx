@@ -6,6 +6,7 @@
 import { useCallback } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import type { ReadJsonFn } from "../../../../hooks/useAdminTabLoader.types";
+import { say, sayMessage } from "../canvasText";
 import { PhasedCanvas } from "../PhasedCanvas";
 import type { Point } from "../phasedGraphTypes";
 import type { PhasedView } from "../phasedWorkflowModel";
@@ -130,7 +131,7 @@ function DesignerWorkspace({ editor, view, onOpenPhase }: { editor: DesignerEdit
             copySelection={copySelection} deleteSelection={deleteSelection} />
         ) : null}
       </main>
-      {panel ? <aside className="dsg__panel" aria-label="Settings">{panel}</aside> : null}
+      {panel ? <aside className="dsg__panel" aria-label={say("Settings", "Einstellungen")}>{panel}</aside> : null}
     </div>
   );
 }
@@ -145,8 +146,8 @@ export function DesignerEditor(props: DesignerEditorProps) {
     <div className="flow-builder" data-testid="designer">
       <DesignerHeader view={view} title={title} setTitle={setTitle} dirty={dirty} busy={busy} onBack={onBack} save={save}
         requestPublishing={requestPublishing} publish={publish} />
-      {problem ? <div className="admin-panel__error" role="alert">{problem}</div> : null}
-      {notice ? <div className="admin-panel__success" role="status">{notice}</div> : null}
+      {problem ? <div className="admin-panel__error" role="alert">{sayMessage(problem)}</div> : null}
+      {notice ? <div className="admin-panel__success" role="status">{sayMessage(notice)}</div> : null}
       <DesignerIssues issues={issues} issuesOpen={issuesOpen} setIssuesOpen={setIssuesOpen} dirty={dirty}
         onSelectEdge={(id) => editing.onSelectEdge(id)}
         onSelectNode={(id) => {

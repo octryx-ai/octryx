@@ -4,10 +4,9 @@ import { collectRuntimeErrors, openWorkspaceArea, waitOutRateLimit } from "./hel
 
 const SHIPPED = "Bug fix with a reproduction test";
 
-// Agents › Workflows: the list of the workflows agents run (the shipped ones included).
+// Workflows: the list of the workflows agents run (the shipped ones included).
 async function openWorkflowLibrary(page) {
-  await openWorkspaceArea(page, "Agents");
-  await page.getByRole("button", { name: "Workflows", exact: true }).click();
+  await openWorkspaceArea(page, "Workflows");
   if (await waitOutRateLimit(page)) {
     await page.reload({ waitUntil: "domcontentloaded" });
   }
@@ -37,4 +36,17 @@ test("a workflow opens in the editor with its canvas without errors", async ({ p
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
 
   expect(runtimeErrors).toEqual([]);
+});
+
+test("stacked workflow cells fit their labels, names and keys on narrow screens", async ({ page }) => {
+  await openWorkflowLibrary(page);
+  const row = page.getByRole("row").filter({ hasText: SHIPPED });
+  await expect(row).toBeVisible();
+  for (const width of [390, 320, 760]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overflow = await row.locator("td").evaluateAll((cells) =>
+      cells.filter((cell) => cell.scrollHeight > cell.clientHeight + 1).map((cell) => cell.dataset.l)
+    );
+    expect(overflow, `overlapping cells at ${width}px`).toEqual([]);
+  }
 });

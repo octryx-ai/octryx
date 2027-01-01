@@ -2,7 +2,7 @@ import type { ToolEvent } from "../chatThreadTypes";
 import { formatDurationMs, humanizeToolName, visibleToolEvents } from "./traceToolEventValues";
 import { summarizeToolEvent } from "./traceUiHelpers";
 import { readRoleRefusal, roleRefusalText } from "./roles/myRoleModel";
-import { isWritePlanRefusal } from "./approval/writePlanView";
+import { isWritePlanRefusal } from "../features/approval/writePlanView";
 import { remedyOfResult, type Remedy } from "./devices/remedyModel";
 
 // A failed step stays its own line, so a failure is never hidden in the fold.

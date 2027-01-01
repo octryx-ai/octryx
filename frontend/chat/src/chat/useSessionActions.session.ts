@@ -4,10 +4,12 @@ import type { MessageFeedbackPayload } from "./messageFeedbackModel";
 
 import type { ApprovalSummary } from "../chatDecisionTypes";
 import type { ChatState } from "../types";
-import { approvalDecisionErrorText } from "./approvalCardActions";
-import { buildChatSearch } from "./appHelpers";
-import { readJson } from "./chatApiClient";
+import { approvalDecisionErrorText } from "../features/approval/approvalCardActions";
+import { buildChatSearch } from "../features/shell/appHelpers";
+import { readJson } from "../features/api/chatApiClient";
 import { emitTurnExecutionRefresh } from "./run/turnExecutionRefreshSignal";
+import { openChatId, trackSendOwnership } from "./sendOwnership";
+import { refreshChangedThreads } from "./threadChangeRefresh";
 import type { UseSessionActionsArgs } from "./useSessionActions.types";
 
 type Args = UseSessionActionsArgs;
@@ -24,6 +26,10 @@ export async function archiveSelectedSession(args: Args) {
       method: "POST",
       body: JSON.stringify({}),
     });
+    if (args.ownsDraft?.() === false || openChatId(selectedSession.id) !== selectedSession.id) {
+      args.refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({
       newThread: true,
       projectId: args.selectedProjectId,
@@ -51,10 +57,15 @@ export async function submitMessageFeedback(args: Args, messageId: string, paylo
   if (!args.selectedSession) {
     return;
   }
+  const stillShown = trackSendOwnership(args.selectedSession.id, args.ownsDraft);
   const nextState = await readJson<ChatState>(
     `/chat/api/sessions/${args.selectedSession.id}/messages/${messageId}/feedback`,
     { method: "POST", body: JSON.stringify(payload) },
   );
+  if (!stillShown()) {
+    args.refreshThreadList?.();
+    return;
+  }
   applyFeedbackState(args, nextState);
 }
 
@@ -63,11 +74,16 @@ export async function renameSession(args: Args, event: FormEvent) {
   if (!args.selectedSession) {
     return;
   }
+  const stillShown = trackSendOwnership(args.selectedSession.id, args.ownsDraft);
   try {
     const nextState = await readJson<ChatState>(`/chat/api/sessions/${args.selectedSession.id}/rename`, {
       method: "POST",
       body: JSON.stringify({ title: args.renameValue }),
     });
+    if (!stillShown()) {
+      args.refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({ sessionId: nextState.selectedSession?.id ?? null });
     args.applyState(nextState, search, { preserveTrace: true });
   } catch (renameError) {
@@ -85,10 +101,15 @@ export async function decideApproval(
   if (!selectedSession) {
     return;
   }
+  const stillShown = trackSendOwnership(selectedSession.id, args.ownsDraft);
   try {
     const nextState = await readJson<ChatState>(`/chat/api/approvals/${approval.id}/${decision}`, { method: "POST" });
-    const search = buildChatSearch({ sessionId: nextState.selectedSession?.id ?? selectedSession.id });
-    args.applyState(nextState, search, { preserveTrace: true });
+    if (stillShown()) {
+      const search = buildChatSearch({ sessionId: nextState.selectedSession?.id ?? selectedSession.id });
+      args.applyState(nextState, search, { preserveTrace: true });
+    } else {
+      args.refreshThreadList?.();
+    }
     emitTurnExecutionRefresh(selectedSession.id);
   } catch (decisionError) {
     const { status, code } = (decisionError ?? {}) as { status?: unknown; code?: unknown };
@@ -112,5 +133,10 @@ export async function archiveThread(args: Args, threadId: string, onArchiveCurre
     method: "POST",
     body: JSON.stringify({}),
   });
-  await args.loadState(window.location.search, { preserveTrace: true, silent: true });
+  await refreshChangedThreads({
+    loadState: args.loadState,
+    refreshThreadList: args.refreshThreadList,
+    shownId: args.selectedSession?.id,
+    changedIds: [threadId],
+  });
 }

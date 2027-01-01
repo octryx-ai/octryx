@@ -13,9 +13,9 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ...services.office.slide_checks import slide_gate_check
-from ._office_core_helpers import _artifact_for_path, _workspace_root
 from ._office_generated_base import run_office_script
 from ._office_presentation_script_text import PRESENTATION_SOURCE_INDEX, quality_checked_presentation_slides
+from .workspace_files import artifact_for_path, workspace_root
 
 ScriptGenerator = Callable[..., str]
 
@@ -119,9 +119,9 @@ def deck_result(
     result: dict[str, Any] = {
         "success": True,
         "file_path": str(resolved),
-        "relative_path": str(resolved.relative_to(_workspace_root(context))),
+        "relative_path": str(resolved.relative_to(workspace_root(context))),
         "script_path": str(build.script_path),
-        "script_relative_path": str(build.script_path.relative_to(_workspace_root(context))),
+        "script_relative_path": str(build.script_path.relative_to(workspace_root(context))),
         "template_path": str(target.source_potx),
         "template_key": (
             f"corp-identity:{detail.get('id')}"
@@ -141,7 +141,7 @@ def deck_result(
         # Build script stderr is diagnostic text: only its size is kept.
         result["stderr_chars"] = len(build.stderr_text)
     if resolved.exists():
-        result["artifacts"] = [_artifact_for_path(context, resolved)]
+        result["artifacts"] = [artifact_for_path(context, resolved)]
     return result
 
 

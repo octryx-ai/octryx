@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable, Collection
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,10 +16,12 @@ OUTCOME_INTAKE_SYNC = "intake_sync"
 OUTCOME_INTAKE_NOT_ENABLED = "intake_not_enabled"
 
 
-def is_intake_task(task: Task | None) -> bool:
-    from ..secure_work.intake.registry import sync_task_types
+# The task types of the installed Work intakes, asked per call: an intake source can be registered later.
+IntakeTaskTypes = Callable[[], Collection[str]]
 
-    return task is not None and task.task_type in sync_task_types()
+
+def is_intake_task(task: Task | None, task_types: IntakeTaskTypes) -> bool:
+    return task is not None and task.task_type in task_types()
 
 
 async def trigger_intake_sync(db: AsyncSession, webhook: Webhook, task: Task, scheduler: Any, *, is_test: bool,
@@ -46,4 +49,5 @@ async def trigger_intake_sync(db: AsyncSession, webhook: Webhook, task: Task, sc
     return {**result, "task_run_id": event.task_run_id, "intake_id": row.id}
 
 
-__all__ = ["OUTCOME_INTAKE_NOT_ENABLED", "OUTCOME_INTAKE_SYNC", "is_intake_task", "trigger_intake_sync"]
+__all__ = ["OUTCOME_INTAKE_NOT_ENABLED", "OUTCOME_INTAKE_SYNC", "IntakeTaskTypes", "is_intake_task",
+           "trigger_intake_sync"]

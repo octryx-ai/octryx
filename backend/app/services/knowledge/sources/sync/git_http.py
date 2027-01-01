@@ -8,6 +8,7 @@ import json
 import httpx
 
 from ....outbound_egress import CONNECTION_GIT_REPOSITORY, EgressRefusedError, egress_transport
+from ....repository_hosts import SHA
 from .contract import (
     REASON_EGRESS_REFUSED,
     REASON_REPOSITORY_TOO_LARGE,
@@ -15,7 +16,6 @@ from .contract import (
     REASON_SOURCE_UNAVAILABLE,
     ConnectorError,
 )
-from .git_hosts import SHA
 from .http import reason_for_status
 
 DEFAULT_TIMEOUT_SECONDS = 60.0
@@ -42,6 +42,10 @@ class GitHostReader:
         self._auth = auth
         self._bearer = bearer
         self._bearer_host = bearer_host
+
+    @property
+    def has_bearer(self) -> bool:
+        return bool(self._bearer)
 
     def _client(self) -> httpx.AsyncClient:
         transport = egress_transport(CONNECTION_GIT_REPOSITORY, inner=self._transport)

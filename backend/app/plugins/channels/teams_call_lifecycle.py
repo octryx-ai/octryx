@@ -6,6 +6,8 @@ import sys
 from urllib.parse import quote, urlencode
 
 from ...services.person_log_ref import person_log_ref
+from ...services.teams_call_state.audio_ws_token import issue_call_audio_token
+from ...services.teams_call_state.call_events import call_event_handlers
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +26,10 @@ def _notif_debug(message: str) -> None:
 
 
 class TeamsCallLifecycle:
+    def active_calls(self) -> dict[str, dict]:
+        # Copies: a reader never changes the live calls.
+        return {call_id: dict(info) for call_id, info in self._active_calls.items()}
+
     def _build_calling_response(self, call_id: str) -> dict | None:
         if not self.calling_enabled:
             logger.info("Teams calling disabled — ignoring incoming call %s", call_id)
@@ -43,8 +49,6 @@ class TeamsCallLifecycle:
         if not channel_id or not project_id:
             logger.warning("Teams calling requires channel and project binding — cannot answer call %s", call_id)
             return None
-        from ...services.teams_calling.audio_ws_token import issue_call_audio_token
-
         # The per-call, single-use token the audio WebSocket requires; never logged.
         audio_token = issue_call_audio_token(call_id, channel_id=channel_id, project_id=project_id)
         query = urlencode({"project_id": project_id, "channel_id": channel_id, "token": audio_token})
@@ -257,8 +261,6 @@ class TeamsCallLifecycle:
         self._recording_active.pop(call_id, None)
         logger.info("Call %s terminated — cleaned up", call_id)
         try:
-            from ...services.teams_calling.call_session_state import close_call_db_session
-
-            asyncio.create_task(close_call_db_session(call_id))
+            asyncio.create_task(call_event_handlers().call_ended(call_id))
         except Exception:
             logger.exception("Failed to close call DB session for %s", call_id)

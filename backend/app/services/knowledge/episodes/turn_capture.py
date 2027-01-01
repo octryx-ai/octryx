@@ -18,10 +18,11 @@ from app.services.prompt_catalog.out_of_turn import scoped_prompt_set
 from ....models import Message
 from ....models import Session as AgentSession
 from ....models.project.knowledge_evidence import KnowledgeSourceRevision
+from ...platform_links import public_origin
 from ..access.authorization import AuthorizedWorkspace, authorize_tool_workspace
 from ..ledger.errors import EvidenceLedgerError
 from ..memory.capture_model import CaptureModelUnavailableError
-from .policy import EPISODE_WRITER_ROLES, platform_turn_capture_enabled, public_origin
+from .policy import EPISODE_WRITER_ROLES, platform_turn_capture_enabled
 from .redaction import redact_episode_text
 from .summary_model import governed_summary_model
 from .turn_reads import (

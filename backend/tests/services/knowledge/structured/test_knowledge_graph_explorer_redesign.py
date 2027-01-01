@@ -12,16 +12,14 @@ _SPINE = {"contains", "requires", "supports", "configures", "inconsistent_across
           "assigned_to_group", "uses_image", "affects_service"}
 
 
-async def test_totals_are_the_whole_visible_graph_per_store(db):
+async def test_stats_describe_the_window_and_leave_workspace_totals_unknown(db):
     _, authorized = await _full(db)
     graph = await build_workspace_graph(db, runtime=get_evidence_runtime(), authorized=authorized, max_nodes=9)
     stats = graph["stats"]
-    structured = stats["totals_by_store"]["structured"]
-    assert stats["totals_by_store"]["extracted"] is None
-    assert structured["nodes"] > stats["shown_nodes"] and structured["edges"] >= stats["shown_edges"]
-    assert (stats["total_nodes"], stats["total_edges"]) == (structured["nodes"], structured["edges"])
-    full = await build_workspace_graph(db, runtime=get_evidence_runtime(), authorized=authorized)
-    assert full["stats"]["total_nodes"] >= full["stats"]["shown_nodes"]
+    assert graph["truncated"] and 0 < stats["shown_nodes"] <= 9
+    assert (stats["shown_nodes"], stats["shown_edges"]) == (len(graph["nodes"]), len(graph["edges"]))
+    assert stats["total_nodes"] is None and stats["total_edges"] is None
+    assert stats["totals_by_store"] == {"extracted": None, "structured": None}
 
 
 async def test_the_overview_samples_every_node_type_not_only_the_spine(db):

@@ -2,6 +2,39 @@ import type { ToolArtifact } from "../chatThreadTypes";
 import { artifactOpenUrl, artifactDownloadUrl, humanFileSize } from "./artifactPreviewUtils";
 import { type ArtifactPreviewKind } from "./artifactPreviewKind";
 
+function ArtifactPreviewActions({
+  artifact,
+  kind,
+  onClose,
+}: {
+  artifact: ToolArtifact;
+  kind: ArtifactPreviewKind;
+  onClose: () => void;
+}) {
+  return (
+    <div className="artifact-preview__actions">
+      <a
+        href={kind === "office" ? artifactOpenUrl(artifact) : artifact.url}
+        target="_blank"
+        rel="noreferrer"
+        className="plain-button"
+      >
+        Open
+      </a>
+      <a
+        href={artifactDownloadUrl(artifact)}
+        download={artifact.name}
+        className="plain-button"
+      >
+        Download
+      </a>
+      <button type="button" className="plain-button" onClick={onClose}>
+        Close
+      </button>
+    </div>
+  );
+}
+
 export function ArtifactPreviewHeader({
   artifact,
   kind,
@@ -40,26 +73,7 @@ export function ArtifactPreviewHeader({
           <span>{humanFileSize(artifact.sizeBytes)}</span>
         </div>
       </div>
-      <div className="artifact-preview__actions">
-        <a
-          href={kind === "office" ? artifactOpenUrl(artifact) : artifact.url}
-          target="_blank"
-          rel="noreferrer"
-          className="plain-button"
-        >
-          Open
-        </a>
-        <a
-          href={artifactDownloadUrl(artifact)}
-          download={artifact.name}
-          className="plain-button"
-        >
-          Download
-        </a>
-        <button type="button" className="plain-button" onClick={onClose}>
-          Close
-        </button>
-      </div>
+      <ArtifactPreviewActions artifact={artifact} kind={kind} onClose={onClose} />
     </div>
   );
 }

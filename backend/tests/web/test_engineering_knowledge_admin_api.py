@@ -5,6 +5,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.models import (
     EngineeringKnowledgePack,
     EngineeringKnowledgePackItem,
@@ -12,8 +13,13 @@ from app.models import (
     EngineeringKnowledgePackVersion,
     EngineeringKnowledgeRetrievalIndex,
 )
-from app.web.routers import panel_engineering_knowledge as engineering_knowledge_router
+from app.services import workspace_root_service
 from tests.conftest import ADMIN_PASSWORD
+
+
+@pytest.fixture(autouse=True)
+def _own_archive(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(get_settings(), "artifact_store_dir", str(tmp_path / "data" / "artifacts"))
 
 
 async def _login_admin(client) -> None:
@@ -111,7 +117,7 @@ async def test_engineering_knowledge_admin_api_builds_reviewable_metadata_only_r
     monkeypatch,
     tmp_path,
 ):
-    monkeypatch.setattr(engineering_knowledge_router, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(workspace_root_service, "APP_WORKSPACE_ROOT", tmp_path)
     await _login_admin(client)
 
     resp = await client.post(
@@ -209,7 +215,7 @@ async def test_engineering_knowledge_admin_api_blocks_failed_publish_and_allows_
     monkeypatch,
     tmp_path,
 ):
-    monkeypatch.setattr(engineering_knowledge_router, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(workspace_root_service, "APP_WORKSPACE_ROOT", tmp_path)
     await _login_admin(client)
     create_resp = await client.post(
         "/admin/chat/api/panel/engineering-knowledge/build-runs",

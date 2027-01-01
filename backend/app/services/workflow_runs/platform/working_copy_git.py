@@ -7,10 +7,11 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
+from ...repository_identity import RepoRef
 from .. import safe_git
 from . import branch_adoption, branch_fast_forward
 from .dispatch import CLASS_EXTERNAL, CLASS_SAFETY, FAILED, ToolOutcome
-from .repo_ref import EMPTY_TREE, REPOSITORY_EMPTY_KEY, TOOLS, RepoRef
+from .repo_ref import EMPTY_TREE, REPOSITORY_EMPTY_KEY, TOOLS
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ async def _already_pushed(local_path: str, run: WorkflowRun, pushed_head: str = 
 
 
 def _review_now(db: AsyncSession, run: WorkflowRun) -> None:
-    from ...pr_review_bot.instant import head_ready
+    from .head_ready import head_ready
 
     head_ready(db, run)
 

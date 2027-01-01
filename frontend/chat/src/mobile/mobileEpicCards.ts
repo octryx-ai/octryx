@@ -1,6 +1,6 @@
 // The phone's Epic summary card: one line and a mini lane bar per Epic, from the platform's progress endpoint.
 
-import { barSegments, readEpicProgress, type EpicBarSegment } from "../chat/work/epicViewModel";
+import { barSegments, readEpicProgress, type EpicBarSegment } from "../chat/work/api";
 import type { Case } from "./mobileTasksModel";
 
 export const MAX_EPIC_CARDS = 3;

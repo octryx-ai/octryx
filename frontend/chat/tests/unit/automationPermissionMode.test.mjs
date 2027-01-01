@@ -54,7 +54,7 @@ function makeLoader(stubs) {
   return (relative) => load(path.join(ADMIN, relative));
 }
 
-const loadModule = makeLoader({ "/utils/adminPanelHelpers": { readJson: (url) => pendingRead(url) } });
+const loadModule = makeLoader({ "/adminPanelHelpers": { readJson: (url) => pendingRead(url) } });
 
 const MODES = [
   { id: "1", key: "diagnosis", name: "Diagnosis", is_active: true, capability_type: "diagnosis" },

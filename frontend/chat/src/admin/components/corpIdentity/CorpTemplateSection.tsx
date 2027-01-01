@@ -1,9 +1,16 @@
 // Profile drawer section listing a profile's templates of one Office document type.
 import type { RefObject } from "react";
+import { text as t, useLocale } from "../../../i18n/index";
 import type { useAdminCorpIdentity } from "../../hooks/useAdminCorpIdentity";
 import type { AdminCorpIdentityProfile, OfficeTemplateEntry, OfficeTemplateType } from "../../types/adminPanelTypes.runtimeCorp";
 import { DocTypeIcon } from "./corpIdentityIcons";
-import { DOC_TYPE_LABELS, TemplateCard } from "./CorpTemplateCard";
+import { TemplateCard } from "./CorpTemplateCard";
+
+const DOC_TYPE_LABELS: Record<OfficeTemplateType, string> = {
+  pptx: "PowerPoint",
+  docx: "Word",
+  xlsx: "Excel",
+};
 
 type CorpIdentityState = ReturnType<typeof useAdminCorpIdentity>;
 
@@ -62,10 +69,11 @@ function CorpTemplateAddPrompt({ docType, state, mergeInputRef, setAddingTemplat
   mergeInputRef: RefObject<HTMLInputElement | null>;
   setAddingTemplateTo: (profileId: string | null) => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="corp-panel corp-panel--spaced">
       <div className="corp-panel__prompt">
-        Choose a {DOC_TYPE_LABELS[docType]} file:
+        {t(locale, "Choose a ", "")}{DOC_TYPE_LABELS[docType]}{t(locale, " file:", "-Datei auswählen:")}
       </div>
       <div className="corp-row">
         <button
@@ -74,14 +82,14 @@ function CorpTemplateAddPrompt({ docType, state, mergeInputRef, setAddingTemplat
           onClick={() => mergeInputRef.current?.click()}
           disabled={state.corpIdentityUploadBusy}
         >
-          {state.corpIdentityUploadBusy ? "Uploading…" : "Choose File"}
+          {state.corpIdentityUploadBusy ? t(locale, "Uploading…", "Wird hochgeladen…") : t(locale, "Choose File", "Datei auswählen")}
         </button>
         <button
           type="button"
           className="admin-panel__action-btn corp-btn-xs"
           onClick={() => setAddingTemplateTo(null)}
         >
-          Cancel
+          {t(locale, "Cancel", "Abbrechen")}
         </button>
       </div>
     </div>
@@ -109,6 +117,7 @@ export function CorpTemplateSection({
     ((state.corpIdentityDetail?.templates || {})[
       docType
     ] as OfficeTemplateEntry[]) || [];
+  const locale = useLocale();
   const isAdding = addingTemplateTo === profile.id;
   return (
     <section className="user-edit-panel__section">
@@ -121,7 +130,7 @@ export function CorpTemplateSection({
 
       {templates.length === 0 && !isAdding ? (
         <div className="corp-template-empty">
-          No {DOC_TYPE_LABELS[docType]} template yet.
+          {t(locale, "No ", "Noch keine ")}{DOC_TYPE_LABELS[docType]}{t(locale, " template yet.", "-Vorlage.")}
         </div>
       ) : (
         <CorpTemplateList templates={templates} detailTemplates={detailTemplates} state={state} />
@@ -138,7 +147,7 @@ export function CorpTemplateSection({
           className="admin-panel__action-btn corp-btn-xs"
           onClick={() => setAddingTemplateTo(profile.id)}
         >
-          + Add {DOC_TYPE_LABELS[docType]} Template
+          {t(locale, "+ Add ", "+ ")}{DOC_TYPE_LABELS[docType]}{t(locale, " Template", "-Vorlage hinzufügen")}
         </button>
       )}
     </section>

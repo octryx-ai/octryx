@@ -517,3 +517,40 @@ def test_a_restricted_turn_declines_input_to_a_running_process_without_asking(tm
     assert seen == asked
     assert [reply["result"] for reply in _replies(tmp_path / "bin") if "decision" in reply.get("result", {})] == [
         {"decision": "accept"}, {"decision": "decline" if restricted else "accept"}]
+
+
+@pytest.mark.parametrize("corrected", [False, True])
+def test_workflow_quality_precedes_platform_verification(tmp_path, monkeypatch, corrected):
+    from octryx_claude import answer_quality as quality
+
+    known, wrong = "a" * 32 + ":1", "b" * 32 + ":1"
+    prepared = codex_prepared(tmp_path)
+    folder = prepared.settings_path.parent
+    verify = stop_replay((None, True))
+    checked = []
+
+    def judge(*args, **kwargs):
+        checked.append(True)
+        return verify(*args, **kwargs)
+
+    monkeypatch.setattr(plain_driver, "judged_stop", judge)
+    original = codex_driver.CodexDriver._turn_once
+
+    async def capture(self, *args, **kwargs):
+        if not list(folder.glob("quality-verdict-*")):
+            quality.observe(folder, {"prompt_id": folder.name, "hook_event_name": "PostToolUse",
+                                     "tool_name": "mcp__octryx_knowledge__knowledge_read",
+                                     "tool_response": {"state": "ok", "passage_keys": [known]}})
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(codex_driver.CodexDriver, "_turn_once", capture)
+    turns = [[_message(wrong)], [_message(known if corrected else wrong)]]
+    result = _run(fake_appserver(tmp_path / "bin", turns=turns), prepared, _work(tmp_path))
+    assert len(_requests(tmp_path / "bin", "turn/start")) == 2
+    assert len(checked) == int(corrected)
+    assert result["result_text"] == (known if corrected else "")
+    if corrected:
+        assert result["status"] == "success"
+    else:
+        assert result["error"] == "answer_quality_unresolved"
+    assert len(list(folder.glob("quality-*"))) == 1

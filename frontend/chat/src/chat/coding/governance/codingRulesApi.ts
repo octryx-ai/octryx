@@ -1,4 +1,6 @@
-import { readJson } from "../../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { text, type Locale } from "../../../i18n/index";
+import { pipelineText } from "./deliveryPipelineGerman";
 
 // Coding → Effective rules: everything that limits the coding agent in one Workspace, read only.
 
@@ -39,19 +41,28 @@ export function actionsText(actions: string[]): string {
   return actions.map((action) => ACTION_WORDS[action] ?? action).join(", ");
 }
 
+/** A check's name: the built-in name of its type in the shown language, a name the team gave it as saved. */
+export function checkName(check: PipelineCheck, locale: Locale = "en"): string {
+  return check.label === CHECK_TYPES[check.type] ? pipelineText(locale, check.label) : check.label;
+}
+
 /** What a check asks for, in one line (its rule's main setting). */
-export function checkDetail(check: PipelineCheck): string {
+export function checkDetail(check: PipelineCheck, locale: Locale = "en"): string {
   const rule = check.rule || {};
   const number = (key: string) => (typeof rule[key] === "number" ? Number(rule[key]) : null);
-  if (check.type === "pr_size_threshold" && number("max_changed_lines") !== null) {
-    return `More than ${number("max_changed_lines")} changed lines`;
+  const changed = number("max_changed_lines");
+  const lines = number("max_file_lines");
+  if (check.type === "pr_size_threshold" && changed !== null) {
+    return text(locale, `More than ${changed} changed lines`, `Mehr als ${changed} geänderte Zeilen`);
   }
-  if (check.type === "file_line_threshold" && number("max_file_lines") !== null) return `Files over ${number("max_file_lines")} lines`;
+  if (check.type === "file_line_threshold" && lines !== null) {
+    return text(locale, `Files over ${lines} lines`, `Dateien mit mehr als ${lines} Zeilen`);
+  }
   if (check.type === "branch_commit_naming" && typeof rule.branch_pattern === "string") return rule.branch_pattern;
-  if (check.type === "test_requirement") return "The repository's test command ran green in this session";
-  if (check.type === "documentation_requirement") return "Docs change with the code";
-  if (check.type === "dependency_change") return "Build files changed";
-  return CHECK_TYPES[check.type] ?? check.type;
+  if (check.type === "test_requirement") return pipelineText(locale, "The repository's test command ran green in this session");
+  if (check.type === "documentation_requirement") return pipelineText(locale, "Docs change with the code");
+  if (check.type === "dependency_change") return pipelineText(locale, "Build files changed");
+  return pipelineText(locale, CHECK_TYPES[check.type] ?? check.type);
 }
 
 export const EFFECT_TONES: Record<string, string> = { warn: "neutral", review: "attention", block: "danger" };

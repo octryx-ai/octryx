@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from functools import partial
 
 import pytest
 from sqlalchemy import select
@@ -12,8 +13,11 @@ from app.models import Project, Task, TaskRun, User
 from app.models.integration.webhook import Webhook, WebhookEvent
 from app.runtime_lifecycle import get_task_scheduler
 from app.services.admin.connector import admin_webhook_service
-from app.services.inbound_alerts.change_poller import poll_change_sources
+from app.services.inbound_alerts import change_poller
+from app.services.secure_work.intake.registry import sync_task_types
 from app.time_utils import utc_now
+
+poll_change_sources = partial(change_poller.poll_change_sources, intake_task_types=sync_task_types)
 
 
 async def _change_source(db):

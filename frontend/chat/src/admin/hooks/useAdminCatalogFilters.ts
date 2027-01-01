@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import { connectorCardShown } from "../components/connectorsTab/configuredConnectorStatus";
-import type { AdminToolCatalogEntry, AdminConnector } from "../types/adminPanelTypes.usersProviders";
+import type { AdminToolCatalogEntry, AdminConnector } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { AdminChannelRow as AdminChannel } from "../components/channelTypes";
 import type { MCPCatalogEntry } from "../components/mcpTypes";
 
@@ -15,6 +15,24 @@ type UseAdminCatalogFiltersArgs = {
   mcpCatalogSearch: string;
   toolCatalog: AdminToolCatalogEntry[];
 };
+
+/** The items whose searchable text contains the search, ignoring case and surrounding spaces. */
+function filterBySearch<T>(items: T[], search: string, searchText: (item: T) => string): T[] {
+  const query = search.trim().toLowerCase();
+  return items.filter((item) => searchText(item).toLowerCase().includes(query));
+}
+
+const connectorText = (connector: AdminConnector) =>
+  `${connector.label} ${connector.description} ${connector.tool_name}`;
+
+const channelText = (channel: AdminChannel) =>
+  `${channel.name} ${channel.description} ${channel.plugin_id}`;
+
+const mcpText = (preset: MCPCatalogEntry) =>
+  `${preset.name} ${preset.vendor || ""} ${preset.description} ${preset.transport}`;
+
+const toolText = (tool: AdminToolCatalogEntry) =>
+  `${tool.name} ${tool.description} ${tool.default_connector || ""} ${(tool.connectors || []).join(" ")}`;
 
 export function useAdminCatalogFilters({
   connectors,
@@ -42,41 +60,25 @@ export function useAdminCatalogFilters({
     [connectors, expandedConnector],
   );
 
-  const filteredAvailableConnectors = useMemo(() => {
-    const query = connectorCatalogSearch.trim().toLowerCase();
-    return availableConnectors.filter((connector) => {
-      const haystack =
-        `${connector.label} ${connector.description} ${connector.tool_name}`.toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [availableConnectors, connectorCatalogSearch]);
+  const filteredAvailableConnectors = useMemo(
+    () => filterBySearch(availableConnectors, connectorCatalogSearch, connectorText),
+    [availableConnectors, connectorCatalogSearch],
+  );
 
-  const filteredAvailableChannels = useMemo(() => {
-    const query = channelCatalogSearch.trim().toLowerCase();
-    return availableChannels.filter((channel) => {
-      const haystack =
-        `${channel.name} ${channel.description} ${channel.plugin_id}`.toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [availableChannels, channelCatalogSearch]);
+  const filteredAvailableChannels = useMemo(
+    () => filterBySearch(availableChannels, channelCatalogSearch, channelText),
+    [availableChannels, channelCatalogSearch],
+  );
 
-  const filteredMcpCatalog = useMemo(() => {
-    const query = mcpCatalogSearch.trim().toLowerCase();
-    return mcpCatalog.filter((preset) => {
-      const haystack =
-        `${preset.name} ${preset.vendor || ""} ${preset.description} ${preset.transport}`.toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [mcpCatalog, mcpCatalogSearch]);
+  const filteredMcpCatalog = useMemo(
+    () => filterBySearch(mcpCatalog, mcpCatalogSearch, mcpText),
+    [mcpCatalog, mcpCatalogSearch],
+  );
 
-  const filteredToolCatalog = useMemo(() => {
-    const query = connectorCatalogSearch.trim().toLowerCase();
-    return toolCatalog.filter((tool) => {
-      const haystack =
-        `${tool.name} ${tool.description} ${tool.default_connector || ""} ${(tool.connectors || []).join(" ")}`.toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [connectorCatalogSearch, toolCatalog]);
+  const filteredToolCatalog = useMemo(
+    () => filterBySearch(toolCatalog, connectorCatalogSearch, toolText),
+    [connectorCatalogSearch, toolCatalog],
+  );
 
   return {
     availableConnectors,

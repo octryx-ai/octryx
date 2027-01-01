@@ -8,10 +8,11 @@ from typing import Any
 from mcp.server.fastmcp import Context, FastMCP
 
 from ..db import async_session_factory
-from .mcp_connector_registration import WORKSPACE_NOTE, register_connector_tools
+from .mcp_connector_registration import register_connector_tools
 from .mcp_extra_tools import EXTRA_HANDLER_MCP_TOOLS
-from .mcp_governed_knowledge import run_governed_mcp_tool
+from .mcp_governed_dispatch import run_governed_mcp_tool
 from .mcp_governed_knowledge_tools import AuthenticatedContext, mcp_caller
+from .mcp_knowledge_descriptions import MCP_DESCRIPTIONS
 from .mcp_parity_dispatch import run_parity_mcp_tool
 
 
@@ -30,12 +31,7 @@ def register_extra_tools(server: FastMCP, authenticate: AuthenticatedContext) ->
 
     register_connector_tools(server, call)
 
-    @server.tool(
-        description=(
-            "Fetch one public URL as markdown (default), text or html (max 2 MB). Blocked sources are refused; "
-            "a trusted_only Workspace fetches only trusted sources. Read-only." + WORKSPACE_NOTE
-        )
-    )
+    @server.tool(description=MCP_DESCRIPTIONS["web_fetch"])
     async def web_fetch(
         url: str, format: str | None = None, timeout: int | None = None, ctx: Context | None = None
     ) -> dict[str, Any]:

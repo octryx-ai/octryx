@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import posixpath
 
-from app.services.agent_gateway.command_tokens import _is_operator, _strip_heredoc_bodies, _tokenize
-
-from ...agent_gateway.command_match import command_segments
+from ...command_analysis.command_parser import command_segments, redirection_targets
 from ..protected_paths import protected_kind
 
 TEMP_ROOTS = ("/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/", "/dev/null")
@@ -18,22 +16,6 @@ _GIT_CONFIG_READS = frozenset({"--get", "--get-all", "--get-regexp", "--list", "
                                "--get-urlmatch", "--show-scope"})
 _GIT_REMOTE_WRITES = frozenset({"add", "set-url", "rename", "remove", "rm", "set-head", "set-branches"})
 GIT_CONFIG = ".git/config"
-
-
-def _redirect_targets(command: str) -> list[str]:
-    try:
-        tokens = _tokenize(_strip_heredoc_bodies(str(command or "")))
-    except ValueError:
-        return []
-    found = []
-    for index, token in enumerate(tokens):
-        if not _is_operator(token) or ">" not in token:
-            continue
-        following = tokens[index + 1] if index + 1 < len(tokens) else ""
-        if not following or following.startswith("&") or (token.endswith("&") and following.isdigit()):
-            continue
-        found.append(following)
-    return found
 
 
 def _operands(segment: tuple[str, ...]) -> list[str]:
@@ -59,7 +41,7 @@ def _segment_targets(segment: tuple[str, ...]) -> list[str]:
     if name == "dd":
         return [word[3:] for word in segment[1:] if word.startswith("of=")]
     if name == "git":
-        from ...agent_gateway.command_match import git_normalized
+        from ...command_analysis.command_match import git_normalized
 
         words = git_normalized(segment)
         if words[1:2] == ("config",) and not any(word in _GIT_CONFIG_READS for word in words[2:]) and len(
@@ -73,7 +55,7 @@ def _segment_targets(segment: tuple[str, ...]) -> list[str]:
 def written_paths(command: str) -> list[str]:
     from .removal_rules import removal_paths
 
-    paths = _redirect_targets(command)
+    paths = redirection_targets(command) or []
     for segment in command_segments(command) or []:
         paths += _segment_targets(tuple(segment))
     paths += removal_paths(command) or []

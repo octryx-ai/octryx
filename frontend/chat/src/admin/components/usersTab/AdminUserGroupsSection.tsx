@@ -2,18 +2,19 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { AdminIdentityGroupRow } from "./identityTypes";
 import { MultiSelect } from "./UserEditMultiSelect";
-import { SectionLabel } from "./userEditPanelParts";
+import { SectionLabel, SectionNote, type SectionNoteValue } from "./userEditPanelParts";
 
 type AdminUserGroupsSectionProps = {
   groups: AdminIdentityGroupRow[];
   selectedGroupIds: string[];
   setSelectedGroupIds: Dispatch<SetStateAction<string[]>>;
+  note?: SectionNoteValue;
   groupsSaving: boolean;
-  handleSaveGroups: () => Promise<void>;
+  onSave: () => void;
 };
 
 export function AdminUserGroupsSection({
-  groups, selectedGroupIds, setSelectedGroupIds, groupsSaving, handleSaveGroups,
+  groups, selectedGroupIds, setSelectedGroupIds, note, groupsSaving, onSave,
 }: AdminUserGroupsSectionProps) {
   return (
     <section className="user-edit-panel__section">
@@ -28,12 +29,13 @@ export function AdminUserGroupsSection({
         <button
           type="button"
           className="admin-panel__action-btn"
-          onClick={() => void handleSaveGroups()}
+          onClick={onSave}
           disabled={groupsSaving}
         >
           {groupsSaving ? "Saving…" : "Save"}
         </button>
       </div>
+      <SectionNote note={note} />
       {selectedGroupIds.length > 0 && (
         <div className="user-edit-panel__group-pills">
           {selectedGroupIds.map((id) => {

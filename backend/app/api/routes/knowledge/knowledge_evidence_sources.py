@@ -24,6 +24,7 @@ from ....services.knowledge.ledger.queries import (
     workspace_products,
 )
 from ....services.knowledge.ledger.source_page import list_source_page
+from ....services.knowledge.projection.processing_status import revision_processing
 from ....services.knowledge.runtime import get_evidence_runtime
 from ....services.knowledge.sources.sync.source_origins import source_origins
 from ._knowledge_evidence_sources_http import _BYTE_LIMIT_DETAIL, _http_error, authorize_author
@@ -36,6 +37,9 @@ router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/knowledge", tags=["
 
 
 def _revision_answer(authorized: AuthorizedWorkspace, ingested, *, sandboxed: bool) -> dict:
+    projection = "parsing" if sandboxed and not ingested.span_count else "pending"
+    if ingested.already_projected:
+        projection = "projected"
     return {
         "workspace_id": authorized.project_id,
         "source_id": ingested.source_id,
@@ -47,7 +51,7 @@ def _revision_answer(authorized: AuthorizedWorkspace, ingested, *, sandboxed: bo
         "byte_size": ingested.byte_size,
         "span_count": ingested.span_count,
         "created": ingested.created,
-        "projection": "parsing" if sandboxed and not ingested.span_count else "pending",
+        "projection": projection,
     }
 
 
@@ -62,7 +66,7 @@ async def create_knowledge_source_revision(
         "for the Docling sandbox.",
     ),
     source_url: str | None = Form(
-        None, description="Optional http(s) link to exactly where this revision came from (e.g. a Confluence page)."
+        None, description="Optional HTTP or HTTPS link to the original revision."
     ),
     products: str | None = Form(
         None, description="Optional comma-separated product keys this revision is about (e.g. spring-boot)."
@@ -171,7 +175,9 @@ async def get_knowledge_source(
         authorized = await authorize_workspace(db, current_user=current_user, workspace_id=workspace_id)
         detail = await get_source_detail(db, authorized, source_id)
         source = detail.source
-        origin = await source_origins(db, authorized.project_id, [(source.source_id, source.source_key)])
+        revision_ids = tuple(revision.revision_id for revision in detail.revisions)
+        processing = await revision_processing(db, authorized.project_id, revision_ids)
+        origin =await source_origins(db, authorized.project_id, [(source.source_id, source.source_key)])
     except EvidenceLedgerError as error:
         raise _http_error(error) from None
     # The revisions' originals, views and diffs are served by ``knowledge_source_originals``.
@@ -190,6 +196,8 @@ async def get_knowledge_source(
                 "byte_size": revision.byte_size,
                 "span_count": revision.span_count,
                 "state": revision.state,
+                # A partial parse is served, but says so; ``.../requeue`` parses the original again.
+                "processing": processing[revision.revision_id].as_dict(),
             }
             for revision in detail.revisions
         ],

@@ -1,5 +1,5 @@
 // Database connector requests: draft defaults, request bodies, and create/save/test/delete calls.
-import type { AdminDatabaseConnector } from "../types/adminPanelTypes.usersProviders";
+import type { AdminDatabaseConnector } from "../../features/governance/adminPanelTypes.usersProviders";
 import type {
   DatabaseConnectorDraft,
   UseAdminConnectorManagementArgs,

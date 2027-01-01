@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { AdminConnector } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { ConnectorSaveOutcome } from "../hooks/connectorCoreRequests";
-import { SECRET_REBIND_REQUIRED } from "./secretRebindModel";
+import { SECRET_REBIND_REQUIRED } from "../../features/navigation/secretRebind/secretRebindModel";
 import { blockedReentry, flowAtStep, refusedFlow } from "./secretRebindFlow";
 import type { SecretRebindFlow } from "./secretRebindFlow";
 

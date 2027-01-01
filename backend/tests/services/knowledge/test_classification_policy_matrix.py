@@ -12,13 +12,13 @@ from app.services.classification_tool_policy import CLASSIFICATION_TOOL_POLICY_K
 from app.services.knowledge.embedding.port import EmbeddingError
 from app.services.knowledge.embedding.selection import admit_space, embedding_config_from_environment
 from app.services.knowledge.rerank.admission_state import reranker_admission
-from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS, McpCaller, run_governed_mcp_tool
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS, GOVERNED_MCP_TOOLS, run_governed_mcp_tool
 from app.services.model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 from app.services.model_gateway.inbound.admission import InboundAdmission, admit_inbound_call
 from app.services.project import get_project_config
 from app.tools.context import ToolContext
-from app.tools.registry_governance import _run_governed_tool_checks
+from app.tools.registry_governance import run_governed_tool_checks
 from app.tools.visibility import filter_tool_definitions_by_visibility, tool_visibility_decision
 from tests.knowledge_evidence_seed_support import seed_member
 from tests.model_gateway.conftest import ALIAS, gateway_runtime
@@ -33,7 +33,7 @@ from tests.support.classification_policy_matrix_support import (
 )
 from tests.support.kubernetes_patch_support import patch_kubernetes
 
-CONNECTORS_ON = {"jira_enabled": True, "confluence_enabled": True, "aws_enabled": True}
+CONNECTORS_ON = {"kubernetes_enabled": True, "jira_enabled": True, "confluence_enabled": True, "aws_enabled": True}
 
 
 def _context(config: dict) -> ToolContext:
@@ -124,7 +124,7 @@ async def test_a_connector_family_set_to_none_is_hidden_and_refused_in_chat(db):
     config = await get_project_config(workspace_id, db)
     definitions = [{"function": {"name": name}} for name in ("list_k8s_pods", "search_jira_tickets", "knowledge_search")]
 
-    refused = await _run_governed_tool_checks("list_k8s_pods", {"namespace": "shop"}, _context(config))
+    refused = await run_governed_tool_checks("list_k8s_pods", {"namespace": "shop"}, _context(config))
 
     assert [item["function"]["name"] for item in filter_tool_definitions_by_visibility(definitions, config)] == [
         "search_jira_tickets", "knowledge_search"]
@@ -141,9 +141,9 @@ async def test_a_read_only_family_hides_its_write_tools_and_write_subcommands(db
     await _matrix(db, connectors={"jira": "read", "kubernetes": "read"})
     config = await get_project_config(workspace_id, db)
 
-    write = await _run_governed_tool_checks("create_jira_ticket", {}, _context(config))
-    apply = await _run_governed_tool_checks("run_kubectl", {"args": "apply -f x.yaml"}, _context(config))
-    get = await _run_governed_tool_checks("run_kubectl", {"args": ["get", "pods"]}, _context(config))
+    write = await run_governed_tool_checks("create_jira_ticket", {}, _context(config))
+    apply = await run_governed_tool_checks("run_kubectl", {"args": "apply -f x.yaml"}, _context(config))
+    get = await run_governed_tool_checks("run_kubectl", {"args": ["get", "pods"]}, _context(config))
 
     assert tool_visibility_decision("search_jira_tickets", config).visible
     assert not tool_visibility_decision("create_jira_ticket", config).visible
@@ -159,7 +159,7 @@ async def test_log_masking_blocks_the_log_reading_tools_only(db):
     config = await get_project_config(workspace_id, db)
 
     async def reason(tool: str, params: dict) -> str | None:
-        refused = await _run_governed_tool_checks(tool, params, _context(config))
+        refused = await run_governed_tool_checks(tool, params, _context(config))
         return refused.get("reason") if refused and refused.get("policy") == "classification_policy" else None
 
     assert not tool_visibility_decision("get_pod_logs", config).visible
@@ -176,23 +176,26 @@ async def test_log_masking_blocks_the_log_reading_tools_only(db):
 @pytest.mark.asyncio
 async def test_the_section_comes_from_the_row_classification_never_from_stored_config(db):
     spoofed = {"level": "public", "connectors": {"kubernetes": "read_write"}, "log_masking_required": False}
-    workspace_id = await _workspace(db, **{CLASSIFICATION_TOOL_POLICY_KEY: spoofed})
-    unclassified = await _workspace(db, None, **{CLASSIFICATION_TOOL_POLICY_KEY: {"level": "internal",
-                                                                                   "connectors": {"jira": "none"}}})
+    workspace_id = await _workspace(db, kubernetes_enabled=True, **{CLASSIFICATION_TOOL_POLICY_KEY: spoofed})
+    unclassified = await _workspace(
+        db, None, kubernetes_enabled=True,
+        **{CLASSIFICATION_TOOL_POLICY_KEY: {"level": "internal", "connectors": {"jira": "none"}}},
+    )
     await _matrix(db, connectors={"kubernetes": "none", "jira": "none"})
 
     config = await get_project_config(workspace_id, db)
     unclassified_config = await get_project_config(unclassified, db)
 
     assert config[CLASSIFICATION_TOOL_POLICY_KEY]["level"] == "internal"
-    assert not tool_visibility_decision("list_k8s_pods", config).visible
+    decision = tool_visibility_decision("list_k8s_pods", config)
+    assert (decision.visible, decision.reason) == (False, "classification_connector_denied")
     assert unclassified_config[CLASSIFICATION_TOOL_POLICY_KEY] == {"level": None}
     assert tool_visibility_decision("list_k8s_pods", unclassified_config).visible
 
 
 @pytest.mark.asyncio
 async def test_mcp_lists_and_refuses_what_the_level_does_not_admit(db, extra_tools, monkeypatch):
-    workspace_id = await _workspace(db)
+    workspace_id = await _workspace(db, kubernetes_enabled=True)
     member = await seed_member(db, workspace_id=workspace_id, role="member")
     await db.commit()
     await _matrix(db, connectors={"kubernetes": "none"})

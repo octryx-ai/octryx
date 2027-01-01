@@ -1,13 +1,17 @@
-"""Built-in connector preset definitions."""
+"""Settings contributed by installed providers."""
 
-from app.services.tool_config.presets_cloud import TOOL_CONFIG_PRESETS_CLOUD
-from app.services.tool_config.presets_ops import TOOL_CONFIG_PRESETS_OPS
-from app.services.tool_config.presets_scm import TOOL_CONFIG_PRESETS_SCM
-from app.services.tool_config.presets_work import TOOL_CONFIG_PRESETS_WORK
+from octryx_connectors.provider import resolve
 
-TOOL_CONFIG_PRESETS = {
-    **TOOL_CONFIG_PRESETS_WORK,
-    **TOOL_CONFIG_PRESETS_SCM,
-    **TOOL_CONFIG_PRESETS_CLOUD,
-    **TOOL_CONFIG_PRESETS_OPS,
-}
+from app.connector_registry import provider_modules, providers
+
+
+def _installed_presets():
+    settings = provider_modules(point="connections.settings")
+    return {
+        p.key: settings[p.key].PRESET if p.key in settings else resolve(p.preset)
+        for p in providers().values()
+        if p.key in settings or (p.preset and not p.extensions)
+    }
+
+
+TOOL_CONFIG_PRESETS = _installed_presets()

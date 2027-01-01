@@ -10,7 +10,7 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...content_security.model_call_scope import ModelCallScope, model_call_scope, workspace_call
+from ...content_contract.model_call_scope import ModelCallScope, model_call_scope, workspace_call
 from .change_self_check import EDGE_PROMPT, GRAPHITI_EDGE_ANSWER, CheckedExtractedEdges, check_change_edges
 from .errors import GraphModelUnavailableError, GraphStoreError, GraphStoreState
 from .graph_model_selection import select_graph_runtimes
@@ -113,8 +113,8 @@ class GovernedGraphitiLLM(LLMClient):
         max_tokens: int = MAX_ANSWER_TOKENS,
         model_size: ModelSize = ModelSize.medium,
     ) -> dict[str, Any]:
+        from ....agent.contracts.sampling import sampling_temperature
         from ....agent.providers import get_provider
-        from ....agent.providers.sampling_capabilities import sampling_temperature
 
         chat = [{"role": message.role, "content": message.content} for message in messages]
         for runtime in self._runtimes:

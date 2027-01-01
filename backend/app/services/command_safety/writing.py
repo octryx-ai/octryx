@@ -12,15 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.exec_policy.policy_config import with_removed_defaults
 
 from ...models import AuditLog, ExecPolicyConfig, Project
+from ..config_store.values import set_system_config_value
 from ..exec_policy.guard_rules import AGENT_GUARD_RULES_KEY, CUSTOM_TOOL_GUARD_RULES_KEY
 from ..exec_policy.service import get_effective_exec_policy_config, upsert_global_exec_policy_config
+from ..runtime_policy_bundle.workspace_section import RUNTIME_POLICY_CONFIG_KEY, normalize_runtime_policy_section
 from ..system_config.constants import (
     AGENT_LLM_SECURITY_ANALYZER_DENY_THRESHOLD_KEY,
     AGENT_LLM_SECURITY_ANALYZER_REVIEW_THRESHOLD_KEY,
     AGENT_LLM_SECURITY_ANALYZER_TIMEOUT_SECONDS_KEY,
     AGENT_SECURITY_ANALYZER_CHAIN_KEY,
 )
-from ..system_config.values import set_system_config_value
+from ..workspace_config.store import write_config_section
 from .contract import (
     AUDIT_ACTION,
     AUDIT_WORKSPACE_ACTION,
@@ -109,8 +111,6 @@ async def save_platform_settings(db: AsyncSession, body: Mapping[str, Any], *, a
 
 async def save_workspace_settings(db: AsyncSession, project: Project, body: Mapping[str, Any], *,
                                   actor_id: str) -> dict[str, Any]:
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
     mode = body.get("mode")
     if mode not in {"inherit", "override"}:
         raise CommandSafetyError(ERROR_INVALID, "mode")
@@ -134,8 +134,8 @@ async def save_workspace_settings(db: AsyncSession, project: Project, body: Mapp
         platform_lists = {LIST_FIELDS[field]: values for field, values in platform["lists"].items()}
         project_lists = {key: values for key, values in lists.items() if values != platform_lists.get(key)}
     runtime_policy["default_bundle"] = bundle
-    await apply_project_config_patch(db, project=project, patch={"runtime_policy": runtime_policy},
-                                     actor_user_id=actor_id)
+    await write_config_section(db, project=project, key=RUNTIME_POLICY_CONFIG_KEY, value=runtime_policy,
+                               actor_user_id=actor_id, normalize=normalize_runtime_policy_section)
     if project_lists:
         if row is None:
             row = ExecPolicyConfig(id=str(uuid.uuid4()), name=OVERRIDE_ROW_NAME, project_id=project.id, priority=100,

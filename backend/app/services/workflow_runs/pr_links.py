@@ -10,15 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, WorkflowRun, WorkflowRunSession, WorkPullRequest
 from ...models.runtime.secure_work import WorkChangePlan
+from ..ai_marking_tools import is_platform_text
+from ..platform_links import public_origin
+from ..workflow_run_contracts.work_item_results import MAX_LISTED
 
 LINKS_TITLE = "Octryx links"
-MAX_LISTED = 20
+PULL_REQUEST_CREATE_TOOLS = frozenset(
+    {"create_github_pull_request", "create_gitlab_merge_request", "create_bitbucket_pull_request"})
 _SHOWN_PARTS, _SHOWN_PATHS, _PART_CHARS = 3, 5, 80
 
 
 def _origin() -> str:
-    from ..knowledge.episodes.policy import public_origin
-
     return public_origin() or ""
 
 
@@ -87,6 +89,13 @@ async def with_session_links(params: dict[str, Any], context: Any) -> dict[str, 
     return {**params, "description": f"{text.rstrip()}\n\n{block}" if text.strip() else block}
 
 
+async def linked_arguments(tool_name: str, params: Any, context: Any) -> Any:
+    # What the platform writes for a run brings its own links (pr_details); only an agent's call gets them here.
+    if tool_name not in PULL_REQUEST_CREATE_TOOLS or not isinstance(params, dict) or is_platform_text():
+        return params
+    return await with_session_links(params, context)
+
+
 def _pull_request_view(url: str, title: str, state: str, run_id: str | None) -> dict[str, Any]:
     return {"url": url, "title": title, "state": state, "run_id": run_id}
 
@@ -115,15 +124,6 @@ async def session_pull_requests(db: AsyncSession, session_id: str) -> list[dict[
             listed.append(_pull_request_view(str(recorded["url"]), run.title or "", str(recorded.get("state") or ""),
                                              run.id))
     return listed[:MAX_LISTED]
-
-
-async def item_pull_requests(db: AsyncSession, work_item_id: str) -> list[dict[str, Any]]:
-    rows = (await db.execute(
-        select(WorkPullRequest).where(WorkPullRequest.work_item_id == work_item_id)
-        .order_by(WorkPullRequest.created_at.desc()).limit(MAX_LISTED)
-    )).scalars().all()
-    return [{"url": row.pr_url, "state": row.status, "session_id": row.session_id, "run_id": row.run_id}
-            for row in rows]
 
 
 async def item_plan(db: AsyncSession, work_item_id: str) -> dict[str, Any] | None:

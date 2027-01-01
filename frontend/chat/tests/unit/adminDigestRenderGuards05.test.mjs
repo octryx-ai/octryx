@@ -24,9 +24,9 @@ test("restore backup card: file preview, target, section and skill choices, the 
   };
   const full = await mount(path, "RestoreBackupCard", props);
   assert.match(text(full.root), /Never included: /);
-  assert.equal(digest(full), "2e0acc7d808832a9da22d489e1b1ee62b21a2dddf7f45abac13c5a01b0e8b6c9");
+  assert.equal(digest(full), "9ea97b8dae13f33cfb9a9ca1694ab58e98199ddf2489bfdce356ca7ca44e06eb");
   const bare = await mount(path, "RestoreBackupCard", { ...props, preview: null, importJob: null, restoringSkills: false, restoreSections: [] });
-  assert.equal(digest(bare), "9ee2f9e834eb8075e39525f98f80f329bb22425d6fcee2bbf38dc6120108ca30");
+  assert.equal(digest(bare), "3804f5ef089076fa955be56ffa96cb4b233eb8c6701c7ecb53af3c26353a418a");
 });
 
 // --- Phased canvas elements -----------------------------------------------------------------------------------------

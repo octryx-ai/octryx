@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import type { NotificationApi } from "../agents/browserNotifications";
 import { connectAttentionSocket, readAttention, sendWatch, startAttentionPolling, type Watched } from "./companionConnection";
 import { COMPANION_POLL_MS } from "./companionReload";
-import { type Attention, type AttentionItem } from "./companionTypes";
+import { type Attention, type AttentionItem } from "../../features/companion/companionTypes";
 import { createThrottle, NUDGE_MIN_GAP_MS } from "./companionReload";
 
 export type CompanionState = {
@@ -49,9 +49,16 @@ export function useCompanion({ userId, notificationApi, onOpenItem, pollMs = COM
     setAttention((current) => current && { ...current, items: current.items.filter((item) => item.key !== key) });
   }, []);
 
+  useEffect(() => {
+    setAttention(null);
+    setProblem(null);
+    seen.current = null;
+    failures.current = 0;
+  }, [userId]);
+
   useEffect(
     () => startAttentionPolling({ reload, readNow, pollMs, generation, socketOpen, failures, stale }),
-    [pollMs, reload, readNow],
+    [pollMs, reload, readNow, userId],
   );
 
   const watchJob = useCallback((runId: string | null, onChange?: () => void) => {

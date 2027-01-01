@@ -17,7 +17,7 @@ from app.models import (
     WorkItem,
 )
 from app.services.coding_policy_runtime import enforce_workspace_path_policy
-from app.services.policy_engine.runtime import MODE_ENFORCE
+from app.services.policy_evaluation.runtime import MODE_ENFORCE
 from app.services.secure_work.coding.effective_rules import effective_rules
 from app.services.secure_work.coding.pipeline_checks import normalize_checks, preview_pipeline_checks
 from tests.policy_engine_support import use_custom_policies

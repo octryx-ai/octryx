@@ -68,7 +68,7 @@ async def _workspace(db, *, jira: bool = True, confluence_source: bool = False) 
 async def _intake(db, project_id: str, admin: User, **values) -> WorkItemSyncConfig:
     row = WorkItemSyncConfig(project_id=project_id, created_by=admin.id, **{
         "name": "Claims incidents", "source_type": "servicenow", "filters_json": {"tables": ["incident"]},
-        "sync_options_json": {"schedule": {"preset": "every_15_min"}}, **values})
+        "sync_options_json": {"schedule": {"preset": "every_15_min"}}, "is_active": True, **values})
     db.add(row)
     await db.commit()
     return row

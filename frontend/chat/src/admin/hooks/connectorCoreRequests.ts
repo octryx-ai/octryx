@@ -1,8 +1,8 @@
 // Connector requests: expand (draft + health history), save with the secret rebind refusal, test, delete, pause.
-import type { AdminConnector, AdminConnectorHealthLog } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnector, AdminConnectorHealthLog } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { UseAdminConnectorManagementArgs } from "./useAdminConnectorManagement.types";
-import { SECRET_REBIND_REQUIRED, SecretRebindRequiredError } from "../secretRebind/secretRebindModel";
-import type { SecretRebindRefusal } from "../secretRebind/secretRebindModel";
+import { SECRET_REBIND_REQUIRED, SecretRebindRequiredError } from "../../features/navigation/secretRebind/secretRebindModel";
+import type { SecretRebindRefusal } from "../../features/navigation/secretRebind/secretRebindModel";
 
 type Args = UseAdminConnectorManagementArgs;
 

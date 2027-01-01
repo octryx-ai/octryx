@@ -1,7 +1,9 @@
 // Work › Coding rules › Lessons and checks (From Correction to Check).
 // A correction the team made twice becomes a proposed convention; a person with the approver permission approves,
 // changes or rejects it, or has the review model draft it as a check. Who changed a proposal does not approve it.
+import { text, type Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
+import { lessonsText } from "./lessonsGerman";
 
 export type ProposalState = "proposed" | "approved" | "rejected";
 export type Occurrence = { source: string; work_item_key?: string; at: string; excerpt: string; link?: string; by?: string[] };
@@ -35,54 +37,64 @@ const KIND_LABELS: Record<string, string> = {
   regression_test: "Regression test", design_change: "Design change", platform_rule: "Platform rule",
 };
 
-export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind;
+export const kindLabel = (kind: string, locale: Locale = "en") => lessonsText(locale, KIND_LABELS[kind] ?? kind);
 export const isConvention = (proposal: Pick<CheckProposal, "draft">) => proposal.draft.kind === "convention";
 /** The convention's text, or what the check catches; a requested check has neither until the model drafts it. */
-export const proposalTitle = (proposal: Pick<CheckProposal, "draft">) =>
-  proposal.draft.summary || (proposal.draft.requested ? "Check being drafted" : "Proposed check");
+export const proposalTitle = (proposal: Pick<CheckProposal, "draft">, locale: Locale = "en") =>
+  proposal.draft.summary || lessonsText(locale, proposal.draft.requested ? "Check being drafted" : "Proposed check");
 
-export function scopeText(proposal: Pick<CheckProposal, "draft">): string {
+export function scopeText(proposal: Pick<CheckProposal, "draft">, locale: Locale = "en"): string {
   const rule = proposal.draft.rule ?? {};
-  if (rule.scope === "workspace") return "The whole Workspace";
+  if (rule.scope === "workspace") return lessonsText(locale, "The whole Workspace");
   const repository = (rule.repository ?? "").replace(/^(github|gitlab|bitbucket):/, "");
-  return repository ? `Repository ${repository}` : "Its repository";
+  return repository ? `Repository ${repository}` : lessonsText(locale, "Its repository");
 }
 /** A lesson from a session concerns no repository: it applies to the whole Workspace only. */
 export const workspaceOnly = (proposal: Pick<CheckProposal, "draft">) => proposal.draft.rule?.repository === "*";
-export const sourceLabel = (source: string) => SOURCE_LABELS[source] ?? source.replaceAll("_", " ");
+export const sourceLabel = (source: string, locale: Locale = "en") =>
+  lessonsText(locale, SOURCE_LABELS[source] ?? source.replaceAll("_", " "));
 
 /** "3× in 3 runs · fixed in review 2, pipeline failure 1" */
-export function evidenceText(proposal: Pick<CheckProposal, "evidence">): string {
+export function evidenceText(proposal: Pick<CheckProposal, "evidence">, locale: Locale = "en"): string {
   const { repeats, runs, sources } = proposal.evidence;
-  const parts = Object.entries(sources).sort((a, b) => b[1] - a[1]).map(([key, count]) => `${sourceLabel(key)} ${count}`);
-  const where = runs ? ` in ${runs} ${runs === 1 ? "run" : "runs"}` : "";
+  const parts = Object.entries(sources).sort((a, b) => b[1] - a[1]).map(([key, count]) => `${sourceLabel(key, locale)} ${count}`);
+  const runWord = runs === 1 ? text(locale, "run", "Lauf") : text(locale, "runs", "Läufen");
+  const where = runs ? ` in ${runs} ${runWord}` : "";
   return `${repeats}×${where}${parts.length ? ` · ${parts.join(", ")}` : ""}`;
 }
 
-export function proofStatus(proof: CheckProposal["proof"]): { label: string; tone: StatusTone; title: string } {
-  if (proof.state === "not_applicable") {
-    return { label: "No proof needed", tone: "neutral", title: "A convention guides agents and reviewers; it runs no automatic check." };
-  }
+type ProofStatus = { label: string; tone: StatusTone; title: string };
+const PROOFS: Record<Exclude<CheckProposal["proof"]["state"], "proven">, ProofStatus> = {
+  not_applicable: { label: "No proof needed", tone: "neutral", title: "A convention guides agents and reviewers; it runs no automatic check." },
+  failed: { label: "Proof failed", tone: "problem", title: "The check did not catch the past mistakes, or it flagged clean code." },
+  running: { label: "Proving", tone: "info", title: "The platform runs the check on the past mistakes and on clean code." },
+  not_run: { label: "Not proven", tone: "attention", title: "The proof has not run yet." },
+};
+
+export function proofStatus(proof: CheckProposal["proof"], locale: Locale = "en"): ProofStatus {
   if (proof.state === "proven") {
     const red = proof.red_on?.length ?? 0;
-    return { label: "Proven", tone: "success",
-      title: `Red on ${red} past ${red === 1 ? "change" : "changes"}, green on ${proof.green_on?.files_checked ?? 0} clean files.` };
+    const clean = proof.green_on?.files_checked ?? 0;
+    return { label: lessonsText(locale, "Proven"), tone: "success",
+      title: text(locale, `Red on ${red} past ${red === 1 ? "change" : "changes"}, green on ${clean} clean files.`,
+        `Rot bei ${red} ${red === 1 ? "früheren Änderung" : "früheren Änderungen"}, grün bei ${clean} sauberen Dateien.`) };
   }
-  if (proof.state === "failed") return { label: "Proof failed", tone: "problem", title: "The check did not catch the past mistakes, or it flagged clean code." };
-  if (proof.state === "running") return { label: "Proving", tone: "info", title: "The platform runs the check on the past mistakes and on clean code." };
-  return { label: "Not proven", tone: "attention", title: "The proof has not run yet." };
+  const shown = PROOFS[proof.state] ?? PROOFS.not_run;
+  return { label: lessonsText(locale, shown.label), tone: shown.tone, title: lessonsText(locale, shown.title) };
 }
 
-export function stateStatus(proposal: Pick<CheckProposal, "state" | "enabled" | "severity">): { label: string; tone: StatusTone } {
-  if (proposal.state === "rejected") return { label: "Rejected", tone: "neutral" };
+export function stateStatus(proposal: Pick<CheckProposal, "state" | "enabled" | "severity">,
+  locale: Locale = "en"): { label: string; tone: StatusTone } {
+  if (proposal.state === "rejected") return { label: lessonsText(locale, "Rejected"), tone: "neutral" };
   if (proposal.state === "approved") {
-    return proposal.enabled ? { label: proposal.severity === "error" ? "Enforced" : "Approved · warning", tone: "success" }
-      : { label: "Switched off", tone: "neutral" };
+    return proposal.enabled
+      ? { label: lessonsText(locale, proposal.severity === "error" ? "Enforced" : "Approved · warning"), tone: "success" }
+      : { label: lessonsText(locale, "Switched off"), tone: "neutral" };
   }
-  return { label: "Proposed", tone: "attention" };
+  return { label: lessonsText(locale, "Proposed"), tone: "attention" };
 }
 
-/** Why the viewer cannot approve, or "" when the button is theirs. */
+/** Why the viewer cannot approve (English; the panel shows it with lessonsText), or "" when the button is theirs. */
 export function approveBlocker(proposal: CheckProposal, viewerId: string, mayApprove: boolean): string {
   if (proposal.state !== "proposed") return "";
   if (!mayApprove) return "Only this Workspace's approvers approve (by default the Workspace owner; see Approvers above the list).";

@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import KnowledgeGraphAlias, KnowledgeGraphEdge, KnowledgeGraphNode
 from ..knowledge_embedding import EmbeddingConfigurationError, resolve_knowledge_embedding_runtime
 from ..knowledge_embedding.scoring import compute_semantic_similarity
+from ..knowledge_search_ranking import RowFilter, keyword_signal, visible_scored
+from .row_access import edge_filter
 from .store import get_neighbors
 
 logger = logging.getLogger(__name__)
@@ -19,45 +21,6 @@ logger = logging.getLogger(__name__)
 # ``compute_semantic_similarity`` maps cosine [-1, 1] onto [0, 1], so unrelated vectors sit near 0.5.
 # A node counts as a semantic *match* only from cosine 0.6 upward; below that it is ranking noise.
 SEMANTIC_MATCH_THRESHOLD = 0.8
-
-
-_QUERY_STOPWORDS = {
-    "and", "any", "are", "can", "current", "did", "does", "for", "from", "have",
-    "how", "its", "last", "made", "the", "their", "this", "updated",
-    "version", "was", "what", "when", "where", "which", "who", "why",
-    "with", "you",
-}
-
-
-def _terms(text: str) -> list[str]:
-    return [
-        term
-        for term in " ".join(str(text or "").lower().split()).split()
-        if len(term) >= 3 and term.strip("'\"?.,:;()") not in _QUERY_STOPWORDS
-    ]
-
-
-def keyword_signal(query: str, haystack: str, *, name: str = "") -> float:
-    needle = " ".join(str(query or "").lower().split())
-    haystack = str(haystack or "").lower()
-    if not needle or not haystack:
-        return 0.0
-    normalized_name = " ".join(str(name or "").lower().split())
-    if normalized_name and len(normalized_name) >= 4:
-        # Word-boundary match: 'gitops' must not fire inside 'demo-shop-gitops'.
-        import re as _re
-
-        if _re.search(rf"(?<![\w-]){_re.escape(normalized_name)}(?![\w-])", needle):
-            return 1.0
-    if needle in haystack:
-        return 1.0
-    terms = _terms(needle)
-    if not terms:
-        return 0.0
-    matched = sum(1 for term in terms if term.strip("'\"?.,:;()") in haystack)
-    if matched == len(terms):
-        return 0.7
-    return 0.5 * (matched / len(terms))
 
 
 async def _query_embedding(db: AsyncSession, query_text: str, unavailable_message: str) -> list[float]:
@@ -122,6 +85,7 @@ async def search_graph_nodes(
     with_neighbors: bool = False,
     alias_query: str | None = None,
     matches_only: bool = False,
+    visible: RowFilter | None = None,
 ) -> list[dict[str, Any]]:
     """Rank entity nodes for ``query``; ``alias_query`` carries the original question for entity linking."""
     query_text = str(query or "").strip()
@@ -151,7 +115,7 @@ async def search_graph_nodes(
     scored = _score_nodes(rows, query_text, query_embedding, alias_hits, matches_only)
     safe_limit = max(1, min(int(limit or 10), 100))
     results: list[dict[str, Any]] = []
-    for row, score in scored[:safe_limit]:
+    for row, score in await visible_scored(scored, safe_limit, visible):
         entry: dict[str, Any] = {
             "id": row.id,
             "node_type": row.node_type,
@@ -162,7 +126,7 @@ async def search_graph_nodes(
             "score": round(score, 6),
         }
         if with_neighbors:
-            entry["neighbors"] = await get_neighbors(db, node_id=row.id, limit=10)
+            entry["neighbors"] = await get_neighbors(db, node_id=row.id, limit=10, visible=visible)
         results.append(entry)
     return results
 
@@ -217,6 +181,7 @@ async def search_graph_edges(
     query: str,
     project_ids: list[str] | None = None,
     limit: int = 10,
+    visible: RowFilter | None = None,
 ) -> list[dict[str, Any]]:
     """High-level retrieval: rank RELATIONS by their description/keyword
     embeddings (LightRAG's thematic level) and return them with endpoint names."""
@@ -228,8 +193,15 @@ async def search_graph_edges(
         db, query_text, "Edge query embedding unavailable; keyword-only recall: %s"
     )
 
+    endpoints = _project_scoped(
+        select(KnowledgeGraphNode.id).where(KnowledgeGraphNode.status == "active"), KnowledgeGraphNode, project_ids
+    )
     stmt = _project_scoped(
-        select(KnowledgeGraphEdge).where(KnowledgeGraphEdge.status == "active"), KnowledgeGraphEdge, project_ids
+        select(KnowledgeGraphEdge).where(
+            KnowledgeGraphEdge.status == "active",
+            KnowledgeGraphEdge.source_node_id.in_(endpoints),
+            KnowledgeGraphEdge.target_node_id.in_(endpoints),
+        ), KnowledgeGraphEdge, project_ids,
     )
     edges = (await db.execute(stmt)).scalars().all()
 
@@ -242,4 +214,4 @@ async def search_graph_edges(
 
     scored.sort(key=lambda item: (-item[1] * float(item[0].weight or 1.0), item[0].id))
     safe_limit = max(1, min(int(limit or 10), 100))
-    return await _edge_results(db, scored[:safe_limit])
+    return await _edge_results(db, await visible_scored(scored, safe_limit, edge_filter(db, visible)))

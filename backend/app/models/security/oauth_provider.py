@@ -7,7 +7,7 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import relationship
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 GRANT_TYPE_AUTHORIZATION_CODE = "authorization_code"

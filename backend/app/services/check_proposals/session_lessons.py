@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, CheckProposal, Message, Session, ToolCall
 from ...time_utils import utc_now
+from ..check_proposal_store.rules import STATE_PROPOSED, CheckProposalRefusedError
 from ..redaction_policy import redact_secret_text
-from .rules import STATE_PROPOSED, CheckProposalRefusedError
+from ..session_contracts.tool_call_status import TOOL_CALL_STATUS_DENIED
 
 SOURCE = "session_lesson"
 AUDIT_ACTION = "check_proposal.session_lessons_requested"
@@ -55,7 +56,7 @@ def _newest_within(lines: list[str], budget: int) -> list[str]:
 
 async def _transcript_tail(db: AsyncSession, session_id: str, budget: int) -> list[str]:
     from ...models import SessionTranscriptChunk
-    from ..session_transcripts.redaction import redact_entry
+    from ...stored_masking import redact_entry
     from ..session_transcripts.store import STREAM_MAIN, read_chunk_lines
 
     chunks = (await db.execute(select(SessionTranscriptChunk).where(
@@ -78,8 +79,6 @@ async def _transcript_tail(db: AsyncSession, session_id: str, budget: int) -> li
 async def session_evidence(db: AsyncSession, session: Session) -> str:
     # Each part has its own budget, so a long transcript never pushes out the summary, the refusals or the newest
     # messages; only the transcript is cut, and it keeps its end.
-    from ..agent_gateway.contract import TOOL_CALL_STATUS_DENIED
-
     head: list[str] = []
     summary = dict(session.metadata_ or {}).get("summary")
     if isinstance(summary, str) and summary.strip():

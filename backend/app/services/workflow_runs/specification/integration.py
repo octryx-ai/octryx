@@ -4,7 +4,9 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-KINDS = frozenset({"idea_frame", "research_plan", "research_brief", "spec"})
+from ...workflow_run_contracts.specification_kinds import SPECIFICATION_KINDS
+
+KINDS = frozenset(SPECIFICATION_KINDS)
 
 
 def proposal_validator(kind: str):

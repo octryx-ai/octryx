@@ -4,7 +4,7 @@ import { ALIAS_NOTE, BATCH_HINT, BATCH_LABEL, choosePreset, editAnswer, isBatch,
 import { PAGINATION_TYPES, isReadDraft, type OperationDraft, type PaginationDraft } from "./restOperationEditorModel";
 import { WRITE_CAPABILITIES, WRITES_NEED_APPROVAL, idempotentAllowed } from "./restOperationsModel";
 import { type RestErrorView } from "./restErrorsModel";
-import { Field, Mono } from "./restApisParts";
+import { Field, Mono } from "../../../features/restApis/restApisParts";
 
 type Props = {
   operation: RestOperation;

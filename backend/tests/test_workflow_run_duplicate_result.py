@@ -11,11 +11,11 @@ from sqlalchemy import select
 from app.models import WorkflowRunEvent
 from app.services.devices.hub import device_hub
 from app.services.devices.job_events import apply_event
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
 from app.services.workflow_runs import engine, phase_turns
 from app.services.workflow_runs.binding import record_phase_turn
 from app.services.workflow_runs.graph import PASSED
 from app.services.workflow_runs.states import EVENT_DUPLICATE_RESULT_IGNORED, RUN_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from tests.phased_workflow_fixtures import PHASE
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.workflow_run_octryx_continuation_support import _confirm, _device_run, _jobs

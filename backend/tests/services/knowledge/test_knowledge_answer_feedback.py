@@ -15,12 +15,13 @@ from app.exceptions.contract import get_error_contract
 from app.models import Message, MessageFeedback, Session, TurnTrace
 from app.models.project.knowledge_answer_feedback import KnowledgeAnswerFeedback, KnowledgeAnswerFeedbackAspect
 from app.models.project.knowledge_memory import KnowledgeMemoryItem
-from app.schemas.admin.admin_panel._chat import MessageFeedbackRequest
+from app.schemas.admin.admin_panel import MessageFeedbackRequest
 from app.services.knowledge.access.authorization import authorize_workspace
+from app.services.knowledge.memory.answer_feedback import SessionFeedbackRefusedError, submit_session_message_feedback
 from app.services.knowledge.memory.control import forget_memory, list_memory
 from app.services.knowledge.memory.errors import MemoryRefusedError
 from app.services.knowledge.memory.feedback_contract import parse_answer_feedback
-from app.services.session.feedback import SessionFeedbackRefusedError, submit_session_message_feedback
+from app.services.session.feedback import load_feedback_target
 from app.services.session.turn_execution_snapshot import TURN_EXECUTION_SNAPSHOT_KEY, TURN_EXECUTION_SNAPSHOT_VERSION
 from app.tools.knowledge_memory.recall import MemoryRecallTool
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace, tool_context
@@ -68,7 +69,8 @@ async def _answer(
 
 async def _rate(db, message: Message, user_id: str, rating: str, **fields):
     return await submit_session_message_feedback(
-        db, session_id=message.session_id, message_id=message.id, rating=rating, user_id=user_id, **fields
+        db, load_target=load_feedback_target, session_id=message.session_id, message_id=message.id, rating=rating,
+        user_id=user_id, **fields
     )
 
 

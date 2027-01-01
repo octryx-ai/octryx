@@ -2,7 +2,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 import type { ChatState } from "../types";
 import type { DraftAttachment } from "./useComposerInteractions.types";
-import { readJson } from "./chatApiClient";
+import { readJson } from "../features/api/chatApiClient";
+import { composerDraftScope, useDraftOwnership } from "./composerDraftOwnership";
 import { useAppDerivedData } from "./useAppDerivedData";
 import { useCanvasRuntime } from "./useCanvasRuntime";
 import { useChatBootstrapState } from "./useChatBootstrapState";
@@ -54,9 +55,14 @@ type UseAppContainerDataArgs = {
 
 export function useAppContainerData(args: UseAppContainerDataArgs) {
   const { chatState, sending, setComposerValue } = args;
+  const ownsDraft = useDraftOwnership(composerDraftScope(chatState?.selectedSession?.id, args.selectedProjectId));
   const { sttAvailable, sttListening, startSTT } = useSttInput({
     readJson,
     appendComposerText: (text) => {
+      if (!ownsDraft()) {
+        args.setError("Dictation for the previous chat was not added here.");
+        return;
+      }
       setComposerValue((current) => (current ? `${current} ${text}` : text));
     },
   });
@@ -158,6 +164,7 @@ function useSessionWorkData(args: UseAppContainerDataArgs, display: ReturnType<t
   });
 
   const { composerDraftKey } = useComposerDraftLifecycle({
+    userId: chatState?.currentUser?.id ?? null,
     selectedSessionId: selectedSession?.id ?? null,
     selectedProjectId,
     selectedRuntimeTargetId,

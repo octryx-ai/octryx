@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ..git_intelligence.helpers import find_repo_root
-from ..git_intelligence_service import _run_git, git_change_summary
+from ..git_intelligence_service import git_change_summary, git_changed_paths, git_tracked_diff, git_untracked_paths
 
 SECRET_PATTERN = re.compile(
     r"(api[_-]?key|secret|token|password)\s*[:=]\s*['\"][^'\"]{8,}['\"]",
@@ -39,21 +39,6 @@ def _is_code_path(path: str) -> bool:
     return lowered.endswith((".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".java", ".kt"))
 
 
-async def _git_diff_name_only(repo_root: Path) -> list[str]:
-    result = await _run_git(["diff", "--name-only", "HEAD"], cwd=repo_root)
-    tracked = (
-        [line.strip() for line in result["stdout"].splitlines() if line.strip()] if result["exit_code"] == 0 else []
-    )
-    untracked_result = await _run_git(["ls-files", "--others", "--exclude-standard"], cwd=repo_root)
-    untracked = (
-        [line.strip() for line in untracked_result["stdout"].splitlines() if line.strip()]
-        if untracked_result["exit_code"] == 0
-        else []
-    )
-    seen: set[str] = set()
-    return [path for path in tracked + untracked if not (path in seen or seen.add(path))]
-
-
 async def _build_untracked_diff_text(repo_root: Path, paths: list[str]) -> str:
     diff_blocks: list[str] = []
     for relative_path in paths:
@@ -83,15 +68,8 @@ async def _build_untracked_diff_text(repo_root: Path, paths: list[str]) -> str:
 
 
 async def _git_diff_text(repo_root: Path) -> str:
-    result = await _run_git(["diff", "--unified=0", "HEAD"], cwd=repo_root)
-    tracked_diff = result["stdout"] if result["exit_code"] == 0 else ""
-    untracked_result = await _run_git(["ls-files", "--others", "--exclude-standard"], cwd=repo_root)
-    untracked_files = (
-        [line.strip() for line in untracked_result["stdout"].splitlines() if line.strip()]
-        if untracked_result["exit_code"] == 0
-        else []
-    )
-    untracked_diff = await _build_untracked_diff_text(repo_root, untracked_files)
+    tracked_diff = await git_tracked_diff(cwd=repo_root)
+    untracked_diff = await _build_untracked_diff_text(repo_root, await git_untracked_paths(cwd=repo_root))
     return "\n\n".join(part for part in [tracked_diff.strip(), untracked_diff.strip()] if part).strip()
 
 
@@ -104,7 +82,7 @@ async def self_review_workspace_diff(
     repo_root = find_repo_root(cwd)
     normalized_files = _normalize_changed_files(changed_files)
     if not normalized_files:
-        normalized_files = await _git_diff_name_only(repo_root)
+        normalized_files = await git_changed_paths(cwd=repo_root)
     if diff_text is None:
         diff_text = await _git_diff_text(repo_root)
 
@@ -195,7 +173,7 @@ async def build_pull_request_description(
     repo_root = find_repo_root(cwd)
     normalized_files = _normalize_changed_files(changed_files)
     if not normalized_files:
-        normalized_files = await _git_diff_name_only(repo_root)
+        normalized_files = await git_changed_paths(cwd=repo_root)
 
     history = await git_change_summary(cwd=repo_root, paths=normalized_files, days=days)
     template = template or {}

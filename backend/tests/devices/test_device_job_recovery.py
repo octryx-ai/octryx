@@ -10,10 +10,10 @@ from sqlalchemy import select, update
 
 from app.models import AuditLog, DeviceJob, DeviceJobApproval, Session
 from app.services.agent_gateway.tool_check import DECISION_DENY, ToolDecision
+from app.services.device_contracts.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
 from app.services.devices import chat_confirmation
 from app.services.devices.chat_confirmation import chat_confirmed_change
 from app.services.devices.credential import device_grant_scopes
-from app.services.devices.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
 from app.services.devices.job_approvals import decide_approval
 from app.services.devices.job_recovery import fail_stalled_turns
 from app.services.devices.jobs import start_turn
@@ -170,7 +170,7 @@ def test_the_device_grant_carries_the_workflow_scopes_of_the_login_only():
 
 @pytest.mark.asyncio
 async def test_a_turn_waiting_on_a_launcher_step_gets_longer_before_it_counts_as_stalled(db, monkeypatch):
-    from app.services.devices import job_recovery
+    from app.runtime_lifecycle import get_platform_runtime
 
     user = await user_named(db, "device-owner")
     device, _ = await device_with_grant(db, user)
@@ -184,7 +184,7 @@ async def test_a_turn_waiting_on_a_launcher_step_gets_longer_before_it_counts_as
     async def at_pipeline(_db, _job):
         return True
 
-    monkeypatch.setattr(job_recovery, "_launcher_step", at_pipeline)
+    monkeypatch.setattr(get_platform_runtime().device_workflows, "launcher_step", at_pipeline)
     await _age(db, job, 20)
     assert await fail_stalled_turns(db, device_id=device.id) == []
     await _age(db, job, 50)

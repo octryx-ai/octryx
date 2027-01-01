@@ -50,8 +50,8 @@ test("a REST operation's grants show role, Workspace, data scope, body scope and
 
 test("the builder's what step shows the action cards and the detail blocks the chosen actions support", async () => {
   const { CATALOG } = await import("./policyEngineHarness.mjs");
-  const { readCatalog, readPickerEntities } = load("admin/components/policyEngine/policyCatalogModel.ts");
-  const { blankModel } = load("admin/components/policyEngine/policyBuilderModel.ts");
+  const { readCatalog, readPickerEntities } = load("features/policyEngine/policyCatalogModel.ts");
+  const { blankModel } = load("features/policyEngine/policyBuilderModel.ts");
   const { WhatPane } = load("admin/components/policyEngine/BuilderWhatPane.tsx");
   const catalog = readCatalog(CATALOG);
   const entities = readPickerEntities({ tools: [{ name: "jira_create", connector_family: "jira" }, { name: "plain_tool" }],

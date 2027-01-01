@@ -14,6 +14,7 @@ from .pipeline_proofs import _pinned_file_audit, _record_test_runs, _tasks_after
 from .pipeline_results import _failed_line, _green, _judge_flaky, _results, _stored, _timings
 from .platform.dispatch import ToolOutcome
 from .records import record_event
+from .run_events import check_red
 
 EVENT_TIMED = "pipeline_timed"
 CLASS_PIPELINE_RED = "pipeline_red"
@@ -147,8 +148,6 @@ def _store_report(db: AsyncSession, run: WorkflowRun, current: dict[str, Any], r
                          if item.get("rerun") else {})}
                      for item in results]})
     if not green:
-        from ..flows.trigger_octryx import check_red
-
         check_red(db, run, kind="pipeline", node_id=run.current_node_id, name="Pipeline",
                   head=str(bound.get("tree") or ""))
 

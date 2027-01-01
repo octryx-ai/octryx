@@ -6,6 +6,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.services.mcp_server_catalog import server_catalog
+
 from .context import ToolContext
 
 
@@ -17,8 +19,6 @@ async def dispatch_registered_mcp_tool(
     tool_name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
-    from app.web._helpers.context_runtime import _MCP_CATALOG
-
     from ..services.mcp_activation_runtime import credential_refusal, named_refusal
     from ..services.mcp_server_registry_connections import connect_mcp_server
     from ..services.mcp_workspace_context import resolve_workspace_context
@@ -38,7 +38,7 @@ async def dispatch_registered_mcp_tool(
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=context.user_id,
             mcp_client_manager=mcp_client_manager,
         )

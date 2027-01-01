@@ -7,24 +7,24 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIAL_KEY
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIAL_KEY
+from app.agent.contracts.runtime_errors import (
     RUNTIME_ERROR_ALIAS_DENIED,
     RUNTIME_ERROR_DATA_POLICY_DENIED,
 )
+from app.services.gateway_contract.alias_catalog import resolve_alias_admission
 
-from ...data_classification.policy_matrix import model_allowlists
+from ...gateway_contract.driver import LITELLM_GATEWAY_DRIVER, runtime_uses_gateway_driver
+from ...gateway_contract.errors import GATEWAY_STATE_ALIAS_DENIED, GATEWAY_STATE_DATA_POLICY_DENIED
+from ...model_access.policy import ModelAliasAccessDecision
+from ...model_access.stored_types import AdmissionDenial
 from ..data_policy import (
     UNRESOLVED_DATA_CLASSIFICATION,
     DataPolicyDecision,
     WorkspaceDataClassification,
     resolve_workspace_data_classification,
 )
-from .admission_types import AdmissionDenial
-from .alias_catalog import resolve_alias_admission
-from .errors import GATEWAY_STATE_ALIAS_DENIED, GATEWAY_STATE_DATA_POLICY_DENIED
 from .evidence import build_denial_evidence
-from .policy import ModelAliasAccessDecision
 from .project_admission import (
     PROJECT_ADMISSION_KWARG,
     ProjectModelAdmission,
@@ -32,7 +32,6 @@ from .project_admission import (
 )
 
 ADMISSION_DENIAL_KEY = RUNTIME_ADMISSION_DENIAL_KEY
-LITELLM_GATEWAY_DRIVER = "litellm_gateway"
 
 # Fixed user/audit messages. They name the alias only — never the project, the
 # upstream model group, the classification, or the policy contents.
@@ -40,13 +39,6 @@ ALIAS_DENIED_MESSAGE = "Model alias is not granted for this project."
 DATA_POLICY_DENIED_MESSAGE = "Workspace data classification is not permitted for this model alias."
 
 ADMISSION_SOURCE_AGENT_RUN = "prepare_agent_run"
-
-
-def runtime_uses_gateway_driver(runtime: Any) -> bool:
-    if not isinstance(runtime, dict):
-        return False
-    driver = str(runtime.get("driver") or runtime.get("provider_name") or "").strip().lower()
-    return driver == LITELLM_GATEWAY_DRIVER
 
 
 # Shared by every producer, so the engine reads one shape and the evidence allowlist is applied in one place.
@@ -180,6 +172,7 @@ async def admit_gateway_runtimes(
 
     if not runtimes or not any(runtime_uses_gateway_driver(runtime) for runtime in runtimes):
         return list(runtimes or [])
+    from ..level_policy import model_allowlists  # reads this package's alias catalog
 
     return apply_model_policy_to_runtimes(
         runtimes,

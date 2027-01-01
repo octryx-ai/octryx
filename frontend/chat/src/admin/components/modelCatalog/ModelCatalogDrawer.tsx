@@ -30,9 +30,8 @@ type Props = {
   onSaved: (row: CatalogRow) => void;
 };
 
-// The model side panel: one save for all four tabs; only changed fields are sent.
-export function ModelCatalogDrawer({ row, levels, categories, onClose, onSaved }: Props) {
-  const [tab, setTab] = useState<TabId>("general");
+// The edited draft of one model: what changed, what is wrong with it, and saving it.
+function useModelDraft({ row, levels, onClose, onSaved }: Omit<Props, "categories">) {
   const [draft, setDraft] = useState<ModelDraft>(() => draftFromRow(row));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -57,6 +56,14 @@ export function ModelCatalogDrawer({ row, levels, categories, onClose, onSaved }
       setSaving(false);
     }
   };
+
+  return { draft, onDraft, patch, problems, raise, saving, error, save };
+}
+
+// The model side panel: one save for all four tabs; only changed fields are sent.
+export function ModelCatalogDrawer({ row, levels, categories, onClose, onSaved }: Props) {
+  const [tab, setTab] = useState<TabId>("general");
+  const { draft, onDraft, patch, problems, raise, saving, error, save } = useModelDraft({ row, levels, onClose, onSaved });
 
   return (
     <SidePanel

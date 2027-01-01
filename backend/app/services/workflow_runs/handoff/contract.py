@@ -73,7 +73,7 @@ def validate_contract(raw: Any) -> dict:
         _uuid(scope["work_item_id"])
     repository = scope["repository"]
     if repository is not None:
-        from ..platform.repo_ref import parse_repository
+        from ...repository_identity import parse_repository
         if not isinstance(repository, str) or parse_repository(repository) is None:
             refuse("invalid_handoff", "The repository reference is invalid", 422)
     for key in ("service_ids", "connection_ids", "source_ids"):

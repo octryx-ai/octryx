@@ -3,8 +3,8 @@
 // The run card shows on top only the phases as steps, the state and the next action;
 // loop counters only once used; provenance with run ids only under Details; the run's chat is titled by its Work
 // item and current state; the turn status never stays on "Loading…"; the composer offers one control per choice
-// : workflow, model ("Automatic · <model>") and Off / Quick / Thorough up front, no Workspace select,
-// only the run location under Advanced; the audit fact is a small lock.
+// : workflow, model ("Automatic · <model>"), Off / Quick / Thorough and the run location in its settings, no
+// Workspace select; the audit fact is a small lock.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,8 +20,8 @@ import * as runBarModel from "../../src/chat/workflowRun/runBarModel.ts";
 import { runPhaseShort, runPlaceText, runWorkflowName } from "../../src/chat/workflowRun/runBarModel.ts";
 import { publishRunThreadTitle, runThreadTitleOf, subscribeRunThreadTitles } from "../../src/chat/workflowRun/runBarModel.ts";
 import { runActionsInOrder, runCounterTexts, runDetailTexts, runNextAction, runSteps, runThreadTitle } from "../../src/chat/workflowRun/runCardModel.ts";
-import { THINKING_SWITCH, thinkingLevelLabel } from "../../src/chat/composer/thinkingSwitch.ts";
-import { THINKING_OPTIONS, getThinkingPillLabel } from "../../src/chat/appHelpers.ts";
+import { THINKING_SWITCH, thinkingLevelLabel } from "../../src/features/composer/thinkingSwitch.ts";
+import { THINKING_OPTIONS, getThinkingPillLabel } from "../../src/features/shell/appHelpers.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -282,7 +282,8 @@ function routingPills() {
 function routingProps(overrides = {}) {
   return {
     runOn: createElement("span", { "data-testid": "run-on" }, "Run on: Server"),
-    composerDisabled: false, runtimePillLabel: "Automatic · claude-sonnet-5-5", selectedRuntimeTargetId: "",
+    composerDisabled: false, selectedRuntimeTargetId: "",
+    model: { label: "Automatic · claude-sonnet-5-5", explanation: "Automatic", missing: false, usable: true },
     setSelectedRuntimeTargetId() {},
     runtimeOptions: [{ value: "", label: "Automatic · claude-sonnet-5-5" }, { value: "t-1", label: "claude-haiku-5-5" }],
     selectedThinkingLevel: "light", setSelectedThinkingLevel() {}, workflowOptions: [], selectedWorkflowKey: "",
@@ -312,12 +313,9 @@ test("the composer has one control per choice: workflow, one model pill, one thi
   assert.equal(view.root.findAllByProps({ "aria-label": "Runtime selection" }).length, 0);
   assert.equal(view.root.findAllByProps({ "aria-label": "Project selection" }).length, 0);
   assert.equal(view.root.findAllByType("select").length, 1);
-  // Only the run location waits under Advanced.
-  assert.equal(view.root.findAllByProps({ "data-testid": "run-on" }).length, 0, "run location waits under Advanced");
-  const advanced = view.root.findAllByType("button").find((button) => text(button) === "Advanced");
-  act(() => advanced.props.onClick());
+  // The settings are one disclosure already: the run location is in it, not behind a second one.
   assert.equal(view.root.findAllByProps({ "data-testid": "run-on" }).length, 1);
-  assert.equal(view.root.findAllByType("select").length, 1);
+  assert.equal(view.root.findAllByType("button").length, 3, "only the thinking levels are buttons here");
   act(() => view.unmount());
 });
 
@@ -358,7 +356,7 @@ test("the audit fact is a small lock with its sentence as tooltip, not in the co
 });
 
 test("a seat pause says what it needs in words, and its next step shows without opening the details", async () => {
-  const { runStatusLabel } = await import("../../src/chat/workflowRun/workflowRunStatus.ts");
+  const { runStatusLabel } = await import("../../src/features/workflowRun/workflowRunStatus.ts");
   const paused = (code) => run({
     status: "paused", waiting_kind: null, waiting: null, pause_reason: "seat_required",
     pause: { reason: "seat_required", detail: "This run needs a Codex seat. Take it over on your device.", code },

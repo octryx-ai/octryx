@@ -7,8 +7,9 @@ from datetime import timedelta
 import pytest
 
 from app.models.project.knowledge_evidence import OUTBOX_STATE_APPLIED, OUTBOX_STATE_DEAD_LETTER, OUTBOX_STATE_PENDING
+from app.services import projection_recovery_vocabulary as recovery_vocabulary
 from app.services.knowledge.ledger.errors import EvidenceLedgerContractError, EvidenceRecordNotFoundError
-from app.services.knowledge.projection import recovery, recovery_vocabulary
+from app.services.knowledge.projection import recovery
 from app.time_utils import utc_now
 from tests.support.knowledge_projection_recovery_support import (  # noqa: F401
     BASE,

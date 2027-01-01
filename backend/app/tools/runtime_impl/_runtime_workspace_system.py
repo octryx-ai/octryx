@@ -61,7 +61,7 @@ class BootstrapWorkspaceRepositoryTool:
 
     name = "bootstrap_workspace_repository"
     description = (
-        "Ensure the current workspace is backed by a git repository, optionally creating a GitHub or Bitbucket remote."
+        "Ensure the current workspace is backed by a git repository, optionally creating a remote through a configured connection."
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict:

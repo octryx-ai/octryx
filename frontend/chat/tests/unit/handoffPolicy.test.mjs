@@ -20,7 +20,7 @@ import {
   policyProblems,
   policySaveErrorText,
   readHandoffPolicy,
-} from "../../src/chat/agents/handoffPolicyModel.ts";
+} from "../../src/features/agents/handoffPolicyModel.ts";
 import { decisionLabel, snapshotLines } from "../../src/chat/agents/agentHandoffView.ts";
 import { readTakeover } from "../../src/chat/agents/agentHandoffModel.ts";
 
@@ -173,7 +173,7 @@ const tick = (ms = 0) => act(async () => { await new Promise((resolve) => setTim
 
 async function renderCard(srv) {
   const load = loader({ fetch: srv.fetch, window: windowStub(), document: documentStub() });
-  const { AgentsHandoffPolicy } = load("chat/agents/AgentsHandoffPolicy.tsx");
+  const { AgentsHandoffPolicy } = load("features/agents/AgentsHandoffPolicy.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AgentsHandoffPolicy, { projectId: "ws-1" })); });
   await tick();
@@ -323,7 +323,7 @@ test("real backend answers rendered: a member's card is read-only; the owner's r
 });
 
 // ---- judge-s4 F1: offered, never assigned ----------------------------------------------------------
-import { workStateExplanation } from "../../src/chat/agents/handoffPolicyModel.ts";
+import { workStateExplanation } from "../../src/features/agents/handoffPolicyModel.ts";
 import * as loadingState from "../../src/layout/LoadingState.ts";
 
 test("judge-s4 F1: the offer time is read, sent back and bounded; the explanation says offered, never assigned", () => {

@@ -5,7 +5,7 @@
 // Move earlier / later and Remove are the panel's footer actions (StepsWorkflowEditor), not part of these fields.
 import { useEffect, useState } from "react";
 
-import { TOOL_LIST_CHECK_TYPES, checkTypeLabel } from "./checkTypeLabels";
+import { TOOL_LIST_CHECK_TYPES, checkTypeLabel } from "../../../../features/agentsWorkflows/canvas/checkTypeLabels";
 import type { StepsGraphNode, StepsGraphView } from "./stepsGraphModel";
 
 type StepsInspectorProps = {
@@ -86,46 +86,46 @@ function ToolsField({ params, disabled, toolNames, onChange }: {
   );
 }
 
-export function StepsInspector({ node, view, editable, toolNames, onStep, onCheck }: StepsInspectorProps) {
-  if (node.derived || (node.kind !== "step" && node.kind !== "check")) return <div className="aw-inspector"><DerivedNote node={node} /></div>;
-  if (node.kind === "step") {
-    const step = node.step ?? {};
-    const explicit = text(step.mode);
-    const defaultMode = node.mode_explicit ? null : node.mode;
-    return (
-      <div className="aw-inspector" data-testid="steps-inspector">
-        <label className="admin-panel__field">
-          <span>Tool</span>
-          <input list="steps-inspector-tools" value={text(step.tool)} disabled={!editable}
-            onChange={(event) => onStep({ tool: event.target.value })} />
-          <datalist id="steps-inspector-tools">{toolNames.map((name) => <option key={name} value={name} />)}</datalist>
-        </label>
-        <label className="admin-panel__field">
-          <span>Evidence label</span>
-          <input value={text(step.evidence_label)} disabled={!editable}
-            onChange={(event) => onStep({ evidence_label: event.target.value || undefined })} />
-        </label>
-        <label className="admin-panel__field">
-          <span>Mode</span>
-          <select value={explicit} disabled={!editable} onChange={(event) => onStep({ mode: event.target.value || undefined })}>
-            <option value="">{`Class default${defaultMode ? ` (${modeWord(defaultMode)})` : ""}`}</option>
-            {view.stepModes.map((mode) => <option key={mode} value={mode}>{modeWord(mode)}</option>)}
-          </select>
-        </label>
-        <label className="admin-panel__checkbox">
-          <input type="checkbox" checked={step.required !== false} disabled={!editable}
-            onChange={(event) => onStep({ required: event.target.checked ? undefined : false })} />
-          <span>Required (an optional step is never checked)</span>
-        </label>
-        {node.allowed === false ? <p className="admin-panel__error">The workflow's tool policy does not allow this tool.</p> : null}
-      </div>
-    );
-  }
+function StepFields({ node, view, editable, toolNames, onStep }: Omit<StepsInspectorProps, "onCheck">) {
+  const step = node.step ?? {};
+  const explicit = text(step.mode);
+  const defaultMode = node.mode_explicit ? null : node.mode;
+  return (
+    <>
+      <label className="admin-panel__field">
+        <span>Tool</span>
+        <input list="steps-inspector-tools" value={text(step.tool)} disabled={!editable}
+          onChange={(event) => onStep({ tool: event.target.value })} />
+        <datalist id="steps-inspector-tools">{toolNames.map((name) => <option key={name} value={name} />)}</datalist>
+      </label>
+      <label className="admin-panel__field">
+        <span>Evidence label</span>
+        <input value={text(step.evidence_label)} disabled={!editable}
+          onChange={(event) => onStep({ evidence_label: event.target.value || undefined })} />
+      </label>
+      <label className="admin-panel__field">
+        <span>Mode</span>
+        <select value={explicit} disabled={!editable} onChange={(event) => onStep({ mode: event.target.value || undefined })}>
+          <option value="">{`Class default${defaultMode ? ` (${modeWord(defaultMode)})` : ""}`}</option>
+          {view.stepModes.map((mode) => <option key={mode} value={mode}>{modeWord(mode)}</option>)}
+        </select>
+      </label>
+      <label className="admin-panel__checkbox">
+        <input type="checkbox" checked={step.required !== false} disabled={!editable}
+          onChange={(event) => onStep({ required: event.target.checked ? undefined : false })} />
+        <span>Required (an optional step is never checked)</span>
+      </label>
+      {node.allowed === false ? <p className="admin-panel__error">The workflow's tool policy does not allow this tool.</p> : null}
+    </>
+  );
+}
+
+function CheckFields({ node, view, editable, toolNames, onCheck }: Omit<StepsInspectorProps, "onStep">) {
   const check = node.check ?? {};
   const type = text(check.type);
   const advisory = view.advisoryCheckTypes.includes(type);
   return (
-    <div className="aw-inspector" data-testid="steps-inspector">
+    <>
       <label className="admin-panel__field">
         <span>Check type</span>
         <select value={type} disabled={!editable}
@@ -147,6 +147,17 @@ export function StepsInspector({ node, view, editable, toolNames, onStep, onChec
       ) : null}
       <ParamsField value={check.params} disabled={!editable} onChange={(params) => onCheck({ params })}
         open={!TOOL_LIST_CHECK_TYPES.has(type) && hasParams(check.params)} />
+    </>
+  );
+}
+
+export function StepsInspector({ node, view, editable, toolNames, onStep, onCheck }: StepsInspectorProps) {
+  if (node.derived || (node.kind !== "step" && node.kind !== "check")) return <div className="aw-inspector"><DerivedNote node={node} /></div>;
+  return (
+    <div className="aw-inspector" data-testid="steps-inspector">
+      {node.kind === "step"
+        ? <StepFields node={node} view={view} editable={editable} toolNames={toolNames} onStep={onStep} />
+        : <CheckFields node={node} view={view} editable={editable} toolNames={toolNames} onCheck={onCheck} />}
     </div>
   );
 }

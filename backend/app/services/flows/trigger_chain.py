@@ -7,12 +7,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import TriggerEvent, WorkflowRun
+from ..workflow_runs.run_events import WITHIN_RUN_KEY as AMBIENT_KEY
 
 CODE = "trigger_chain_too_deep"
 PREFIX = "loop protection: "  # the refusal in words on the flow's row; its audit names CODE
 MAX_DEPTH = 5
 CONTEXT_KEY = "trigger_chain"
-AMBIENT_KEY = "caused_within_run"  # a run event's other cause: the run whose step it happened in
 _MAX_PARENTS = 20
 
 

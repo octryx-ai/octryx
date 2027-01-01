@@ -3,8 +3,8 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -52,7 +52,7 @@ class ControlPlaneRuntimeTarget(WorkspaceBound, Base):
     # Governed model capabilities the target serves, validated against the admin capability catalog;
     # ``turn_runtime_requirement`` reads them. Separate from the free-form use-case tags.
     capability_tags_json = Column(JSON, default=list)
-    # Override of the sampling catalog (``agent/providers/sampling_capabilities``): True/False forces
+    # Override of the sampling catalog (``agent/contracts/sampling``): True/False forces
     # whether the model gets an explicit temperature; None (default) lets the catalog decide.
     accepts_temperature = Column(Boolean, nullable=True)
     created_at = Column(DateTime, default=utc_now)

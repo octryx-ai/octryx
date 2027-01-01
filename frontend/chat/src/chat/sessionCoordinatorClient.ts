@@ -1,5 +1,5 @@
 import type { CoordinatorControlAction, CoordinatorControlResponse, CoordinatorStateContract } from "../chatCoordinatorTypes";
-import { readJson } from "./chatApiClient";
+import { readJson } from "../features/api/chatApiClient";
 
 const COORDINATOR_STOP_MODES = new Set(["deterministic_workflow"]);
 

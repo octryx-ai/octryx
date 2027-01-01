@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 
+from app.services.flow_definitions.seeding import SEEDS_PATH
 from app.services.workflow_checks.library import TurnEvidence, evaluate_checks
-from app.services.workflow_runs.seeding import SEEDS_PATH
 
 TEST = "test/features/brews/brew_form_test.dart::grind stepper moves by one scale step and stops at the ends"
 RUN = {"source": "device", "results": {TEST: {"outcome": "failed", "message": "Expected: '15.0' Actual: '1.0'"}}}

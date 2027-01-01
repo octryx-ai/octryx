@@ -6,6 +6,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.services.mcp_server_catalog import server_catalog
+
 from ..services.mcp_access_policy import (
     McpServerAccessDecision,
     blocked_mcp_server_result,
@@ -23,8 +25,6 @@ def _server_access(params: dict, context: ToolContext) -> McpServerAccessDecisio
 async def _connect_registry_server(server_name: str, context: ToolContext) -> tuple[str | None, dict | None]:
     if context.db is None:
         return None, None
-    from app.web._helpers.context_runtime import _MCP_CATALOG
-
     from ..plugins.mcp.client import mcp_client_manager
     from ..services.mcp_activation_runtime import credential_refusal
     from ..services.mcp_server_registry_connections import connect_mcp_server
@@ -38,7 +38,7 @@ async def _connect_registry_server(server_name: str, context: ToolContext) -> tu
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=context.user_id,
             mcp_client_manager=mcp_client_manager,
         )

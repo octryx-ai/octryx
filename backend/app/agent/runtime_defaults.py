@@ -212,9 +212,3 @@ CODE_DIRECTORY_TOKENS = {
     "test",
     "tests",
 }
-
-SUMMARY_DOMAIN_FALLBACK_TOOLS: dict[str, set[str]] = {
-    "jira": {"search_jira_tickets", "get_jira_ticket"},
-    "bitbucket": {"list_recent_bitbucket_commits", "list_bitbucket_commits"},
-    "confluence": {"search_confluence", "get_confluence_page"},
-}

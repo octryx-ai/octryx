@@ -48,8 +48,27 @@ def vulture_findings(*targets: Path, cwd: Path) -> set[str]:
     return counted(findings)
 
 
+def _registered_definition_callbacks() -> set[str]:
+    # Vulture cannot follow a manifest's module:attribute target. Match only its resolved function and file.
+    from inspect import getsourcefile, isfunction
+
+    from app.connector_registry import providers, resolve
+
+    callbacks = set()
+    for spec in providers().values():
+        if not spec.definitions:
+            continue
+        callback = resolve(spec.definitions[1])
+        assert isfunction(callback)
+        path = Path(getsourcefile(callback)).resolve()
+        if path.is_relative_to(APP):
+            callbacks.add(f"{path.relative_to(BACKEND)}: unused function '{callback.__name__}'")
+    return callbacks
+
+
 def test_dead_code_equals_the_baseline() -> None:
-    assert_guard(vulture_findings(APP, cwd=BACKEND), DEAD_CODE_BASELINE, what="dead code")
+    findings = vulture_findings(APP, BACKEND / "alembic/env.py", cwd=BACKEND) - _registered_definition_callbacks()
+    assert_guard(findings, DEAD_CODE_BASELINE, what="dead code")
 
 
 # The trusted baseline is the one on the base branch the gate merges into; a branch may only remove entries.
@@ -61,6 +80,8 @@ _COUNT = re.compile(r"^(?P<key>.*) \(x(?P<count>\d+)\)$")
 def _counts(keys: object) -> Counter[str]:
     counts: Counter[str] = Counter()
     for key in keys:
+        # A packaged file keeps its app import path. Count both copies if a move left the original behind.
+        key = re.sub(r"^app/connector_packs/[a-z][a-z0-9_]*/runtime/(?=[^:]+[.]py: )", "app/", key)
         match = _COUNT.match(key)
         counts[match["key"] if match else key] += int(match["count"]) if match else 1
     return counts
@@ -87,6 +108,16 @@ def test_the_baseline_only_shrinks_against_the_base_branch() -> None:
         pytest.skip(f"{BASE_REF} is not available in this checkout")
     assert not growth(base, {entry.key for entry in DEAD_CODE_BASELINE}), \
         f"the dead-code baseline grew against {BASE_REF}: delete the code instead"
+
+
+def test_packaging_preserves_the_module_but_cannot_increase_its_allowance():
+    original = "app/services/example.py: unused function 'read'"
+    moved = "app/connector_packs/example/runtime/services/example.py: unused function 'read'"
+    assert growth({original}, {moved}) == []
+    assert growth({original}, {original, moved}) == [f"{original}: 1 -> 2"]
+    assert growth({original}, {moved + " (x2)"}) == [f"{original}: 1 -> 2"]
+    assert growth({original}, {moved.replace("read", "other")})
+    assert growth({original}, {moved.replace("runtime/", "")})
 
 
 def test_mutation_a_new_or_higher_baseline_entry_is_growth() -> None:

@@ -3,14 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from .connection_refusals import CODE_CONNECTION, POLICY, WHO_CAN_CHANGE, connection_refusal, role_names
 from .effective import WorkRoleGrant
 
-POLICY = "work_role"
 CODE_NO_ROLE = "work_role_none"
 CODE_TOOL = "role_tool_not_granted"
-CODE_CONNECTION = "role_connection_not_granted"
 CODE_PO = "po_function_required"
-WHO_CAN_CHANGE = "a Workspace admin (Workspace › Roles)"
 
 NO_ROLE_EN = ("You have no role in this Workspace, so no tools are available. A Workspace admin can assign one "
               "(Workspace › Roles).")
@@ -22,10 +20,6 @@ ROLE_META_TOOLS = frozenset({"tool_search", "rest_operations", "rest_call"})
 
 def empty_reason(grant: WorkRoleGrant) -> str | None:
     return NO_ROLE_EN if not grant.unrestricted and not grant.roles else None
-
-
-def _role_names(grant: WorkRoleGrant) -> str:
-    return ", ".join(role.name for role in grant.roles)
 
 
 def tool_allowed(grant: WorkRoleGrant | None, tool_name: str) -> bool:
@@ -44,27 +38,13 @@ def tool_refusal(grant: WorkRoleGrant | None, tool_name: str) -> dict[str, Any] 
         return {"error": NO_ROLE_EN, "message": NO_ROLE_EN, "code": CODE_NO_ROLE, "state": "needs_configuration",
                 "tool_name": tool_name,
                 "policy": POLICY, "setting": "a role assignment in this Workspace", "who_can_change": WHO_CAN_CHANGE}
-    message = (f"Your roles in this Workspace ({_role_names(grant)}) do not include the tool '{tool_name}'. "
+    message = (f"Your roles in this Workspace ({role_names(grant)}) do not include the tool '{tool_name}'. "
                f"It needs a role with a function whose tool set contains it; {WHO_CAN_CHANGE} can assign such a "
                "role or add the tool to a function.")
     return {"error": message, "message": message, "code": CODE_TOOL, "state": "needs_configuration",
             "tool_name": tool_name, "policy": POLICY,
             "roles": [role.key for role in grant.roles],
             "setting": "role functions / function tool set", "who_can_change": WHO_CAN_CHANGE}
-
-
-def connection_refusal(grant: WorkRoleGrant | None, tool_name: str, connection_id: str | None,
-                       connection_label: str = "") -> dict[str, Any] | None:
-    if grant is None or grant.allows_connection(connection_id):
-        return None
-    label = connection_label or connection_id or "the default connection"
-    message = (f"Your roles in this Workspace ({_role_names(grant)}) may not write through the connection "
-               f"'{label}'. {WHO_CAN_CHANGE[0].upper()}{WHO_CAN_CHANGE[1:]} can grant it in the role's delivery "
-               "connections.")
-    return {"error": message, "message": message, "code": CODE_CONNECTION, "state": "needs_configuration",
-            "tool_name": tool_name, "policy": POLICY,
-            "connection_id": connection_id, "setting": "role › delivery connections",
-            "who_can_change": WHO_CAN_CHANGE}
 
 
 def filter_tool_names(grant: WorkRoleGrant | None, names: list[str]) -> list[str]:

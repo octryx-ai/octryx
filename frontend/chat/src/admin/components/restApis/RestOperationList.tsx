@@ -8,7 +8,7 @@ import { BY_HAND, ODATA_TEMPLATES, templateHint } from "./restOdataModel";
 import { CAPABILITY_NOTE, WRITES_NEED_APPROVAL, grantCountText, operationKind, operationState } from "./restOperationsModel";
 import { manualOperationBody, type ManualOperationDraft } from "./restDefinitionDraftsModel";
 import { restErrorView, type RestErrorView } from "./restErrorsModel";
-import { Field, FormError, Mono } from "./restApisParts";
+import { Field, FormError, Mono } from "../../../features/restApis/restApisParts";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 const emptyDraft: ManualOperationDraft = { opKey: "", method: "GET", path: "", summary: "", query: "" };

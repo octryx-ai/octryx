@@ -10,9 +10,10 @@ from sqlalchemy import select
 
 from app.models import AuditLog, MobileDevice, UserDevice
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.devices.credential import device_grant_refusal, revoke_user_device_grants
-from app.services.devices.login_validity import parse_validity
+from app.services.devices.credential import revoke_user_device_grants
 from app.services.devices.renewal import renew_device_credential, renewal_payload
+from app.services.login_state.device_grant import device_grant_refusal
+from app.services.login_state.device_validity import parse_validity
 from app.time_utils import utc_now
 from tests.devices.device_support import (
     device_with_grant,

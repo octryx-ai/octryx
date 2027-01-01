@@ -22,13 +22,22 @@ class RerankerSpec:
     min_relevance: float
 
     def __post_init__(self) -> None:
-        if not _KEY.fullmatch(self.key) or self.provider != "bedrock" or not self.data_policy_class:
+        if not _KEY.fullmatch(self.key) or self.provider not in {"bedrock", "local"} or not self.data_policy_class:
             raise ValueError("reranker spec is outside the catalog rules")
         if not 1 <= self.max_documents <= 1000 or not 0.0 <= self.min_relevance < 1.0:
             raise ValueError("reranker bounds are outside the supported range")
 
 
 _RERANKERS = (
+    RerankerSpec(
+        key="local_minilm_v2",
+        provider="local",
+        model="cross-encoder/ms-marco-MiniLM-L-6-v2",
+        data_policy_class="restricted",
+        max_documents=24,
+        max_document_chars=2000,
+        min_relevance=0.0,
+    ),
     RerankerSpec(
         key="bedrock_cohere_rerank35_v1",
         provider="bedrock",

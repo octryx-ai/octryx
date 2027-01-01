@@ -3,7 +3,7 @@ import { rebindFieldClass } from "../../secretRebind/secretRebindFlow";
 import type { ConnectorSecretRebind } from "../../secretRebind/useConnectorSecretRebind";
 
 // One labelled connector credential input with its help, error and secret-rebind hint (shared by the guided
-// Atlassian, OpenID Connect and ServiceNow sign-in fields).
+// Atlassian, OpenID Connect and source sign-in fields).
 
 export type CredentialFieldError = { message: string; live: boolean };
 
@@ -91,7 +91,7 @@ export function Option({
   help: string;
 }) {
   return (
-    <label className="jira-setup__option" title={help}>
+    <label className="connector-setup__option" title={help}>
       <input
         type="radio"
         name={name}
@@ -99,7 +99,7 @@ export function Option({
         checked={checked}
         onChange={onChoose}
       />
-      <span className="jira-setup__option-text">
+      <span className="connector-setup__option-text">
         <strong>{title}</strong>
         <span className="ds-sr-only"> · {help}</span>
       </span>

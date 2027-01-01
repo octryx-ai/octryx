@@ -60,6 +60,17 @@ def fake_claude(tmp_path, monkeypatch) -> tuple[Path, Path]:
     return script, record
 
 
+@pytest.fixture(autouse=True)
+def _no_session_network(monkeypatch):
+    # The launcher's knowledge check and session closing; their own tests replace these answers.
+    from octryx_claude import claude_lifecycle, claude_readiness
+    from octryx_claude.platform import PlatformResult
+
+    monkeypatch.setattr(claude_readiness, "knowledge_refusal", lambda *_: "")
+    monkeypatch.setattr(claude_lifecycle, "call_control_plane",
+                        lambda *_a, **_k: PlatformResult("ok", status_code=200, state="finalized"))
+
+
 @pytest.fixture
 def launch_env(short_state, fake_claude, monkeypatch) -> dict:
     from octryx_claude import cli_account, cli_launch, cli_session, launch, skills, usage, workspaces

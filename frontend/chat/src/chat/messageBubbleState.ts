@@ -3,16 +3,16 @@ import { useEffect, useState } from "react";
 
 import type { ChatMessage, ToolEvent, TurnTrace } from "../chatThreadTypes";
 import { extractPerformanceSections, extractThinkingFromTrace } from "./messageBubbleHelpers";
-import { modelDisplayName, modelShortLabel } from "./header/runDetailsFacts";
+import { modelDisplayName, modelShortLabel } from "../features/header/runDetailsFacts";
+import { text, type Locale } from "../i18n/index";
 import { WORKFLOW_START_MODEL } from "./composer/automaticWorkflow";
 
-const UNNAMED_AUTHOR = "Team member";
-
 function resolveUserParticipantTitle(
-  currentUserName?: string,
-  currentUserEmail?: string,
+  currentUserName: string | undefined,
+  currentUserEmail: string | undefined,
+  locale: Locale,
 ) {
-  return currentUserName?.trim() || currentUserEmail?.trim() || "You";
+  return currentUserName?.trim() || currentUserEmail?.trim() || text(locale, "You", "Sie");
 }
 
 export function participantLabels(
@@ -20,6 +20,7 @@ export function participantLabels(
   isUser: boolean,
   currentUserName?: string,
   currentUserEmail?: string,
+  locale: Locale = "en",
 ) {
   const assistantRuntimeLabel =
     message.runtimeLabel?.trim() || message.model?.trim() || "AI response";
@@ -36,7 +37,8 @@ export function participantLabels(
     // The author the server recorded; the viewer's own name only for a message not stored yet (no author id),
     // never for a stored author whose name did not resolve.
     ? message.authorName?.trim()
-      || (message.authorId ? UNNAMED_AUTHOR : resolveUserParticipantTitle(currentUserName, currentUserEmail))
+      || (message.authorId ? text(locale, "Team member", "Teammitglied")
+        : resolveUserParticipantTitle(currentUserName, currentUserEmail, locale))
     : assistantParticipantTitle;
   const participantSupportLabel = fromWorkflow
     ? "Workflow"
@@ -44,7 +46,7 @@ export function participantLabels(
     : isUser
     ? ""
     : !message.providerName?.trim()
-      ? "Assistant"
+      ? text(locale, "Assistant", "Assistent")
       // The model in words ("Claude Haiku 5.5"), not "BEDROCK / ANTHROPIC.CLAUDE-HAIKU-5-5".
       : modelDisplayName(modelShortLabel(assistantRuntimeLabel));
   return { fromWorkflow, participantTitle, participantSupportLabel };
@@ -105,7 +107,7 @@ type ActionInputs = {
   displayContent: string;
   actionsDisabled: boolean;
   retryPrompt?: string | null;
-  onReuseMessage: (content: string) => void;
+  onReuseMessage: (content: string) => boolean | void;
   onEditMessage: (messageId: string, content: string) => void;
   onRetryFromMessage: (messageId: string, prompt: string) => Promise<void>;
   onRetryFromToolEvent: (toolCallId: string, prompt: string) => Promise<void>;
@@ -159,7 +161,7 @@ export function messageBubbleActions(inputs: ActionInputs, state: MessageBubbleS
     }
   }
   function reuseMessage() {
-    inputs.onReuseMessage(message.content || "");
+    if (inputs.onReuseMessage(message.content || "") === false) return;
     setReused(true);
     window.setTimeout(() => setReused(false), 1500);
   }

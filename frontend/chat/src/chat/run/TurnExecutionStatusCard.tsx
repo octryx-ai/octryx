@@ -183,8 +183,8 @@ function statusRow(
         <button
           type="button"
           className="turn-exec-card__action"
-          onClick={onOpenDetails}
-          disabled={detailsLoading}
+          onClick={detailsLoading ? undefined : onOpenDetails}
+          aria-disabled={detailsLoading}
           aria-label="Open execution details"
         >
           {detailsLoading ? "Opening…" : "Details"}

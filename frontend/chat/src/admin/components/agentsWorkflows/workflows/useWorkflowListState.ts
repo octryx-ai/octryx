@@ -1,47 +1,43 @@
 // The Workflows list's state: the overview, the search and filters, the open workflow, unsaved-edit guarding and
 // the On/Off switch per workflow.
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { useAdminNavigation } from "../../../adminNavigation";
+import { useAdminNavigation } from "../../../../features/navigation/adminNavigation";
+import { holdNavigation } from "../../../../features/navigation/leaveGuard";
 import type { ReadJsonFn } from "../../../hooks/useAdminTabLoader.types";
+import { useRemembered } from "../rememberedState";
 import {
-  readOpenWorkflow, requestLeave, type ListedWorkflow, type OpenWorkflow,
+  activeFirst, readOpenWorkflow, requestLeave, type ActivityFilter, type ListedWorkflow, type OpenWorkflow,
 } from "./workflowListModel";
+import type { WorkflowProblem } from "./workflowProblems";
 import {
   WORKFLOWS_OVERVIEW_PATH, flowActivePath, readWorkflowsOverview, type ScopeFilter, type WorkflowsOverview,
 } from "./workflowsModel";
 
-// On/Off per workflow (platform admins; an optional shipped workflow starts off): only new starts change.
-async function switchActive(
-  readJson: ReadJsonFn, item: ListedWorkflow, active: boolean, setSwitching: Dispatch<SetStateAction<string | null>>,
-  setProblem: Dispatch<SetStateAction<string | null>>, setOverview: Dispatch<SetStateAction<WorkflowsOverview | null>>,
-) {
-  setSwitching(item.id);
-  setProblem(null);
-  try {
-    await readJson<unknown>(flowActivePath(item.id), {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }),
-    });
-    setOverview((current) => current && {
-      ...current, flows: current.flows.map((row) => (row.flowId === item.id ? { ...row, isActive: active } : row)),
-    });
-  } catch (error) {
-    setProblem(error instanceof Error ? error.message : `${item.title || item.key} could not be switched ${active ? "on" : "off"}.`);
-  } finally {
-    setSwitching(null);
-  }
+function useListFilters() {
+  const [query, setQuery] = useRemembered("workflows.query", "");
+  const [capability, setCapability] = useRemembered("workflows.capability", "");
+  const [scope, setScope] = useRemembered<ScopeFilter>("workflows.scope", "all");
+  const [activity, setActivity] = useRemembered<ActivityFilter>("workflows.activity", "all");
+  const [filtersOpen, setFiltersOpen] = useRemembered("workflows.filtersOpen", false);
+  const [showTestFlows, setShowTestFlows] = useRemembered("workflows.showTestFlows", false);
+  const [keptIds, setKeptIds] = useState<string[]>([]);
+  const chooseActivity = (next: ActivityFilter) => { setKeptIds([]); setActivity(next); };
+  const resetFilters = () => { setQuery(""); setCapability(""); setScope("all"); chooseActivity("all"); setShowTestFlows(false); };
+  return {
+    query, setQuery, capability, setCapability, scope, setScope, activity, chooseActivity, filtersOpen, setFiltersOpen,
+    showTestFlows, setShowTestFlows, keptIds, setKeptIds, resetFilters,
+  };
 }
 
 export function useWorkflowListState(readJson: ReadJsonFn) {
   const { openAdminTab } = useAdminNavigation();
   const [overview, setOverview] = useState<WorkflowsOverview | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [capability, setCapability] = useState("");
-  const [scope, setScope] = useState<ScopeFilter>("all");
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [problem, setProblem] = useState<WorkflowProblem | null>(null);
+  const [loading, setLoading] = useState(false);
+  const filters = useListFilters();
+  const { setKeptIds } = filters;
   const [open, setOpen] = useState<OpenWorkflow>(() => readOpenWorkflow(window.location.search));
-  const [showTestFlows, setShowTestFlows] = useState(false);
   // Unsaved edits in the open editor (it reports them); leaving waits for the ConfirmDialog.
   const [dirty, setDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
@@ -49,24 +45,46 @@ export function useWorkflowListState(readJson: ReadJsonFn) {
     const pending = requestLeave(dirty, () => { setDirty(false); action(); });
     if (pending) setPendingLeave(() => pending);
   };
+  // The app's own navigation (header, menus, Back) waits for the same dialog.
+  useEffect(() => (dirty ? holdNavigation((next) => setPendingLeave(() => next)) : undefined), [dirty]);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
-      setOverview(readWorkflowsOverview(await readJson<unknown>(WORKFLOWS_OVERVIEW_PATH)));
+      setOverview(activeFirst(readWorkflowsOverview(await readJson<unknown>(WORKFLOWS_OVERVIEW_PATH))));
+      setKeptIds([]);
       setProblem(null);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "The workflows could not be loaded.");
+      setProblem({ action: "load", error });
+    } finally {
+      setLoading(false);
     }
-  }, [readJson]);
+  }, [readJson, setKeptIds]);
   useEffect(() => { void load(); }, [load]);
 
-  const [switching, setSwitching] = useState<string | null>(null);
-  const toggleActive = (item: ListedWorkflow, active: boolean) =>
-    switchActive(readJson, item, active, setSwitching, setProblem, setOverview);
+  // On/Off per workflow (platform admins; an optional shipped workflow starts off): only new starts change.
+  const [switchingIds, setSwitchingIds] = useState<string[]>([]);
+  const toggleActive = async (item: ListedWorkflow, active: boolean) => {
+    if (switchingIds.includes(item.id)) return;
+    setSwitchingIds((current) => [...current, item.id]);
+    setProblem(null);
+    try {
+      await readJson<unknown>(flowActivePath(item.id), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active }),
+      });
+      setKeptIds((current) => [...current, item.id]);
+      setOverview((current) => current && {
+        ...current, flows: current.flows.map((row) => (row.flowId === item.id ? { ...row, isActive: active } : row)),
+      });
+    } catch (error) {
+      setProblem({ action: active ? "switchOn" : "switchOff", error, flowId: item.id, name: item.title || item.key });
+    } finally {
+      setSwitchingIds((current) => current.filter((id) => id !== item.id));
+    }
+  };
   return {
-    openAdminTab, overview, problem, setProblem, query, setQuery, capability, setCapability, scope, setScope,
-    filtersOpen, setFiltersOpen, open, setOpen, showTestFlows, setShowTestFlows, setDirty,
-    pendingLeave, setPendingLeave, leave, load, switching, toggleActive,
+    ...filters, openAdminTab, overview, problem, setProblem, loading, open, setOpen, setDirty, pendingLeave, setPendingLeave,
+    leave, load, switchingIds, toggleActive,
   };
 }
 

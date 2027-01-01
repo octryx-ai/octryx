@@ -20,30 +20,30 @@ def _code_intelligence_root() -> Path:
     return _CODE_INTELLIGENCE_DIR
 
 
-def _repository_storage_dir(repository_id: str) -> Path:
+def repository_storage_dir(repository_id: str) -> Path:
     path = _code_intelligence_root() / repository_id
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _latest_snapshot_path(repository_id: str) -> Path:
-    return _repository_storage_dir(repository_id) / "latest.json"
+    return repository_storage_dir(repository_id) / "latest.json"
 
 
 def _zoekt_index_dir(repository_id: str) -> Path:
-    path = _repository_storage_dir(repository_id) / "zoekt-index"
+    path = repository_storage_dir(repository_id) / "zoekt-index"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _code_graph_artifact_dir(repository_id: str) -> Path:
-    path = _repository_storage_dir(repository_id) / "code_graph"
+    path = repository_storage_dir(repository_id) / "code_graph"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _structure_artifact_dir(repository_id: str) -> Path:
-    path = _repository_storage_dir(repository_id) / "structure"
+    path = repository_storage_dir(repository_id) / "structure"
     path.mkdir(parents=True, exist_ok=True)
     return path
 

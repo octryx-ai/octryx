@@ -10,10 +10,11 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.models import Project, User
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
 from app.services.agent_gateway.policy_keys import AgentGatewayPolicyError
 from app.services.agent_gateway.policy_normalize import normalize_agent_gateway_policy
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import mint_access_token
+from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 
 
 async def _project(db) -> Project:

@@ -13,7 +13,7 @@ from ..content_detection.vocabulary import (
     MASK_STYLES,
     builtin_detector,
 )
-from .schema import ACTION_CALL_MODEL, ACTION_RECEIVE_TOOL_RESULT
+from ..policy_evaluation.schema import ACTION_CALL_MODEL, ACTION_RECEIVE_TOOL_RESULT
 
 OBLIGATIONS = ("mask", "reroute", "mask_reroute")
 ISSUE_OBLIGATION = "obligation_invalid"

@@ -1,4 +1,4 @@
-"""Person nodes from source records, merged across connectors via aliases."""
+"""Person nodes from source records, linked across connectors by their account identifiers."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...identity import attribute_source
 from ...store import upsert_node
-from ..common import slugify
+from .person_identity import PersonIdentifiers, match_person, record_accounts
 
 # source_people role -> edge type for authorship-ish contributions.
 _CONTRIBUTION_EDGE_BY_ROLE = {
@@ -28,24 +29,32 @@ async def ingest_person_identity(
     usernames: list[str] | None = None,
     emails: list[str] | None = None,
     source_ref: str | None = None,
+    other_names: list[str] | None = None,
+    description: str = "",
 ) -> Any:
-    """Upsert a Person node, resolving all identifiers to one node via aliases."""
-    aliases = [*(usernames or []), *(emails or [])]
-    key_seed = display_name or (usernames or emails or ["unknown"])[0]
+    """Upsert a Person node. Email and username decide the identity; a name shared by several people does not."""
+    aliases = [*(usernames or []), *(emails or []), *(other_names or [])]
+    display = str(display_name or "").strip() or str((usernames or emails or ["unknown"])[0])
+    person = PersonIdentifiers.of(display, usernames or [], emails or [], other_names or [])
+    match = await match_person(db, project_id=project_id, person=person, source_ref=source_ref)
     node = await upsert_node(
         db,
         project_id=project_id,
         node_type="person",
-        node_key=slugify(key_seed),
-        display_name=display_name or key_seed,
-        description=f"Person {display_name or key_seed}",
+        node_key=match.node_key,
+        display_name=display,
+        description=description or f"Person {display}",
         aliases=aliases,
         source_refs=[source_ref] if source_ref else None,
+        resolve_by_alias=False,
     )
-    # A merge can leave a username as the surviving display name ("alice");
+    await record_accounts(db, node, person)
+    await attribute_source(
+        db, node, matched_alias=match.matched_alias, source_ref=source_ref, introduced=match.introduced
+    )
+    # A link can leave a username as the surviving display name ("alice");
     # when a source provides the human-readable full name, upgrade to it.
-    display = str(display_name or "").strip()
-    if display and " " in display and " " not in str(node.display_name or ""):
+    if " " in display and " " not in str(node.display_name or ""):
         node.display_name = display
     return node
 
@@ -65,27 +74,14 @@ async def ingest_person_from_source(
     if not (display or username or name):
         return None
 
-    from ...identity import merge_nodes
-    from ...store import resolve_node_by_alias
-
-    identifiers = [value for value in {display, username, email, name} if value]
-    matched: dict[str, Any] = {}
-    for identifier in identifiers:
-        node = await resolve_node_by_alias(db, project_id=project_id, alias=identifier)
-        if node is not None and node.node_type == "person" and node.status == "active":
-            matched[node.id] = node
-    if len(matched) > 1:
-        nodes = sorted(matched.values(), key=lambda item: ((item.created_at is None), item.created_at, item.id))
-        keep = nodes[0]
-        for merge in nodes[1:]:
-            await merge_nodes(db, keep_node_id=keep.id, merge_node_id=merge.id)
-
-    usernames = [value for value in {username, name} if value and value != display]
+    # ``name`` is the connector's account name when a display name stands beside it; free text is only a name.
+    is_account = bool(name) and name != display and not any(char.isspace() for char in name)
     return await ingest_person_identity(
         db,
         project_id=project_id,
         display_name=display or username or name,
-        usernames=usernames,
+        usernames=sorted({value for value in (username, name if is_account else "") if value}),
         emails=[email] if email else [],
         source_ref=source_ref,
+        other_names=[name] if name and name != display and not is_account else [],
     )

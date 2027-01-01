@@ -1,0 +1,115 @@
+/* Coding · Code map graph. Node and edge positions come from codeMapLayout.ts: columns when wide, an indented tree when narrow. */
+.code-map__section-head { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); align-items: center; justify-content: space-between; }
+.code-map__views { display: inline-flex; gap: var(--ds-space-1); }
+.code-map__views > [aria-pressed="true"] { border-color: var(--cs-accent); background: var(--cs-accent-soft); font-weight: var(--ds-weight-strong); }
+
+.code-map__graph { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-3); min-width: 0; }
+.code-map__graph-jump { display: flex; gap: var(--ds-space-2); align-items: center; max-width: 32rem; min-width: 0; }
+.code-map__graph-jump > span { flex: none; }
+.code-map__graph-scroll { min-width: 0; padding: var(--ds-space-1); overflow-x: auto; }
+.code-map__graph-frame { min-width: calc(var(--graph-columns) * 13rem); max-width: calc(var(--graph-columns) * 20rem); }
+
+/* The gap repeats the room between two nodes: 28 of 72 parts of a node. */
+.code-map__graph-heads { display: flex; column-gap: calc(var(--graph-node) * 28 / 72); margin-bottom: var(--ds-space-3); }
+.code-map__graph-head { flex: 0 0 var(--graph-node); min-width: 0; }
+.code-map__graph-pager { display: flex; gap: var(--ds-space-1); align-items: center; white-space: nowrap; }
+.code-map__graph-page {
+  min-width: var(--ds-control-touch);
+  min-height: var(--ds-control-touch);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--cs-surface-raised);
+  color: var(--cs-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.code-map__graph-page[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+
+.code-map__graph-canvas { position: relative; height: var(--graph-height); }
+.code-map__edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.code-map__edges--compact { display: none; }
+.code-map__edge { fill: none; stroke: var(--cs-ink-muted, var(--cs-muted)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.code-map__edge.is-unverified { stroke-dasharray: 5 4; }
+.code-map__edge.is-on-chain { stroke: var(--cs-accent); stroke-width: 2.5; }
+
+.code-map__graph-node {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  width: var(--graph-node);
+  height: 68px;
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--cs-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--cs-surface-raised);
+  color: var(--cs-ink);
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+}
+.code-map__graph-node > :is(strong, code, .code-map__muted) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.code-map__graph-node { cursor: pointer; }
+button.code-map__graph-node:hover { border-color: var(--cs-accent); }
+/* Every dependent has an incoming edge; its arrowhead belongs to the node, so it never distorts with the drawing. */
+button.code-map__graph-node::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  border: 5px solid transparent;
+  border-right-width: 0;
+  border-left: 7px solid var(--cs-ink-muted, var(--cs-muted));
+  transform: translateY(-50%);
+}
+.code-map__graph-node.is-origin { border-width: 2px; }
+.code-map__graph-node.is-other-repository { border-style: double; border-width: 3px; background: var(--cs-surface-sunken); }
+.code-map__graph-node.is-on-chain { border-color: var(--cs-accent); }
+button.code-map__graph-node.is-on-chain::before { border-left-color: var(--cs-accent); }
+.code-map__graph-node.is-selected { background: var(--cs-accent-soft); }
+
+.code-map__graph-legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4); }
+.code-map__graph-legend > span { display: inline-flex; gap: var(--ds-space-2); align-items: center; }
+.code-map__key { width: 1.5rem; border-top: 2px solid var(--cs-border-strong); }
+.code-map__key--dashed { border-top-style: dashed; }
+.code-map__key--repository { height: 0.75rem; border: 3px double var(--cs-border-strong); background: var(--cs-surface-sunken); }
+
+@container code-map (max-width: 760px) {
+  .code-map__graph-scroll { overflow-x: visible; }
+  .code-map__graph-frame { min-width: 0; max-width: none; }
+  .code-map__graph-heads { display: grid; gap: var(--ds-space-1); }
+  .code-map__graph-head { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: center; justify-content: space-between; }
+  .code-map__graph-head:not(:has(.code-map__graph-pager)) { display: none; }
+  .code-map__graph-canvas { height: var(--graph-compact-height); }
+  .code-map__edges--wide { display: none; }
+  .code-map__edges--compact { display: block; }
+  .code-map__graph-node {
+    top: var(--compact-y);
+    left: var(--compact-x);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--ds-space-2);
+    width: calc(100% - var(--compact-x));
+    height: 48px;
+  }
+  .code-map__graph-node > strong { grid-column: 1 / -1; }
+}
+
+.code-map__link-count {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.2rem;
+  padding: 0 var(--ds-space-1);
+  font-size: var(--ds-text-xs);
+  background: var(--cs-surface-raised);
+  color: var(--cs-accent);
+  border: 1px solid var(--cs-accent);
+  border-radius: var(--ds-radius-md);
+}
+.code-map__extra-links { max-height: 20rem; overflow: auto; }
+.code-map__extra-links li { display: grid; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2); overflow-wrap: anywhere; }
+.code-map__extra-links button { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+@container code-map (min-width: 761px) {
+  .code-map__extra-links li { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+}

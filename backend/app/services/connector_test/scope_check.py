@@ -2,20 +2,34 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
+from octryx_connectors.provider import resolve
+
 from ..named_connections.descriptors import descriptor_of
-from .visible_scopes import MAX_VISIBLE
+from .visible_scopes import MAX_VISIBLE, VisibleScopes
 
 MAX_SHOWN = 200
 
 
+def scope_probe(connector: str) -> Callable[..., Awaitable[VisibleScopes | None]]:
+    # ``async (config, configured keys | None, *, httpx_module)`` of the installed pack, imported only when used.
+    from app.connector_registry import providers
+
+    provider = providers().get(connector)
+    if provider is None or not provider.scopes:
+        raise ValueError("No scope reader installed")
+    return resolve(provider.scopes)
+
+
 async def check_scopes(tool_name: str, config: dict[str, Any], *, httpx_module: Any) -> dict[str, Any] | None:
     descriptor = descriptor_of(tool_name)
-    if descriptor is None or descriptor.visible_scopes is None:
+    if descriptor is None or not descriptor.lists_visible_scopes:
         return None
+    probe = scope_probe(descriptor.connector)
     configured = descriptor.default_keys(config)
-    visible = await descriptor.visible_scopes(config, configured, httpx_module=httpx_module)
+    visible = await probe(config, configured, httpx_module=httpx_module)
     if visible is None:
         return None
     binding = descriptor.binding
@@ -54,4 +68,4 @@ def with_scope_check(result: dict[str, Any], check: dict[str, Any] | None) -> di
     return merged
 
 
-__all__ = ["check_scopes", "with_scope_check"]
+__all__ = ["check_scopes", "scope_probe", "with_scope_check"]

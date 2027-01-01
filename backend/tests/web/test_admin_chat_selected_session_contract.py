@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from app.web._helpers._chat_selected_session_contract import build_selected_chat_session_contract
+from app.web.chat._selected_session_contract import SelectedRun, build_selected_chat_session_contract
 
 
 def test_selected_chat_session_contract_preserves_legacy_fields():
@@ -23,17 +23,18 @@ def test_selected_chat_session_contract_preserves_legacy_fields():
         selected_session=selected_session,
         selected_row=None,
         selected_project=SimpleNamespace(name="Project One"),
-        selected_status="active",
-        selected_run_status="completed",
-        selected_run_completion_reason="completed",
+        run=SelectedRun(
+            status="active",
+            run_status="completed",
+            completion_reason="completed",
+            stop_reason="user_cancelled",
+            task_run_id="task-run-1",
+            task_status="success",
+        ),
         selected_runtime_target_id="runtime-1",
         selected_runtime_label="Runtime One",
         selected_agent_id="agent-1",
         selected_agent_name="Agent One",
-        selected_stop_reason="user_cancelled",
-        selected_task_run_id="task-run-1",
-        selected_task_status="success",
-        selected_task_error="",
         selected_approvals=[{"status": "pending"}, {"status": "approved"}],
         user=user,
     )
@@ -95,17 +96,13 @@ def test_selected_chat_session_contract_prefers_thread_row_over_fallbacks():
             "is_pinned": False,
         },
         selected_project=None,
-        selected_status="running",
-        selected_run_status="in_progress",
-        selected_run_completion_reason="",
+        run=SelectedRun(
+            status="running", run_status="in_progress", completion_reason="", stop_reason=None, task_error="failure"
+        ),
         selected_runtime_target_id="",
         selected_runtime_label="Auto",
         selected_agent_id="",
         selected_agent_name="",
-        selected_stop_reason=None,
-        selected_task_run_id="",
-        selected_task_status="",
-        selected_task_error="failure",
         selected_approvals=[],
         user=user,
     )
@@ -128,17 +125,13 @@ def test_selected_chat_session_contract_workflow_key():
             ),
             selected_row=None,
             selected_project=None,
-            selected_status="active",
-            selected_run_status="completed",
-            selected_run_completion_reason="completed",
+            run=SelectedRun(
+                status="active", run_status="completed", completion_reason="completed", stop_reason=None
+            ),
             selected_runtime_target_id="",
             selected_runtime_label="Auto",
             selected_agent_id="",
             selected_agent_name="",
-            selected_stop_reason=None,
-            selected_task_run_id="",
-            selected_task_status="",
-            selected_task_error="",
             selected_approvals=[],
             user=SimpleNamespace(id="user-3"),
         )

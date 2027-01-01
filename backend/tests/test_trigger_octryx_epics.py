@@ -88,7 +88,7 @@ async def test_a_pool_entry_nobody_took_is_stalled_once_and_a_taken_or_fresh_one
     await db.commit()
     from app.services.problems import alerts
 
-    assert (await alerts.sweep(db))["stalled_pool"] == 1
+    assert (await alerts.sweep(db, stalled_pool=sweep))["stalled_pool"] == 1
     await db.commit()
     assert await sweep(db) == 0
     await db.commit()
@@ -130,7 +130,7 @@ async def test_a_failing_stalled_sweep_leaves_the_problem_alert_tick_whole(db, m
         raise RuntimeError("sweep broke")
 
     monkeypatch.setattr(trigger_octryx_pool, "sweep", broken)
-    assert (await alerts.sweep(db))["stalled_pool"] == 0
+    assert (await alerts.sweep(db, stalled_pool=trigger_octryx_pool.sweep))["stalled_pool"] == 0
 
 
 @pytest.mark.asyncio

@@ -53,7 +53,7 @@ MAX_ARB_FILES = 40
 
 
 async def scenario_task(db: AsyncSession, run: WorkflowRun, root: Path | None, changed: tuple[str, ...]) -> str:
-    from ...content_security.untrusted_fence import fenced_untrusted, new_fence
+    from ...content_fencing.untrusted import fenced_untrusted, new_fence
     from ..review.decision_evidence import read_lines
     from ..review.spec_commit import recorded_for
     from ..review.spec_decisions import CONTEXT, feature_decisions, spec_for_change

@@ -10,10 +10,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE, STATE_DENIED
 from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity
-from ....services.agent_gateway.sessions import find_gateway_session
 from ....services.api_key.service import get_user_role_names
+from ....services.gateway_actions.sessions import find_gateway_session
+from ....services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE, STATE_DENIED
 from ....services.skill_catalog.bundle import load_blob
 from ....services.skill_catalog.delivery import build_manifest, manifest_blobs
 from ....services.skill_catalog.usage import INVOCATION_SLASH, record_claude_use, skill_reference

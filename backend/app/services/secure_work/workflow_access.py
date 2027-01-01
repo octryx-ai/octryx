@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User, WorkItem, WorkItemWorkflowDefinition
-from ..project.private_workspace import refuse_foreign_private
+from ..workspace_access.private_workspace import refuse_foreign_private
 from .access import require_work_item_scope, work_scope_project_ids
 
 CODE_PROJECT_MISMATCH = "workflow_project_mismatch"

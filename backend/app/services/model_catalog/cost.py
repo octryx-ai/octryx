@@ -8,8 +8,8 @@ from typing import Any
 from fastapi import HTTPException
 
 from ...models import LLMModel, LLMProvider
-from ..admin.provider.model_price_edit import apply_model_price_edit
-from ..model_gateway.cost_contract import COST_SOURCE_CATALOG_PRICING, COST_SOURCES
+from ..model_cost.contract import COST_SOURCE_CATALOG_PRICING, COST_SOURCES
+from ..model_cost.price_edit import apply_model_price_edit
 from .alias_mirror import write_alias_cost
 from .contract import ERROR_COST_GOVERNED, ERROR_COST_INVALID, ModelCatalogError
 

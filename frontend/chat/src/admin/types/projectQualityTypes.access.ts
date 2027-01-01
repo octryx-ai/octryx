@@ -54,6 +54,7 @@ export type AdminProjectAccessGroup = {
 };
 
 export type AdminProjectAccessPayload = {
+  revision?: string;
   project: {
     id: string;
     name: string;

@@ -7,9 +7,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
 
+from ...tool_contracts.connection_write_access import connection_write_refusal
 from .contract import scope_key
 from .descriptor import ConnectorDescriptor, UnitIncompleteError
-from .descriptors import descriptor_of
+from .descriptors import descriptor_of, shared_claimants
 from .resolver import connection_config, connection_name, connection_ref, with_secrets
 from .route_plan import CONNECTION_PARAM, RoutePlan, refusal
 from .route_plan import scope_keys as _plan_scope_keys
@@ -52,10 +53,8 @@ async def _run_on(
     tool_name: str, params: dict, context: Any, execute: Execute,
 ) -> Any:
     tool = plan.descriptor.connector
-    from ..work_role_model.surfaces import write_connection_refusal
-
     # Delivery per connection: the routed connection, never one named in an argument, decides.
-    role_refused = write_connection_refusal(tool_name, context, connection_ref(connection),
+    role_refused = connection_write_refusal(context, tool_name, connection_ref(connection),
                                             connection_name(connection))
     if role_refused is not None:
         return role_refused
@@ -108,8 +107,23 @@ async def _fan_out(
     return {**merged, "total": len(results), "results": results, "connections": summary}
 
 
+async def _run_unrouted(plan: RoutePlan, base: dict | None, tool_name: str, params: dict, context: Any,
+                        execute: Execute) -> Any:
+    # A shared connector tool can select its provider inside the handler, after routing.
+    if plan.descriptor is None and not shared_claimants(tool_name):
+        return await execute(params, context)
+    # Asked as the default connection (``None``), as no named one was chosen: only an "all" delivery grants it.
+    role_refused = connection_write_refusal(context, tool_name, None, connection_name(None))
+    if role_refused is not None:
+        return role_refused
+    out = await execute(params, context)
+    if plan.descriptor is not None:
+        await note_tool_result(getattr(context, "db", None), routes_of(base), plan.descriptor.connector, None, out)
+    return out
+
+
 async def routed_execute(tool_name: str, params: dict, context: Any, execute: Execute) -> Any:
-    from ..content_security.knowledge_fence import unfenced_result
+    from ...fence_marks import unfenced_result
 
     params = unfenced_result(params)
     base = getattr(context, "project_config", None)
@@ -121,10 +135,7 @@ async def routed_execute(tool_name: str, params: dict, context: Any, execute: Ex
         logger.warning("Connector call refused: tool=%s code=%s", tool_name, plan.refusal.get("code"))
         return plan.refusal
     if plan.passthrough:
-        out = await execute(params, context)
-        if plan.descriptor is not None:
-            await note_tool_result(getattr(context, "db", None), routes_of(base), plan.descriptor.connector, None, out)
-        return out
+        return await _run_unrouted(plan, base, tool_name, params, context, execute)
     routes = routes_of(base)
     if plan.fan_out:
         return await _fan_out(plan, routes, base, tool_name, params, context, execute)

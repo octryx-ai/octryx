@@ -373,34 +373,34 @@ test("rendered: every radio and checkbox sits first in its own row beside a wrap
   const root = card.view().root;
   const groups = root.findAll((node) => node.props?.role === "radiogroup");
   assert.equal(groups.length, 2);
-  for (const group of groups) assert.match(group.props.className, /\bjira-setup__group\b/);
+  for (const group of groups) assert.match(group.props.className, /\bconnector-setup__group\b/);
   const controls = root.findAll((node) => node.type === "input" && (node.props.type === "radio" || node.props.type === "checkbox"));
   assert.equal(controls.length, 4, "two credential pairs and two scopes");
-  for (const label of root.findAll((node) => node.type === "label" && node.props.className === "jira-setup__option")) {
+  for (const label of root.findAll((node) => node.type === "label" && node.props.className === "connector-setup__option")) {
     const [control, textPart] = label.children;
     assert.equal(control.type, "input", "the control comes first in the row");
-    assert.equal(textPart.props.className, "jira-setup__option-text");
+    assert.equal(textPart.props.className, "connector-setup__option-text");
   }
-  assert.equal(root.findAll((node) => node.type === "label" && node.props.className === "jira-setup__option").length, 4);
+  assert.equal(root.findAll((node) => node.type === "label" && node.props.className === "connector-setup__option").length, 4);
   assert.equal(root.findAll((node) => /connector-field--checkbox/.test(node.props?.className || "")).length, 0,
     "options do not use the column field style");
 });
 
 test("the Jira stylesheet lays options out as a row with an intrinsic control and only styles its own classes", () => {
-  const css = fs.readFileSync(new URL("../../src/admin/components/connectorsTab/jiraConnectorSetup.css", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../../src/admin/components/connectorsTab/connectorSetup.css", import.meta.url), "utf8");
   const rule = (selector) => {
-    // The exact selector, alone or first in a selector list (".jira-setup__option" is not ".jira-setup__options").
+    // The exact selector, alone or first in a selector list (".connector-setup__option" is not ".connector-setup__options").
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const match = css.match(new RegExp(`(?:^|[\\n,])\\s*${escaped}\\s*(?:,[^{]*)?\\{([^}]*)\\}`));
     assert.ok(match, `missing rule for ${selector}`);
     return match[1];
   };
-  assert.match(rule(".jira-setup__option"), /display:\s*flex;[\s\S]*flex-direction:\s*row;[\s\S]*align-items:\s*flex-start;/);
-  assert.match(rule('.jira-setup__option input[type="radio"]'), /flex:\s*0 0 auto;[\s\S]*width:\s*auto;/);
-  assert.match(rule(".jira-setup__option-text"), /min-width:\s*0;[\s\S]*overflow-wrap:\s*anywhere;/);
-  assert.match(rule(".jira-setup__group"), /grid-column:\s*1 \/ -1;/);
+  assert.match(rule(".connector-setup__option"), /display:\s*flex;[\s\S]*flex-direction:\s*row;[\s\S]*align-items:\s*flex-start;/);
+  assert.match(rule('.connector-setup__option input[type="radio"]'), /flex:\s*0 0 auto;[\s\S]*width:\s*auto;/);
+  assert.match(rule(".connector-setup__option-text"), /min-width:\s*0;[\s\S]*overflow-wrap:\s*anywhere;/);
+  assert.match(rule(".connector-setup__group"), /grid-column:\s*1 \/ -1;/);
   const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap((match) => match[1].split(","));
-  for (const selector of selectors) assert.match(selector.trim(), /^\.jira-setup__/, `no global selector: ${selector.trim()}`);
+  for (const selector of selectors) assert.match(selector.trim(), /^\.connector-setup__/, `no global selector: ${selector.trim()}`);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /#[0-9a-f]{3,6}\b|rgb\(/i, "existing theme tokens only");
 });
 
@@ -408,7 +408,7 @@ test("rendered: the save error and the connection-test note are separate paragra
   const card = mountCard(jira({ configured: false, publicFields: { jira_url: "" } }));
   await card.click("Save");
   const root = card.view().root;
-  const notes = root.find((node) => node.props?.className === "jira-setup__notes");
+  const notes = root.find((node) => node.props?.className === "connector-setup__notes");
   const paragraphs = notes.findAll((node) => node.type === "p");
   assert.deepEqual(paragraphs.map(text), ["Not saved: fix the highlighted fields."]);
   assert.equal(paragraphs[0].props.role, "alert");

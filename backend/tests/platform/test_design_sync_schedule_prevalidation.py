@@ -9,6 +9,10 @@ from sqlalchemy import func, select
 from app import runtime_lifecycle
 from app.models import Project, Task, TaskStep, User
 from app.models.project.scheduler import Scheduler
+from app.services.admin.project.admin_project_quality_design import (
+    create_project_design_trace_sync_workflow_task_instance,
+)
+from app.services.admin.task.task_authoring import create_task
 from app.services.design_delivery_sync import create_design_trace_sync_workflow_task
 from tests.conftest import ADMIN_PASSWORD
 
@@ -58,7 +62,7 @@ async def test_unschedulable_cron_is_refused_before_any_task_step_or_scheduler(d
     before = await _counts(db)
     for cron, code in INVALID.items():
         with pytest.raises(HTTPException) as refused:
-            await create_design_trace_sync_workflow_task(
+            await create_project_design_trace_sync_workflow_task_instance(
                 db,
                 project_id=project_id,
                 workflow_id=WORKFLOW,
@@ -93,7 +97,7 @@ async def test_the_route_returns_the_typed_422_and_writes_nothing(client, db, re
 async def test_schedulable_cron_keeps_the_success_payload(db, registration, cron, stored):
     project_id, user_id = await _ids(db)
     tasks, steps, schedulers = await _counts(db)
-    created = await create_design_trace_sync_workflow_task(
+    created = await create_project_design_trace_sync_workflow_task_instance(
         db,
         project_id=project_id,
         workflow_id=WORKFLOW,
@@ -107,9 +111,64 @@ async def test_schedulable_cron_keeps_the_success_payload(db, registration, cron
     assert registration.reconciles == 1, "registered once, never executed"
 
 
+def _operations(calls: list[str], *, refusal: Exception | None = None) -> dict:
+    # The supplied operations, recorded in call order; only the task write is real.
+
+    async def require_cron(expression):
+        calls.append(f"cron:{expression}")
+        if refusal is not None:
+            raise refusal
+
+    async def record_task(db, **kwargs):
+        calls.append("task")
+        return await create_task(db, **kwargs)
+
+    async def record_scheduler(_db, *, user_id, payload):
+        calls.append("scheduler")
+        return {"owner_id": user_id, "cron_expression": payload["cron_expression"]}
+
+    async def record_serialized(_db, task):
+        calls.append("serialize")
+        return {"id": task.id}
+
+    return {
+        "require_schedulable_cron_func": require_cron,
+        "create_task_func": record_task,
+        "create_scheduler_func": record_scheduler,
+        "serialize_task_with_stats_func": record_serialized,
+    }
+
+
+async def test_the_supplied_operations_run_in_order_with_the_normalized_cron(db):
+    project_id, user_id = await _ids(db)
+    calls: list[str] = []
+    created = await create_design_trace_sync_workflow_task(
+        db, project_id=project_id, workflow_id=WORKFLOW, user_id=user_id,
+        payload={"cron_expression": "  0 * * * *  "}, **_operations(calls),
+    )
+    assert calls == ["cron:0 * * * *", "task", "scheduler", "serialize"]
+    assert created["scheduler"] == {"owner_id": user_id, "cron_expression": "0 * * * *"}
+    assert await db.get(Task, created["task"]["id"]) is not None
+
+
+async def test_a_refused_cron_reaches_no_write_operation(db):
+    project_id, user_id = await _ids(db)
+    before = await _counts(db)
+    calls: list[str] = []
+    refusal = HTTPException(status_code=422, detail="refused")
+    with pytest.raises(HTTPException) as refused:
+        await create_design_trace_sync_workflow_task(
+            db, project_id=project_id, workflow_id=WORKFLOW, user_id=user_id,
+            payload={"cron_expression": "0 * * * *"}, **_operations(calls, refusal=refusal),
+        )
+    assert refused.value is refusal and calls == ["cron:0 * * * *"]
+    assert await _counts(db) == before
+
+
 async def test_missing_input_and_lookup_errors_keep_their_existing_semantics(db, registration):
     project_id, user_id = await _ids(db)
     before = await _counts(db)
+    calls: list[str] = []
     cases = [
         (project_id, WORKFLOW, {}, "cron_expression is required"),
         (project_id, WORKFLOW, {"cron_expression": "   "}, "cron_expression is required"),
@@ -119,7 +178,8 @@ async def test_missing_input_and_lookup_errors_keep_their_existing_semantics(db,
     for project, workflow, payload, message in cases:
         with pytest.raises(ValueError, match=message):
             await create_design_trace_sync_workflow_task(
-                db, project_id=project, workflow_id=workflow, user_id=user_id, payload=payload
+                db, project_id=project, workflow_id=workflow, user_id=user_id, payload=payload, **_operations(calls)
             )
+    assert calls == [], "refused before any supplied operation"
     assert await _counts(db) == before
     assert registration.reconciles == 0

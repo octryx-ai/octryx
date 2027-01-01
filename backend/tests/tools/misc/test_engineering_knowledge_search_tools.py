@@ -6,7 +6,12 @@ import pytest
 
 from app.services.engineering_knowledge.retrieval_index import rebuild_engineering_knowledge_retrieval_index
 from app.tools.registry import TOOL_REGISTRY, execute_tool, get_tool_definitions
-from tests.tools.misc.engineering_knowledge_search_tools_support import _context, _create_published_java_pack
+from tests.tools.misc.engineering_knowledge_search_tools_support import (
+    _context,
+    _create_java_draft,
+    _create_person,
+    _create_published_java_pack,
+)
 
 
 def test_engineering_pack_read_tools_are_registered():
@@ -121,9 +126,8 @@ async def test_engineering_pack_retrieve_searches_active_fact_and_source_records
 
 @pytest.mark.asyncio
 async def test_engineering_pack_search_all_includes_review_drafts_with_item_trust_tier(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
     version.items[0].item_metadata = {"trust_tier": "official"}
     await db.commit()
 
@@ -137,7 +141,7 @@ async def test_engineering_pack_search_all_includes_review_drafts_with_item_trus
             "quality_status": "all",
             "trust_tier": "official",
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert search["status"] == "ok"
@@ -147,15 +151,13 @@ async def test_engineering_pack_search_all_includes_review_drafts_with_item_trus
 
 @pytest.mark.asyncio
 async def test_engineering_pack_get_resolves_target_alias_to_latest_draft(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     detail = await execute_tool(
         "engineering_pack_get",
         {"pack_key": "java-25", "max_items": 1},
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert detail["status"] == "ok"

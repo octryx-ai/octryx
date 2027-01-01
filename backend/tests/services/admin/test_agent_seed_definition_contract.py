@@ -14,7 +14,7 @@ from app.services.agent_definition_validation import (
     validate_definition_snapshot,
 )
 from app.services.agent_mode import UNKNOWN_AGENT_MODE_CODE, UnknownAgentModeError
-from app.tools.definitions import get_tool_definition_metadata
+from app.tool_definitions import get_tool_definition_metadata
 from app.tools.registry import TOOL_REGISTRY
 from tests.agent_definition_revision_fixtures import admin_user
 

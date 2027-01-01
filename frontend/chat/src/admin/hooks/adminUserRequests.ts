@@ -1,6 +1,6 @@
 // User account requests of the admin panel: roles, profile update, password reset and creation.
 import type { FormEvent } from "react";
-import type { AdminUser } from "../types/adminPanelTypes.usersProviders";
+import type { AdminUser } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { UseAdminBootstrapUserApprovalArgs } from "./adminBootstrapUserTypes";
 
 type Args = UseAdminBootstrapUserApprovalArgs;
@@ -12,44 +12,31 @@ export type AdminUserUpdate = {
   is_active?: boolean;
 };
 
+// A refused change rejects: the panel it was made in shows the reason and keeps the input.
 export async function changeUserRoles(args: Args, userId: string, roles: string[]) {
-  try {
-    await args.readJson(`/admin/chat/api/panel/users/${userId}`, {
-      method: "PUT",
-      body: JSON.stringify({ roles }),
-    });
-    args.setUsers((prev) =>
-      prev.map((user) => (user.id === userId ? { ...user, roles } : user)),
-    );
-  } catch (err) {
-    alert(err instanceof Error ? err.message : "Failed");
-  }
+  await args.readJson(`/admin/chat/api/panel/users/${userId}`, {
+    method: "PUT",
+    body: JSON.stringify({ roles }),
+  });
+  args.setUsers((prev) =>
+    prev.map((user) => (user.id === userId ? { ...user, roles } : user)),
+  );
 }
 
 export async function updateUser(args: Args, userId: string, payload: AdminUserUpdate) {
-  try {
-    const updated = await args.readJson<AdminUser>(`/admin/chat/api/panel/users/${userId}`, {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    });
-    args.setUsers((prev) => prev.map((user) => (user.id === userId ? updated : user)));
-    return updated;
-  } catch (err) {
-    alert(err instanceof Error ? err.message : "Failed");
-    throw err;
-  }
+  const updated = await args.readJson<AdminUser>(`/admin/chat/api/panel/users/${userId}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+  args.setUsers((prev) => prev.map((user) => (user.id === userId ? updated : user)));
+  return updated;
 }
 
 export async function resetUserPassword(args: Args, userId: string, password: string) {
-  try {
-    await args.readJson(`/admin/chat/api/panel/users/${userId}/reset-password`, {
-      method: "POST",
-      body: JSON.stringify({ password }),
-    });
-  } catch (err) {
-    alert(err instanceof Error ? err.message : "Failed");
-    throw err;
-  }
+  await args.readJson(`/admin/chat/api/panel/users/${userId}/reset-password`, {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
 }
 
 function resetCreateUserForm(args: Args) {

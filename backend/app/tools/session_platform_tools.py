@@ -7,8 +7,12 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.tool_contracts.mcp_grant_scopes import PLATFORM_TOOL_SCOPES
+
 from .context import ToolContext
 
+RUN_TOOLS_MISSING = {"state": "needs_configuration", "reason": "run_tools_not_available",
+                     "error": "This surface does not run workflow tools."}
 # Every scope a launcher grant can carry for these tools; the chat's limits come from the rules above.
 _CHAT_SCOPES = ("workflow:read", "workflow:execute", "sessions:read", "knowledge:read", "knowledge:write",
                 "tasks:read", "read")
@@ -25,7 +29,7 @@ def _chat_workspaces(context: ToolContext) -> tuple[str, ...]:
 
 
 def chat_mcp_caller(context: ToolContext) -> Any:
-    from ..services.mcp_governed_knowledge import CHAT_TRANSPORT, McpCaller
+    from ..services.mcp_governed_caller import CHAT_TRANSPORT, McpCaller
 
     return McpCaller(user_id=str(context.user_id), grant_id=None, scopes=_CHAT_SCOPES,
                      bound_project_ids=_chat_workspaces(context), client_name=CHAT_CLIENT_NAME,
@@ -56,23 +60,41 @@ class _SessionRunTool:
     description = ""
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from ..services.mcp_parity_dispatch import run_parity_handler, run_parity_mcp_tool
-
         if context.db is None:
             return {"error": "Database session is required", "status_code": 500}
+        run_tools = context.run_tools
+        if run_tools is None:
+            return dict(RUN_TOOLS_MISSING)
         arguments = {key: value for key, value in dict(params).items() if value is not None}
         try:
             if context.mcp_caller is None:
-                return await run_parity_mcp_tool(context.db, caller=chat_mcp_caller(context), tool_name=self.name,
+                return await run_tools.from_chat(context.db, caller=chat_mcp_caller(context), tool_name=self.name,
                                                  arguments=arguments)
             user = await _active_user(context)
             if user is None:
                 return {"error": "Unknown user", "status_code": 403}
-            return await run_parity_handler(context.db, caller=context.mcp_caller, user=user,
-                                            workspace_id=str(context.project_ids[0]), tool_name=self.name,
-                                            arguments=arguments)
+            return await run_tools.in_session(context.db, caller=context.mcp_caller, user=user,
+                                              workspace_id=str(context.project_ids[0]), tool_name=self.name,
+                                              arguments=arguments)
         except HTTPException as exc:
             return _error(exc)
+
+
+def _require_platform_scope(tool_name: str, scopes: tuple[str, ...]) -> None:
+    required = PLATFORM_TOOL_SCOPES[tool_name]
+    if required not in scopes:
+        raise HTTPException(status_code=403, detail=f"OAuth grant lacks required scope: {required}")
+
+
+async def _platform_answer(name: str, context: ToolContext, user: Any, arguments: dict) -> dict[str, Any]:
+    from ..services.approval.visible_listing import visible_approvals
+    from ..services.exec_policy.member_summary import member_policy_summary
+    from ..services.own_task_reads import own_task_list, own_task_runs
+
+    if name == "approval_list":  # the platform's one visibility rule for approvals, not the bound Workspaces
+        return await visible_approvals(context.db, user=user, arguments=arguments)
+    read = {"task_list": own_task_list, "task_runs": own_task_runs, "policy_effective": member_policy_summary}[name]
+    return await read(context.db, user=user, bound_project_ids=_bound(context), arguments=arguments)
 
 
 class _SessionPlatformTool:
@@ -81,8 +103,6 @@ class _SessionPlatformTool:
     description = ""
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from ..services.mcp_platform_tools import MCP_PLATFORM_TOOL_HANDLERS, require_platform_tool_scope
-
         if context.db is None:
             return {"error": "Database session is required", "status_code": 500}
         user = await _active_user(context)
@@ -90,9 +110,8 @@ class _SessionPlatformTool:
             return {"error": "Unknown user", "status_code": 403}
         try:
             if context.mcp_caller is not None:
-                require_platform_tool_scope(self.name, context.mcp_caller.scopes)
-            return await MCP_PLATFORM_TOOL_HANDLERS[self.name](context.db, user=user, bound_project_ids=_bound(context),
-                                                               arguments=dict(params))
+                _require_platform_scope(self.name, context.mcp_caller.scopes)
+            return await _platform_answer(self.name, context, user, dict(params))
         except HTTPException as exc:
             return _error(exc)
 
@@ -103,7 +122,8 @@ class _SessionKnowledgeTool:
     description = ""
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
-        from ..services.mcp_entity_graph_tools import MCP_ENTITY_GRAPH_TOOL_HANDLERS
+        from ..services.knowledge.access.linked_rows import LinkedRowReader
+        from ..services.knowledge_retrieval.entity_lookup import entity_tool_handlers
         from ..services.mcp_knowledge import mcp_list_projects
 
         if context.db is None:
@@ -114,7 +134,8 @@ class _SessionKnowledgeTool:
         try:
             if self.name == "knowledge_projects":
                 return await mcp_list_projects(context.db, user=user, bound_project_ids=_bound(context))
-            return await MCP_ENTITY_GRAPH_TOOL_HANDLERS[self.name](context.db, user=user, arguments=dict(params))
+            entity_tools = entity_tool_handlers(LinkedRowReader)
+            return await entity_tools[self.name](context.db, user=user, arguments=dict(params))
         except HTTPException as exc:
             return _error(exc)
 

@@ -8,13 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkItem
+from ...work_item_values import TERMINAL_STATES as TERMINAL_STATES
 from .automation_eligibility import work_item_automation_eligibility
-from .jira.jira_filters import work_item_matches_json_filters
-from .jira.jira_item_details import work_item_detail_fields
-from .jira_values import iso, string_list
+from .work_item_details import work_item_detail_fields
+from .work_item_filters import work_item_matches_json_filters
+from .work_item_values import iso, string_list
 
 # States in which a Work item is finished: "open" (the backlog, the task list on the phone) means none of these.
-TERMINAL_STATES = frozenset({"done", "rejected", "cancelled", "canceled", "closed", "resolved", "superseded"})
 LIST_DEFAULT_LIMIT = 100
 LIST_MAX_LIMIT = 1000
 JSON_FILTER_SCAN_LIMIT = 5000

@@ -1,10 +1,11 @@
 import uuid
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text, select
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
+from .device_job import DeviceJob
 
 
 def uuid_pk() -> str:
@@ -45,5 +46,31 @@ class AgentChainRun(WorkspaceBound, Base):
     output_payload = Column(JSON, nullable=False, default=dict)
     step_results = Column(JSON, nullable=False, default=list)
     error = Column(Text, nullable=True)
+    # The platform process driving the run; empty on rows from before it was recorded.
+    owner_process_id = Column(String(36), nullable=True)
     started_at = Column(DateTime, default=utc_now, index=True)
     completed_at = Column(DateTime, nullable=True, index=True)
+
+    async def settle_if_stopped(self, db) -> bool:
+        """Called under the run lock by the request and by recovery after late device replies."""
+        if self.status != "stopping":
+            return False
+        rows = [dict(row) for row in self.step_results]
+        pending = {row["session_id"]: row for row in rows if row["dispatched"] and row["status"] != "completed"}
+        if pending:
+            jobs = await db.scalars(select(DeviceJob).where(
+                DeviceJob.session_id.in_(pending), DeviceJob.owner_user_id == self.started_by,
+            ).execution_options(populate_existing=True))
+            for job in jobs:
+                if job.status in DeviceJob.BUSY_STATUSES:
+                    return False
+                row = pending[job.session_id]
+                row.update(job_id=job.id, turn_id=job.turn_id, turn_state=job.turn_state, job_status=job.status)
+                if job.status == DeviceJob.STATUS_LOST:
+                    row["status"] = "unknown"
+                elif row["status"] == "cancelled" and job.turn_state == "done" and not job.status_reason:
+                    row["status"] = "completed"
+        self.step_results = rows
+        self.status = "cancelled" if (self.error or "").startswith("agent_chain_cancelled ") else "failed"
+        self.completed_at = utc_now()
+        return True

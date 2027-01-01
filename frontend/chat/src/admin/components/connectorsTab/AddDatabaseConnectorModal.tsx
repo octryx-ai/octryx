@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { text as t, useLocale } from "../../../i18n/index";
 import { SidePanel } from "../../../layout/SidePanel";
+import { databaseFieldText } from "./databaseFieldText";
 
 type AddDatabaseConnectorModalProps = {
   ctx: Record<string, unknown>;
@@ -21,18 +23,8 @@ type DatabaseConnectorForm = {
 
 type SetDatabaseConnectorForm = (update: (prev: DatabaseConnectorForm) => DatabaseConnectorForm) => void;
 
-// The plain text fields of the form, in display order (Type, File path/Driver and Description are rendered apart).
-const TEXT_FIELDS_BEFORE_TYPE: Array<{ field: keyof DatabaseConnectorForm; label: string; placeholder: string }> = [
-  { field: "name", label: "Name", placeholder: "customer-postgres" },
-];
-const TEXT_FIELDS_AFTER_TYPE: Array<{ field: keyof DatabaseConnectorForm; label: string; placeholder: string; type?: string }> = [
-  { field: "host", label: "Host", placeholder: "db.internal" },
-  { field: "port", label: "Port", placeholder: "5432" },
-  { field: "database", label: "Database", placeholder: "app" },
-  { field: "username", label: "Username", placeholder: "readonly_user" },
-  { field: "password", label: "Password", placeholder: "Stored securely", type: "password" },
-  { field: "dsn", label: "DSN override", placeholder: "Optional full SQLAlchemy URL" },
-];
+// The plain text fields after Type, in display order (Name, Type, File path/Driver and Description are rendered apart).
+const TEXT_FIELDS_AFTER_TYPE = ["host", "port", "database", "username", "password", "dsn"] as const;
 
 type FieldProps = { form: DatabaseConnectorForm; setForm: SetDatabaseConnectorForm };
 
@@ -63,7 +55,7 @@ function DatabaseTextField({ form, setForm, field, label, placeholder, type, cla
 function DatabaseTypeField({ form, setForm }: FieldProps) {
   return (
     <label className="admin-form-field">
-      <span className="admin-form-field__label">Type</span>
+      <span className="admin-form-field__label">{t(useLocale(), "Type", "Typ")}</span>
       <select
         className="admin-panel__form-input"
         value={form.db_type}
@@ -88,12 +80,11 @@ function DatabaseTypeField({ form, setForm }: FieldProps) {
 // SQLite takes a file path; every other type an optional driver, in the same place.
 function DatabaseFileOrDriverField({ form, setForm }: FieldProps) {
   const sqlite = form.db_type === "sqlite";
+  const words = databaseFieldText(useLocale())[sqlite ? "file_path" : "driver"];
   return (
     <label className="admin-form-field">
       <span className="admin-form-field__label">
-        {sqlite
-          ? "File path"
-          : "Driver"}
+        {words.label}
       </span>
       <input
         className="admin-panel__form-input"
@@ -110,11 +101,7 @@ function DatabaseFileOrDriverField({ form, setForm }: FieldProps) {
                 : { ...prev, driver: e.target.value },
           )
         }
-        placeholder={
-          sqlite
-            ? "/tmp/example.db"
-            : "Optional DB driver"
-        }
+        placeholder={words.placeholder}
       />
     </label>
   );
@@ -122,14 +109,17 @@ function DatabaseFileOrDriverField({ form, setForm }: FieldProps) {
 
 function DatabaseConnectorFields({ form, setForm, error }: FieldProps & { error: ReactNode }) {
   const shared = { form, setForm };
+  const words = databaseFieldText(useLocale());
   return (
     <div className="admin-modal__stack">
       <div className="admin-form-grid">
-        {TEXT_FIELDS_BEFORE_TYPE.map((entry) => <DatabaseTextField key={entry.field} {...shared} {...entry} />)}
+        <DatabaseTextField {...shared} field="name" label="Name" placeholder="customer-postgres" />
         <DatabaseTypeField {...shared} />
-        {TEXT_FIELDS_AFTER_TYPE.map((entry) => <DatabaseTextField key={entry.field} {...shared} {...entry} />)}
+        {TEXT_FIELDS_AFTER_TYPE.map((field) => (
+          <DatabaseTextField key={field} {...shared} field={field} {...words[field]} type={field === "password" ? "password" : undefined} />
+        ))}
         <DatabaseFileOrDriverField {...shared} />
-        <DatabaseTextField {...shared} field="description" label="Description" placeholder="Read-only reporting database"
+        <DatabaseTextField {...shared} field="description" {...words.description}
           className="admin-form-field admin-form-grid__full" />
       </div>
       {error ? (
@@ -153,12 +143,14 @@ export function AddDatabaseConnectorModal({
     setShowAddDatabaseConnector,
     showAddDatabaseConnector,
   } = ctx as Record<string, any>;
+  const locale = useLocale();
+  const addLabel = t(locale, "Add database", "Datenbank hinzufügen");
 
   return (
     <>
       {showAddDatabaseConnector && (
         <SidePanel
-          title="Add database"
+          title={addLabel}
           onClose={() => setShowAddDatabaseConnector(false)}
           testId="database-add-panel"
           footer={(
@@ -168,7 +160,7 @@ export function AddDatabaseConnectorModal({
                 className="admin-panel__action-btn"
                 onClick={() => setShowAddDatabaseConnector(false)}
               >
-                Cancel
+                {t(locale, "Cancel", "Abbrechen")}
               </button>
               <button
                 type="button"
@@ -176,7 +168,7 @@ export function AddDatabaseConnectorModal({
                 disabled={databaseConnectorSaving}
                 onClick={() => void handleCreateDatabaseConnector()}
               >
-                {databaseConnectorSaving ? "Creating…" : "Add database"}
+                {databaseConnectorSaving ? t(locale, "Creating…", "Wird erstellt…") : addLabel}
               </button>
             </>
           )}

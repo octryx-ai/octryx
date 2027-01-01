@@ -13,6 +13,7 @@ from ..evidence_index.errors import EvidenceIndexContractError, EvidenceIndexErr
 from ..text_safety import remove_unsafe_chars
 from .contracts import Evidence, EvidenceKind, RetrievalMode, RetrievalRequest, is_valid_evidence_id
 from .errors import KnowledgeIndexUnavailableError, KnowledgeStoreContractError, KnowledgeStoreNotConfiguredError
+from .issue_keys import issue_keys, title_rank
 from .lexical_ranking import fetch_evidence, rank_candidates
 from .lexical_recall import LexicalFetch, candidate_cap, fetch_plan, pair_plan
 from .lexical_terms import query_terms
@@ -57,7 +58,13 @@ class EvidenceIndexQueryStore:
         # Stripped, not rejected: the contract already refused unsafe query text,
         # and the parameter values must stay inside the transport's alphabet.
         query_text = remove_unsafe_chars(request.query_text, allow_line_breaks=False).strip()
-        singles = fetch_plan(query_text, request.products, request.version, request.acl_keys)
+        excluded = request.excluded_revisions
+        singles = fetch_plan(query_text, request.products, request.version, request.acl_keys, excluded)
+        keys = issue_keys(query_text)
+        singles = tuple(
+            LexicalFetch((key,), request.products, request.version, request.acl_keys, key.lower(), excluded)
+            for key in keys
+        ) + singles
         if not singles:
             return ()
         cap = candidate_cap(request.limit_per_mode)
@@ -71,6 +78,8 @@ class EvidenceIndexQueryStore:
                 candidates.setdefault(evidence_key, body_text)
         evidence = fetch_evidence([fetch.serves for fetch in singles], matched, cap)
         ranked = rank_candidates(candidates, query_terms(query_text), evidence, cap)
+        if keys:
+            ranked = sorted(ranked, key=lambda pair: title_rank(pair[1], keys))
         return tuple(
             Evidence(
                 workspace=request.workspace,

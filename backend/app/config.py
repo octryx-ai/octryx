@@ -149,7 +149,7 @@ class Settings(RateLimitSettings, KnowledgeSnapshotSettings, KnowledgeRetentionS
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), env_file_encoding="utf-8")
 
     app_name: str = "Octryx"
-    app_version: str = "0.0.3-alpha"
+    app_version: str = "0.0.4-alpha"
     debug: bool = False
 
     database_url: str = "sqlite+aiosqlite:///data/octryx.db"

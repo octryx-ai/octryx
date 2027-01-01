@@ -9,14 +9,18 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import func
-
 from app.services.worker_pool.helpers import infer_required_domain
 from app.services.worker_pool.state import get_or_create_worker_pool_config, worker_pool_config_generation
 
+from ...services.action_run_contracts.start import (
+    TASK_INACTIVE,
+    TASK_NOT_FOUND,
+    TASK_WORKSPACE_REQUIRED,
+    TaskNotRunnableError,
+)
 from ...services.redis_queue import service as redis_queue_service
-from ...services.runtime_ownership.process_identity import current_process_id
 from ...time_utils import utc_now
+from .claims import QueueClaim, claim_run
 
 logger = logging.getLogger(__name__)
 
@@ -24,21 +28,6 @@ logger = logging.getLogger(__name__)
 #: rarely (otherwise ``worker_pool_config`` is read hundreds of thousands of times in a few days); a change made in
 #: this process applies at once.
 REDIS_QUEUE_URLS_TTL_SECONDS = 15.0
-
-TASK_NOT_FOUND = "not_found"
-TASK_INACTIVE = "inactive"
-TASK_WORKSPACE_REQUIRED = "workspace_required"  # no worker pool, queue or run without the Action's Workspace
-_NOT_RUNNABLE_MESSAGES = {
-    TASK_WORKSPACE_REQUIRED: "Task {task_id} has no Workspace; choose the Workspace this Action runs in",
-}
-
-
-class TaskNotRunnableError(ValueError):
-    def __init__(self, task_id: str, reason: str) -> None:
-        self.task_id = task_id
-        self.reason = reason
-        super().__init__(_NOT_RUNNABLE_MESSAGES.get(reason, "Task {task_id} not found or inactive")
-                         .format(task_id=task_id))
 
 
 @dataclass(frozen=True)
@@ -174,8 +163,7 @@ class SchedulerDispatchBackendMixin:
             if task_id not in self._running_futures or self._running_futures[task_id].done()
         ]
         for task_id in stale:
-            self._active_task_ids.discard(task_id)
-            self._running_futures.pop(task_id, None)
+            self.cancel_task(task_id)
 
     def _schedule_failed_task_retry(
         self,
@@ -445,51 +433,9 @@ class SchedulerDispatchBackendMixin:
             run_input=run_input,
         )
 
-    async def claim_queued_run(self, task_run_id: str) -> bool:
-        """Claim a queued DB-queue run for execution in this process; ``False`` when a dispatcher has it."""
-        from sqlalchemy import update
-
-        from ...models import TaskQueueEntry, TaskRun
-
-        now = utc_now()
+    async def claim_queued_run(self, task_run_id: str) -> QueueClaim | None:
+        """Return the committed attempt for this process, or None when another dispatcher won."""
         async with self._get_session_factory()() as db:
-            claimed = await db.execute(
-                update(TaskQueueEntry)
-                .where(
-                    TaskQueueEntry.task_run_id == task_run_id,
-                    TaskQueueEntry.status == "pending",
-                    TaskQueueEntry.started_at.is_(None),
-                    TaskQueueEntry.completed_at.is_(None),
-                )
-                .values(
-                    status="in_progress",
-                    assigned_to=None,
-                    assigned_at=now,
-                    started_at=now,
-                    last_heartbeat=now,
-                    attempt_count=func.coalesce(TaskQueueEntry.attempt_count, 0) + 1,
-                    last_error=None,
-                )
-                .execution_options(synchronize_session=False)
-            )
-            if int(claimed.rowcount or 0) != 1:
-                await db.rollback()
-                return False
-            started = await db.execute(
-                update(TaskRun)
-                .where(TaskRun.id == task_run_id, TaskRun.status == "queued")
-                .values(status="running", started_at=func.coalesce(TaskRun.started_at, now),
-                        owner_process_id=current_process_id())
-                .execution_options(synchronize_session=False)
-            )
-            if int(started.rowcount or 0) != 1:
-                await db.rollback()
-                return False
+            claim = await claim_run(db, task_run_id)
             await db.commit()
-        return True
-
-    def cancel_task(self, task_id: str):
-        fut = self._running_futures.pop(task_id, None)
-        if fut and not fut.done():
-            fut.cancel()
-        self._active_task_ids.discard(task_id)
+            return claim

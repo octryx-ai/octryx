@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Project, User
 from app.models import Session as ChatSession
 from app.models.runtime.product_run import ProductRunTransition
-from app.services.knowledge.identity.workspace import WorkspaceId
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from app.services.product_run.service import GateFacts, open_run
 
 ALLOWED = GateFacts(status="allowed", decision_source="execution_profile")

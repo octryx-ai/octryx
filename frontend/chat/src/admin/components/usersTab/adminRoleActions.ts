@@ -1,7 +1,7 @@
 // Role actions of the users tab: create, update description/permissions and confirmed delete.
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 
-import type { ConfirmRequest } from "../confirm/useConfirmAction";
+import type { ConfirmRequest } from "../../../features/confirm/useConfirmAction";
 import { normalizeRoleRow } from "./rolePayload";
 import type { AdminReadJsonFn, AdminRolePermission, AdminRoleRow } from "./identityTypes";
 
@@ -101,6 +101,7 @@ export function createAdminRoleActions(deps: AdminRoleActionsDeps) {
   // Destructive actions confirm in the page, name the object, and say afterwards what happened.
   const handleDeleteRole = (role: AdminRoleRow) => ask({
     title: `Delete role ${role.name}?`, confirmLabel: `Delete ${role.name}`, done: `Role ${role.name} deleted.`,
+    body: "The role is removed for the whole platform. No user has it, so nobody loses access.",
     run: async () => {
       await readJson(`/admin/chat/api/panel/roles/${role.id}`, { method: "DELETE" });
       setRoles((current) => current.filter((item) => item.id !== role.id));

@@ -9,11 +9,11 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, WorkItemDocument
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_runs.documentation.auto_pages import publish_feature, publish_spec
 from app.services.workflow_runs.engine import resolve_current_node
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.records import new_chat_session, start_run
-from app.services.workflow_runs.seeding import phased_seeds
 from tests.documentation_acceptance_support import PARENT, SPACE
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
 from tests.epic_documentation_pages_support import _events, _git, _run, _workspace

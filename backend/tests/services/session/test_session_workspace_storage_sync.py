@@ -5,10 +5,10 @@ import uuid
 import pytest
 
 from app.models import Session
-from app.services.session import workspace_storage
 from app.services.session.stop import finalize_user_stopped_session
-from app.services.session.workspace import ensure_session_workspace_root
-from app.services.session.workspace_storage import (
+from app.services.session_workspace import workspace_storage
+from app.services.session_workspace.workspace import ensure_session_workspace_root
+from app.services.session_workspace.workspace_storage import (
     SESSION_WORKSPACE_STORAGE_METADATA_KEY,
     SessionWorkspaceStorageConfig,
     get_session_workspace_storage_metadata,
@@ -18,7 +18,7 @@ from app.services.session.workspace_storage import (
     set_session_workspace_storage_metadata,
     workspace_current_object_key,
 )
-from app.services.session.workspace_sync import sync_workspace_full
+from app.services.session_workspace.workspace_sync import sync_workspace_full
 from app.services.system_config import set_system_config_value
 from app.services.system_config.constants import (
     AGENT_SESSION_WORKSPACE_STORAGE_BACKEND_KEY,
@@ -193,8 +193,15 @@ async def test_finalize_user_stopped_session_writes_workspace_manifest(db, tmp_p
     db.add(session)
     await db.flush()
 
-    await finalize_user_stopped_session(db, session=session)
+    reported = []
 
+    async def owner_fails(_db, *, session_id, run_status, reason):
+        reported.append((session_id, run_status, reason))
+        raise RuntimeError("owner unavailable")
+
+    await finalize_user_stopped_session(db, session=session, on_turn_unfinished=owner_fails)
+
+    assert reported == [(session.id, "stopped", "user_cancelled")]  # the owner's failure does not break the stop
     manifest = get_workspace_manifest(
         SessionWorkspaceStorageConfig(backend="filesystem", bucket=str(storage_root), prefix="octryx/stop"),
         session_id=session.id,

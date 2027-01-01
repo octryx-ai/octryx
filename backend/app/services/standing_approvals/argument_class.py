@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from ..security_analyzer.helpers import _command_text_and_tokens, _kubectl_verb
+from ..command_analysis.command_text import command_text_and_tokens
 
 COMMAND_TOOLS = frozenset({"run_cli_command", "bash", "run_kubectl", "start_runtime_process"})
 # The analyzers whose review a standing rule may answer: the execution policy's command rules.
@@ -14,6 +14,10 @@ STANDING_WAIVABLE_ANALYZERS = frozenset({"exec_policy"})
 _SHELL_META = re.compile(r"[;&|<>`$()\\\n]")
 _TOKEN = re.compile(r"^[a-z0-9][a-z0-9._+-]{0,63}$")
 _TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$")
+_KUBECTL_FLAGS_WITH_VALUE = frozenset({
+    "--as", "--as-group", "--cluster", "--context", "--kubeconfig", "--namespace", "--request-timeout", "--server",
+    "--token", "--user", "-n",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,10 +34,22 @@ def _token(value: str) -> str | None:
     return token if _TOKEN.match(token) else None
 
 
+def _kubectl_verb(tokens: list[str]) -> str:
+    skip_next = False
+    for token in tokens[1:]:
+        if skip_next:
+            skip_next = False
+        elif token in _KUBECTL_FLAGS_WITH_VALUE:
+            skip_next = True
+        elif not token.startswith("-"):
+            return token
+    return ""
+
+
 def command_argument_class(tool_name: str, command: Any) -> str | None:
     if not isinstance(command, (str, list)):
         return None
-    text, tokens = _command_text_and_tokens(command)
+    text, tokens = command_text_and_tokens(command)
     if not tokens or _SHELL_META.search(text):
         return None
     head = tokens[0].rsplit("/", 1)[-1] if tool_name == "run_kubectl" else tokens[0]

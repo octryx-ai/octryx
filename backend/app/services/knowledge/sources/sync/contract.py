@@ -40,8 +40,6 @@ REASON_REPOSITORY_TOO_LARGE = "repository_too_large"
 REASON_REPOSITORY_EMPTY = "repository_empty"
 # A ``local_snapshot`` connector has nothing to fetch: its files arrive only with an upload.
 REASON_SNAPSHOT_UPLOAD_REQUIRED = "snapshot_upload_required"
-# An Atlassian Cloud Confluence URL without its ``/wiki`` context path (same rule as the connection test).
-REASON_CONFLUENCE_CLOUD_URL_WITHOUT_WIKI = "confluence_cloud_url_without_wiki"
 # A scope item no connection may serve, or one connector whose items need different connections.
 REASON_CONNECTION_NOT_CONFIGURED_FOR_SCOPE = "connection_not_configured_for_scope"
 REASON_SCOPE_SPANS_CONNECTIONS = "scope_spans_connections"
@@ -146,7 +144,7 @@ class SourceConnector(Protocol):
 
     async def fetch(self, item: SourceItem) -> ItemContent: ...
 
-    # Optional ``list_changed_items(token, *, since, limit)`` (Confluence CQL) gives incremental scheduled runs;
+    # Optional ``list_changed_items(token, *, since, limit)`` gives incremental scheduled runs;
     # without it a connector always lists fully.
 
     async def expand_acl(self, acl: AclFacet) -> AclExpansion | None:
@@ -159,7 +157,6 @@ __all__ = [
     "ACL_AUDIENCE_SCOPE",
     "ACL_AUDIENCE_UNKNOWN",
     "REASON_ACL_UNRESOLVED",
-    "REASON_CONFLUENCE_CLOUD_URL_WITHOUT_WIKI",
     "REASON_CONNECTION_NOT_CONFIGURED",
     "REASON_CONNECTION_NOT_CONFIGURED_FOR_SCOPE",
     "REASON_CONNECTION_PIN_MISMATCH",

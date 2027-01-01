@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from app.services.gateway_contract.alias_catalog import DATA_POLICY_CLASSES
+
 from ...redaction_policy import looks_like_secret_value
-from .alias_catalog import DATA_POLICY_CLASSES
 from .content_logging import CONTENT_FREE_CALLBACKS
 from .evidence_host_shape import (
     HOP_RULE_EVIDENCE_KEYS,

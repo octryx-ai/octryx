@@ -14,11 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from ..document_ingestion.parse import parse_document_file
-from .archive_store import (
-    engineering_archive_backend,
-    write_engineering_archive_bytes,
-    write_engineering_archive_text,
-)
+from .archive_store import archive_engineering_content
 from .source_ingestion_specs import EngineeringKnowledgeSourceSpec
 
 _REDACTED_HEADER_NAMES = {"authorization", "proxy-authorization", "set-cookie", "set-cookie2"}
@@ -28,21 +24,10 @@ def _sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _archive_filesystem_path(archive_base_path: Path, relative_path: str) -> Path:
-    return archive_base_path.expanduser().resolve() / Path(str(relative_path).replace("\\", "/").lstrip("/"))
-
-
-def _write_archive_json(relative_path: str, payload: Any, *, archive_base_path: Path) -> None:
-    content = json.dumps(payload, indent=2, ensure_ascii=False)
-    if engineering_archive_backend() == "filesystem":
-        target = _archive_filesystem_path(archive_base_path, relative_path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
-        return
-    write_engineering_archive_text(
-        relative_path,
-        content,
-        content_type="application/json",
+def _archive_json(directory: str, name: str, payload: Any, *, archive_base_path: Path) -> str:
+    content = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+    return archive_engineering_content(
+        directory, name, content, content_type="application/json", archive_base_path=archive_base_path
     )
 
 
@@ -105,39 +90,33 @@ async def _archive_and_parse_payload(
     payload: bytes,
     *,
     archive_base_path: Path,
-    raw_relative_path: str,
+    raw_relative_dir: str,
+    file_name: str,
     parsed_relative_dir: str,
     media_type: str,
 ) -> tuple[str, str | None, bool]:
-    if engineering_archive_backend() == "filesystem":
-        raw_file = _archive_filesystem_path(archive_base_path, raw_relative_path)
-        raw_file.parent.mkdir(parents=True, exist_ok=True)
-        raw_file.write_bytes(payload)
-        parsed_dir = _archive_filesystem_path(archive_base_path, parsed_relative_dir)
-        parsed_dir.mkdir(parents=True, exist_ok=True)
-        parsed = await asyncio.to_thread(parse_document_file, raw_file, parsed_dir=parsed_dir, media_type=media_type)
-        parsed_path = str(Path(parsed_relative_dir) / parsed.parsed_path.name) if parsed.parsed_path.exists() else None
-        return raw_relative_path, parsed_path, parsed.success
-
+    # The parser writes to a scratch folder: its text has no archive path before it is complete.
     with tempfile.TemporaryDirectory(prefix="octryx-engineering-archive-") as temp_dir:
-        temp_root = Path(temp_dir).resolve()
-        raw_file = temp_root / raw_relative_path
-        raw_file.parent.mkdir(parents=True, exist_ok=True)
+        scratch = Path(temp_dir).resolve()
+        raw_file, parsed_dir = scratch / "raw" / file_name, scratch / "parsed"
+        raw_file.parent.mkdir(parents=True)
+        parsed_dir.mkdir()
         raw_file.write_bytes(payload)
-        parsed_dir = temp_root / parsed_relative_dir
-        parsed_dir.mkdir(parents=True, exist_ok=True)
         parsed = await asyncio.to_thread(parse_document_file, raw_file, parsed_dir=parsed_dir, media_type=media_type)
-        write_engineering_archive_bytes(
-            raw_relative_path,
+        raw_path = archive_engineering_content(
+            raw_relative_dir,
+            file_name,
             payload,
             content_type=media_type or "application/octet-stream",
+            archive_base_path=archive_base_path,
         )
         parsed_path = None
         if parsed.parsed_path.exists():
-            parsed_path = str(parsed.parsed_path.relative_to(temp_root))
-            write_engineering_archive_bytes(
-                parsed_path,
+            parsed_path = archive_engineering_content(
+                parsed_relative_dir,
+                parsed.parsed_path.name,
                 parsed.parsed_path.read_bytes(),
                 content_type="text/plain",
+                archive_base_path=archive_base_path,
             )
-        return raw_relative_path, parsed_path, parsed.success
+        return raw_path, parsed_path, parsed.success

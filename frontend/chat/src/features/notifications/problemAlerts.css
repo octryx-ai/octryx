@@ -1,0 +1,91 @@
+/* Alert settings (My settings › Notifications, Admin › Channels › Problem alerts). Tokens only. */
+
+.alerts__target {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--ds-text-xs);
+}
+
+/* My settings › Notifications on a phone: each channel is a block with its name, switch and menu on the first line and
+   what arrives and where it goes below, so no column is pushed out of the page. */
+@media (max-width: 760px) {
+  .my-alerts .ds-table { position: relative; display: block; }
+  .my-alerts .ds-table tbody { display: block; }
+  /* Kept for assistive technology; the target's visible label comes from its cell. */
+  .my-alerts .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .my-alerts .ds-table .ds-table__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--ds-space-1) var(--ds-space-3);
+    padding: var(--ds-space-3);
+    border-bottom: 1px solid var(--ds-line);
+  }
+
+  .my-alerts .ds-table .ds-table__row:last-child { border-bottom: 0; }
+
+  .my-alerts .ds-table .ds-table__row .ds-table__td {
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .my-alerts .ds-table .ds-table__row .ds-table__td:nth-child(1) { grid-area: 1 / 1; font-weight: var(--ds-weight-strong); }
+  .my-alerts .ds-table .ds-table__row .ds-table__td:nth-child(2) { grid-area: 2 / 1 / auto / -1; color: var(--ds-muted); }
+  .my-alerts .ds-table .ds-table__row .ds-table__td:nth-child(3) { grid-area: 3 / 1 / auto / -1; }
+  .my-alerts .ds-table .ds-table__row .ds-table__td:nth-child(4) { grid-area: 1 / 2; }
+  .my-alerts .ds-table .ds-table__row .ds-table__td:nth-child(5) { grid-area: 1 / 3; }
+
+  .my-alerts__target { display: flex; align-items: baseline; gap: var(--ds-space-2); min-width: 0; }
+  .my-alerts__target::before { content: attr(data-label); flex: none; color: var(--ds-muted); font-size: var(--ds-text-xs); }
+  .my-alerts__target > .alerts__target { min-width: 0; }
+}
+
+.alerts__muted {
+  color: var(--muted);
+}
+
+.alerts__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+  color: var(--text);
+}
+
+.alerts__check input {
+  margin: 0;
+}
+
+.alerts__event {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+  color: var(--text);
+}
+
+.alerts__key {
+  font-family: var(--font-mono);
+  font-size: var(--ds-text-xs);
+  color: var(--muted);
+}
+
+.alerts__footer {
+  margin-top: var(--ds-space-4);
+}
+
+.alerts__notice {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--muted-strong, var(--text));
+}

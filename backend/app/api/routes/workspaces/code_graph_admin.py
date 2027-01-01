@@ -8,10 +8,11 @@ from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import AuditLog, User
 from ....services.access_control import require_existing_workspace
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
 
 router = APIRouter(tags=["code-graph"])

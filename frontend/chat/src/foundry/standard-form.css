@@ -1,0 +1,149 @@
+.fdy-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  color: var(--cs-ink);
+}
+
+.fdy-form-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.fdy-form-field,
+.fdy-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fdy-form-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fdy-form-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fdy-form-required,
+.fdy-form-field-error {
+  color: var(--cs-danger-ink);
+}
+
+.fdy-form-control {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--cs-border-strong);
+  border-radius: 6px;
+  background: var(--cs-surface);
+  color: var(--cs-ink);
+  font: inherit;
+}
+
+textarea.fdy-form-control {
+  resize: vertical;
+}
+
+.fdy-form-control[aria-invalid="true"] {
+  border-color: var(--cs-danger);
+}
+
+.fdy-form-checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--cs-accent);
+}
+
+.fdy-form-control:focus-visible,
+.fdy-form-checkbox:focus-visible,
+.fdy-form-button:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 2px;
+}
+
+.fdy-form-help,
+.fdy-form-field-error,
+.fdy-form-notice,
+.fdy-form-error p {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fdy-form-help {
+  color: var(--cs-ink-muted);
+}
+
+.fdy-form-notice,
+.fdy-form-error {
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.fdy-form-notice {
+  background: var(--cs-warn-soft);
+  color: var(--cs-warn-ink);
+}
+
+.fdy-form-error {
+  display: grid;
+  gap: 4px;
+  background: var(--cs-danger-soft);
+  color: var(--cs-danger-ink);
+}
+
+.fdy-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fdy-form-button {
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--cs-border-strong);
+  border-radius: 6px;
+  background: var(--cs-surface-raised);
+  color: var(--cs-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fdy-form-button-primary {
+  border-color: var(--cs-accent);
+  background: var(--cs-accent);
+  color: var(--cs-on-accent);
+}
+
+.fdy-form-button-primary:hover:not(:disabled) {
+  border-color: var(--cs-accent-hover);
+  background: var(--cs-accent-hover);
+}
+
+.fdy-form-control:disabled,
+.fdy-form-checkbox:disabled,
+.fdy-form-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .fdy-form-control {
+    font-size: 16px;
+  }
+
+  .fdy-form-button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}

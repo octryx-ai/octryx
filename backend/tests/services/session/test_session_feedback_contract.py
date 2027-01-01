@@ -2,12 +2,13 @@ import uuid
 
 import pytest
 
-from app.api.routes.sessions._session_api_helpers import submit_message_feedback
+from app.api.routes.sessions._session_api_helpers import get_message_feedback, submit_message_feedback
 from app.exceptions.api import ConflictError
 from app.exceptions.contract import get_error_contract
 from app.models import Message, Project, Session
-from app.schemas.admin.admin_panel._chat import MessageFeedbackRequest
-from app.services.session.feedback import get_session_message_feedback, submit_session_message_feedback
+from app.schemas.admin.admin_panel import MessageFeedbackRequest
+from app.services.knowledge.memory.answer_feedback import submit_session_message_feedback
+from app.services.session.feedback import load_feedback_target
 from tests.devices.device_support import user_named
 from tests.policy_engine_support import bearer
 
@@ -17,6 +18,7 @@ async def test_submit_message_feedback_uses_domain_validation_contract(db):
     with pytest.raises(ConflictError) as exc_info:
         await submit_session_message_feedback(
             db,
+            load_target=load_feedback_target,
             session_id=str(uuid.uuid4()),
             message_id=str(uuid.uuid4()),
             rating=0,
@@ -58,7 +60,9 @@ async def test_submit_session_message_feedback_service_roundtrip(db, auth_user):
 
     assert feedback.message_id == message.id
     assert (feedback.rating, feedback.liked, feedback.disliked) == ("bad", None, "too generic")
-    fetched = await get_session_message_feedback(
+    with pytest.raises(LookupError):
+        await get_message_feedback(db, session_id=session.id, message_id=message.id, user_id=str(uuid.uuid4()))
+    fetched = await get_message_feedback(
         db,
         session_id=session.id,
         message_id=message.id,

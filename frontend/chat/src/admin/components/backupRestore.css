@@ -20,7 +20,7 @@
   background: var(--surface-overlay);
 }
 
-.backup-restore__card h3 {
+.backup-restore__card h2 {
   margin: 0;
   color: var(--text);
   font-size: var(--ds-text-md);
@@ -39,8 +39,7 @@
   font-weight: var(--ds-weight-strong);
 }
 
-.backup-restore__field select,
-.backup-restore__field input[type="file"] {
+.backup-restore__field select {
   min-height: 2.1rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
@@ -53,8 +52,7 @@
   outline: none;
 }
 
-.backup-restore__field select:focus,
-.backup-restore__field input[type="file"]:focus-visible {
+.backup-restore__field select:focus {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -124,4 +122,12 @@
   .backup-restore__grid {
     grid-template-columns: 1fr;
   }
+}
+
+.backup-restore__grid, .backup-restore__card, .backup-restore__checks, .backup-restore__field { min-width: 0; }
+.backup-restore__card { overflow-wrap: anywhere; }
+.backup-restore__field :is(input, select) { max-width: 100%; min-width: 0; }
+@media (max-width: 42rem) {
+  .backup-restore__actions button, .backup-restore__check { min-height: var(--ds-control-touch); }
+  .backup-restore__actions button { width: 100%; }
 }

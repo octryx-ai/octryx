@@ -1,6 +1,6 @@
 // Provider model draft actions: save output token limit and pricing drafts of one model.
 import type { Dispatch, SetStateAction } from "react";
-import type { AdminModel } from "../types/adminPanelTypes.usersProviders";
+import type { AdminModel } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { ReadJsonFn } from "./useAdminTabLoader.types";
 
 type Drafts = Record<string, string>;

@@ -13,6 +13,7 @@ from ..control_plane_service import get_runtime_targets
 from ..model_selection.gates import REASON_CAPABILITY, WorkspaceScope, gate, reason_text
 from ..model_selection.snapshot import SelectionSnapshot, load_scope, load_snapshot
 from ..runtime_options import list_chat_runtime_options
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 from ..workspace_composition.assignment_policy import (
     RUNTIME_NOT_ALLOWED_DETAIL,
     is_runtime_allowed,
@@ -21,7 +22,6 @@ from ..workspace_composition.assignment_policy import (
 )
 from ..workspace_composition.execution_view import normalize_workspace_execution_view
 from .turn_preparation import resolve_initial_runtime_selection
-from .turn_refusals import TurnRefusalState, TurnRefusedError
 from .turn_runtime_requirement import UnsupportedModelCapabilityError, required_model_capability
 
 RUNTIME_SELECTION_SOURCE_METADATA_KEY = "runtime_selection_source"

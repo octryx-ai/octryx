@@ -9,7 +9,8 @@ from app.models.project.knowledge_evidence import (
     OUTBOX_STATE_PENDING,
     PROJECTION_FAILURE_UNAVAILABLE,
 )
-from app.services.knowledge.projection import recovery, recovery_vocabulary
+from app.services import projection_recovery_vocabulary as recovery_vocabulary
+from app.services.knowledge.projection import recovery
 from app.services.knowledge.projection.outbox import claim_next
 from app.services.knowledge.projection.outbox_transitions import mark_applied
 from app.time_utils import utc_now

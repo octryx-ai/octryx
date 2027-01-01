@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 from fastapi import HTTPException
@@ -12,14 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import AuditLog, CodeRepository, ConnectorNamedConnection, User
-from ...github_url import github_web_base_url, normalize_github_api_base_url
 from ...named_connections.contract import DEFAULT_CONNECTION_NAME
-from ...outbound_egress import CONNECTION_GITHUB, egress_transport
-from ...workflow_runs.workspace.run_app import APP_ENVIRONMENT_FILE, RECORD_APPS_KEY, reported_apps
+from ...workflow_run_contracts.workspace_environment import APP_ENVIRONMENT_FILE, RECORD_APPS_KEY, reported_apps
 from ..intake.connections import connection_config_of, workspace_connections
+from .hosts import RepositoryHost, repository_connectors, repository_host
 from .record import save_setup
 
-CONNECTORS = ("github", "gitlab", "bitbucket")
 RIGHTS = ("read", "branch", "write", "pr")
 _REPOSITORY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}(/[A-Za-z0-9._-]{1,100}){1,2}$")
 _BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
@@ -43,9 +40,28 @@ def _branch(raw: Any) -> str:
     return text
 
 
+def _connectors() -> list[str]:
+    return sorted(repository_connectors(), key=lambda key: _host(key).position)
+
+
+def _host(connector: str) -> RepositoryHost:
+    host = repository_host(connector)
+    if host is None:
+        raise _refused("repository_provider_not_installed", "This repository's provider is not installed.", 409)
+    return host
+
+
+def _choose_connection() -> str:
+    labels = [_host(connector).label for connector in _connectors()]
+    if not labels:
+        return "No repository provider is installed on this platform."
+    named = " or ".join(part for part in (", ".join(labels[:-1]), labels[-1]) if part)
+    return f"Choose one of this Workspace's {named} connections."
+
+
 async def connections(db: AsyncSession, workspace_id: str) -> list[dict[str, Any]]:
     listed = []
-    for connector in CONNECTORS:
+    for connector in _connectors():
         for row in await workspace_connections(db, workspace_id, connector):
             entry = {"id": row["id"], "name": row["name"], "connector": connector,
                      "bound_scopes": row.get("bound_scopes") or []}
@@ -68,8 +84,7 @@ async def _connection(db: AsyncSession, workspace_id: str,
                       connection_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     entry = next((row for row in await connections(db, workspace_id) if row["id"] == connection_id), None)
     if entry is None:
-        raise _refused("connection_not_found",
-                       "Choose one of this Workspace's GitHub, GitLab or Bitbucket connections.")
+        raise _refused("connection_not_found", _choose_connection())
     config = await connection_config_of(db, workspace_id, entry["connector"], connection_id)
     if config is None:
         raise _refused("connection_not_found", "That connection is gone; choose another.")
@@ -77,41 +92,18 @@ async def _connection(db: AsyncSession, workspace_id: str,
 
 
 def clone_url(connector: str, config: dict[str, Any], repository: str) -> str:
-    if connector == "github":
-        web = github_web_base_url(config.get("github_url")) or "https://github.com"
-        return f"{web}/{repository}.git"
-    if connector == "gitlab":
-        return f"{str(config.get('gitlab_url') or 'https://gitlab.com').rstrip('/')}/{repository}.git"
-    if str(config.get("bitbucket_deployment") or "datacenter") == "cloud":
-        return f"https://bitbucket.org/{repository}.git"
-    project, slug = repository.split("/", 1)
-    return f"{str(config.get('bitbucket_url') or '').rstrip('/')}/scm/{project.lower()}/{slug}.git"
-
-
-async def _github_tree(config: dict[str, Any], repository: str, branch: str) -> list[str] | None:
-    api = normalize_github_api_base_url(config.get("github_url"))
-    headers = {"Accept": "application/vnd.github+json"}
-    if config.get("github_token"):
-        headers["Authorization"] = f"Bearer {config['github_token']}"
-    async with httpx.AsyncClient(timeout=20, transport=egress_transport(CONNECTION_GITHUB)) as client:
-        response = await client.get(f"{api}/repos/{repository}/git/trees/{quote(branch, safe='')}",
-                                    params={"recursive": "1"}, headers=headers)
-    if response.status_code == 404:
-        return None
-    if response.status_code >= 400:
-        raise _refused("repository_unreadable",
-                       f"The connection could not read {repository} (HTTP {response.status_code}).", 409)
-    return [str(entry.get("path") or "") for entry in response.json().get("tree") or [] if entry.get("type") == "blob"]
+    return _host(connector).clone_url(config, repository)
 
 
 async def detect(db: AsyncSession, workspace_id: str, body: dict[str, Any]) -> dict[str, Any]:
     entry, config = await _connection(db, workspace_id, str(body.get("connection_id") or ""))
     repository, branch = _repository(body.get("repository")), _branch(body.get("base_branch"))
-    if entry["connector"] != "github":
+    list_files = _host(entry["connector"]).list_files
+    if list_files is None:
         return {"repository": repository, "base_branch": branch, "exists": None, "apps": [],
                 "apps_found_at": "first_run"}
     try:
-        paths = await _github_tree(config, repository, branch)
+        paths = await list_files(config, repository, branch)
     except httpx.HTTPError as error:
         raise _refused("repository_unreadable", f"The connection could not be reached: {type(error).__name__}.",
                        409) from None
@@ -164,4 +156,4 @@ async def add(db: AsyncSession, *, user: User, workspace_id: str, body: dict[str
     return repo
 
 
-__all__ = ["CONNECTORS", "RIGHTS", "add", "clone_url", "connections", "detect"]
+__all__ = ["RIGHTS", "add", "clone_url", "connections", "detect"]

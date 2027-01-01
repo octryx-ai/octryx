@@ -22,7 +22,10 @@ from ...models.runtime.plugin_install import (
     PluginInstall,
 )
 from ...time_utils import utc_now
+from ..plugin_install_reads.source import SOURCE_KIND
+from ..work_role_model.image_scope import ACCOUNT_TYPE, SERVICE_USERNAME, image_role_update
 from .contributions import switch_contributions
+from .image_folder import read_folder, refused_plugins
 from .install import (
     AUDIT_INSTALLED,
     PluginError,
@@ -44,9 +47,6 @@ logger = logging.getLogger(__name__)
 
 PLUGIN_DIR_ENV = "OCTRYX_PLUGIN_DIR"
 DEFAULT_PLUGIN_DIR = "/opt/octryx/plugins"
-SOURCE_KIND = "image"
-SERVICE_USERNAME = "octryx-image-plugins"
-ACCOUNT_TYPE = "plugin_service"
 MISSING_REASON = "missing_from_image"
 _LOCK_ID = 0x0C7_9106  # pg advisory lock: one replica syncs at a time
 SHARED_KINDS = {"skill", "mcp_server"}  # the image's install holds them, once
@@ -74,37 +74,6 @@ LAST_REPORT: SyncReport | None = None
 
 def plugin_dir() -> Path:
     return Path(os.environ.get(PLUGIN_DIR_ENV) or DEFAULT_PLUGIN_DIR)
-
-
-def read_folder(folder: Path, report: SyncReport) -> dict[str, tuple[str, PluginPackage]]:
-    found: dict[str, tuple[str, PluginPackage]] = {}
-    duplicates: set[str] = set()
-    for path in sorted(folder.iterdir()) if folder.is_dir() else []:
-        if path.name.startswith("."):
-            continue
-        try:
-            if path.is_dir():
-                files = files_from_folder(path)
-            elif path.suffix.lower() == ".zip" and path.is_file():
-                files = files_from_zip(path.read_bytes())
-            else:
-                continue
-            package = read_package(files)
-        except PackageError as error:
-            report.add(path.name, "failed", code="plugin_package_invalid", issues=error.issues)
-            continue
-        key = package.manifest.id
-        if key in found:
-            duplicates.add(key)
-            report.add(path.name, "failed", plugin=key, code="plugin_duplicate_in_image",
-                       message=f"{key} is in the folder more than once ({found[key][0]}, {path.name}).")
-            continue
-        found[key] = (path.name, package)
-    for key in duplicates:  # which one is meant is unclear: neither is installed
-        entry, _ = found.pop(key)
-        report.add(entry, "failed", plugin=key, code="plugin_duplicate_in_image",
-                   message=f"{key} is in the folder more than once.")
-    return found
 
 
 async def service_user(db: AsyncSession) -> User:
@@ -232,7 +201,8 @@ async def sync_one(db: AsyncSession, entry: str, package: PluginPackage, folder:
     previous = row.version
     await _move(db, row, package, source, user, SHARED_KINDS)
     for activation in activations:
-        await _move(db, activation, package, source, user, WORKSPACE_KINDS, shared=refs(row))
+        with image_role_update(db, user, activation.workspace_id):
+            await _move(db, activation, package, source, user, WORKSPACE_KINDS, shared=refs(row))
     await _switch_on(db, [row, *activations], user)
     report.add(entry, "upgraded", from_version=previous, **details)
 
@@ -400,7 +370,8 @@ async def sync_image_plugins(session_factory, folder: Path | None = None) -> Syn
     async with session_factory() as db:
         try:
             await _lock(db)
-            await switch_off_missing(db, set(packages), await db.get(User, user_id), report)
+            present = set(packages) | await refused_plugins(db, report)
+            await switch_off_missing(db, present, await db.get(User, user_id), report)
             await db.commit()
         except Exception as error:  # noqa: BLE001
             await db.rollback()

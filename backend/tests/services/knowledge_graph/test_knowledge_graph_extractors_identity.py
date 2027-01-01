@@ -31,6 +31,7 @@ async def test_document_record_merges_identity_and_records_version_claim(db):
     }
     document = await ingest_document_record(db, project_id=None, page=page)
     assert document is not None
+    assert f"confluence:pg-{token}" in document.source_refs
 
     by_username = await resolve_node_by_alias(db, project_id=None, alias=f"alice{token}")
     by_fullname = await resolve_node_by_alias(db, project_id=None, alias=f"Alice Example {token}")

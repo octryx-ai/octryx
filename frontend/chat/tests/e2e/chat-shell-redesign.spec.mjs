@@ -12,6 +12,12 @@ test("chat shell renders compact workspace controls", async ({ page }) => {
   await page.goto("/chat?new=true", { waitUntil: "domcontentloaded" });
 
   await expect(page.getByRole("textbox", { name: /Message Octryx/i })).toBeVisible();
+  const settings = page.getByTestId("composer-settings-summary");
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#composer-settings-panel")).toBeHidden();
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("combobox", { name: "Workflow", exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Model", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Thinking", exact: true })).toBeVisible();
@@ -23,5 +29,9 @@ test("chat shell renders compact workspace controls", async ({ page }) => {
   }
   await expect(page.getByRole("button", { name: /manual routing/i })).toHaveCount(0);
 
+  await page.getByRole("combobox", { name: "Workflow", exact: true }).focus();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  await expect(settings).toBeFocused();
   expect(runtimeErrors).toEqual([]);
 });

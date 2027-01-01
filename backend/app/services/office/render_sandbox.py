@@ -1,4 +1,4 @@
-"""One LibreOffice conversion, hardened: no network, minimal environment, locked-down profile, bounded."""
+"""One document conversion, hardened: no network, minimal environment, locked-down profile, bounded."""
 
 from __future__ import annotations
 
@@ -171,6 +171,20 @@ def check_request(suffix: str, size: int, fmt: str) -> None:
         raise RenderError(OFFICE_RENDER_TOO_LARGE, f"limit={MAX_RENDER_BYTES}")
 
 
+def _renderer(suffix: str, fmt: str, binary: str | None) -> tuple[str, str | None]:
+    provider = os.environ.get("OCTRYX_OFFICE_RENDERER", "libreoffice")
+    if provider == "artcraft":
+        if suffix.lower() == ".xlsx" and fmt == "png":
+            raise RenderError(OFFICE_RENDER_UNSUPPORTED, "spreadsheet PNG")
+        tool = {".docx": "wordcraft", ".xlsx": "gridcraft", ".pptx": "deckcraft"}[suffix.lower()]
+        executable = binary or shutil.which(f"{tool}-cli")
+    elif provider == "libreoffice":
+        executable = binary or libreoffice_binary()
+    else:
+        raise RenderError(OFFICE_PREVIEW_UNAVAILABLE, "unknown renderer")
+    return provider, executable
+
+
 async def convert(
     data: bytes,
     suffix: str,
@@ -182,8 +196,8 @@ async def convert(
 ) -> bytes:
     check_request(suffix, len(data), fmt)
     wrapper = isolation_prefix() if prefix == "auto" else prefix
-    soffice = binary or libreoffice_binary()
-    if wrapper is None or soffice is None:
+    provider, executable = _renderer(suffix, fmt, binary)
+    if wrapper is None or executable is None:
         raise RenderError(OFFICE_PREVIEW_UNAVAILABLE)
     semaphore = _semaphore()
     if semaphore.locked():
@@ -196,10 +210,14 @@ async def convert(
             source = root / f"source{suffix.lower()}"
             source.write_bytes(data)
             out_dir = root / "out"
-            command = [
-                *wrapper, soffice, "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
-                f"-env:UserInstallation={profile.as_uri()}", "--convert-to", fmt, "--outdir", str(out_dir), str(source),
-            ]
+            out_dir.mkdir()
+            if provider == "artcraft":
+                command = [*wrapper, executable, "convert", str(source), str(out_dir / f"source.{fmt}")]
+            else:
+                command = [
+                    *wrapper, executable, "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
+                    f"-env:UserInstallation={profile.as_uri()}", "--convert-to", fmt, "--outdir", str(out_dir), str(source),
+                ]
             process = await asyncio.create_subprocess_exec(
                 *command,
                 stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
@@ -216,7 +234,7 @@ async def convert(
                 if process.returncode is None:
                     await process.wait()
             produced = out_dir / f"source.{fmt}"
-            if process.returncode != 0 or not produced.is_file():
+            if process.returncode != 0 or produced.is_symlink() or not produced.is_file():
                 raise RenderError(OFFICE_RENDER_FAILED, f"exit_code={process.returncode}")
             return produced.read_bytes()
 

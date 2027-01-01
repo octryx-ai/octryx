@@ -19,7 +19,7 @@ import {
   writeConnectionsText,
   type EffectivePermission,
   type WorkspaceRoles,
-} from "../chat/roles/myRoleModel";
+} from "../chat/roles/api";
 import { loadMyRole, loadWorkspaceRoles } from "./mobileApi";
 import { DetailHeader } from "./PageHeader";
 import { useRefreshEvent } from "./pullToRefresh";
@@ -76,7 +76,8 @@ export function RolePage({
   );
 }
 
-function MyRole({ permission, workspaceName }: { permission: EffectivePermission; workspaceName: string }) {
+/** Whether roles decide the person's tools here, and what to do when none applies. */
+function RoleNotices({ permission, workspaceName }: { permission: EffectivePermission; workspaceName: string }) {
   const empty = permission.enforced && !permission.platformAdmin && !permission.roles.length;
   return (
     <>
@@ -98,6 +99,14 @@ function MyRole({ permission, workspaceName }: { permission: EffectivePermission
           {WHO_ASSIGNS_ROLES} turns them on.
         </p>
       )}
+    </>
+  );
+}
+
+function MyRole({ permission, workspaceName }: { permission: EffectivePermission; workspaceName: string }) {
+  return (
+    <>
+      <RoleNotices permission={permission} workspaceName={workspaceName} />
       {permission.roles.length > 0 && (
         <section aria-label="Your roles">
           <h2 className="m-section">{permission.roles.length === 1 ? "Your role" : "Your roles"}</h2>

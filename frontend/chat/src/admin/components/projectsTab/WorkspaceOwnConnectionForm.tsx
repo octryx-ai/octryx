@@ -1,18 +1,17 @@
 // The own connection form of a Workspace connector: state, health, sign-in fields, Test and Save.
-import { AtlassianAuthFields } from "../connectorsTab/AtlassianAuthFields";
-import type { AtlassianAuthView } from "../connectorsTab/atlassianAuthView";
-import type { AtlassianProduct } from "../connectorsTab/atlassianAuthModes";
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import { providerUi } from "../../providers/uis";
+import type { SignInView } from "../../providers/types";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
 import { healthText } from "./workspaceConnectionMessages";
-import { type WorkspaceConnection } from "./workspaceConnectionTypes";
+import type { ConnectionProduct, WorkspaceConnection } from "./workspaceConnectionTypes";
 
 type Props = {
-  product: AtlassianProduct;
+  product: ConnectionProduct;
   connection: WorkspaceConnection | null;
   storedOwn: boolean;
   asConnector: AdminConnector;
   draft: Record<string, string>;
-  view: AtlassianAuthView;
+  view: SignInView | null;
   set: (field: string, value: string) => void;
   attempted: boolean;
   hasErrors: boolean;
@@ -21,8 +20,32 @@ type Props = {
   onSave: () => void;
 };
 
+function ConnectionFormActions({ busy, onTest, onSave }: Pick<Props, "busy" | "onTest" | "onSave">) {
+  return (
+    <div className="connector-card__actions">
+      <button
+        type="button"
+        className="admin-panel__action-btn"
+        disabled={busy !== null}
+        onClick={onTest}
+      >
+        {busy === "test" ? "Testing…" : "Test connection"}
+      </button>
+      <button
+        type="button"
+        className="admin-panel__action-btn admin-panel__action-btn--primary"
+        disabled={busy !== null}
+        onClick={onSave}
+      >
+        {busy === "save" ? "Saving…" : "Save connection"}
+      </button>
+    </div>
+  );
+}
+
 export function WorkspaceOwnConnectionForm({ product, connection, storedOwn, asConnector, draft, view, set, attempted,
   hasErrors, busy, onTest, onSave }: Props) {
+  const SignInFields = providerUi(product)?.SignInFields;
   return (
     <>
       {storedOwn && connection?.stateSummary ? (
@@ -43,34 +66,11 @@ export function WorkspaceOwnConnectionForm({ product, connection, storedOwn, asC
         </div>
       ) : null}
       <div className="connector-card__fields">
-        <AtlassianAuthFields
-          product={product}
-          connector={asConnector}
-          draft={draft}
-          view={view}
-          set={set}
-          rebind={{ flow: null }}
-          showAllErrors={attempted}
-        />
+        {view && SignInFields ? (
+          <SignInFields toolName={product} connector={asConnector} draft={draft} view={view} set={set} showAllErrors={attempted} />
+        ) : null}
       </div>
-      <div className="connector-card__actions">
-        <button
-          type="button"
-          className="admin-panel__action-btn"
-          disabled={busy !== null}
-          onClick={onTest}
-        >
-          {busy === "test" ? "Testing…" : "Test connection"}
-        </button>
-        <button
-          type="button"
-          className="admin-panel__action-btn admin-panel__action-btn--primary"
-          disabled={busy !== null}
-          onClick={onSave}
-        >
-          {busy === "save" ? "Saving…" : "Save connection"}
-        </button>
-      </div>
+      <ConnectionFormActions busy={busy} onTest={onTest} onSave={onSave} />
       <div className="admin-panel__hint">
         Test connection uses what is entered here; a typed secret is used
         for the test only and is not saved. Save connection stores it. Save

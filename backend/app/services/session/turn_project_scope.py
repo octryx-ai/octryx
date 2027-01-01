@@ -9,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import Session as AgentSession
 from ...models import User
 from ..access_control import WORKSPACE_NOT_FOUND_MESSAGE, get_project_role_for_user
+from ..session_contracts.access import require_session_access
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
+from ..session_contracts.turn_request import SESSION_SCOPE_EXISTING
 from ..workspace_composition import get_workspace_execution_view, normalize_workspace_execution_view
-from .collaboration import require_session_access
 from .turn_preparation import resolve_required_project_scope
-from .turn_refusals import TurnRefusalState, TurnRefusedError
-from .turn_request import SESSION_SCOPE_EXISTING
 
 
 async def load_turn_session(db: AsyncSession, *, user_id: str, session_id: str) -> AgentSession | None:

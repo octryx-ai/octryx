@@ -11,9 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ...models import ToolCall
-from .codex_exec_keys import EXEC_CALL_KEY, SHELL_CALL, _Call, _hook_key, _occurrence_call, _parameters, _slot_matches
-from .codex_exec_parser import exec_occurrences
-from .contract import (
+from ..gateway_contract.agent import (
     EXECUTION_OUTCOME_FAILED,
     EXECUTION_OUTCOME_SUCCEEDED,
     TOOL_CALL_EXECUTED_KEY,
@@ -22,8 +20,10 @@ from .contract import (
     TOOL_CALL_STATUS_ERROR,
     TOOL_CALL_STATUS_SUCCESS,
 )
+from ..gateway_contract.stored_types import ExecCallRecord
+from .codex_exec_keys import EXEC_CALL_KEY, SHELL_CALL, _Call, _hook_key, _occurrence_call, _parameters, _slot_matches
+from .codex_exec_parser import exec_occurrences
 from .engine_keys import ENGINE_CODEX, SESSION_ENGINE_KEY
-from .stored_types import ExecCallRecord
 
 EXEC_TOOL = "exec"
 EXEC_ID_PREFIX = "exec-"

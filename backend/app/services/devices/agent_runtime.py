@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceJob, Message
-from .chat_turn import DeviceTurnRefusal, start_device_turn
+from .chat_turn import DeviceTurnRefusal, RerunPrompt, start_device_turn
 from .job_state import BUSY_STATUSES
 
 POOL_TARGET: dict[str, Any] = {"kind": "device", "device_id": "pool", "profile": "governed"}
@@ -24,8 +24,9 @@ _POLL_SECONDS = 1.0
 
 async def chat_target_for(db: AsyncSession, session_id: str | None) -> dict[str, Any]:
     # A thread that follows a workflow run runs where its run runs; every other turn runs on the pool.
-    from ..workflow_runs.records import active_run_for_session
-    from ..workflow_runs.runtime_target.target import KIND_DEVICE, stored_target
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
+
+    from ..workflow_run_contracts.execution import KIND_DEVICE, stored_target
 
     run = await active_run_for_session(db, session_id) if session_id else None
     target = stored_target(run)
@@ -45,7 +46,7 @@ class PoolTurn:
 
 async def run_pool_turn(db: AsyncSession, *, user_id: str, prompt: str, session_id: str = "",
                         project_id: str = "", timeout: float = TURN_WAIT_SECONDS, target: dict[str, Any] | None = None,
-                        rerun_message: Message | None = None, person_chat: bool = False
+                        rerun: RerunPrompt | None = None, person_chat: bool = False
                         ) -> PoolTurn | DeviceTurnRefusal:
     from .jobs_channel import publish
     from .runner_pool import person_chat_target
@@ -53,7 +54,7 @@ async def run_pool_turn(db: AsyncSession, *, user_id: str, prompt: str, session_
     target = target or dict(POOL_TARGET)
     target = await person_chat_target(db, target) if person_chat else target
     started = await start_device_turn(db, user_id=user_id, prompt=prompt, target=target, session_id=session_id,
-                                      project_id=project_id, rerun_message=rerun_message, wait_for_runner=True)
+                                      project_id=project_id, rerun=rerun, wait_for_runner=True)
     if isinstance(started, DeviceTurnRefusal):
         return started
     session_id = started.session.id
@@ -101,8 +102,9 @@ class ActionRunStoppedError(PoolTaskError):
 async def run_task_on_pool(db: AsyncSession, *, task: Any, session: Any, prompt: str, user_id: str) -> dict[str, Any]:
     # A workflow Action's run runs where its target resolved (the pool, ``runtime_target.target``): its phases are
     # runner turns of their own, so the scheduler runs no turn for it. Any other task is one runner turn.
-    from ..workflow_runs.automation import action_run_config
-    from ..workflow_runs.records import active_run_for_session, latest_run_for_session
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session, latest_run_for_session
+
+    from ..workflow_run_contracts.execution import action_run_config
 
     if action_run_config(task) is not None:
         run = await active_run_for_session(db, session.id) or await latest_run_for_session(db, session.id)
@@ -137,7 +139,7 @@ REJECTED_PROMPT = ("The person rejected approval {approval_id} ({action}) in Oct
 async def resume_device_thread(db: AsyncSession, *, session: Any, approval: Any, decision: str) -> bool:
     # A decided approval of a device or runner thread continues it there, as a paused platform turn would resume:
     # the next turn repeats the approved call (or reports the rejection).
-    from ..session.children.slots import child_resume_mode
+    from ..session_contracts.child_tasks import child_resume_mode
     from .chat_turn import device_thread_target
 
     target = device_thread_target(session)

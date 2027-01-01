@@ -1,3 +1,5 @@
+import { text as t, type Locale } from "../../../i18n/index";
+
 export type Choice = "subtree" | "page" | "excluded";
 export type SpaceMode = "pages" | "whole";
 
@@ -145,20 +147,37 @@ export function rulesDraft(state: PickerState): string {
   return JSON.stringify(compileRules(state), null, 2);
 }
 
-export function pagesSummary(draftValue: string | undefined): string {
+type PageCounts = { subtrees: number; single: number; whole: string[]; excluded: number };
+
+function pageCountParts({ subtrees, single, whole, excluded }: PageCounts, locale: Locale): string {
+  return [
+    subtrees ? t(locale, `${subtrees} page${subtrees === 1 ? "" : "s"} with everything below`,
+      `${subtrees} ${subtrees === 1 ? "Seite" : "Seiten"} mit allen Unterseiten`) : "",
+    single ? t(locale, `${single} single page${single === 1 ? "" : "s"}`,
+      `${single} ${single === 1 ? "einzelne Seite" : "einzelne Seiten"}`) : "",
+    whole.length ? t(locale, `whole space${whole.length === 1 ? "" : "s"} ${whole.join(", ")}`,
+      `${whole.length === 1 ? "ganzer Bereich" : "ganze Bereiche"} ${whole.join(", ")}`) : "",
+    excluded ? t(locale, `${excluded} excluded branch${excluded === 1 ? "" : "es"}`,
+      `${excluded} ${excluded === 1 ? "ausgeschlossener Zweig" : "ausgeschlossene Zweige"}`) : "",
+  ].filter(Boolean).join(", ");
+}
+
+export function pagesSummary(draftValue: string | undefined, locale: Locale = "en"): string {
   const entries = entriesOf(draftValue);
-  if (entries === null) return "The stored page list cannot be read; correct it under Advanced.";
-  if (entries.length === 0) return "No page restriction: every page of the allowed spaces.";
+  if (entries === null) {
+    return t(locale, "The stored page list cannot be read; correct it under Advanced.",
+      "Die gespeicherte Seitenliste ist nicht lesbar; korrigieren Sie sie unter „Erweitert“.");
+  }
+  if (entries.length === 0) {
+    return t(locale, "No page restriction: every page of the allowed spaces.",
+      "Keine Seiteneinschränkung: alle Seiten der erlaubten Bereiche.");
+  }
   const subtrees = entries.filter((entry) => entry.include_children === true && entry.enabled !== false).length;
   const single = entries.filter((entry) => text(entry.id) && entry.include_children !== true && entry.enabled !== false).length;
   const whole = entries.filter((entry) => entry.whole_space === true).map((entry) => text(entry.space_key));
   const excluded = entries.reduce((sum, entry) => sum + (Array.isArray(entry.excludes) ? entry.excludes.length : 0), 0)
     + entries.filter((entry) => entry.enabled === false).length;
-  const parts = [
-    subtrees ? `${subtrees} page${subtrees === 1 ? "" : "s"} with everything below` : "",
-    single ? `${single} single page${single === 1 ? "" : "s"}` : "",
-    whole.length ? `whole space${whole.length === 1 ? "" : "s"} ${whole.join(", ")}` : "",
-    excluded ? `${excluded} excluded branch${excluded === 1 ? "" : "es"}` : "",
-  ].filter(Boolean);
-  return `Only chosen pages: ${parts.join(", ")}. Pages of other spaces are not readable unless chosen.`;
+  const parts = pageCountParts({ subtrees, single, whole, excluded }, locale);
+  return t(locale, `Only chosen pages: ${parts}. Pages of other spaces are not readable unless chosen.`,
+    `Nur ausgewählte Seiten: ${parts}. Seiten anderer Bereiche sind nur lesbar, wenn sie ausgewählt sind.`);
 }

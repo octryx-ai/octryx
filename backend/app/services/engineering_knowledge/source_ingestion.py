@@ -16,12 +16,12 @@ from ...time_utils import utc_now
 from .archive_paths import EngineeringKnowledgeArchivePaths, build_source_archive_paths
 from .source_ingestion_archive import (
     _archive_and_parse_payload,
+    _archive_json,
     _fetch_url,
     _resolve_local_path,
     _sha256_bytes,
     _source_file_name,
     _source_media_type,
-    _write_archive_json,
 )
 from .source_ingestion_audit import audit_engineering_knowledge_source, evaluate_source_freshness
 from .source_ingestion_specs import EngineeringKnowledgeSourceAudit, EngineeringKnowledgeSourceSpec
@@ -90,12 +90,8 @@ async def ingest_engineering_knowledge_source(
     fetched_at = utc_now() if payload is not None else None
     freshness_status = evaluate_source_freshness(fetched_at=fetched_at, freshness_policy=freshness_policy)
     evidence = _evidence_record(spec, archived, final_uri, freshness_status, fetched_at, response_headers)
-    evidence_path = str(Path(paths.evidence) / "evidence.json")
-    _write_archive_json(evidence_path, evidence, archive_base_path=archive_base_path)
-
-    source = await _upsert_source_row(db, pack_version, spec, archived, final_uri, freshness_status, evidence_path)
-    _write_archive_json(str(Path(paths.source_root) / "source.json"), evidence, archive_base_path=archive_base_path)
-    return source
+    evidence_path = _archive_json(paths.evidence, "evidence.json", evidence, archive_base_path=archive_base_path)
+    return await _upsert_source_row(db, pack_version, spec, archived, final_uri, freshness_status, evidence_path)
 
 
 async def _acquire_payload(
@@ -136,11 +132,11 @@ async def _archive_payload(
     )
     checksum = _sha256_bytes(payload)
     media_type = _source_media_type(spec, response_headers)
-    raw_relative_path = str(Path(paths.raw) / _source_file_name(spec, media_type))
     raw_path, parsed_path, parse_success = await _archive_and_parse_payload(
         payload,
         archive_base_path=archive_base_path,
-        raw_relative_path=raw_relative_path,
+        raw_relative_dir=paths.raw,
+        file_name=_source_file_name(spec, media_type),
         parsed_relative_dir=paths.parsed,
         media_type=media_type,
     )

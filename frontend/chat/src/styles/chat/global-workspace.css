@@ -1,4 +1,4 @@
-/* The one global Workspace switch: head of the rail, or the compact menu bar. */
+/* The one global Workspace switch: the desktop top bar ("rail"), or the compact menu bar. */
 .global-workspace {
   position: relative;
 }
@@ -16,23 +16,60 @@
 }
 
 .global-workspace--rail .global-workspace__button {
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1rem;
-  width: 3.1rem;
-  min-height: 2.2rem;
-  padding: 0.25rem 0;
+  width: 100%;
+  height: var(--ds-control-md);
+  padding: 0 0.5rem 0 0.25rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--cs-ink, var(--text));
 }
 
-/* A visible word under the initials, so the switch is recognisable without hovering (fresh-install review). */
-.global-workspace__caption {
-  font-size: var(--ds-text-2xs);
-  line-height: 1;
-  color: var(--text-muted, var(--muted));
-  letter-spacing: 0.01em;
+.global-workspace--rail {
+  flex: 0 1 auto;
+  width: 9rem;
+  min-width: 6.5rem;
+}
+
+.global-workspace--rail .global-workspace__button:hover,
+.global-workspace--rail .global-workspace__button[aria-expanded="true"] {
+  border-color: transparent;
+  background: var(--cs-rail-hover, var(--surface-overlay-hover));
+}
+
+.global-workspace--rail .global-workspace__name {
+  font-weight: var(--ds-weight-medium);
+}
+
+.global-workspace__chevron,
+.global-workspace__check {
+  flex: none;
+  width: var(--ds-icon-sm);
+  height: var(--ds-icon-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.global-workspace__chevron {
+  color: var(--cs-ink-muted, var(--muted));
+}
+
+.global-workspace__check {
+  margin-left: auto;
+  color: var(--cs-accent, var(--accent));
+}
+
+/* Anchor the popup to the compact bar. Its button can be narrower than the list. */
+.global-workspace--compact {
+  position: static;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .global-workspace--compact .global-workspace__button {
+  width: 100%;
   height: 2rem;
   padding: 0 0.5rem 0 0.25rem;
   max-width: 14rem;
@@ -41,20 +78,27 @@
 .global-workspace__initials,
 .global-workspace__item-initials {
   display: inline-grid;
+  flex: none;
   place-items: center;
-  min-width: 1.6rem;
-  height: 1.6rem;
-  border-radius: var(--ds-radius-md);
-  background: var(--accent-soft, var(--bg-soft));
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--ds-radius-sm);
+  background: var(--cs-accent, var(--accent));
+  color: var(--ds-on-accent);
   font-size: var(--ds-text-2xs);
   font-weight: var(--ds-weight-strong);
   letter-spacing: 0.02em;
 }
 
-.global-workspace__name {
+.global-workspace__name,
+.global-workspace__item-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.global-workspace__name {
   font-size: var(--ds-text-md);
 }
 
@@ -64,34 +108,75 @@
 }
 
 .global-workspace__button:focus-visible,
+.global-workspace__search:focus-visible,
 .global-workspace__item:focus-visible {
-  outline: 2px solid var(--accent, currentColor);
+  outline: 2px solid var(--cs-accent, var(--accent, currentColor));
   outline-offset: 2px;
+}
+
+/* Inside the scrolling list an outer outline would be cut off. */
+.global-workspace__item:focus-visible {
+  outline-offset: -2px;
 }
 
 .global-workspace__menu {
   position: absolute;
   z-index: 120;
-  display: grid;
-  gap: 0.1rem;
-  min-width: 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: max-content;
+  min-width: 16rem;
+  max-width: min(22rem, calc(100vw - 1rem));
   max-height: min(60vh, 26rem);
-  overflow-y: auto;
   padding: 0.25rem;
-  border: 1px solid var(--shell-divider, var(--border));
+  border: 1px solid var(--cs-border, var(--shell-divider, var(--border)));
   border-radius: var(--ds-radius-md);
-  background: var(--workspace-surface, var(--surface));
+  background: var(--cs-surface-raised, var(--workspace-surface, var(--surface)));
+  color: var(--text);
   box-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.22);
 }
 
+.global-workspace__list {
+  flex: 0 1 auto;
+  /* Keeps a choice in view when the conversations below need the room. */
+  min-height: min(5.5rem, 30vh);
+  overflow-y: auto;
+}
+
+.global-workspace__search {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--ds-control-md);
+  padding: 0 0.5rem;
+  border: 1px solid var(--cs-border, var(--border));
+  border-radius: var(--ds-radius-md);
+  background: var(--cs-page, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+}
+
+.global-workspace__search::placeholder {
+  color: var(--muted);
+}
+
+.global-workspace__status:not(:empty) {
+  padding: 0.5rem;
+  color: var(--muted);
+  font-size: var(--ds-text-sm);
+}
+
 .global-workspace--rail .global-workspace__menu {
-  top: 0;
-  left: calc(100% + 0.5rem);
+  top: calc(100% + 0.25rem);
+  left: 0;
 }
 
 .global-workspace--compact .global-workspace__menu {
-  top: calc(100% + 0.35rem);
-  right: 0;
+  top: calc(100% - 0.25rem);
+  right: 0.5rem;
+  min-width: min(16rem, calc(100vw - 1rem));
 }
 
 .global-workspace__heading {
@@ -117,41 +202,86 @@
   cursor: pointer;
 }
 
-.global-workspace__item:hover,
-.global-workspace__item.is-current {
-  background: var(--bg-soft);
+.global-workspace__item:hover {
+  background: var(--cs-rail-hover, var(--bg-soft));
 }
 
 .global-workspace__item.is-current {
+  background: var(--cs-accent-soft, var(--bg-soft));
   font-weight: var(--ds-weight-strong);
 }
 
 /* Global (administrators): set apart below the Workspaces. */
+.global-workspace__separator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--cs-border, var(--border-soft));
+}
+
 .global-workspace__item--global {
-  margin-top: 0.25rem;
-  border-top: 1px solid var(--border-soft);
-  border-radius: 0 0 var(--ds-radius-md) var(--ds-radius-md);
   color: var(--muted-strong);
 }
 
-/* An existing chat without messages. */
-.workspace__empty-session {
-  margin: 2rem auto 0;
-  max-width: 60rem;
-  padding: 0 1rem;
-  color: var(--muted);
-  font-size: var(--ds-text-md);
+.global-workspace__item--global .global-workspace__item-initials {
+  background: var(--surface-overlay-strong);
+  color: var(--text);
 }
 
-/* The page's own choice while no Workspace is active (ChooseWorkspaceLine). */
-.choose-workspace {
+/* The chosen Workspace's newest conversations, below the choice. */
+.global-workspace__recent {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding-top: var(--ds-space-1);
+  border-top: 1px solid var(--cs-border);
+  overflow-y: auto;
+}
+
+.global-workspace__recent .global-workspace__heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.global-workspace__recent .global-workspace__status {
+  margin: 0;
+}
+
+.global-workspace__recent-link {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  min-height: var(--ds-control-md);
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  color: var(--cs-ink);
+  font-size: var(--ds-text-sm);
+  text-decoration: none;
 }
 
-.choose-workspace__select {
-  width: auto;
-  min-width: 12rem;
+.global-workspace__recent-link:hover {
+  background: var(--cs-rail-hover);
+}
+
+.global-workspace__recent-link:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: -2px;
+}
+
+.global-workspace__recent-state {
+  flex: none;
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
+}
+
+@media (max-width: 980px), (pointer: coarse) {
+  .global-workspace--compact .global-workspace__button,
+  .global-workspace__search {
+    height: var(--ds-control-touch);
+  }
+
+  .global-workspace__item,
+  .global-workspace__recent-link {
+    min-height: var(--ds-control-touch);
+  }
 }

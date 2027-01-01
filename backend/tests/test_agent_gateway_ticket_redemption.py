@@ -15,10 +15,10 @@ from app.services.agent_gateway.confirmation import (
     ask_for_confirmation,
     redeem_confirmation_ticket,
 )
-from app.services.agent_gateway.decision_confirmation import redeem_decision_ticket
 from app.services.agent_gateway.tool_check import DECISION_DENY, ToolDecision, record_denial
 from app.services.agent_gateway.tool_execution import record_tool_execution
 from app.services.devices.job_events import apply_event, store_event
+from app.services.gateway_actions.decision_confirmation import redeem_decision_ticket
 from app.services.mcp_workflow_tools import mcp_workflow_confirm
 from app.services.model_gateway.inbound.transcript_tools import upsert_gateway_tool_calls
 from app.services.model_gateway.inbound.turn_delta import ToolResultBlock, ToolUseBlock, TurnDelta

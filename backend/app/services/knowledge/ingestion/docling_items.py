@@ -43,6 +43,7 @@ class Block:
     page: int | None
     section_path: tuple[str, ...]
     top: float | None = None  # distance from the page's top edge, for the outline lookup
+    page_end: int | None = None
 
 
 def _contract(reason: str) -> ParserError:
@@ -58,13 +59,13 @@ def _clean(text: object, *, keep_lines: bool = False) -> str:
     return remove_unsafe_chars(" ".join(text.split()), allow_line_breaks=False)
 
 
-def _page(item: dict[str, Any]) -> int | None:
+def _page_range(item: dict[str, Any]) -> tuple[int | None, int | None]:
     provenance = item.get("prov")
-    if isinstance(provenance, list) and provenance and isinstance(provenance[0], dict):
-        page = provenance[0].get("page_no")
-        if type(page) is int and page >= 1:
-            return page
-    return None
+    if not isinstance(provenance, list):
+        return None, None
+    pages = [entry.get("page_no") for entry in provenance if isinstance(entry, dict)]
+    valid = [page for page in pages if type(page) is int and page >= 1]
+    return min(valid, default=None), max(valid, default=None)
 
 
 def _top(item: dict[str, Any], pages: object) -> float | None:
@@ -83,6 +84,9 @@ def _top(item: dict[str, Any], pages: object) -> float | None:
 def _table_text(item: dict[str, Any], vocabulary: frozenset[str] = frozenset()) -> str:
     data = item.get("data")
     grid = data.get("grid") if isinstance(data, dict) else None
+    if not grid and isinstance(data, dict) and isinstance(data.get("table_cells"), list):
+        # Without a grid, preserve cell order without inventing row or column boundaries.
+        grid = [[cell] for cell in data["table_cells"]]
     if not isinstance(grid, list):
         return ""
     rows: list[str] = []
@@ -96,9 +100,10 @@ def _table_text(item: dict[str, Any], vocabulary: frozenset[str] = frozenset()) 
                 raise _contract("table_cell")
             # A spanning cell is repeated in every grid position it covers; render it once.
             origin = (cell.get("start_row_offset_idx"), cell.get("start_col_offset_idx"))
-            if origin in seen:
-                continue
-            seen.add(origin)
+            if all(type(value) is int for value in origin):
+                if origin in seen:
+                    continue
+                seen.add(origin)
             raw = cell.get("text")
             cells.append(_clean(repair_hyphen_breaks(raw, vocabulary) if type(raw) is str else raw))
         if any(cells):

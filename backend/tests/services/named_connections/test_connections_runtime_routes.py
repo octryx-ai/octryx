@@ -13,7 +13,7 @@ from app.services.named_connections.route_planner import plan_connector, plan_ro
 from app.services.named_connections.service_config import ConnectionRefusalError, service_connection_config
 from app.services.named_connections.workspace_routes import workspace_routes
 from app.services.secret import set_secret_value
-from app.services.tool_config import merge_tool_configs_into_project_config
+from app.services.workspace_connector_config import merge_tool_configs_into_project_config
 from app.tools.visibility import tool_visibility_decision
 
 ENTRY = {"jira_url": "https://jira.default.example.test", "jira_auth_mode": "bearer_pat", "jira_token": "fake-default"}
@@ -95,7 +95,7 @@ async def test_a_disabled_connection_refuses_every_use_and_never_falls_back(db) 
     assert plan.refusal["connection_id"] == disabled
     assert plan_connector("jira", merged, keys=("OPS",)).refusal["code"] == "connection_disabled"
     with pytest.raises(ConnectionRefusalError) as refused:
-        await service_connection_config(db, ws_a, "jira", keys=["OPS"], base=merged)
+        await service_connection_config(db, "jira", keys=["OPS"], base=merged)
     assert refused.value.code == "connection_disabled"
     assert "fake-default" not in str(plan.refusal)
 
@@ -140,7 +140,7 @@ async def test_two_connections_of_the_same_precedence_on_one_key_are_refused_not
     assert plan.refusal["scopes"] == ["OPS"]
     assert plan_route(READ_TOOL, _ticket("RIVER"), merged).refusal is None, "an unambiguous key still routes"
     with pytest.raises(ConnectionRefusalError) as refused:
-        await service_connection_config(db, ws_a, "jira", keys=["OPS"], base=merged)
+        await service_connection_config(db, "jira", keys=["OPS"], base=merged)
     assert refused.value.code == "connection_ambiguous"
     # An own connection on the key settles it: the Workspace binding wins over both shared ones.
     own = await _connection(db, "ws-ops", ["OPS"], project_id=ws_a)
@@ -162,8 +162,7 @@ async def test_the_client_lists_the_same_connector_tools_as_the_chat(db, monkeyp
     from contextlib import asynccontextmanager
 
     from app.services import mcp_knowledge_protocol
-    from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS
-    from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS
+    from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS, GOVERNED_MCP_TOOLS
 
     for name, entry in EXTRA_GOVERNED_MCP_TOOLS.items():
         monkeypatch.setitem(GOVERNED_MCP_TOOLS, name, entry)

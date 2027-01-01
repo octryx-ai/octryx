@@ -1,5 +1,6 @@
 // Cedar policy engine model: the test bench (entities, resource fields, the request, the result, saved cases).
-import { isRecord, str, strs, type Json } from "./policyEngineValues";
+import { text, type Locale } from "../../../i18n/index";
+import { isRecord, str, strs, type Json } from "../../../features/policyEngine/policyEngineValues";
 
 export type BenchEntities = {
   workspaces: { id: string; name: string; classification: string }[];
@@ -38,30 +39,31 @@ export function resourceField(action: string): ResourceField {
 export type BenchForm = { workspaceId: string; userId: string; action: string; value: string; tool: string; params: string; connection?: string };
 
 /** The bench request; `null` with a reason when the form is incomplete. */
-export function benchRequest(form: BenchForm): { request: Json | null; problem: string | null } {
-  if (!form.workspaceId) return { request: null, problem: "Pick a Workspace." };
-  if (!form.action) return { request: null, problem: "Pick an action." };
+export function benchRequest(form: BenchForm, locale: Locale = "en"): { request: Json | null; problem: string | null } {
+  const incomplete = (english: string, german: string) => ({ request: null, problem: text(locale, english, german) });
+  if (!form.workspaceId) return incomplete("Pick a Workspace.", "Wählen Sie einen Workspace.");
+  if (!form.action) return incomplete("Pick an action.", "Wählen Sie eine Aktion.");
   const field = resourceField(form.action);
   const resource: Json = {};
   if (field === "tool") {
-    if (!form.tool) return { request: null, problem: "Pick a tool." };
+    if (!form.tool) return incomplete("Pick a tool.", "Wählen Sie ein Tool.");
     resource.tool = form.tool;
     if (form.connection) resource.connections = [form.connection];
     if (form.params.trim()) {
       try {
         const parsed = JSON.parse(form.params);
-        if (!isRecord(parsed)) return { request: null, problem: "Tool arguments must be a JSON object." };
+        if (!isRecord(parsed)) return incomplete("Tool arguments must be a JSON object.", "Tool-Argumente müssen ein JSON-Objekt sein.");
         resource.params = parsed;
       } catch {
-        return { request: null, problem: "Tool arguments must be valid JSON." };
+        return incomplete("Tool arguments must be valid JSON.", "Tool-Argumente müssen gültiges JSON sein.");
       }
     }
   } else if (field === "path") {
-    if (!form.value.trim()) return { request: null, problem: "Enter a path." };
+    if (!form.value.trim()) return incomplete("Enter a path.", "Geben Sie einen Pfad ein.");
     resource.path = form.value.trim();
     resource.tool = form.tool || (form.action === "write_path" ? "Edit" : "Read");
   } else if (field !== "none") {
-    if (field !== "alias" && !form.value.trim()) return { request: null, problem: "Fill in the resource." };
+    if (field !== "alias" && !form.value.trim()) return incomplete("Fill in the resource.", "Geben Sie die Ressource an.");
     resource[field] = form.value;
   }
   return {
@@ -114,8 +116,8 @@ export function readTestCases(raw: unknown): TestCase[] {
 }
 
 /** "Bash (read) on Workspace X" style label of a saved request. */
-export function testCaseLabel(testCase: TestCase): string {
+export function testCaseLabel(testCase: TestCase, locale: Locale = "en"): string {
   const resource = isRecord(testCase.request.resource) ? testCase.request.resource : {};
   const detail = Object.values(resource).filter((value) => typeof value === "string" && value).join(" ");
-  return `${str(testCase.request.action)}${detail ? `: ${detail}` : ""} → expect ${testCase.expected}`;
+  return `${str(testCase.request.action)}${detail ? `: ${detail}` : ""} → ${text(locale, "expect", "erwartet")} ${testCase.expected}`;
 }

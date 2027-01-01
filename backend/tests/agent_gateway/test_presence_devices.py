@@ -1,4 +1,4 @@
-"""Presence per person and device (``services.agent_gateway.presence_devices``)."""
+"""Presence per person and device (``agent_gateway.presence_devices`` and the read model ``agent_presence``)."""
 
 from __future__ import annotations
 
@@ -12,12 +12,10 @@ from app.models import AgentPresence, AuditLog, Project, User
 from app.services.agent_gateway.presence_devices import (
     REMOVE_AUDIT_ACTION,
     _key,
-    collapse_entries,
-    entry_id,
     expire_presence,
     remove_presence_entry,
-    retained,
 )
+from app.services.agent_presence.entries import collapse_entries, entry_id, retained
 from app.time_utils import utc_now
 from tests.factories import make_project
 
@@ -94,7 +92,7 @@ async def test_a_person_removes_only_their_own_entry_and_an_admin_any_audited(db
 @pytest.mark.asyncio
 async def test_the_list_names_a_registered_device_and_leaves_plain_clients_without_one(db):
     from app.models.security.device import UserDevice
-    from app.services.agent_gateway.presence import list_presence
+    from app.services.agent_presence.listing import list_presence
 
     project, user = await _project(db), await _user(db)
     device = UserDevice(owner_user_id=user.id, name="Mac Alice", name_key="mac alice", os="macos",

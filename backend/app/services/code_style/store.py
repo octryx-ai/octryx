@@ -11,7 +11,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from ...models import AuditLog, Project
 from ...models.runtime.code_intelligence import CodeRepository
 from .schema import normalize_profile
-from .schema_values import CodeStyleError
+from .schema_values import MAX_TEXT, CodeStyleError
 
 INSTALLATION_KEY = "code_style"
 CONFIG_KEY = "code_style"
@@ -26,7 +26,7 @@ def _valid(value: Any, path: str) -> dict[str, Any]:
 
 
 async def installation_profile(db: AsyncSession) -> dict[str, Any]:
-    from ..system_config.values import get_system_config_value
+    from ..config_store.values import get_system_config_value
 
     raw = await get_system_config_value(db, INSTALLATION_KEY)
     try:
@@ -52,9 +52,9 @@ def _with_lines(profile: dict[str, Any], lines: list[str]) -> dict[str, Any]:
 
 
 async def levels(db: AsyncSession, *, project: Project | None, record: CodeRepository | None) -> dict[str, Any]:
-    from ..check_proposals.conventions import approved_lines
+    from ..check_proposal_store.conventions import approved_lines
 
-    workspace_lines, repository_lines = await approved_lines(db, project, record)
+    workspace_lines, repository_lines = await approved_lines(db, project, record, max_chars=MAX_TEXT)
     return {"installation": await installation_profile(db),
             "workspace": _with_lines(workspace_profile(project), workspace_lines),
             "repository": _with_lines(repository_profile(record), repository_lines)}
@@ -67,7 +67,7 @@ def _audit(db: AsyncSession, actor_id: str, level: str, resource_id: str, profil
 
 
 async def set_installation_profile(db: AsyncSession, value: Any, *, actor_id: str) -> dict[str, Any]:
-    from ..system_config.values import set_system_config_value
+    from ..config_store.values import set_system_config_value
 
     profile = normalize_profile(value, "installation")
     await set_system_config_value(db, key=INSTALLATION_KEY, value=json.dumps(profile) if profile else None,

@@ -209,6 +209,7 @@ test("rendered my work panel: the person picks their Jira account; the save send
     if (url === "/api/v1/workspaces/ws-1/work/me" && method === "PUT") {
       return { status: 200, body: { source_type: "jira", account_id: body.account_id, display_name: "Anna" } };
     }
+    if (url.endsWith("/installed-connectors")) return { status: 200, body: { native: [{ key: "jira", label: "Jira", knowledge: true, tools: 1 }] } };
     return { status: 404, body: { detail: "Not Found" } };
   });
   const { WorkMyWorkPanel } = load("chat/work/myWork/WorkMyWork.tsx", { fetch: srv.fetch });
@@ -218,6 +219,7 @@ test("rendered my work panel: the person picks their Jira account; the save send
   const items = [item(), item({ id: "wi-2", assignee: "acc-anna", assignee_display: "Anna" })];
   let view;
   act(() => { view = TestRenderer.create(createElement(WorkMyWorkPanel, { myWork: myWork({ kind: "unset" }), items })); });
+  await flush();
   assert.match(text(view.root), /Choose who you are in Jira/);
   const select = byTestId(view.root, "work-my-work-person")[0];
   assert.deepEqual(select.findAll((node) => node.type === "option").map(text), ["Choose a person", "Anna", "Jane Doe"]);

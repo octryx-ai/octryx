@@ -14,10 +14,12 @@ from .service import artifact_store_prefix as artifact_store_prefix
 from .service import artifact_store_root as artifact_store_root
 from .service import build_tool_result_storage_pointer as build_tool_result_storage_pointer
 from .service import should_externalize_payload as should_externalize_payload
+from .stored_object import StoredObject
 
 __all__ = [
     "ALLOWED_ARTIFACT_STORE_BACKENDS",
     "INLINE_RESULT_MAX_BYTES",
+    "StoredObject",
     "artifact_store_backend",
     "artifact_store_bucket",
     "artifact_store_prefix",

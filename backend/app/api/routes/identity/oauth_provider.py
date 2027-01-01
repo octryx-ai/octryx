@@ -56,8 +56,8 @@ async def oauth_authorization_server_metadata(request: Request) -> dict:
 
 @router.get("/.well-known/oauth-protected-resource")
 async def oauth_protected_resource_metadata(request: Request) -> dict:
-    from ....services.mcp_knowledge_protocol import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
     from ....services.oauth_provider import protected_resource_metadata
+    from ....services.oauth_provider.audiences import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
 
     issuer = _issuer(request)
     resource_url = f"{issuer}{KNOWLEDGE_MCP_MOUNT_PATH}{KNOWLEDGE_MCP_STREAMABLE_PATH}"
@@ -70,8 +70,8 @@ async def oauth_protected_resource_metadata_for_path(resource_path: str, request
     path, so it must resolve for the knowledge MCP endpoint."""
     from fastapi import HTTPException
 
-    from ....services.mcp_knowledge_protocol import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
     from ....services.oauth_provider import protected_resource_metadata
+    from ....services.oauth_provider.audiences import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
 
     expected = f"{KNOWLEDGE_MCP_MOUNT_PATH}{KNOWLEDGE_MCP_STREAMABLE_PATH}".strip("/")
     if resource_path.strip("/") != expected:

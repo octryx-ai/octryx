@@ -182,7 +182,7 @@ async def verify_composition_at_publish(
     source = block.get("source")
     if not isinstance(source, dict) or not is_composite(source):
         return [_error(COMPOSITION_DRIFT, "The stored composition has no composite source.")]
-    from ..seeding import definition_digest
+    from ...flow_seed_contract import definition_digest
     from .compiler import compile_composite
     from .format import FragmentError
 

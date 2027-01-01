@@ -8,7 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import User, WorkflowRun
 from ....models.runtime.secure_work import WorkItem
-from ..platform.dispatch import ToolOutcome, dispatch_tool
+from ..failure import NO_TICKET_PROVIDER, ticket_provider
+from ..platform.dispatch import ToolOutcome, held_outcome, requester_refusal
+from ..platform.write_hold import run_writes_held
+from ..write_compat import stored_reply
 
 EVENTS = ("cannot_reproduce", "fixed", "released")
 MAX_TEXT = 6000
@@ -50,17 +53,14 @@ def text_for(run: WorkflowRun, event: str) -> str:
     return "\n".join(line for line in lines if line)[:MAX_TEXT]
 
 
-async def _jira_comment(db: AsyncSession, run: WorkflowRun, body: str) -> str:
-    from ..platform.jira import _platform_item
+async def _has_ticket(db: AsyncSession, run: WorkflowRun) -> bool:
+    tickets = ticket_provider()
+    return tickets is not None and await tickets.has_ticket(db, run)
 
-    if not run.ticket_key or await _platform_item(db, run) is not None:
-        return "no Jira ticket"
-    from ...ai_marking import run_marking_facts, with_marker
 
-    outcome = await dispatch_tool(db, run, "add_jira_comment", {
-        "ticket_id": run.ticket_key, "body": with_marker(body, await run_marking_facts(db, run))},
-        capability_class="deliver")
-    return "commented" if outcome.ok else f"comment failed: {outcome.reason}"
+async def _ticket_comment(db: AsyncSession, run: WorkflowRun, event: str, body: str) -> str | ToolOutcome:
+    tickets = ticket_provider()
+    return NO_TICKET_PROVIDER if tickets is None else await tickets.comment_report(db, run, event, body)
 
 
 async def _work_item(db: AsyncSession, run: WorkflowRun, event: str, body: str) -> str:
@@ -79,8 +79,16 @@ async def report(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> 
     event = str(params.get("event") or "")
     if event not in EVENTS:
         return ToolOutcome("failed", reason=f"bug.report needs event in {', '.join(EVENTS)}")
+    if await _has_ticket(db, run) and await run_writes_held(db, run):
+        return held_outcome()  # a failed comment is only noted below, so a held one would be lost
+    if revoked := await requester_refusal(db, run):
+        return revoked
     body = text_for(run, event)
-    jira = await _jira_comment(db, run, body)
+    reply = await _ticket_comment(db, run, event, body)
+    if isinstance(reply, ToolOutcome):
+        return reply  # the move and the notice follow once the comment is settled
+    if revoked := await requester_refusal(db, run):  # access may end during the comment
+        return revoked
     item = await _work_item(db, run, event, body)
     from ...team_notification.service import create_notification
 
@@ -90,8 +98,8 @@ async def report(db: AsyncSession, run: WorkflowRun, params: dict[str, Any]) -> 
     from ..records import record_event
 
     record_event(db, run, "bug_reported", node_id=run.current_node_id,
-                 detail={"event": event, "jira": jira, "work_item": item, "text": body[:2000]})
-    return ToolOutcome("succeeded", {"event": event, "jira": jira, "work_item": item})
+                 detail={"event": event, **stored_reply(reply), "work_item": item, "text": body[:2000]})
+    return ToolOutcome("succeeded", {"event": event, **stored_reply(reply), "work_item": item})
 
 
 __all__ = ["EVENTS", "report", "text_for"]

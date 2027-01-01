@@ -1,3 +1,4 @@
+import { PRODUCT_LABEL } from "./atlassianAuthModes";
 import type { ConnectorSecretRebind } from "../../secretRebind/useConnectorSecretRebind";
 import { connectorFieldInputId } from "../../secretRebind/useConnectorSecretRebind";
 import { authLocationDraftKey, authModeField, authModeFields, authUrlField, locationOf } from "./atlassianAuthModes";
@@ -11,7 +12,7 @@ import {
 } from "./AtlassianAuthFieldGroups";
 import type { AtlassianAuthMode, AtlassianLocation, AtlassianProduct } from "./atlassianAuthModes";
 import type { AtlassianAuthView, AuthFieldError } from "./atlassianAuthView";
-import "./jiraConnectorSetup.css";
+import "./connectorSetup.css";
 
 
 type AtlassianAuthFieldsProps = {
@@ -27,11 +28,6 @@ type AtlassianAuthFieldsProps = {
   showAllErrors: boolean;
   // Delivery 5: the card shows the URL under Connection and the sign-in under Authentication.
   part?: "all" | "connection" | "authentication";
-};
-
-const PRODUCT_LABEL: Record<AtlassianProduct, string> = {
-  confluence: "Confluence",
-  jira: "Jira",
 };
 
 // A typed secret belongs to the method it was typed for. Cloud's API token

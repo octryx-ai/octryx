@@ -71,18 +71,24 @@ async def test_scm_comment_posts_on_the_branch_pull_request_and_refuses_other_pr
     sent: list[dict] = []
 
     async def dispatch(db_, run_, tool, arguments, *, capability_class):
+        if tool == "list_bitbucket_pull_request_heads":
+            return read_outcome({"pull_requests": [{"number": 7, "source_branch": run_.branch}]})
         sent.append({"tool": tool, "class": capability_class, **arguments})
-        return read_outcome({"status": "created"})
+        return read_outcome({"status": "created", "comment_id": 1})
 
     async def text(db_, run_, source):
         return f"text of {source}"
 
     monkeypatch.setattr(scm_comment, "dispatch_tool", dispatch)
     monkeypatch.setattr(scm_comment, "run_text", text)
-    run = _run(await seed_workspace(db), admin.id)
+    run = _run(await seed_workspace(db), admin.id, workflow_kind="phased", workflow_key="review", workflow_version=1)
+    db.add(run)
+    await db.flush()
     assert (await scm_comment.comment(db, run, {"text_from": "review"})).ok
+    body = sent[0].pop("text")
+    assert body.startswith("text of review\n\nReference: octryx")
     assert sent == [{"tool": "add_bitbucket_pull_request_comment", "class": "deliver", "project_key": "acme",
-                     "repo_slug": "payments", "from_branch": run.branch, "text": "text of review"}]
+                     "repo_slug": "payments", "pr_id": "7"}]
     run.repository = "github:acme/payments"
     refused = await scm_comment.comment(db, run, {"text_from": "review"})
     assert not refused.ok and "github" in refused.reason and len(sent) == 1

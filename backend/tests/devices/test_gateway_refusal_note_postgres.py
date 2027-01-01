@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app import db as db_core
 from app.models import Session, User
-from app.services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
+from app.services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 from app.services.model_gateway.inbound.refusal_note import note_refusal
 from tests.alembic_model_parity_support import migrated_database, requires_postgres
 

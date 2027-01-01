@@ -195,7 +195,7 @@ test("the phone app signs in, loads its data and shows the tab screen for the ch
       },
     },
     MobileTabScreen: { MobileTabScreen: (p) => { seen.tabs = p; return createElement("div", { "data-testid": "tabs" }); } },
-    PluginPage: { phoneFetch: noop },
+    phoneFetch: { phoneFetch: noop },
     usePluginSlots: { usePluginSlots: () => ({ entries: [] }) },
     pluginUiModel: { slotsOf: () => [] },
     OctryxMark: { OctryxMark: box("mark") },

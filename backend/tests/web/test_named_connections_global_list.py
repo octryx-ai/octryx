@@ -10,6 +10,7 @@ import pytest
 import app.web.routers.panel_named_connections as routes
 from app.models import BuiltInToolConfig, Project
 from app.services.admin.project.named_connection_view import list_named
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.support.named_connections_global_support import (
@@ -70,7 +71,8 @@ async def test_the_global_list_shows_every_active_workspaces_own_connections(db)
     db.add(BuiltInToolConfig(tool_name="confluence", project_id=access_only, config={"confluence_allowed_spaces": []}))
     await db.flush()
 
-    listed = (await list_named(db, connector="confluence", project_id=None))["workspace_connections"]
+    listed = (await list_named(db, connector="confluence", project_id=None,
+                               knowledge_usage=knowledge_connector_usage))["workspace_connections"]
 
     mine = [item for item in listed if item["workspace_id"] in (workspace_id, archived, access_only)]
     assert [(item["workspace_id"], item["id"], item["bound_scopes"]) for item in mine] == [
@@ -79,7 +81,8 @@ async def test_the_global_list_shows_every_active_workspaces_own_connections(db)
     assert mine[0]["fields"]["confluence_url"] == WIKI and mine[1]["name"] == "client-a"
     assert "fake-default" not in json.dumps(listed)
     _no_secret(listed)
-    assert "workspace_connections" not in await list_named(db, connector="confluence", project_id=workspace_id)
+    assert "workspace_connections" not in await list_named(db, connector="confluence", project_id=workspace_id,
+                                                           knowledge_usage=knowledge_connector_usage)
 
 
 async def test_a_workspace_connection_is_tested_with_its_stored_secret_whatever_the_global_target(

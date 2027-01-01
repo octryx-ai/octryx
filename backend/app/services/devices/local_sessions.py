@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -11,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import LocalClaudeSession, Message, Session, User, UserDevice
 from ...models.security.device import DEVICE_STATUS_ACTIVE
 from ...time_utils import utc_now
+from ..login_state.device_grant import REASON_DEVICE_REVOKED
 from ..project.private_workspace import ensure_private_workspace
-from ..session.session_title import apply_prompt_title
+from ..session_contracts.titles import apply_prompt_title
+from ..workspace_access.private_workspace import owned_private_workspace
 from .hub import device_hub
 from .local_session_report import MAX_SESSIONS, normalize_report
 
@@ -23,7 +26,6 @@ MAX_PROMPT = 100_000
 REASON_NOT_FOUND = "local_session_not_found"
 REASON_DEVICE_OFFLINE = "device_offline"
 REASON_DEVICE_PAUSED = "device_paused"
-REASON_DEVICE_REVOKED = "device_revoked"
 REASON_PROMPT_INVALID = "prompt_invalid"
 REASON_TAKEOVER_NOT_ALLOWED = "takeover_not_allowed_on_device"
 REASON_PLATFORM_DISABLED = "device_runs_platform_disabled"
@@ -113,7 +115,7 @@ async def _thread(db: AsyncSession, row: LocalClaudeSession, user: User, private
     thread = await db.get(Session, row.thread_session_id) if row.thread_session_id else None
     if thread is not None and thread.user_id == str(user.id) and thread.project_id == private_id:
         return thread
-    from ..session.workspace import ensure_session_workspace_root  # noqa: PLC0415
+    from ..session_workspace.workspace import ensure_session_workspace_root  # noqa: PLC0415
 
     thread = Session(id=str(uuid.uuid4()), user_id=str(user.id), project_id=private_id, status="active",
                      origin="device_chat", metadata_={"local_session_id": row.id})
@@ -133,7 +135,7 @@ def _fork_thread_of(thread: Session | None, row: LocalClaudeSession, user: User,
 
 async def _new_fork_thread(db: AsyncSession, row: LocalClaudeSession, user: User, private_id: str,
                            label: str) -> Session:
-    from ..session.workspace import ensure_session_workspace_root  # noqa: PLC0415
+    from ..session_workspace.workspace import ensure_session_workspace_root  # noqa: PLC0415
 
     name = (label or row.title or "a session").strip()[:80]
     thread = Session(id=str(uuid.uuid4()), user_id=str(user.id), project_id=private_id, status="active",
@@ -159,20 +161,45 @@ async def _takeover_device(db: AsyncSession, row: LocalClaudeSession, user: User
     return device
 
 
-async def _record_takeover_dispatch(db: AsyncSession, row: LocalClaudeSession, user: User,
-                                    private_id: str) -> None:
-    from ..decisions.devices import record_device_dispatch  # noqa: PLC0415
-    from .dispatch_gate import DispatchDecision  # noqa: PLC0415
+@dataclass(frozen=True)
+class _TakeoverRecord:
+    # The decision log outlives a rollback of the request and hides a private Workspace's records by its id. A refusal
+    # therefore names only what was stored before the take-over: the folder under the id of a Workspace that was
+    # rolled back would be readable for everybody.
+    user_id: str
+    profile: str
+    folder: str
+    workspace_id: str | None
+    session_id: str | None
+
+    @classmethod
+    async def before_changes(cls, db: AsyncSession, row: LocalClaudeSession, user: User) -> _TakeoverRecord:
+        stored = await owned_private_workspace(db, str(user.id))
+        return cls(str(user.id), local_profile(row.profile), row.cwd if stored is not None else "",
+                   stored.id if stored is not None else None, row.thread_session_id)
+
+    def refused(self, reason: str) -> None:
+        from ..decisions.devices import record_device_dispatch  # noqa: PLC0415
+        from .dispatch_gate import DispatchDecision  # noqa: PLC0415
+
+        record_device_dispatch(DispatchDecision.deny("denied", reason), user_id=self.user_id, profile=self.profile,
+                               folder=self.folder, workspace_id=self.workspace_id, session_id=self.session_id)
+
+    def allowed(self, *, workspace_id: str, session_id: str) -> None:
+        from ..decisions.devices import record_device_dispatch  # noqa: PLC0415
+        from .dispatch_gate import DispatchDecision  # noqa: PLC0415
+
+        record_device_dispatch(DispatchDecision(True), user_id=self.user_id, profile=self.profile,
+                               folder=self.folder, workspace_id=workspace_id, session_id=session_id)
+
+
+async def _require_platform_enabled(db: AsyncSession, record: _TakeoverRecord) -> None:
     from .platform_switch import device_runs_platform_enabled  # noqa: PLC0415
 
-    # The platform's kill switch stops take-overs too, and every take-over is a recorded decision.
+    # The platform's kill switch stops take-overs too, before anything is created for them.
     if not await device_runs_platform_enabled(db):
-        decision = DispatchDecision.deny("denied", REASON_PLATFORM_DISABLED)
-        record_device_dispatch(decision, user_id=str(user.id), profile=local_profile(row.profile), folder=row.cwd,
-                               workspace_id=private_id, session_id=row.thread_session_id)
+        record.refused(REASON_PLATFORM_DISABLED)
         raise LocalSessionError(REASON_PLATFORM_DISABLED, 403)
-    record_device_dispatch(DispatchDecision(True), user_id=str(user.id), profile=local_profile(row.profile),
-                           folder=row.cwd, workspace_id=private_id, session_id=row.thread_session_id)
 
 
 async def _takeover_thread(db: AsyncSession, row: LocalClaudeSession, user: User, private_id: str, prompt: str, *,
@@ -197,8 +224,9 @@ async def take_over(db: AsyncSession, *, user: User, local_id: str, prompt: str,
         raise LocalSessionError(REASON_PROMPT_INVALID, 400)
     row = await owned_local_session(db, local_id=local_id, user_id=str(user.id))
     device = await _takeover_device(db, row, user)
+    record = await _TakeoverRecord.before_changes(db, row, user)
+    await _require_platform_enabled(db, record)
     private = await ensure_private_workspace(db, user)
-    await _record_takeover_dispatch(db, row, user, private.id)
     thread, forked = await _takeover_thread(db, row, user, private.id, prompt, fork=fork, fork_label=fork_label,
                                             thread_id=thread_id)
     try:
@@ -206,6 +234,7 @@ async def take_over(db: AsyncSession, *, user: User, local_id: str, prompt: str,
                                workspace_id=private.id, folder=row.cwd, profile=local_profile(row.profile),
                                prompt=prompt, permission_mode=FORK_PERMISSION_MODE if forked else "")
     except DeviceJobError as error:
+        record.refused(error.reason)
         raise LocalSessionError(error.reason, error.status) from None
     if not job.claude_session_id and not job.resume_claude_session_id:
         # The first turn continues exactly that session, or (a fork) a copy of it.
@@ -217,6 +246,7 @@ async def take_over(db: AsyncSession, *, user: User, local_id: str, prompt: str,
     thread.metadata_ = metadata
     thread.last_activity_at = utc_now()
     await db.flush()
+    record.allowed(workspace_id=private.id, session_id=thread.id)
     return {"thread_id": thread.id, "job_id": job.id, "workspace_id": private.id, "local_id": row.id,
             "title": str((thread.metadata_ or {}).get("title") or "") or (f"Fork of {fork_label}" if forked else "")}
 

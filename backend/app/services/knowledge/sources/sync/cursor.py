@@ -9,7 +9,7 @@ from datetime import datetime
 from ...ledger.errors import EvidenceLedgerContractError
 from .stored_types import StoredSyncCursor
 
-# A Confluence Cloud page token carries the source's own ``_links.next`` (an opaque cursor).
+# A page token carries the source's own ``_links.next`` (an opaque cursor).
 MAX_TOKEN_CHARS = 1000
 _OPTIONAL_TEXT = (
     "pass_started_at",

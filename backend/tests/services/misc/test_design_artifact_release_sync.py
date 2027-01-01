@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 import app.services.design_delivery_sync.service as sync_service
 from app.models import Project, User
-from app.services.admin.task._admin_task_management import create_task
+from app.services.admin.task.task_authoring import create_task
 from app.services.code_intelligence.repository import (
     create_code_repository,
 )

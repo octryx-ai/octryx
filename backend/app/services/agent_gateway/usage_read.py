@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentPresence, Session
-from .daily_budget import check_daily_budget
+from ..agent_gateway.daily_budget import check_daily_budget
 from .engine_keys import ENGINE_CLAUDE_CODE, ENGINE_CODEX, SESSION_ENGINE_KEY
 from .seat_credential import PROFILE_SEAT
 

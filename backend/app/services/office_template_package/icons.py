@@ -9,8 +9,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from app.services.corp_identity.icons import slide_icon_category
-from app.services.corp_identity.slide_icons import slide_icons
+from app.services.office_open_xml.slide_icons import slide_icon_category, slide_icons
 from app.services.office_template_package.constants import NS_P
 
 #: Package-generated media names (``image7``) say nothing about the icon.

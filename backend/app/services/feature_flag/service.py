@@ -7,9 +7,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ...models import FeatureFlag, Role, User, UserRole
 from ...time_utils import ensure_utc, utc_now
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 
 FEATURE_FLAG_REASON_ENABLED = "enabled"
 FEATURE_FLAG_REASON_DISABLED = "disabled"

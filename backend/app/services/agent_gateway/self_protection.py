@@ -6,7 +6,7 @@ from __future__ import annotations
 import posixpath
 from typing import Any
 
-from .command_match import command_segments
+from ..command_analysis.command_parser import command_segments
 from .tool_check import DECISION_DENY, PATH_FIELDS, ToolDecision, shell_command
 
 RULE_ID = "platform-credentials-protected"

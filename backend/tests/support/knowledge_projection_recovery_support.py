@@ -18,7 +18,8 @@ from app.models.security.compliance_audit import ComplianceAuditRecord
 from app.services.auth import get_current_user
 from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.ingestion.text_ingest import ingest_text_source
-from app.services.knowledge.projection import recovery, recovery_vocabulary
+from app.services.knowledge.projection import recovery
+from app.services.projection_recovery_vocabulary import RECOVERY_OPERATION_REQUEUE as REQUEUE
 from app.time_utils import utc_now
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace
@@ -28,9 +29,6 @@ BASE = "/api/v1/workspaces"
 
 
 PAYLOAD = b"The Zurich datacenter hosts the primary cluster.\n\nFailover runs from Geneva.\n"
-
-
-REQUEUE = recovery_vocabulary.RECOVERY_OPERATION_REQUEUE
 
 
 @pytest.fixture

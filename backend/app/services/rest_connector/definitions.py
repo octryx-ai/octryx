@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import RestApiCallRun, RestApiConnection, RestApiDefinition, RestApiOperation
 from ...time_utils import ensure_utc
 from ..secret.release import config_secret_refs, release_unreferenced_secrets
-from . import odata
+from . import odata, sdk
 from .authorization import FIELD_PATH_RE, normalize_grants
 from .common import (
     AUTH_SCHEMES,
@@ -270,7 +270,7 @@ async def create_definition(db: AsyncSession, payload: dict[str, Any], *, actor_
         key=key,
         name=str(payload.get("name") or key).strip()[:160],
         description=str(payload.get("description") or "").strip() or None,
-        source_kind="manual",
+        **sdk.binding(key, payload),
         servers=_servers(payload.get("servers")),
         auth=_normalize_auth(payload.get("auth")),
         timeout_seconds=_timeout(payload.get("timeout_seconds")),
@@ -496,7 +496,7 @@ def _enabled(operation: RestApiOperation, raw: Any) -> bool:
 
 
 def _remember(definition: RestApiDefinition, operation: RestApiOperation) -> None:
-    from ...tools.definitions.rest_tool_classes import remember_rest_tool
+    from ...tool_contracts.rest_tool_classes import remember_rest_tool
 
     capability = write_capability(operation) if operation.enabled and definition.is_active else None
     remember_rest_tool(tool_name_for(definition.key, operation.llm_name or operation.op_key), capability)
@@ -592,7 +592,7 @@ async def admin_test_call(db: AsyncSession, definition_id: str, operation_id: st
                     admin_user_id: str) -> dict[str, Any]:
     import uuid
 
-    from ...tools.context import ToolContext
+    from ...tool_contracts.context import ToolContext
     from ..api_key.service import get_user_role_names
     from ..run_capability.worker_profiles import worker_tool_context_state
     from .executor import run_operation

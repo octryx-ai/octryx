@@ -19,7 +19,7 @@ export const ObservabilityAuditPage = lazyAdminPanel(async () => {
 });
 export const ComplianceAuditPage = lazyAdminPanel(async () => ({ default: (await import("./observability/ComplianceAuditPage")).ComplianceAuditPage }));
 export const ApprovalDetailPage = lazyAdminPanel(async () => {
-  const module = await import("../../chat/approval/ApprovalDetailPage");
+  const module = await import("../../features/approval/ApprovalDetailPage");
   return { default: module.ApprovalDetailPage };
 });
 export const ObservabilityDecisionsPage = lazyAdminPanel(async () => {
@@ -200,6 +200,6 @@ export const AdminWebhooksTab = lazyAdminPanel(async () => {
 });
 
 export const KnowledgeAreaPage = lazyAdminPanel(async () => {
-  const module = await import("../../chat/knowledge/KnowledgeAreaWorkspace");
-  return { default: module.KnowledgeAreaPage };
+  const module = await import("./workspaceKnowledge/AdminKnowledgeArea");
+  return { default: module.AdminKnowledgeArea };
 });

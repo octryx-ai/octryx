@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useSchemaFormContext } from "./schemaFormContext";
-import type { WidgetProps } from "./SchemaField";
+import type { WidgetProps } from "./schemaFieldTypes";
 import { controlClass, numberInputMax, numberInputMin, parseNumberInput, textInputValue } from "./schemaWidgets";
 
 function ariaProps(props: WidgetProps) {

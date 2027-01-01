@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 
 import app.services.analytics.service as analytics_service_module
 import app.services.observability as observability_service_module
+from app.services.observability import request_metrics
 
 
 def _sqlite_lock_error() -> OperationalError:
@@ -45,7 +46,7 @@ class _FakeSessionFactory:
 
 
 def test_record_request_counter_normalizes_endpoint_labels():
-    counter = observability_service_module._HTTP_REQUEST_COUNTER
+    counter = request_metrics._HTTP_REQUEST_COUNTER
     observability_service_module.reset_db_concurrency_events()
     counter.clear()
     try:

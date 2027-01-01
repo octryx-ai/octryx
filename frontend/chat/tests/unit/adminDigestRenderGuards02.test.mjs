@@ -8,8 +8,6 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { act, byId, digest, labels, mount, noop, server, text, tick } from "./adminDigestRenderHarness.mjs";
 
-// --- Agent form -----------------------------------------------------------------------------------------------------
-
 const stubPart = (name) => ({ [name]: (props) => createElement("section", { "data-part": name, "data-value": JSON.stringify(props.value ?? null) }) });
 
 test("agent form: the basics, the setup parts, the group choice, the active switch and the error", async () => {
@@ -31,10 +29,8 @@ test("agent form: the basics, the setup parts, the group choice, the active swit
     ["Name *", "Description", "Goal", "Group"]);
   assert.match(text(view.root), /Save agent/);
   assert.match(text(view.root), /Name is taken/);
-  assert.equal(digest(view), "bde2d2ac4d38dedfcbb9140c589cd1814345bd9f0a4411634fe3b9d4d8f6d33f");
+  assert.equal(digest(view), "611612bb5b6dadf1acc0641fea23800eaaeacc1acce3e99bd550eafd7891a8a3");
 });
-
-// --- Users tab section switch ---------------------------------------------------------------------------------------
 
 // Every value of the model and the context names itself; every function records its name and arguments when called.
 function recordingObject(calls, prefix, explicit = {}) {
@@ -76,8 +72,6 @@ test("users tab: each section renders its panel with the same props and handlers
   assert.equal(digest(all), "48bab4f1688e3614caca86bd6275322774807bf53ac9e740af507da872141924");
 });
 
-// --- Backup and restore ---------------------------------------------------------------------------------------------
-
 test("backup and restore: create a backup shows the job and its download, beside the restore card and the history", async () => {
   const calls = [];
   const readJson = async (url, init) => {
@@ -95,10 +89,8 @@ test("backup and restore: create a backup shows the job and its download, beside
   assert.equal(view.root.findAll((node) => node.type === "a" && text(node) === "Download JSON").length, 1);
   calls.push(JSON.stringify(view.toJSON()));
   const all = { toJSON: () => calls };
-  assert.equal(digest(all), "705247c60eaeffa263574eb6d13667711387eb7cab257e245452a4b3078abe6f");
+  assert.equal(digest(all), "2769d207df3425303d2387c2351acd8dd9a29d12549e6a2a18796c73e811e12c");
 });
-
-// --- Action card header ---------------------------------------------------------------------------------------------
 
 test("action card header: status dot, badges, last run and the row actions, in a panel and as a card", async () => {
   const task = {
@@ -204,11 +196,26 @@ test("admin panel shell: sidebar groups with an open entry's sub-pages, the head
     externalNav: [{ key: "repos", label: "Repositories", group: "Workflows", onSelect: noop, icon: null }], ...props,
   });
   const workflows = await shell({});
-  assert.ok(workflows.root.findAll((node) => node.props.className === "admin-panel__tab-group" && typeof node.type === "string").length > 1);
-  assert.equal(digest(workflows), "42eb11f1436ae9b1f82047f4862eeb7030831aee628a27152785ae24df24b3d9");
+  const all = (test) => workflows.root.findAll((node) => typeof node.type === "string" && test(node));
+  assert.deepEqual(labels(workflows.root, "admin-panel__tab-group-label"), ["Workflows", "Design", "Automation"], "the external group comes first");
+  assert.deepEqual(labels(workflows.root, "admin-panel__sidebar-title"), ["Workflow design"]);
+  assert.deepEqual(labels(workflows.root, "admin-panel__sidebar-subtitle"), ["Workflows"]);
+  const entries = all((node) => node.type === "button" && /^admin-panel__tab( |$)/.test(node.props.className));
+  assert.deepEqual(entries.map((node) => [text(node), node.props["aria-label"], node.props["aria-current"],
+    /--active/.test(node.props.className)]), [["Repositories", "Repositories", undefined, false], ["Workflows", "Workflows", "location", true],
+    ["Schedules", "Schedules", undefined, false], ["Actions", "Actions", undefined, false]]);
+  assert.equal(entries[1].findAllByType("svg").length, 1, "the entry keeps its icon");
+  const collapse = all((node) => node.props.className === "admin-panel__sidebar-collapse")[0];
+  assert.deepEqual([collapse.props["aria-label"], collapse.props.title, collapse.props["aria-expanded"]],
+    ["Collapse navigation", "Collapse navigation", true]);
+  assert.deepEqual(labels(workflows.root, "page-header__eyebrow"), ["Workflows · Design"]);
+  assert.equal(text(workflows.root.findByType("h1")), "Workflow designer");
+  assert.match(text(workflows.root), /Draw a workflow box by box/);
+  assert.equal(text(all((node) => node.props.className === "admin-panel__body")[0]), "page");
+  assert.equal(all((node) => node.props.className === "admin-panel__close-btn").length, 0, "no close button without onClose");
   const admin = await shell({ area: "admin", tab: "adminConnections", currentTabLabel: "Connections", onClose: noop });
   assert.equal(admin.root.findAll((node) => node.props["aria-label"] === "Close settings" && node.type === "button").length, 1);
-  assert.equal(digest(admin), "0d296b965c43b7313da11a8fb3a6ed58ebef62957c88a292059b1c4deb6b6801");
+  assert.equal(digest(admin), "4fa7f208867a2607531f61cf3ba8851614f7c991e45cc66f227b1cb9395bc15c");
 });
 
 // --- Engineering knowledge federation -------------------------------------------------------------------------------
@@ -284,9 +291,9 @@ test("channel configuration: name, workspace, webhook URL, the enable switch, th
   const form = await mount("admin/components/AdminChannelConfigModal.tsx", "AdminChannelConfigModal", props, { stubs });
   assert.deepEqual(labels(form.root, "admin-form-field__label"), ["Channel name", "Workspace", "Webhook URL"]);
   assert.equal(form.root.findAll((node) => node.props.role === "switch" && typeof node.type === "string").length, 1);
-  assert.equal(digest(form), "5d68bb3355ece4f5937ba0c4dc78e74ed06ca576e6ad5d88a33c6c3eaca18268");
+  assert.equal(digest(form), "1c73d22a54ab1580f985002e1d9034d8eef3bfbff0257df92258f4485fecf6d6");
   const raw = await mount("admin/components/AdminChannelConfigModal.tsx", "AdminChannelConfigModal",
     { ...props, channel: { ...channel, id: null, webhook_url: "" }, channelShowRawJson: true, channelFormError: null }, { stubs });
   assert.equal(raw.root.findAllByType("textarea").length, 1);
-  assert.equal(digest(raw), "6d0f62b768fefad44cdd0a691ed965a6d1e397303dd1018fb05051d5887a2b49");
+  assert.equal(digest(raw), "b7b180d3b10c96a4757357a537d35f8164d9c8ecf3f88692560bebce117c2943");
 });

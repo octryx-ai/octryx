@@ -29,5 +29,9 @@ test("the area below the bar takes the remaining height instead of the full wind
 test("the pending Connections page links to both pages with the way back", () => {
   const page = fs.readFileSync(path.join(SRC, "admin/components/connections/ConnectionsPage.tsx"), "utf8");
   assert.match(page, /coding_view=repositories&return_to=admin-connections/);
-  assert.match(page, /work_view=writeback&return_to=admin-connections/);
+  assert.match(page, /isInstalled\(installed, key\)/);
+  assert.match(page, /href=\{connectionLink.href\}/);
+  assert.doesNotMatch(page, /work_view=writeback/);
+  const pack = fs.readFileSync(path.join(SRC, "admin/providers/jira/model.ts"), "utf8");
+  assert.match(pack, /work_view=writeback&return_to=admin-connections/);
 });

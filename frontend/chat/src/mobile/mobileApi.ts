@@ -2,8 +2,8 @@
 
 import type { WorkflowOption } from "../chatOptionTypes";
 import type { WorkflowProposalView } from "../chatDecisionTypes";
-import type { ProposalAnswerBody } from "../chat/run/workflowProposalAnswer";
-import { epicProgressPath } from "../chat/work/epicViewModel";
+import type { ProposalAnswerBody } from "../chat/run/api";
+import { epicProgressPath } from "../chat/work/api";
 import { api, startSession } from "./mobileSession";
 
 // --- the app's data --------------------------------------------------------------------------------------------
@@ -14,7 +14,7 @@ export const loadUsage = (workspaceId: string) =>
   api<unknown>(
     `/api/v1/mobile/usage?workspace_id=${encodeURIComponent(workspaceId)}`,
   );
-export const loadAttentionQueue = () => api<unknown>("/api/v1/attention");
+export const loadAttentionQueue = () => api<unknown>("/api/v1/attention", { headers: { "X-Octryx-Defer-Signals": "1" } });
 export const loadDevices = () => api<unknown>("/api/v1/devices");
 // Roles, read-only (roles contract §3.3): the person's own roles; the Workspace's assignments answer only its admins.
 const rolesPath = (workspaceId: string) => `/api/v1/work-roles/workspaces/${encodeURIComponent(workspaceId)}`;

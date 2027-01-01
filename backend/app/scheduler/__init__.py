@@ -6,6 +6,8 @@ import uuid
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.scheduler.dispatch.claims import QueueClaim
+
 from .coordination import SchedulerCoordinator
 from .dispatch import SchedulerQueueMixin
 from .execution import execute_task as _execute_task
@@ -19,11 +21,14 @@ logger = logging.getLogger(__name__)
 class TaskScheduler(SchedulerQueueMixin):
     """Manages scheduled tasks from the tasks table."""
 
-    def __init__(self, session_factory=None):
+    def __init__(self, session_factory=None, *, analyze_after_intake=None):
         self.scheduler = AsyncIOScheduler()
         self._session_factory = session_factory
+        # The automatic analyses after an intake sync (``AnalyzeAfterSync``); without them a sync reports so.
+        self.analyze_after_intake = analyze_after_intake
         self._loaded_task_ids: set[str] = set()
         self._active_task_ids: set[str] = set()
+        self._active_claims: dict[str, QueueClaim] = {}
         self._running_futures: dict[str, asyncio.Task] = {}
         # task id -> the TaskRun this process executes for it; a run cancelled in the database by
         # another process (an API request) is cancelled here by the dispatch loop.
@@ -113,7 +118,14 @@ class TaskScheduler(SchedulerQueueMixin):
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim: QueueClaim | None = None,
     ):
+        if task_run_id is not None and claim is None:
+            if assigned_worker_id is not None:
+                return
+            claim = await self.claim_queued_run(task_run_id)
+            if claim is None:
+                return
         return await _execute_task(
             scheduler=self,
             task_id=task_id,
@@ -121,8 +133,19 @@ class TaskScheduler(SchedulerQueueMixin):
             trigger_id=trigger_id,
             task_run_id=task_run_id,
             assigned_worker_id=assigned_worker_id,
-            queue_domain=queue_domain,
+            queue_domain=queue_domain, claim=claim,
         )
+
+    def _forget_execution(self, task_id: str):
+        self._active_claims.pop(task_id, None)
+        self._running_task_run_ids.pop(task_id, None)
+        self._active_task_ids.discard(task_id)
+        return self._running_futures.pop(task_id, None)
+
+    def cancel_task(self, task_id: str):
+        future = self._forget_execution(task_id)
+        if future and not future.done():
+            future.cancel()
 
     def get_jobs(self) -> list[dict]:
         """List all scheduled jobs."""

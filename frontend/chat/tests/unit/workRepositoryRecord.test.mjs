@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { setupText, sourceText } from "../../src/admin/components/projectsTab/repositories/workspaceRepositoriesApi.ts";
+import { setupText, sourceText } from "../../src/features/projectsTab/repositories/workspaceRepositoriesApi.ts";
 import { workLocation } from "../../src/chat/work/workNavRedirects.ts";
 import { button, byTestId, load, server, text } from "./workCodingSupport.mjs";
 

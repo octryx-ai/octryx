@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ADMIN_AREA_CONFIGS } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS } from "../../src/features/navigation/adminPanelAreas.ts";
 import { ADMIN_PAGE_PURPOSE } from "../../src/admin/config/pagePurpose.ts";
 import { readFileSync } from "node:fs";
 
@@ -22,7 +22,7 @@ test("every visible admin page has one short purpose sentence", () => {
 });
 
 test("every Work and Coding page has one short purpose sentence", () => {
-  for (const file of ["chat/work/WorkNav.tsx", "chat/coding/CodingAreaNav.tsx"]) {
+  for (const file of ["chat/work/WorkNav.tsx", "chat/coding/codingNav.ts"]) {
     const source = readFileSync(new URL(`../../src/${file}`, import.meta.url), "utf8");
     const items = [...source.matchAll(/\{ key: "(\w+)", label: "[^"]+", section: "[^"]+"(?:, purpose: "([^"]+)")? \}/g)];
     assert.ok(items.length >= 4, file);

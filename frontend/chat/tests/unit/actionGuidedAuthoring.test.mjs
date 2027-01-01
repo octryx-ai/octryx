@@ -84,8 +84,8 @@ function makeLoader(stubs) {
   return (relative) => load(path.join(ADMIN, relative));
 }
 
-const loadModule = makeLoader({ "/utils/adminPanelHelpers": { readJson: stubRead } });
-const { AdminNavigationContext } = loadModule("adminNavigation.ts");
+const loadModule = makeLoader({ "/adminPanelHelpers": { readJson: stubRead } });
+const { AdminNavigationContext } = loadModule("../features/navigation/adminNavigation.ts");
 const { AdminTasksTabHeader } = loadModule("components/AdminTasksTabHeader.tsx");
 const { AdminTaskForm } = loadModule("components/AdminTaskForm.tsx");
 const { useAdminTaskState } = loadModule("hooks/useAdminTaskState.ts");
@@ -165,7 +165,7 @@ test("a new Action requires an explicit workspace and agent; only active global 
     "Each run uses published revision 3 of the agent. The agent has newer changes; they are used only after they are published.");
   assert.ok(ui.testId("action-guided-mode").startsWith("Run mode: Change, taken from the agent."));
   const link = ui.view.root.find((node) => node.type === "a" && text(node) === "Open agent ↗");
-  assert.equal(link.props.href, "/chat?area=workflows&tab=agents&agent_id=beta-only", "the canonical agent page");
+  assert.equal(link.props.href, "/chat?area=agents&tab=agents&agent_id=beta-only", "the canonical agent page");
   assert.equal(ui.submitDisabled(), false);
 
   act(() => ui.handle.state.setTaskFormName("Beta digest"));

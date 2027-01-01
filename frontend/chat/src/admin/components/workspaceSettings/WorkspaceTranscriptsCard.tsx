@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { loadTranscriptSettings, saveTranscriptSettings } from "../../../chat/transcripts/transcriptApi";
+import { loadTranscriptSettings, saveTranscriptSettings } from "../../../features/transcripts/transcriptApi";
 import {
   RETENTION_MAX,
   RETENTION_MIN,
@@ -11,9 +11,9 @@ import {
   type SettingsErrors,
   type TranscriptSettings,
   type TranscriptSettingsAnswer,
-} from "../../../chat/transcripts/transcriptModel";
-import "../../../chat/transcripts/transcripts.css";
-import { ToggleRow } from "../settingsKit/SettingsKit";
+} from "../../../features/transcripts/transcriptModel";
+import "../../../features/transcripts/transcripts.css";
+import { ToggleRow } from "../../../features/settingsKit/SettingsKit";
 
 // Workspace → Coding tools & devices → "Session transcripts": whether octryx-claude sessions upload
 // their full Claude Code transcript, and how long it is kept. Off by default. Members read it; Workspace admins,

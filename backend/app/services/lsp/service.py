@@ -17,6 +17,7 @@ from .protocol import (
     _LSP_SERVERS,
     PersistentProcessSpawner,
     WhichResolver,
+    _detect_language,
     _encode_message,
     _lsp_error_text,
     _lsp_uri,
@@ -210,6 +211,20 @@ class LspClientManager:
             return None
         self._clients[key] = client
         return client
+
+    async def client_for_file(
+        self,
+        path: str,
+        workspace_root: str,
+        *,
+        db: Any | None = None,
+        project_config: dict[str, Any] | None = None,
+    ) -> tuple[str | None, LspClient | None]:
+        # The file's language (None: no server knows it) and its client (None: the server did not start).
+        language = _detect_language(path)
+        if language is None:
+            return None, None
+        return language, await self.get_or_create(language, workspace_root, db=db, project_config=project_config)
 
     async def stop_all(self) -> None:
         # Side by side: a shutdown waits for every server at most once, however many are open.

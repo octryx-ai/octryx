@@ -50,7 +50,8 @@ async def local_decisions_offer(db: AsyncSession, run: WorkflowRun | None, phase
         return None
     from ...agent_gateway.policy import load_workspace_policy
     from ...exec_policy import get_effective_exec_policy_config
-    from ...policy_engine.runtime import MODE_ENFORCE, current_runtime, maintain_policy_runtime
+    from ...policy_evaluation.runtime import current_runtime, maintain_policy_runtime
+    from ...policy_evaluation.runtime_state import MODE_ENFORCE
     from ...work_role_model.commands import with_role_commands
     from ...work_role_model.effective import effective_permission
     from .scm_rules import scm_hosts

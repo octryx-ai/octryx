@@ -1,18 +1,16 @@
-import type { AtlassianProduct } from "../connectorsTab/atlassianAuthModes";
+import { providerModel } from "../../providers/models";
 import {
-  CONNECTION_PRODUCTS,
   isRecord,
   type ConnectionHealth,
   type ConnectionMode,
+  type ConnectionProduct,
   type WorkspaceConnection,
 } from "./workspaceConnectionTypes";
 
 export function connectionProduct(
   connectorName: string,
-): AtlassianProduct | null {
-  return (CONNECTION_PRODUCTS as readonly string[]).includes(connectorName)
-    ? (connectorName as AtlassianProduct)
-    : null;
+): ConnectionProduct | null {
+  return providerModel(connectorName)?.workspaceConnection ? connectorName : null;
 }
 
 export function connectionUrl(
@@ -105,7 +103,7 @@ export function connectionDraft(
 
 /** True when the Workspace's own connection is saved with a URL and a sign-in method (runtime can use it). */
 export function ownConnectionReady(
-  product: AtlassianProduct,
+  product: ConnectionProduct,
   connection: WorkspaceConnection | null,
 ): boolean {
   if (connection?.mode !== "own" || connection.incomplete) return false;

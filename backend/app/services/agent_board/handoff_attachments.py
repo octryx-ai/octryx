@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, WorkItemHandoffAttachment
 from ...time_utils import utc_now
-from ..knowledge.identity.workspace import WorkspaceId
 from ..knowledge.objects.errors import KnowledgeObjectError
 from ..knowledge.objects.source_object import SourceObjectRef
+from ..knowledge_contracts.workspace import WorkspaceId
 from .bundle_scan import scan_bundle
 
 MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024

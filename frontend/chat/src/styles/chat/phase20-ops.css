@@ -1,0 +1,50 @@
+/* Operations pages: problem lines with their retry, lists that are loading a new filter, and the phone layout. */
+.ob-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-4);
+}
+.ob-problem > span { min-width: 0; overflow-wrap: anywhere; }
+
+.ob-cards--stale tbody { opacity: 0.6; }
+.ob-last-problem { color: var(--status-error-ink); }
+
+.ob-page .ob-link:focus-visible,
+.ob-page .ob-tile:focus-visible,
+.ob-page .ob-strip button:focus-visible,
+.ob-page .ob-approval-link:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+.approval-detail__title:focus { outline: none; }
+.approval-detail__recorded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  color: var(--cs-ink-muted, var(--muted-strong));
+  font-size: var(--ds-text-sm);
+}
+.approval-detail__recorded:empty { display: none; }
+
+@media (max-width: 760px) {
+  .ob-page,
+  .ob-toolbar > * { min-width: 0; max-width: 100%; }
+  .ob-page .ob-toolbar .admin-users__toolbar-input,
+  .ob-page .ob-toolbar .admin-users__toolbar-select { flex: 1 1 100%; max-width: none; }
+  .ob-page .ob-toolbar__end { margin-left: 0; }
+
+  .ob-page .admin-panel__action-btn,
+  .ob-page .ob-link,
+  .approval-detail__recorded .ds-link-button { min-height: 2.75rem; }
+  .ob-item .admin-panel__action-btn { justify-self: start; }
+
+  .ob-cards td { overflow-wrap: anywhere; }
+  .ob-cards td:empty { display: none; }
+  .ob-cards td.ob-empty { justify-content: flex-start; flex-wrap: wrap; text-align: left; }
+  .ob-cards td.ob-empty::before { content: none; }
+  .ob-steps .ob-step { grid-template-columns: 3.5rem minmax(0, 1fr); }
+  .ob-steps .ob-step > :last-child { grid-column: 2; justify-self: start; }
+}

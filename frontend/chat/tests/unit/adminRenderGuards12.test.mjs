@@ -22,7 +22,7 @@ test("the episode policy panel shows the switches, the read-only keys and toggle
     "legacy_flag", "{\"a\":1}", "Saving a switch keeps these values unchanged."]);
   const switches = view.root.findAll((node) => node.type === "button" && node.props.role === "switch");
   assert.deepEqual(switches.map((node) => node.props["aria-checked"]), [true, false]);
-  assert.equal(hostCount(view), 30);
+  assert.equal(hostCount(view), 32);
   await act(async () => switches[1].props.onClick());
   assert.equal(puts[0][0], "w1");
   assert.equal(puts[0][1].capture_platform_turns, true);
@@ -34,7 +34,9 @@ test("the episode policy panel shows the switches, the read-only keys and toggle
   const failing = { get: async () => { throw new Error("Forbidden"); } };
   const { KnowledgeEpisodePolicyPanel: Failing } = loadStubbed("admin/components/workspaceKnowledge/KnowledgeEpisodePolicyPanel.tsx", [], {},
     { "./episodePolicy": { ...real, episodePolicyApi: failing } });
-  assert.equal(text((await createAsync(createElement(Failing, { workspaceId: "w1" }))).root), "Forbidden");
+  const failed = await createAsync(createElement(Failing, { workspaceId: "w1" }));
+  assert.deepEqual(all(failed, "div").filter((node) => node.props.role === "alert").map(text), ["Forbidden"]);
+  assert.equal(buttons(failed).length, 1, "a failed load offers only another try");
 });
 
 test("the decision drawer shows outcome, why, the lifecycle and the request, and links to the run and the rule", async () => {
@@ -44,7 +46,7 @@ test("the decision drawer shows outcome, why, the lifecycle and the request, and
     run_exists: true, run_key: "run-1", content: { files: 2 }, obligation: null,
     lifecycle: [{ id: "l1", time: "2026-01-02T03:04:05Z", who: "Ann", decided_by: null, reason: "", outcome: "pending" },
       { id: "l2", time: "2026-01-02T04:04:05Z", who: "Ann", decided_by: "Bob", reason: "No", outcome: "denied" }] };
-  const load = (answer) => loadStubbed("admin/components/observability/DecisionDrawer.tsx", ["../projectsTab/SettingsDrawer"],
+  const load = (answer) => loadStubbed("admin/components/observability/DecisionDrawer.tsx", ["/SettingsDrawer"],
     { window: { location: { assign: (href) => assigned.push(href) } } },
     { "/adminNavigation": { useAdminNavigation: () => ({ openAdminTab: (tab) => opened.push(tab) }) } }).DecisionDrawer;
   const { readJson } = jsonRoutes({ "/api/v1/observability/decisions/d1": detail });
@@ -79,7 +81,7 @@ const status = (patch = {}) => ({ mode: "shadow", engineAvailable: false, schema
 test("the policy engine drawer shows KPIs, modes with the readiness, counters and settings, and saves", async () => {
   const saved = [], changed = [];
   const api = { saveEngineSettings: async (body) => { saved.push(["settings", body]); }, saveEngineMode: async (mode) => { saved.push(["mode", mode]); return {}; } };
-  const { PolicyEngineStatusDrawer } = loadStubbed("admin/components/policyEngine/PolicyEngineStatusCard.tsx", ["../projectsTab/SettingsDrawer"], {},
+  const { PolicyEngineStatusDrawer } = loadStubbed("admin/components/policyEngine/PolicyEngineStatusCard.tsx", ["/SettingsDrawer"], {},
     { "./policyEngineApi": api });
   const view = create(createElement(PolicyEngineStatusDrawer, { status: status(), onChanged: (next) => changed.push(next), onClose() {} }));
   includesAll(text(view.root), ["Mode", "Shadow", "schema s1", "Mismatches", "in the 24 h window", "p95 latency", "1.3 ms",

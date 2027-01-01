@@ -68,14 +68,13 @@ def scope_from(target: Mapping[str, Any] | None, window: tuple[datetime, datetim
 async def run_alert_scope(context: ToolContext) -> AlertScope | None:
     if context.db is None or not context.session_id:
         return None
-    from ..services.workflow_checks.evidence_families import _alert_readers
-    from ..services.workflow_runs.records import active_run_for_session
+    from app.services.workflow_run_contracts.run_alert import alert_target_of, alert_window_of
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
 
     run = await active_run_for_session(context.db, context.session_id)
     if run is None:
         return None
-    target_of, window_of = _alert_readers()
-    return scope_from(target_of(run), window_of(run))
+    return scope_from(alert_target_of(run), alert_window_of(run))
 
 
 # --- time ---------------------------------------------------------------------------------------------------------

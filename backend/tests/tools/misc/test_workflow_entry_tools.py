@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.tools.context import ToolContext
-from app.tools.definitions import (
+from app.tool_definitions import (
     get_all_definitions,
     get_tool_definition_metadata,
     is_tool_definition_available_for_agent_type,
 )
+from app.tools.context import ToolContext
 from app.tools.workflow_tools import ListAvailableWorkflowsTool, StartWorkflowTool
 
 _JIRA_PROJECT_CONFIG = {"connectors": {"jira": {"enabled": True}}}

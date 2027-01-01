@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { useKnowledgePermissionState } from "../../knowledge/useKnowledgePermissions";
-import { addRepositoryFromConnectionHref } from "../../../admin/components/workspaceKnowledge/sourceLinks";
+import { useKnowledgePermissionState } from "../../../features/knowledge/useKnowledgePermissions";
+import { addRepositoryFromConnectionHref } from "../../../features/workspaceKnowledge/sourceLinks";
+import { useLocale } from "../../../i18n/index";
+import { repoText } from "./repositoriesGerman";
 import { RepositoryOverview, RepositoryPage } from "./RepositoryPage";
 import { AddRunRepositoryPanel } from "./AddRunRepositoryPanel";
 import { useWorkspaceRepositoryList } from "./useWorkspaceRepositoryList";
@@ -16,6 +18,7 @@ export function RepositoryList({ workspaceId, workspaceControl, embedded = false
   // Admin › Workspace › Repositories, where a repository's coding setup is edited (Workspace owners and admins).
   onOpenRepositorySettings?: () => void;
 }) {
+  const locale = useLocale();
   const permission = useKnowledgePermissionState(workspaceId);
   const mayAuthor = permission.mayAuthor;
   const list = useWorkspaceRepositoryList(workspaceId, mayAuthor);
@@ -26,9 +29,9 @@ export function RepositoryList({ workspaceId, workspaceControl, embedded = false
   const listed = list.recordsListed && permission.resolved && (!mayAuthor || list.sourcesListed);
 
   const body = <>
-    {list.error ? <p role="alert" className="repository-list__error">{list.error}</p> : null}
-    {!listed ? <LoadingState label="repositories" /> : <RepositoryOverview
-      rows={workspaceRepositoryRows(list.records, list.sources)} mayAuthor={mayAuthor}
+    {list.error ? <p role="alert" className="repository-list__error">{repoText(locale, list.error)}</p> : null}
+    {!listed ? <LoadingState label={repoText(locale, "repositories")} /> : <RepositoryOverview
+      rows={workspaceRepositoryRows(list.records, list.sources, locale)} mayAuthor={mayAuthor}
       onEditSetup={mayAuthor ? onOpenRepositorySettings : undefined}
       busy={list.busy} addSourceHref={addRepositoryFromConnectionHref(workspaceId)}
       onAddForRuns={mayAuthor ? () => setAddingForRuns(true) : undefined}
@@ -39,7 +42,7 @@ export function RepositoryList({ workspaceId, workspaceControl, embedded = false
   </>;
 
   if (embedded) {
-    return <div className="repository-list repository-list--embedded" aria-label="Repositories" aria-busy={list.busy}>
+    return <div className="repository-list repository-list--embedded" aria-label={repoText(locale, "Repositories")} aria-busy={list.busy}>
       {body}
     </div>;
   }

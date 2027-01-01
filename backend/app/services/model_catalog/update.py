@@ -8,8 +8,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ...models import LLMModel, LLMProvider
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
 from ..governance.approval_rule import load_approval_rule
 from .alias_mirror import mirror_into_alias
 from .clearance import is_raise, normalized_clearance

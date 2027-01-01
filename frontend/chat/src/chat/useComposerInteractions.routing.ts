@@ -4,24 +4,19 @@ import type {
   UseComposerInteractionsArgs,
 } from "./useComposerInteractions.types";
 
-export function createComposerRoutingHandlers(args: UseComposerInteractionsArgs): Pick<
-  ComposerInteractionHandlers,
-  "handleSelectAtAgent" | "handleAgentGroupChange" | "handleAgentSelection"
-> {
-  const {
-    composerValue,
-    setComposerValue,
-    atMention,
-    setAtMention,
-    textareaRef,
-    agentOptions,
-    selectedAgentId,
-    setSelectedAgentId,
-    setSelectedAgentGroupId,
-    setRoutingOverridesEnabled,
-  } = args;
-
-  const handleSelectAtAgent = (agent: { id: string; name: string }) => {
+// Takes the "@query" out of the text and routes the message to the picked agent.
+function createAtAgentHandler({
+  composerValue,
+  setComposerValue,
+  atMention,
+  setAtMention,
+  textareaRef,
+  agentOptions,
+  setSelectedAgentId,
+  setSelectedAgentGroupId,
+  setRoutingOverridesEnabled,
+}: UseComposerInteractionsArgs): ComposerInteractionHandlers["handleSelectAtAgent"] {
+  return (agent) => {
     const before = composerValue.slice(0, atMention.startPos);
     const after = composerValue.slice(
       atMention.startPos + 1 + atMention.query.length,
@@ -34,6 +29,19 @@ export function createComposerRoutingHandlers(args: UseComposerInteractionsArgs)
     setAtMention({ open: false, query: "", startPos: -1 });
     textareaRef.current?.focus();
   };
+}
+
+export function createComposerRoutingHandlers(args: UseComposerInteractionsArgs): Pick<
+  ComposerInteractionHandlers,
+  "handleSelectAtAgent" | "handleAgentGroupChange" | "handleAgentSelection"
+> {
+  const {
+    agentOptions,
+    selectedAgentId,
+    setSelectedAgentId,
+    setSelectedAgentGroupId,
+    setRoutingOverridesEnabled,
+  } = args;
 
   const handleAgentGroupChange = (nextGroupId: string) => {
     setRoutingOverridesEnabled(true);
@@ -60,7 +68,7 @@ export function createComposerRoutingHandlers(args: UseComposerInteractionsArgs)
   };
 
   return {
-    handleSelectAtAgent,
+    handleSelectAtAgent: createAtAgentHandler(args),
     handleAgentGroupChange,
     handleAgentSelection,
   };

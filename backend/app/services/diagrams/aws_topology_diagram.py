@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..turn_tool_history import _build_tool_call
+from ..turn_tool_history import planned_tool_calls
 from .aws_overview_aggregation import _shape_large_overview_selection
 from .aws_topology_cells import _node_refs
 from .aws_topology_detail_candidates import (
@@ -47,7 +47,7 @@ def build_aws_topology_diagram_tool_call(
     )
     if not xml.strip():
         return []
-    return _build_tool_call("create_diagram", {"title": title, "xml": xml}, allowed_tool_names)
+    return planned_tool_calls("create_diagram", {"title": title, "xml": xml}, allowed_tool_names)
 
 
 def build_aws_topology_detail_diagram_tool_calls(
@@ -80,7 +80,7 @@ def build_aws_topology_detail_diagram_tool_calls(
     )
     if inventory_xml.strip():
         tool_calls.extend(
-            _build_tool_call(
+            planned_tool_calls(
                 "create_diagram",
                 {"title": "AWS Topology - Service inventory", "xml": apply_quality_gate(inventory_xml)},
                 allowed_tool_names,
@@ -102,7 +102,7 @@ def build_aws_topology_detail_diagram_tool_calls(
         )
         if not xml.strip():
             continue
-        tool_calls.extend(_build_tool_call("create_diagram", {"title": title, "xml": xml}, allowed_tool_names))
+        tool_calls.extend(planned_tool_calls("create_diagram", {"title": title, "xml": xml}, allowed_tool_names))
     return tool_calls
 
 

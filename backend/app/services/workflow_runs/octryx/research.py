@@ -61,7 +61,7 @@ async def research_min_sources(db: Any, run: Any, node: Any) -> int | None:
     if node is None or run is None or not getattr(run, "project_id", None) or getattr(node, "kind", None) != NODE_PHASE:
         return None
     from ...agent_gateway.policy import load_workspace_policy
-    from ...devices.device_runs_keys import DEFAULTS, browser_phase_key, device_runs_section
+    from ...device_contracts.device_runs_keys import DEFAULTS, browser_phase_key, device_runs_section
 
     loaded = await load_workspace_policy(db, run.project_id)
     section = device_runs_section(loaded.policy.raw) if loaded.policy is not None else {}

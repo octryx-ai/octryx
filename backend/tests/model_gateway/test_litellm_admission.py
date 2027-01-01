@@ -6,16 +6,17 @@ from typing import Any
 
 import pytest
 
-from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIAL_KEY
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_ALIAS_DENIED, classify_runtime_error
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIAL_KEY
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_ALIAS_DENIED
+from app.services.gateway_contract.errors import (
+    GATEWAY_STATE_ALIAS_DENIED,
+    GATEWAY_STATE_ENDPOINT_DENIED,
+)
 from app.services.model_gateway.litellm import (
     LiteLLMGatewayError,
     apply_model_policy_to_runtimes,
     resolve_alias_admission,
-)
-from app.services.model_gateway.litellm.errors import (
-    GATEWAY_STATE_ALIAS_DENIED,
-    GATEWAY_STATE_ENDPOINT_DENIED,
 )
 from tests.model_gateway.conftest import (
     ALIAS,

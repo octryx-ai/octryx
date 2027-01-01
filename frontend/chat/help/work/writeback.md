@@ -1,11 +1,11 @@
 ---
-title: Jira write-back
+title: Write-back
 ---
 
-When an item changes state, Work can write that back to Jira as a transition.
+When a source supports write-back, Work can send state changes back as transitions.
 
 ### What you do here
-- Map each Work state to its Jira status, transition and comment.
+- Map each Work state to the corresponding source status, transition and comment.
 - Try a dry run and check the preview.
 - Switch write-back on for the Workspace.
 

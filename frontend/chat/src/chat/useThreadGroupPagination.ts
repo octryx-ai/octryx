@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 
 import type { ChatState } from "../types";
 import type { ThreadGroup } from "../chatThreadTypes";
-import { readJson } from "./chatApiClient";
+import { readJson } from "../features/api/chatApiClient";
 import { appendThreadGroupPage, removeThreadsFromGroups } from "./threadGroupPages";
 
 type ThreadGroupPage = ThreadGroup & {

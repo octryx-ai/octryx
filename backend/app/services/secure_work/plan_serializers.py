@@ -9,7 +9,8 @@ from ...models import (
     WorkChangePlanDecision,
     WorkItemChangeUnit,
 )
-from .jira_values import iso, optional_int
+from .work_item_details import preview_fields
+from .work_item_values import iso, optional_int
 
 
 def serialize_change_unit(row: WorkItemChangeUnit) -> dict[str, Any]:
@@ -59,7 +60,7 @@ def serialize_change_plan(row: WorkChangePlan) -> dict[str, Any]:
         "rollback_plan": row.rollback_plan or "",
         "trace_refs": list(row.trace_refs_json or []),
         "evidence": dict(row.evidence_json or {}),
-        "jira_sync_preview": dict(row.jira_sync_preview_json or {}),
+        **preview_fields(row.source_sync_preview_json),
         "created_by": row.created_by,
         "updated_by": row.updated_by,
         "approved_by": row.approved_by,
@@ -82,7 +83,7 @@ def serialize_change_plan_decision(row: WorkChangePlanDecision) -> dict[str, Any
         "to_status": row.to_status,
         "reason": row.reason or "",
         "required_changes": list(row.required_changes_json or []),
-        "jira_sync_preview": dict(row.jira_sync_preview_json or {}),
+        **preview_fields(row.source_sync_preview_json),
         "evidence": dict(row.evidence_json or {}),
         "created_at": iso(row.created_at),
     }

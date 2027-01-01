@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import WorkflowRun
 from ...time_utils import utc_now
 from ..redaction_policy import redact_secret_text
+from .platform.plan_change import forget_comments
 from .records import record_event
 from .states import PAUSE_PHASE_SCOPE_EXCEEDED
 
@@ -115,18 +116,22 @@ async def _act(db: AsyncSession, run: WorkflowRun, node: Any, rule: dict[str, An
     return ACTION_CHANGE_PLAN if target else ACTION_PAUSE
 
 
-async def apply_pending_change_plan(db: AsyncSession, run: WorkflowRun) -> bool:
+async def apply_pending_change_plan(db: AsyncSession, run: WorkflowRun, *, actor_id: str | None = None) -> bool:
     from .engine import restart_at
 
     pending = dict(dict(run.context or {}).get(PENDING_KEY) or {})
     if not pending or run.pause_reason != PAUSE_PHASE_SCOPE_EXCEEDED:
         return False
+    pause = dict(dict(run.node_state or {}).get("pause") or {})
+    if (pause.get("phase"), dict(pause.get("resume") or {}).get("node_id")) != (pending["from"], pending["node_id"]):
+        return False  # left over from an earlier pause: this one goes on its own way
     context = dict(run.context or {})
     context.pop(PENDING_KEY, None)
     context["change_plan_reason"] = {key: pending[key] for key in ("from", "intent", "reason", "refused", "refusal")
                                      if key in pending}
     run.context = context
-    await restart_at(db, run, str(pending["node_id"]), actor_id=None)
+    forget_comments(run)  # as a person's change of plan does, before the restarted phase can report again
+    await restart_at(db, run, str(pending["node_id"]), actor_id=actor_id)
     return True
 
 

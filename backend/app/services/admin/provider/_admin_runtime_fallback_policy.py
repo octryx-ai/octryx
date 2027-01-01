@@ -7,9 +7,10 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agent.runtime.runtime_fallback_policy import RUNTIME_FALLBACK_MODES
+from app.agent.contracts.fallback_policy import RUNTIME_FALLBACK_MODES
 
-from ...system_config import AGENT_RUNTIME_FALLBACK_MODE_KEY, set_system_config_value
+from ...config_store.values import set_system_config_value
+from ...system_config import AGENT_RUNTIME_FALLBACK_MODE_KEY
 
 SETTING_KEY = "runtime_fallback_mode"
 

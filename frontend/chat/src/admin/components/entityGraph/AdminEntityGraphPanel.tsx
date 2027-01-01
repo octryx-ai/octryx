@@ -1,20 +1,29 @@
 // Current workspace GraphDB explorer: source-authorized relationships as a graph a person can read. A top bar
-// with the "N of M" count, the focus trail and Advanced; the clustered canvas (kgLayout) with the legend as the
+// with the count of what is visible, the focus trail and Advanced; the clustered canvas (kgLayout) with the legend as the
 // type filter; the selected entity's details docked beside it; the ranked entity list as the accessible path;
 // and inspectable evidence for every link.
 
-import { useEffect } from "react";
-import { countLine, onlyType as soloType, toggleType } from "./kgView";
-import { groupsNote } from "./kgCommunities";
+import { SourceMap } from "./SourceMap";
+import { FIRST_SOURCE_PAGE, type SourceRequest } from "./sourceMapRequest";
+import { useEffect, useMemo, useState } from "react";
+import { text, useLocale } from "../../../i18n/index";
+import { countLine, onlyType as soloType, sourceCount, toggleType } from "./kgView";
+import { groupNames, groupsNote } from "./kgCommunities";
+import { matchCountLine } from "./entityGraphMatches";
+import { expandNoteText } from "./expandNote";
 import { EntityGraphKindFilter } from "./EntityGraphKindFilter";
-import { graphDestination, graphNotice, typeLegend } from "./entityGraphPresentation";
+import { SourcePages, SourceViewSwitch } from "./EntityGraphSources";
+import { EntityGraphStatus, IncompleteNote } from "./EntityGraphStatus";
+import { GRAPH_LAYERS, graphNotice, incompleteNote, typeLegend } from "./entityGraphPresentation";
+import { GraphSchema } from "./GraphSchema";
 import { EntityGraphLayerFilter } from "./EntityGraphLayerFilter";
 import { EntityGraphCanvas } from "./EntityGraphCanvas";
 import { EntityGraphFocusBar } from "./EntityGraphFocusBar";
+import { EntityGraphMatchPages } from "./EntityGraphMatchPages";
 import { EntityGraphLegend } from "./EntityGraphLegend";
 import { EntityGraphRelationships } from "./EntityGraphRelationships";
 import { EntityGraphToolbar } from "./EntityGraphToolbar";
-import { nodeNamed, ONLY_NOISE_NOTE } from "./entityGraphNoise";
+import { nodeNamed, ONLY_NOISE_NOTE, ONLY_NOISE_NOTE_DE } from "./entityGraphNoise";
 import { useEntityGraphLayout, useEntityGraphLegend, useEntityGraphVisibility } from "./useEntityGraphView";
 import { useEntityGraphExpand } from "./useEntityGraphExpand";
 import {
@@ -32,6 +41,8 @@ type Props = {
   onSelectedName?: (name: string) => void;
   onTypes?: (nodeTypes: Record<string, number> | undefined) => void;
   onSearchFor?: (name: string) => void;
+  // The other Explore view, offered when the graph cannot be read.
+  onShowList?: () => void;
 };
 
 // A loaded graph centres on the entity "Show in graph" named, reopens the entity selected before, and reports its types.
@@ -67,6 +78,7 @@ function useEntityGraphReopen(g: EntityGraphState, selectName: string, openDetai
 function useEntityGraphViewModel(g: EntityGraphState, projectId: string, onlyType: string, nameOf: (nodeId: string) => string) {
   const { payload, additions, showNoise, focusNodeId, hiddenTypes, hiddenKinds, selectedId, layers, requestEpoch, noteTimer,
     setExpandNote, setAdditions, setFreshIds, setError, activeQuery, loading } = g;
+  const locale = useLocale();
   const layout = useEntityGraphLayout({ payload, additions, showNoise, focusNodeId, onlyType, hiddenTypes });
   const { grouping, positions, loadedNodes, loadedEdges } = layout;
   const visibility = useEntityGraphVisibility({
@@ -84,54 +96,27 @@ function useEntityGraphViewModel(g: EntityGraphState, projectId: string, onlyTyp
     visibleIds, hiddenTypes, slots, activeQuery });
   const { legend, bases } = legendView;
   const allTypes = legend.map((item) => item.type);
-  const typeInfo = typeLegend(payload?.stats?.node_types);
-  const onlyKind = Object.keys(payload?.stats?.node_types ?? {})[0];
-  const typeNote = grouping ? groupsNote(onlyKind) : typeInfo?.kind === "note" ? typeInfo.text : undefined;
-  const notice = graphNotice(payload, visibleNodes.length, activeQuery, focusNodeId);
+  const typeInfo = typeLegend(payload?.stats?.node_types, locale);
+  const typeNote = grouping ? groupsNote(layout.baseNodes[0]?.node_type, locale) : typeInfo?.kind === "note" ? typeInfo.text : undefined;
+  const typeNames = useMemo(() => groupNames(grouping, locale), [grouping, locale]);
+  const notice = graphNotice(payload, visibleNodes.length, activeQuery, focusNodeId, locale);
   const reading = Boolean(payload && !notice && !loading);
-  const count = payload?.state === "ok" && loadedNodes.length
-    ? countLine({ shown: visibleNodes.length, loaded: loadedNodes.length, relationships: visibleEdges.length,
-      totalNodes: payload.stats?.total_nodes, totalEdges: payload.stats?.total_edges })
-      + (activeQuery.trim() ? ` · ${bases.size} ${bases.size === 1 ? "match" : "matches"} for “${activeQuery.trim()}”` : "")
-    : null;
-  return { ...layout, ...visibility, ...legendView, expandNode, allTypes, typeNote, notice, reading, count };
+  const graphCount = loadedNodes.some(node => node.layer !== "evidence") ? countLine({
+    entities: visibleNodes.filter(node => node.layer !== "evidence").length,
+    relationships: visibleEdges.filter(edge => edge.layer !== "evidence").length }, locale) : "";
+  // Grouping replaces node_type with the group's name, so sources are recognised by the types the server sent.
+  const sourceIds = new Set((payload?.nodes ?? []).concat(additions.nodes)
+    .filter(node => node.layer === "evidence" && node.node_type === "Source").map(node => node.id));
+  const mentionCount = loadedNodes.some(node => sourceIds.has(node.id))
+    ? sourceCount(visibleNodes.filter(node => sourceIds.has(node.id)).length, locale) : "";
+  const total = payload?.stats?.matching_sources ?? 0;
+  const matchCount = !total && activeQuery.trim() ? matchCountLine(bases.size, activeQuery, locale) : "";
+  const count = payload?.state === "ok" ? [graphCount, mentionCount, matchCount].filter(Boolean).join(" · ") : null;
+  const limited = Boolean(payload?.truncated) || total > sourceIds.size;
+  return { ...layout, ...visibility, ...legendView, expandNode, allTypes, typeNote, typeNames, notice, reading, count, limited };
 }
 
 type EntityGraphViewModel = ReturnType<typeof useEntityGraphViewModel>;
-
-// The load error, the loading state and the notice in place of the graph (empty, not configured, no matches).
-function EntityGraphStatus({ error, loading, notice, payloadState, projectId, onRetry, onReset }: {
-  error: string;
-  loading: boolean;
-  notice: EntityGraphViewModel["notice"];
-  payloadState: string;
-  projectId: string;
-  onRetry: () => void;
-  onReset: () => void;
-}) {
-  return (
-    <>
-      {error ? <div className="admin-panel__error" role="alert">{error}
-        <button type="button" className="admin-panel__action-btn" onClick={onRetry}>Retry graph</button>
-      </div> : null}
-      {loading ? <div className="kg-state kg-state--loading" role="status" aria-busy="true">
-        <span className="kg-state__pulse" aria-hidden="true" />
-        <p className="kg-state__title">Loading the graph…</p>
-      </div> : null}
-      {notice && !loading ? <section className="kg-state" role="status">
-        <h3 className="kg-state__title">{notice.title}</h3><p className="kg-state__text">{notice.text}</p>
-        <div className="kg-state__actions">
-          {notice.reset ? <button type="button" className="admin-panel__action-btn" onClick={onReset}>Reset search and filters</button> : <>
-            <a className="admin-panel__action-btn" href={graphDestination(projectId, "documents")}>Open Documents</a>
-            <a className="admin-panel__action-btn" href={graphDestination(projectId, "repositories")}>Repository explorer</a>
-          </>}
-          {!["ok", "not_extracted", "no_matches"].includes(payloadState) &&
-            <button type="button" className="admin-panel__action-btn" onClick={onRetry}>Retry graph</button>}
-        </div>
-      </section> : null}
-    </>
-  );
-}
 
 // The clustered canvas with its legend and the selected entity's details.
 function EntityGraphReader({ g, view, projectId, openDetail, focusOn, closeDetail, onSearchFor }: {
@@ -145,23 +130,33 @@ function EntityGraphReader({ g, view, projectId, openDetail, focusOn, closeDetai
 }) {
   const { selectedId, activeQuery, detail, detailLoading, listOpen, freshIds, setHiddenTypes } = g;
   const { visibleNodes, visibleEdges, positions, slots, neighborIds, matches, bases, viewKey, clusterLabels, grouping, fitIds,
-    ringIds, expandNode, legend, allTypes, typeNote } = view;
+    ringIds, expandNode, legend, allTypes, typeNote, typeNames } = view;
   return (
     <EntityGraphCanvas workspaceId={projectId} nodes={visibleNodes} edges={visibleEdges}
       positions={positions} slots={slots} selectedId={selectedId} neighborIds={neighborIds} matches={matches} bases={bases}
       query={activeQuery} searching={Boolean(activeQuery)} detail={selectedId ? detail : null} detailLoading={detailLoading}
       listOpen={listOpen} freshIds={freshIds} viewKey={viewKey} clusters={clusterLabels} labelPool={grouping?.hubs}
-      fitIds={fitIds}
+      fitIds={fitIds} focusNodeId={g.focusNodeId} typeNames={typeNames}
       faintIds={ringIds.size ? ringIds : undefined} onExpand={(id) => void expandNode(id)}
       legend={<EntityGraphLegend items={legend} onToggle={(type) => setHiddenTypes((previous) => toggleType(previous, type))}
         onOnly={(type) => setHiddenTypes((previous) => soloType(previous, type, allTypes))}
-        onShowAll={() => setHiddenTypes(new Set())} note={typeNote} kind={grouping ? "groups" : "types"} />}
+        onShowAll={() => setHiddenTypes(new Set())} note={typeNote} names={typeNames} kind={grouping ? "groups" : "types"} />}
       onSelect={(id) => void openDetail(id)} onFocus={focusOn} onClose={closeDetail} onSearchFor={onSearchFor} />
   );
 }
 
+// A source node opened from the schema widens the layers; the way back restores them with the view it left.
+function useSchemaInspect(g: EntityGraphState, focusOn: (nodeId: string) => void, goBack: (index: number) => void) {
+  const inspect = (id: string) => {
+    g.setLayers(GRAPH_LAYERS.map((layer) => layer.id));
+    focusOn(id);
+  };
+  return { inspect, leave: goBack };
+}
+
 export function AdminEntityGraphPanel({ projectId, query: sharedQuery, onlyType = "", selectName = "", onSelectedName,
-  onTypes, onSearchFor }: Props) {
+  onTypes, onSearchFor, onShowList }: Props) {
+  const locale = useLocale();
   const g = useEntityGraphState(sharedQuery, selectName);
   const { payload, loading, error, query, setQuery, activeQuery, setActiveQuery, focusNodeId, setFocusNodeId, focusName,
     setFocusName, trail, setTrail, setHiddenTypes, hiddenKinds, setHiddenKinds, maxNodes, setMaxNodes, listOpen, setListOpen,
@@ -169,32 +164,51 @@ export function AdminEntityGraphPanel({ projectId, query: sharedQuery, onlyType 
   const loadGraph = useEntityGraphLoad(g, projectId, sharedQuery);
   const { openDetail, closeDetail } = useEntityGraphDetail(g, projectId, onSelectedName);
   const { nameOf, focusOn, goBack } = useEntityGraphFocus(g);
+  const schema = useSchemaInspect(g, focusOn, goBack);
   useEntityGraphReopen(g, selectName, openDetail, onTypes);
   const view = useEntityGraphViewModel(g, projectId, onlyType, nameOf);
-  const { noiseOnly, kinds, visibleNodes, visibleEdges, notice, reading, count } = view;
+  const { noiseOnly, kinds, visibleNodes, visibleEdges, notice, reading, count, limited } = view;
   const clearContext = () => { setQuery(""); setActiveQuery(""); setFocusNodeId(""); setFocusName(""); setTrail([]); };
   // Back to the defaults: no search or focus, every type and relationship kind shown, structure nodes by the default.
   const reset = () => { clearContext(); setHiddenTypes(new Set()); setHiddenKinds(new Set()); setShowNoise(false); };
   const current = { query: activeQuery, focusNodeId, focusName, selectedId };
+  const [mode, setMode] = useState({ key: "", map: false });
+  const key = JSON.stringify([projectId, activeQuery]);
+  const [source, setSource] = useState<{ key: string; request: SourceRequest }>();
+  const hits = payload?.stats?.matching_sources ?? 0;
+  const canMap = Boolean(payload?.state === "ok" && !loading && activeQuery.trim() && hits && !focusNodeId && !onlyType
+    && layers.length === GRAPH_LAYERS.length && !g.sourcePage);
+  const map = canMap && (mode.key === key ? mode.map : !payload?.nodes.some(node => node.layer !== "evidence" && node.matched));
   return (
     <div className="entity-graph kg">
-      <EntityGraphToolbar query={query} onQueryChange={setQuery}
+      <GraphSchema projectId={projectId} query={(activeQuery || focusName || nameOf(focusNodeId)).trim()}
+        onFocus={schema.inspect} depth={trail.length} onReturn={schema.leave} />
+      {canMap && <SourceViewSwitch hits={hits} activeQuery={activeQuery} map={map} onChange={map => setMode({ key, map })} />}
+      {(!map || sharedQuery === undefined) && <EntityGraphToolbar query={query} onQueryChange={setQuery}
         onSearch={() => { setFocusNodeId(""); setFocusName(""); setTrail([]); setActiveQuery(query.trim()); }}
         canReset={Boolean(activeQuery || focusNodeId)} onReset={clearContext}
         maxNodes={maxNodes} onMaxNodes={setMaxNodes} showNoise={showNoise} onShowNoise={setShowNoise}
-        count={count} note={expandNote || (noiseOnly ? ONLY_NOISE_NOTE : "")}
-        truncated={Boolean(payload?.truncated) && typeof payload?.stats?.total_nodes !== "number"} listOpen={listOpen} onListOpen={reading ? setListOpen : undefined}
+        count={map ? null : count} note={expandNoteText(expandNote, locale) || (noiseOnly ? text(locale, ONLY_NOISE_NOTE, ONLY_NOISE_NOTE_DE) : "")}
+        truncated={limited} listOpen={listOpen} onListOpen={reading ? setListOpen : undefined}
         kinds={kinds.length > 1 ? <EntityGraphKindFilter kinds={kinds} hidden={hiddenKinds}
           onToggle={(kind) => setHiddenKinds((previous) => toggleType(previous, kind))} /> : undefined}
         layers={<EntityGraphLayerFilter selected={layers} onChange={setLayers} counts={payload?.stats?.layers} />}
         trail={<EntityGraphFocusBar current={current} trail={trail} onBack={goBack} />}
-        showSearch={sharedQuery === undefined} />
-      <EntityGraphStatus error={error} loading={loading} notice={notice} payloadState={payload?.state || ""} projectId={projectId}
-        onRetry={() => void loadGraph()} onReset={reset} />
+        showSearch={sharedQuery === undefined} />}
+      <IncompleteNote note={incompleteNote(payload, locale)} onRetry={() => void loadGraph()} />
+      <EntityGraphMatchPages payload={payload} page={g.matchPage} loading={loading} onPage={g.setMatchPage} />
+      {map && <div><SourceMap key={key} projectId={projectId} query={activeQuery.trim()}
+        request={source?.key === key ? source.request : FIRST_SOURCE_PAGE}
+        setRequest={request => setSource({ key, request })} /></div>}
+      {!map && <>
+      <SourcePages g={g} canMap={canMap} />
+      <EntityGraphStatus error={error} loading={loading} notice={notice} onShowList={onShowList} payloadState={payload?.state || ""} projectId={projectId}
+        onRetry={() => void loadGraph()} onReset={reset} detailError={g.detailError} onRetryDetail={() => void openDetail(selectedId)} />
       {reading ? <EntityGraphReader g={g} view={view} projectId={projectId} openDetail={openDetail} focusOn={focusOn}
         closeDetail={closeDetail} onSearchFor={onSearchFor} /> : null}
       {reading && payload?.state === "ok" ? <EntityGraphRelationships
         payload={{ ...payload, nodes: visibleNodes, edges: visibleEdges }} onSelect={(id) => void openDetail(id)} /> : null}
+      </>}
     </div>
   );
 }

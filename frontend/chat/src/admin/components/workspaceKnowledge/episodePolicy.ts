@@ -1,7 +1,7 @@
 // The Workspace session-episode policy (`projects.config.knowledge_episode_policy`), rendered from what the
 // server returns. Each known key is one entry in EPISODE_POLICY_SWITCHES; a key the server returns that this
 // table does not know is shown read-only and sent back unchanged on every save (merge semantics).
-import { knowledgeBase, request } from "./workspaceKnowledgeRequest";
+import { knowledgeBase, request } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 export type EpisodePolicySwitch = { key: string; label: string; explanation: string };
 
@@ -11,8 +11,8 @@ export const EPISODE_POLICY_SWITCHES: readonly EpisodePolicySwitch[] = [
     key: "accept_session_episodes",
     label: "Accept session episodes",
     explanation:
-      "Platform and CLI sessions of this workspace may return what they learned as a cited episode. Off: every " +
-      "episode write is refused with needs_configuration.",
+      "Platform and CLI sessions of this workspace may return what they learned as a cited episode. Off: new " +
+      "episodes are refused until this is turned on.",
   },
   {
     key: "capture_platform_turns",

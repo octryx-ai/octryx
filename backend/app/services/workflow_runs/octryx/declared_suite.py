@@ -8,8 +8,8 @@ from typing import Any
 
 from ....models import ToolCall
 from ...agent_gateway.capability import FILE_MUTATION_TOOLS
-from ...agent_gateway.tool_check import runs_shell
 from ...engineering_knowledge.stacks import full_run_hint
+from ...gateway_contract.shell_tools import runs_shell
 from ...workflow_checks.library import FAILED, PASSED, CheckResult
 from ..run_texts import run_text
 from .declared_commands import UNKNOWN, full_suite_run, run_outcome

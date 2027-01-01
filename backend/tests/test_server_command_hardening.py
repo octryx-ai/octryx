@@ -97,8 +97,8 @@ async def test_a_server_shell_sees_none_of_the_api_secrets(tmp_path, monkeypatch
 
 @pytest.mark.asyncio
 async def test_file_tools_never_write_git_internals_nor_read_outside_the_workspace(tmp_path):
-    from app.tools.runtime_impl._runtime_policy import evaluate_workspace_mutation_policy
     from app.tools.runtime_impl._runtime_workspace_files import ReadWorkspaceFileTool
+    from app.tools.runtime_impl.workspace_mutation_policy import evaluate_workspace_mutation_policy
 
     repo = _repo(tmp_path)
     context = ToolContext(user_id="u", project_ids=[], roles=["admin"], session_id="s", project_config={},

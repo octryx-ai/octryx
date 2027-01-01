@@ -1,0 +1,5 @@
+schedule: "*/5 * * * *"
+apiAccount: octryx
+image: ""
+watchKey: ""
+collector: {}

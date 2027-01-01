@@ -17,8 +17,11 @@ pytestmark = pytest.mark.usefixtures("scripted_pool")
 # Process entry points: images, compose, dev-start.sh, `-m` subprocesses and operator CLIs.
 ENTRY_MODULES = (
     "app.main",
+    "app.services.devices.runner_maintenance",  # Operator CLI in deployment/TEAM.md
+    "app.services.model_gateway.bundled_litellm",  # compose and Helm pre-migration process
     "app.worker_main",
     "app.code_indexer_main",
+    "app.parse_worker_main",  # deployment/helm/octryx/templates/parse.yaml
     "app.services.office.render_server",
     "app.services.python_runtime_entrypoint",
     "app.services.browser_runtime_entrypoint",
@@ -41,7 +44,7 @@ ENTRY_FILE_GLOBS = (
 ALLOWED_UNREACHED: tuple[Allowed | Accepted, ...] = (
     Accepted("app.services.workflow_runs.seeds",
              "the package marker of a data folder (the phased-workflow JSON seeds, read by path from "
-             "workflow_runs.seeding)"),
+             "flow_definitions.seeding)"),
 )
 
 # Data folders need a package marker; the exemption holds only while the marker carries no code.

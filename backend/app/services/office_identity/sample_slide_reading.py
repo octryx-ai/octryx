@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import NS_A, NS_P
+from ..office_open_xml.namespaces import NS_A, NS_P
 from .package import PresentationPackage
 
 

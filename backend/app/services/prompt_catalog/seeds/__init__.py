@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
+
 from ..contract import PromptKeySpec
 from . import (
     analysis,
@@ -13,7 +15,6 @@ from . import (
     judge,
     knowledge,
     loop,
-    office,
     personality,
     run,
     run_glossary,
@@ -23,6 +24,9 @@ from . import (
     workflow_capability,
     workflow_proposal,
 )
+
+if OFFICE_AVAILABLE:
+    from . import office
 
 SEED_MODULES = (
     run,
@@ -42,7 +46,7 @@ SEED_MODULES = (
     secure_work,
     knowledge,
     judge,
-    office,
+    *((office,) if OFFICE_AVAILABLE else ()),
 )
 
 

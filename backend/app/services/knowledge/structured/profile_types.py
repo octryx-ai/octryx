@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from octryx_knowledge.schema import SchemaRules
+
 from .profile_patterns import ProfilePattern
 
 LAYER_MANUAL = "manual"
@@ -89,6 +91,7 @@ class StructuredProfile:
     inventory_cluster_pattern: ProfilePattern
     # Set for a Workspace's own profile document: the revision it was saved as.
     workspace_revision: int | None = None
+    schema: SchemaRules = SchemaRules()
 
     @property
     def profile_id(self) -> str:

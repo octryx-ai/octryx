@@ -7,6 +7,7 @@ import pytest
 from app.services.flow_definitions import validate_flow_definition
 from app.services.secure_work.pull_requests.record_identity import pull_request_identity
 from app.services.workflow_runs.actions import perform_action
+from app.services.workflow_runs.platform import external_writes
 from app.services.workflow_runs.records import WorkflowRunError
 from tests.phased_workflow_fixtures import admin_user, publish_phased
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
@@ -18,16 +19,24 @@ pytestmark = pytest.mark.usefixtures("scripted_pool")
 @pytest.mark.asyncio
 async def test_a_transient_failure_pauses_and_a_retry_succeeds(db, monkeypatch):
     tools = Tools(monkeypatch, {"create_jira_ticket": [{"error": "Service Unavailable", "status_code": 503},
-                                                       {"ticket_id": "BRD-77", "status": "created"}]})
+                                                       {"ticket_id": "BRD-77", "status": "created"}],
+                                "search_jira_tickets": [{"results": []}]})
     key = await publish_phased(db, _definition(("ticket", "jira.create_issue", {"issue_type": "Task"})))
     item = await _item(db, source_type="manual")
     run = await _start(db, key, item)
     assert (run.status, run.pause_reason) == ("paused", "action_failed")
     assert run.node_state["pause"]["failure_class"] == "transient"
     admin = await admin_user(db)
+    # A 503 does not prove that Jira refused the issue, and neither does an empty search: a person confirms it.
+    await perform_action(db, run, user=admin, body={"action": "retry_action"})
+    assert (run.status, run.pause_reason) == ("paused", "action_failed")
+    assert tools.tools() == ["create_jira_ticket", "search_jira_tickets"]
+    [intent] = external_writes.writes(run).values()
+    await perform_action(db, run, user=admin, body={"action": "confirm_write_not_applied",
+                                                    "reason": f"{intent['ref']} not in the project"})
     await perform_action(db, run, user=admin, body={"action": "retry_action"})
     assert (run.status, run.ticket_key) == ("waiting", "BRD-77")
-    assert tools.tools() == ["create_jira_ticket", "create_jira_ticket"]
+    assert tools.tools() == ["create_jira_ticket", "search_jira_tickets", "create_jira_ticket"]
     # The next run of the item adopts that ticket instead of creating another.
     await perform_action(db, run, user=admin, body={"action": "abort", "reason": "done with it"})
     again = await _start(db, key, item)

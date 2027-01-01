@@ -10,7 +10,10 @@
 !frontend/chat/**
 !clients/
 !clients/octryx-claude/
+!clients/octryx-claude/LICENSE
+!clients/octryx-claude/NOTICE
 !clients/octryx-claude/pyproject.toml
+!clients/octryx-claude/setup.py
 !clients/octryx-claude/octryx_claude/
 !clients/octryx-claude/octryx_claude/**
 !clients/octryx-claude/installer/
@@ -19,7 +22,24 @@
 !plugins/**
 
 # Tests, fixtures and eval data stay in the repository; the runtime image ships the product only.
+backend/app/web/static/chat/
+backend/build/
 backend/tests/
+backend/knowledge-sdk/tests/
+backend/code-intelligence-sdk/tests/
+backend/workflow-sdk/tests/
+backend/review-sdk/tests/
+backend/plugins-sdk/tests/
+backend/knowledge-sdk/build/
+backend/code-intelligence-sdk/build/
+backend/workflow-sdk/build/
+backend/review-sdk/build/
+backend/plugins-sdk/build/
+backend/knowledge-sdk/src/*.egg-info/
+backend/code-intelligence-sdk/src/*.egg-info/
+backend/workflow-sdk/src/*.egg-info/
+backend/review-sdk/src/*.egg-info/
+backend/plugins-sdk/src/*.egg-info/
 
 backend/.venv/
 backend/.octryx/
@@ -49,3 +69,13 @@ frontend/chat/*.tsbuildinfo
 .vscode/
 .DS_Store
 backend/.env
+backend/connector-sdk/tests/
+backend/connector-sdk/build/
+backend/connector-sdk/src/*.egg-info/
+
+/.env.first-run.*
+/.env
+
+backend/office-sdk/tests/
+backend/office-sdk/build/
+backend/office-sdk/src/*.egg-info/

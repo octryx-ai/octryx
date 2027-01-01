@@ -111,7 +111,7 @@ async def _structure_file_entry(
     elif language == "java":
         outline = java_outline_builder(target, text)
         if outline:
-            backend = "tree-sitter"
+            backend = outline[0]["backend"]
     if not outline:
         outline = symbol_outline_builder(symbols=_coerce_list(snapshot.get("symbols")), file_path=relative)
     if allow_raw_tree:

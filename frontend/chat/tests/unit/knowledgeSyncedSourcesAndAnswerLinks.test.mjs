@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { transpileModule, ModuleKind, JsxEmit } from "typescript";
-import { workspaceKnowledgeApi } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import { workspaceKnowledgeApi } from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
 import {
   removalConsequences,
   removedSourceNote,
@@ -37,7 +37,7 @@ registerHooks({
   },
 });
 const { KnowledgeSourceInventory } = await import("../../src/chat/knowledge/KnowledgeSourceInventory.tsx");
-const { MarkdownRenderer } = await import("../../src/chat/MarkdownRenderer.tsx");
+const { MarkdownRenderer } = await import("../../src/features/markdown/MarkdownRenderer.tsx");
 const { AnswerSourcesButton } = await import("../../src/chat/evidence/AnswerSourcesButton.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { act } = TestRenderer;

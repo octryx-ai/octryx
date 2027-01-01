@@ -10,15 +10,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.knowledge.projection.workspace_classification_values import (
+from ...models import DataClassificationLevel
+from .effect_rules import normalized_rules
+from .instance_default import (
     DEFAULT_SOURCE_ADMIN,
     ClassificationValueError,
     checked_classification,
     instance_default_for,
 )
-
-from ...models import DataClassificationLevel
-from .effect_rules import normalized_rules
 from .level_catalog import content_registry, level_references
 from .levels import (
     ERROR_LEVEL_IN_USE,
@@ -32,6 +31,7 @@ from .levels import (
 from .policy_matrix import load_classification_policy
 from .policy_rules import STATE_CONFIGURED, STATE_DEFAULT, ClassificationPolicy
 from .policy_validation import normalize_policy_levels
+from .version_steps import VersionSteps
 
 APPROVAL_KIND = "classification_policy"
 MODEL_ALIASES_RULE = "allowed_model_aliases"
@@ -87,10 +87,11 @@ def _without_model_list(item: Any) -> Any:
 
 
 async def normalized_content(db: AsyncSession, *, levels: Any, default_level: Any, base: Mapping[str, Any],
-                             level_catalog: Any = None, effect_rules: Any = None) -> dict[str, Any]:
+                             steps: VersionSteps, level_catalog: Any = None,
+                             effect_rules: Any = None) -> dict[str, Any]:
     base_registry = content_registry(base)
     registry = base_registry if level_catalog is None else normalized_catalog(level_catalog, base=base_registry)
-    await _check_catalog(db, registry, base_registry)
+    await _check_catalog(db, registry, base_registry, steps)
     with candidate_registry(registry):
         if isinstance(levels, list):
             levels = [_without_model_list(item) for item in levels]
@@ -107,7 +108,7 @@ async def normalized_content(db: AsyncSession, *, levels: Any, default_level: An
             "effect_rules": [rule.to_dict() for rule in rules]}
 
 
-async def _check_catalog(db: AsyncSession, registry: Any, base_registry: Any) -> None:
+async def _check_catalog(db: AsyncSession, registry: Any, base_registry: Any, steps: VersionSteps) -> None:
     retired = {row.rank: row.key for row in (await db.execute(
         select(DataClassificationLevel).where(DataClassificationLevel.retired_at.is_not(None)))).scalars()}
     for level in registry.levels:
@@ -115,7 +116,7 @@ async def _check_catalog(db: AsyncSession, registry: Any, base_registry: Any) ->
             raise LevelCatalogError(ERROR_LEVEL_RANK_INVALID, f"level_catalog.{level.key}.rank")
     for level in base_registry.levels:
         if level.key not in registry:
-            references = await level_references(db, level.key)
+            references = await level_references(db, level.key, model_levels=await steps.read_model_levels(db))
             if references:
                 raise LevelCatalogError(ERROR_LEVEL_IN_USE, f"level_catalog.{level.key}", references=references)
 
@@ -128,7 +129,7 @@ async def stored_default_level(db: AsyncSession) -> str | None:
 
 
 async def live_content(db: AsyncSession) -> dict[str, Any]:
-    policy = await load_classification_policy(db)
+    policy = await load_classification_policy(db, derived_model_aliases={})  # only the stored overrides are read
     default = await stored_default_level(db)
     return {"overrides": {level: dict(rules) for level, rules in policy.overrides.items()}, "default_level": default,
             "level_catalog": catalog_of(level_registry())}

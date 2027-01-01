@@ -43,14 +43,8 @@ def fail(message: str, code: int = 2) -> int:
 def codes(result: PlatformResult) -> str:
     return "/".join(part for part in (result.state, result.reason) if part) or result.outcome
 
-def aliases(config: dict) -> dict[str, str]:
-    raw = config.get("aliases") if isinstance(config.get("aliases"), dict) else {}
-    aliases = dict(launch.DEFAULT_ALIASES)
-    for key in aliases:
-        value = str(raw.get(key) or "")
-        if value and valid_header_value(value):
-            aliases[key] = value
-    return aliases
+aliases = launch.configured_aliases
+
 
 def code_intelligence(args: argparse.Namespace, state: LocalState, context: SessionContext) -> None:
     if args.no_code_intelligence:
@@ -77,7 +71,8 @@ def git_branch() -> str | None:
 
 def register(state: LocalState, context: SessionContext, profile: str, purpose: str = "",
               engine: str = "") -> tuple[str, str]:
-    body = {"profile": profile, "client": CLIENT_NAME, "client_version": __version__, "branch": git_branch()}
+    body = {"profile": profile, "client": CLIENT_NAME, "client_version": __version__, "branch": git_branch(),
+            "heartbeat_lease": True}
     if purpose:
         body["purpose"] = purpose
     if engine:
@@ -94,14 +89,24 @@ def register(state: LocalState, context: SessionContext, profile: str, purpose: 
         )
     if result.outcome != "ok" or result.state != "registered":
         return "", f"registration {codes(result)}"
-    show_run(state, context, result.body)
+    try:
+        show_run(state, context, result.body)
+    except BaseException:
+        _close(state, context, engine)
+        raise
     if profile != launch_process.PROFILE_SEAT:
         return "", ""
     credential = result.body.get("seat_credential")
     header = str(result.body.get("credential_header") or "")
     if header.lower() != launch.HEADER_SEAT_CREDENTIAL.lower() or not launch.valid_seat_credential(credential):
+        _close(state, context, engine)
         return "", "registration invalid_response"
     return credential, ""
+
+def _close(state: LocalState, context: SessionContext, engine: str) -> None:
+    from . import claude_lifecycle, codex_lifecycle  # noqa: PLC0415
+
+    (codex_lifecycle if engine == engine_choice.CODEX else claude_lifecycle).finalize(state, context)
 
 def show_run(state: LocalState, context: SessionContext, body: dict) -> None:
     contract = run_contract.remember(state, context.session_key, body)

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import event, select, update
+from sqlalchemy import event, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm.attributes import set_committed_value
 
+from ... import connector_registry
 from ...models import (
     Session,
     User,
@@ -18,27 +19,13 @@ from ...models import (
 )
 from ...models.runtime.secure_work import WorkItem
 from ...time_utils import utc_now
-from .states import (
-    ACTIVE_STATUSES,
-    EVENT_SESSION_BOUND,
-    ROLE_MAIN,
-    RUNTIME_CHAT,
-)
+from ..workflow_run_contracts.session_runs import active_run_for_session, latest_run_for_session, main_session_id
+from ..workflow_run_contracts.work_item_runs import WorkflowRunError
+from .states import EVENT_SESSION_BOUND, ROLE_MAIN, RUNTIME_CHAT
 
 RUN_METADATA_KEY = "workflow_run_id"
 MAX_CLAIM_ATTEMPTS = 5
 _CLAIMS = "workflow_run_claims"
-
-
-class WorkflowRunError(ValueError):
-    def __init__(self, code: str, message: str, status_code: int = 409, *, persist: bool = False,
-                 state: str | None = None) -> None:
-        super().__init__(message)
-        self.code = code
-        self.status_code = status_code
-        self.state = state
-        # The refusal changed the run (a refreshed confirmation payload): the caller commits before answering.
-        self.persist = persist
 
 
 @event.listens_for(OrmSession, "after_commit")
@@ -105,7 +92,8 @@ def record_event(
     from .outcome import count_event
 
     count_event(run, kind, dict(detail or {}))
-    from ..attention.stream import NUDGE_EVENT_KINDS, job_changed_after_commit, nudge_after_commit
+    from ..attention_nudges import job_changed_after_commit, nudge_after_commit
+    from ..workflow_run_contracts.nudge_events import NUDGE_EVENT_KINDS
 
     if kind not in NUDGE_EVENT_KINDS:
         job_changed_after_commit(db, run.id)
@@ -117,9 +105,11 @@ def record_event(
 
 
 def ticket_key_of(item: WorkItem | None) -> str | None:
-    if item is None or str(item.source_type or "").lower() != "jira":
+    if item is None:
         return None
-    return item.source_key
+    owners = connector_registry.provider_modules("workflow_tickets", point="workflow.tickets")
+    source = str(item.source_type or "").lower()
+    return item.source_key if len(owners) == 1 and source in owners else None
 
 
 async def start_run(
@@ -211,40 +201,6 @@ async def bind_session(
                  detail={"session_id": session.id, "role": role, "runtime": runtime})
     await db.flush()
     return binding
-
-
-async def active_run_for_session(db: AsyncSession, session_id: str | None) -> WorkflowRun | None:
-    if not session_id:
-        return None
-    row = (await db.execute(
-        select(WorkflowRun)
-        .join(WorkflowRunSession, WorkflowRunSession.run_id == WorkflowRun.id)
-        .where(WorkflowRunSession.session_id == session_id, WorkflowRunSession.active.is_(True),
-               WorkflowRun.status.in_(tuple(ACTIVE_STATUSES)))
-        .order_by(WorkflowRunSession.linked_at.desc())
-        .limit(1)
-    )).scalar_one_or_none()
-    return row
-
-
-async def latest_run_for_session(db: AsyncSession, session_id: str | None) -> WorkflowRun | None:
-    # Whatever its status: a run of platform steps only can finish within the call that started it.
-    if not session_id:
-        return None
-    return (await db.execute(
-        select(WorkflowRun).join(WorkflowRunSession, WorkflowRunSession.run_id == WorkflowRun.id)
-        .where(WorkflowRunSession.session_id == session_id).order_by(WorkflowRunSession.linked_at.desc()).limit(1)
-    )).scalar_one_or_none()
-
-
-async def main_session_id(db: AsyncSession, run: WorkflowRun) -> str | None:
-    return (await db.execute(
-        select(WorkflowRunSession.session_id)
-        .where(WorkflowRunSession.run_id == run.id, WorkflowRunSession.role == ROLE_MAIN,
-               WorkflowRunSession.active.is_(True))
-        .order_by(WorkflowRunSession.linked_at.desc())
-        .limit(1)
-    )).scalar_one_or_none()
 
 
 __all__ = [

@@ -1,7 +1,7 @@
 // The parts of the knowledge source form: system and name, where a new repository comes from, and the advanced fields.
-import { KIND_LABEL } from "./connectorDisplay";
-import type { ConnectorKind, SourceConnector } from "./connectorTypes";
-import { CONNECTOR_KINDS, pinnable } from "./connectorFormModel";
+import { KIND_LABEL } from "../../../features/workspaceKnowledge/connectorDisplay";
+import type { ConnectorKind, SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
+import { pinnable } from "./connectorFormModel";
 import type { FormState } from "./connectorFormModel";
 import { KnowledgeFormField } from "./KnowledgeFormField";
 
@@ -11,7 +11,8 @@ type FieldsProps = {
 };
 
 // The source system (fixed when editing) and, unless the repository comes from a connection, the name.
-export function ConnectorKindAndName({ form, set, editing, fromConnection, changeKind }: FieldsProps & {
+export function ConnectorKindAndName({ form, set, editing, fromConnection, changeKind, kinds }: FieldsProps & {
+  kinds: ConnectorKind[];
   editing: SourceConnector | null;
   fromConnection: boolean;
   changeKind: (kind: ConnectorKind) => void;
@@ -21,7 +22,7 @@ export function ConnectorKindAndName({ form, set, editing, fromConnection, chang
       <KnowledgeFormField label="Source system">
         <select className="admin-panel__input" value={form.kind} aria-label="Source system" disabled={Boolean(editing)}
           onChange={(event) => changeKind(event.target.value as ConnectorKind)}>
-          {CONNECTOR_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABEL[kind]}</option>)}
+          {kinds.map((kind) => <option key={kind} value={kind}>{KIND_LABEL[kind]}</option>)}
         </select>
       </KnowledgeFormField>
       {fromConnection ? null : (

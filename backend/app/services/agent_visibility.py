@@ -7,8 +7,11 @@ from dataclasses import dataclass
 from sqlalchemy import ColumnElement, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ..models import AgentDefinition
-from .admin.governance.admin_access_service import is_global_admin
+from .workspace_access.memberships import get_project_access_details
+from .workspace_access.private_workspace import hidden_private_ids
 
 WORKSPACE_EDITOR_ROLES = frozenset({"admin", "owner"})
 
@@ -56,9 +59,6 @@ def _workspace_editor(access: dict) -> bool:
 
 
 async def agent_access(db: AsyncSession, user_id: str) -> AgentAccess:
-    from .project.private_workspace import hidden_private_ids
-    from .project.service import get_project_access_details
-
     admin = await is_global_admin(db, user_id)
     projects = await get_project_access_details(user_id, db) if not admin else []
     return AgentAccess(

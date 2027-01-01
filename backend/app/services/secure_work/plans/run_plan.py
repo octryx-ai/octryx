@@ -74,7 +74,7 @@ async def draft_run_plan(
         evidence_json={"plan_type": "coding_change", "source": PLAN_SOURCE, "workflow_run_id": run_id,
                        "node_id": node_id, "test_contract_version": envelope.get("version"),
                        "test_contract_hash": contract_hash},
-        jira_sync_preview_json={}, created_by=requester.id, updated_by=requester.id,
+        source_sync_preview_json={}, created_by=requester.id, updated_by=requester.id,
     )
     db.add(row)
     await db.flush()

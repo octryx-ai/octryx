@@ -73,7 +73,7 @@ async def test_a_quiet_session_reads_idle(client, db):
 
 @pytest.mark.asyncio
 async def test_the_mcp_presence_tool_has_the_same_rules(db, client, anthropic):
-    from app.services.mcp_agent_presence_tools import agent_presence_list
+    from app.services.agent_presence.listing import agent_presence_list
     from app.services.mcp_work_access import build_work_grant_scope
 
     workspace_id, member_id, gateway, credential = await _seat_session(client, db)
@@ -107,7 +107,7 @@ def test_allowance_parsing_ignores_missing_and_malformed_values():
 
 @pytest.mark.asyncio
 async def test_a_platform_admin_gets_the_allowance_on_rest_and_mcp_alike(client, db, anthropic):
-    from app.services.mcp_agent_presence_tools import agent_presence_list
+    from app.services.agent_presence.listing import agent_presence_list
     from app.services.mcp_work_access import build_work_grant_scope
 
     workspace_id, _member, gateway, credential = await _seat_session(client, db)

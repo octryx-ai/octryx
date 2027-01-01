@@ -1,3 +1,4 @@
+import { text as t, useLocale } from "../../i18n/index";
 // Admin › Knowledge: the engineering knowledge packs list and its build actions.
 import { useEffect, useRef, useState } from "react";
 import { BuildRunsSection } from "./EngineeringKnowledgeBuildRunsSection";
@@ -86,12 +87,12 @@ function PacksTable({
   onInspect,
   onDelete,
 }: PackActions & { loading: boolean; packs: EngineeringKnowledgePack[] }) {
+  const locale = useLocale();
   return loading ? (
-    <LoadingState label="engineering packs" variant="cards" />
+    <LoadingState label={t(locale, "engineering packs", "Wissenspakete")} variant="cards" />
   ) : packs.length === 0 ? (
     <div className="admin-panel__empty">
-      No Engineering Knowledge Packs yet. Use the builder below to create
-      one.
+      {t(locale, "No Engineering Knowledge Packs yet. Use the builder below to create one.", "Noch keine Wissenspakete. Öffnen Sie unten „Erstellungsläufe“, um ein Paket anzulegen.")}
     </div>
   ) : (
     <div
@@ -103,10 +104,10 @@ function PacksTable({
           <tr>
             <th>Name</th>
             <th>Stack</th>
-            <th>Versions</th>
+            <th>{t(locale, "Versions", "Versionen")}</th>
             <th>Toolchain</th>
             <th>Status</th>
-            <th style={{ width: "150px" }}>Actions</th>
+            <th style={{ width: "150px" }}>{t(locale, "Actions", "Aktionen")}</th>
           </tr>
         </thead>
         <tbody>
@@ -120,6 +121,7 @@ function PacksTable({
 }
 
 function PackRow({ pack, busy, onInspect, onDelete }: PackActions & { pack: EngineeringKnowledgePack }) {
+  const locale = useLocale();
   return (
     <tr>
       <td style={{ fontWeight: 600, maxWidth: "200px" }}>
@@ -151,7 +153,7 @@ function PackRow({ pack, busy, onInspect, onDelete }: PackActions & { pack: Engi
           ", ",
         ) || "—"}
       </td>
-      <td>{statusBadge(pack.lifecycle_status)}</td>
+      <td>{statusBadge(pack.lifecycle_status, locale)}</td>
       <td>
         <div className="admin-inline-actions">
           <button
@@ -160,7 +162,7 @@ function PackRow({ pack, busy, onInspect, onDelete }: PackActions & { pack: Engi
             style={{ fontSize: "var(--ds-text-xs)" }}
             onClick={() => onInspect(pack)}
           >
-            Inspect
+            {t(locale, "Inspect", "Ansehen")}
           </button>
           <button
             type="button"
@@ -169,7 +171,7 @@ function PackRow({ pack, busy, onInspect, onDelete }: PackActions & { pack: Engi
             disabled={busy}
             onClick={() => onDelete(pack)}
           >
-            Delete
+            {t(locale, "Delete", "Löschen")}
           </button>
         </div>
       </td>
@@ -178,18 +180,19 @@ function PackRow({ pack, busy, onInspect, onDelete }: PackActions & { pack: Engi
 }
 
 function PacksHeader({ total, onReload }: { total: number; onReload: () => void }) {
+  const locale = useLocale();
   return (
     <div
       className="admin-panel__section-header"
       style={{ marginBottom: "0.6rem" }}
     >
       <span>
-        Engineering Packs
+        {t(locale, "Engineering Packs", "Wissenspakete")}
         <span
           className="admin-panel__cell--muted"
           style={{ fontWeight: 400, marginLeft: "0.5rem" }}
         >
-          ({total} packs)
+          ({total}{t(locale, " packs)", total === 1 ? " Paket)" : " Pakete)")}
         </span>
       </span>
       <button
@@ -197,7 +200,7 @@ function PacksHeader({ total, onReload }: { total: number; onReload: () => void 
         className="admin-panel__action-btn"
         onClick={onReload}
       >
-        Reload
+        {t(locale, "Reload", "Neu laden")}
       </button>
     </div>
   );

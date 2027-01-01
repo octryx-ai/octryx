@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import AgentDefinition, Session
 from ..time_utils import utc_now
 from .agent_visibility import agent_access
-from .project.private_workspace import outside_foreign_private
+from .workspace_access.private_workspace import outside_foreign_private
 
 USAGE_WINDOW_DAYS = 30
 

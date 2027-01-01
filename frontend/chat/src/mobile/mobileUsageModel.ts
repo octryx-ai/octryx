@@ -68,17 +68,6 @@ export function shortTime(
   return hours < 24 ? `${hours} h` : `${Math.round(hours / 24)} d`;
 }
 
-export function untilDate(iso: string | null | undefined): string {
-  const at = Date.parse(iso || "");
-  return Number.isNaN(at)
-    ? ""
-    : new Date(at).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-}
-
 // How full the Mac session's context is: the Mac reports it after each step of a turn.
 export type ContextUsage = {
   tokens: number;

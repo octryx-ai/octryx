@@ -17,9 +17,9 @@ from app import runtime_lifecycle
 from app.models import Task, User
 from app.models.project.scheduler import Scheduler
 from app.scheduler.coordination.fingerprint import SCHEDULER_KIND, ScheduleRecord
-from app.scheduler.dispatch import cron_schedule
 from app.scheduler.dispatch import registration as registration_module
 from app.scheduler.dispatch.registration import SchedulerRegistrationMixin
+from app.services import cron_schedules as cron_schedule
 from app.services.auth.tokens import create_access_token, hash_password
 
 pytestmark = pytest.mark.asyncio

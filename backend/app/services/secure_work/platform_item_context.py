@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkItem
+from ..workflow_run_contracts.work_item_results import item_pull_requests
 from .platform_item_sessions import _linked_sessions
 from .session_handover import linked_session_digest
 
@@ -52,8 +53,6 @@ async def build_work_item_context(
         digest_tail_chars=digest_tail_chars,
     )
     context["linked_sessions"] = sessions
-    from ..workflow_runs.pr_links import item_pull_requests
-
     context["pull_requests"] = await item_pull_requests(db, item.id)
     context["unknowns"] = (
         ["No sessions linked yet - link the working session via work_item_link_session."]

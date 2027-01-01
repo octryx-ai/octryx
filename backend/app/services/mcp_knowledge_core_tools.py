@@ -6,19 +6,15 @@ from typing import Any
 
 from mcp.server.fastmcp import Context
 
+from .mcp_knowledge_descriptions import MCP_DESCRIPTIONS
+
 
 def register_core_tools(server: Any, *, call_external_session: Any) -> None:
     _register_external_session_tools(server, call_external_session=call_external_session)
 
 
 def _register_external_session_tools(server: Any, *, call_external_session: Any) -> None:
-    @server.tool(
-        description=(
-            "Ingest an external agent session: summary plus per-model token usage. "
-            "Usage records: {model, input_tokens (uncached), output_tokens, "
-            "cache_read_tokens, cache_creation_tokens, cost_usd?}."
-        )
-    )
+    @server.tool(description=MCP_DESCRIPTIONS["session_ingest"])
     async def session_ingest(
         project_id: str,
         summary: str = "",
@@ -45,7 +41,7 @@ def _register_external_session_tools(server: Any, *, call_external_session: Any)
             },
         )
 
-    @server.tool(description="Request a human approval for a sensitive action (resolved in the platform).")
+    @server.tool(description=MCP_DESCRIPTIONS["approval_request"])
     async def approval_request(
         project_id: str,
         action: str,

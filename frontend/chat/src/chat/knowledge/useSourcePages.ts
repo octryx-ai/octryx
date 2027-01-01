@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { KnowledgeSource, SourceListing } from "../../admin/components/workspaceKnowledge/workspaceKnowledgeTypes";
+import type { KnowledgeSource, SourceListing } from "../../features/workspaceKnowledge/workspaceKnowledgeTypes";
 
 export type SourcePageRequest = (
   workspaceId: string,
@@ -46,11 +46,15 @@ export function useSourcePages(
     if (!cursor || loadingMore) return;
     const current = scope.current;
     setLoadingMore(true);
+    setError(null);
     try {
       const next = await request(workspaceId, { limit: pageSize, cursor, query });
       if (scope.current !== current) return;
       setListing(next);
-      setLoaded((rows) => [...rows, ...next.sources.filter((item) => !rows.some((seen) => seen.source_id === item.source_id))]);
+      setLoaded((rows) => {
+        const known = new Set(rows.map((row) => row.source_id));
+        return [...rows, ...next.sources.filter((item) => !known.has(item.source_id))];
+      });
     } catch (failure) {
       if (scope.current === current) setError(message(failure));
     } finally {

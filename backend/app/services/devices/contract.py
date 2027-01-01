@@ -1,22 +1,18 @@
-"""The fixed vocabulary of remote device sessions: audience, scopes, limits, states and reason codes."""
+"""The fixed vocabulary of remote device sessions: scopes, limits, states and reason codes."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
-# The device channel's OAuth audience and scope.
-DEVICE_AUDIENCE = "octryx-device"
+# The device channel's OAuth scope; its audience is in ``oauth_provider.audiences``.
 SCOPE_DEVICE_CONNECT = "device:connect"
-# What a device job may do besides connecting: call models through the gateway, the session's MCP tools (reads, and
-# writes that each wait for a person's approval in Octryx) and the governed change-workflow tools, exactly the launcher
-# login's scopes for them.
+# Connector writes require individual approval. Change tools still require workflow permissions.
 DEVICE_JOB_SCOPES = frozenset({"model:invoke", "knowledge:read", "knowledge:write", "workflow:read",
                                "workflow:execute", "sessions:read", "tasks:read", "read"})
 
-# No web-session requirement; 30 days idle (each refresh rotates and extends), 90 days absolute.
+# No web-session requirement; 30 days idle (each refresh rotates and extends). The absolute lifetime and the reasons
+# a grant is refused are in ``login_state.device_grant``.
 DEVICE_GRANT_IDLE_TIMEOUT = timedelta(days=30)
-DEVICE_GRANT_ABSOLUTE_LIFETIME = timedelta(days=90)
-DEVICE_ACCESS_TOKEN_MINUTES = 15
 
 PROFILE_GOVERNED = "governed"
 PROFILE_SEAT = "seat"
@@ -34,11 +30,6 @@ STATE_DENIED = "denied"
 STATE_NEEDS_CONFIGURATION = "needs_configuration"
 STATE_UNAUTHORIZED = "unauthorized"
 
-REASON_DEVICE_GRANT_REVOKED = "device_grant_revoked"
-REASON_DEVICE_GRANT_EXPIRED = "device_grant_expired"
-# The platform's device login validity (``login_validity``) ended: ``device enable`` again.
-REASON_DEVICE_LOGIN_EXPIRED = "device_login_expired"
-REASON_DEVICE_REVOKED = "device_revoked"
 REASON_DEVICE_NOT_FOUND = "device_not_found"
 REASON_DEVICE_NOT_OWNER = "device_target_not_owner"
 REASON_DEVICE_NAME_TAKEN = "device_name_taken"

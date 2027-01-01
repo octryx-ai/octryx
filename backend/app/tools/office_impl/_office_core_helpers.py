@@ -17,28 +17,8 @@ from ...services.office.documents import (
     TemplatePathNotAllowedError,
     resolve_explicit_template_path,
     resolve_office_template_path,
-    resolve_workspace_path,
 )
-
-
-def _workspace_root(context: ToolContext) -> Path:
-    return Path(context.workspace_root or Path.cwd()).resolve()
-
-
-def _resolve_path(context: ToolContext, raw_path: str) -> Path:
-    return resolve_workspace_path(_workspace_root(context), raw_path)
-
-
-def _artifact_for_path(context: ToolContext, resolved: Path) -> dict[str, Any]:
-    return {
-        "name": resolved.name,
-        "path": str(resolved),
-        "relative_path": str(resolved.relative_to(_workspace_root(context))),
-        "media_type": "application/vnd.openxmlformats-officedocument"
-        if resolved.suffix.lower() in {".docx", ".xlsx", ".pptx"}
-        else "",
-        "size_bytes": resolved.stat().st_size if resolved.exists() else 0,
-    }
+from .workspace_files import workspace_root
 
 
 async def _engine(operation: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) -> dict[str, Any]:
@@ -49,7 +29,7 @@ def _template_path_refusal(context: ToolContext, template_path: str) -> dict[str
     if not template_path:
         return None
     try:
-        resolve_explicit_template_path(_workspace_root(context), template_path)
+        resolve_explicit_template_path(workspace_root(context), template_path)
     except TemplatePathNotAllowedError as exc:
         return {
             "error": f"{exc.code} template_path must be inside the workspace or a template store",
@@ -69,7 +49,7 @@ async def _resolve_template_for_output(
         return await resolve_office_template_path(
             db=context.db,
             project_config=context.project_config,
-            workspace_root=_workspace_root(context),
+            workspace_root=workspace_root(context),
             template_key=template_key,
             template_path=template_path,
             doc_type=doc_type,
@@ -93,7 +73,7 @@ async def _resolve_template_for_output(
     return await resolve_office_template_path(
         db=context.db,
         project_config=context.project_config,
-        workspace_root=_workspace_root(context),
+        workspace_root=workspace_root(context),
         template_key="",
         template_path="",
         doc_type=doc_type,
@@ -130,13 +110,10 @@ __all__ = [
     if not name.startswith("_")
     or name
     in {
-        "_artifact_for_path",
         "_engine",
         "_template_path_refusal",
         "_resolve_builtin_generic_presentation_template",
-        "_resolve_path",
         "_resolve_presentation_template_with_fallback",
         "_resolve_template_for_output",
-        "_workspace_root",
     }
 ]

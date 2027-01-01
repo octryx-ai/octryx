@@ -9,25 +9,25 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.compatibility.work import ticket_field, ticket_fields
+
 from ...models import Approval, Message, User, WorkItem
 from ...models import Session as AgentSession
+from ..work_item_lookup import items_by_key, pinned_item_id
+from ..workflow_selection.resolution_states import WORKFLOW_PROPOSAL_KEY
+from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY
+from . import ticket_start
 from .proposal_contract import split_instruction
-from .proposal_states import WORKFLOW_PROPOSAL_KEY
-from .workflow_selection import ROUTING_RESOLUTION_KEY
 
 logger = logging.getLogger(__name__)
 
-# The kind of Work item each shipped workflow works on: spec-writing splits an epic into stories
-# (``work.create_stories`` refuses anything else), epic-delivery builds an epic's stories; any other workflow
-# works on a task. Platform items know no "story" type (``teamwork.stories.PLATFORM_STORY_TYPE``): a story (an
-# existing Jira story the card names) is stored as a task.
+# Platform work stores stories as tasks.
 _ITEM_TYPE_BY_WORKFLOW = {"spec-writing": "epic", "epic-delivery": "epic", "bug-fix-reproduction": "bug"}
 _PLATFORM_TYPE = {"story": "task"}
 _TYPE_LABELS = {"epic": "Epic", "story": "Story", "task": "Task", "bug": "Bug"}
 _ITEM_KEY = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
 # 'Hello Kitchen', "Hello Kitchen", „Hello Kitchen“, «Hello Kitchen», “Hello Kitchen”.
 _QUOTED = re.compile(r"'([^'\n]{2,})'|\"([^\"\n]{2,})\"|„([^“”\n]{2,})[“”]|«([^»\n]{2,})»|“([^”\n]{2,})”")
-_JIRA_PROJECT = re.compile(r"\bJira[- ]?(?:Projekt|project)\s+[„\"']?([A-Z][A-Z0-9]+)\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s|\n")
 _TITLE_MAX = 500  # the Work item column
 
@@ -51,14 +51,7 @@ def derived_title(message: str) -> str:
     return first.strip().rstrip(".!?")[:_TITLE_MAX]
 
 
-def named_jira_project(message: str) -> str | None:
-    match = _JIRA_PROJECT.search(message or "")
-    return match.group(1).upper() if match else None
-
-
 async def _stored_item(db: AsyncSession, session: AgentSession, keys: list[str]) -> WorkItem | None:
-    from ..work_item_analysis.seat_session import items_by_key
-
     for key in keys if session.project_id else ():
         items = await items_by_key(db, session.project_id, key)
         if len(items) == 1:
@@ -67,8 +60,7 @@ async def _stored_item(db: AsyncSession, session: AgentSession, keys: list[str])
 
 
 async def _followed_item(db: AsyncSession, session: AgentSession) -> WorkItem | None:
-    from ..work_item_analysis.seat_session import pinned_item_id
-    from ..workflow_runs.records import active_run_for_session
+    from ..workflow_run_contracts.session_runs import active_run_for_session
 
     pinned = pinned_item_id(session)
     if pinned:
@@ -77,25 +69,25 @@ async def _followed_item(db: AsyncSession, session: AgentSession) -> WorkItem | 
     return await db.get(WorkItem, run.work_item_id) if run is not None and run.work_item_id else None
 
 
-def _jira_item_view(issue: dict[str, Any], workflow_key: str) -> dict[str, Any]:
+def _ticket_item_view(issue: dict[str, Any], workflow_key: str, source: str) -> dict[str, Any]:
     kind = _text(issue["issue_type"]).lower() or item_type_for(workflow_key)
     return {"mode": "existing", "type": kind, "type_label": _TYPE_LABELS.get(kind, kind.title()),
             "title": issue["title"][:_TITLE_MAX], "description": issue["description"], "key": issue["key"],
-            "id": None, "source": "jira"}
+            "id": None, "source": source}
 
 
 async def _bound_item(db: AsyncSession, session: AgentSession, workflow_key: str, message: str) -> dict[str, Any]:
-    from .phased_start_jira import read_jira_issue
+    adapter = ticket_start.binding()
 
     instruction, _quoted = split_instruction(message)
     keys = list(dict.fromkeys(_ITEM_KEY.findall(instruction)))
     stored = await _stored_item(db, session, keys)
     if stored is not None:
         return _item_view(stored, workflow_key, message)
-    for key in keys if session.project_id else ():
-        issue = await read_jira_issue(db, session=session, key=key)
+    for key in keys if session.project_id and adapter else ():
+        issue = await adapter.read(db, session=session, key=key)
         if issue is not None:
-            return _jira_item_view(issue, workflow_key)
+            return _ticket_item_view(issue, workflow_key, adapter.SOURCE)
     return _item_view(await _followed_item(db, session), workflow_key, message)
 
 
@@ -123,9 +115,10 @@ def approval_text(start: dict[str, Any]) -> str:
     steps = " → ".join(step["title"] for step in start["steps"] if step["title"])
     item = start["work_item"]
     creates = "" if item["mode"] == "existing" else f" It creates the {item['type_label']} and starts the run."
-    jira = f" {start['jira']['label']}." if start.get("jira") else ""
+    scope = start.get(ticket_field(start))
+    ticket = f" {scope['label']}." if scope else ""
     repository = repository_line(start)
-    return (f"{start['summary']} (run on: {label}).{repository}{jira}{creates}"
+    return (f"{start['summary']} (run on: {label}).{repository}{ticket}{creates}"
             + (f" Steps: {steps}." if steps else ""))
 
 
@@ -152,24 +145,24 @@ def repository_line(start: dict[str, Any]) -> str:
 
 async def build_start_draft(db: AsyncSession, *, session: AgentSession, workflow_key: str, message: str
                             ) -> dict[str, Any]:
-    from ..run_admission.phased_catalog import _phases
-    from ..workflow_runs.engine import published_phased_flow
+    from ..run_admission.phased_catalog import phase_steps
+    from ..workflow_run_contracts.published_flows import published_phased_flow
     from ..workflow_runs.runtime_target.target import target_choices
-    from .phased_start_jira import jira_scope
+    adapter = ticket_start.binding()
 
     phased = await published_phased_flow(db, workflow_key, session.project_id)
     title = phased[0].name if phased else workflow_key
     definition = dict(phased[1].definition_json or {}) if phased else {}
-    steps = [{"title": _text(node.get("label") or node.get("id"))} for node in _phases(definition)]
+    steps = [{"title": step["title"].strip()} for step in phase_steps(definition)]
     item = await _bound_item(db, session, workflow_key, message)
     user = await db.get(User, session.user_id)
     choices = await target_choices(db, user=user, project_id=session.project_id)
     run_on = {"options": [{key: option[key] for key in ("key", "label", "help", "online") if key in option}
                           for option in choices["options"]], "default": choices["default"]}
-    jira_project = named_jira_project(message)
-    # The Jira issue is in the scope of this one confirmation: created first, then the item.
-    jira = await jira_scope(db, project_id=session.project_id, named_project=jira_project, definition=definition,
-                            item=item)
+    ticket_project = ticket_start.named_project(adapter, message)
+    # The external issue is in the scope of this one confirmation: created first, then the item.
+    ticket = await adapter.scope(db, project_id=session.project_id, named_project=ticket_project, definition=definition,
+                                 item=item) if adapter else None
     from .phased_start_repository import missing_text, repository_choice
 
     # The run works in a repository: resolved now and shown, never discovered empty after the start.
@@ -178,14 +171,17 @@ async def build_start_draft(db: AsyncSession, *, session: AgentSession, workflow
     notes = [text for text in (missing_text(repository),) if text]
     if not session.project_id:
         notes.append("This chat has no Workspace: choose one before starting a workflow run.")
+    project = ticket["project_key"] if ticket else ticket_project
     return {"workflow_key": workflow_key, "workflow_title": title, "work_item": item,
-            "project_id": session.project_id, "jira_project": jira["project_key"] if jira else jira_project,
-            "jira": jira, "repository": repository, "run_on": run_on, "steps": steps,
+            "project_id": session.project_id,
+            **ticket_fields(adapter.SOURCE if adapter else None, ticket, project),
+            **({"ticket_source": adapter.SOURCE} if adapter else {}),
+            "repository": repository, "run_on": run_on, "steps": steps,
             "summary": start_summary(title, item), "notes": notes}
 
 
 async def held_request_text(db: AsyncSession, session: AgentSession) -> str:
-    from ..session.turn_approval_state import PAUSED_TURNS_METADATA_KEY
+    from ..session_contracts.paused_turns import PAUSED_TURNS_METADATA_KEY
     from .proposal_decision import _pending_message_text
 
     paused = dict(session.metadata_ or {}).get(PAUSED_TURNS_METADATA_KEY)
@@ -312,5 +308,4 @@ __all__ = [
     "choose_budget",
     "derived_title",
     "item_type_for",
-    "named_jira_project",
 ]

@@ -33,7 +33,7 @@ def loopback_stub_exemption_fixture(monkeypatch):
 
 
 def use_stub_settings(monkeypatch, settings) -> None:
-    monkeypatch.setattr("app.loopback_stub_policy._settings", lambda: settings)
+    monkeypatch.setattr("app.services.outbound_egress.loopback_stubs.get_settings", lambda: settings)
 
 
 def answer_public_web(monkeypatch, handler):

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from docx import Document
-from docx.shared import Emu
+if TYPE_CHECKING:
+    from docx import Document
 
 from ..error_facts import error_type
 from .document_snapshot import style_for_role
@@ -45,6 +45,8 @@ def _add_heading(document: Document, snapshot: dict[str, Any], level: int, text:
 
 
 def _add_image(document: Document, path: str) -> bool:
+    from docx.shared import Emu
+
     image_path = Path(str(path or ""))
     if not image_path.is_file():
         return False
@@ -56,6 +58,8 @@ def _add_image(document: Document, path: str) -> bool:
 
 
 def _open_template(template: Path) -> Any:
+    from docx import Document
+
     if not template.is_file():
         raise DocumentComposerError(f"template not found: {template.name}")
     try:

@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { useChatBootstrapState } from "../../src/chat/useChatBootstrapState.ts";
-import { runRefreshKey } from "../../src/chat/workflowRun/workflowRunModel.ts";
+import { runRefreshKey } from "../../src/features/workflowRun/workflowRunModel.ts";
 const { act } = TestRenderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

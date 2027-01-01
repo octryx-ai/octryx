@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from app.models import Project, Task, TaskRun
 from app.models.project.scheduler import Scheduler
 from app.services.admin.provider.admin_scheduler_service import list_schedulers
-from app.services.admin.task._admin_task_management import create_task, list_tasks
+from app.services.admin.task.task_authoring import create_task, list_tasks
 from app.services.automation_schedule_view import schedule_in_words
 
 

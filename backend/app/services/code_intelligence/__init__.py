@@ -5,6 +5,10 @@ from __future__ import annotations
 import importlib
 from typing import Any
 
+from app.connector_registry import provider_paths
+
+__path__.extend(provider_paths(__name__))
+
 _PUBLIC_MODULES = frozenset(
     {
         "graph",

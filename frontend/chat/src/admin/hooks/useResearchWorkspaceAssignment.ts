@@ -1,6 +1,6 @@
 // Research policy Workspace assignment: assign a published version to the selected Workspace or clear it.
 import { useCallback, type Dispatch, type SetStateAction } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type { WorkspaceResearchPolicyPayload } from "../types/researchPolicyTypes";
 
 type UseResearchWorkspaceAssignmentArgs = {

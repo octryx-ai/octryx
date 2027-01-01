@@ -1,77 +1,17 @@
+"""Sharing a chat session with other users. Who may open one is decided in ``session_contracts.access``."""
+
 from __future__ import annotations
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Project, Session, SessionCollaborator, User, UserProject
+from ...models import SessionCollaborator, User
 from ...time_utils import utc_now
+from ..session_contracts.access import get_session_access_role, list_accessible_sessions, require_session_access
 from ..team_notification import create_notification
 
 COLLABORATOR_ROLES = {"observer", "contributor"}
-
-
-async def get_session_access_role(db: AsyncSession, *, session_id: str, user_id: str) -> str | None:
-    session = await db.get(Session, session_id)
-    if session is None:
-        return None
-    if session.user_id == user_id:
-        return "owner"
-    collaborator = await db.get(SessionCollaborator, {"session_id": session_id, "user_id": user_id})
-    if collaborator is not None:
-        return str(collaborator.role or "observer")
-    if session.project_id and session.project_id in await _get_team_accessible_project_ids(db, user_id):
-        return "team_member"
-    grant_role = await _session_access_grant_role(db, session_id, user_id)
-    if grant_role:
-        return grant_role
-    return None
-
-
-async def _get_team_accessible_project_ids(db: AsyncSession, user_id: str) -> set[str]:
-    rows = (
-        (
-            await db.execute(
-                select(Project.id).where(
-                    Project.access_mode == "team",
-                    Project.id.in_(select(UserProject.project_id).where(UserProject.user_id == user_id)),
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    return set(rows)
-
-
-async def require_session_access(
-    db: AsyncSession,
-    *,
-    session_id: str,
-    user_id: str,
-    require_write: bool = False,
-) -> tuple[Session, str]:
-    session = await db.get(Session, session_id)
-    if session is None:
-        raise HTTPException(status_code=404, detail="Session not found")
-    if session.user_id == user_id:
-        return session, "owner"
-    collaborator = await db.get(SessionCollaborator, {"session_id": session_id, "user_id": user_id})
-    if collaborator is not None:
-        role = str(collaborator.role or "observer")
-        if require_write and role not in {"contributor"}:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Contributor access required")
-        return session, role
-    if session.project_id:
-        team_project_ids = await _get_team_accessible_project_ids(db, user_id)
-        if session.project_id in team_project_ids:
-            return session, "team_member"
-    grant_role = await _session_access_grant_role(db, session_id, user_id)
-    if grant_role:
-        if require_write and grant_role not in {"read_write", "admin"}:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Write access required")
-        return session, grant_role
-    raise HTTPException(status_code=404, detail="Session not found")
 
 
 def serialize_collaborator(row: SessionCollaborator) -> dict:
@@ -82,86 +22,6 @@ def serialize_collaborator(row: SessionCollaborator) -> dict:
         "invited_by": row.invited_by,
         "joined_at": row.joined_at.isoformat() if row.joined_at else None,
     }
-
-
-async def list_accessible_sessions(
-    db: AsyncSession, *, user_id: str, project_id: str | None = None
-) -> list[tuple[Session, str]]:
-    workspace_filter = (Session.project_id == project_id,) if project_id else ()
-    owned = (
-        (
-            await db.execute(
-                select(Session)
-                .where(Session.user_id == user_id, *workspace_filter)
-                .order_by(Session.started_at.desc())
-                .limit(50)
-            )
-        )
-        .scalars()
-        .all()
-    )
-    collaborator_rows = (
-        await db.execute(
-            select(SessionCollaborator, Session)
-            .join(Session, Session.id == SessionCollaborator.session_id)
-            .where(SessionCollaborator.user_id == user_id, *workspace_filter)
-            .order_by(Session.started_at.desc())
-            .limit(50)
-        )
-    ).all()
-
-    team_project_ids: set[str] = set()
-    user_project_ids: set[str] = set()
-    if owned or collaborator_rows:
-        all_project_ids = {s.project_id for s in list(owned) + [s for _, s in collaborator_rows] if s.project_id}
-        if all_project_ids:
-            rows = (
-                await db.execute(select(Project.id, Project.access_mode).where(Project.id.in_(all_project_ids)))
-            ).all()
-            for pid, mode in rows:
-                if mode == "team":
-                    team_project_ids.add(pid)
-                else:
-                    user_project_ids.add(pid)
-
-    seen: set[str] = set()
-    result: list[tuple[Session, str]] = []
-    for session in owned:
-        if session.id in seen:
-            continue
-        access_role = "owner"
-        if session.project_id and session.project_id in user_project_ids and session.user_id != user_id:
-            access_role = await _session_access_grant_role(db, session.id, user_id)
-        seen.add(session.id)
-        result.append((session, access_role))
-    for collaborator, session in collaborator_rows:
-        if session.id in seen:
-            continue
-        access_role = str(collaborator.role or "observer")
-        seen.add(session.id)
-        result.append((session, access_role))
-    result.sort(key=lambda item: item[0].started_at, reverse=True)
-    return result[:50]
-
-
-async def _session_access_grant_role(db: AsyncSession, session_id: str, user_id: str) -> str:
-    from datetime import datetime
-
-    from ...models import SessionAccess
-
-    now = datetime.utcnow()
-    grant = (
-        await db.execute(
-            select(SessionAccess).where(
-                SessionAccess.session_id == session_id,
-                SessionAccess.user_id == user_id,
-                (SessionAccess.expires_at.is_(None)) | (SessionAccess.expires_at > now),
-            )
-        )
-    ).scalar_one_or_none()
-    if grant is None:
-        return ""
-    return str(grant.access_scope or "read")
 
 
 async def list_session_collaborators(db: AsyncSession, *, session_id: str, current_user: User) -> list[dict]:
@@ -229,3 +89,14 @@ async def add_session_collaborator(
     )
     await db.commit()
     return serialize_collaborator(row)
+
+
+__all__ = [
+    "COLLABORATOR_ROLES",
+    "add_session_collaborator",
+    "get_session_access_role",
+    "list_accessible_sessions",
+    "list_session_collaborators",
+    "require_session_access",
+    "serialize_collaborator",
+]

@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { text, useLocale } from "../../../i18n/index";
 import "./identityPages.css";
 
 // Route: backend/app/api/routes/auth.py (prefix /api/v1/auth, GET /oidc/callback).
@@ -14,6 +15,7 @@ function browserCallbackUrl(): string {
 // behind a proxy the identity provider may need the public origin instead, hence "as seen by this browser". The
 // setup steps themselves are in help/admin/identityProviders.md.
 export function OidcRedirectUri() {
+  const locale = useLocale();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const callbackUrl = browserCallbackUrl();
 
@@ -29,11 +31,12 @@ export function OidcRedirectUri() {
 
   return (
     <div className="admin-panel__field" data-testid="oidc-redirect-uri">
-      <span>Redirect URI (as seen by this browser)</span>
+      <span>{text(locale, "Redirect URI (as seen by this browser)", "Weiterleitungs-URI (aus Sicht dieses Browsers)")}</span>
       <div className="admin-users__callback">
         <code>{callbackUrl}</code>
         <button type="button" className="admin-panel__action-btn" onClick={() => void copy()}>
-          {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy"}
+          {copyState === "copied" ? text(locale, "Copied", "Kopiert")
+            : copyState === "failed" ? text(locale, "Copy failed", "Kopieren fehlgeschlagen") : text(locale, "Copy", "Kopieren")}
         </button>
       </div>
     </div>

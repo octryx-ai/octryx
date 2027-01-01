@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ...models import Task, TaskDependency, TaskStep, User
-from ...services.admin.task._dispatch_binding import require_binding_value, require_bound_state
+from ...services.admin.task.dispatch_binding import require_dispatch
 from ...services.entity_version import snapshot_task_step
 from ...services.task_schedule_authoring import require_task_schedule
 
@@ -111,8 +111,8 @@ async def upsert_task_from_package(
         raise HTTPException(status_code=409, detail=f"Task '{name}' already exists in target project")
     # Checked before any change, so a refused schedule or binding never half-updates an existing task.
     await require_task_schedule(entity.get("schedule"))
-    await require_bound_state(
-        db, binding=require_binding_value(entity.get("dispatch_binding")),
+    await require_dispatch(
+        db, binding=entity.get("dispatch_binding"),
         task_type=str(entity.get("task_type") or "agent_run"),
         config=entity.get("config") if isinstance(entity.get("config"), dict) else {},
         owner_id=existing.owner_id if existing else current_user.id, project_id=target_project_id,

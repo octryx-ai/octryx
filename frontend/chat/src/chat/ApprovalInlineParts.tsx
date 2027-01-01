@@ -4,10 +4,10 @@ import type {
   ApprovalCardAction,
   ApprovalCardModel,
   ApprovalDecisionKind,
-} from "./approvalCardActions";
+} from "../features/approval/approvalCardActions";
 import type { ApprovalInlineView } from "./approvalInlineView";
-import { ApprovalPreview } from "./approval/ApprovalPreview";
-import { RedactedText } from "./redaction/RedactedText";
+import { ApprovalPreview } from "../features/approval/ApprovalPreview";
+import { RedactedText } from "../features/redaction/RedactedText";
 
 type DecisionHandler = (approval: ApprovalSummary, decision: ApprovalDecisionKind) => void;
 

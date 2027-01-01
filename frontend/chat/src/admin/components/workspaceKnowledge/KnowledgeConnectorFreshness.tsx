@@ -1,15 +1,41 @@
-import type { SourceConnector } from "./connectorTypes";
-import { isLocalSnapshot } from "./gitRepositoryScope";
+import type { SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
+import { isLocalSnapshot } from "../../../features/workspaceKnowledge/gitRepositoryScope";
+import { runPageCounts } from "../../../features/workspaceKnowledge/connectorFreshness";
+import type { InstanceScheduler } from "../../../features/workspaceKnowledge/connectorFreshness";
+import { text, useLocale } from "../../../i18n/index";
+import type { Locale } from "../../../i18n/index";
 import {
-  instanceSchedulerText,
-  lastFullPassText,
-  nextRunText,
-  pageCountsText,
-  runModeText,
-  runPageCounts,
-  withheldText,
-} from "./connectorFreshness";
-import type { InstanceScheduler } from "./connectorFreshness";
+  instanceWords,
+  lastFullPassWords,
+  nextRunWords,
+  pageCountsWords,
+  runModeWords,
+  withheldWords,
+} from "./sources/sourceRunText";
+
+// How the last run listed the source and what it changed, or why there is none, and whether one is running now.
+function LastRunText({ connector, locale }: { connector: SourceConnector; locale: Locale }) {
+  const run = connector.last_run;
+  const counts = runPageCounts(run?.report);
+  const mode = runModeWords(locale, connector.kind, run?.report);
+  return (
+    <>
+      {run ? (
+        <>
+          {mode ? <span data-testid="freshness-mode">{mode} · </span> : null}
+          <span>{pageCountsWords(locale, connector.kind, counts)}</span>
+        </>
+      ) : isLocalSnapshot(connector) ? (
+        text(locale, "Uploaded by the launcher; no sync runs.", "Vom Launcher hochgeladen; keine Synchronisierungsläufe.")
+      ) : (
+        text(locale, "Not run yet.", "Noch kein Lauf.")
+      )}
+      {connector.running ? (
+        <span className="admin-panel__muted">{" "}{text(locale, "A run is in progress.", "Ein Lauf ist im Gang.")}</span>
+      ) : null}
+    </>
+  );
+}
 
 // How fresh one connector's knowledge is: how the last run listed the source and what it changed, the
 // last clean full pass, the next scheduled run, whether this instance runs schedules at all (when the server says),
@@ -22,10 +48,8 @@ export function KnowledgeConnectorFreshness({
   connector: SourceConnector;
   instance: InstanceScheduler;
 }) {
-  const run = connector.last_run;
-  const counts = runPageCounts(run?.report);
-  const withheld = withheldText(connector.kind, run?.report);
-  const mode = runModeText(connector.kind, run?.report);
+  const locale = useLocale();
+  const withheld = withheldWords(locale, connector.kind, connector.last_run?.report);
   return (
     // A tab of the source's side panel, whose title names the source: no heading, no extra indent.
     <div data-testid="connector-freshness">
@@ -34,45 +58,33 @@ export function KnowledgeConnectorFreshness({
         style={{ margin: 0 }}
       >
         <div>
-          <dt className="admin-panel__muted">Last run</dt>
+          <dt className="admin-panel__muted">{text(locale, "Last run", "Letzter Lauf")}</dt>
           <dd style={{ margin: 0 }} data-testid="freshness-last-run">
-            {run ? (
-              <>
-                {mode ? <span data-testid="freshness-mode">{mode} · </span> : null}
-                <span>{pageCountsText(connector.kind, counts)}</span>
-              </>
-            ) : isLocalSnapshot(connector) ? (
-              "Uploaded by the launcher; no sync runs."
-            ) : (
-              "Not run yet."
-            )}
-            {connector.running ? (
-              <span className="admin-panel__muted"> A run is in progress.</span>
-            ) : null}
+            <LastRunText connector={connector} locale={locale} />
           </dd>
         </div>
         <div>
-          <dt className="admin-panel__muted">Last full pass</dt>
+          <dt className="admin-panel__muted">{text(locale, "Last full pass", "Letzter vollständiger Durchlauf")}</dt>
           <dd style={{ margin: 0 }} data-testid="freshness-full-pass">
-            {lastFullPassText(connector.kind, connector.cursor)}
+            {lastFullPassWords(locale, connector.kind, connector.cursor)}
           </dd>
         </div>
         <div>
-          <dt className="admin-panel__muted">Next run</dt>
+          <dt className="admin-panel__muted">{text(locale, "Next run", "Nächster Lauf")}</dt>
           <dd style={{ margin: 0 }} data-testid="freshness-next-run">
-            {nextRunText(connector, instance)}
+            {nextRunWords(locale, connector, instance)}
           </dd>
         </div>
         {instance !== "unknown" ? <div>
           <dt className="admin-panel__muted">
-            Scheduled runs on this instance
+            {text(locale, "Scheduled runs on this instance", "Geplante Läufe auf dieser Instanz")}
           </dt>
           <dd
             style={{ margin: 0 }}
             data-testid="freshness-instance"
             data-instance={instance}
           >
-            {instanceSchedulerText(instance)}
+            {instanceWords(locale, instance)}
           </dd>
         </div> : null}
       </dl>

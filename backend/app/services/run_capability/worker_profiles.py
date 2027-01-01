@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from app.tools.capability_requirements import CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
+from app.tool_contracts.capability_requirements import CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
 
 from .classes import RUN_CAPABILITY_CLASS_KEY
 from .declared import (
@@ -18,7 +18,7 @@ from .declared import (
 WORKER_CAPABILITY_PROFILES: Mapping[str, str] = {
     # The Teams voice agent answers questions from its enabled (read) tools.
     "call_agent": CAPABILITY_READ_ONLY,
-    # Posts the reporter's Teams answer as a Jira comment: an external write.
+    # Posts the reporter's Teams answer as a ticket comment: an external write.
     "proactive_teams_reply": CAPABILITY_DELIVER,
     "mcp_governed_knowledge": CAPABILITY_READ_ONLY,
     # A custom REST write reaches an external system; every call waits for approval (``device_external_write``).

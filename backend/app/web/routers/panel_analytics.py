@@ -1,5 +1,6 @@
 """Auto-extracted router module: panel_analytics."""
 
+from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -7,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._governance import (
+from app.schemas.admin.admin_panel import (
     ExportPackageCreateRequest,
     ImportPackageCreateRequest,
     ReportExportCreateRequest,
@@ -29,12 +30,20 @@ from app.services.export_package import (
     list_export_packages,
     list_import_logs,
 )
-from app.web._helpers.api_guards import _require_admin_api
-from app.web._helpers.panel_serializers import _parse_optional_iso_date
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 
 router = APIRouter()
+
+
+def _parse_optional_iso_date(value: str | None, *, field_name: str) -> date | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid {field_name}") from exc
 
 
 @router.get("/chat/api/panel/analytics/daily")
@@ -47,7 +56,7 @@ async def panel_get_analytics_daily(
     limit: int = 30,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await list_analytics_daily(
             db,
@@ -66,7 +75,7 @@ async def panel_get_cost_reports(
     period: str,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     parse_report_period(period)
     return JSONResponse(await list_monthly_cost_reports(db, period=period))
 
@@ -78,7 +87,7 @@ async def panel_get_export_packages(
     limit: int = 20,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await list_export_packages(db, package_type=(package_type or "").strip() or None, limit=limit))
 
 
@@ -88,7 +97,7 @@ async def panel_post_export_package(
     payload: ExportPackageCreateRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    current_user = await _require_admin_api(request, db)
+    current_user = await require_admin_api(request, db)
     return JSONResponse(
         await create_export_package(
             db,
@@ -105,7 +114,7 @@ async def panel_get_export_package(
     package_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await get_export_package(db, package_id=package_id))
 
 
@@ -116,7 +125,7 @@ async def panel_get_import_logs(
     limit: int = 20,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await list_import_logs(db, package_type=(package_type or "").strip() or None, limit=limit))
 
 
@@ -126,7 +135,7 @@ async def panel_post_import_package(
     payload: ImportPackageCreateRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    current_user = await _require_admin_api(request, db)
+    current_user = await require_admin_api(request, db)
     await require_existing_workspace(db, current_user.id, payload.target_project_id)
     return JSONResponse(
         await import_package(
@@ -147,7 +156,7 @@ async def panel_get_report_exports(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await list_report_exports(db, limit=limit))
 
 
@@ -157,7 +166,7 @@ async def panel_post_report_export(
     payload: ReportExportCreateRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    current_user = await _require_admin_api(request, db)
+    current_user = await require_admin_api(request, db)
     return JSONResponse(
         await create_report_export(
             db,
@@ -175,7 +184,7 @@ async def panel_download_report_export(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     row = await get_report_export(db, report_export_id)
     if row.status != "completed" or not row.file_url:
         raise HTTPException(status_code=409, detail="Report export is not ready")

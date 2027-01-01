@@ -134,9 +134,11 @@ test("One list as the entry, a selected workflow fills the window with one way b
   assert.match(page, /<PhasedWorkflowEditor [^>]*onBack=\{toList\}/);
   assert.doesNotMatch(page, /FlowWorkflowEditor|New flow|newFlow/, "no path to the retired flow builder");
   // The filters beyond search fold away.
-  assert.match(page, /aria-controls="workflows-filters"/);
+  const list = read("agentsWorkflows/workflows/WorkflowListView.tsx");
+  assert.match(list, /aria-controls="workflows-filters"/);
+  assert.doesNotMatch(list, /WorkflowDetailDrawer|FlowWorkflowEditor|StepsWorkflowEditor/, "the list only opens the designer");
   const table = read("agentsWorkflows/workflows/WorkflowTable.tsx");
-  assert.match(table, /<th>Workflow<\/th><th>Status<\/th>\{onToggleActive \? <th>On<\/th> : null\}<th>Last changed<\/th><th>By<\/th><th>\{runs\}<\/th>/);
+  assert.deepEqual([...table.matchAll(/\{ id: "(\w+)"/g)].map((match) => match[1]), ["workflow", "status", "active", "changed", "by", "runs"]);
   assert.match(read("agentsWorkflows/canvas/PhasedEditorHeader.tsx"), /← All workflows/);
   assert.match(read("agentsWorkflows/canvas/StepsEditorHeader.tsx"), /← Phases/);
   assert.match(read("agentsWorkflows/canvas/PhasedWorkflowEditor.tsx"), /<StepsWorkflowEditor graphPath=\{phaseGraphPath\(flowId, openPhase\)\}/);
@@ -180,7 +182,9 @@ test("the page asks with the design-system ConfirmDialog; a phase saves drafts a
   const fs = await import("node:fs");
   const read = (path) => fs.readFileSync(new URL(`../../src/admin/components/${path}`, import.meta.url), "utf8");
   const page = read("agentsWorkflows/workflows/WorkflowsPage.tsx");
-  assert.match(page, /<ConfirmDialog title="Leave this workflow\?"/);
+  assert.match(page, /<ConfirmDialog title=\{words\.leaveTitle\}/);
+  const { workflowWords } = await import("../../src/admin/components/agentsWorkflows/workflows/workflowsText.ts");
+  assert.equal(workflowWords("en").leaveTitle, "Leave this workflow?");
   assert.match(page, /const toList = \(\) => leave\(/, "going back to the list waits for unsaved edits");
   assert.match(page, /onDirtyChange=\{setDirty\}/);
   assert.doesNotMatch(page, /window\.confirm/);

@@ -18,7 +18,7 @@ from ...models import (
     WorkItemWorkflowDefinition,
     WorkRepositoryProfile,
 )
-from ..project.private_workspace import refuse_foreign_private
+from ..workspace_access.private_workspace import refuse_foreign_private
 from .access import work_scope_project_ids
 from .workflow_access import CODE_PROJECT_MISMATCH, WORKFLOW_NOT_FOUND
 

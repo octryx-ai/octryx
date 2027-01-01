@@ -4,22 +4,14 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import Any
 
 from ..content_detection.examination import RequestBudget
-from ..model_gateway.litellm.errors import LiteLLMGatewayError
+from ..content_handling.plan import POINT_MODEL_CALL, POINT_MODEL_CALL_DIRECT
+from ..gateway_contract.errors import LiteLLMGatewayError
 from .enforcement_call import FINAL_POLICIES, enforce_call
-from .handling import POINT_MODEL_CALL, POINT_MODEL_CALL_DIRECT
 from .model_call_outcome import CallOutcome
 from .model_call_record import STAGE_CEDAR
-
-
-@dataclass(frozen=True, slots=True)
-class GovernedContentRoute:
-    admission: Any
-    entry: Any
-    admit: Callable[[str], Any]
 
 
 def _point(route: Any) -> str:
@@ -51,4 +43,4 @@ async def enforced_chat(provider: Any, chat: Callable[..., Awaitable[Any]], sign
     return result
 
 
-__all__ = ["GovernedContentRoute", "enforced_chat"]
+__all__ = ["enforced_chat"]

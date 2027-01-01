@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ...models import AgentDefinition, ExportPackage, ImportLog, Skill, Task, User
+from ..content_checksum import checksum_for_content
 from .content import serialize_agent_content, serialize_skill_content, serialize_task_content
 from .core import (
     SUPPORTED_PACKAGE_TYPES,
-    checksum_for_content,
     serialize_export_package_row,
     serialize_import_log_row,
 )
@@ -56,25 +56,13 @@ async def get_export_package(db: AsyncSession, *, package_id: str) -> dict[str, 
     return serialize_export_package_row(row)
 
 
-async def _serialize_skill_content(db: AsyncSession, skill: Skill) -> dict[str, Any] | None:
-    return await serialize_skill_content(db, skill)
-
-
-def _serialize_agent_content(agent: AgentDefinition) -> dict[str, Any]:
-    return serialize_agent_content(agent)
-
-
-async def _serialize_task_content(db: AsyncSession, task: Task) -> dict[str, Any]:
-    return await serialize_task_content(db, task)
-
-
 async def create_export_package(
     db: AsyncSession,
     *,
     current_user: User,
     package_type: str,
     entity_id: str,
-    serialize_task_content_func: SerializeTaskContentFn = _serialize_task_content,
+    serialize_task_content_func: SerializeTaskContentFn = serialize_task_content,
 ) -> dict[str, Any]:
     normalized_type = str(package_type or "").strip().lower()
     if normalized_type not in SUPPORTED_PACKAGE_TYPES:
@@ -83,7 +71,7 @@ async def create_export_package(
         skill = await db.get(Skill, entity_id)
         if skill is None:
             raise HTTPException(status_code=404, detail="Skill not found")
-        content_json = await _serialize_skill_content(db, skill)
+        content_json = await serialize_skill_content(db, skill)
         if content_json is None:
             raise HTTPException(status_code=409, detail="Skill has no published version to export")
         entity_name = skill.name
@@ -95,7 +83,7 @@ async def create_export_package(
         agent = result.scalar_one_or_none()
         if agent is None:
             raise HTTPException(status_code=404, detail="Agent not found")
-        content_json = _serialize_agent_content(agent)
+        content_json = serialize_agent_content(agent)
         entity_name = agent.name
         source_project_id = agent.project_id
     else:
@@ -125,9 +113,6 @@ async def create_export_package(
 
 
 __all__ = [
-    "_serialize_agent_content",
-    "_serialize_skill_content",
-    "_serialize_task_content",
     "create_export_package",
     "get_export_package",
     "list_export_packages",

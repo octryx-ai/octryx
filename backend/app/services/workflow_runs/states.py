@@ -4,16 +4,19 @@ from __future__ import annotations
 
 from typing import Any
 
-KIND_PHASED = "phased"
-
-STATUS_RUNNING = "running"
-STATUS_WAITING = "waiting"
-STATUS_PAUSED = "paused"
-STATUS_COMPLETED = "completed"
-STATUS_STOPPED = "stopped"
-STATUS_FAILED = "failed"
-ACTIVE_STATUSES = frozenset({STATUS_RUNNING, STATUS_WAITING, STATUS_PAUSED})
-TERMINAL_STATUSES = frozenset({STATUS_COMPLETED, STATUS_STOPPED, STATUS_FAILED})
+from ..workflow_run_contracts.lifecycle import (  # noqa: F401 - part of this vocabulary
+    ACTIVE_STATUSES,
+    KIND_PHASED,
+    ROLE_MAIN,
+    RUNTIME_CHAT,
+    STATUS_COMPLETED,
+    STATUS_FAILED,
+    STATUS_PAUSED,
+    STATUS_RUNNING,
+    STATUS_STOPPED,
+    STATUS_WAITING,
+    TERMINAL_STATUSES,
+)
 
 WAITING_REPLY = "waiting_for_reply"
 WAITING_CONFIRMATION = "awaiting_confirmation"
@@ -95,9 +98,6 @@ OUTCOME_STOPPED = "stopped"
 # Only new B versions route to it; there is no cross-owner ``handed_over`` outcome.
 OUTCOME_DONE_WITH_EXCEPTION = "done_with_exception"
 OUTCOMES = frozenset({OUTCOME_DELIVERED, OUTCOME_DONE, OUTCOME_BLOCKED, OUTCOME_STOPPED, OUTCOME_DONE_WITH_EXCEPTION})
-
-ROLE_MAIN = "main"
-RUNTIME_CHAT = "chat"
 
 EVENT_STARTED = "run_started"
 #: Kept in ``run_started.detail`` so an evaluation needs no /metrics.

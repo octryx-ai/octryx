@@ -1,4 +1,4 @@
-"""Evidence, usage, approvals and Jira sync preview recorded with a model-authored Work Plan."""
+"""Evidence, usage, approvals and source sync preview recorded with a model-authored Work Plan."""
 
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ from ....models import (
     WorkItem,
     WorkItemWorkflowDefinition,
 )
+from ....models.runtime.work_persistence_compat import WRITES_KEY
 from ....services.budget import compute_usage_event_cost
 from .llm_work_plan_prompt import WORK_PLAN_PROMPT_VERSION, _objects
-from .plan_records import _jira_sync_preview
+from .plan_records import _source_sync_preview
 
 
 def _merge_required_approvals(plan_data: dict[str, Any], reviewer_payload: dict[str, Any]) -> list[dict[str, Any]]:
@@ -139,7 +140,7 @@ def _usage_prompt_tokens(usage: dict[str, Any]) -> int:
     return max(prompt_tokens, bedrock_total, bedrock_components)
 
 
-def _llm_jira_sync_preview(
+def _llm_source_sync_preview(
     *,
     item: WorkItem,
     plan: WorkChangePlan,
@@ -147,7 +148,7 @@ def _llm_jira_sync_preview(
     target_state: str,
     approval_base_url: str | None,
 ) -> dict[str, Any]:
-    preview = _jira_sync_preview(workflow=workflow, target_state=target_state, source="llm_work_plan_generation")
+    preview = _source_sync_preview(workflow=workflow, target_state=target_state, source="llm_work_plan_generation")
     approval_url = _approval_url(plan, approval_base_url=approval_base_url)
     comment_body = (
         f"Octryx Work Plan v{plan.version} is ready for review.\n\n"
@@ -160,7 +161,7 @@ def _llm_jira_sync_preview(
         **preview,
         "comment_body": comment_body,
         "approval_url": approval_url,
-        "will_mutate_jira": False,
+        WRITES_KEY: False,
     }
 
 

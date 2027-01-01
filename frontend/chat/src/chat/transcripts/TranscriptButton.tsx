@@ -1,8 +1,7 @@
-import { useState } from "react";
-
-import type { TranscriptFilter, TranscriptItem } from "./transcriptModel";
-import { TranscriptViewer } from "./TranscriptViewer";
+import type { TranscriptFilter } from "../../features/transcripts/transcriptModel";
+import { text, useLocale } from "../../i18n/index";
 import { useTranscriptItems } from "./useTranscriptItems";
+import { useTranscriptViewer } from "./useTranscriptViewer";
 
 export function TranscriptIcon() {
   return (
@@ -14,20 +13,12 @@ export function TranscriptIcon() {
   );
 }
 
-export function useTranscriptViewer(items: TranscriptItem[]) {
-  const [open, setOpen] = useState(false);
-  return {
-    available: items.length > 0,
-    open: () => setOpen(true),
-    viewer: open && items.length ? <TranscriptViewer items={items} onClose={() => setOpen(false)} /> : null,
-  };
-}
-
 export function TranscriptLink({ projectId, filter, testId = "transcript-link" }: {
   projectId: string | null | undefined;
   filter: TranscriptFilter;
   testId?: string;
 }) {
+  const locale = useLocale();
   const items = useTranscriptItems(projectId, [filter]);
   const { available, open, viewer } = useTranscriptViewer(items);
   if (!available) return null;
@@ -35,7 +26,7 @@ export function TranscriptLink({ projectId, filter, testId = "transcript-link" }
     <>
       <button type="button" className="ds-link-button transcript-link" data-testid={testId} onClick={open}>
         <TranscriptIcon />
-        <span>Transcript</span>
+        <span>{text(locale, "Transcript", "Transkript")}</span>
       </button>
       {viewer}
     </>

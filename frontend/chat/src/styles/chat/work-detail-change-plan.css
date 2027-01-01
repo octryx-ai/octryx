@@ -48,6 +48,34 @@
   padding: 0.25rem 0.5rem;
 }
 
+/* The state label keeps its own tone and shape inside the row of pills. */
+.work-change-plan__status-row .ds-status {
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-xs);
+}
+
+.work-change-plan__status-row .ds-status--neutral { color: var(--ds-tone-neutral-ink); }
+.work-change-plan__status-row .ds-status--attention { border-color: var(--ds-tone-attention-line); color: var(--ds-tone-attention-ink); }
+.work-change-plan__status-row .ds-status--problem { border-color: var(--ds-tone-problem-line); color: var(--ds-tone-problem-ink); }
+.work-change-plan__status-row .ds-status--success { border-color: var(--ds-tone-success-line); color: var(--ds-tone-success-ink); }
+
+.work-change-plan__toolbar .work-change-plan__next {
+  color: var(--cs-ink);
+  font-size: var(--ds-text-xs);
+}
+
+/* Planned, not observed: said once, above the plan's blocks. */
+.work-change-plan__basis {
+  margin: 0;
+  padding-left: var(--ds-space-2);
+  border-left: 3px solid var(--cs-border-strong);
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.work-change-plan__retry { justify-self: start; }
+
 .work-change-plan__delta,
 .work-change-plan__block,
 .work-change-plan__decision {
@@ -75,7 +103,7 @@
   font-size: var(--ds-text-xs);
 }
 
-/* Long questions, answers and the Jira approval preview wrap inside the drawer; nothing is hidden. */
+/* Long questions, answers and the source approval preview wrap inside the drawer; nothing is hidden. */
 .work-change-plan__toolbar span,
 .work-change-plan__delta span,
 .work-change-plan__block p,
@@ -130,6 +158,11 @@
   .work-impact-map__route {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+@media (max-width: 760px) {
+  .work-change-plan .work-area__button { min-height: var(--ds-control-touch); }
+  .work-change-plan__decision textarea { font-size: var(--ds-text-lg); }
 }
 
 /* The detail sits inside the design system's side panel, which owns the frame and the scrolling. */

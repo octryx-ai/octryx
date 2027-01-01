@@ -15,8 +15,8 @@ from ...models.project.knowledge_source_sync import (
     KnowledgeSourceConnector,
     KnowledgeSourceSyncRun,
 )
+from ..named_connections.error_sentences import RUNTIME_SENTENCES, sentence
 from .contract import USE_KNOWLEDGE, USE_TICKETS
-from .error_sentences import RUNTIME_SENTENCES, sentence
 from .uses_read import iso
 
 MAX_ERRORS = 10

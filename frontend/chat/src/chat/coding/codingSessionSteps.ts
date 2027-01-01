@@ -1,11 +1,14 @@
 import type { CodingSessionDetailData, CodingSessionSummary, CodingSessionTab, CodingValidationEvidence } from "./codingTypes";
 import type { WorkChangePlan } from "../work/workChangePlanTypes";
-import { PLAN_STATUS, planStatusLabel } from "../work/planStatus";
-import { validationLabel, validationOutcome } from "./codingEvidenceModel";
-import { reviewSummaryLabel } from "./codingReviewSummary";
+import { PLAN_STATUS } from "../work/planStatus";
+import { planStatusText } from "../work/workPlansText";
+import { text, type Locale } from "../../i18n/index";
+import { reviewText, statusText, validationText } from "./codingDetailText";
+import { validationOutcome } from "./codingEvidenceModel";
 import { WORK_ACTION_STATES } from "./codingWorkActionModel";
 
-// A plan's intent never completes a step: every state comes from recorded evidence.
+// A plan's intent never completes a step: every state comes from recorded evidence. Titles and fixed summaries are
+// English here and translated where they are shown (detailText); only a summary with a value in it reads the language.
 
 export type CodingStepKey = "plan" | "changes" | "tests" | "pullRequest" | "review" | "done";
 export type CodingSectionKey = CodingStepKey | "rules" | "details";
@@ -28,12 +31,13 @@ type StepInput = {
   latestPlan: WorkChangePlan | null;
   validation: CodingValidationEvidence;
   preparedWorkspaces: number;
+  locale?: Locale;
 };
 
 const RUNNING_STATES = new Set(["approved", "implementing", "testing"]);
 const REVIEW_STATES = new Set(["review_ready", "pr_open", "changes_requested"]);
 
-function planStep({ session, latestPlan }: StepInput): CodingStep {
+function planStep({ session, latestPlan, locale = "en" }: StepInput): CodingStep {
   const at = latestPlan?.approved_at || latestPlan?.updated_at || latestPlan?.created_at || null;
   if (!latestPlan) {
     const planning = session.phase === "ready_to_plan" || session.phase === "planning";
@@ -41,7 +45,8 @@ function planStep({ session, latestPlan }: StepInput): CodingStep {
   }
   const files = latestPlan.planned_files.length;
   const status = latestPlan.status;
-  const summary = `Plan v${latestPlan.version} · ${planStatusLabel(status)}${files ? ` · ${files} file${files === 1 ? "" : "s"} planned` : ""}`;
+  const planned = text(locale, `${files} file${files === 1 ? "" : "s"} planned`, `${files} ${files === 1 ? "Datei" : "Dateien"} geplant`);
+  const summary = `Plan v${latestPlan.version} · ${planStatusText(locale, status)}${files ? ` · ${planned}` : ""}`;
   if (status === PLAN_STATUS.approved) return { key: "plan", title: "Plan", state: "done", summary, at };
   if (status === PLAN_STATUS.rejected || status === PLAN_STATUS.needsClarification || session.state === "needs_replan") {
     return { key: "plan", title: "Plan", state: "problem", summary, at };
@@ -49,21 +54,31 @@ function planStep({ session, latestPlan }: StepInput): CodingStep {
   return { key: "plan", title: "Plan", state: "active", summary, at };
 }
 
-function changesStep({ session, detail, preparedWorkspaces }: StepInput): CodingStep {
+function changeParts({ session, detail, preparedWorkspaces, locale = "en" }: StepInput): string[] {
   const units = detail?.changeUnits || [];
-  const repositories = [...new Set(units.map((unit) => unit.repository_name).filter(Boolean))];
+  const repositories = [...new Set(units.map((unit) => unit.repository_name).filter(Boolean))].join(", ");
   const agent = session.latestAgentSession;
-  const parts = [
-    units.length ? `${units.length} change unit${units.length === 1 ? "" : "s"} in ${repositories.join(", ") || "no repository"}` : "",
-    preparedWorkspaces ? "workspace prepared" : "",
-    agent ? `agent ${agent.run_status || agent.status || "started"}` : "",
+  const agentStatus = agent ? statusText(locale, agent.run_status || agent.status || "started") : "";
+  return [
+    units.length ? text(locale,
+      `${units.length} change unit${units.length === 1 ? "" : "s"} in ${repositories || "no repository"}`,
+      `${units.length} Änderungseinheit${units.length === 1 ? "" : "en"} ${repositories ? `in ${repositories}` : "ohne Repository"}`) : "",
+    preparedWorkspaces ? text(locale, "workspace prepared", "Arbeitsbereich vorbereitet") : "",
+    agent ? text(locale, `agent ${agentStatus}`, `Agent: ${agentStatus}`) : "",
   ].filter(Boolean);
+}
+
+function changesStep(input: StepInput): CodingStep {
+  const { session, preparedWorkspaces, locale = "en" } = input;
+  const agent = session.latestAgentSession;
+  const parts = changeParts(input);
   const summary = parts.length ? `${parts.join(" · ")}.` : "No change yet.";
   const at = agent?.started_at || null;
   // Done only with something to show for it, never "Done · No change yet."
   const prs = session.pullRequests.length;
   if (prs > 0) {
-    const delivered = parts.length ? summary : `Changes are in the linked pull request${prs === 1 ? "" : "s"}.`;
+    const delivered = parts.length ? summary : text(locale, `Changes are in the linked pull request${prs === 1 ? "" : "s"}.`,
+      `Die Änderungen sind ${prs === 1 ? "im verknüpften Pull Request" : "in den verknüpften Pull Requests"}.`);
     return { key: "changes", title: "Changes", state: "done", summary: delivered, at };
   }
   if (session.state === "blocked" && session.phase === "implementing") return { key: "changes", title: "Changes", state: "problem", summary, at };
@@ -71,8 +86,8 @@ function changesStep({ session, detail, preparedWorkspaces }: StepInput): Coding
   return { key: "changes", title: "Changes", state: active ? "active" : "pending", summary, at };
 }
 
-function testsStep({ session, validation }: StepInput): CodingStep {
-  const summary = `${validationLabel(validation)}.`;
+function testsStep({ session, validation, locale = "en" }: StepInput): CodingStep {
+  const summary = `${validationText(locale, validation)}.`;
   const outcome = validationOutcome(validation);
   if (outcome === "passed") return { key: "tests", title: "Tests", state: "done", summary, at: null };
   if (outcome === "failed") return { key: "tests", title: "Tests", state: "problem", summary, at: null };
@@ -80,19 +95,19 @@ function testsStep({ session, validation }: StepInput): CodingStep {
   return { key: "tests", title: "Tests", state: active ? "active" : "pending", summary, at: null };
 }
 
-function pullRequestStep({ session }: StepInput): CodingStep {
+function pullRequestStep({ session, locale = "en" }: StepInput): CodingStep {
   const count = session.pullRequests.length;
   if (!count) return { key: "pullRequest", title: "Pull request", state: "pending", summary: "No pull request yet.", at: null };
   const labels = session.pullRequests.map(pullRequestLabel).join(", ");
-  return { key: "pullRequest", title: "Pull request", state: "done", summary: `${labels} opened.`, at: null };
+  return { key: "pullRequest", title: "Pull request", state: "done", summary: text(locale, `${labels} opened.`, `${labels} geöffnet.`), at: null };
 }
 
-function reviewStep({ session }: StepInput): CodingStep {
+function reviewStep({ session, locale = "en" }: StepInput): CodingStep {
   const approvals = session.approvals;
   if (approvals.requirementsMet) {
     return { key: "review", title: "Review", state: "done", summary: "Every required approval is recorded.", at: null };
   }
-  const summary = `${reviewSummaryLabel(session.review)}.`;
+  const summary = `${reviewText(locale, session.review)}.`;
   if ((approvals.rejected ?? 0) > 0 || session.state === "changes_requested" || session.review.status === "block") {
     return { key: "review", title: "Review", state: "problem", summary, at: null };
   }

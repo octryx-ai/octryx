@@ -29,7 +29,7 @@ from app.services.named_connections.routes_model import (
 )
 from app.services.named_connections.workspace_routes import workspace_routes
 from app.services.secret import set_secret_value
-from app.services.tool_config import merge_tool_configs_into_project_config
+from app.services.workspace_connector_config import merge_tool_configs_into_project_config
 
 FAKE_A = "fake-secret-a"
 FAKE_B = "fake-secret-b"

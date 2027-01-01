@@ -1,7 +1,7 @@
 import { decisionPrimary } from "./decisionCardModel";
 import type { StatusTone } from "../../layout/StatusLabel";
-import { runAdoptedTexts } from "./workflowRunModel";
-import { type RunAction, type WorkflowRun } from "./workflowRunTypes";
+import { runAdoptedTexts } from "../../features/workflowRun/workflowRunModel";
+import { type RunAction, type WorkflowRun } from "../../features/workflowRun/workflowRunTypes";
 
 export type RunStepState = "done" | "active" | "problem" | "pending";
 export type RunStep = { id: string; title: string; state: RunStepState };

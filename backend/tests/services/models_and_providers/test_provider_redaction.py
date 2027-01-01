@@ -2,7 +2,7 @@ import uuid
 
 from app.models import LLMProvider, ProviderOAuthConfig
 from app.services.provider import REDACTED_PROVIDER_SECRET, redact_provider_public_metadata
-from app.web._helpers.panel_serializers import _serialize_provider
+from app.web.panel_payloads import serialize_provider
 
 
 def test_redact_provider_public_metadata_removes_nested_credentials():
@@ -52,7 +52,7 @@ def test_panel_provider_serializer_redacts_config_and_credential_markers():
         is_active=True,
     )
 
-    payload = _serialize_provider(provider)
+    payload = serialize_provider(provider)
 
     assert payload["has_api_key"] is True
     assert payload["api_key_masked"] == "********"

@@ -271,7 +271,7 @@ async def test_the_sign_in_and_setup_pages_say_local_demo_only_in_the_demo(clien
 def test_the_setup_page_names_the_log_command_that_finds_the_code(monkeypatch):
     import re
 
-    from app.web._context import templates
+    from app.web.context import templates
 
     def hint() -> str:
         page = templates.get_template("login.html").render(

@@ -2,9 +2,11 @@
 // button or Escape closes it; the page behind does not scroll while it is open. Rendered into the body: a header with a
 // backdrop filter would otherwise hold the fixed layer inside itself.
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { text, useLocale } from "../i18n/index";
 import { Icon } from "./icons";
+import { useSheetFocus } from "./useSheetFocus";
 
 export function BottomSheet({
   title,
@@ -17,26 +19,23 @@ export function BottomSheet({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  const panel = useRef<HTMLDivElement | null>(null);
+  const closeLabel = text(useLocale(), "Close", "Schließen");
+  const panel = useSheetFocus(onClose);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    panel.current?.focus();
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="m-sheet-layer">
-      <button type="button" className="m-sheet-backdrop" aria-label="Close" tabIndex={-1} onClick={onClose} />
+      <button type="button" className="m-sheet-backdrop" aria-label={closeLabel} tabIndex={-1} onClick={onClose} />
       <div ref={panel} className="m-sheet-panel" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <div className="m-sheet-grip" aria-hidden="true" />
         <header className="m-sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="m-icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="m-icon-button" aria-label={closeLabel} onClick={onClose}>
             <Icon name="close" size={20} />
           </button>
         </header>

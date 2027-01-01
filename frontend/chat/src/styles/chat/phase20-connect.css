@@ -1,0 +1,50 @@
+/* Phase 20.06: notes that lead from an issue to its fix on the problems, connections and integrations pages. */
+.connect-note {
+  margin: 0 0 var(--ds-space-3, 0.75rem);
+  padding: var(--ds-space-2, 0.5rem) var(--ds-space-3, 0.75rem);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.connect-note--problem {
+  border-color: var(--ds-tone-problem-line);
+  background: var(--ds-tone-problem-bg);
+}
+
+.connect-note--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.connect-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.connect-facts dt { color: var(--ds-muted); }
+.connect-facts dd { margin: 0; }
+
+.connect-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connect-list li { display: grid; justify-items: start; gap: 0.125rem; }
+.connect-reason { color: var(--ds-tone-problem-ink); }
+.connect-retry { align-self: flex-start; }
+.problems__no-fix { color: var(--ds-muted); }
+
+@media (max-width: 640px) {
+  .connect-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .connect-facts dd + dt { margin-top: 0.5rem; }
+  .connect-note--row .ds-link-button { min-height: var(--ds-control-touch); }
+}

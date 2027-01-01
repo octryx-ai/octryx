@@ -6,12 +6,13 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from ..litellm.alias_catalog import AliasEntry
-from ..litellm.errors import (
+from ...gateway_contract.alias_entry import AliasEntry
+from ...gateway_contract.errors import (
     GATEWAY_STATE_FALLBACK_VIOLATION,
     GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
     GATEWAY_STATE_UNAVAILABLE,
 )
+from ...gateway_contract.refusals import ERROR_TYPE_API
 from .anthropic_stream import (
     MAX_SSE_EVENT_BYTES,
     REASON_EVENT_TOO_LARGE,
@@ -20,9 +21,9 @@ from .anthropic_stream import (
     REASON_UPSTREAM_STREAM_ERROR,
     Observation,
     RelayRefused,
+    interrupted_message,
     model_match,
 )
-from .refusals import ERROR_TYPE_API
 from .responses_events import (
     _ERROR_TYPE_FOR_CODE,
     EVENT_ARGUMENTS_DONE,
@@ -47,7 +48,7 @@ from .responses_events import (
 )
 from .responses_lifecycle import lifecycle_events
 from .responses_namespaces import NamespaceMap
-from .sse_framing import split_sse_event, sse_event_fields
+from .sse_framing import last_sse_event, split_sse_event, sse_event_fields
 
 REASON_MISSING_RESPONSE_CREATED = "stream_missing_response_created"
 # What a stream may hold while its model is not named yet (``ResponsesSseRelay._hold``).
@@ -96,13 +97,19 @@ class ResponsesSseRelay:
         return out
 
     def finish(self) -> list[bytes]:
-        raw, self._buffer = self._buffer, b""
-        out = self._handle(raw) if raw.strip() else []
+        raw, self._buffer = last_sse_event(self._buffer), b""
+        out = self._handle(raw) if raw else []
         if self._deferred_created is not None and not self.verified:
             raise RelayRefused(GATEWAY_STATE_FALLBACK_VIOLATION, REASON_MODEL_NOT_ADMITTED)  # no event named one
         if self._faked:
             raise RelayRefused(GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION, REASON_MISSING_RESPONSE_CREATED)
         return out
+
+    def interrupted(self) -> list[bytes]:
+        kind = self.observation.upstream_error_type = kept_code("")
+        return [_encode(EVENT_FAILED, {"type": EVENT_FAILED, "response": {
+            "id": self._response_id, "object": "response", "status": "failed", "model": self._entry.alias, "output": [],
+            "error": {"code": kind, "message": interrupted_message(kind)}}})]
 
     def _handle(self, raw: bytes) -> list[bytes]:
         name, data = sse_event_fields(raw)
@@ -115,6 +122,11 @@ class ResponsesSseRelay:
             if isinstance(payload, Mapping) and isinstance(payload.get("type"), str):
                 name = payload["type"]  # the data's own type decides (Codex reads only the data)
         payload = payload if isinstance(payload, Mapping) else {}
+        # Usage first: a call refused or failed below was still billed upstream and is recorded.
+        if isinstance(payload.get("response"), Mapping):
+            self.observation.usage.update(anthropic_usage(payload["response"].get("usage")))
+        if self.observation.upstream_error_type:
+            return []  # the failure ended the answer for the client
         if self._faked:
             return self._faked_stream(name, payload, raw)
         if self._deferred_created is not None and not self.verified:
@@ -124,9 +136,6 @@ class ResponsesSseRelay:
                 self._pending.append(raw)
                 return []
             if name in (EVENT_ERROR, EVENT_FAILED):
-                self.observation.usage.update(anthropic_usage((payload.get("response") or {}).get("usage")
-                                                              if isinstance(payload.get("response"), Mapping)
-                                                              else None))
                 code = _upstream_code(payload)
                 raise RelayRefused(GATEWAY_STATE_UNAVAILABLE, REASON_UPSTREAM_STREAM_ERROR,
                                    upstream_error_type=_ERROR_TYPE_FOR_CODE.get(code, ERROR_TYPE_API))
@@ -207,9 +216,6 @@ class ResponsesSseRelay:
             if isinstance(item, Mapping) and isinstance(item.get("type"), str) and item["type"] in TOOL_CALL_ITEMS:
                 _observe_item(observation, item)
         elif name in (EVENT_ERROR, EVENT_FAILED):
-            response = payload.get("response")
-            if isinstance(response, Mapping):
-                observation.usage.update(anthropic_usage(response.get("usage")))
             code = _upstream_code(payload)
             observation.upstream_error_type = kept_code(code)
             return gateway_failed_event(code, self._entry.alias, self._response_id)

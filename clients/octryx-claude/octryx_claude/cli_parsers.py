@@ -12,6 +12,7 @@ from . import (
     device_cli,
     engine_choice,
     handoff_cli,
+    knowledge_cli,
     mobile_cli,
     profile_choice,
     profiles_cli,
@@ -19,7 +20,7 @@ from . import (
 from .pet import cli as pet_cli
 
 SUBCOMMANDS = ("login", "seat-login", "status", "configure", "api-key-helper", "mcp-headers", "hook", "handoff",
-               "resume", "analyze", "device", "pet", "mobile", "profiles", "context-manager", "acp")
+               "resume", "knowledge", "analyze", "device", "pet", "mobile", "profiles", "context-manager", "acp")
 
 
 def subcommand_parser() -> argparse.ArgumentParser:
@@ -53,6 +54,7 @@ def subcommand_parser() -> argparse.ArgumentParser:
     acp.add_argument("--model", default="", help="Codex: a model alias the Workspace admits (default: the main alias)")
     handoff_cli.add_parsers(sub)
     analyze_cli.add_parser(sub)
+    knowledge_cli.add_parser(sub)
     configure_cli.add_parser(sub)
     device_cli.add_parser(sub)
     pet_cli.add_parser(sub)

@@ -7,9 +7,10 @@ from typing import Protocol
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import Session
-from ..admin.governance.admin_access_service import is_global_admin
-from .collaboration import require_session_access
+from ..session_contracts.access import require_session_access
 
 SESSION_NOT_FOUND_DETAIL = "Session not found"
 
@@ -27,7 +28,7 @@ async def require_session_resource_access(
     not_found_detail: str = SESSION_NOT_FOUND_DETAIL,
 ) -> Session:
     if await is_global_admin(db, user_id):
-        from ..project.private_workspace import refuse_foreign_private  # noqa: PLC0415
+        from ..workspace_access.private_workspace import refuse_foreign_private  # noqa: PLC0415
 
         session = await db.get(Session, str(session_id or ""))
         # Somebody else's private Workspace stays closed to platform admins: as if it did not exist.

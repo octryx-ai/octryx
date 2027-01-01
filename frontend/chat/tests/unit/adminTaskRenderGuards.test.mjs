@@ -35,7 +35,8 @@ test("the Action step form shows its fields, the connector action and its button
   assert.deepEqual(buttons(view).slice(-2), ["Save Step", "Cancel"]);
   assert.match(text(view.root.findByProps({ className: "step-form__title" })), /Fetch tickets/);
   assert.equal(view.root.findByProps({ className: "admin-panel__form-error" }).children[0], "Bad step");
-  assert.equal(view.root.findAll((node) => node.type === "option").length >= 14, true);
+  // Six step types, "None" and the stored connector; the others come from the server's installed list.
+  assert.equal(view.root.findAll((node) => node.type === "option").length, 8);
 });
 
 const guidedProps = (overrides = {}) => ({

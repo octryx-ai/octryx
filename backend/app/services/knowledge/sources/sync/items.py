@@ -18,6 +18,7 @@ from .....models.project.knowledge_source_sync import (
 )
 from ...ledger.errors import EvidenceLedgerContractError
 from ...ledger.lifecycle import tombstone_source
+from .git_products import connector_products
 
 MAX_EXTERNAL_ID_CHARS = 120
 _EXTERNAL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
@@ -40,7 +41,7 @@ class ConnectorRef:
             project_id=row.project_id,
             kind=row.kind,
             connector_key=row.connector_key,
-            products=tuple(row.products or ()),
+            products=connector_products(row),
             version=row.version,
             max_items_per_run=int(row.max_items_per_run),
         )

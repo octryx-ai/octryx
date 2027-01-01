@@ -156,7 +156,7 @@ test("the roles panel shows the catalog, the create panel and the edit panel", (
   const calls = [];
   const record = (name) => (...args) => calls.push([name, ...args]);
   const { AdminRolesPanel } = loadStubbed("admin/components/usersTab/AdminRolesPanel.tsx",
-    ["../AdminHeaderSlot", "./AdminIdentityRoleCatalog", "./AdminRoleEditPanel", "./IdentityCreatePanel"]);
+    ["/AdminHeaderSlot", "./AdminIdentityRoleCatalog", "./AdminRoleEditPanel", "./IdentityCreatePanel"]);
   const role = { id: "r1", name: "ops" };
   const props = { roles: [role, { id: "r2", name: "dev" }], permissionCatalog: [], roleName: "new", roleDescription: "d", roleLoading: "create",
     roleError: "Taken", editingRole: role, showCreateRole: true, setRoleName: record("name"), setRoleDescription: record("description"),

@@ -7,8 +7,8 @@ from typing import Final
 
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, Text
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 TRUST_TRUSTED: Final[str] = "trusted"
@@ -113,7 +113,7 @@ class ContentTrustLabel(WorkspaceBound, Base):
     # Where the content came from
     source_type = Column(String(50), nullable=False, default=SOURCE_RETRIEVED_KNOWLEDGE)
 
-    # Human-readable origin (e.g. "connector:github", "jira-webhook", "uploaded-pdf")
+    # Human-readable origin (e.g. "connector:github", "external-webhook", "uploaded-pdf")
     source_label = Column(String(200), nullable=True)
 
     trust_level = Column(String(20), nullable=False, default=TRUST_UNVERIFIED)

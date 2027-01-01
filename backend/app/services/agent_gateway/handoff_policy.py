@@ -7,9 +7,15 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, Project
-from .handoff_policy_keys import HANDOFF_POLICY_KEY, HandoffPolicy, HandoffPolicyError, normalize_handoff_policy
+from ..work_claims.handoff_policy import (
+    HANDOFF_POLICY_KEY,
+    HandoffPolicy,
+    HandoffPolicyError,
+    normalize_handoff_policy,
+)
 from .policy_keys import AGENT_GATEWAY_POLICY_CONFIG_KEY, AgentGatewayPolicyError
 from .policy_normalize import normalize_agent_gateway_policy
+from .workspace_section import write_gateway_section
 
 AUDIT_ACTION = "admin.agent_gateway.handoff_policy_updated"
 REASON_POLICY_INVALID = "agent_gateway_policy_invalid"
@@ -28,12 +34,7 @@ async def set_workspace_handoff_policy(
         except AgentGatewayPolicyError as error:
             raise HandoffPolicyError(REASON_POLICY_INVALID, error.path) from None
     before = stored.get(HANDOFF_POLICY_KEY) if isinstance(stored, dict) else None
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
-    await apply_project_config_patch(
-        db, project=project, patch={AGENT_GATEWAY_POLICY_CONFIG_KEY: {HANDOFF_POLICY_KEY: section}},
-        actor_user_id=actor_id,
-    )
+    await write_gateway_section(db, project=project, section={HANDOFF_POLICY_KEY: section}, actor_id=actor_id)
     db.add(AuditLog(user_id=actor_id, action=AUDIT_ACTION, resource_type="workspace", resource_id=project.id,
                     details={"before": before, "after": section}))
     await db.flush()

@@ -8,11 +8,11 @@ import pytest
 
 from app.models import Session as AgentSession
 from app.models import SessionCollaborator
-from app.services.session.turn_refusals import TurnRefusal, TurnRefusalState
-from app.services.session.turn_request import SESSION_SCOPE_EXISTING, PreparedTurn, TurnRequest
 from app.services.session.turn_start import prepare_turn
+from app.services.session_contracts.turn_refusals import TurnRefusal, TurnRefusalState
+from app.services.session_contracts.turn_request import SESSION_SCOPE_EXISTING, PreparedTurn, TurnRequest
 from app.services.workflow_routing.proposal_states import WORKFLOW_PROPOSAL_KEY
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from tests.agent_definition_revision_fixtures import admin_user, make_definition, make_member, make_project, make_user
 from tests.services.session import test_direct_agent_proposal_cost_judge as judge
 from tests.support.turn_agent_selection_support import _workspace

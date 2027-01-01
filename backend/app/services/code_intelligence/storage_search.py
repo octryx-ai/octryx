@@ -7,44 +7,81 @@ import base64
 import json
 import os
 import re
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+from octryx_code_intelligence.formats import DEFAULT_NAMES, RESOURCE_SUFFIXES
+from octryx_code_intelligence.resources import MAX_FILE_CHARS, MAX_SQL_CHARS
+from octryx_code_intelligence.sql_manifest import SQL_PLAN_PATH as _SQL_PLAN
+
 from app.services.code_intelligence.storage_capabilities import _binary_available, _find_binary
 from app.services.code_intelligence.storage_constants import _IGNORE_DIRS, _SOURCE_EXTENSIONS, _SYMBOL_PATTERNS
-from app.services.code_intelligence.storage_runtime import _coerce_dict, _coerce_list, _truncate
+from app.services.code_intelligence.storage_runtime import (
+    _code_intelligence_root,
+    _coerce_dict,
+    _coerce_list,
+    _truncate,
+)
 
 
 def _language_for_path(path: Path) -> str | None:
     return _SOURCE_EXTENSIONS.get(path.suffix.lower())
 
 
-def _iter_source_files(repo_root: Path) -> list[Path]:
+def _iter_source_files(
+    repo_root: Path, *, resources_only: bool = False, omissions: set[str] | None = None
+) -> list[Path]:
     files: list[Path] = []
-    for root, dirs, filenames in os.walk(repo_root):
-        dirs[:] = [item for item in dirs if item not in _IGNORE_DIRS and not item.startswith(".cache")]
-        base = Path(root)
+    # Only the host-owned, already filtered Knowledge archive can supply file-only nodes.
+    archive = (
+        resources_only
+        and len(repo_root.parts) >= 5
+        and len(repo_root.name) == 40
+        and repo_root.parent.name == repo_root.parents[2].name
+        and repo_root.parents[3].resolve() == _code_intelligence_root().resolve()
+    )
+    onerror = None if omissions is None else lambda _: omissions.add("unreadable directory")
+    for root, dirs, filenames in os.walk(repo_root, onerror=onerror):
+        if not archive:
+            dirs[:] = [item for item in dirs if item not in _IGNORE_DIRS and not item.startswith(".cache")]
         for filename in filenames:
-            path = base / filename
+            path = Path(root, filename)
             language = _language_for_path(path)
-            if not language:
+            if resources_only:
+                if archive:
+                    parents = path.relative_to(repo_root).parts[:-1]
+                    if (
+                        language
+                        and path.stat().st_size <= 512_000
+                        and not any(p in _IGNORE_DIRS or p.startswith(".cache") for p in parents)
+                    ):
+                        continue
+                    if not path.is_symlink() and path.is_file():
+                        files.append(path)
+                    continue
+                if path.suffix.lower() not in RESOURCE_SUFFIXES and not any(
+                    fnmatchcase(filename, name) for name in DEFAULT_NAMES
+                ):
+                    continue
+            elif not language:
                 continue
+            limit = MAX_SQL_CHARS if path.suffix.lower() == ".sql" or path == repo_root / _SQL_PLAN else MAX_FILE_CHARS
             try:
-                if path.stat().st_size > 512_000:
+                if path.is_symlink():
+                    continue
+                if path.is_file() and path.stat().st_size <= (limit if resources_only else 512_000):
+                    files.append(path)
                     continue
             except OSError:
-                continue
-            files.append(path)
+                pass
+            if omissions is not None:
+                omissions.add("oversized or unreadable file")
     return sorted(files)
 
 
 def _is_ignored_relative_path(path: str) -> bool:
-    parts = Path(path).parts
-    return any(part in _IGNORE_DIRS for part in parts)
-
-
-def _line_number_for_offset(text: str, offset: int) -> int:
-    return text.count("\n", 0, max(0, offset)) + 1
+    return any(part in _IGNORE_DIRS for part in Path(path).parts)
 
 
 def _extract_symbols(text: str, *, language: str, relative_path: str) -> list[dict[str, Any]]:
@@ -55,7 +92,7 @@ def _extract_symbols(text: str, *, language: str, relative_path: str) -> list[di
             name = next((group for group in match.groups() if group), "")
             if not name:
                 continue
-            line = _line_number_for_offset(text, match.start())
+            line = text.count("\n", 0, match.start()) + 1
             key = (name, line, kind)
             if key in seen:
                 continue

@@ -125,7 +125,7 @@ async def test_a_stale_approval_expires_with_a_decision_record(db):
     from datetime import timedelta
 
     from app.models import PolicyDecisionLog
-    from app.services.approval.stale_expiry import expire_stale_approvals
+    from app.services.approval_resolution.stale_expiry import expire_stale_approvals
     from app.time_utils import utc_now
 
     admin = await admin_user(db)

@@ -15,6 +15,7 @@ from ....services.auth import get_current_user
 from ....services.work_role_model import admin_catalog, audit, sso_mapping, workspace_admin
 from ....services.work_role_model.errors import WorkRoleError, may_admin_workspace, require_platform_admin
 from ....services.work_role_model.tool_catalog import tool_catalog
+from ....tool_definitions import get_all_definitions
 
 router = APIRouter(prefix="/api/v1/work-roles", tags=["work-roles"])
 
@@ -170,7 +171,7 @@ async def catalog(function_id: str | None = None, user: User = Depends(get_curre
     if function_id:
         row = await _read(admin_catalog.visible_function(db, user, function_id))
         entries = list(row.tools_json or [])
-    return tool_catalog(entries)
+    return tool_catalog(entries, definitions=get_all_definitions)
 
 
 @router.get("/audit")

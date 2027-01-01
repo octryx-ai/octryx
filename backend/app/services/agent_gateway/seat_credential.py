@@ -16,10 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AgentPresence, User
 from ...models.security.oauth_provider import OAuthGrant
 from ...time_utils import utc_now
+from ..agent_presence.entries import PROFILE_SEAT
+from ..audit_trail.request_scope import record_verified_actor
 from ..data_access import as_viewer, bind_request_viewer
 from ..data_access.machine_principal import integration_owner
-from ..project import get_user_project_ids
-from .contract import (
+from ..gateway_contract.agent import (
     HEADER_SESSION,
     HEADER_WORKSPACE,
     REASON_SESSION_HEADER_INVALID,
@@ -29,10 +30,11 @@ from .contract import (
     STATE_NEEDS_CONFIGURATION,
     STATE_UNAUTHORIZED,
 )
+from ..workspace_access.memberships import get_user_project_ids
 from .identity import GatewayIdentity, GatewayRefusal
+from .session_lapse import is_open
 
 HEADER_SEAT_CREDENTIAL = "x-octryx-seat-credential"
-PROFILE_SEAT = "seat"
 PROFILE_GOVERNED = "governed"
 PROFILES = frozenset({PROFILE_SEAT, PROFILE_GOVERNED})
 LIFETIME_ENV = "OCTRYX_SEAT_CREDENTIAL_HOURS"
@@ -71,7 +73,7 @@ def _session_key(headers: Mapping[str, str]) -> str:
 
 
 def _expired(row: AgentPresence, now: datetime) -> bool:
-    return row.stopped_at is not None or row.seat_credential_expires_at is None or row.seat_credential_expires_at <= now
+    return row.seat_credential_expires_at is None or row.seat_credential_expires_at <= now
 
 
 async def _live_grant(db: AsyncSession, row: AgentPresence) -> OAuthGrant | None:
@@ -97,6 +99,17 @@ async def _live_grant(db: AsyncSession, row: AgentPresence) -> OAuthGrant | None
     return current
 
 
+def _grant_covers(grant: OAuthGrant, workspace_id: str) -> bool:
+    # The gateway's binding semantics (``oauth_provider/resource``): only null is unrestricted; an empty binding, or one
+    # with any malformed entry, grants no Workspace.
+    bound = grant.project_ids
+    if bound is None:
+        return True
+    if not isinstance(bound, list) or not all(isinstance(item, str) and item.strip() for item in bound):
+        return False
+    return workspace_id in {item.strip() for item in bound}
+
+
 async def resolve_seat_identity(db: AsyncSession, headers: Mapping[str, str]) -> GatewayIdentity | GatewayRefusal:
     credential = str(headers.get(HEADER_SEAT_CREDENTIAL) or "").strip()
     if not credential or len(credential) > 200:
@@ -111,6 +124,7 @@ async def resolve_seat_identity(db: AsyncSession, headers: Mapping[str, str]) ->
         identity = await _seat_identity(db, headers, hashed, session_key)
     if isinstance(identity, GatewayIdentity):
         bind_request_viewer(owner.user_id)
+        record_verified_actor(identity.user.id)
     return identity
 
 
@@ -125,7 +139,7 @@ async def _seat_identity(db: AsyncSession, headers: Mapping[str, str], hashed: s
         or not hmac.compare_digest(row.session_key, session_key)
     ):
         return GatewayRefusal(STATE_UNAUTHORIZED, REASON_SEAT_CREDENTIAL_INVALID)
-    if _expired(row, utc_now()):
+    if _expired(row, utc_now()) or not await is_open(db, row):
         return GatewayRefusal(STATE_UNAUTHORIZED, REASON_SEAT_SESSION_EXPIRED)
     workspace = str(headers.get(HEADER_WORKSPACE) or "").strip()
     if workspace and workspace != row.project_id:
@@ -136,9 +150,7 @@ async def _seat_identity(db: AsyncSession, headers: Mapping[str, str], hashed: s
     user = await db.get(User, row.user_id)
     if user is None or not bool(getattr(user, "is_active", True)):
         return GatewayRefusal(STATE_UNAUTHORIZED, REASON_USER_INACTIVE)
-    # The gateway's binding semantics (``oauth_provider/resource``): null or empty is unrestricted.
-    bound = grant.project_ids
-    if isinstance(bound, list) and bound and row.project_id not in bound:
+    if not _grant_covers(grant, row.project_id):
         return GatewayRefusal(STATE_DENIED, REASON_WORKSPACE_NOT_AUTHORIZED)
     if row.project_id not in set(await get_user_project_ids(user.id, db)):
         return GatewayRefusal(STATE_DENIED, REASON_WORKSPACE_NOT_AUTHORIZED)

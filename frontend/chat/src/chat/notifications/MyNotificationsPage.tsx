@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { ConfirmDialog } from "../../admin/components/confirm/ConfirmDialog";
-import { ActionMenu } from "../../admin/components/workflowSurfaces/ActionMenu";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
+import { text, useLocale, type Locale } from "../../i18n/index";
 import { DataTable, type DataTableColumn } from "../../layout/DataTable";
 import { PageHeader } from "../../layout/PageHeader";
 import { StatusLabel } from "../../layout/StatusLabel";
-import { loadSubscriptions, removeSubscription, saveSubscription, sendTest } from "./problemAlertsApi";
+import { loadSubscriptions, removeSubscription, saveSubscription, sendTest } from "../../features/notifications/problemAlertsApi";
 import {
   ALERT_CHANNELS,
-  PROBLEM_EVENT_LABEL,
-  TEST_SENT,
+  channelInfo,
   personalChannelOn,
   personalProblemSubscription,
   problemSubscriptionRequest,
@@ -17,9 +16,18 @@ import {
   type AlertChannel,
   type AlertChannelInfo,
   type NotificationSubscription,
-} from "./problemAlertsModel";
-import { ProblemAlertForm } from "./ProblemAlertForm";
-import "./problemAlerts.css";
+} from "../../features/notifications/problemAlertsModel";
+import {
+  alertChannelText,
+  alertProblem,
+  alertProblemText,
+  channelAlertsText,
+  problemEventText,
+  testSentText,
+  type AlertProblem,
+} from "../../features/notifications/problemAlertsText";
+import { ChannelAlertForm, RemoveAlertDialog } from "./MyNotificationDialogs";
+import "../../features/notifications/problemAlerts.css";
 
 // My settings › Notifications: how the signed-in person hears about run and device problems. In-app (the bell, the
 // companion and the phone) is always on; email, Slack and Teams are the person's own notification subscriptions to
@@ -28,63 +36,59 @@ import "./problemAlerts.css";
 
 type Row = { key: "in_app" } | { key: AlertChannel; info: AlertChannelInfo; subscription: NotificationSubscription | null };
 
-const errorText = (error: unknown) => (error instanceof Error && error.message) || "That did not work. Try again.";
-
 export function MyNotificationsPage() {
+  const locale = useLocale();
   const state = useMyNotifications();
-  const { subscriptions, error, notice, busy, editing, setEditing, removing, setRemoving, removeError, setRemoveError, subscriptionOf } = state;
+  const { subscriptions, problem, testSent, busy, editing, setEditing, removing, setRemoving, removeProblem, setRemoveProblem,
+    subscriptionOf } = state;
   const { toggle, save, test, confirmRemove } = notificationActions(state);
-  const rows: Row[] = [
-    { key: "in_app" },
-    ...ALERT_CHANNELS.map((info) => ({ key: info.key, info, subscription: subscriptionOf(info.key) })),
-  ];
-  const editingInfo = editing ? ALERT_CHANNELS.find((info) => info.key === editing) ?? null : null;
+  const editingInfo = editing ? channelInfo(editing) : null;
+  const eventLabel = problemEventText(locale);
 
   return (
     <>
       <div className="admin-panel__header">
-        <PageHeader eyebrow="My settings" title="Notifications"
-          purpose="How you hear about runs and device jobs that are stuck or failed." />
+        <PageHeader eyebrow={text(locale, "My settings", "Meine Einstellungen")}
+          title={text(locale, "Notifications", "Benachrichtigungen")}
+          purpose={text(locale, "How you hear about runs and device jobs that are stuck or failed.",
+            "Wie Sie von Läufen und Geräteaufträgen erfahren, die hängen oder fehlgeschlagen sind.")} />
       </div>
       <div className="admin-panel__body">
         <div className="admin-panel__stack">
-          {error ? <p className="work-area__error" role="alert">{error}</p> : null}
-          {notice ? <p className="alerts__notice" role="status" data-testid="alerts-notice">{notice}</p> : null}
-          <section className="admin-panel__card" data-testid="my-problem-alerts">
-            <div className="admin-panel__section-header"><span>{PROBLEM_EVENT_LABEL}</span></div>
+          {problem ? <p className="work-area__error" role="alert">{alertProblemText(locale, problem)}</p> : null}
+          {testSent ? <p className="alerts__notice" role="status" data-testid="alerts-notice">{testSentText(locale)}</p> : null}
+          <section className="admin-panel__card my-alerts" data-testid="my-problem-alerts">
+            <div className="admin-panel__section-header"><span>{eventLabel}</span></div>
             <DataTable<Row>
-              label={PROBLEM_EVENT_LABEL}
+              label={eventLabel}
               testId="my-problem-alerts-table"
-              rows={rows}
+              rows={channelRows(subscriptionOf)}
               rowKey={(row) => row.key}
-              loading={subscriptions === null && !error}
+              loading={subscriptions === null && !problem}
               loadingLabel="alert settings"
-              columns={channelColumns(busy, toggle)}
-              rowMenu={(row) => (row.key === "in_app" ? null : channelMenu(row, { setEditing, test, setRemoveError, setRemoving }))}
+              columns={channelColumns(locale, busy, toggle)}
+              rowMenu={(row) => (row.key === "in_app"
+                ? null
+                : channelMenu(locale, row, { setEditing, test, setRemoveProblem, setRemoving }))}
             />
           </section>
         </div>
       </div>
       {editingInfo ? (
-        <ProblemAlertForm
-          title={`${editingInfo.label} alerts`}
-          fixedChannel={editingInfo.key}
-          initial={subscriptionOf(editingInfo.key)}
-          primaryLabel={subscriptionOf(editingInfo.key) ? "Save" : `Turn on ${editingInfo.label} alerts`}
+        <ChannelAlertForm
+          info={editingInfo}
+          subscription={subscriptionOf(editingInfo.key)}
           onClose={() => setEditing(null)}
-          onSave={(draft) => save(editingInfo.key, draft.target, draft.channelConfigId)}
+          onSave={(target, channelConfigId) => save(editingInfo.key, target, channelConfigId)}
         />
       ) : null}
       {removing ? (
-        <ConfirmDialog
-          title={`Remove ${ALERT_CHANNELS.find((info) => info.key === removing.channel_type)?.label ?? "these"} alerts?`}
-          confirmLabel="Remove"
-          error={removeError}
+        <RemoveAlertDialog
+          subscription={removing}
+          problem={removeProblem}
           onCancel={() => setRemoving(null)}
           onConfirm={() => void confirmRemove()}
-        >
-          <span>Problems are no longer sent to <code>{removing.target}</code>.</span>
-        </ConfirmDialog>
+        />
       ) : null}
     </>
   );
@@ -93,45 +97,45 @@ export function MyNotificationsPage() {
 // The person's own subscriptions, loaded once, and the page's switches, form and confirmation state.
 function useMyNotifications() {
   const [subscriptions, setSubscriptions] = useState<NotificationSubscription[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<AlertProblem | null>(null);
+  const [testSent, setTestSent] = useState(false);
   const [busy, setBusy] = useState<AlertChannel | null>(null);
   const [editing, setEditing] = useState<AlertChannel | null>(null);
   const [removing, setRemoving] = useState<NotificationSubscription | null>(null);
-  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [removeProblem, setRemoveProblem] = useState<AlertProblem | null>(null);
 
   const reload = useCallback(async () => {
     setSubscriptions(await loadSubscriptions("personal"));
   }, []);
 
   useEffect(() => {
-    reload().catch((reason) => setError(errorText(reason)));
+    reload().catch((reason) => setProblem(alertProblem(reason)));
   }, [reload]);
 
   const subscriptionOf = (channel: AlertChannel) => personalProblemSubscription(subscriptions ?? [], channel);
-  return { subscriptions, error, setError, notice, setNotice, busy, setBusy, editing, setEditing, removing, setRemoving,
-    removeError, setRemoveError, reload, subscriptionOf };
+  return { subscriptions, problem, setProblem, testSent, setTestSent, busy, setBusy, editing, setEditing, removing, setRemoving,
+    removeProblem, setRemoveProblem, reload, subscriptionOf };
 }
 
-function notificationActions({ subscriptionOf, setEditing, setBusy, setError, setNotice, reload, removing, setRemoving,
-  setRemoveError }: ReturnType<typeof useMyNotifications>) {
+function notificationActions({ subscriptionOf, setEditing, setBusy, setProblem, setTestSent, reload, removing, setRemoving,
+  setRemoveProblem }: ReturnType<typeof useMyNotifications>) {
   const toggle = async (channel: AlertChannel) => {
     const subscription = subscriptionOf(channel);
     if (!subscription) { setEditing(channel); return; }
     setBusy(channel);
-    setError(null);
-    setNotice(null);
+    setProblem(null);
+    setTestSent(false);
     try {
       await saveSubscription("personal", withActive(subscription, !subscription.is_active), subscription.id);
       await reload();
     } catch (reason) {
-      setError(errorText(reason));
+      setProblem(alertProblem(reason));
     } finally {
       setBusy(null);
     }
   };
 
-  // Resolves null when saved, else the server's message for the form.
+  // Resolves null when saved, else the server's message for the form ("" when it gave none).
   const save = async (channel: AlertChannel, target: string, channelConfigId: number | null): Promise<string | null> => {
     const subscription = subscriptionOf(channel);
     try {
@@ -143,30 +147,30 @@ function notificationActions({ subscriptionOf, setEditing, setBusy, setError, se
       await reload();
       return null;
     } catch (reason) {
-      return errorText(reason);
+      return alertProblem(reason).detail ?? "";
     }
   };
 
   const test = async (subscription: NotificationSubscription) => {
-    setError(null);
-    setNotice(null);
+    setProblem(null);
+    setTestSent(false);
     try {
       await sendTest("personal", subscription.id);
-      setNotice(TEST_SENT);
+      setTestSent(true);
     } catch (reason) {
-      setError(errorText(reason));
+      setProblem(alertProblem(reason));
     }
   };
 
   const confirmRemove = async () => {
     if (!removing) return;
-    setRemoveError(null);
+    setRemoveProblem(null);
     try {
       await removeSubscription("personal", removing.id);
       setRemoving(null);
       await reload();
     } catch (reason) {
-      setRemoveError(errorText(reason));
+      setRemoveProblem(alertProblem(reason));
     }
   };
 
@@ -175,47 +179,65 @@ function notificationActions({ subscriptionOf, setEditing, setBusy, setError, se
 
 type ChannelRow = Exclude<Row, { key: "in_app" }>;
 
-function channelColumns(busy: AlertChannel | null, toggle: (channel: AlertChannel) => Promise<void>): DataTableColumn<Row>[] {
+function channelRows(subscriptionOf: (channel: AlertChannel) => NotificationSubscription | null): Row[] {
   return [
-    { key: "channel", header: "Channel", nowrap: true,
-      render: (row) => (row.key === "in_app" ? "In app" : row.info.label) },
-    { key: "covers", header: "What arrives", grow: true,
+    { key: "in_app" },
+    ...ALERT_CHANNELS.map((info) => ({ key: info.key, info, subscription: subscriptionOf(info.key) })),
+  ];
+}
+
+// problemAlerts.css places these columns by position when a phone shows each channel as a block.
+function channelColumns(
+  locale: Locale, busy: AlertChannel | null, toggle: (channel: AlertChannel) => Promise<void>,
+): DataTableColumn<Row>[] {
+  const targetHeader = text(locale, "Sends to", "Geht an");
+  return [
+    { key: "channel", header: text(locale, "Channel", "Kanal"), nowrap: true,
+      render: (row) => (row.key === "in_app" ? text(locale, "In app", "In der App") : alertChannelText(locale, row.info)) },
+    { key: "covers", header: text(locale, "What arrives", "Was ankommt"), grow: true,
       render: (row) => (row.key === "in_app"
-        ? "Problems with your runs and device jobs, in the bell and on your phone"
-        : "Problems in your runs and in the Workspaces you administer") },
-    { key: "target", header: "Sends to", clip: "18rem",
+        ? text(locale, "Problems with your runs and device jobs, in the bell and on your phone",
+          "Probleme mit Ihren Läufen und Geräteaufträgen, in der Glocke und auf Ihrem Telefon")
+        : text(locale, "Problems in your runs and in the Workspaces you administer",
+          "Probleme in Ihren Läufen und in den Arbeitsbereichen, die Sie verwalten")) },
+    { key: "target", header: targetHeader, clip: "18rem",
+      render: (row) => (
+        <span className="my-alerts__target" data-label={targetHeader}>
+          {row.key === "in_app"
+            ? "Octryx"
+            : row.subscription
+              ? <span className="alerts__target" title={row.subscription.target}>{row.subscription.target}</span>
+              : <span className="alerts__muted">{text(locale, "Not set up", "Nicht eingerichtet")}</span>}
+        </span>
+      ) },
+    { key: "state", header: text(locale, "On", "Ein"), nowrap: true, align: "end",
       render: (row) => (row.key === "in_app"
-        ? "Octryx"
-        : row.subscription
-          ? <span className="alerts__target" title={row.subscription.target}>{row.subscription.target}</span>
-          : <span className="alerts__muted">Not set up</span>) },
-    { key: "state", header: "On", nowrap: true, align: "end",
-      render: (row) => (row.key === "in_app"
-        ? <StatusLabel label="Always on" tone="neutral" />
-        : <ChannelSwitch label={row.info.label}
+        ? <StatusLabel label={text(locale, "Always on", "Immer ein")} tone="neutral" />
+        : <ChannelSwitch label={channelAlertsText(locale, row.info)}
             on={personalChannelOn(row.subscription)}
             busy={busy === row.key} onToggle={() => void toggle(row.key)} />) },
   ];
 }
 
-function channelMenu(row: ChannelRow, { setEditing, test, setRemoveError, setRemoving }: {
+function channelMenu(locale: Locale, { key, info, subscription }: ChannelRow, { setEditing, test, setRemoveProblem, setRemoving }: {
   setEditing: (channel: AlertChannel) => void;
   test: (subscription: NotificationSubscription) => Promise<void>;
-  setRemoveError: (error: string | null) => void;
+  setRemoveProblem: (problem: AlertProblem | null) => void;
   setRemoving: (subscription: NotificationSubscription | null) => void;
 }) {
+  const edit = {
+    label: subscription ? text(locale, "Change where it goes…", "Ziel ändern…") : text(locale, "Set up…", "Einrichten…"),
+    onSelect: () => setEditing(key),
+  };
   return (
     <ActionMenu
-      row={{ objectName: `${row.info.label} alerts` }}
-      items={[
-        { label: row.subscription ? "Change where it goes…" : "Set up…", onSelect: () => setEditing(row.key) },
-        ...(row.subscription
-          ? [{ label: "Send test", onSelect: () => void test(row.subscription as NotificationSubscription) }]
-          : []),
-        ...(row.subscription
-          ? [{ label: "Remove…", danger: true, onSelect: () => { setRemoveError(null); setRemoving(row.subscription); } }]
-          : []),
-      ]}
+      row={{ objectName: channelAlertsText(locale, info) }}
+      items={subscription ? [
+        edit,
+        { label: text(locale, "Send test", "Test senden"), onSelect: () => void test(subscription) },
+        { label: text(locale, "Remove…", "Entfernen…"), danger: true,
+          onSelect: () => { setRemoveProblem(null); setRemoving(subscription); } },
+      ] : [edit]}
     />
   );
 }
@@ -226,7 +248,7 @@ function ChannelSwitch({ label, on, busy, onToggle }: { label: string; on: boole
       className={`toggle-switch ${on ? "toggle-switch--on" : ""}`}
       role="switch"
       aria-checked={on}
-      aria-label={`${label} alerts`}
+      aria-label={label}
       aria-disabled={busy}
       tabIndex={0}
       onClick={() => { if (!busy) onToggle(); }}

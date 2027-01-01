@@ -10,8 +10,10 @@ import pytest
 
 import app.services.connector_auth.oidc_client_credentials as oidc
 import app.services.connector_auth.oidc_token_cache as oidc_tokens
+from app.connector_packs.confluence.signin import KEY as CONFLUENCE
+from app.connector_packs.jira.signin import KEY as JIRA
 from app.services.connector_auth.atlassian import auth_headers, request_auth
-from app.services.connector_auth.atlassian_modes import CONFLUENCE, JIRA, AtlassianAuthConfigError
+from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import validate_auth_config
 from tests.support.oidc_stub_support import (
     IDP,
@@ -148,8 +150,8 @@ async def test_the_jira_intake_and_the_state_sync_send_the_token(world, db):
     from app.services.secure_work.jira.jira_state_sync import check_offered_transition
 
     project_id = await _workspace(db, _jira())
-    intake = WorkItemSyncConfig(project_id=project_id, name="oidc", filters_json={}, field_mapping_json={},
-                                sync_options_json={})
+    intake = WorkItemSyncConfig(project_id=project_id, name="oidc", source_type="jira", filters_json={},
+                                field_mapping_json={}, sync_options_json={})
     fetched = await fetch_jira_issues_for_sync(db, config=intake, jql="project = OPS", limit=5)
     assert fetched.get("configured") is not False and world.system_auth == ["Bearer tok-1"]
     item = WorkItem(project_id=project_id, source_type="jira", source_instance="oidc", source_key="OPS-1",
@@ -178,10 +180,10 @@ async def test_a_401_renews_the_token_and_retries_exactly_once(world):
 
 
 async def test_a_second_401_is_the_systems_answer(world):
-    from app.services.connector_test.collab import test_jira_connection
+    from app.connector_packs.jira.health import check as check_jira
 
     world.refuse_all = True
-    result = await test_jira_connection(_jira(), httpx_module=httpx)
+    result = await check_jira(_jira(), httpx_module=httpx)
     assert result["ok"] is False and result["auth_code"] == oidc.CODE_CONNECTOR_UNAUTHORIZED
     assert "technical user" in result["auth_hint"]
     assert len(world.system_requests) == 2 and world.idp.issued == 2, "one retry with a fresh token, no more"
@@ -198,10 +200,10 @@ async def test_a_second_401_is_the_systems_answer(world):
     ((302, {}), oidc.CODE_TOKEN_ENDPOINT_REDIRECT),
 ])
 async def test_every_idp_failure_has_its_code_in_the_connection_test(world, answer, code):
-    from app.services.connector_test.collab import test_confluence_connection
+    from app.connector_packs.confluence.health import check as check_confluence
 
     world.idp.answer = answer
-    result = await test_confluence_connection(_wiki(), httpx_module=httpx)
+    result = await check_confluence(_wiki(), httpx_module=httpx)
     assert result["ok"] is False and result["auth_code"] == code
     assert world.system_requests == [], "nothing reaches the system without a token"
     assert len(world.idp.requests) == 1, "a redirect is never followed, so the secret is sent once"
@@ -213,24 +215,25 @@ async def test_an_unreachable_token_endpoint_is_coded(world):
 
     world.idp.__call__ = down
     world.handle = lambda request: down(request)
-    from app.services.connector_test.collab import test_jira_connection
+    from app.connector_packs.jira.health import check as check_jira
 
-    result = await test_jira_connection(_jira(), httpx_module=httpx)
+    result = await check_jira(_jira(), httpx_module=httpx)
     assert result["auth_code"] == oidc.CODE_TOKEN_ENDPOINT_UNREACHABLE
 
 
 async def test_the_connection_test_succeeds_with_client_credentials(world):
-    from app.services.connector_test.collab import test_confluence_connection, test_jira_connection
+    from app.connector_packs.confluence.health import check as check_confluence
+    from app.connector_packs.jira.health import check as check_jira
 
-    assert (await test_jira_connection(_jira(), httpx_module=httpx))["ok"] is True
-    assert (await test_confluence_connection(_wiki(), httpx_module=httpx))["ok"] is True
+    assert (await check_jira(_jira(), httpx_module=httpx))["ok"] is True
+    assert (await check_confluence(_wiki(), httpx_module=httpx))["ok"] is True
     assert world.idp.issued == 1, "Jira and Confluence of the same client share one token"
 
 
 async def test_a_wrong_secret_is_oidc_invalid_client(world):
-    from app.services.connector_test.collab import test_jira_connection
+    from app.connector_packs.jira.health import check as check_jira
 
-    result = await test_jira_connection(_jira(jira_oidc_client_secret="wrong"), httpx_module=httpx)
+    result = await check_jira(_jira(jira_oidc_client_secret="wrong"), httpx_module=httpx)
     assert result["auth_code"] == oidc.CODE_INVALID_CLIENT and result["ok"] is False
 
 

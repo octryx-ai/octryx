@@ -9,14 +9,14 @@ import pytest
 from fastapi import HTTPException
 
 from app.models import Session as AgentSession
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.rest_connector.definitions import admin_test_call, get_definition, recent_calls, update_operation
 from app.services.rest_connector.executor import execute_rest_tool
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.services.tool_approval.write_kinds import unattended_external_write
+from app.tool_definitions.rest_tool_classes import forget_rest_tools
 from app.tools.capability_requirements import tool_required_capability
 from app.tools.context import ToolContext
-from app.tools.definitions.rest_tool_classes import forget_rest_tools
 from app.tools.registry import execute_tool, execute_tool_with_plugins
 from tests.egress_support import public_source_dns  # noqa: F401 - fixture
 from tests.services.rest_connector.rest_connector_writes_support import (  # noqa: F401

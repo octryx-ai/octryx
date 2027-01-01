@@ -6,6 +6,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.services.mcp_server_catalog import server_catalog
+
 from ..services.mcp_access_policy import blocked_mcp_server_result, mcp_access_for_context
 from ..services.mcp_governance.resource_arguments import MCP_RESOURCE_ID_PARAM, governed_argument_value
 from ..services.mcp_governance.resource_audit import (
@@ -44,8 +46,6 @@ async def _configured_server_names(context: ToolContext) -> list[str]:
 async def _connect_registry_server(server_name: str, context: ToolContext, manager: Any) -> bool:
     if context.db is None:
         return False
-    from app.web._helpers.context_runtime import _MCP_CATALOG
-
     from ..services.mcp_server_registry_connections import connect_mcp_server
     from ..services.mcp_workspace_context import resolve_workspace_context
 
@@ -57,7 +57,7 @@ async def _connect_registry_server(server_name: str, context: ToolContext, manag
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=context.user_id,
             mcp_client_manager=manager,
         )

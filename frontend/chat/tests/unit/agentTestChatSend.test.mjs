@@ -6,7 +6,7 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import { agentTestChatHref } from "../../src/admin/components/agentsTab/agentWorkspaceModel.ts";
 import { useChatBootstrapState } from "../../src/chat/useChatBootstrapState.ts";
-import { buildChatSendBody } from "../../src/chat/chatSendPayload.ts";
+import { buildChatSendBody } from "../../src/features/composer/chatSendPayload.ts";
 const { act } = TestRenderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -12,7 +12,10 @@ import {
   budgetPayload,
   draftsFromSettings,
   emptyBudget,
+  environmentLabel,
   isNoLimit,
+  limitLabel,
+  limitScope,
   limitsPayload,
   overrideCount,
   readOverview,
@@ -56,4 +59,16 @@ test("a budget needs a scope target, an amount above zero and ordered percentage
     name: "Claims Desk · Month", project_id: "w1", reset_period: "monthly", monthly_cost_limit: 800,
     warn_at_percent: 80, block_at_percent: 100, is_active: true,
   });
+  assert.equal(budgetPayload({ ...emptyBudget(), targetId: "w1", amount: "800" }, names, "de").payload.name,
+    "Claims Desk · Month", "the stored name does not depend on the admin's language");
+});
+
+test("every limit has a German label and scope; an unknown environment limit keeps the server's label", () => {
+  for (const row of LIMIT_ROWS) {
+    assert.notEqual(limitLabel(row, "de"), row.label, row.key);
+    assert.notEqual(limitScope(row, "de"), row.appliesTo, row.key);
+    assert.equal(limitLabel(row), row.label);
+  }
+  assert.equal(environmentLabel({ key: "rate_limit_auth_per_min", label: "Sign-in attempts per minute" }, "de"), "Anmeldeversuche pro Minute");
+  assert.equal(environmentLabel({ key: "new_limit", label: "New limit" }, "de"), "New limit");
 });

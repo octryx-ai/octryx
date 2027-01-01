@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models import AgentBoardMessage, AuditLog, Notification
 from app.models.worker.teaming import NotificationPreference
-from app.services.mcp_agent_board_tools import board_tool_handlers
+from app.services.agent_board.tool_handlers import board_tool_handlers
 from tests.agent_board.board_rest_support import _decide, _get, _post, team  # noqa: F401
 from tests.agent_board.support import scope_for, seed_item
 

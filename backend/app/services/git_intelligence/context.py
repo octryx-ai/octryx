@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.compatibility.knowledge import read_ticket, related_tickets, ticket_fields
 from app.services.git_intelligence.analysis import RunGitFn, git_coupling_map_impl
 from app.services.git_intelligence.change_summary import git_change_summary_impl
 from app.services.git_intelligence.diagnostics import git_hotspot_analysis_impl
@@ -111,12 +112,12 @@ async def git_pr_context_impl(
         project_config=project_config,
     )
     relevant_hotspots = [item for item in hotspots.get("hotspots", []) if item.get("file") in normalized_files][:10]
-    related_jira = sorted(
+    related = sorted(
         {
-            item["jira"]
+            ticket
             for bucket in ("bug_fixes", "refactors", "features")
             for item in history.get("summary", {}).get(bucket, [])
-            if item.get("jira")
+            if (ticket := read_ticket(item))
         }
     )
     return {
@@ -126,7 +127,7 @@ async def git_pr_context_impl(
         "history_summary": history,
         "coupling": coupling,
         "hotspots": relevant_hotspots,
-        "related_jira": related_jira,
+        **related_tickets(related),
     }
 
 
@@ -144,7 +145,7 @@ def _history_knowledge(
                     "date": item["date"],
                     "decision": item["message"],
                     "reason": f"Extracted from commit '{item['message']}'",
-                    "jira": item.get("jira"),
+                    **ticket_fields(read_ticket(item)),
                 }
             )
     for item in summary.get("summary", {}).get("bug_fixes", []):
@@ -152,7 +153,7 @@ def _history_knowledge(
             {
                 "pattern": item["message"],
                 "fixed_in": item["date"],
-                "watch_for": item.get("jira"),
+                "watch_for": read_ticket(item),
             }
         )
     if "api_contracts" in extract_types:

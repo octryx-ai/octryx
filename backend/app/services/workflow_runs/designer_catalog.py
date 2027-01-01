@@ -62,9 +62,6 @@ CHECK_LABELS: dict[str, str] = {
 }
 
 ACTION_LABELS: dict[str, str] = {
-    "jira.create_issue": "Create the Jira issue",
-    "jira.comment": "Comment on the Jira issue",
-    "jira.transition": "Move the Jira issue",
     "scm.create_branch": "Create a branch",
     "scm.push": "Push the commits",
     "scm.open_pr": "Open a pull request",
@@ -106,10 +103,10 @@ async def _agents(db: AsyncSession) -> list[dict[str, str]]:
 
 
 def _tools() -> list[str]:
-    from ...tools.definitions.connector_ownership import SERVICE_ONLY_TOOLS
-    from ...tools.registry import TOOL_REGISTRY
+    from app.tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+    from app.tool_contracts.connector_ownership import SERVICE_ONLY_TOOLS
 
-    return sorted(TOOL_REGISTRY.keys() - SERVICE_ONLY_TOOLS)
+    return sorted(BUILT_IN_TOOL_NAMES - SERVICE_ONLY_TOOLS)
 
 
 def _check_types() -> list[dict[str, Any]]:
@@ -120,11 +117,19 @@ def _check_types() -> list[dict[str, Any]]:
 
 
 def _platform_actions() -> list[dict[str, Any]]:
+    from .platform.availability import action_available
     from .platform.catalog import ACTION_ROUTES, ACTIONS
 
-    return [{"key": key, "label": ACTION_LABELS.get(key, _words(key)),
+    return [{"key": key, "label": ACTIONS[key].label or ACTION_LABELS.get(key) or _words(key),
              "routes": sorted(ACTION_ROUTES.get(key) or _DEFAULT_ACTION_ROUTES)}
-            for key in sorted(ACTIONS)]
+            for key in sorted(ACTIONS) if action_available(key)]
+
+
+def _watch_conditions() -> list[str]:
+    from .platform.availability import condition_available, provider_conditions
+
+    known = WATCH_CONDITIONS | set(provider_conditions())
+    return sorted(condition for condition in known if condition_available(condition))
 
 
 async def _workflows(db: AsyncSession) -> list[dict[str, str]]:
@@ -152,7 +157,7 @@ async def designer_catalog(db: AsyncSession, *, project_id: str | None = None) -
         "workflows": await _workflows(db),
         "platformActions": _platform_actions(),
         "confirmationSubjects": sorted(CONFIRMATION_SUBJECTS),
-        "watchConditions": sorted(WATCH_CONDITIONS),
+        "watchConditions": _watch_conditions(),
         "outcomes": sorted(OUTCOMES),
         "deciders": [*DECIDERS, *(f"role:{key}" for key in sorted(WORK_ROLE_KEYS))],
         "workItemFields": await work_item_fields(db, project_id=project_id),

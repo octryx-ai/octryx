@@ -1,6 +1,9 @@
+
 import re
 from pathlib import Path
 from typing import Any
+
+from app import provider_policy
 
 _SHAPE_LIBRARY_DIR = Path(__file__).with_name("shape_libraries")
 _GLOBAL_SHAPE_ALIASES = {
@@ -163,8 +166,7 @@ _SHAPE_ALIASES_BY_LIBRARY: dict[str, dict[str, str]] = {
     },
     "atlassian": {
         "bitbucket": "Bitbucket_Logo",
-        "confluence": "Confluence_Logo",
-        "jira": "Jira_Logo",
+        **provider_policy.mapping("DIAGRAM_ICONS"),
         "trello": "Trello_Logo",
     },
     "sap": {
@@ -181,10 +183,9 @@ _SHAPE_ALIASES_BY_LIBRARY: dict[str, dict[str, str]] = {
     },
     "webicons": {
         "bitbucket": "bitbucket",
-        "confluence": "confluence",
+        **{key: key for key in provider_policy.mapping("DIAGRAM_ICONS")},
         "github": "github",
         "gitlab": "gitlab",
-        "jira": "jira",
         "slack": "slack",
     },
 }
@@ -196,11 +197,13 @@ def available_shape_libraries() -> list[str]:
 
 def load_shape_library(
     library: str,
-    requested_shape_names: list[str],
+    requested_shape_names: list[str] | None,
 ) -> dict[str, Any]:
     library_path = _SHAPE_LIBRARY_DIR / f"{library}.md"
     content = library_path.read_text(encoding="utf-8")
     prefix, usage_xml, available_shapes = _extract_shape_library_metadata(content)
+    if requested_shape_names is None:  # None asks for every shape; an empty list asks for none.
+        requested_shape_names = list(available_shapes)
     matched_shapes, missing_shape_names = _match_shape_names(
         available_shapes,
         requested_shape_names,

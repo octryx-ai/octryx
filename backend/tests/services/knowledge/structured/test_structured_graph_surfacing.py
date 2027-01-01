@@ -17,7 +17,8 @@ from app.services.knowledge.structured.build_slice import run_build_slice
 from app.services.knowledge.structured.build_states import TRIGGER_MANUAL
 from app.services.knowledge.structured.facts import node_id
 from app.services.knowledge.structured.workspace_graph import build_workspace_graph
-from app.services.mcp_governed_knowledge import McpCaller, run_governed_mcp_tool
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import run_governed_mcp_tool
 from app.tools.knowledge_evidence.search import KnowledgeSearchTool
 from tests.knowledge_evidence_seed_support import seed_workspace, tool_context
 from tests.knowledge_evidence_text_support import unfenced

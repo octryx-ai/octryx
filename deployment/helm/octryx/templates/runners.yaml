@@ -91,6 +91,121 @@ spec:
           configMap: {name: {{ $fullname }}-runner-gateway}
         - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
 ---
+{{- $identity := .Values.runners.identityClaim | default "" }}
+{{- if and $identity (or (not .Values.runners.splitNonRoot) (gt (int .Values.runners.replicas) 1)) }}
+{{- fail "runners.identityClaim requires splitNonRoot and at most one replica" }}
+{{- end }}
+{{- if .Values.runners.splitNonRoot }}
+# The launcher owns the join secret. Its child runs in the other container.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-runner
+  labels: {{- include "octryx.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.runners.replicas }}
+  {{- if $identity }}
+  strategy: {type: Recreate}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "octryx.selector" (dict "root" . "component" "runner") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "octryx.labels" . | nindent 8 }}
+        app.kubernetes.io/component: runner
+    spec:
+      {{- with .Values.runners.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+        runAsNonRoot: true
+        fsGroup: 10002
+        {{- if $identity }}
+        # Preserve private launcher file modes when reattaching the same claim.
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
+      initContainers:
+        - name: prepare
+          image: {{ include "octryx.image" .Values.images.runnerGateway }}
+          command: ["/bin/sh","-ec","umask 007; mkdir -p /state/root /work/root; chmod 3770 /state/root; chmod 2770 /work/root"]
+          securityContext: &locked
+            runAsUser: 10001
+            runAsGroup: 10002
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+            - {name: workspace, mountPath: /work}
+      containers:
+        - name: runner
+          image: {{ include "octryx.image" .Values.images.runner }}
+          command: ["/usr/bin/tini","--","/opt/octryx/venv/bin/python","-I","/opt/split/runner.py","launcher"]
+          securityContext: *locked
+          env:
+            - {name: OCTRYX_BASE_URL, value: "http://{{ $fullname }}-runner-gateway:8000"}
+            - {name: OCTRYX_RUNNER_RUNTIME, value: {{ .Values.runners.runtimeClassName | quote }}}
+            - {name: OCTRYX_AGENT_UID, value: "10002"}
+            - {name: OCTRYX_SPLIT_RUNNER, value: "1"}
+            - {name: OCTRYX_SHARED_STATE, value: "1"}
+            {{- if $identity }}
+            - {name: OCTRYX_RUNNER_IDENTITY_DIR, value: /var/lib/octryx-identity}
+            {{- end }}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          volumeMounts:
+            - {name: join, mountPath: /run/secrets/octryx, readOnly: true}
+            - {name: private-tmp, mountPath: /tmp}
+            {{- if $identity }}
+            - {name: identity, mountPath: /var/lib/octryx-identity}
+            {{- end }}
+            - {name: channel, mountPath: /run/agent, readOnly: true}
+            - {name: home, mountPath: /tmp/agent-home}
+            - {name: workspace, mountPath: /workspace, subPath: root}
+            - {name: state, mountPath: /var/lib/octryx, subPath: root}
+        - name: agent
+          image: {{ include "octryx.image" .Values.images.runner }}
+          command: ["/usr/bin/tini","--","/opt/octryx/venv/bin/python","-I","/opt/split/runner.py","agent"]
+          securityContext:
+            runAsUser: 10002
+            runAsGroup: 10002
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources: {{- toYaml .Values.resources.runner | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: channel, mountPath: /run/agent}
+            - {name: home, mountPath: /tmp/agent-home}
+            - {name: workspace, mountPath: /workspace, subPath: root}
+            - {name: state, mountPath: /var/lib/octryx, subPath: root}
+      volumes:
+        - {name: private-tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: home, emptyDir: {sizeLimit: 256Mi}}
+        - {name: channel, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        - name: join
+          secret:
+            secretName: {{ $secret }}
+            items: [{key: RUNNER_JOIN_SECRET, path: runner-join}]
+            defaultMode: 0440
+        - {name: tmp, emptyDir: {sizeLimit: {{ .Values.runners.storage.tmp }}}}
+        - {name: workspace, emptyDir: {sizeLimit: {{ .Values.runners.storage.workspace }}}}
+        {{- if $identity }}
+        - name: identity
+          persistentVolumeClaim: {claimName: {{ $identity | quote }}}
+        {{- end }}
+        # Sessions remain ephemeral even with a dedicated launcher identity.
+        - {name: state, emptyDir: {medium: Memory, sizeLimit: {{ .Values.runners.storage.state }}}}
+{{- else }}
 # Server runners: Codex sessions in pods of their own. Root only hands the writable places to their owners
 # (docker/runner/entry.sh); the launcher keeps SETUID/SETGID, the agent's account nothing.
 apiVersion: apps/v1
@@ -151,6 +266,7 @@ spec:
         - {name: workspace, emptyDir: {sizeLimit: {{ .Values.runners.storage.workspace }}}}
         # The device credential lives here: in memory, gone with the pod.
         - {name: state, emptyDir: {medium: Memory, sizeLimit: {{ .Values.runners.storage.state }}}}
+{{- end }}
 {{- if .Values.runners.networkPolicy.enabled }}
 ---
 # A runner reaches its gateway and the cluster DNS, nothing else; nothing reaches a runner.

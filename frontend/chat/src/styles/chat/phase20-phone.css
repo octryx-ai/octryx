@@ -1,0 +1,95 @@
+/* The standalone phone app (src/mobile): long names, failed loads and the decision bar. Imported after mobile.css. */
+
+/* Names wrap to two lines instead of ending at the first; a long word or path breaks. */
+.m-row-text > b:not(.m-wrap),
+.m-top-text strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.m-ops-card .m-row-text > b,
+.m-ops-card .m-row-text > span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.m-item-title,
+.m-run-position,
+.m-panel p,
+.m-banner,
+.m-empty,
+.m-comment,
+.m-list li,
+.m-ops-count-label {
+  overflow-wrap: anywhere;
+}
+.m-command {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.m-load-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-3);
+}
+.m-load-problem > p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+.m-load-problem > button {
+  flex: none;
+}
+
+/* A long preview scrolls behind the decision; the bar covers the card's tint in both themes. */
+.m-approval-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0 -1rem -1rem;
+  padding: 0.75rem 1rem calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+  border-top: 1px solid var(--m-line);
+  border-radius: 0 0 var(--m-radius) var(--m-radius);
+  background: var(--m-bg);
+}
+.m-approval-bar > p {
+  margin: 0;
+}
+
+.m-compose:has(.m-compose-note) {
+  flex-wrap: wrap;
+}
+.m-compose-note {
+  flex: 1 0 100%;
+}
+.m-page-label {
+  margin: 0 0 var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 359px) {
+  .m-ops-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .m-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* On a wide window the header, the page and the composer share one readable column. */
+@media (min-width: 900px) {
+  .m-screen > .m-top,
+  .m-screen > .m-body,
+  .m-screen > .m-compose {
+    padding-inline: max(var(--m-gutter), calc((100% - 760px) / 2));
+  }
+}

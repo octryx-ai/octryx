@@ -7,20 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._runtime import ChannelCreateRequest, ChannelUpdateRequest
-from app.services.admin.connector._admin_channel_instances import create_channel as admin_create_channel
-from app.services.admin.connector._admin_channel_instances import delete_channel as admin_delete_channel
-from app.services.admin.connector._admin_channel_instances import get_channel_details as admin_get_channel_details
-from app.services.admin.connector._admin_channel_instances import (
-    list_available_channels as admin_list_available_channels,
-)
-from app.services.admin.connector._admin_channel_instances import (
-    list_configured_channels as admin_list_configured_channels,
-)
-from app.services.admin.connector._admin_channel_instances import reload_channel as admin_reload_channel
-from app.services.admin.connector._admin_channel_instances import update_channel as admin_update_channel
-from app.services.admin.connector._admin_channel_sessions import list_call_sessions as admin_list_call_sessions
-from app.services.admin.connector._admin_channel_sessions import list_channel_sessions as admin_list_channel_sessions
+from app.schemas.admin.admin_panel import ChannelCreateRequest, ChannelUpdateRequest
 from app.services.admin.connector.admin_channel_service import (
     create_channel_delivery_target as admin_create_channel_delivery_target,
 )
@@ -33,7 +20,16 @@ from app.services.admin.connector.admin_channel_service import (
 from app.services.admin.connector.admin_channel_service import (
     list_channel_delivery_targets as admin_list_channel_delivery_targets,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.services.admin.connector.channel_lifecycle import create_channel as admin_create_channel
+from app.services.admin.connector.channel_lifecycle import delete_channel as admin_delete_channel
+from app.services.admin.connector.channel_lifecycle import reload_channel as admin_reload_channel
+from app.services.admin.connector.channel_lifecycle import update_channel as admin_update_channel
+from app.services.admin.connector.channel_views import get_channel_details as admin_get_channel_details
+from app.services.admin.connector.channel_views import list_available_channels as admin_list_available_channels
+from app.services.admin.connector.channel_views import list_call_sessions as admin_list_call_sessions
+from app.services.admin.connector.channel_views import list_channel_sessions as admin_list_channel_sessions
+from app.services.admin.connector.channel_views import list_configured_channels as admin_list_configured_channels
+from app.web.route_security import require_admin_api
 
 from ...services.access_control import require_existing_workspace
 from .panel_mcp_servers import router as panel_mcp_servers_router
@@ -44,7 +40,7 @@ router = APIRouter()
 @router.get("/chat/api/panel/channels")
 async def panel_list_channels(request: Request, db: AsyncSession = Depends(get_db)):
     """Return only channels that have been explicitly configured (DB rows)."""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...plugins import plugin_manager
 
     return JSONResponse(await admin_list_configured_channels(db, request=request, plugin_manager=plugin_manager))
@@ -53,7 +49,7 @@ async def panel_list_channels(request: Request, db: AsyncSession = Depends(get_d
 @router.get("/chat/api/panel/channels/available")
 async def panel_list_available_channels(request: Request, db: AsyncSession = Depends(get_db)):
     """Return channel templates that can be instantiated multiple times."""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...plugins import plugin_manager
 
     return JSONResponse(await admin_list_available_channels(request=request, plugin_manager=plugin_manager))
@@ -65,7 +61,7 @@ async def panel_list_channel_sessions(
     db: AsyncSession = Depends(get_db),
     limit: int = 50,
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_channel_sessions(db, limit=limit))
 
 
@@ -75,13 +71,13 @@ async def panel_list_call_sessions(
     db: AsyncSession = Depends(get_db),
     limit: int = 50,
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_call_sessions(db, limit=limit))
 
 
 @router.get("/chat/api/panel/channel-delivery-targets")
 async def panel_list_channel_delivery_targets(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_channel_delivery_targets(db))
 
 
@@ -92,7 +88,7 @@ async def panel_list_channel_delivery_log(
     limit: int = 100,
     status: str | None = None,
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_channel_delivery_logs(db, limit=limit, status_filter=status))
 
 
@@ -102,7 +98,7 @@ async def panel_create_channel_delivery_target(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(await admin_create_channel_delivery_target(db, body=payload, admin_id=admin.id))
 
 
@@ -112,13 +108,13 @@ async def panel_delete_channel_delivery_target(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(await admin_delete_channel_delivery_target(db, target_id=target_id, admin_id=admin.id))
 
 
 @router.get("/chat/api/panel/channels/{channel_id}")
 async def panel_get_channel(channel_id: int, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from ...plugins import plugin_manager
 
     return JSONResponse(
@@ -128,7 +124,7 @@ async def panel_get_channel(channel_id: int, request: Request, db: AsyncSession 
 
 async def _refuse_private_channel(db: AsyncSession, project_id: object) -> JSONResponse | None:
     # A channel never runs turns in a private Workspace: its sender mappings could act as the owner.
-    from ...services.project.private_workspace import private_project  # noqa: PLC0415
+    from ...services.workspace_access.private_workspace import private_project  # noqa: PLC0415
 
     if isinstance(project_id, str) and project_id and await private_project(db, project_id) is not None:
         return JSONResponse({"detail": "Channels are not available in a private Workspace.",
@@ -142,7 +138,7 @@ async def panel_create_channel(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.project_id)
     if (refused := await _refuse_private_channel(db, payload.model_dump().get("project_id"))) is not None:
         return refused
@@ -166,7 +162,7 @@ async def panel_update_channel(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     await require_existing_workspace(db, admin.id, payload.project_id)
     if (refused := await _refuse_private_channel(db, payload.model_dump().get("project_id"))) is not None:
         return refused
@@ -186,7 +182,7 @@ async def panel_update_channel(
 
 @router.delete("/chat/api/panel/channels/{channel_id}")
 async def panel_delete_channel(channel_id: int, request: Request, db: AsyncSession = Depends(get_db)):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     from ...plugins import plugin_manager
 
     return JSONResponse(
@@ -196,7 +192,7 @@ async def panel_delete_channel(channel_id: int, request: Request, db: AsyncSessi
 
 @router.post("/chat/api/panel/channels/{channel_id}/reload")
 async def panel_reload_channel(channel_id: int, request: Request, db: AsyncSession = Depends(get_db)):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     from ...plugins import plugin_manager
 
     return JSONResponse(

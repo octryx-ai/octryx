@@ -11,18 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
-from ....services.access_control import _user_is_admin
+from ....services.access_control import user_is_admin
+from ....services.approval_resolution.self_approval import self_approve_review
 from ....services.auth import get_current_user
 from ....services.content_detection.custom_definitions import DetectorSetError
 from ....services.policy_engine import store, store_publish
 from ....services.policy_engine.admin import PolicyEngineSettingError, engine_status, set_mode
 from ....services.policy_engine.baseline import load_baseline
 from ....services.policy_engine.custom_policies import CustomPolicyError, check_custom_policies
-from ....services.policy_engine.decision_log import query_decisions, serialize_decision
 from ....services.policy_engine.policy_edits import PolicyEditError, save_set
 from ....services.policy_engine.review import history_rows, review_view
-from ....services.policy_engine.runtime import refresh_policy_runtime
-from ....services.policy_engine.schema import ACTIONS, SCHEMA_VERSION, schema_text
+from ....services.policy_evaluation.decision_log import query_decisions, serialize_decision
+from ....services.policy_evaluation.runtime import refresh_policy_runtime
+from ....services.policy_evaluation.schema import ACTIONS, SCHEMA_VERSION, schema_text
 
 router = APIRouter(prefix="/api/v1/admin/policy-engine", tags=["policy-engine"])
 
@@ -51,7 +52,7 @@ class PublishRequest(BaseModel):
 async def require_admin(
     current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> User:
-    if not await _user_is_admin(db, current_user.id):
+    if not await user_is_admin(db, current_user.id):
         raise HTTPException(status_code=403, detail=ADMIN_FORBIDDEN)
     return current_user
 
@@ -206,7 +207,7 @@ async def publish_policy_set(
     row = await _version(db, version)
     try:
         gate = await store_publish.publish_version(db, row, approval_id=body.governance_approval_id, actor_id=user.id,
-                                          self_approve=body.self_approve)
+                                          self_approve=self_approve_review if body.self_approve else None)
     except store.PolicyStoreRefusalError as error:
         raise _refused(error) from None
     await db.commit()

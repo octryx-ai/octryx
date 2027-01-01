@@ -1,11 +1,6 @@
+import type { MessageSendOptions } from "../../features/composer/chatSendPayload";
 import type { WorkflowDecisionChoice } from "./turnExecutionSummary.types";
 import { proposalAnswerBody, type ProposalAnswerBody } from "./workflowProposalAnswer";
-
-// The backend validates workflow_decisions against its closed catalog and never reads the prompt text.
-export type MessageSendOptions = {
-  workflowDecisions?: Record<string, string>;
-  workflowKey?: string;
-};
 
 export const RUN_OFFERED_WORKFLOW = "run_offered";
 
@@ -49,13 +44,4 @@ export function buildWorkflowProposalDecision(
   return body
     ? { path: `/chat/api/sessions/${encodeURIComponent(sessionId)}/workflow-proposal`, body }
     : null;
-}
-
-export function workflowDecisionsBody(options?: MessageSendOptions): {
-  workflow_decisions?: Record<string, string>;
-} {
-  const decisions = options?.workflowDecisions;
-  return decisions && Object.keys(decisions).length > 0
-    ? { workflow_decisions: decisions }
-    : {};
 }

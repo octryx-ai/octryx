@@ -9,20 +9,20 @@ from app.services.office.presentation_fallback import (
     describe_effective_presentation_template,
     set_presentation_fallback_mode,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
 
 @router.get("/chat/api/panel/office-presentation-fallback")
 async def get_office_presentation_fallback(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return await describe_effective_presentation_template(db)
 
 
 @router.put("/chat/api/panel/office-presentation-fallback")
 async def put_office_presentation_fallback(request: Request, db: AsyncSession = Depends(get_db)):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     try:
         body = await request.json()
         if not isinstance(body, dict) or set(body) != {"mode"} or not isinstance(body["mode"], str):

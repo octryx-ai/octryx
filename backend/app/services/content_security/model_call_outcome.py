@@ -7,8 +7,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..content_contract.model_call_scope import bound_scope
+from ..content_contract.notices import ATTEMPT_KEY, REASON_APPLIED
+from ..content_contract.refusal import ContentPolicyRefusedError
 from ..content_detection.examination import DOMAIN_TEXT, Examination, compose
-from ..content_routing.notices import ATTEMPT_KEY, REASON_APPLIED
+from ..content_handling.plan import ACTION_REPORT, MASKING, POLICY_UNSCANNED_WITHHELD, HandlingPlan
 from ..decisions.recorder import (
     GATE_CONTENT_SECURITY,
     OUTCOME_DENIED,
@@ -16,8 +19,7 @@ from ..decisions.recorder import (
     OUTCOME_REPORTED,
     build_gate_record,
 )
-from ..policy_engine.decision_log import record_decision
-from .handling import ACTION_REPORT, MASKING, POLICY_UNSCANNED_WITHHELD, HandlingPlan
+from ..policy_evaluation.decision_log import record_decision
 from .model_call_fields import REPORTED, RecordedRun, Reports, counted
 from .model_call_record import (
     OUTCOME_FORWARDED,
@@ -28,8 +30,6 @@ from .model_call_record import (
     informational_policies,
     sent_applied,
 )
-from .model_call_scope import bound_scope
-from .refusal import ContentPolicyRefusedError
 
 ACTION_CALL_MODEL = "call_model"
 REASON_DENIED = "content_policy_denied"

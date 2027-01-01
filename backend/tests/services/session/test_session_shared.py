@@ -9,8 +9,8 @@ from app.services.session.run_state import (
     get_session_run_status,
     set_session_run_state,
 )
-from app.services.session.shared import get_session_metadata, get_session_metadata_text
-from app.services.session.workspace import SESSION_WORKSPACE_METADATA_KEY, ensure_session_workspace_root
+from app.services.session_contracts.metadata import get_session_metadata, get_session_metadata_text
+from app.services.session_workspace.workspace import SESSION_WORKSPACE_METADATA_KEY, ensure_session_workspace_root
 
 
 def test_session_shared_metadata_helpers_copy_and_normalize():

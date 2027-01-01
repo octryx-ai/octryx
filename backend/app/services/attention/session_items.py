@@ -92,7 +92,7 @@ async def device_approval_entries(db: AsyncSession, user: User) -> list[dict[str
 async def tool_approval_entries(db: AsyncSession, user: User) -> list[dict[str, Any]]:
     from ..approval.decidable import decidable_approvals
     from ..approval.detail import latest_preview_payload
-    from ..approval.presentation import approval_texts
+    from ..change_preview.presentation import approval_texts
 
     approvals = await decidable_approvals(db, user, limit=MAX_ITEMS)
     sessions = {approval.session_id: await db.get(Session, approval.session_id)

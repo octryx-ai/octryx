@@ -88,7 +88,7 @@ def located_spans(blocks: list[Block]) -> tuple[str, tuple[LocatedSpan, ...]]:
         members = [pieces[index] for index in group]
         start, end = offsets[group[0]][0], offsets[group[-1]][1]
         content = [block for block in members if block.kind != SPAN_KIND_HEADING] or members
-        pages = [block.page for block in members if block.page is not None]
+        pages = [p for block in members for p in (block.page, block.page_end) if p is not None]
         spans.append(
             LocatedSpan(
                 span=DerivedSpan(span_ordinal=len(spans) + 1, char_start=start, char_end=end, text=text[start:end]),
@@ -104,7 +104,11 @@ def located_spans(blocks: list[Block]) -> tuple[str, tuple[LocatedSpan, ...]]:
         has_content = any(pieces[member].kind != SPAN_KIND_HEADING for member in group)
         length = offsets[index][1] - (offsets[group[0]][0] if group else offsets[index][0])
         standalone = piece.kind in _STANDALONE_KINDS
-        if length > MAX_SPAN_CHARS:
+        previous = pieces[group[-1]] if group else None
+        end = (previous.page_end or previous.page) if previous else None
+        if end is not None and piece.page is not None and piece.page > end + 1:
+            flush()  # skipped index pages do not belong to the citation
+        elif length > MAX_SPAN_CHARS:
             flush()  # the hard bound, whatever the group holds (a long run of headings, say)
         elif piece.kind == SPAN_KIND_HEADING or standalone:
             if has_content:

@@ -10,6 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ConnectorWatcher, ConnectorWatcherEvent, ConnectorWatcherRule
+from ..webhook_start_limit import DEFAULT_RATE_LIMIT_PER_HOUR
 from .trigger_catalog import EventType, register_event_family
 from .trigger_outbox import emit_event
 
@@ -55,8 +56,6 @@ def _subject(event: ConnectorWatcherEvent) -> str | None:
 
 
 def starts_per_hour(watcher: ConnectorWatcher) -> int:
-    from ..inbound_alerts.admission import DEFAULT_RATE_LIMIT_PER_HOUR
-
     configured = dict(watcher.webhook_json or {}).get("max_starts_per_hour")
     return configured if isinstance(configured, int) and configured > 0 else DEFAULT_RATE_LIMIT_PER_HOUR
 

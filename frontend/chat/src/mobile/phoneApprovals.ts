@@ -1,8 +1,8 @@
 // The phone offers only "Allow once" and "Deny"; "Always for this Workspace" stays in the web.
 
-import type { AttentionItem } from "../chat/companion/companionTypes";
-import { approvalDecisionErrorText } from "../chat/approvalCardActions";
-import { approvalPreviewKind, approvalTexts, type ApprovalPreviewKind } from "../chat/approval/approvalDetailModel";
+import type { AttentionItem } from "../features/companion/companionTypes";
+import { approvalDecisionErrorText } from "../features/approval/approvalCardActions";
+import { approvalPreviewKind, approvalTexts, type ApprovalPreviewKind } from "../features/approval/approvalDetailModel";
 
 export type PhoneDecision = "approve" | "reject";
 export type PhoneDecisionAction = { kind: PhoneDecision; label: string };

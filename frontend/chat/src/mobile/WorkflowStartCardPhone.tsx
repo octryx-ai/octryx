@@ -1,18 +1,19 @@
-// The phone's start card of a phased workflow: Work item draft, Jira line, steps, repository, runs on, model and Start.
+import { issueName } from "../providers/workSources";
+// The phone's start card of a phased workflow: Work item draft, source line, steps, repository, runs on, model and Start.
 import { useEffect, useState, type ReactNode } from "react";
 
-import { OTHER_WORKFLOW_LABEL } from "../chat/composer/automaticWorkflow";
+import { OTHER_WORKFLOW_LABEL } from "../chat/composer/api";
 import {
-  jiraProblemText,
+  issueProblemText,
   repositoryBlockedReason,
   runOnHelp,
+  runOnTarget,
   startButtonLabel,
   startedLinkLabel,
   type WorkflowStartRepository,
-} from "../chat/run/workflowStartModel";
-import { runOnTarget } from "../chat/run/startCardChoices";
-import { useEffectiveEngine } from "../chat/engines/useEffectiveEngine";
-import { useRunModelChoices } from "../chat/workflowRun/RunModelSelect";
+} from "../chat/run/api";
+import { useEffectiveEngine } from "../chat/engines/api";
+import { useRunModelChoices } from "../features/workflowRun/useRunModelChoices";
 import type { PhoneProposal } from "./workflowProposalPhone";
 
 export function PhoneStartCard({ card, projectId, busy, error, onAnswer, onOther, onOpenRun, children }: {
@@ -47,7 +48,7 @@ export function PhoneStartCard({ card, projectId, busy, error, onAnswer, onOther
 
       <StartItem view={view} progress={progress} />
 
-      {view.jiraLabel && !progress?.jiraKey && !progress?.jiraProblem && <p className="m-start-jira">{view.jiraLabel}</p>}
+      {view.issueLabel && !progress?.issueKey && !progress?.issueProblem && <p className="m-start-issue">{view.issueLabel}</p>}
       <StartSteps view={view} />
 
       {view.repository && (
@@ -125,7 +126,7 @@ function StartOutcome({ view, decided, runTitle, onOpenRun }: {
           </a>
         )
       )}
-      {progress?.jiraProblem && <p className="m-muted">{jiraProblemText(progress.jiraProblem)}</p>}
+      {progress?.issueProblem && <p className="m-muted">{issueProblemText(progress.issueProblem)}</p>}
       {skipped && <p className="m-muted">Not started.</p>}
       {decided === "apply" && !started && !failed && <p className="m-muted">Starting…</p>}
     </>
@@ -141,8 +142,8 @@ function StartItem({ view, progress }: { view: StartView; progress: StartProgres
         <b>{item.mode === "new" ? `New ${item.typeLabel}` : item.typeLabel}</b>
         {item.key && <code>{item.key}</code>}
         {!item.key && progress?.itemKey && <code>{progress.itemKey}</code>}
-        {progress?.jiraKey && progress.jiraKey !== item.key && <code data-testid="m-workflow-start-jira-key">{progress.jiraKey}</code>}
-        {view.jiraProject && !view.jiraLabel && <span>Jira project {view.jiraProject}</span>}
+        {progress?.issueKey && progress.issueKey !== item.key && <code data-testid="m-workflow-start-issue-key">{progress.issueKey}</code>}
+        {view.issueProject && !view.issueLabel && <span>{issueName} project {view.issueProject}</span>}
       </span>
       {item.title && <strong>{item.title}</strong>}
       {item.mode === "new" && item.description &&

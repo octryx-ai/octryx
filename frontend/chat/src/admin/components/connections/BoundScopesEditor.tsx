@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { workspaceSectionHref } from "../projectsTab/workspaceSettingsLink";
+import { workspaceSectionHref } from "../../../features/projectsTab/workspaceSettingsLink";
 import { Field, type FieldErrors } from "./ConnectionFields";
 import { boundHint, boundKeysProblem, parseBoundKeys, perWorkspaceLine, unboundTodayText, type UnboundToday } from "./boundScopes";
 import { loadUnboundToday } from "./connectionsApi";
@@ -20,6 +20,32 @@ type Props = {
   // Reports what applies today while unbound (the save confirmation names what binding leaves out).
   onToday?: (today: UnboundToday | null) => void;
 };
+
+// What applies while the connection binds nothing, with links to where each allowed list is set. `today` is undefined
+// while it is being read and null when it is not available.
+function UnboundTodayNote({ today, binding, isAdmin, workspaces, type, onOpenConnectorSettings }: {
+  today: UnboundToday | null | undefined;
+} & Pick<Props, "binding" | "isAdmin" | "workspaces" | "type" | "onOpenConnectorSettings">) {
+  return (
+    <div className="connections__hint" data-testid="connection-unbound-today">
+      {today ? <p className="connections__mono-list" data-testid="connection-unbound-today-list">{unboundTodayText(today, binding)}</p> : null}
+      {today === undefined && isAdmin ? <p>Reading the Workspaces' allowed {binding.plural.toLowerCase()}…</p> : null}
+      <p>
+        {today ? perWorkspaceLine(binding) : `Each Workspace's allowed ${binding.plural.toLowerCase()} apply (Workspace settings › Connector settings).`}
+        {" "}
+        {workspaces.slice(0, 6).map((ref, index) => (
+          <span key={ref.id}>{index ? " · " : ""}<a href={workspaceSectionHref(ref.id, "connectors")}
+            data-testid={`connection-allowlist-link-${ref.id}`}>{ref.name}</a></span>
+        ))}
+        {workspaces.length > 6 ? " · …" : null}
+        {onOpenConnectorSettings ? (
+          <>{workspaces.length ? " · " : ""}<button type="button" className="ds-link-button" onClick={() => onOpenConnectorSettings(type)}
+            data-testid="connection-allowlist-global">Global connector settings</button></>
+        ) : null}
+      </p>
+    </div>
+  );
+}
 
 export function BoundScopesEditor({
   binding, value, saved, editable, errors, isAdmin, workspaces, type, onChange, onOpenConnectorSettings, onToday,
@@ -62,23 +88,8 @@ export function BoundScopesEditor({
       )}
       <p className="connections__hint">{boundHint(binding)}</p>
       {unbound ? (
-        <div className="connections__hint" data-testid="connection-unbound-today">
-          {today ? <p className="connections__mono-list" data-testid="connection-unbound-today-list">{unboundTodayText(today, binding)}</p> : null}
-          {today === undefined && isAdmin ? <p>Reading the Workspaces' allowed {binding.plural.toLowerCase()}…</p> : null}
-          <p>
-            {today ? perWorkspaceLine(binding) : `Each Workspace's allowed ${binding.plural.toLowerCase()} apply (Workspace settings › Connector settings).`}
-            {" "}
-            {workspaces.slice(0, 6).map((ref, index) => (
-              <span key={ref.id}>{index ? " · " : ""}<a href={workspaceSectionHref(ref.id, "connectors")}
-                data-testid={`connection-allowlist-link-${ref.id}`}>{ref.name}</a></span>
-            ))}
-            {workspaces.length > 6 ? " · …" : null}
-            {onOpenConnectorSettings ? (
-              <>{workspaces.length ? " · " : ""}<button type="button" className="ds-link-button" onClick={() => onOpenConnectorSettings(type)}
-                data-testid="connection-allowlist-global">Global connector settings</button></>
-            ) : null}
-          </p>
-        </div>
+        <UnboundTodayNote today={today} binding={binding} isAdmin={isAdmin} workspaces={workspaces} type={type}
+          onOpenConnectorSettings={onOpenConnectorSettings} />
       ) : null}
     </div>
   );

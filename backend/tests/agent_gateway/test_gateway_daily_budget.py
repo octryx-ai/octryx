@@ -10,8 +10,8 @@ from decimal import Decimal
 import pytest
 
 from app.models import AgentPresence, Project, Session, UsageEvent
-from app.services.agent_gateway.contract import GATEWAY_EXTERNAL_SOURCE, SESSION_KEY_METADATA
 from app.services.agent_gateway.daily_budget import utc_day_window
+from app.services.gateway_contract.agent import GATEWAY_EXTERNAL_SOURCE, SESSION_KEY_METADATA
 from app.time_utils import utc_now
 from tests.agent_gateway.seat_presence_support import _workspace
 from tests.agent_gateway.test_gateway_workspaces import _token

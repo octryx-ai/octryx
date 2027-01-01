@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, FlowDefinition, Task, User
 from ...models.project.task import WORKFLOW_RUN_BINDING
-from .authoring import require_flow_admin, require_flow_author, workspace_role
+from ..flow_access.authoring import require_flow_admin, require_flow_author, workspace_role
 from .blocks import compile_blocks
 from .post_targets import definition_post_errors
 from .sources import require_bound_sources, require_when_for_built_in
@@ -86,8 +86,17 @@ async def _named_workspace(db: AsyncSession, user: User, payload: dict[str, Any]
     return named[0] if named else ""
 
 
+async def _require_dispatchable(db: AsyncSession, task: Task) -> None:
+    # The scheduler's own rule for a workflow-bound Action, asked before the flow's Action is stored.
+    from ...scheduler.dispatch.workflow_run_binding import WorkflowDispatchBindingError, require_workflow_bound_state
+
+    try:
+        await require_workflow_bound_state(db, task, has_steps=False)
+    except WorkflowDispatchBindingError as refusal:
+        raise HTTPException(status_code=422, detail={**refusal.as_metadata(), "field": "dispatch_binding"}) from None
+
+
 async def create_flow(db: AsyncSession, *, user: User, payload: dict[str, Any]) -> dict[str, Any]:
-    from ..admin.task._dispatch_binding import require_bound_state
     from ..flow_definitions.crud import create_flow_definition
     from ..flow_definitions.publishing import publish_flow_definition_version
 
@@ -123,10 +132,9 @@ async def create_flow(db: AsyncSession, *, user: User, payload: dict[str, Any]) 
     config = {"prompt": f"Run the flow '{name}'.",
               "flow": {"template": template, "budget": budget, "others_may_run": others_may_run},
               "workflow_run": {"workflow_key": key, "runtime_target": {"kind": "server"}}}
-    await require_bound_state(db, binding=WORKFLOW_RUN_BINDING, task_type="agent_run", config=config,
-                              owner_id=user.id, project_id=project.id, has_enabled_steps=False)
     task = Task(id=str(uuid.uuid4()), project_id=project.id, name=name, task_type="agent_run", schedule=schedule,
                 config=config, is_active=True, owner_id=user.id, dispatch_binding=WORKFLOW_RUN_BINDING)
+    await _require_dispatchable(db, task)
     db.add(task)
     await db.commit()
     return await read_flow(db, user=user, flow_id=task.id)

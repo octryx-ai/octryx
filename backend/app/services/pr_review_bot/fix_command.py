@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.runtime.code_intelligence import CodeRepository
 from .comment_events import CommentEvent
+from .reply_hold import DENIED, HELD, reopen, start_held, was_denied, was_held
 
 logger = logging.getLogger(__name__)
 _ENGINE_KEYS = {"claude": "claude_code", "codex": "codex"}
@@ -57,9 +58,15 @@ async def fix_command(db: AsyncSession, project_id: str, record: CodeRepository,
         return "refused"
     engine, note = fix.parse_args(command.args)
     what = "tests" if mode == fix.MODE_TESTS else "a fix of " + ", ".join(str(item.get("id")) for item in findings)
-    await reply.post(f"🔧 Octryx is starting a run for {what} on `{pr.source_branch}` (your device and seat when "
-                     "available). It answers here when it pushed, or why it did not."
-                     + await _engine_note(db, user_id, project_id, engine), event)
+    text = (f"🔧 Octryx is starting a run for {what} on `{pr.source_branch}` (your device and seat when "
+            "available). It answers here when it pushed, or why it did not."
+            + await _engine_note(db, user_id, project_id, engine))
+    posted = await reply.post(text, event)
+    if was_held(posted):  # a stop arrived meanwhile: no run without its announcement
+        await reopen(db, record, event)
+        return HELD
+    if was_denied(posted):
+        return DENIED
     from .commands import spawn
 
     spawn(_start(project_id, record.id, pr, event, user_id, mode, findings, note, engine))
@@ -73,17 +80,20 @@ async def _start(project_id: str, record_id: str, pr: Any, event: CommentEvent, 
 
     async with async_session_factory() as db:
         try:
+            if await start_held(db, project_id, user_id, event, mode):
+                return  # announced already: it stays claimed, the person can ask again
             await start_fix(db, project_id, pr, event, user_id, mode=mode, findings=findings, note=note,
                             engine=engine)
         except Exception as error:  # noqa: BLE001 - answered in the pull request; the person can ask again
             logger.warning("pr_review_bot.fix_start_failed repository=%s pr=%s", event.repository, event.pr_id,
                            exc_info=True)
             await db.rollback()
-            await _answer_failure(db, project_id, record_id, pr, event, str(getattr(error, "message", "") or error))
+            await _answer_failure(db, project_id, record_id, pr, event, str(getattr(error, "message", "") or error),
+                                  user_id)
 
 
 async def _answer_failure(db: AsyncSession, project_id: str, record_id: str, pr: Any, event: CommentEvent,
-                          reason: str) -> None:
+                          reason: str, person_id: str) -> None:
     from .bot_user import ensure_review_bot_user
     from .comment_poll import reply_for
 
@@ -91,7 +101,7 @@ async def _answer_failure(db: AsyncSession, project_id: str, record_id: str, pr:
     if record is None:
         return
     bot = await ensure_review_bot_user(db, project_id)
-    reply = reply_for(db, record, bot.id, {pr.pr_id: pr}, event)
+    reply = reply_for(db, record, bot.id, {pr.pr_id: pr}, event, person_id)
     await reply.post(f"Octryx could not start the run: {reason[:300]}.", event)
 
 

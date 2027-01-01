@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_checks.evidence import turn_evidence
 from app.services.workflow_checks.library import evaluate_checks, failed_blocking, validate_checks
 from app.services.workflow_runs.phase_validation import validate_phase_payload
 from tests.workflow_checks_support import KNOWLEDGE_CHECKS
-
-SEEDS = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
 
 
 def _outcomes(checks, evidence):
@@ -66,7 +62,7 @@ def test_a_phase_with_invalid_checks_is_refused_on_save():
 
 
 def test_every_shipped_phased_workflow_declares_valid_checks():
-    for seed in json.loads(SEEDS.read_text()):
+    for seed in phased_seeds():
         for node in seed["definition"]["nodes"]:
             checks = (node.get("config") or {}).get("checks")
             if node.get("type") == "phase":

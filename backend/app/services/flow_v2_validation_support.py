@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from typing import Any
 
 SECRET_KEY_PATTERN = re.compile(r"(api[_-]?key|password|secret|token|credential|private[_-]?key)", re.IGNORECASE)
@@ -17,18 +18,20 @@ def _edge_value(edge: dict[str, Any], *keys: str) -> str:
     return ""
 
 
-def _scan_secret_values(path: list[str], value: Any, errors: list[dict[str, str]]) -> None:
+def _raw_secret_paths(value: Any, path: tuple[str, ...] = ()) -> Iterator[str]:
     if isinstance(value, dict):
         for key, item in value.items():
+            item_path = (*path, str(key))
             if SECRET_KEY_PATTERN.search(str(key)) and isinstance(item, str) and not SECRET_REF_PATTERN.match(item):
-                secret_path = "/".join(path + [str(key)])
-                errors.append(
-                    {
-                        "code": "raw_secret_value",
-                        "message": f"Secret-like field {secret_path} must reference a secure secret URI.",
-                    }
-                )
-            _scan_secret_values(path + [str(key)], item, errors)
+                yield "/".join(item_path)
+            yield from _raw_secret_paths(item, item_path)
     elif isinstance(value, list):
         for index, item in enumerate(value):
-            _scan_secret_values(path + [str(index)], item, errors)
+            yield from _raw_secret_paths(item, (*path, str(index)))
+
+
+def raw_secret_errors(definition: dict[str, Any]) -> list[dict[str, str]]:
+    return [
+        {"code": "raw_secret_value", "message": f"Secret-like field {path} must reference a secure secret URI."}
+        for path in _raw_secret_paths(definition)
+    ]

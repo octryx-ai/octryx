@@ -14,7 +14,8 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_DRAFT,
 )
 from ...time_utils import utc_now
-from ..model_gateway.litellm.runtime_admission import LITELLM_GATEWAY_DRIVER
+from ..gateway_contract.driver import LITELLM_GATEWAY_DRIVER
+from ..governance.four_eyes import SelfApproval
 from . import lifecycle
 from .entries import ModelPolicyAdmission, entries_digest, evaluate_admission, normalize_entries
 from .entry_lifecycle import require_entry_active, retire_entry
@@ -171,7 +172,7 @@ async def publish_policy_revision(
     revision: ModelPolicyRevision,
     approval_id: str | None,
     user: User,
-    self_approve: bool = False,
+    self_approve: SelfApproval | None = None,
 ) -> dict[str, Any]:
     require_entry_active(policy, policy_id=policy.id)
     return await lifecycle.publish_revision(

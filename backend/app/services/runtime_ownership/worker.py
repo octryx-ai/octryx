@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from .interrupted_turns import TRIGGER_STARTUP, TRIGGER_SWEEP, InterruptionSettlement, settle_interrupted_turns
 from .process_lease import PROCESS_LEASE_HEARTBEAT_SECONDS, release_process_lease, renew_process_lease
+from .settlement import TRIGGER_STARTUP, TRIGGER_SWEEP, InterruptionSettlement, SettleInterruptedTurns
+from .unsettled_attempts import settle_handed_over_attempts
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +19,12 @@ class RuntimeOwnershipWorker:
         self,
         session_factory,
         *,
+        settle: SettleInterruptedTurns,
         heartbeat_seconds: float = PROCESS_LEASE_HEARTBEAT_SECONDS,
         sweep_every: int = DEFAULT_SWEEP_EVERY_HEARTBEATS,
     ) -> None:
         self._session_factory = session_factory
+        self._settle = settle
         self._heartbeat_seconds = heartbeat_seconds
         self._sweep_every = max(1, int(sweep_every))
         self._task: asyncio.Task | None = None
@@ -58,9 +61,10 @@ class RuntimeOwnershipWorker:
             await db.commit()
 
     async def sweep(self, *, trigger: str = TRIGGER_SWEEP) -> InterruptionSettlement | None:
+        await settle_handed_over_attempts()
         try:
             async with self._session_factory() as db:
-                settlement = await settle_interrupted_turns(db, trigger=trigger)
+                settlement = await self._settle(db, trigger=trigger)
                 await db.commit()
             return settlement
         except Exception as exc:  # noqa: BLE001 - the next sweep applies the same rule again

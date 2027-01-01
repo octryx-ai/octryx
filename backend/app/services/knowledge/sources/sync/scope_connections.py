@@ -8,17 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.named_connections.workspace_routes import effective_connections, workspace_routes
 
-from .....models.project.knowledge_source_sync import (
-    CONNECTOR_KIND_CONFLUENCE,
-    CONNECTOR_KIND_GIT_REPOSITORY,
-    CONNECTOR_KIND_JIRA,
-    CONNECTOR_KIND_KUBERNETES,
-    CONNECTOR_KIND_SERVICENOW,
-)
 from ....named_connections.contract import DEFAULT_CONNECTION_NAME
 from ....named_connections.resolver import connection_config, connection_ref, default_allows
 from .config_within import scope_within_connection
-from .confluence_scope import scope_space_keys
 from .connections import connection_from_config, merged_tool_config, resolve_connection
 from .contract import (
     REASON_CONNECTION_AMBIGUOUS,
@@ -31,11 +23,8 @@ from .contract import (
     REASON_SCOPE_SPANS_CONNECTIONS,
     ConnectorError,
 )
-from .git_bitbucket import linked_git_connection
+from .kinds import KINDS, connector_kind, pinnable_kinds
 from .linked_connection import check_linked_grant, linked_scope
-from .servicenow_scope import scope_tables
-
-NAMED_KINDS = (CONNECTOR_KIND_CONFLUENCE, CONNECTOR_KIND_JIRA, CONNECTOR_KIND_SERVICENOW, CONNECTOR_KIND_KUBERNETES)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,25 +44,22 @@ class ScopeConnections:
 
 
 def scope_items(kind: str, scope: dict) -> tuple[str, ...]:
-    if kind == CONNECTOR_KIND_CONFLUENCE:
-        return tuple(str(key) for key in scope_space_keys(scope))
-    if kind == CONNECTOR_KIND_SERVICENOW:
-        return tuple(str(key) for key in scope_tables(scope))
-    if kind == CONNECTOR_KIND_KUBERNETES:
-        return (str(scope.get("cluster") or ""),)
-    return tuple(str(key) for key in scope.get("project_keys") or ())
+    entry = KINDS.get(kind)
+    # A stored connector whose provider is not installed reads nothing.
+    return entry.items(scope) if entry is not None and entry.items is not None else ()
 
 
 async def resolve_scope_connections(db: AsyncSession, *, kind: str, project_id: str, scope: dict,
                                     connection_id: str | None = None) -> ScopeConnections:
-    if connection_id and kind in NAMED_KINDS:
+    entry = connector_kind(kind)  # refused by name when its provider is not installed
+    if connection_id and entry.pinnable:
         scope = await linked_scope(db, kind=kind, project_id=project_id, scope=scope, connection_id=connection_id,
                                    items=scope_items(kind, scope))
     elif connection_id:
         await check_linked_grant(db, project_id=project_id, connection_id=connection_id)
-        if kind == CONNECTOR_KIND_GIT_REPOSITORY:
-            # A repository linked to a Bitbucket connection reads with exactly that connection (git_bitbucket.py).
-            connected = await linked_git_connection(db, project_id, scope, connection_id)
+        if entry.linked is not None:
+            # A linked repository reads with exactly that connection (git_bitbucket.py).
+            connected = await entry.linked(db, project_id, scope, connection_id)
             if connected is not None:
                 return ScopeConnections({connection_id: connected}, {})
     pin = scope.get("connection_id")
@@ -94,14 +80,14 @@ async def require_known_pin(db: AsyncSession, *, kind: str, project_id: str, sco
     if not pin or pin == DEFAULT_CONNECTION_NAME:
         return
     usable = set()
-    if kind in NAMED_KINDS:
+    if kind in pinnable_kinds():
         usable = {connection.id for _, connection, _ in await effective_connections(db, kind, project_id)}
     if pin not in usable:
         raise ConnectorError(REASON_CONNECTION_PIN_UNKNOWN)
 
 
 async def _resolve(db: AsyncSession, *, kind: str, project_id: str, scope: dict) -> ScopeConnections:
-    routes = await workspace_routes(db, project_id, (kind,)) if kind in NAMED_KINDS else None
+    routes = await workspace_routes(db, project_id, (kind,)) if kind in pinnable_kinds() else None
     if routes is None or not routes.has(kind):
         connection = await resolve_connection(db, kind=kind, project_id=project_id, scope=scope)
         return ScopeConnections({DEFAULT_CONNECTION_NAME: connection}, {})
@@ -134,25 +120,21 @@ async def _resolve(db: AsyncSession, *, kind: str, project_id: str, scope: dict)
         by_key[key] = ref
     if not connections:
         raise ConnectorError(REASON_CONNECTION_NOT_CONFIGURED_FOR_SCOPE)
-    if kind != CONNECTOR_KIND_CONFLUENCE and len(connections) > 1:
+    if len(connections) > 1 and connector_kind(kind).build_multi is None:
         raise ConnectorError(REASON_SCOPE_SPANS_CONNECTIONS)
     return ScopeConnections(connections, by_key, named=True, names=names)
-
-
-def _sub_scope(scope: dict, keys: set[str]) -> dict:
-    return {
-        "spaces": [space for space in scope.get("spaces") or () if str(space) in keys],
-        "page_trees": [tree for tree in scope.get("page_trees") or () if str(tree.get("space_key") or "") in keys],
-    }
 
 
 def scope_allowed(kind: str, scope: dict, scoped: ScopeConnections) -> bool:
     single = scoped.single
     if single is not None:
         return scope_within_connection(kind, scope, single)
+    entry = KINDS.get(kind)
+    if entry is None or entry.narrow is None:
+        return False  # a scope that cannot be split is never checked against several connections
     for ref, connection in scoped.connections.items():
         keys = {key for key, served_by in scoped.by_key.items() if served_by == ref}
-        if not scope_within_connection(kind, _sub_scope(scope, keys), connection):
+        if not scope_within_connection(kind, entry.narrow(scope, keys), connection):
             return False
     return True
 

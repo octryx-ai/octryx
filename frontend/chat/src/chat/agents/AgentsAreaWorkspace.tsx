@@ -2,29 +2,31 @@ import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } 
 import { AreaTitle } from "../workspace/AreaTitle";
 
 import type { ProjectOption } from "../../chatOptionTypes";
-import { WorkspaceDataClassificationCard } from "../../admin/components/dataClassification/WorkspaceDataClassificationCard";
-import { useActiveWorkspace } from "../useActiveWorkspace";
-import { ChooseWorkspaceLine } from "../workspace/ChooseWorkspaceLine";
+import { WorkspaceDataClassificationCard } from "../../features/dataClassification/WorkspaceDataClassificationCard";
+import { useActiveWorkspace } from "../../features/workspace/useActiveWorkspace";
+import { ChooseWorkspaceLine } from "../../features/workspace/ChooseWorkspaceLine";
 import { loadAgentPresence, removeAgentPresence } from "./agentPresenceApi";
 import { PRESENCE_POLL_MS, presenceErrorText, readPresence } from "./agentPresenceModel";
 import type { ConnectedClient } from "./agentPresenceModel";
-import { AGENTS_FOCUS_EVENT, readUrlAgentsFocus, readUrlAgentsView, takeAgentsFocus } from "./agentsFocus";
-import type { AgentsFocus } from "./agentsFocus";
-import { AGENTS_NAV_ITEMS } from "./AgentsAreaNav";
+import { AGENTS_FOCUS_EVENT, dropBuilderTabFromUrl, readUrlAgentsFocus, readUrlAgentsView, takeAgentsFocus, writeAgentsViewToUrl } from "../../features/agents/agentsFocus";
+import type { AgentsFocus } from "../../features/agents/agentsFocus";
+import { areaSectionLabel, areaTitle, navGroupLabel } from "../../features/navigation/navigationText";
+import { getLocale, text, useLocale } from "../../i18n/index";
+import { agentsPageText } from "./agentsPageText";
 import { readAgentsSidebarCollapsed, storeAgentsSidebarCollapsed } from "./agentsSidebarPreference";
 import type { AgentsNavKey } from "./AgentsAreaNav";
-import type { AdminTab } from "../../admin/types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import { AgentsClaims } from "./AgentsClaims";
 import { AgentsConnectedClients } from "./AgentsConnectedClients";
 import { AgentsHandoffs } from "./AgentsHandoffs";
-import { AgentsHandoffPolicy } from "./AgentsHandoffPolicy";
+import { AgentsHandoffPolicy } from "../../features/agents/AgentsHandoffPolicy";
 import { AgentsInstallClient } from "./AgentsInstallClient";
 import { AgentsMessageBoard } from "./AgentsMessageBoard";
 import { AgentsSeatRefusal } from "./AgentsSeatRefusal";
 import { AgentsWorkspacePolicy } from "./AgentsWorkspacePolicy";
-import { WorkspaceContentHandling } from "../../admin/components/contentSecurity/WorkspaceContentHandling";
-import { DeviceRunsPolicyCard } from "../devices/DeviceRunsPolicyCard";
-import "./agents.css";
+import { WorkspaceContentHandling } from "../../features/contentSecurity/WorkspaceContentHandling";
+import { DeviceRunsPolicyCard } from "../../features/devices/DeviceRunsPolicyCard";
+import "../../features/agents/agents.css";
 import { PageHeader } from "../../layout/PageHeader";
 import { LoadingState } from "../../layout/LoadingState";
 import { EmptyLine } from "../../layout/EmptyLine";
@@ -43,8 +45,13 @@ function followAgentsFocus(setView: (view: AgentsNavKey) => void, setFocus: Disp
     setFocus((previous) => ({ nonce: previous.nonce + 1, messageId: next.messageId, takeoverId: next.takeoverId ?? null,
       workItemId: next.workItemId ?? null, handoffClaimId: next.handoffClaimId ?? null }));
   };
-  apply(takeAgentsFocus() ?? readUrlAgentsFocus(window.location.search));
-  const onFocus = () => apply(takeAgentsFocus());
+  const takeRequested = () => {
+    const requested = takeAgentsFocus();
+    if (requested) writeAgentsViewToUrl(requested.view);
+    return requested;
+  };
+  apply(takeRequested() ?? readUrlAgentsFocus(window.location.search));
+  const onFocus = () => apply(takeRequested());
   window.addEventListener(AGENTS_FOCUS_EVENT, onFocus);
   return () => window.removeEventListener(AGENTS_FOCUS_EVENT, onFocus);
 }
@@ -53,14 +60,15 @@ function followAgentsFocus(setView: (view: AgentsNavKey) => void, setFocus: Disp
 // visible, and refreshed at once when it becomes visible again.
 function usePresenceClients(workspaceId: string | null, view: AgentsNavKey, pollMs: number) {
   const [clients, setClients] = useState<ConnectedClient[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setProblem] = useState<"unreadable" | { error: unknown } | null>(null);
+  const locale = useLocale();
 
   const load = useCallback(async (projectId: string, isCurrent: () => boolean) => {
     try {
-      const listed = readPresence(await loadAgentPresence(projectId));
+      const listed = readPresence(await loadAgentPresence(projectId), getLocale());
       if (!isCurrent()) return;
       if (listed === null) {
-        setProblem("The server's answer was not a list of agent clients.");
+        setProblem("unreadable");
         setClients(null);
       } else {
         setProblem(null);
@@ -68,7 +76,7 @@ function usePresenceClients(workspaceId: string | null, view: AgentsNavKey, poll
       }
     } catch (error) {
       if (!isCurrent()) return;
-      setProblem(presenceErrorText(error).text);
+      setProblem({ error });
       setClients(null);
     }
   }, []);
@@ -91,6 +99,10 @@ function usePresenceClients(workspaceId: string | null, view: AgentsNavKey, poll
     return () => { current = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
   }, [workspaceId, view, load, pollMs]);
 
+  // Kept as a value until here, so an open message follows the language.
+  const problem = failure === null ? null : failure === "unreadable"
+    ? text(locale, "The server's answer was not a list of agent clients.", "Die Antwort des Servers war keine Liste von Agenten-Clients.")
+    : presenceErrorText(failure.error, locale).text;
   return { clients, problem, load };
 }
 
@@ -102,19 +114,22 @@ function AgentsSidebar({ sidebarCollapsed, toggleSidebarCollapsed, view, setView
   onOpenAdminTab?: (tab: AdminTab) => void;
   isPlatformAdmin: boolean;
 }) {
+  const locale = useLocale();
   return (
     <aside className="work-area__sidebar">
       <div className="work-area__brand">
         <div>
-          <div className="work-area__eyebrow">Agent coordination</div>
-          <AreaTitle area="Agents" className="work-area__title" />
+          <div className="work-area__eyebrow">{areaSectionLabel(locale, "agents")}</div>
+          <AreaTitle area={areaTitle(locale, "agents")} className="work-area__title" />
         </div>
         <button
           type="button"
           className="work-area__collapse"
           onClick={toggleSidebarCollapsed}
-          aria-label={sidebarCollapsed ? "Expand Agents navigation" : "Collapse Agents navigation"}
-          title={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+          aria-label={sidebarCollapsed ? text(locale, "Expand Agents navigation", "Agenten-Navigation ausklappen")
+            : text(locale, "Collapse Agents navigation", "Agenten-Navigation einklappen")}
+          title={sidebarCollapsed ? text(locale, "Expand navigation", "Navigation ausklappen")
+            : text(locale, "Collapse navigation", "Navigation einklappen")}
         >
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <path d={sidebarCollapsed ? "M7 5l5 5-5 5" : "M13 5l-5 5 5 5"} />
@@ -144,14 +159,15 @@ type BodyProps = {
 // The view chosen in the menu; every view but "install" needs a Workspace.
 function AgentsAreaBody(props: BodyProps) {
   const { view, setView, workspaceId, projects, clients, problem, load, adminLink, isPlatformAdmin, focus, boardPollMs } = props;
+  const locale = useLocale();
   return view === "install" ? (
     <AgentsInstallClient workspaceId={workspaceId} />
   ) : !workspaceId ? (
-    <ChooseWorkspaceLine projects={projects} purpose="to see its agents" />
+    <ChooseWorkspaceLine projects={projects} locale={locale} purpose={text(locale, "to see its agents", "um seine Agenten zu sehen")} />
   ) : view === "clients" ? (
     <>
       {problem ? <p className="work-area__error" role="alert" data-testid="agents-clients-error">{problem}</p>
-        : clients === null ? <LoadingState label="agent clients" />
+        : clients === null ? <LoadingState label={text(locale, "agent clients", "Agenten-Clients")} />
           : <AgentsConnectedClients clients={clients} onInstall={() => setView("install")}
               onRemove={async (client) => {
                 await removeAgentPresence(client.id, workspaceId);
@@ -162,8 +178,8 @@ function AgentsAreaBody(props: BodyProps) {
         : null}
       {/* Every person's devices are in Admin › Platform › Devices. */}
       {adminLink ? (
-        <EmptyLine text="Every person's devices are in Admin › Platform."
-          action={{ label: "Open Devices", onClick: () => adminLink("platformDevices") }} testId="agents-admin-devices-link" />
+        <EmptyLine text={text(locale, "Every person's devices are in Admin › Platform.", "Die Geräte aller Personen finden Sie unter Admin › Plattform.")}
+          action={{ label: text(locale, "Open Devices", "Geräte öffnen"), onClick: () => adminLink("platformDevices") }} testId="agents-admin-devices-link" />
       ) : null}
     </>
   ) : view === "classification" ? (
@@ -207,27 +223,37 @@ export function AgentsAreaWorkspace({ projects, fallbackWorkspaceId = null, isPl
   const [workspaceId] = useActiveWorkspace(projects, fallbackWorkspaceId);
   const [focus, setFocus] = useState<Focus>({ nonce: 0, messageId: null, takeoverId: null, workItemId: null, handoffClaimId: null });
   const [view, setView] = useState<AgentsNavKey>(() => readUrlAgentsView(window.location.search) ?? "clients");
+  const openView = (next: AgentsNavKey) => {
+    writeAgentsViewToUrl(next);
+    setView(next);
+  };
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readAgentsSidebarCollapsed);
-  const activeNavItem = AGENTS_NAV_ITEMS.find((item) => item.key === view) ?? AGENTS_NAV_ITEMS[0];
+  const locale = useLocale();
+  const title = areaTitle(locale, "agents");
+  const group = navGroupLabel(locale, agentsAreaGroup(view));
+  const page = agentsPageText(locale, view);
   const toggleSidebarCollapsed = () => setSidebarCollapsed((current) => {
     storeAgentsSidebarCollapsed(!current);
     return !current;
   });
-  useEffect(() => followAgentsFocus(setView, setFocus), []);
+  useEffect(() => {
+    dropBuilderTabFromUrl();
+    return followAgentsFocus(setView, setFocus);
+  }, []);
   const adminLink = isPlatformAdmin ? onOpenAdminTab : undefined;
   const { clients, problem, load } = usePresenceClients(workspaceId, view, pollMs);
 
   return (
-    <main className={`work-area agents-area ${sidebarCollapsed ? "work-area--sidebar-collapsed" : ""}`} aria-label="Agents">
+    <main className={`work-area agents-area ${sidebarCollapsed ? "work-area--sidebar-collapsed" : ""}`} aria-label={title}>
       <AgentsSidebar sidebarCollapsed={sidebarCollapsed} toggleSidebarCollapsed={toggleSidebarCollapsed} view={view}
-        setView={setView} onOpenAdminTab={onOpenAdminTab} isPlatformAdmin={isPlatformAdmin} />
+        setView={openView} onOpenAdminTab={onOpenAdminTab} isPlatformAdmin={isPlatformAdmin} />
 
       <section className="work-area__main">
-        <PageHeader eyebrow={agentsAreaGroup(view) ? `Agents · ${agentsAreaGroup(view)}` : "Agents"} title={activeNavItem.label} purpose={activeNavItem.subtitle}
+        <PageHeader eyebrow={group ? `${title} · ${group}` : title} title={page.label} purpose={page.subtitle}
           testIds={{ eyebrow: "agents-eyebrow", purpose: "agents-page-subtitle" }} />
 
         <div className="work-area__body">
-          <AgentsAreaBody view={view} setView={setView} workspaceId={workspaceId} projects={projects} clients={clients}
+          <AgentsAreaBody view={view} setView={openView} workspaceId={workspaceId} projects={projects} clients={clients}
             problem={problem} load={load} adminLink={adminLink} isPlatformAdmin={isPlatformAdmin} focus={focus}
             boardPollMs={boardPollMs} />
         </div>

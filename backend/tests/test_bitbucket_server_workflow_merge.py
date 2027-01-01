@@ -7,7 +7,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-import app.services.secure_work.coding.coding_pr_delivery as pr_delivery
+import app.services.bitbucket_pr_delivery as pr_delivery
 import app.tools.bitbucket_impl._bitbucket_pull_requests as bitbucket_prs
 from app.models import BuiltInToolConfig, WorkPullRequest
 from app.models.runtime.secure_work import WorkItem

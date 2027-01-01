@@ -9,13 +9,15 @@ import re
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import String, and_, cast, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceToolJob, DeviceToolJobArchive, UserDevice
 from ...models.security.device import DEVICE_STATUS_ACTIVE
 from ...time_utils import utc_now
+from ..data_access.new_work_hold import HELD_CODE
 from . import tree_archive
+from .tool_job_hold import tool_job_held
 
 logger = logging.getLogger(__name__)
 
@@ -28,12 +30,21 @@ MAX_STEPS = 20
 MAX_TIMEOUT = 3600
 TAIL = 4000  # characters of a step's stdout/stderr kept
 MAX_FILE_TEXT = 5_000_000  # characters of one output file kept (an upload included)
+PAGE = 50  # pending jobs read at once, and the most one delivery pass sends
+MAX_PAGES = 10  # pages one delivery pass reads at most
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 _TOKEN = re.compile(r"\{(archive|out):([^{}]*)\}")
 
 
 class ToolJobError(ValueError):
     pass
+
+
+class ToolJobHeldError(ToolJobError):
+    # An emergency stop holds new work; the same job may be offered again after the resume.
+
+    def __init__(self) -> None:
+        super().__init__(HELD_CODE)
 
 
 def _step(raw: Any, archives: set[str], timeout: int) -> dict[str, Any]:
@@ -71,6 +82,8 @@ async def offer(db: AsyncSession, *, purpose: str, candidates: list[str], archiv
         raise ToolJobError("step ids are distinct")
     if on_done is not None and ":" not in on_done:
         raise ToolJobError("on_done is 'module:function' under app.services")
+    if await tool_job_held(db, workspace_id=workspace_id, requested_by=requested_by, device_ids=candidates):
+        raise ToolJobHeldError
     job = DeviceToolJob(purpose=purpose[:60], requested_by=requested_by, workspace_id=workspace_id,
                         candidates=[str(item) for item in candidates if item], timeout_seconds=timeout,
                         needs=sorted({str(item) for item in needs} if needs is not None else
@@ -93,13 +106,16 @@ async def devices_of(db: AsyncSession, user_ids: list[str]) -> list[str]:
     return [device_id for device_id, owner in sorted(rows, key=lambda row: order.get(row[1], len(order)))]
 
 
-def _due(job: DeviceToolJob) -> bool:
-    return job.created_at + timedelta(seconds=int(job.timeout_seconds or 600)) < utc_now()
+def _due(job: Any) -> bool:
+    # The device gets the full time with the offer, however long the job waited for it.
+    since = job.sent_at if job.state == SENT and job.sent_at is not None else job.created_at
+    return since + timedelta(seconds=int(job.timeout_seconds or 600)) < utc_now()
 
 
 async def _finish(db: AsyncSession, job: DeviceToolJob, state: str, *, reason: str = "",
                   result: dict[str, Any] | None = None) -> bool:
     changed = (await db.execute(update(DeviceToolJob).where(DeviceToolJob.id == job.id,
+                                                            DeviceToolJob.state == job.state,
                                                             DeviceToolJob.state.in_(OPEN)).values(
         state=state, reason=reason[:300] or None, result=result, finished_at=utc_now()))).rowcount
     if not changed:
@@ -118,24 +134,61 @@ async def _finish(db: AsyncSession, job: DeviceToolJob, state: str, *, reason: s
 
 
 async def expire(db: AsyncSession) -> int:
-    jobs = (await db.execute(select(DeviceToolJob).where(DeviceToolJob.state.in_(OPEN)).order_by(
-        DeviceToolJob.created_at).limit(50))).scalars().all()
+    rows = (await db.execute(select(
+        DeviceToolJob.id, DeviceToolJob.state, DeviceToolJob.created_at, DeviceToolJob.sent_at,
+        DeviceToolJob.timeout_seconds).where(DeviceToolJob.state.in_(OPEN)).order_by(DeviceToolJob.created_at))).all()
     ended = 0
-    for job in jobs:
-        if _due(job):
+    for row in [row for row in rows if _due(row)][:PAGE]:
+        job = await db.get(DeviceToolJob, row.id, populate_existing=True)
+        if job is not None and job.state in OPEN and _due(job):
             why = "no candidate device with the tools was connected" if job.state == PENDING else \
                 "the device did not answer in time"
             ended += await _finish(db, job, TIMEOUT, reason=why)
     return ended
 
 
+async def _pending_page(db: AsyncSession, device_id: str, after: DeviceToolJob | None,
+                        held: set[tuple[str | None, str | None]]) -> list[DeviceToolJob]:
+    # The next pending jobs that may name this device, oldest first, without the scopes already found held.
+    query = select(DeviceToolJob).where(DeviceToolJob.state == PENDING,
+                                        cast(DeviceToolJob.candidates, String).contains(device_id, autoescape=True))
+    if after is not None:
+        query = query.where(or_(DeviceToolJob.created_at > after.created_at,
+                                and_(DeviceToolJob.created_at == after.created_at, DeviceToolJob.id > after.id)))
+    for workspace_id, requested_by in held:
+        query = query.where(or_(DeviceToolJob.workspace_id.is_distinct_from(workspace_id),
+                                DeviceToolJob.requested_by.is_distinct_from(requested_by)))
+    return list((await db.execute(query.order_by(DeviceToolJob.created_at, DeviceToolJob.id).limit(PAGE))).scalars())
+
+
 async def deliver(db: AsyncSession, connection: Any) -> int:
+    sent, after, held = 0, None, set()
+    for _ in range(MAX_PAGES):
+        jobs = await _pending_page(db, connection.device_id, after, held)
+        sent += await _send_page(db, connection, jobs, held, PAGE - sent)
+        if len(jobs) < PAGE or sent >= PAGE:
+            break
+        after = jobs[-1]
+    await expire(db)
+    return sent
+
+
+async def _send_page(db: AsyncSession, connection: Any, jobs: list[DeviceToolJob],
+                     held: set[tuple[str | None, str | None]], room: int) -> int:
     have = {key for key, version in dict(getattr(connection, "tools", None) or {}).items() if version}
-    jobs = (await db.execute(select(DeviceToolJob).where(DeviceToolJob.state == PENDING).order_by(
-        DeviceToolJob.created_at).limit(50))).scalars().all()
     sent = 0
     for job in jobs:
+        if sent >= room:
+            break
+        scope = (job.workspace_id, job.requested_by)
+        if scope in held:
+            continue
         if connection.device_id not in (job.candidates or []) or not set(job.needs or []) <= have or _due(job):
+            continue
+        # Queued before an emergency stop: it stays pending and is sent after the resume, unless its time is up.
+        if await tool_job_held(db, workspace_id=job.workspace_id, requested_by=job.requested_by,
+                               device_ids=[connection.device_id]):
+            held.add(scope)
             continue
         claimed = (await db.execute(update(DeviceToolJob).where(
             DeviceToolJob.id == job.id, DeviceToolJob.state == PENDING).values(
@@ -151,7 +204,6 @@ async def deliver(db: AsyncSession, connection: Any) -> int:
         await connection.send(MESSAGE_OFFER, {"job_id": job.id, "archives": offered, "steps": job.steps,
                                               "timeout": int(job.timeout_seconds)})
         sent += 1
-    await expire(db)
     return sent
 
 
@@ -208,4 +260,4 @@ async def result(db: AsyncSession, job_id: str) -> dict[str, Any] | None:
 
 
 __all__ = ["DONE", "FAILED", "MESSAGE_OFFER", "MESSAGE_TYPES", "PENDING", "SENT", "TIMEOUT", "ToolJobError",
-           "apply_message", "deliver", "devices_of", "expire", "offer", "result"]
+           "ToolJobHeldError", "apply_message", "deliver", "devices_of", "expire", "offer", "result"]

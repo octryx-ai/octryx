@@ -156,7 +156,7 @@ test("the folded line opens the existing per-tool list and keeps failures outsid
 });
 
 test("a numeric source marker opens the Sources panel; other links keep opening in a new tab", () => {
-  const { isCitationMarker, citationMarkerTarget } = load("chat/evidence/answerSourceLinks.ts");
+  const { isCitationMarker, citationMarkerTarget } = load("features/evidence/answerSourceLinks.ts");
   assert.deepEqual(["1", "[2]", " [12] ", "Spring docs", "1a", "[1000]", ""].map(isCitationMarker),
     [true, true, true, false, false, false, false]);
   const link = (label, href) => ({ textContent: label, getAttribute: () => href });

@@ -27,7 +27,8 @@ from tests.services.operations.problems_collectors_support import NOW, _by_objec
 async def test_intake_failed_blocked_and_completed(db):
     project, admin, ctx = await _setup(db)
     configs = {status: WorkItemSyncConfig(id=uid(), name=f"Intake {status}", project_id=project.id,
-                                          created_by=admin.id, last_sync_status=status, last_sync_at=NOW)
+                                          source_type="jira", created_by=admin.id, last_sync_status=status, last_sync_at=NOW,
+                                          is_active=True)
                for status in ("failed", "blocked", "completed")}
     db.add_all(configs.values())
     await db.flush()

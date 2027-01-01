@@ -1,3 +1,4 @@
+import { useLocale } from "../../../i18n/index";
 import { useState } from "react";
 import { KeyTagInput } from "../keyTags/KeyTagInput";
 import { spacesDraft, spaceTags } from "../keyTags/keyTagsModel";
@@ -23,6 +24,7 @@ type Props = {
 // allowlist in words, and both stored values as JSON under "Advanced" for what the main view cannot express. The
 // page list narrows every connection, so the picker also shows the spaces of the named connections.
 export function ConfluenceScopeFields({ toolName, draft, set, browse = null, flagged = {} }: Props) {
+  const locale = useLocale();
   const spaces = spaceTags(draft[SPACES_FIELD]);
   const [picking, setPicking] = useState(false);
   const picker = useConfluencePickerSpaces(browse?.readJson ?? null, null, spaces.keys);
@@ -30,12 +32,12 @@ export function ConfluenceScopeFields({ toolName, draft, set, browse = null, fla
   const id = (field: string) => connectorFieldInputId(toolName, field);
   return (
     <fieldset className="ds-form-section connector-card__group" data-group="scope" data-testid="confluence-scope">
-      <legend className="ds-form-section__title">Scope</legend>
+      <legend className="ds-form-section__title">{locale === "de" ? "Umfang" : "Scope"}</legend>
       <div className="connector-field">
-        <label className="connector-field__label" htmlFor={id(SPACES_FIELD)}>Allowed spaces</label>
+        <label className="connector-field__label" htmlFor={id(SPACES_FIELD)}>{locale === "de" ? "Zugelassene Bereiche" : "Allowed spaces"}</label>
         {spaces.unreadable ? (
           <span className="security-field-hint security-field-hint--error" role="alert">
-            The stored value is not a list of spaces. Correct it under Advanced.
+            {locale === "de" ? "Der gespeicherte Wert ist keine Bereichsliste. Unter „Erweitert“ korrigieren." : "The stored value is not a list of spaces. Correct it under Advanced."}
           </span>
         ) : (
           <KeyTagInput id={id(SPACES_FIELD)} noun="space" keys={spaces.keys} rule={SPACE_RULE}
@@ -43,37 +45,36 @@ export function ConfluenceScopeFields({ toolName, draft, set, browse = null, fla
             onChange={(keys) => set(SPACES_FIELD, spacesDraft(draft[SPACES_FIELD], keys))} />
         )}
         <span className="admin-panel__hint" id={`${id(SPACES_FIELD)}-hint`}>
-          One space key per tag. Agents and Source Sync read only these spaces; no space means none.
+          {locale === "de" ? "Ein Bereichsschlüssel pro Eintrag. Agenten und Quellensynchronisierung lesen nur diese Bereiche. Ohne Einträge ist kein Zugriff möglich." : "One space key per tag. Agents and Source Sync read only these spaces; no space means none."}
           {spaces.disabled.length ? ` Stored as disabled (not readable): ${spaces.disabled.join(", ")}.` : ""}
         </span>
       </div>
       <div className="connector-field">
-        <span className="connector-field__label">Allowed pages</span>
+        <span className="connector-field__label">{locale === "de" ? "Zugelassene Seiten" : "Allowed pages"}</span>
         <span className="admin-panel__hint" data-testid="confluence-pages-summary">{pagesSummary(draft[PAGES_FIELD])}</span>
         {browse ? (
           <div className="connector-card__actions">
             <button type="button" className="admin-panel__action-btn" disabled={!ready || picking}
-              onClick={() => void picker.reload().then(() => setPicking(true))}>Choose pages</button>
-            {!ready ? <span className="admin-panel__hint">Test the saved connection first.</span> : null}
+              onClick={() => void picker.reload().then(() => setPicking(true))}>{locale === "de" ? "Seiten auswählen" : "Choose pages"}</button>
+            {!ready ? <span className="admin-panel__hint">{locale === "de" ? "Zuerst die gespeicherte Verbindung testen." : "Test the saved connection first."}</span> : null}
           </div>
         ) : null}
         {browse && picking ? (
           <ConfluencePagePicker spaces={picker.spaces} servedBy={picker.servedBy} draftValue={draft[PAGES_FIELD]}
-            readJson={browse.readJson}
-            onClose={() => setPicking(false)}
+            readJson={browse.readJson} onClose={() => setPicking(false)}
             onApply={(value) => { set(PAGES_FIELD, value); setPicking(false); }} />
         ) : null}
       </div>
       <details className="connector-card__advanced">
-        <summary>Advanced: stored values as JSON</summary>
+        <summary>{locale === "de" ? "Erweitert: gespeicherte Werte als JSON" : "Advanced: stored values as JSON"}</summary>
         <div className="connector-field">
-          <label className="connector-field__label" htmlFor={id(`${SPACES_FIELD}-json`)}>Allowed spaces (JSON)</label>
+          <label className="connector-field__label" htmlFor={id(`${SPACES_FIELD}-json`)}>{locale === "de" ? "Zugelassene Bereiche (JSON)" : "Allowed spaces (JSON)"}</label>
           <textarea id={id(`${SPACES_FIELD}-json`)} className="connector-field__input connector-field__input--textarea"
             value={draft[SPACES_FIELD] ?? ""} rows={4} spellCheck={false}
             onChange={(event) => set(SPACES_FIELD, event.target.value)} />
         </div>
         <div className="connector-field">
-          <label className="connector-field__label" htmlFor={id(`${PAGES_FIELD}-json`)}>Allowed pages (JSON)</label>
+          <label className="connector-field__label" htmlFor={id(`${PAGES_FIELD}-json`)}>{locale === "de" ? "Zugelassene Seiten (JSON)" : "Allowed pages (JSON)"}</label>
           <textarea id={id(`${PAGES_FIELD}-json`)} className="connector-field__input connector-field__input--textarea"
             value={draft[PAGES_FIELD] ?? ""} rows={6} spellCheck={false}
             onChange={(event) => set(PAGES_FIELD, event.target.value)} />

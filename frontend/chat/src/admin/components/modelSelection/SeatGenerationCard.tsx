@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { loadSeatGenerationAllowed, saveSeatGenerationAllowed } from "./seatGeneration";
 
 type Status = { tone: "ok" | "error"; text: string } | null;

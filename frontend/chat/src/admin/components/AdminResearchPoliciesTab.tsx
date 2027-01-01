@@ -8,12 +8,18 @@ import { parsePolicySpecDraft } from "./researchPolicies/researchPolicySpecHelpe
 import type { ProjectOption } from "../../chatOptionTypes";
 import { LoadingState } from "../../layout/LoadingState";
 import { DataTable, type DataTableColumn } from "../../layout/DataTable";
-import { StatusLabel } from "../../layout/StatusLabel";
-import { AdminHeaderActions } from "./AdminHeaderSlot";
+import { StatusLabel, statusTone } from "../../layout/StatusLabel";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
+import { text as t, useLocale, type Locale } from "../../i18n/index";
 import type { ResearchPolicyProfile } from "../types/researchPolicyTypes";
+import "./researchPolicies/research-profiles.css";
 
 type AdminResearchPoliciesTabProps = {
   projects: ProjectOption[];
+};
+
+const GERMAN_LIFECYCLE: Record<string, string> = {
+  active: "Aktiv", archived: "Archiviert", draft: "Entwurf", published: "Veröffentlicht", inactive: "Inaktiv", unknown: "Unbekannt",
 };
 
 // A profile's lifecycle in words ("active" → "Active").
@@ -24,48 +30,77 @@ function lifecycleWords(status: string): string {
 
 type ResearchPoliciesState = ReturnType<typeof useAdminResearchPolicies>;
 
-// The research profile columns: name, what the published version allows, version count and lifecycle.
-const PROFILE_COLUMNS: DataTableColumn<ResearchPolicyProfile>[] = [
-  // The name on one line; the profile key is no column of its own (it is the tooltip and the
-  // panel's subtitle).
-  { key: "name", header: "Name", nowrap: true, render: (profile) => <strong title={profile.key}>{profile.name}</strong> },
-  {
-    key: "allows",
-    header: "Allows",
-    grow: true,
-    render: (profile) => {
-      const published =
-        profile.versions.find((version) => version.id === profile.latest_published_version_id) || profile.versions[0];
-      return <span className="admin-panel__cell--muted">{researchProfileSummary(published?.spec)}</span>;
+// The research profile columns: name, what the published version allows, version count and lifecycle. On a phone each
+// profile reads as a card, so a cell carries its column name for the label beside the value.
+function profileColumns(locale: Locale): DataTableColumn<ResearchPolicyProfile>[] {
+  const allows = t(locale, "Allows", "Erlaubt");
+  const versions = t(locale, "Versions", "Versionen");
+  return [
+    // The name on one line; the profile key is no column of its own (it is the tooltip and the
+    // panel's subtitle).
+    { key: "name", header: "Name", nowrap: true, render: (profile) => <strong title={profile.key}>{profile.name}</strong> },
+    {
+      key: "allows",
+      header: allows,
+      grow: true,
+      render: (profile) => {
+        const published =
+          profile.versions.find((version) => version.id === profile.latest_published_version_id) || profile.versions[0];
+        return (
+          <div className="research-profiles__cell" data-label={allows}>
+            <span className="admin-panel__cell--muted">{researchProfileSummary(published?.spec, locale)}</span>
+          </div>
+        );
+      },
     },
-  },
-  { key: "versions", header: "Versions", width: "6rem", align: "end", render: (profile) => profile.versions.length },
-  {
-    key: "status",
-    header: "Status",
-    width: "8rem",
-    nowrap: true,
-    render: (profile) => <StatusLabel label={lifecycleWords(profile.lifecycle_status)} />,
-  },
-];
+    {
+      key: "versions",
+      header: versions,
+      width: "6rem",
+      align: "end",
+      render: (profile) => <div className="research-profiles__cell" data-label={versions}><span>{profile.versions.length}</span></div>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      width: "8rem",
+      nowrap: true,
+      render: (profile) => {
+        const words = lifecycleWords(profile.lifecycle_status);
+        return (
+          <div className="research-profiles__cell" data-label="Status">
+            <StatusLabel label={t(locale, words, GERMAN_LIFECYCLE[words.toLowerCase()] ?? words)} tone={statusTone(words)} />
+          </div>
+        );
+      },
+    },
+  ];
+}
 
 function ResearchProfilesTable({ state, onOpen }: { state: ResearchPoliciesState; onOpen: (profile: ResearchPolicyProfile) => void }) {
+  const locale = useLocale();
   return (
-    <DataTable<ResearchPolicyProfile>
-      label="Research profiles"
-      testId="research-profiles-table"
-      rows={state.payload.profiles}
-      rowKey={(profile) => profile.id}
-      onOpen={onOpen}
-      selectedKey={state.editingProfileId || null}
-      empty={{ text: "No research profiles yet.", action: { label: "New profile", onClick: () => state.setShowCreateProfile(true) } }}
-      columns={PROFILE_COLUMNS}
-    />
+    <div className="research-profiles">
+      <DataTable<ResearchPolicyProfile>
+        label={t(locale, "Research profiles", "Rechercheprofile")}
+        testId="research-profiles-table"
+        rows={state.payload.profiles}
+        rowKey={(profile) => profile.id}
+        onOpen={onOpen}
+        selectedKey={state.editingProfileId || null}
+        empty={{
+          text: t(locale, "No research profiles yet.", "Noch keine Rechercheprofile."),
+          action: { label: t(locale, "New profile", "Neues Profil"), onClick: () => state.setShowCreateProfile(true) },
+        }}
+        columns={profileColumns(locale)}
+      />
+    </div>
   );
 }
 
 // Refresh and the create flow's entry, in the admin page header.
 function ResearchHeaderActions({ state }: { state: ResearchPoliciesState }) {
+  const locale = useLocale();
   return (
     <AdminHeaderActions>
       <button
@@ -74,7 +109,7 @@ function ResearchHeaderActions({ state }: { state: ResearchPoliciesState }) {
         onClick={() => void state.loadPolicies()}
         disabled={state.saving}
       >
-        Refresh
+        {t(locale, "Refresh", "Aktualisieren")}
       </button>
       <button
         type="button"
@@ -82,7 +117,7 @@ function ResearchHeaderActions({ state }: { state: ResearchPoliciesState }) {
         onClick={() => state.setShowCreateProfile(true)}
         data-testid="research-profile-new"
       >
-        New profile
+        {t(locale, "New profile", "Neues Profil")}
       </button>
     </AdminHeaderActions>
   );

@@ -9,9 +9,9 @@ import test from "node:test";
 
 import {
   codexEngineHint, codexSeatBody, readCodexSeat,
-} from "../../src/admin/components/dataClassification/codexSeatModel.ts";
-import { classificationSaveErrorText } from "../../src/admin/components/dataClassification/dataClassificationModel.ts";
-import { seatReasonText } from "../../src/admin/components/dataClassification/dataClassificationSeat.ts";
+} from "../../src/features/dataClassification/codexSeatModel.ts";
+import { classificationSaveErrorText } from "../../src/features/dataClassification/dataClassificationModel.ts";
+import { seatReasonText } from "../../src/features/dataClassification/dataClassificationSeat.ts";
 import { reasonText as jobReasonText } from "../../src/chat/devices/deviceJobsModel.ts";
 
 test("the Codex switch reads its own key, never the Claude seat's", () => {

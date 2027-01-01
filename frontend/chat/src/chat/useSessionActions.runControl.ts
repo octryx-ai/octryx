@@ -2,8 +2,8 @@
 // endpoint; a failed coordinator status request is shown to the user and never switches to the session endpoint.
 import type { ChatState } from "../types";
 import type { CoordinatorStateContract } from "../chatCoordinatorTypes";
-import { buildChatSearch } from "./appHelpers";
-import { readJson } from "./chatApiClient";
+import { buildChatSearch } from "../features/shell/appHelpers";
+import { readJson } from "../features/api/chatApiClient";
 import {
   applySessionCoordinatorStop,
   describeCoordinatorStopBlockedState,
@@ -12,14 +12,21 @@ import {
 } from "./sessionCoordinatorClient";
 import type { UseSessionActionsArgs } from "./useSessionActions.types";
 
-// Applies a coordinator stop and reloads the coordinator's root session.
+type StillShown = () => boolean;
+
+// Applies a coordinator stop and reloads the coordinator's root session while the chat is still shown.
 async function stopThroughCoordinator(
-  { setSending, setError, loadState }: UseSessionActionsArgs,
+  { setSending, setError, loadState, refreshThreadList }: UseSessionActionsArgs,
   sessionId: string,
+  stillShown: StillShown,
 ) {
   setSending(true);
   try {
     const controlResponse = await applySessionCoordinatorStop(sessionId);
+    if (!stillShown()) {
+      refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({
       sessionId: controlResponse.contract.root_session_id || sessionId,
     });
@@ -49,8 +56,9 @@ async function loadCoordinatorContract(
 }
 
 async function stopThroughSession(
-  { setError, applyState }: UseSessionActionsArgs,
+  { setError, applyState, refreshThreadList }: UseSessionActionsArgs,
   sessionId: string,
+  stillShown: StillShown,
 ) {
   try {
     const nextState = await readJson<ChatState>(
@@ -60,6 +68,10 @@ async function stopThroughSession(
         body: JSON.stringify({}),
       },
     );
+    if (!stillShown()) {
+      refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({
       sessionId: nextState.selectedSession?.id ?? null,
     });
@@ -80,8 +92,10 @@ async function continueThroughSession(
     setSending,
     setError,
     applyState,
+    refreshThreadList,
   }: UseSessionActionsArgs,
   sessionId: string,
+  stillShown: StillShown,
 ) {
   setSending(true);
   try {
@@ -95,6 +109,10 @@ async function continueThroughSession(
         }),
       },
     );
+    if (!stillShown()) {
+      refreshThreadList?.();
+      return;
+    }
     const search = buildChatSearch({
       sessionId: nextState.selectedSession?.id ?? sessionId,
       projectId: nextState.selectedProjectId,
@@ -114,7 +132,7 @@ async function continueThroughSession(
   }
 }
 
-async function stopSession(args: UseSessionActionsArgs) {
+async function stopSession(args: UseSessionActionsArgs, stillShown: StillShown) {
   const { selectedSession, selectedSessionIsRunning, setError } = args;
   if (!selectedSession || !selectedSessionIsRunning) {
     return;
@@ -129,13 +147,13 @@ async function stopSession(args: UseSessionActionsArgs) {
       setError(describeCoordinatorStopBlockedState(coordinatorContract));
       return;
     }
-    await stopThroughCoordinator(args, selectedSession.id);
+    await stopThroughCoordinator(args, selectedSession.id, stillShown);
     return;
   }
-  await stopThroughSession(args, selectedSession.id);
+  await stopThroughSession(args, selectedSession.id, stillShown);
 }
 
-async function continueSession(args: UseSessionActionsArgs) {
+async function continueSession(args: UseSessionActionsArgs, stillShown: StillShown) {
   const { selectedSession, selectedSessionIsRunning, selectedSessionIsArchived, setError } = args;
   if (
     !selectedSession ||
@@ -145,11 +163,15 @@ async function continueSession(args: UseSessionActionsArgs) {
     return;
   }
   setError(null);
-  await continueThroughSession(args, selectedSession.id);
+  await continueThroughSession(args, selectedSession.id, stillShown);
 }
 
-export function createSessionRunControlHandlers(args: UseSessionActionsArgs) {
-  const handleStop = async () => stopSession(args);
-  const handleContinue = async () => continueSession(args);
+// `trackShown` starts at the click and tells later whether the chat is still on screen.
+export function createSessionRunControlHandlers(
+  args: UseSessionActionsArgs,
+  trackShown: () => StillShown = () => () => true,
+) {
+  const handleStop = async () => stopSession(args, trackShown());
+  const handleContinue = async () => continueSession(args, trackShown());
   return { handleStop, handleContinue };
 }

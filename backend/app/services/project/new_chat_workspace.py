@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project, User
+from ..workspace_access.memberships import get_user_project_ids
+from ..workspace_access.private_workspace import owned_private_workspace
 from .default_workspace import default_workspace_id
-from .service import get_user_project_ids
 
 
 async def is_archived_workspace(db: AsyncSession, project_id: str) -> bool:
@@ -37,8 +38,6 @@ async def fallback_new_chat_workspace(
         if active_workspace_ids is not None
         else await active_member_workspace_ids(db, user=user)
     )
-    from .private_workspace import owned_private_workspace  # noqa: PLC0415
-
     own = await owned_private_workspace(db, str(user.id))  # the person's private Workspace comes first
     if own is not None and own.is_active and (active_workspace_ids is None or own.id in candidates):
         return own.id

@@ -7,9 +7,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 from ....services.agent_gateway.identity import GatewayRefusal, authorize_login_workspace, resolve_gateway_login
 from ....services.agent_gateway.usage_read import own_gateway_usage
+from ....services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 
 router = APIRouter(tags=["agent-gateway"])
 

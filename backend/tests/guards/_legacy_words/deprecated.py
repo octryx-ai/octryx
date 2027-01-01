@@ -33,11 +33,8 @@ DEPRECATED_FACT = concept(
              'removed in a future release\\". No: a subject that\\n is already gone (that is REMOVED)."', 2),
             '"model": "Deprecated",',
             '"name": "DEPRECATED",'),
-    *within("backend/app/tools/definitions/knowledge_evidence.py", "<module>",
+    *within("backend/app/tool_definitions/knowledge_evidence.py", "<module>",
             '"Default true: only typed changes (REMOVED, RENAMED, REPLACED_BY, DEPRECATED, "'),
-    *within("frontend/chat/src/admin/components/workspaceKnowledge/KnowledgeChangesPanel.tsx", "ChangesForm",
-            "Only typed change records (removed, renamed, replaced, deprecated, requires, moved, default changed, "
-            "new)"),
     *within("frontend/chat/src/admin/components/workspaceKnowledge/search/searchFamilies.ts", "DEPRECATED",
             ("const DEPRECATED = /\\b(deprecated|obsolete|outdated|archived?|superseded)\\b/i;", 2)),
     *within("frontend/chat/src/admin/components/workspaceKnowledge/search/searchFamilies.ts", "isDeprecatedTitle",
@@ -47,6 +44,18 @@ DEPRECATED_FACT = concept(
             '.replace(DEPRECATED, " ")'),
     *within("frontend/chat/src/chat/knowledge/relationshipPresenter.ts", "RELATION_LABELS",
             ('DEPRECATED: "deprecated",', 2)),
+    *within("frontend/chat/src/admin/components/workspaceKnowledge/changesModel.ts", "ChangeSide",
+            'export type ChangeSide = { value: string } | { note: "not_stated" | "gone" | "deprecated" | "default_changed" };'),
+    *within("frontend/chat/src/admin/components/workspaceKnowledge/changesModel.ts", "compareFact",
+            'case "DEPRECATED":'),
+    *within("frontend/chat/src/admin/components/workspaceKnowledge/changesModel.ts", "compareFact",
+            'return { before: stated(fact.subject), after: { note: "deprecated" } };'),
+    *within("frontend/chat/src/admin/components/workspaceKnowledge/changesText.ts", "KINDS",
+            ('DEPRECATED: ["Deprecated", "Veraltet"],', 2)),
+    *within("frontend/chat/src/admin/components/workspaceKnowledge/changesText.ts", "sideText",
+            ('case "deprecated": return text(locale, "Still works, but deprecated", "Funktioniert noch, ist aber veraltet");', 2)),
+    *within("frontend/chat/src/chat/knowledge/relationshipPresenter.ts", "GERMAN_RELATIONS",
+            'REMOVED: "entfernt", DEPRECATED: "veraltet", DEFAULT_CHANGED: "Standardwert geändert", INTRODUCED: "eingeführt",'),
 )
 
 

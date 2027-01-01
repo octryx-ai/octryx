@@ -11,7 +11,7 @@ Inbound webhooks let a monitoring tool start an analysis; outbound webhooks send
 - Read the latest alerts and the outbound deliveries.
 
 ### Next steps
-- [Open actions](/chat?area=admin&tab=tasks)
+- [Open actions](/chat?area=workflows&tab=tasks)
 - [Open channels](/chat?area=admin&tab=channels)
 
 ### Inbound: how an alert starts an analysis
@@ -33,7 +33,7 @@ New webhooks start with safe defaults: critical and warning alerts only, repeats
 ### Webhooks that start flows
 A webhook of the type **Pull request (GitHub, GitLab, Bitbucket)** or **CI build (GitHub Actions, GitLab, Jenkins)**
 also offers its changes to the Workspace's flows: a pull request opened, updated, merged or closed, a build passed or
-failed. Any other webhook offers "An alert arrives"; a Jira change webhook offers "A Jira issue changes".
+failed. Any other webhook offers "An alert arrives"; an issue tracker can offer its own change event.
 - Only a first-seen call verified with the webhook's secret starts a flow. Pull request and CI webhooks take the
   tools' own proof: a signature of the body, or GitLab's token (`X-Gitlab-Token`); a timestamped signature must be at
   most 5 minutes old. A call with a wrong or missing proof, a resent call and a test alert start nothing.

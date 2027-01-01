@@ -1,4 +1,4 @@
-"""Signed webhook calls as trigger events: an alert, a pull request, a build or a Jira change, read into normalized
+"""Signed webhook calls as trigger events: an alert, a pull request, a build or a source change, read into normalized
 fields (the raw payload stays on the WebhookEvent) and emitted in the call's own transaction."""
 
 from __future__ import annotations
@@ -9,15 +9,27 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...connector_registry import provider_modules
 from ...models.integration.webhook import Webhook
+from ..inbound_alert_format import RUN_EVENT_SOURCE_TYPES, SOURCE_LABELS, normalize_alert
+from ..pull_request_events import pull_request_event
 from .trigger_catalog import EventType, register_event_type
 from .trigger_outbox import emit_event
 
-ALERT_RECEIVED, JIRA_CHANGED = "alert.received", "jira.changed"
+ALERT_RECEIVED = "alert.received"
 PR_OPENED, PR_UPDATED, PR_MERGED, PR_CLOSED = (
     "git.pull_request.opened", "git.pull_request.updated", "git.pull_request.merged", "git.pull_request.closed")
 BUILD_PASSED, BUILD_FAILED = "ci.build.passed", "ci.build.failed"
-PR_SOURCE, CI_SOURCE, JIRA_SOURCE = "scm_pull_request", "ci_build", "jira_change"
+PR_SOURCE, CI_SOURCE = "scm_pull_request", "ci_build"
+_TRIGGERS = {}
+for _hook in provider_modules("webhook_trigger", point="workflow.webhook").values():
+    if (
+        _hook.SOURCE not in SOURCE_LABELS
+        or _hook.SOURCE in _TRIGGERS
+        or _hook.SOURCE in RUN_EVENT_SOURCE_TYPES | {"generic"}
+    ):
+        raise ValueError(f"Invalid webhook trigger source {_hook.SOURCE}")
+    _TRIGGERS[_hook.SOURCE] = _hook
 # How the call proved it knows the webhook's secret (``signature.verify_call``), in the contract's words.
 VERIFIED = {"hmac_timestamped": "hmac", "hmac": "hmac", "bearer": "bearer", "header": "secret"}
 # The raw actions a provider sends for a push to an open pull request (everything else the bot reads is an opening).
@@ -44,7 +56,6 @@ def _pr_title(payload: Any) -> str:
 
 
 def _pull_request(payload: Any, headers: Mapping[str, str]) -> tuple[str, str, dict[str, Any]] | None:
-    from ..pr_review_bot.events import pull_request_event
     from ..workflow_runs import watch_events
 
     opened = pull_request_event(payload, headers)
@@ -79,18 +90,7 @@ def _build(payload: Any, headers: Mapping[str, str]) -> tuple[str, str, dict[str
         "sha": watched.sha, "job": watched.job, "workflow": watched.workflow, "build_number": watched.build_number}
 
 
-def _jira(payload: Any) -> tuple[str, str, dict[str, Any]] | None:
-    key = _text(_get(payload, "key"), 80)
-    if not key:
-        return None
-    link = _text(_get(payload, "url") or _get(payload, "link"), 500)
-    return JIRA_CHANGED, key, {"id": key, "title": _text(_get(payload, "summary")) or key,
-                               "status": _text(_get(payload, "status"), 80), "link": link}
-
-
 def _alert(source_type: str, payload: Any) -> tuple[str, str, dict[str, Any]]:
-    from ..inbound_alerts.normalize import normalize_alert
-
     alert = normalize_alert(source_type, payload)
     return ALERT_RECEIVED, alert.fingerprint, {
         "id": alert.reference or alert.fingerprint, "title": alert.title, "status": alert.status,
@@ -98,16 +98,22 @@ def _alert(source_type: str, payload: Any) -> tuple[str, str, dict[str, Any]]:
 
 
 def read_call(source_type: str, payload: Any, headers: Mapping[str, str]) -> tuple[str, str, dict[str, Any]] | None:
+    source_type = source_type or "generic"
+    if source_type not in SOURCE_LABELS:
+        return None
     if source_type == PR_SOURCE:
         return _pull_request(payload, headers)
     if source_type == CI_SOURCE:
         return _build(payload, headers)
-    if source_type == JIRA_SOURCE:
-        return _jira(payload) if isinstance(payload, Mapping) else None
+    if source_type in _TRIGGERS:
+        return _TRIGGERS[source_type].read(payload)
     return _alert(source_type or "generic", payload)
 
 
-_SUBJECTS = {ALERT_RECEIVED: "alert", JIRA_CHANGED: "ticket", BUILD_PASSED: "build", BUILD_FAILED: "build"}
+_SUBJECTS = {ALERT_RECEIVED: "alert", BUILD_PASSED: "build", BUILD_FAILED: "build"}
+
+
+_SUBJECTS.update({hook.EVENT: hook.SUBJECT for hook in _TRIGGERS.values()})
 
 
 async def emit_webhook_event(db: AsyncSession, webhook: Webhook, payload: Any, headers: Mapping[str, str], *,
@@ -130,12 +136,10 @@ async def emit_webhook_event(db: AsyncSession, webhook: Webhook, payload: Any, h
 def _sent_by(source_types: frozenset[str] | None):
     # A webhook type is offered only where the Workspace has a webhook that can send it.
     async def available(db: AsyncSession, workspace_id: str) -> bool:
-        from ..inbound_alerts.normalize import RUN_EVENT_SOURCE_TYPES
-
         rows = (await db.execute(select(Webhook.source_type).where(Webhook.project_id == workspace_id))).scalars()
-        kinds = {kind or "generic" for kind in rows}
+        kinds = {kind or "generic" for kind in rows} & SOURCE_LABELS.keys()
         if source_types is None:
-            return bool(kinds - set(RUN_EVENT_SOURCE_TYPES) - {JIRA_SOURCE})
+            return bool(kinds - set(RUN_EVENT_SOURCE_TYPES) - _TRIGGERS.keys())
         return bool(kinds & source_types)
 
     return available
@@ -151,13 +155,15 @@ def register_webhook_events() -> None:
         (PR_CLOSED, "A pull request is closed without merging", "pull_request", by_text, {PR_SOURCE}),
         (BUILD_PASSED, "A CI build passes", "build", by_text, {CI_SOURCE}),
         (BUILD_FAILED, "A CI build fails", "build", by_text, {CI_SOURCE}),
-        (JIRA_CHANGED, "A Jira issue changes (webhook)", "ticket", by_status, {JIRA_SOURCE}),
+        *((h.EVENT, h.TITLE, h.SUBJECT, h.FILTERS, {h.SOURCE}) for h in _TRIGGERS.values()),
     ):
+        if senders and not senders.intersection(SOURCE_LABELS):
+            continue
         register_event_type(EventType(type_, title, subject, filterable=filterable, external=True),
                             available=_sent_by(frozenset(senders) if senders else None))
 
 
 register_webhook_events()
 
-__all__ = ["ALERT_RECEIVED", "BUILD_FAILED", "BUILD_PASSED", "JIRA_CHANGED", "PR_CLOSED", "PR_MERGED", "PR_OPENED",
+__all__ = ["ALERT_RECEIVED", "BUILD_FAILED", "BUILD_PASSED", "PR_CLOSED", "PR_MERGED", "PR_OPENED",
            "PR_UPDATED", "VERIFIED", "emit_webhook_event", "read_call", "register_webhook_events"]

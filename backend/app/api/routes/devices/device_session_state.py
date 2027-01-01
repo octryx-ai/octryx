@@ -13,7 +13,7 @@ from ....services.data_access import as_viewer
 from ....services.devices import engine_state
 from ....services.devices.credential import resolve_device_credential
 from ....services.devices.runner_pool import RUNNER_SERVICE_KIND
-from ....services.devices.runner_tenant import runner_channel_viewer
+from ....services.runner_access.runner_tenant import runner_channel_viewer
 
 router = APIRouter(tags=["device-session-state"])
 PATH = "/api/v1/devices/jobs/{job_id}/session-state"

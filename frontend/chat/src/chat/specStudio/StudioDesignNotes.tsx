@@ -1,7 +1,7 @@
 // The notes under the Spec Studio design stage and the reasons for each change of the company's look.
 import { useEffect, useRef, useState } from "react";
 
-import { lockLabel } from "../../admin/components/corpIdentity/corpStudioLocksModel";
+import { lockLabel } from "../../features/corpIdentity/corpStudioLocksModel";
 import { SaveLine } from "./SaveLine";
 import { StudioIcon } from "./specStudioIcons";
 import { screensOf, type StudioPayload } from "./specStudioModel";

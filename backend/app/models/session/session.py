@@ -16,8 +16,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship, validates
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...fence_marks import unfence_text
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -114,8 +115,6 @@ class Message(WorkspaceBound, Base):
     def _assistant_text_unfenced(self, key, value):
         # Fence only at a model's input, never at an exit: a quoted fenced passage would show the markers to the person
         # and in every export.
-        from ...services.content_security.knowledge_fence import unfence_text
-
         if key == "content":
             return unfence_text(value) if self.role == "assistant" else value
         if value == "assistant" and isinstance(self.content, str):

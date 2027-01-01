@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import DateTime, func, literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...services.knowledge.ledger.database_clock import database_now
+from ...database_time import database_now
 from ...time_utils import utc_now
 
 

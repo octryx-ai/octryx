@@ -19,9 +19,9 @@ from ...models import (
     WorkReviewerOverride,
 )
 from ..linked_accounts.resolution import account_names, users_by_account_name
-from .jira_values import blank_to_none, object_value, string_list
 from .related_rows import REPOSITORY_PROFILE, load_usable_related
 from .serializers import serialize_reviewer_override
+from .work_item_values import blank_to_none, object_value, string_list
 
 DEFAULT_REVIEWER_POINTS = 40
 OWNER_POINTS = 30

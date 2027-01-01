@@ -14,7 +14,7 @@ from .feedback_capture import erase_forgotten_feedback_texts
 from .presentation import control_entry
 from .recall import usernames
 from .text_guard import content_hash, normalize_memory_text
-from .visibility import RECALLABLE_STATES, is_expired, load_for_change, may_change, visible_to
+from .visibility import RECALLABLE_STATES, is_expired, load_for_change, may_change, unexpired, visible_to
 
 MAX_LISTED = 200
 MAX_SUPERSESSION_DEPTH = 50
@@ -30,12 +30,11 @@ async def list_memory(
     statement = select(item).where(
         visible_to(authorized.project_id, user_id), item.item_class != MemoryClass.ANSWER_FEEDBACK.value
     )
-    if not include_history:
-        statement = statement.where(item.state.in_(_CURRENT_STATES))
-    rows = list((await db.execute(statement.order_by(item.created_at.desc(), item.id).limit(MAX_LISTED))).scalars())
     now = utc_now()
     if not include_history:
-        rows = [row for row in rows if not is_expired(row, now)]
+        # Expiry is part of the query: expired rows must not use up the limit and hide active ones.
+        statement = statement.where(item.state.in_(_CURRENT_STATES), unexpired(now))
+    rows = list((await db.execute(statement.order_by(item.created_at.desc(), item.id).limit(MAX_LISTED))).scalars())
     names = await usernames(db, {row.author_user_id for row in rows if row.author_user_id})
     return [
         control_entry(
@@ -71,7 +70,7 @@ async def correct_memory(
     db: AsyncSession, *, authorized: AuthorizedWorkspace, user_id: str, memory_id: object, text: object
 ) -> KnowledgeMemoryItem:
     row = await load_for_change(db, authorized=authorized, user_id=user_id, memory_id=memory_id)
-    if row.state not in _CORRECTABLE_STATES:
+    if row.state not in _CORRECTABLE_STATES or is_expired(row, utc_now()):
         raise MemoryRefusedError("not_active")
     if row.item_class == MemoryClass.ANSWER_FEEDBACK.value:
         # Feedback is changed by its author re-rating the answer, never rewritten by someone else.

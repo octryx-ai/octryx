@@ -1,32 +1,24 @@
-"""Helpers for explicit per-request run state on reusable chat sessions."""
+"""Recording a request's run state on a reusable chat session; the states are ``session_contracts.run_state``."""
 
 from __future__ import annotations
 
 import re
 from typing import Any
 
-from .shared import get_session_metadata, set_session_metadata_value
-from .turn_owner import claim_turn_ownership
-
-RUN_STATUS_IN_PROGRESS = "in_progress"
-RUN_STATUS_AWAITING_APPROVAL = "awaiting_approval"
-RUN_STATUS_AWAITING_SUBAGENTS = "awaiting_subagents"
-RUN_STATUS_COMPLETED = "completed"
-RUN_STATUS_FAILED = "failed"
-RUN_STATUS_STOPPED = "stopped"
-
-RUN_STATUS_METADATA_KEY = "run_status"
-RUN_COMPLETION_REASON_METADATA_KEY = "run_completion_reason"
-
-
-def get_session_run_status(session: Any) -> str:
-    metadata = get_session_metadata(session)
-    return str(metadata.get(RUN_STATUS_METADATA_KEY) or "").strip().lower()
-
-
-def get_session_run_completion_reason(session: Any) -> str:
-    metadata = get_session_metadata(session)
-    return str(metadata.get(RUN_COMPLETION_REASON_METADATA_KEY) or "").strip().lower()
+from ..session_contracts.metadata import set_session_metadata_value
+from ..session_contracts.run_state import (
+    RUN_COMPLETION_REASON_METADATA_KEY,
+    RUN_STATUS_AWAITING_APPROVAL,
+    RUN_STATUS_AWAITING_SUBAGENTS,
+    RUN_STATUS_COMPLETED,
+    RUN_STATUS_FAILED,
+    RUN_STATUS_IN_PROGRESS,
+    RUN_STATUS_METADATA_KEY,
+    RUN_STATUS_STOPPED,
+    get_session_run_completion_reason,
+    get_session_run_status,
+)
+from ..session_execution.turn_owner import claim_turn_ownership
 
 
 def set_session_run_state(session: Any, run_status: str, completion_reason: str | None = None) -> None:
@@ -73,3 +65,19 @@ def infer_completion_reason_from_content(content: str | None) -> str:
     if re.search(r"\b(completed|finished|synchronized)\b", text):
         return "completed"
     return "completed"
+
+
+__all__ = [
+    "RUN_COMPLETION_REASON_METADATA_KEY",
+    "RUN_STATUS_AWAITING_APPROVAL",
+    "RUN_STATUS_AWAITING_SUBAGENTS",
+    "RUN_STATUS_COMPLETED",
+    "RUN_STATUS_FAILED",
+    "RUN_STATUS_IN_PROGRESS",
+    "RUN_STATUS_METADATA_KEY",
+    "RUN_STATUS_STOPPED",
+    "get_session_run_completion_reason",
+    "get_session_run_status",
+    "infer_completion_reason_from_content",
+    "set_session_run_state",
+]

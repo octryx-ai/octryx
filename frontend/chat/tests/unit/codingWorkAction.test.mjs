@@ -1,5 +1,3 @@
-// Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/codingWorkAction.test.mjs
-//
 // Guided Coding-to-Work handoff. A blocked session names what Work needs and links the exact
 // latest plan by work_item_id + change_plan_id; runtime blockers are never presented as solved by a
 // plan; stale or loading detail never names a plan; Start agent eligibility is unchanged.
@@ -76,7 +74,7 @@ function plan(overrides = {}) {
     understood_request: "", assumptions: [], open_questions: [], affected_repositories: [], change_units: [],
     proposed_branches: [], planned_files: [], validation_plan: [], acceptance_criteria: [], security_risks: [],
     reviewer_recommendations: [], required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {},
-    jira_sync_preview: {}, created_by: "u1", ...overrides,
+    source_sync_preview: {}, created_by: "u1", ...overrides,
   };
 }
 
@@ -321,8 +319,8 @@ test("rendered no-plan draft: the panel explains the disabled Start agent and of
 
 // ---- destination affordances -------------------------------------------------------------------
 
-// The Work plan view: the plan list with its actions and the selected plan's view.
-const WORK_PLANS_SOURCE = ["WorkChangePlans.tsx", "WorkChangePlanView.tsx"]
+// The Work plan view: the plans with their toolbar and the selected plan's view.
+const WORK_PLANS_SOURCE = ["WorkChangePlans.tsx", "WorkChangePlanToolbar.tsx", "WorkChangePlanView.tsx"]
   .map((file) => fs.readFileSync(path.resolve(CODING_DIR, `../work/${file}`), "utf8")).join("\n");
 const WORK_DETAIL_SOURCE = fs.readFileSync(path.resolve(CODING_DIR, "../work/WorkItemDetailPanel.tsx"), "utf8");
 const WORK_ANSWERS_SOURCE = fs.readFileSync(path.resolve(CODING_DIR, "../work/WorkPlanClarificationAnswers.tsx"), "utf8");
@@ -343,7 +341,8 @@ function allGuidance() {
 test("guidance promises only what the Work plan view really offers", () => {
   // The Work plan view's real controls: Generate plan / New version, and for a plan that is not
   // final the reviewer decisions Approve vN, Clarify and Reject; an exact plan is placed on top.
-  for (const control of [/"New version"/, /"Generate plan"/, /Approve v\{selected\.version\}/, />\s*Clarify\s*</, />\s*Reject\s*</]) {
+  for (const control of [/"New version"/, /"Generate plan"/, /decide\("approve"\)\}\s*label=\{text\(locale, `Approve v\$\{selected\.version\}`/,
+    /decide\("request_clarification"\)\}\s*label=\{text\(locale, "Clarify"/, /decide\("reject"\)\}\s*label=\{text\(locale, "Reject"/]) {
     assert.match(WORK_PLANS_SOURCE, control);
   }
   assert.match(WORK_PLANS_SOURCE, /FINAL_PLAN_STATUSES\.has\(selected\.status\)/, "final statuses come from planStatus.ts (D14)");

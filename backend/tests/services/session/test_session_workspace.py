@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.models import Session
-from app.services.session.workspace import (
+from app.services.session_workspace.workspace import (
     SESSION_WORKSPACE_METADATA_KEY,
     ensure_session_workspace_root,
     ensure_workspace_path,

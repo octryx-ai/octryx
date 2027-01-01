@@ -10,8 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import LLMModel, LLMProvider, Project
-from ..model_gateway.data_policy.classification import DATA_POLICY_CONFIG_KEY, resolve_data_classification
-from ..model_gateway.litellm.policy import POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED
+from ..data_policy_contract import DATA_POLICY_CONFIG_KEY
+from ..model_access.policy import POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED
+from ..model_gateway.data_policy.classification import resolve_data_classification
 from ..model_gateway.litellm.runtime_admission import ADMISSION_DENIAL_KEY
 from .clearance import GATEWAY_DRIVER, cleared_for
 

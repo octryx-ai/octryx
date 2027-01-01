@@ -9,16 +9,17 @@ from typing import Any
 import pytest
 
 import app.services.content_security.model_call_outcome as model_call_module
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_CONTENT_POLICY_DENIED
 from app.agent.providers.base import BaseLLMProvider
 from app.agent.providers.provider_registry import list_supported_driver_names
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_CONTENT_POLICY_DENIED, classify_runtime_error
+from app.services.content_contract.refusal import ContentPolicyRefusedError
 from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_security.message_trust import (
     CONTENT_TRUST_KEY,
     authored_instruction,
     platform_instruction,
 )
-from app.services.content_security.refusal import ContentPolicyRefusedError
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Harness, Reply
 
 #: These tests call provider drivers directly: they run as the platform (``tests/support/model_call_scope_plugin.py``).
@@ -477,8 +478,8 @@ async def test_a_call_cancelled_before_the_hand_off_writes_nothing_and_after_it_
 
 
 async def test_a_refused_reply_only_marks_the_sent_requests_record(monkeypatch):
+    from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
     from app.services.content_security import enforcement_call
-    from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
 
     async def refusing(model, outcome):
         return plan_for({"secrets": "refuse", "email": "mask"}, SURFACE_PLATFORM)
@@ -561,8 +562,8 @@ async def test_a_record_names_a_kind_as_the_sent_bytes_carry_it(monkeypatch):
 
 
 async def test_a_reported_structured_credential_field_is_recorded_where_it_is_sent(monkeypatch):
+    from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
     from app.services.content_security import enforcement_call
-    from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
     from app.services.content_security.model_call_fields import REPORTED
 
     async def reporting(model, outcome):

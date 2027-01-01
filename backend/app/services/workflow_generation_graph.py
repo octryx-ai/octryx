@@ -7,10 +7,11 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.tool_contracts.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_READ_ONLY
+
 from ..models import Message, ToolCall, TurnTrace
 from ..models import Session as AgentSession
-from ..tools.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_READ_ONLY
-from .platform_agents.catalog import ASSISTANT, ENGINEER
+from .platform_agent_contracts.identity import ASSISTANT, ENGINEER
 from .workflow_runs.graph_validation import validate_phased_definition
 
 MAX_SOURCE_TOOL_CALLS = 10
@@ -117,14 +118,15 @@ def _edge(source: str, target: str, *, when: str | None = None) -> dict[str, Any
 
 def phase_tools(allowed_tools: list[str]) -> list[str]:
     # Never delivery, never an unknown tool.
-    from ..tools.capability_requirements import tool_required_capability
+    from app.tool_contracts.capability_requirements import tool_required_capability
+
     from .run_capability.classes import capability_covers
 
     return [tool for tool in allowed_tools if capability_covers(CAPABILITY_CHANGE, tool_required_capability(tool))]
 
 
 def _capability_class(tools: list[str]) -> str:
-    from ..tools.capability_requirements import tool_required_capability
+    from app.tool_contracts.capability_requirements import tool_required_capability
 
     return CAPABILITY_CHANGE if any(tool_required_capability(tool) == CAPABILITY_CHANGE for tool in tools) else (
         CAPABILITY_READ_ONLY)

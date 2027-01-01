@@ -9,6 +9,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...models.runtime.trigger_work_items import ASSIGNED, CREATED, STATUS_CHANGED, UPDATED
+
 FILTER_FIELDS = ("kind", "status", "status_from", "customer", "assignee", "text")
 
 
@@ -61,6 +63,11 @@ async def bindable_types(db: AsyncSession, workspace_id: str) -> list[EventType]
         offered.extend(await resolve(db, workspace_id))
     return sorted(offered, key=lambda event_type: event_type.type)
 
+
+for _type, _title in ((CREATED, "A new Work item"), (STATUS_CHANGED, "A Work item's status changes"),
+                      (ASSIGNED, "A Work item is assigned"), (UPDATED, "A Work item changes")):
+    # External by default: a Work item may come from a service desk; naming an internal source says otherwise.
+    register_event_type(EventType(_type, _title, "work_item", external=True))
 
 __all__ = ["FILTER_FIELDS", "EventType", "bindable_types", "register_event_family",
            "register_event_type", "unregister_event_family", "unregister_event_type"]

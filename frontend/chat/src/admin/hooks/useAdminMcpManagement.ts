@@ -1,5 +1,5 @@
 import { type Dispatch, type SetStateAction } from "react";
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import type { MCPCatalogEntry, MCPServer } from "../components/mcpTypes";
 import {
   MCP_DEFAULT_CUSTOM_TRANSPORT,

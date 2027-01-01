@@ -15,12 +15,8 @@ from ....schemas.core.project import (
     ProjectUpdate,
 )
 from ....services.admin.project.admin_project_config_service import apply_project_config_patch
-from ....services.admin.project.admin_project_config_service import (
-    get_project_config_payload as admin_get_project_config_payload,
-)
 from ....services.admin.project.admin_project_config_service import merge_project_config as admin_merge_project_config
 from ....services.auth import get_current_user
-from ....services.project import get_user_project_ids
 from ....services.project.default_workspace import default_workspace_id, refuse_if_default, set_default_workspace
 from ....services.project_lifecycle_service import (
     archive_project_for_admin,
@@ -29,6 +25,10 @@ from ....services.project_lifecycle_service import (
     project_to_response,
     restore_project_for_admin,
     update_project_for_admin,
+)
+from ....services.workspace_access.memberships import get_user_project_ids
+from ....services.workspace_config.store import (
+    get_project_config_payload as admin_get_project_config_payload,
 )
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])

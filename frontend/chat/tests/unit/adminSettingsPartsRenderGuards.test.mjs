@@ -161,13 +161,28 @@ const memoryItem = (patch) => ({ id: "m1", kind: "memory", scope: "workspace", c
 test("workspace memory shows its switch and one row per memory with its actions", async () => {
   const overview = { workspace_id: "w1", may_author: true, automatic_capture: false,
     items: [memoryItem({}), memoryItem({ id: "m2", state: "contradicted", text: null, may_change: true }), memoryItem({ id: "m3", state: "confirmed", may_change: false })] };
-  const srv = server((call) => (call.url.includes("/feedback") ? { status: 200, body: { items: [], by_workflow: [], by_aspect: [], total: 0 } }
-    : { status: 200, body: overview }));
+  let feedback = { items: [], by_workflow: [], by_aspect: [], total: 0, good: 0, bad: 0 };
+  const srv = server((call) => ({ status: 200, body: call.url.includes("/feedback") ? feedback : overview }));
   const { KnowledgeMemoryPanel } = load("admin/components/workspaceKnowledge/KnowledgeMemoryPanel.tsx", { fetch: srv.fetch });
   const view = await createAsync(createElement(KnowledgeMemoryPanel, { workspaceId: "w1" }));
   const page = text(view.root);
   for (const part of ["Show superseded and forgotten", "Capture memories automatically", "Use squash merges", "stated by a person",
-    "contradicted", "Forgotten: the text was erased.", "Answer feedback"]) assert.ok(page.includes(part), part);
+    "Forgotten: the text was erased.", "Answer feedback"]) assert.ok(page.includes(part), part);
+  assert.deepEqual(all(view, "span").filter((node) => /admin-panel__badge/.test(node.props.className ?? "")).map((node) => text(node)),
+    ["Unconfirmed", "Contradicted", "Confirmed"], "the badges name a state like the filter does");
+  assert.ok(!srv.calls.some((call) => call.url.includes("/feedback")), "folded feedback is not loaded");
+  await act(async () => { byTestId(view, "memory-feedback")[0].props.onToggle({ currentTarget: { open: true } }); });
+  await tick();
+  assert.ok(srv.calls.some((call) => call.url.includes("/feedback")), "opening it loads it");
+  const emptyFeedback = byTestId(view, "feedback-empty")[0];
+  assert.match(text(emptyFeedback), /^No answer feedback yet\./);
+  assert.ok(!text(view.root).includes("All ratings"), "without feedback there is nothing to filter");
+  feedback = { items: [{ id: "f1", rating: "good", liked: "Clear steps", disliked: null, aspects: {}, workflow_key: "fix", message_id: "a1" }],
+    by_workflow: [{ workflow_key: "fix", good: 1, bad: 0 }], by_aspect: [], total: 1, good: 1, bad: 0 };
+  await act(async () => { emptyFeedback.findByType("button").props.onClick(); });
+  await tick();
+  assert.equal(byTestId(view, "feedback-empty").length, 0);
+  for (const part of ["All ratings", "All aspects", "All workflows", "Clear steps"]) assert.ok(text(view.root).includes(part), part);
   assert.ok(!page.includes("Propose lessons learned"), "lessons are proposed in Lessons and checks, not here");
   assert.deepEqual(all(view, "th").map((node) => text(node)).slice(0, 6), ["Memory", "Scope", "Class", "Author", "State", ""]);
   assert.equal(all(view, "tbody")[0].findAll((node) => node.type === "tr").length, 3);

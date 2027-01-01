@@ -14,10 +14,10 @@ from app.services.knowledge.retrieval.errors import (
     KnowledgeIndexUnavailableError,
     KnowledgeStoreContractError,
     KnowledgeStoreNotConfiguredError,
-    WorkspaceRequiredError,
 )
 from app.services.knowledge.retrieval.facade import retrieve_bundle
 from app.services.knowledge.retrieval.query_store import KnowledgeQueryStore
+from app.services.knowledge_contracts.errors import WorkspaceRequiredError
 from tests.services.knowledge.retrieval.knowledge_retrieval_facade_support import (
     OTHER_WS,
     WS,

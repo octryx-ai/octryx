@@ -7,8 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.content_routing import tool_result_handling
-from app.services.content_security.handling import (
+from app.services.content_handling.plan import (
     ACTION_REPORT,
     ACTIONS,
     POINT_COMMANDS,
@@ -18,6 +17,7 @@ from app.services.content_security.handling import (
     SURFACE_PLATFORM,
     plan_for,
 )
+from app.services.content_routing import tool_result_handling
 from app.services.content_security.handling_points import OLDER_HISTORY_MASKED, POINTS
 from app.services.content_security.handling_preview import fixed_outcomes, surface_actions
 from app.services.security_analyzer import content_command

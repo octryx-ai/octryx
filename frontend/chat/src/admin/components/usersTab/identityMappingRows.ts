@@ -1,3 +1,5 @@
+import { text as t, type Locale } from "../../../i18n/index";
+
 export type MappingRow = { external: string; targets: string[] };
 
 export function mappingRows(value: Record<string, string[]> | null | undefined): MappingRow[] {
@@ -15,10 +17,16 @@ export function mappingRecord(rows: MappingRow[]): Record<string, string[]> {
   return record;
 }
 
-export function mappingProblems(rows: MappingRow[]): string[] {
+/** What a half-filled row still needs; an empty row needs nothing and is not saved. */
+export function mappingRowProblem(row: MappingRow, locale: Locale = "en"): string | null {
+  if (!row.external.trim() && row.targets.length) return t(locale, "enter the external group name.", "Geben Sie den Namen der externen Gruppe ein.");
+  if (row.external.trim() && !row.targets.length) return t(locale, "pick at least one local entry.", "Wählen Sie mindestens einen lokalen Eintrag.");
+  return null;
+}
+
+export function mappingProblems(rows: MappingRow[], locale: Locale = "en"): string[] {
   return rows.flatMap((row, index) => {
-    if (!row.external.trim() && row.targets.length) return [`Row ${index + 1}: enter the external group name.`];
-    if (row.external.trim() && !row.targets.length) return [`Row ${index + 1}: pick at least one local entry.`];
-    return [];
+    const problem = mappingRowProblem(row, locale);
+    return problem ? [`${t(locale, "Row", "Zeile")} ${index + 1}: ${problem}`] : [];
   });
 }

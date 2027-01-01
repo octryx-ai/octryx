@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import { CedarCode } from "./CedarCode";
-import { PolicySentence } from "./PolicySentence";
+import { PolicySentence } from "../../../features/policyEngine/PolicySentence";
 import { loadPolicy, loadPolicyDenialCounts } from "./policyEngineApi";
-import { STATE_LABELS, serverDate } from "./policyEngineStatus";
-import type { TestReport } from "./policyEngineVersions";
-import { SOURCE_LABELS, effectOf, policyStatus, readPolicyHistory } from "./policyCatalogModel";
-import type { PolicyHistoryEntry, PolicyItem } from "./policyCatalogModel";
+import { text as t, useLocale } from "../../../i18n/index";
+import { policyText } from "../../../features/policyEngine/policyGerman";
+import { stateName } from "../../../features/policyEngine/policyEngineStatus";
+import type { TestReport } from "../../../features/policyEngine/policyEngineVersions";
+import { effectOf, policyStatus, readPolicyHistory, sourceName } from "../../../features/policyEngine/policyCatalogModel";
+import type { PolicyHistoryEntry, PolicyItem } from "../../../features/policyEngine/policyCatalogModel";
 import type { MenuEntry } from "./PolicyList";
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 
 
 export type DrawerContext = {
@@ -44,8 +46,9 @@ type PolicyDrawerProps = {
 // shown read-only with where they are edited.
 export function PolicyDrawer({ item, context, actions, onShowDecisions, onEditSource, onClose, confirmRemove = false, impact = null,
   connectionLabel = (id) => id, onOpenConnectors = null, draftTraffic = null }: PolicyDrawerProps) {
+  const locale = useLocale();
   const generated = item.change === null;
-  const status = policyStatus(item, context.versionState);
+  const status = policyStatus(item, context.versionState, locale);
   const [history, setHistory] = useState<PolicyHistoryEntry[] | null>(null);
   const [blocked, setBlocked] = useState<number | null>(null);
 
@@ -66,24 +69,23 @@ export function PolicyDrawer({ item, context, actions, onShowDecisions, onEditSo
     return () => { alive = false; };
   }, [item.id, item.change, generated, context.versionNumber, context.publishedVersion]);
 
-  const eyebrow = `Policy · ${SOURCE_LABELS[item.source] ?? item.source}`;
   const footer = <DrawerFooter generated={generated} actions={actions} onClose={onClose} onEditSource={onEditSource} />;
 
   return (
-    <SettingsDrawer eyebrow={eyebrow} title={item.name} size="detail" onClose={onClose} footer={footer}>
+    <SettingsDrawer eyebrow={`${t(locale, "Policy", "Richtlinie")} · ${sourceName(item.source, locale)}`} title={item.name} size="detail" onClose={onClose} footer={footer}>
       <div className="policies__row" data-testid="policy-drawer">
-        <span className={`work-badge work-badge--${effectOf(item).tone}`}>{effectOf(item).label}</span>
+        <span className={`work-badge work-badge--${effectOf(item).tone}`}>{effectOf(item, locale).label}</span>
         <span className={`work-badge work-badge--${status.tone}`}>{status.label}</span>
         <span className="admin-policy-inline-code">{item.id}</span>
       </div>
       {confirmRemove ? (
         <div className="policies__warn" data-testid="policy-drawer-confirm-remove">
-          Remove this policy from the draft? It stops blocking once the draft is published, which goes through review
-          like every change. Press <b>Confirm remove</b>.
+          {t(locale, "Remove this policy from the draft? It stops blocking once the draft is published, which goes through review like every change. Press ",
+            "Diese Richtlinie aus dem Entwurf entfernen? Sie sperrt nicht mehr, sobald der Entwurf veröffentlicht ist; er wird wie jede Änderung geprüft. Wählen Sie ")}<b>{t(locale, "Confirm remove", "Entfernen bestätigen")}</b>.
         </div>
       ) : null}
       <section className="work-detail__section">
-        <h3>In plain language</h3>
+        <h3>{t(locale, "In plain language", "In einfachen Worten")}</h3>
         <PolicySentence segments={item.sentence} testId="policy-drawer-sentence" />
         {item.description ? <p>{item.description}</p> : null}
         {item.warnings.map((warning) => <div key={`${warning.code}-${warning.id}`} className="policies__warn" data-testid="policy-drawer-warning">{warning.message}</div>)}
@@ -109,11 +111,12 @@ function DrawerFooter({ generated, actions, onClose, onEditSource }: {
   onClose: () => void;
   onEditSource: (() => void) | null;
 }) {
+  const locale = useLocale();
   return generated ? (
     <>
       <span className="policies__spacer" />
-      <button type="button" className="admin-panel__action-btn" onClick={onClose}>Close</button>
-      {onEditSource ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="policy-edit-source" onClick={onEditSource}>Edit at the source</button> : null}
+      <button type="button" className="admin-panel__action-btn" onClick={onClose}>{t(locale, "Close", "Schliessen")}</button>
+      {onEditSource ? <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="policy-edit-source" onClick={onEditSource}>{t(locale, "Edit at the source", "An der Quelle bearbeiten")}</button> : null}
     </>
   ) : (
     <>
@@ -133,21 +136,25 @@ function DetailsSection({ item, generated, connectionLabel, onOpenConnectors }: 
   connectionLabel: (id: string) => string;
   onOpenConnectors: (() => void) | null;
 }) {
+  const locale = useLocale();
+  const origin = generated ? `${sourceName(item.source, locale)} ${t(locale, "(generated, read-only)", "(generiert, schreibgeschützt)")}`
+    : item.source === "builder" ? t(locale, "Builder (re-opens in the builder)", "Editor (öffnet sich wieder im Editor)")
+      : t(locale, "Hand-written Cedar — edit it in the Cedar editor", "Handgeschriebener Cedar-Code – im Cedar-Editor bearbeiten");
   return (
     <section className="work-detail__section">
       <h3>Details</h3>
       <div className="work-detail__kv-grid">
-        <dl className="work-detail__kv"><dt>Scope</dt><dd>{item.scope}</dd></dl>
-        <dl className="work-detail__kv"><dt>Enforced at</dt><dd>{item.points.join(", ") || "—"}</dd></dl>
-        <dl className="work-detail__kv"><dt>Author</dt><dd>{item.lastChanged ? `${item.lastChanged.byName || item.lastChanged.by || "—"} · v${item.lastChanged.version}` : "—"}</dd></dl>
+        <dl className="work-detail__kv"><dt>{t(locale, "Scope", "Bereich")}</dt><dd>{item.scope}</dd></dl>
+        <dl className="work-detail__kv"><dt>{t(locale, "Enforced at", "Durchgesetzt bei")}</dt><dd>{item.points.join(", ") || "—"}</dd></dl>
+        <dl className="work-detail__kv"><dt>{t(locale, "Author", "Autor")}</dt><dd>{item.lastChanged ? `${item.lastChanged.byName || item.lastChanged.by || "—"} · v${item.lastChanged.version}` : "—"}</dd></dl>
         {item.references.connections.length ? (
-          <dl className="work-detail__kv" data-testid="policy-drawer-connections"><dt>Connections</dt>
+          <dl className="work-detail__kv" data-testid="policy-drawer-connections"><dt>{t(locale, "Connections", "Verbindungen")}</dt>
             <dd>{item.references.connections.map(connectionLabel).join(", ")}
-              {onOpenConnectors ? <> · <button type="button" className="policies__link" data-testid="policy-drawer-open-connectors" onClick={onOpenConnectors}>Open connectors</button></> : null}</dd></dl>
+              {onOpenConnectors ? <> · <button type="button" className="policies__link" data-testid="policy-drawer-open-connectors" onClick={onOpenConnectors}>{t(locale, "Open connectors", "Konnektoren öffnen")}</button></> : null}</dd></dl>
         ) : null}
-        <dl className="work-detail__kv"><dt>Source</dt><dd>{generated ? `${SOURCE_LABELS[item.source] ?? item.source} (generated, read-only)` : item.source === "builder" ? "Builder (re-opens in the builder)" : "Hand-written Cedar — edit it in the Cedar editor"}</dd></dl>
+        <dl className="work-detail__kv"><dt>{t(locale, "Source", "Quelle")}</dt><dd>{origin}</dd></dl>
       </div>
-      {generated ? <p data-testid="policy-drawer-generated">Generated from the {SOURCE_LABELS[item.source] ?? item.source}. Read-only here{item.editWhere ? ` — edit it at ${item.editWhere}` : ""}.</p> : null}
+      {generated ? <p data-testid="policy-drawer-generated">{t(locale, "Generated from the ", "Generiert aus: ")}{sourceName(item.source, locale)}{t(locale, ". Read-only here", ". Hier schreibgeschützt")}{item.editWhere ? t(locale, ` — edit it at ${item.editWhere}`, ` – bearbeiten unter ${item.editWhere}`) : ""}.</p> : null}
     </section>
   );
 }
@@ -160,35 +167,41 @@ function EffectSection({ item, blocked, engineMode, testReport, draftTraffic, on
   draftTraffic: ReactNode;
   onShowDecisions: () => void;
 }) {
+  const locale = useLocale();
   const cases = (testReport?.results ?? []).filter((result) => result.determining.includes(item.id));
   const failing = cases.filter((result) => !result.passed);
   return (
     <section className="work-detail__section">
-      <h3>Effect</h3>
+      <h3>{t(locale, "Effect", "Wirkung")}</h3>
       <p data-testid="policy-drawer-effect">
-        {item.change === "new" ? <>Not published yet — check <b>What would this block?</b> in the editor.</>
-          : blocked === null ? "Decisions are loading…"
-            : <>{engineMode === "enforce" ? "Denied" : "Would have denied"} <b>{blocked}</b> request{blocked === 1 ? "" : "s"} in the last 7 days. <button type="button" className="policies__link" data-testid="policy-drawer-decisions" onClick={onShowDecisions}>Show in Decisions</button></>}
+        {item.change === "new" ? <>{t(locale, "Not published yet — check ", "Noch nicht veröffentlicht – prüfen Sie ")}<b>{t(locale, "What would this block?", "Was würde sie sperren?")}</b>{t(locale, " in the editor.", " im Editor.")}</>
+          : blocked === null ? t(locale, "Decisions are loading…", "Entscheidungen werden geladen…")
+            : <>{engineMode === "enforce" ? t(locale, "Denied", "Verweigert:") : t(locale, "Would have denied", "Wäre verweigert worden:")} <b>{blocked}</b>
+              {blocked === 1 ? t(locale, " request", " Anfrage") : t(locale, " requests", " Anfragen")}{t(locale, " in the last 7 days. ", " in den letzten 7 Tagen. ")}
+              <button type="button" className="policies__link" data-testid="policy-drawer-decisions" onClick={onShowDecisions}>{t(locale, "Show in Decisions", "In Entscheidungen anzeigen")}</button></>}
       </p>
       {draftTraffic}
       <p data-testid="policy-drawer-cases">
-        {cases.length ? <>Test cases: <b>{cases.length}</b> reference this policy · {failing.length ? <span className="policies__fail">{failing.length} fail</span> : "all pass"}.</> : "No saved test case references this policy yet."}
+        {cases.length ? <>{t(locale, "Test cases: ", "Testfälle: ")}<b>{cases.length}</b>{t(locale, " reference this policy · ", " mit Bezug auf diese Richtlinie · ")}
+          {failing.length ? <span className="policies__fail">{failing.length} {t(locale, "fail", "fehlgeschlagen")}</span> : t(locale, "all pass", "alle bestanden")}.</>
+          : t(locale, "No saved test case references this policy yet.", "Noch kein gespeicherter Testfall bezieht sich auf diese Richtlinie.")}
       </p>
     </section>
   );
 }
 
 function HistorySection({ history }: { history: PolicyHistoryEntry[] | null }) {
+  const locale = useLocale();
   return (
     <section className="work-detail__section">
-      <h3>History</h3>
-      {history === null ? <p>Loading…</p> : history.length ? (
+      <h3>{t(locale, "History", "Verlauf")}</h3>
+      {history === null ? <p>{t(locale, "Loading…", "Wird geladen…")}</p> : history.length ? (
         <ul className="policies__summary" data-testid="policy-drawer-history">
           {history.map((entry) => (
-            <li key={entry.version}>v{entry.version} · {entry.change} · {STATE_LABELS[entry.state] ?? entry.state}{entry.byName ? ` · by ${entry.byName}` : ""}{entry.publishedAt ? ` · published ${formatDateTime(entry.publishedAt)}` : ""}</li>
+            <li key={entry.version}>v{entry.version} · {policyText(locale, entry.change)} · {stateName(entry.state, locale)}{entry.byName ? ` · ${t(locale, "by", "von")} ${entry.byName}` : ""}{entry.publishedAt ? ` · ${t(locale, "published", "veröffentlicht")} ${formatDateTime(entry.publishedAt)}` : ""}</li>
           ))}
         </ul>
-      ) : <p>No history yet.</p>}
+      ) : <p>{t(locale, "No history yet.", "Noch kein Verlauf.")}</p>}
     </section>
   );
 }

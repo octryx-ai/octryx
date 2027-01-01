@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from app.services.agent_gateway.command_strict import strict_argv
-from app.services.agent_gateway.command_tokens import Segment
+from app.services.command_analysis.command_tokens import Segment
 
 from .pytest_args import _REPORT_CHARS, _SHORT_FLAGS, without_timeout
 from .read_only_commands import _PYTHON_NAME, read_only

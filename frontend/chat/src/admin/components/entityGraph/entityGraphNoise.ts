@@ -32,6 +32,7 @@ export function onlyNoise(nodes: { id: string; node_type: string; display_name: 
 }
 
 export const ONLY_NOISE_NOTE = "Only documents and chapters so far – shown because nothing else is extracted yet";
+export const ONLY_NOISE_NOTE_DE = "Bisher nur Dokumente und Kapitel – gezeigt, weil noch nichts anderes extrahiert ist";
 
 export function nodeNamed<T extends { id: string; display_name: string }>(nodes: T[], name: string): T | null {
   const wanted = name.trim().toLowerCase();

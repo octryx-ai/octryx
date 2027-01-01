@@ -8,7 +8,7 @@ import logging
 import pytest
 
 from app.config import get_settings
-from app.web._helpers import chat_state as branding_module
+from app.web.branding import store as branding_module
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +20,7 @@ def test_save_branding_config_sanitizes_safe_inline_svg(tmp_path, monkeypatch):
     branding_file = tmp_path / "branding.json"
     monkeypatch.setattr(branding_module, "_BRANDING_DATA_FILE", branding_file)
 
-    result = branding_module._save_branding_config(
+    result = branding_module.save_branding_config(
         {
             "app_name": "Octryx",
             "logo_url": "",
@@ -51,7 +51,7 @@ def test_load_branding_config_drops_unsafe_inline_svg(tmp_path, monkeypatch, cap
     monkeypatch.setattr(branding_module, "_BRANDING_DATA_FILE", branding_file)
 
     with caplog.at_level(logging.WARNING):
-        result = branding_module._load_branding_config()
+        result = branding_module.load_branding_config()
 
     assert result == {"app_name": "Octryx", "logo_url": "", "logo_svg": "", "enabled": True}
     assert any("Dropping unsafe inline SVG branding" in message for message in caplog.messages)

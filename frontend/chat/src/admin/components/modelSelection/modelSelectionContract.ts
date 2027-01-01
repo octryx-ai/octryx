@@ -7,7 +7,8 @@
 //   PUT /api/v1/admin/model-selection/tasks {tasks: {task: catalog_key | null}} -> page
 // model = {catalog_key, display_name, provider, enabled, provider_active, cleared_up_to, capabilities}
 
-import { CAPABILITY_KEYS, CAPABILITY_LABELS, levelLabel } from "../modelCatalog/modelCatalogContract";
+import { text, type Locale } from "../../../i18n/index";
+import { CAPABILITY_KEYS, capabilityLabel, levelLabel } from "../modelCatalog/modelCatalogContract";
 import type { CapabilityKey } from "../modelCatalog/modelCatalogContract";
 
 export type FallbackChoice = "next" | "stop";
@@ -18,16 +19,20 @@ export type SelectionModel = {
 export type TaskRow = { key: string; label: string; modelKey: string | null; workspaceOverrides: number };
 export type SelectionPage = { order: SelectionModel[]; fallback: FallbackChoice; tasks: TaskRow[]; models: SelectionModel[] };
 
-export const FALLBACK_CHOICES: readonly { value: FallbackChoice; title: string; help: string }[] = [
+export const FALLBACK_CHOICES: readonly { value: FallbackChoice; title: string; titleDe: string; help: string; helpDe: string }[] = [
   {
     value: "next",
     title: "Try the next allowed model",
+    titleDe: "Nächstes erlaubtes Modell versuchen",
     help: "Next model in this order that the Workspace allows and has cleared. The answer says it fell back and why.",
+    helpDe: "Das nächste Modell in dieser Reihenfolge, das der Workspace erlaubt und freigegeben hat. Die Antwort nennt den Wechsel und den Grund.",
   },
   {
     value: "stop",
     title: "Stop with an error",
+    titleDe: "Mit einem Fehler anhalten",
     help: "The turn ends with a visible error naming the model and the reason. Nothing else answers.",
+    helpDe: "Die Anfrage endet mit einem sichtbaren Fehler, der das Modell und den Grund nennt. Kein anderes Modell antwortet.",
   },
 ];
 
@@ -62,11 +67,13 @@ export function readSelectionPage(payload: unknown): SelectionPage {
   };
 }
 
-export const capabilityLabels = (model: SelectionModel): string[] =>
-  CAPABILITY_KEYS.filter((cap) => model.capabilities[cap]).map((cap) => CAPABILITY_LABELS[cap]);
+export const capabilityLabels = (model: SelectionModel, locale: Locale = "en"): string[] =>
+  CAPABILITY_KEYS.filter((cap) => model.capabilities[cap]).map((cap) => capabilityLabel(cap, locale));
 
-export const orderSubline = (model: SelectionModel): string =>
-  `${model.provider} · ${model.clearedUpTo ? `cleared up to ${levelLabel(model.clearedUpTo)}` : "not cleared for data"}`;
+export const orderSubline = (model: SelectionModel, locale: Locale = "en"): string =>
+  `${model.provider} · ${model.clearedUpTo
+    ? `${text(locale, "cleared up to", "freigegeben bis")} ${levelLabel(model.clearedUpTo, locale)}`
+    : text(locale, "not cleared for data", "nicht für Daten freigegeben")}`;
 
 /** Move the entry at ``index`` by ``step`` (−1 up, +1 down); out-of-range moves return the same order. */
 export function moveEntry(order: string[], index: number, step: -1 | 1): string[] {
@@ -99,11 +106,27 @@ const SAVE_CODES: Record<string, string> = {
   task_models_model_not_in_order: "a task model must be in the platform order",
 };
 
-export function selectionErrorText(error: unknown): string {
+const SAVE_CODES_DE: Record<string, string> = {
+  model_order_empty: "Die Reihenfolge braucht mindestens ein Modell",
+  model_order_invalid: "Die Reihenfolge enthält ein Modell doppelt",
+  model_order_unknown_model: "Ein Modell der Reihenfolge existiert nicht mehr",
+  model_order_model_not_enabled: "Ein Modell der Reihenfolge ist im Modellkatalog nicht aktiviert",
+  model_fallback_invalid: "Wählen Sie, was bei einem Modellfehler geschieht",
+  task_models_invalid: "Eine Aufgabe ist nicht bekannt",
+  task_models_unknown_model: "Ein Aufgabenmodell existiert nicht mehr",
+  task_models_model_not_enabled: "Ein Aufgabenmodell ist im Modellkatalog nicht aktiviert",
+  task_models_model_not_in_order: "Ein Aufgabenmodell muss in der Plattformreihenfolge stehen",
+};
+
+export function selectionErrorText(error: unknown, locale: Locale = "en"): string {
   const record = isRecord(error) ? error : {};
   const code = str(record.code) || (isRecord(record.detail) ? str(record.detail.code) : "");
-  if (record.status === 403) return "Not saved: only platform admins can change the platform order.";
-  return `Not saved: ${SAVE_CODES[code] ?? "the change was refused"}.`;
+  if (record.status === 403) {
+    return text(locale, "Not saved: only platform admins can change the platform order.",
+      "Nicht gespeichert: Nur Plattform-Admins können die Plattformreihenfolge ändern.");
+  }
+  return text(locale, `Not saved: ${SAVE_CODES[code] ?? "the change was refused"}.`,
+    `Nicht gespeichert: ${SAVE_CODES_DE[code] ?? "Die Änderung wurde abgelehnt"}.`);
 }
 
 // ---- Explain a turn ----------------------------------------------------------------------------

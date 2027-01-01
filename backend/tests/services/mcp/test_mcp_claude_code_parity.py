@@ -11,7 +11,8 @@ from fastapi import HTTPException
 from app.models import Approval
 from app.services import mcp_knowledge_observability
 from app.services.agent_gateway.confirmation import ask_for_confirmation
-from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS, EXTRA_HANDLER_MCP_TOOLS
+from app.services.mcp_extra_tools import EXTRA_HANDLER_MCP_TOOLS
+from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS
 from app.services.mcp_parity_dispatch import run_parity_mcp_tool
 from tests.agent_gateway_hook_support import confirm_hook_input, new_hook_key, register
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
@@ -30,7 +31,7 @@ async def test_the_mcp_surface_has_no_modes_and_offers_the_parity_capabilities(d
     headers = {"X-Octryx-Workspace": workspace_id}
     listed = (await mcp_request(token, "tools/list", headers=headers))["result"]["tools"]
     assert {"workflow_select", "workflow_confirm", "tool_search", "tool_call"} <= {tool["name"] for tool in listed}
-    from app.tools.definitions import get_tool_definition_metadata
+    from app.tool_definitions import get_tool_definition_metadata
 
     # A connector's tools need that connector active, as in the chat; this Workspace has none.
     connector = {name for name in EXTRA_GOVERNED_MCP_TOOLS if get_tool_definition_metadata(name).owner_type == "connector"}

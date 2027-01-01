@@ -18,8 +18,8 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 import {
   lastSyncAt, servedItemsText, sourceCadence, sourceContainer, sourceName, sourceState,
-} from "../../src/admin/components/workspaceKnowledge/sources/sourceState.ts";
-import { STALE_AFTER_DAYS, syncAgeText, syncIsStale } from "../../src/admin/components/workspaceKnowledge/connectorFreshness.ts";
+} from "../../src/features/workspaceKnowledge/sources/sourceState.ts";
+import { STALE_AFTER_DAYS, syncAgeText, syncIsStale } from "../../src/features/workspaceKnowledge/connectorFreshness.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -169,7 +169,7 @@ async function mount(listing, { focused = [], now = NOW } = {}) {
   });
   const events = { addEventListener() {}, removeEventListener() {} };
   const load = loader({ fetch, document: events, window: { ...events, confirm: () => false, innerWidth: 1400 }, Date: fixedDate(now) });
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const { KnowledgeConnectorsPanel } = load("admin/components/workspaceKnowledge/KnowledgeConnectorsPanel.tsx");
   const opened = [];
   let view;
@@ -188,16 +188,17 @@ const cell = (row, column) => row.findAll((node) => node.type === "td")[column];
 test("rendered: one table row per source with kind, reads, items, last sync and state; no 'Never run' next to passes; S1: a month-old snapshot is out of date", async () => {
   const { view, opened } = await mount({ connectors: [base(), SNAPSHOT], may_author: true, knowledge: { state: "ready" }, instance_scheduler_enabled: false });
   const table = byTestId(view, "sources-table")[0];
-  assert.deepEqual(table.findAll((node) => node.type === "th").map(text), ["Source", "Kind", "Reads", "Items", "Last sync", "State", "Actions"]);
+  assert.deepEqual(table.findAll((node) => node.type === "th").map(text), ["Source", "State", "Last sync", "Kind", "Reads", "Items", "Actions"],
+    "state and last sync stand next to the name");
   const rows = table.findAll((node) => node.type === "tr" && node.props["data-row-key"]);
   assert.deepEqual(rows.map((row) => row.props["data-row-key"]), ["jira-shop", "repo-acme-orders", "__uploads"]);
   const labels = byTestId(view, "knowledge-source-state");
   assert.deepEqual(labels.map(text), ["Synced", "Out of date"], "the instance runs no schedules: not 'Up to date'; 31 days: not 'Synced'");
   assert.deepEqual(labels.map((node) => node.props["data-tone"]), ["neutral", "attention"]);
   assert.equal(labels[1].props.title, "Synced 31 days ago. Only a new upload by the launcher updates it.");
-  assert.match(text(cell(rows[0], 4)), /^.+ · every 15 min$/);
-  assert.match(text(cell(rows[1], 4)), /^.+ · uploaded by the launcher$/);
-  assert.equal(text(cell(rows[1], 3)), "1 file");
+  assert.match(text(cell(rows[0], 2)), /^.+ · every 15 min$/);
+  assert.match(text(cell(rows[1], 2)), /^.+ · uploaded by the launcher$/);
+  assert.equal(text(cell(rows[1], 5)), "1 file");
   for (const row of rows) assert.doesNotMatch(text(row), /Never run|full pass|not synced/, "m4: a row never contradicts itself");
   assert.equal(byTestId(view, "sources-scheduler-off").length, 0, "no page-wide line; the source and Problems say it");
   assert.doesNotMatch(text(view.root), /Automatic sync is off on this instance\. An admin can switch it on\./);
@@ -206,7 +207,7 @@ test("rendered: one table row per source with kind, reads, items, last sync and 
   const primaries = view.root.findAll((node) => node.type === "button" && /--primary/.test(node.props.className ?? ""));
   assert.deepEqual(primaries.map(text), ["Add source"], "one primary action on the page");
   assert.equal(byTestId(view, "source-panel").length, 0, "a source opens on demand");
-  assert.equal(text(cell(rows[2], 1)), "Upload");
+  assert.equal(text(cell(rows[2], 3)), "Upload");
   act(() => rows[2].props.onClick());
   assert.deepEqual(opened, ["knowledgeSources"], "the uploads row opens Documents");
   act(() => view.unmount());
@@ -252,9 +253,10 @@ test("rendered: a source that needs attention has its reason as tooltip; its pan
 
 test("rendered: Add source opens the form in the side panel with focus, not at the bottom of the page", async () => {
   const focused = [];
-  const { view } = await mount({ connectors: [base()], may_author: true, knowledge: { state: "ready" } }, { focused });
+  const native = [{ key: "confluence", label: "Confluence", knowledge: true, tools: 1 }];
+  const { view } = await mount({ connectors: [base()], may_author: true, knowledge: { state: "ready" }, native }, { focused });
   const add = byTestId(view, "sources-add")[0];
-  act(() => add.props.onClick());
+  await act(async () => { add.props.onClick(); });
   const panel = byTestId(view, "source-form-panel")[0];
   assert.ok(panel.findByType("form"));
   assert.ok(focused.includes("source-form-panel"));

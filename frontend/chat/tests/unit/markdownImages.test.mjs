@@ -30,8 +30,8 @@ const ORIGIN = "https://octryx.test";
 const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
 Object.defineProperty(globalThis, "location", { value: new URL(`${ORIGIN}/chat`), configurable: true, writable: true });
 const origin = ORIGIN;
-const { MarkdownRenderer } = await import("../../src/chat/MarkdownRenderer.tsx");
-const { sameOriginAsset } = await import("../../src/chat/markdownImages.tsx");
+const { MarkdownRenderer } = await import("../../src/features/markdown/MarkdownRenderer.tsx");
+const { sameOriginAsset } = await import("../../src/features/markdown/markdownImages.tsx");
 
 const OWN = `${origin}/api/v1/workflow-runs/run-1/screens/home.png`;
 const ARTIFACT = "/chat/api/artifact?path=artifact%3A%2F%2Fchart-1";

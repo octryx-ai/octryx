@@ -1,6 +1,8 @@
-import { classLabel } from "./agentsWorkflows/awBadges";
+import { classText } from "./agentsWorkflows/workflows/workflowsText";
 import { useCallback, useEffect, useState } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
+import { useLocale } from "../../i18n/index";
+import { defaultToolSetsWords, type DefaultToolSetsWords } from "./toolCatalog/defaultToolSetsText";
 import {
   DEFAULT_TOOL_SETS_PATH,
   type DefaultToolSet,
@@ -32,8 +34,9 @@ function DefaultToolSetCard({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const words = defaultToolSetsWords(useLocale());
   const write = (method: "PUT" | "POST") =>
-    writeToolSet(method, { set, draft, setBusy, setError, setDraft, onChanged });
+    writeToolSet(method, { set, draft, setBusy, setError, setDraft, onChanged, words });
 
   return (
     <div
@@ -76,9 +79,10 @@ type WriteDeps = {
   setError: (error: string) => void;
   setDraft: (draft: string | null) => void;
   onChanged: () => void;
+  words: DefaultToolSetsWords;
 };
 
-async function writeToolSet(method: "PUT" | "POST", { set, draft, setBusy, setError, setDraft, onChanged }: WriteDeps) {
+async function writeToolSet(method: "PUT" | "POST", { set, draft, setBusy, setError, setDraft, onChanged, words }: WriteDeps) {
   setBusy(true);
   setError("");
   const path = `${DEFAULT_TOOL_SETS_PATH}/${encodeURIComponent(set.capabilityType)}`;
@@ -94,7 +98,7 @@ async function writeToolSet(method: "PUT" | "POST", { set, draft, setBusy, setEr
     setError(
       result.refusal
         ? refusalText(result.refusal)
-        : `Request failed (${result.status}).`,
+        : words.requestFailed(result.status),
     );
     return;
   }
@@ -115,6 +119,8 @@ function SetHeader({
   onEdit: () => void;
   onReset: () => void;
 }) {
+  const locale = useLocale();
+  const words = defaultToolSetsWords(locale);
   return (
     <div
       style={{
@@ -125,14 +131,12 @@ function SetHeader({
       }}
     >
       <div className="connector-tool__name">
-        {set.capabilityClasses.map((value) => classLabel(value)).join(" · ") || set.title}
+        {set.capabilityClasses.map((value) => classText(locale, value)).join(" · ") || set.title}
       </div>
       <code style={{ fontSize: "var(--ds-text-xs)" }}>{set.key}</code>
       <span style={META_STYLE}>
-        {set.capabilityType} · {set.toolCount} tools ·{" "}
-        {set.matchesSeed
-          ? `seed ${set.seedKey}`
-          : `edited (seed ${set.seedKey})`}
+        {set.capabilityType} · {set.toolCount}{words.toolsUnit}{" "}
+        {set.matchesSeed ? words.seed(set.seedKey) : words.edited(set.seedKey)}
       </span>
       {!editing && (
         <button
@@ -140,7 +144,7 @@ function SetHeader({
           className="admin-panel__action-btn"
           onClick={onEdit}
         >
-          Edit
+          {words.edit}
         </button>
       )}
       {!set.matchesSeed && !editing && (
@@ -150,7 +154,7 @@ function SetHeader({
           disabled={busy}
           onClick={onReset}
         >
-          Reset to seed
+          {words.reset}
         </button>
       )}
     </div>
@@ -172,11 +176,11 @@ function SetEditor({
   onSave: () => void;
   onCancel: () => void;
 }) {
+  const words = defaultToolSetsWords(useLocale());
   return (
     <div style={{ marginTop: "0.4rem" }}>
       <p className="admin-panel__hint">
-        One family per line: <code>family: tool, tool</code>. The order is
-        the priority under a provider cap. Saving creates the next version.
+        {words.formatLead}<code>{words.format}</code>{words.formatRest}
       </p>
       <textarea
         className="connector-field__input"
@@ -196,14 +200,14 @@ function SetEditor({
           disabled={busy}
           onClick={onSave}
         >
-          Save as next version
+          {words.save}
         </button>
         <button
           type="button"
           className="admin-panel__action-btn"
           onClick={onCancel}
         >
-          Cancel
+          {words.cancel}
         </button>
       </div>
     </div>
@@ -211,6 +215,7 @@ function SetEditor({
 }
 
 function SetNotes({ set, error }: { set: DefaultToolSet; error: string }) {
+  const words = defaultToolSetsWords(useLocale());
   return (
     <>
       {error && (
@@ -220,13 +225,13 @@ function SetNotes({ set, error }: { set: DefaultToolSet; error: string }) {
       )}
       {set.unregisteredTools.length > 0 && (
         <div style={{ fontSize: "var(--ds-text-xs)", marginTop: "0.25rem" }} role="alert">
-          Not in the {set.capabilityType} catalog:{" "}
+          {words.notInBefore}{set.capabilityType}{words.notInAfter}{" "}
           <code>{set.unregisteredTools.join(", ")}</code>
         </div>
       )}
       {set.history.length > 0 && (
         <div style={{ ...META_STYLE, marginTop: "0.25rem" }}>
-          History:{" "}
+          {words.history}{" "}
           {set.history
             .map(
               (entry) =>
@@ -243,6 +248,7 @@ function SetNotes({ set, error }: { set: DefaultToolSet; error: string }) {
 /** "Default tool sets (governed)": the curated set each capability class offers by default. */
 export function AdminDefaultToolSetsSection() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const words = defaultToolSetsWords(useLocale());
 
   const load = useCallback(() => {
     readJson<unknown>(DEFAULT_TOOL_SETS_PATH)
@@ -260,21 +266,21 @@ export function AdminDefaultToolSetsSection() {
   return (
     <details className="area-disclosure">
       <summary className="area-disclosure__summary">
-        Default tool sets (governed)
-        {state.status === "loaded" ? ` · ${state.view.sets.length} sets` : ""}
+        {words.title}
+        {state.status === "loaded" ? words.sets(state.view.sets.length) : ""}
       </summary>
       <div className="area-disclosure__body">
         <p className="admin-panel__hint">
-          The tools a turn gets when no workflow is selected, per capability class.
+          {words.intro}
         </p>
         {state.status === "loading" && (
           <div className="admin-panel__empty-state">
-            Loading default tool sets…
+            {words.loading}
           </div>
         )}
         {state.status === "failed" && (
           <div className="admin-panel__empty-state">
-            The default tool sets could not be loaded.
+            {words.failed}
           </div>
         )}
         {state.status === "loaded" &&

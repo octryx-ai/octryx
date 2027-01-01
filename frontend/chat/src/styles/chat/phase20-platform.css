@@ -1,0 +1,61 @@
+/* Platform admin: identities, users and general pages. */
+/* The panel body already has its own inline padding. */
+.ds-panel__body > .user-edit-panel__section { padding-inline: 0; }
+
+.user-edit-panel__note {
+  margin: 0.5rem 0 0;
+  color: var(--cs-ink-muted, var(--muted-strong));
+  font-size: var(--ds-text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.user-edit-panel__note--error { color: var(--cs-danger-ink, var(--status-error-ink)); }
+
+.user-edit-panel__note--warn {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cs-warn, var(--border));
+  border-radius: var(--ds-radius-md);
+  color: var(--cs-ink, var(--text));
+}
+
+.ds-panel__footer > .user-edit-panel__note {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.admin-users__created {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cs-border, var(--border-soft));
+  border-radius: var(--ds-radius-md);
+  color: var(--cs-ink, var(--text));
+  font-size: var(--ds-text-sm);
+}
+
+.admin-users__accounts-table tr[data-created] > td { background: var(--cs-accent-soft, var(--accent-soft)); }
+.admin-users__accounts-table tr[data-created] > td:first-child { box-shadow: inset 3px 0 0 var(--cs-accent, var(--accent)); }
+
+.admin-users__mapping-row.is-invalid { border-color: var(--cs-danger, var(--status-error)); }
+
+.admin-users__access-cause {
+  display: block;
+  color: var(--cs-ink, var(--text));
+  font-size: var(--ds-text-xs);
+}
+
+.admin-users__access-workspaces {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .ds-panel__footer:has(> .user-edit-panel__note) { flex-wrap: wrap; }
+  .ds-panel__footer > .user-edit-panel__note { flex-basis: 100%; }
+  .ds-panel__body .user-edit-panel__row { flex-wrap: wrap; }
+}

@@ -1,7 +1,7 @@
 // The work-role endpoints as the admin pages call them (all under /api/v1/work-roles).
 // readJson throws an Error carrying `status`, `code` and the structured `detail` (message, setting, who_can_change),
 // which workRolesModel.errorView turns into what the page shows.
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import { orderFunctions } from "./workRolesModel";
 import type {
   Assignment,

@@ -12,8 +12,8 @@ import {
 import { SECRET_STATE_WORDS, connectionBody, connectionDraft, secretState, type ConnectionDraft } from "./restConnectionsModel";
 import { connectionAuthFields, schemeLabel, type ConnectionField } from "./restAuthModel";
 import { restErrorView, type RestErrorView } from "./restErrorsModel";
-import { Field, FormError } from "./restApisParts";
-import type { Workspace } from "./RestApisPage";
+import { Field, FormError } from "../../../features/restApis/restApisParts";
+import type { Workspace } from "./restWorkspace";
 
 type Replacing = Partial<Record<SecretField, boolean>>;
 

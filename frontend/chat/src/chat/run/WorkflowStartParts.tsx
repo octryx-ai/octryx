@@ -1,10 +1,11 @@
+import { issueName } from "../../providers/workSources";
 // Parts of the workflow start card: the Work item, the run choices, the outcome lines and the decision buttons.
 import { RunOnSelect } from "../workflowRun/RunOnSelect";
 import { StartModelBudget } from "./StartModelBudget";
 import { StartRepository } from "./StartRepository";
 import type { WorkflowStartCardState } from "./useWorkflowStartCard";
 import {
-  jiraProblemText,
+  issueProblemText,
   runOnHelp,
   startButtonLabel,
   startedLinkLabel,
@@ -42,8 +43,8 @@ export function WorkflowStartItem({ view, progress }: { view: WorkflowStartView;
         <span className="workflow-start__type">{item.mode === "new" ? `New ${item.typeLabel}` : item.typeLabel}</span>
         {item.key ? <ItemKey itemKey={item.key} href={item.href} /> : null}
         {progress?.itemKey && !item.key ? <ItemKey itemKey={progress.itemKey} href={progress.itemHref} /> : null}
-        {progress?.jiraKey && progress.jiraKey !== item.key ? <span className="workflow-start__key" data-testid="workflow-start-jira-key">{progress.jiraKey}</span> : null}
-        {view.jiraProject && !view.jiraLabel ? <span className="workflow-start__meta">Jira project {view.jiraProject}</span> : null}
+        {progress?.issueKey && progress.issueKey !== item.key ? <span className="workflow-start__key" data-testid="workflow-start-issue-key">{progress.issueKey}</span> : null}
+        {view.issueProject && !view.issueLabel ? <span className="workflow-start__meta">{issueName} project {view.issueProject}</span> : null}
       </div>
       {item.title ? <p className="workflow-start__item-title">{item.title}</p> : null}
       {item.mode === "new" && item.description ? <ItemDescription item={item} /> : null}
@@ -57,8 +58,8 @@ export function WorkflowStartItem({ view, progress }: { view: WorkflowStartView;
 export function WorkflowStartLists({ view, progress }: { view: WorkflowStartView; progress: Started | Failed | null }) {
   return (
     <>
-      {view.jiraLabel && !progress?.jiraKey && !progress?.jiraProblem ? (
-        <p className="workflow-start__jira" data-testid="workflow-start-jira">{view.jiraLabel}</p>
+      {view.issueLabel && !progress?.issueKey && !progress?.issueProblem ? (
+        <p className="workflow-start__issue" data-testid="workflow-start-issue">{view.issueLabel}</p>
       ) : null}
 
       {view.steps.length ? (
@@ -160,8 +161,8 @@ export function WorkflowStartOutcomeLines({ view, started, failed, problem, skip
           </a>
         </p>
       ) : null}
-      {progress?.jiraProblem ? (
-        <p className="workflow-start__quiet" data-testid="workflow-start-jira-problem">{jiraProblemText(progress.jiraProblem)}</p>
+      {progress?.issueProblem ? (
+        <p className="workflow-start__quiet" data-testid="workflow-start-issue-problem">{issueProblemText(progress.issueProblem)}</p>
       ) : null}
       {problem && !view.repository ? (
         <p className="workflow-start__problem" role="alert">{problem}</p>

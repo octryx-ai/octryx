@@ -31,7 +31,7 @@ def _persist_file_rows(
 ) -> tuple[dict[str, CodeGraphFile], int]:
     persisted_files = 0
     file_lookup: dict[str, CodeGraphFile] = {}
-    for item in _coerce_list(snapshot.get("files")):
+    for item in [*_coerce_list(snapshot.get("files")), *_coerce_list(snapshot.get("graph_resources"))]:
         if not isinstance(item, dict):
             continue
         file_path = str(item.get("path") or "").strip()

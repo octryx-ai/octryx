@@ -33,12 +33,22 @@ export async function refreshWorkspace({ selectedSessionId, setChatState, readJs
     `/chat/api/sessions/${selectedSessionId}/workspace`,
   );
   setChatState((current) =>
-    current
+    current && current.selectedSession?.id === selectedSessionId
       ? {
           ...current,
           selectedWorkspace: nextWorkspace,
         }
       : current,
+  );
+}
+
+/** A switch keeps the previous chat's workspace when the new view has none; drop exactly that one. */
+export function dropCarriedWorkspace(
+  setChatState: WorkspaceActionContext["setChatState"],
+  carried: SelectedWorkspace,
+) {
+  setChatState((current) =>
+    current?.selectedWorkspace === carried ? { ...current, selectedWorkspace: null } : current,
   );
 }
 

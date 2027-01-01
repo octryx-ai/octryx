@@ -8,6 +8,7 @@ import pytest
 
 from app.models import WorkItem
 from tests.jira_task_list_support import DcJira, cloud_config, cloud_transport, dc_config, use_transport, workspace_jira
+from tests.work_binding_support import bind_to_intake
 
 API = "/api/v1/secure-work"
 MAPPING = {"development": {"source_transition": "Start Progress", "comment_template": "{source_key} moved to {to_state}",
@@ -23,7 +24,7 @@ async def _workflow(client, headers, project_id: str, *, mode: str, mappings: di
 async def _item(db, project_id: str, key: str) -> str:
     item = WorkItem(project_id=project_id, source_type="jira", source_instance=f"t-{uuid.uuid4().hex[:6]}",
                     source_key=key, title=key, work_state="intake", sync_state="imported")
-    db.add(item)
+    await bind_to_intake(db, item)
     await db.commit()
     return item.id
 

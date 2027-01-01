@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,8 @@ def _fetch(root: Path, remote: str, run_id: str) -> str:
     return sha if _SHA.match(sha) else ""
 
 
-def push_run_wip(folder: str, run_id: str, trailer: str = "") -> dict[str, Any]:
+def push_run_wip(folder: str, run_id: str, trailer: str = "",
+                 permitted: Callable[[], bool] | None = None) -> dict[str, Any]:
     message = f"WIP of workflow run {run_id}" + (f"\n\n{trailer.strip()}" if trailer.strip() else "")
     branch = wip_branch(run_id)
     root = repository_root(folder)
@@ -53,6 +55,9 @@ def push_run_wip(folder: str, run_id: str, trailer: str = "") -> dict[str, Any]:
             commit = git(root, "commit-tree", "--no-gpg-sign", tree, "-p", previous, "-p", state.wip_commit,
                          "-m", message, extra_env=author)
         git(root, "update-ref", f"refs/heads/{branch}", commit)  # this module's own namespace only
+        # Asked last (``wip_permission``): the work is kept on the local branch, whatever the answer.
+        if permitted is None or not permitted():
+            return {"state": "failed", "branch": branch, "reason": "push_not_permitted"}
         if not push_branch(state, branch):
             return {"state": "failed", "branch": branch, "reason": "push_refused"}
         return {"state": "pushed", "branch": branch, "sha": commit}

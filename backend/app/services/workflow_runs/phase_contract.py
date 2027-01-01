@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from octryx_code_intelligence import read_diff
+
 from ...models import WorkflowRun
 from ..workflow_checks.library import FAILED as CHECK_FAILED
 from .graph import PhasedNode
@@ -17,116 +19,126 @@ ITEM_ITERATION_KEY = "item_iteration"
 ITEM_TASKS_KEY = "item_tasks"
 
 
-def _context(run: WorkflowRun) -> dict[str, Any]:
-    return dict(run.context or {})
-
-
 def phase_definition(run: WorkflowRun, node: PhasedNode) -> dict[str, Any]:
     config = dict(node.config)
-    # A teamwork item's synthetic phase names its own pass (``item_definition.item_node``): on its first pass it is new
-    # work, never a rework of the story's earlier change.
     item_iteration = config.pop(ITEM_ITERATION_KEY, None)
     item_tasks = config.pop(ITEM_TASKS_KEY, None)
     contract = dict(config.get("workflow_contract") or {})
-    carried = dict(dict(_context(run).get("carried") or {}).get(node.id) or {})
-    findings = [
-        str(item.get("description") or item.get("type") or "")
-        for item in (dict(carried.get("result") or {}).get("results") or [])
-        if isinstance(item, dict) and item.get("outcome") == CHECK_FAILED
-    ]
-    contract[RUN_PHASE_CONTRACT_KEY] = {
+    context = run.context or {}
+    phase: dict[str, Any] = {
         "title": node.title,
-        "iteration": int(item_iteration or dict(run.node_state or {}).get("iteration") or 1),
-        "findings": [item for item in findings if item],
+        "iteration": int(item_iteration or (run.node_state or {}).get("iteration") or 1),
     }
+    contract[RUN_PHASE_CONTRACT_KEY] = phase
+    config["workflow_contract"] = contract
+    _phase_io(run, node, config, contract, phase)
+    _feedback(context, node.id, phase, first_item_pass=item_iteration == 1)
+    if contract.get("capability_class") in ("change", "deliver"):
+        _build_facts(run, config, phase, item_tasks)
+    if bug := context.get("bug_report"):
+        phase["bug_report"] = bug
+    _restrict_paths(config)
+    return config
+
+
+def _phase_io(run: WorkflowRun, node: PhasedNode, config: dict, contract: dict, phase: dict) -> None:
     from .phase_outputs import OUTPUT_SPECS, available_inputs, phase_inputs, phase_output
 
     inputs = available_inputs(run, phase_inputs(node))
     if inputs:
-        contract[RUN_PHASE_CONTRACT_KEY]["inputs"] = inputs
-    if phase_output(node) in OUTPUT_SPECS:
-        spec = OUTPUT_SPECS[phase_output(node)]
-        contract[RUN_PHASE_CONTRACT_KEY]["output"] = {"kind": spec.kind, "tool": spec.tool}
+        phase["inputs"] = inputs
+    if spec := OUTPUT_SPECS.get(phase_output(node)):
+        phase["output"] = {"kind": spec.kind, "tool": spec.tool}
     from .conditions import declared_result_values
     from .phase_outputs import RESULT_TOOL
 
     results = list(declared_result_values(node.config))
     if results:
-        contract[RUN_PHASE_CONTRACT_KEY]["result"] = {"tool": RESULT_TOOL, "values": results}
+        phase["result"] = {"tool": RESULT_TOOL, "values": results}
         contract["checks"] = [*(contract.get("checks") or []), {
             "type": "tool_called", "params": {"tools": [RESULT_TOOL]}, "blocking": True,
             "description": f"Result recorded with {RESULT_TOOL} (one of: {', '.join(results)})"}]
         policy = dict(config.get("tool_policy") or {})
         policy["allowlist"] = list(dict.fromkeys([*(policy.get("allowlist") or []), RESULT_TOOL]))
         config["tool_policy"] = policy
-    reviewed = [item for item in (dict(carried.get("result") or {}).get("results") or [])
-                if isinstance(item, dict) and item.get("type") in {"review_passed", "artefact_review_passed"}
-                and item.get("outcome") == CHECK_FAILED]
+
+
+def _feedback(context: dict, node_id: str, phase: dict, *, first_item_pass: bool) -> None:
+    carried = (context.get("carried") or {}).get(node_id) or {}
+    failed = [item for item in (carried.get("result") or {}).get("results") or []
+              if isinstance(item, dict) and item.get("outcome") == CHECK_FAILED]
+    findings = [str(item.get("description") or item.get("type") or "") for item in failed]
+    phase["findings"] = [item for item in findings if item]
+    reviewed = any(item.get("type") in {"review_passed", "artefact_review_passed"} for item in failed)
     if reviewed:
         from .review.verdict import verdict_from_record
 
-        record = _context(run).get("review")
+        record = context.get("review")
         if isinstance(record, dict) and record.get("mode") == "artefact":
-            from .review.artefact_contract import parse_verdict
+            from ..workflow_run_contracts.artefact_verdict import recorded_verdict
 
-            verdict = parse_verdict({key: record.get(key) for key in ("verdict", "summary", "findings")})
+            verdict = recorded_verdict(record)
         else:
             verdict = verdict_from_record(record)
-        contract[RUN_PHASE_CONTRACT_KEY]["review_findings"] = [
+        phase["review_findings"] = [
             finding.render() for finding in (verdict.findings if verdict is not None else ())]
+    # A first-pass item is new work, not a revision of the story's previous change.
+    if first_item_pass:
+        return
+    answers = [str(item.get("text") or "") for item in context.get("po_answers") or []
+               if isinstance(item, dict) and not item.get("replaced_by")]
+    if not answers:
+        return
+    phase["product_owner_answers"] = answers
+    if not reviewed:
+        from .review.verdict import verdict_from_record
+
+        verdict = verdict_from_record(context.get("review"))
+        if verdict is not None:
+            phase["review_findings"] = [item.render() for item in verdict.findings]
+            phase["review_assumptions"] = list(verdict.assumptions)
+    # The pass's own change, else the one the engine kept when this pass started (a new pass clears device_change).
+    patch = str(dict(context.get("device_change") or {}).get("patch") or "") or str(
+        dict(context.get("previous_device_change") or {}).get("patch") or "")
+    if patch.strip():
+        phase["previous_change"] = previous_change(patch)
+
+
+def _build_facts(run: WorkflowRun, config: dict, phase: dict, item_tasks: list | None) -> None:
     from .task_list import BUILD_RULE, for_roles, phase_roles, run_task_list, sets_task_list
 
-    # Team delivery: a role phase (``tasks: "frontend"``) builds only its role's items and the
-    # untagged ones; the phase that writes the list (``sets_task_list``) is not given it as its own work, else its
-    # Stop would ask it for the builders' proof tests.
-    tasks = [] if sets_task_list(config) else for_roles(run_task_list(run), phase_roles(config))
+    # Explicit item tasks, including an empty list, take precedence over the story's role assignments.
     if item_tasks is not None:
-        # A teamwork item builds its own task only, else its Stop asks for the other items' proof tests.
         tasks = [dict(task) for task in item_tasks if isinstance(task, dict)]
-    if tasks and str(contract.get("capability_class") or "") in ("change", "deliver"):
-        contract[RUN_PHASE_CONTRACT_KEY]["task_list"] = tasks
-        contract[RUN_PHASE_CONTRACT_KEY]["task_list_rule"] = BUILD_RULE
-    if str(contract.get("capability_class") or "") in ("change", "deliver") and _context(run).get(
-            "code_style_warnings"):
-        contract[RUN_PHASE_CONTRACT_KEY]["code_style_warnings"] = str(_context(run)["code_style_warnings"])
-        contract[RUN_PHASE_CONTRACT_KEY]["code_style_warnings_rule"] = WARNINGS_RULE
-    if str(contract.get("capability_class") or "") in ("change", "deliver"):
-        from .pipeline_failure import failure_for_agent
+    elif sets_task_list(config):
+        tasks = []
+    else:
+        tasks = for_roles(run_task_list(run), phase_roles(config))
+    if tasks:
+        phase["task_list"] = tasks
+        phase["task_list_rule"] = BUILD_RULE
+    if warnings := (run.context or {}).get("code_style_warnings"):
+        phase["code_style_warnings"] = str(warnings)
+        phase["code_style_warnings_rule"] = WARNINGS_RULE
+    from .pipeline_failure import failure_for_agent
 
-        if red := failure_for_agent(run):
-            contract[RUN_PHASE_CONTRACT_KEY]["pipeline_failure"] = red
-        from .hands_on.step import failure_for_agent as hands_on_failure
+    if red := failure_for_agent(run):
+        phase["pipeline_failure"] = red
+    from .hands_on.step import failure_for_agent as hands_on_failure
 
-        if red := hands_on_failure(run):
-            contract[RUN_PHASE_CONTRACT_KEY]["hands_on_failure"] = red
-        from .evidence_pause import rerun_hint
+    if red := hands_on_failure(run):
+        phase["hands_on_failure"] = red
+    from .evidence_pause import rerun_hint
 
-        if hint := rerun_hint(run, str(getattr(run, "current_node_id", None) or "")):
-            contract[RUN_PHASE_CONTRACT_KEY]["test_evidence_hint"] = hint
-        from .size_class.steps import agent_facts
+    if hint := rerun_hint(run, str(getattr(run, "current_node_id", None) or "")):
+        phase["test_evidence_hint"] = hint
+    from .size_class.steps import agent_facts
 
-        if size := agent_facts(run):
-            contract[RUN_PHASE_CONTRACT_KEY]["size_class"] = size
-    if bug := _context(run).get("bug_report"):
-        contract[RUN_PHASE_CONTRACT_KEY]["bug_report"] = bug
-    answers = [dict(item) for item in _context(run).get("po_answers") or []
-               if isinstance(item, dict) and not item.get("replaced_by")]
-    if answers and item_iteration != 1:
-        # A first-pass item is new work: the story's auto-accept answers and earlier change would read as a rework.
-        contract[RUN_PHASE_CONTRACT_KEY]["product_owner_answers"] = [str(item.get("text") or "") for item in answers]
-        if not reviewed:
-            from .review.verdict import verdict_from_record
+    if size := agent_facts(run):
+        phase["size_class"] = size
 
-            verdict = verdict_from_record(_context(run).get("review"))
-            if verdict is not None:
-                contract[RUN_PHASE_CONTRACT_KEY]["review_findings"] = [item.render() for item in verdict.findings]
-                contract[RUN_PHASE_CONTRACT_KEY]["review_assumptions"] = list(verdict.assumptions)
-        # The pass's own change, else the one the engine kept when this pass started (a new pass clears device_change).
-        patch = str(dict(_context(run).get("device_change") or {}).get("patch") or "") or str(
-            dict(_context(run).get("previous_device_change") or {}).get("patch") or "")
-        if patch.strip():
-            contract[RUN_PHASE_CONTRACT_KEY]["previous_change"] = previous_change(patch)
-    config["workflow_contract"] = contract
+
+def _restrict_paths(config: dict) -> None:
     from .path_rules import PATH_UNCHECKED_TOOLS, has_path_rules
 
     if has_path_rules(config):
@@ -135,7 +147,6 @@ def phase_definition(run: WorkflowRun, node: PhasedNode) -> dict[str, Any]:
         policy["denylist"] = sorted({*(policy.get("denylist") or []), *PATH_UNCHECKED_TOOLS})
         policy["allowlist"] = [item for item in policy.get("allowlist") or [] if item not in PATH_UNCHECKED_TOOLS]
         config["tool_policy"] = policy
-    return config
 
 
 # A follow-up pass gets its own change instead of re-orienting from scratch.
@@ -148,9 +159,7 @@ PREVIOUS_CHANGE_NOTE = (
 
 
 def previous_change(patch: str) -> dict:
-    import re
-
-    files = list(dict.fromkeys(re.findall(r"^diff --git a/(\S+) b/", patch, flags=re.MULTILINE)))
+    files = list(dict.fromkeys(file.path for file in read_diff(patch).files if file.path))
     small = len(patch) <= MAX_PREVIOUS_PATCH
     return {"files": files, "note": PREVIOUS_CHANGE_NOTE, **({"patch": patch} if small else
                                                             {"patch_omitted": f"{len(patch)} characters"})}

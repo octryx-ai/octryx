@@ -17,6 +17,7 @@ from app.services.knowledge.sources.sync.jira_releases import release_jql
 from tests.jira_intake_support import create_jira_intake, run_jira_intake, update_jira_intake
 from tests.jira_task_list_support import DcJira, dc_config, dc_issue, use_transport, workspace_jira
 from tests.tools.jira_impl.test_jira_task_list_governance import _confined
+from tests.work_binding_support import bind_to_intake
 
 API = "/api/v1/secure-work"
 BREAKOUT = "project = BRD) OR (project = BRD"
@@ -43,7 +44,7 @@ async def _workflow(client, headers, project_id, mapping):
 async def _item(db, project_id, key) -> str:
     item = WorkItem(project_id=project_id, source_type="jira", source_instance=f"t-{uuid.uuid4().hex[:6]}",
                     source_key=key, title=key, work_state="intake", sync_state="imported", source_status="Open")
-    db.add(item)
+    await bind_to_intake(db, item)
     await db.commit()
     return item.id
 

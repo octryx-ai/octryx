@@ -1,8 +1,7 @@
-import { atlassianAuthSaveFields } from "../connectorsTab/atlassianAuthModel";
-import { atlassianAuthView } from "../connectorsTab/atlassianAuthView";
-import type { AtlassianProduct } from "../connectorsTab/atlassianAuthModes";
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
-import "../connectorsTab/jiraConnectorSetup.css";
+import { providerModel } from "../../providers/models";
+import type { ConnectionProduct } from "./workspaceConnectionTypes";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import "../connectorsTab/connectorSetup.css";
 import "./workspaceConnection.css";
 import { connectionAsConnector, sourceOf } from "./workspaceConnectionModel";
 import { workspaceConnectionActions } from "./workspaceConnectionActions";
@@ -15,7 +14,7 @@ type ReadJson = <T = unknown>(url: string, init?: RequestInit) => Promise<T>;
 type Props = {
   projectId: string;
   connectorName: string;
-  product: AtlassianProduct;
+  product: ConnectionProduct;
   label: string;
   readJson: ReadJson;
   /** Tells the card whether this Workspace's own connection can serve runtime access. */
@@ -65,17 +64,20 @@ function ownConnectionEditing(s: ConnectionState, { projectId, connectorName, pr
     connectorName,
     connection,
   ) as unknown as AdminConnector;
-  const view = atlassianAuthView(product, asConnector, draft);
-  const hasErrors = Object.keys(view.errors).length > 0;
+  // connectionProduct offers this card only with the provider's pack; without its sign-in nothing can be saved.
+  const signIn = providerModel(product)?.signIn;
+  const view = signIn ? signIn.view(asConnector, draft) : null;
+  const hasErrors = !view || Object.keys(view.errors).length > 0;
   const set = (field: string, value: string) => {
     setDraft((previous) => ({ ...previous, [field]: value }));
     setMessage(null);
   };
   const ownBody = () => ({
     source: sourceOf("own"),
-    ...atlassianAuthSaveFields(product, asConnector, draft),
+    ...signIn?.saveFields(asConnector, draft),
   });
-  const { save, test, useGlobal } = workspaceConnectionActions({ projectId, connectorName, product, label, readJson, view,
+  const chosenSecret = (view && signIn?.secretOf?.(view)) ?? null;
+  const { save, test, useGlobal } = workspaceConnectionActions({ projectId, connectorName, label, readJson, chosenSecret,
     hasErrors, ownBody, apply, setBusy, setMessage, setFocusField, setAttempted, setConnection, setConfirmingGlobal });
 
   return { asConnector, view, hasErrors, set, save, test, useGlobal };
@@ -140,7 +142,7 @@ function WorkspaceConnectionReady({ s, projectId, connectorName, product, label,
   );
 }
 
-// The Workspace's connection for Confluence or Jira: use the global connection, or an own
+// The Workspace's connection for a connector: use the global connection, or an own
 // connection for this Workspace with the sign-in form, its own Test connection (a typed secret is
 // used for the test only) and Save. Switching back to global removes the Workspace's credentials and is
 // confirmed first. The access save below (enable + allowlists) never touches any of this.

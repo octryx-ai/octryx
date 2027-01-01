@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Approval, Message, Project, Session, ToolCall, User
-from app.web._helpers._chat_selected_view_fields import SELECTED_VIEW_KEYS
+from app.web.chat._selected_view_fields import SELECTED_VIEW_KEYS
 
 
 def _now() -> datetime:
@@ -130,7 +130,7 @@ async def test_archived_and_running_flags_follow_the_thread(client, auth_headers
 
 @pytest.mark.asyncio
 async def test_the_view_loads_no_sidebar_archive_or_catalog(client, auth_headers, db, monkeypatch, auth_user):
-    from app.web._helpers import _chat_state_builder, chat_thread_pages, chat_thread_scope
+    from app.web.chat import _thread_pages, state, thread_scope
 
     def _forbidden(name: str):
         async def _raise(*_args, **_kwargs):
@@ -139,11 +139,11 @@ async def test_the_view_loads_no_sidebar_archive_or_catalog(client, auth_headers
         return _raise
 
     for module, names in (
-        (chat_thread_pages, ("count_chat_thread_groups", "load_chat_thread_group_page", "load_initial_chat_thread_pages",
-                             "list_visible_chat_projects")),
-        (chat_thread_scope, ("count_archived_threads", "load_archived_threads")),
-        (_chat_state_builder, ("count_chat_thread_groups", "load_initial_chat_thread_pages", "count_archived_threads",
-                               "list_visible_chat_projects", "_list_chat_agent_catalog")),
+        (_thread_pages, ("count_chat_thread_groups", "load_chat_thread_group_page", "load_initial_chat_thread_pages",
+                         "list_visible_chat_projects")),
+        (thread_scope, ("count_archived_threads", "load_archived_threads")),
+        (state, ("count_chat_thread_groups", "load_initial_chat_thread_pages", "count_archived_threads",
+                 "list_visible_chat_projects", "list_chat_agent_catalog")),
     ):
         for name in names:
             monkeypatch.setattr(module, name, _forbidden(name))

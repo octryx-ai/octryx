@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,8 @@ from ...models.runtime.work_role_model import (
     WorkRoleFunctionLink,
     WorkspaceWorkRoleSettings,
 )
+from ...tool_contracts.connection_write_access import is_write_tool
+from .connection_refusals import connection_refusal
 from .tool_sets import entries_match
 
 
@@ -50,7 +53,6 @@ class WorkRoleGrant:
     enforced: bool = False
     platform_admin: bool = False
     roles: tuple[HeldRole, ...] = ()
-    _cache: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def unrestricted(self) -> bool:
@@ -86,15 +88,19 @@ class WorkRoleGrant:
         return self.unrestricted or key in self.functions
 
     def allows_tool(self, tool_name: str) -> bool:
-        if self.unrestricted:
-            return True
-        if tool_name not in self._cache:
-            self._cache[tool_name] = entries_match(self.entries, tool_name)
-        return self._cache[tool_name]
+        # Decided per call: a REST or plugin tool can change its risk while this grant is in use.
+        return self.unrestricted or entries_match(self.entries, tool_name)
 
     def allows_connection(self, connection_id: str | None) -> bool:
         allowed = self.write_connections
         return allowed is None or (connection_id is not None and connection_id in allowed)
+
+    def connection_write_refusal(self, tool_name: str, connection_id: str | None,
+                                 connection_label: str = "") -> dict[str, Any] | None:
+        # ``tool_contracts.connection_write_access``: the routing asks this for the connection it chose.
+        if not is_write_tool(tool_name):
+            return None
+        return connection_refusal(self, tool_name, connection_id, connection_label)
 
 
 UNRESTRICTED = WorkRoleGrant(workspace_id=None, user_id=None)
@@ -123,8 +129,11 @@ async def subject_facts(db: AsyncSession, user_ids: Iterable[str]) -> dict[str, 
         groups[user_id].add(group_id)
     sso_groups: dict[str, set[tuple[str, str]]] = {uid: set() for uid in ids}
     sso_roles: dict[str, set[tuple[str, str]]] = {uid: set() for uid in ids}
-    identities = (await db.execute(select(UserIdentity).where(UserIdentity.user_id.in_(ids)))).scalars().all()
-    for identity in identities:
+    # Columns, not the entity: an identity the session already holds would answer with the claims of its first read.
+    identities = await db.execute(select(
+        UserIdentity.user_id, UserIdentity.provider_id, UserIdentity.sso_groups_json, UserIdentity.sso_roles_json,
+        UserIdentity.external_groups_json).where(UserIdentity.user_id.in_(ids)))
+    for identity in identities.all():
         found_groups, found_roles = _values(identity.sso_groups_json), _values(identity.sso_roles_json)
         if identity.sso_groups_json is None and identity.sso_roles_json is None:
             # Claims not kept apart (both columns empty): the one list holds the groups and the roles claim.
@@ -208,7 +217,7 @@ async def held_roles_by_user(db: AsyncSession, workspace_id: str, user_ids: Iter
 async def effective_permission(db: AsyncSession, user_id: str | None, workspace_id: str | None) -> WorkRoleGrant:
     if not user_id or not workspace_id:
         return WorkRoleGrant(workspace_id=workspace_id, user_id=user_id)
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     enforced = await role_based_tools_enabled(db, workspace_id)
     platform_admin = await is_global_admin(db, user_id)

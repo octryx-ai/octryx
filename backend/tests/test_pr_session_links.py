@@ -19,7 +19,7 @@ from app.services.workflow_runs import pr_links
 from app.services.workflow_runs.plan_scope import plan_hash
 from app.services.workflow_runs.platform import scm
 from app.tools.context import ToolContext
-from app.web._helpers.chat_session_view import build_chat_session_view
+from app.web.chat.session_view import build_chat_session_view
 from tests.devices.device_support import user_named
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.linked_accounts_support import _cloud_run, _scripted
@@ -50,7 +50,8 @@ async def _run_and_session(db, owner, *, context=None):
 
 
 async def _approved_work_plan(db, run, owner) -> WorkChangePlan:
-    item = WorkItem(id=str(uuid.uuid4()), project_id=run.project_id, source_key="PAY-1", title="Totals")
+    item = WorkItem(id=str(uuid.uuid4()), project_id=run.project_id, source_type="jira", source_key="PAY-1",
+                    title="Totals")
     db.add(item)
     await db.flush()
     plan = WorkChangePlan(work_item_id=item.id, version=2, status="approved", title="Totals plan", created_by=owner.id)
@@ -178,7 +179,8 @@ async def test_a_person_outside_a_private_workspace_cannot_list_its_sessions_pul
     workspace = await ensure_private_workspace(db, owner)
     team = await seed_workspace(db)
     session = Session(id=str(uuid.uuid4()), user_id=owner.id, project_id=workspace.id, origin="chat")
-    item = WorkItem(id=str(uuid.uuid4()), project_id=team, source_key="PRV-1", title="Team item")
+    item = WorkItem(id=str(uuid.uuid4()), project_id=team, source_type="jira", source_key="PRV-1",
+                    title="Team item")
     db.add_all([session, item])
     await db.flush()
     db.add(WorkPullRequest(work_item_id=item.id, scope_key=team, repository_slug="acme/private", pr_id="3",

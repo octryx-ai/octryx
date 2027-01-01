@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { ActionMenu } from "../../admin/components/workflowSurfaces/ActionMenu";
-import { actionReady } from "./workflowRunRequests";
-import { type RunAction, type RunActionValue } from "./workflowRunTypes";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
+import { actionReady } from "../../features/workflowRun/workflowRunRequests";
+import { type RunAction, type RunActionInput, type RunActionValue } from "../../features/workflowRun/workflowRunTypes";
 
 type RunActionControlsProps = {
   actions: RunAction[];
@@ -16,72 +16,85 @@ type RunActionControlsProps = {
   objectName: string;
 };
 
-function ActionInput({ action, inputs, setInput }: Pick<RunActionControlsProps, "inputs" | "setInput"> & { action: RunAction }) {
-  if (action.input?.kind === "number") {
-    return (
-      <label className="workflow-run-banner__input">
-        <span>{action.input.label}</span>
-        <input
+type InputOf<Kind extends RunActionInput["kind"]> = Extract<RunActionInput, { kind: Kind }>;
+type ActionFieldProps<Kind extends RunActionInput["kind"]> = {
+  input: InputOf<Kind>;
+  value: number | string;
+  onChange: (value: number | string) => void;
+};
+
+function NumberActionField({ input, value, onChange }: ActionFieldProps<"number">) {
+  return (
+    <label className="workflow-run-banner__input">
+      <span>{input.label}</span>
+      <input
+        className="admin-panel__input"
+        type="number"
+        min={input.min}
+        max={input.max}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
+  );
+}
+
+function TextActionField({ input, value, onChange }: ActionFieldProps<"text">) {
+  const limit = input.max_length ?? (input.name === "branch" ? 200 : 500);
+  return (
+    <label className="workflow-run-banner__input workflow-run-banner__input--text">
+      <span>{input.label}</span>
+      {limit > 500 ? (
+        // The product owner's answers to the agent (ticket delivery): several lines, up to the server's limit.
+        <textarea
           className="admin-panel__input"
-          type="number"
-          min={action.input.min}
-          max={action.input.max}
-          value={inputs[action.key] ?? action.input.default}
-          onChange={(event) => setInput(action.key, Number(event.target.value))}
+          rows={6}
+          maxLength={limit}
+          required={input.required}
+          value={String(value)}
+          onChange={(event) => onChange(event.target.value)}
         />
-      </label>
-    );
-  }
-  if (action.input?.kind === "text") {
-    const limit = action.input.max_length ?? (action.input.name === "branch" ? 200 : 500);
-    if (limit > 500) {
-      // The product owner's answers to the agent (ticket delivery): several lines, up to the server's limit.
-      return (
-        <label className="workflow-run-banner__input workflow-run-banner__input--text">
-          <span>{action.input.label}</span>
-          <textarea
-            className="admin-panel__input"
-            rows={6}
-            maxLength={limit}
-            required={action.input.required}
-            value={String(inputs[action.key] ?? action.input.default)}
-            onChange={(event) => setInput(action.key, event.target.value)}
-          />
-        </label>
-      );
-    }
-    return (
-      <label className="workflow-run-banner__input workflow-run-banner__input--text">
-        <span>{action.input.label}</span>
+      ) : (
         <input
           className="admin-panel__input"
           type="text"
           maxLength={limit}
-          required={action.input.required}
-          value={String(inputs[action.key] ?? action.input.default)}
-          onChange={(event) => setInput(action.key, event.target.value)}
+          required={input.required}
+          value={String(value)}
+          onChange={(event) => onChange(event.target.value)}
         />
-      </label>
-    );
-  }
-  if (action.input?.kind === "runtime_target") {
-    return (
-      <label className="workflow-run-banner__input workflow-run-banner__input--select">
-        <span>{action.input.label}</span>
-        <select
-          className="admin-panel__input"
-          value={String(inputs[action.key] ?? action.input.default)}
-          onChange={(event) => setInput(action.key, event.target.value)}
-        >
-          {action.input.options.map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
+      )}
+    </label>
+  );
+}
+
+function RuntimeTargetField({ input, value, onChange }: ActionFieldProps<"runtime_target">) {
+  return (
+    <label className="workflow-run-banner__input workflow-run-banner__input--select">
+      <span>{input.label}</span>
+      <select
+        className="admin-panel__input"
+        value={String(value)}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {input.options.map((option) => (
+          <option key={option.key} value={option.key}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ActionInput({ action, inputs, setInput }: Pick<RunActionControlsProps, "inputs" | "setInput"> & { action: RunAction }) {
+  const input = action.input;
+  if (!input) return null;
+  const value = inputs[action.key] ?? input.default;
+  const onChange = (next: number | string) => setInput(action.key, next);
+  if (input.kind === "number") return <NumberActionField input={input} value={value} onChange={onChange} />;
+  if (input.kind === "text") return <TextActionField input={input} value={value} onChange={onChange} />;
+  if (input.kind === "runtime_target") return <RuntimeTargetField input={input} value={value} onChange={onChange} />;
   return null;
 }
 

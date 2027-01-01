@@ -7,8 +7,8 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 
 from app.models import AgentBoardMessage, WorkItemHandoff, WorkItemTakeover
+from app.services.agent_board.handoff_actions import handoff_tool_handlers
 from app.services.agent_gateway.presence import session_key_hash
-from app.services.mcp_work_handoff_tools import handoff_tool_handlers
 from tests.agent_board.support import agent, scope_for, seed_item, seed_presence
 from tests.agent_board.work_item_claims_support import _claim
 from tests.agent_gateway.seat_presence_support import _workspace
@@ -182,7 +182,7 @@ async def test_a_takeover_request_is_pending_once_per_requester_and_posts_a_requ
 
 
 def test_no_agent_tool_can_decide_a_takeover():
-    from app.services.mcp_work_handoff_tools import handoff_tool_handlers as handlers
+    from app.services.agent_board.handoff_actions import handoff_tool_handlers as handlers
 
     assert set(handlers({})) == {"work_item_handoff_write", "work_item_handoff_read", "work_item_takeover_request",
                                  "work_item_takeover_status"}

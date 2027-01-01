@@ -79,7 +79,7 @@ async def test_self_review_and_pr_description_on_real_repo(tmp_path: Path):
     assert review["ready_for_pr"] is False
     assert any(item["type"] == "hardcoded_secret" for item in review["findings"])
     assert any(item["type"] == "todo_marker" for item in review["findings"])
-    assert "scratch.py" in review["changed_files"]
+    assert review["changed_files"] == ["service.py", "scratch.py"]
     assert "## Summary" in pr_description["markdown"]
     assert "## Checklist" in pr_description["markdown"]
     assert "Tests written and passing" in pr_description["markdown"]

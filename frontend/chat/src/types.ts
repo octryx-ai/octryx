@@ -1,4 +1,4 @@
-import type { ChatAgentGuidance } from "./chat/chatAgentGuidance";
+import type { ChatAgentGuidance } from "./chatAgentTypes";
 import type { ApprovalSummary } from "./chatDecisionTypes";
 import type {
   RuntimeOption,

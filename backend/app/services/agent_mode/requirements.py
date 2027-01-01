@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .normalization import normalize_agent_mode_key
-from .service import ResolvedAgentMode, resolve_agent_mode
+from ...agent.mode_keys import normalize_agent_mode_key
+from .service import ResolvedAgentMode, known_agent_mode_keys, resolve_agent_mode
 
 #: Typed code shared with the validator's ``unknown_agent_type`` issue.
 UNKNOWN_AGENT_MODE_CODE = "unknown_agent_mode"
@@ -37,12 +37,16 @@ class UnknownAgentModeError(HTTPException):
         )
 
 
+async def publishable_agent_type_keys(db: AsyncSession) -> frozenset[str]:
+    """The mode keys an Agent Definition may carry; writes and revision validation both decide by this set."""
+    del db
+    return known_agent_mode_keys()
+
+
 async def require_agent_mode(
     db: AsyncSession, mode_key: str | None, *, field: str = "agent_type"
 ) -> ResolvedAgentMode:
     """Resolve *mode_key* or fail closed."""
-    from ..agent_definition_validation import publishable_agent_type_keys
-
     requested = str(mode_key or "").strip()
     if not requested:
         return await resolve_agent_mode(db, None)
@@ -59,5 +63,6 @@ __all__ = [
     "UNKNOWN_AGENT_MODE_CODE",
     "UNKNOWN_AGENT_MODE_MESSAGE",
     "UnknownAgentModeError",
+    "publishable_agent_type_keys",
     "require_agent_mode",
 ]

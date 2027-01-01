@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from ...models import FlowDefinition, FlowDefinitionVersion, User
 from ...time_utils import utc_now
 from ..access_control import require_existing_workspace
-from ..flow_v2_validation_support import _scan_secret_values
+from ..flow_v2_validation_support import raw_secret_errors
 from ..workflow_runs.fragments.store import (
     COMPOSITION_KEY,
     compose_for_save,
@@ -21,7 +21,7 @@ from ..workflow_runs.fragments.store import (
     requires_version_id,
 )
 from .serialize import serialize_flow
-from .validation import validate_flow_definition
+from .validation import draft_may_be_invalid, validate_flow_definition
 
 
 async def compose_or_refuse(
@@ -60,11 +60,8 @@ async def _new_flow_identity(
 
 
 def _refuse_invalid_draft(definition: dict[str, Any], validation_report: dict[str, Any]) -> None:
-    from ..flow_draft_service import draft_may_be_invalid
-
     if not validation_report["valid"]:
-        secret_errors: list[dict[str, str]] = []
-        _scan_secret_values([], definition, secret_errors)
+        secret_errors = raw_secret_errors(definition)
         # An incomplete phased draft is stored with its report; a secret value never is.
         if secret_errors or not draft_may_be_invalid(definition):
             raise HTTPException(status_code=422, detail=validation_report if not secret_errors else {

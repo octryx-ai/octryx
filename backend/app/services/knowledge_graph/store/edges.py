@@ -7,9 +7,11 @@ from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from ....models import KnowledgeGraphEdge, KnowledgeGraphNode
 from ...knowledge_trust import evidence_trust_level
+from ..row_access import RowFilter, edge_filter
 from .aliases import _project_filter
 from .descriptions import _embed_text_for, merge_descriptions
 
@@ -72,16 +74,14 @@ async def upsert_edge(
     return edge
 
 
-def _neighbor_entry(edge: KnowledgeGraphEdge, node_id: str, other: KnowledgeGraphNode | None) -> dict[str, Any]:
+def _neighbor_entry(edge: KnowledgeGraphEdge, node_id: str, other: KnowledgeGraphNode) -> dict[str, Any]:
     return {
         "edge_type": edge.edge_type,
         "direction": "out" if edge.source_node_id == node_id else "in",
         "description": edge.description,
         "trust_level": edge.trust_level,
         "evidence_count": len(edge.source_refs or []),
-        "node": None
-        if other is None
-        else {
+        "node": {
             "id": other.id,
             "node_type": other.node_type,
             "display_name": other.display_name,
@@ -90,26 +90,34 @@ def _neighbor_entry(edge: KnowledgeGraphEdge, node_id: str, other: KnowledgeGrap
     }
 
 
-async def get_neighbors(db: AsyncSession, *, node_id: str, limit: int = 25) -> list[dict[str, Any]]:
-    edges = (
-        (
-            await db.execute(
-                select(KnowledgeGraphEdge)
-                .where(
-                    or_(
-                        KnowledgeGraphEdge.source_node_id == node_id,
-                        KnowledgeGraphEdge.target_node_id == node_id,
-                    )
-                )
-                .limit(max(1, min(int(limit or 25), 200)))
-            )
+async def active_neighbors(
+    db: AsyncSession, *, node_id: str, limit: int, visible: RowFilter | None = None
+) -> list[tuple[KnowledgeGraphEdge, KnowledgeGraphNode]]:
+    source, target = aliased(KnowledgeGraphNode), aliased(KnowledgeGraphNode)
+    stmt = (
+        select(KnowledgeGraphEdge, source, target)
+        .join(source, source.id == KnowledgeGraphEdge.source_node_id)
+        .join(target, target.id == KnowledgeGraphEdge.target_node_id)
+        .where(
+            or_(KnowledgeGraphEdge.source_node_id == node_id, KnowledgeGraphEdge.target_node_id == node_id),
+            KnowledgeGraphEdge.status == "active",
+            source.status == "active",
+            target.status == "active",
         )
-        .scalars()
-        .all()
+        .order_by(KnowledgeGraphEdge.created_at, KnowledgeGraphEdge.id)
     )
-    neighbors: list[dict[str, Any]] = []
-    for edge in edges:
-        other_id = edge.target_node_id if edge.source_node_id == node_id else edge.source_node_id
-        other = await db.get(KnowledgeGraphNode, other_id)
-        neighbors.append(_neighbor_entry(edge, node_id, other))
-    return neighbors
+    readable = edge_filter(db, visible)
+    rows = (await db.execute(stmt if readable else stmt.limit(limit))).all()
+    if readable:
+        # Filter before the limit, so denied edges do not use up the readable ones' places.
+        allowed = {edge.id for edge in await readable([row[0] for row in rows])}
+        rows = [row for row in rows if row[0].id in allowed][:limit]
+    return [(edge, end if edge.source_node_id == node_id else start) for edge, start, end in rows]
+
+
+async def get_neighbors(
+    db: AsyncSession, *, node_id: str, limit: int = 25, visible: RowFilter | None = None
+) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit or 25), 200))
+    found = await active_neighbors(db, node_id=node_id, limit=safe_limit, visible=visible)
+    return [_neighbor_entry(edge, node_id, other) for edge, other in found]

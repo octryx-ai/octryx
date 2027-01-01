@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAdminNavigation } from "../adminNavigation";
+import { useAdminNavigation } from "../../features/navigation/adminNavigation";
 import { useSchedulerPreview } from "../hooks/useSchedulerPreview";
 import { scheduleSubmitGate } from "./scheduler/scheduleModel";
 import { SchedulerStatusCheckBar } from "./scheduler/SchedulerWorkerStatus";
@@ -7,14 +7,16 @@ import { useSchedulerStatusCheck } from "./scheduler/useSchedulerStatusCheck";
 import { presentWorkerApplication } from "./scheduler/workerApplicationModel";
 import type { PanelScheduler } from "./taskTypes";
 import "./adminSchedulers.css";
-import { useConfirmAction } from "./confirm/useConfirmAction";
-import { AdminHeaderActions } from "./AdminHeaderSlot";
+import { useConfirmAction } from "../../features/confirm/useConfirmAction";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
 import { EmptyLine } from "../../layout/EmptyLine";
-import { ActionMenu, type ActionMenuItem } from "./workflowSurfaces/ActionMenu";
+import { ActionMenu, type ActionMenuItem } from "../../features/workflowSurfaces/ActionMenu";
 import { DataTable, type DataTableColumn } from "../../layout/DataTable";
 import { StatusLabel } from "../../layout/StatusLabel";
+import { useLocale, type Locale } from "../../i18n/index";
+import { schedulerWords } from "./scheduler/schedulerText";
 import type { AdminSchedulersTabCtx } from "./scheduler/schedulersTabTypes";
-import { deleteQuestion, nextRunLine, schedulerState, startsLine, toggleLabel } from "./scheduler/schedulerRowWords";
+import { deleteQuestion, nextRunLine, schedulerState, sortSchedulers, startsLine, toggleLabel } from "./scheduler/schedulerRowWords";
 import { SchedulerDetailPanel } from "./scheduler/SchedulerDetailPanel";
 import { SchedulerFormPanel } from "./scheduler/SchedulerFormPanel";
 
@@ -24,16 +26,17 @@ type AdminSchedulersTabProps = {
 
 function schedulerMenuItems(
   scheduler: PanelScheduler, withEdit: boolean, { onOpenSchedulerForm, onToggleScheduler }: AdminSchedulersTabCtx,
-  askDelete: (scheduler: PanelScheduler) => void,
+  askDelete: (scheduler: PanelScheduler) => void, locale: Locale,
 ): ActionMenuItem[] {
+  const words = schedulerWords(locale);
   return [
-    ...(withEdit && !scheduler.read_only ? [{ label: "Edit", onSelect: () => onOpenSchedulerForm(scheduler) }] : []),
+    ...(withEdit && !scheduler.read_only ? [{ label: words.edit, onSelect: () => onOpenSchedulerForm(scheduler) }] : []),
     {
-      label: toggleLabel(scheduler),
+      label: toggleLabel(scheduler, locale),
       onSelect: () => void onToggleScheduler(scheduler.id, scheduler.is_active),
       testId: `scheduler-toggle-${scheduler.id}`,
     },
-    { label: "Delete…", danger: true, onSelect: () => askDelete(scheduler), testId: `scheduler-delete-${scheduler.id}` },
+    { label: words.deleteMenu, danger: true, onSelect: () => askDelete(scheduler), testId: `scheduler-delete-${scheduler.id}` },
   ];
 }
 
@@ -42,6 +45,8 @@ export function AdminSchedulersTab({ ctx }: AdminSchedulersTabProps) {
     schedulers, setSchedulers, tasks, showSchedulerForm, onCreateScheduler, onOpenSchedulerForm, onToggleScheduler,
     onDeleteScheduler,
   } = ctx as AdminSchedulersTabCtx;
+  const locale = useLocale();
+  const words = schedulerWords(locale);
   // The scheduler whose side panel is open (details and actions); it follows the list by id.
   const [openId, setOpenId] = useState<string | null>(null);
   const statusCheck = useSchedulerStatusCheck(schedulers, setSchedulers);
@@ -53,11 +58,11 @@ export function AdminSchedulersTab({ ctx }: AdminSchedulersTabProps) {
   const openScheduler = schedulers.find((scheduler) => scheduler.id === openId) ?? null;
   // Delete sits in the row's ⋯ menu and is confirmed in the app, naming the scheduler.
   const { ask, dialog, notice } = useConfirmAction();
-  const askDelete = (scheduler: PanelScheduler) => ask(deleteQuestion(scheduler, onDeleteScheduler));
+  const askDelete = (scheduler: PanelScheduler) => ask(deleteQuestion(scheduler, onDeleteScheduler, locale));
   // Every row has its ⋯ menu. Rows owned by Work › Intake or stored on an Action are not edited
   // here, but they can be paused, resumed and deleted through the existing scheduler and Action APIs.
   const menuItems = (scheduler: PanelScheduler, withEdit: boolean) =>
-    schedulerMenuItems(scheduler, withEdit, ctx as AdminSchedulersTabCtx, askDelete);
+    schedulerMenuItems(scheduler, withEdit, ctx as AdminSchedulersTabCtx, askDelete, locale);
 
   return (
     <div>
@@ -71,8 +76,8 @@ export function AdminSchedulersTab({ ctx }: AdminSchedulersTabProps) {
       {schedulers.length === 0 ? (
         tasks.length > 0 ? (
           <EmptyLine
-            text="No schedulers yet."
-            action={{ label: "New scheduler", onClick: onCreateScheduler }}
+            text={words.empty}
+            action={{ label: words.newScheduler, onClick: onCreateScheduler }}
             testId="scheduler-empty"
           />
         ) : null
@@ -85,7 +90,7 @@ export function AdminSchedulersTab({ ctx }: AdminSchedulersTabProps) {
       {openScheduler && !showSchedulerForm ? (
         <SchedulerDetailPanel
           scheduler={openScheduler}
-          worker={presentWorkerApplication(openScheduler.worker_application, now)}
+          worker={presentWorkerApplication(openScheduler.worker_application, now, locale)}
           onClose={() => setOpenId(null)}
           onEdit={() => { setOpenId(null); onOpenSchedulerForm(openScheduler); }}
           onToggle={() => void onToggleScheduler(openScheduler.id, openScheduler.is_active)}
@@ -97,7 +102,8 @@ export function AdminSchedulersTab({ ctx }: AdminSchedulersTabProps) {
 }
 
 // The table's columns; the next run and the state are read against `now`.
-function schedulerColumns(now: Date): DataTableColumn<PanelScheduler>[] {
+function schedulerColumns(now: Date, locale: Locale): DataTableColumn<PanelScheduler>[] {
+  const words = schedulerWords(locale);
   return [
     {
       key: "name",
@@ -108,10 +114,10 @@ function schedulerColumns(now: Date): DataTableColumn<PanelScheduler>[] {
         <span title={scheduler.description || undefined}>{scheduler.name}</span>
       ),
     },
-    { key: "starts", header: "Starts", nowrap: true, clip: "18rem", render: (scheduler) => <span title={startsLine(scheduler)}>{startsLine(scheduler)}</span> },
+    { key: "starts", header: words.starts, nowrap: true, clip: "18rem", render: (scheduler) => <span title={startsLine(scheduler, locale)}>{startsLine(scheduler, locale)}</span> },
     {
       key: "runs",
-      header: "Runs",
+      header: words.runs,
       nowrap: true,
       render: (scheduler) => (
         <span title={scheduler.cron_expression}>
@@ -121,18 +127,18 @@ function schedulerColumns(now: Date): DataTableColumn<PanelScheduler>[] {
     },
     {
       key: "next",
-      header: "Next run",
+      header: words.nextRun,
       nowrap: true,
       render: (scheduler) =>
-        nextRunLine(scheduler, presentWorkerApplication(scheduler.worker_application, now)),
+        nextRunLine(scheduler, presentWorkerApplication(scheduler.worker_application, now, locale), locale),
     },
     {
       key: "state",
-      header: "State",
+      header: words.state,
       nowrap: true,
       render: (scheduler) => {
-        const worker = presentWorkerApplication(scheduler.worker_application, now);
-        const state = schedulerState(scheduler, worker);
+        const worker = presentWorkerApplication(scheduler.worker_application, now, locale);
+        const state = schedulerState(scheduler, worker, locale);
         return (
           <StatusLabel
             label={state.label}
@@ -152,15 +158,16 @@ type TableProps = {
 };
 
 function SchedulersTable({ schedulers, showSchedulerForm, openId, setOpenId, now, menuItems }: TableProps) {
+  const locale = useLocale();
   return (
     <DataTable<PanelScheduler>
-      label="Schedulers"
+      label={schedulerWords(locale).listLabel}
       testId="schedulers-table"
-      rows={schedulers}
+      rows={sortSchedulers(schedulers)}
       rowKey={(scheduler) => scheduler.id}
       onOpen={(scheduler) => setOpenId(scheduler.id)}
       selectedKey={showSchedulerForm ? null : openId}
-      columns={schedulerColumns(now)}
+      columns={schedulerColumns(now, locale)}
       rowMenu={(scheduler) => (
         <ActionMenu row={{ objectName: scheduler.name }} items={menuItems(scheduler, true)} />
       )}
@@ -196,6 +203,7 @@ type HeaderProps = { ctx: AdminSchedulersTabCtx; statusCheck: ReturnType<typeof 
 
 function SchedulersHeader({ ctx: { schedulers, tasks, onCreateScheduler }, statusCheck }: HeaderProps) {
   const { openAdminTab } = useAdminNavigation();
+  const words = schedulerWords(useLocale());
   return (
     <>
     <AdminHeaderActions>
@@ -206,7 +214,7 @@ function SchedulersHeader({ ctx: { schedulers, tasks, onCreateScheduler }, statu
         disabled={tasks.length === 0}
         data-testid="scheduler-new"
       >
-        New scheduler
+        {words.newScheduler}
       </button>
     </AdminHeaderActions>
     {schedulers.length > 0 ? (
@@ -217,8 +225,8 @@ function SchedulersHeader({ ctx: { schedulers, tasks, onCreateScheduler }, statu
     ) : null}
     {tasks.length === 0 ? (
       <EmptyLine
-        text="No actions yet; a scheduler needs one to run."
-        action={{ label: "Open actions", onClick: () => openAdminTab("tasks") }}
+        text={words.needsAction}
+        action={{ label: words.openActions, onClick: () => openAdminTab("tasks") }}
         testId="scheduler-needs-action"
       />
     ) : null}

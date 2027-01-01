@@ -3,11 +3,11 @@ from __future__ import annotations
 import json
 
 import pytest
+from octryx_plugins import ManifestError
 from sqlalchemy import select
 
 import app.tools.registry as registry
 from app.models import Project, User
-from app.services.plugins.manifest import ManifestError
 from app.services.plugins.manifest_parse import parse_manifest
 from tests.flow_support import gateway_model  # noqa: F401 - fixture
 from tests.policy_engine_support import bearer

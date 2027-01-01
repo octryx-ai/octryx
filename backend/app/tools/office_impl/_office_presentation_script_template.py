@@ -28,10 +28,10 @@ sys.path.append({repr(str(import_root))})  # after the libraries: the engine nev
 
 from pptx import Presentation  # noqa: E402
 
-from app.services.office.engine import slides as deck  # noqa: E402
-from app.services.office.engine import slides_build as build  # noqa: E402
-from app.services.office.engine.package import document_bytes, save_document  # noqa: E402
-from app.services.office.engine.paths import OfficeEngineError, parse_path  # noqa: E402
+from octryx_office.engine import slides as deck  # noqa: E402
+from octryx_office.engine import slides_build as build  # noqa: E402
+from octryx_office.engine.package import document_bytes, save_document  # noqa: E402
+from octryx_office.engine.paths import OfficeEngineError, parse_path  # noqa: E402
 
 TEMPLATE = Path({repr(source_potx)})
 DECK = Path({repr(output_pptx)})

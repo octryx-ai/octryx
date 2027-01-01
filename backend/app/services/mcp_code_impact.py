@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..tools.knowledge_evidence._scope import failure, knowledge_scope
-from ..tools.knowledge_evidence.code_impact import KnowledgeCodeImpactTool, _answer
+from ..tools.knowledge_evidence import failure, knowledge_scope
+from ..tools.knowledge_evidence.code_impact import KnowledgeCodeImpactTool
+from ..tools.knowledge_evidence.code_impact_answer import code_impact_answer
 from .knowledge.code.client_files import ClientFilesRefusedError, client_file_elements
 from .knowledge.code.codebase import Codebase
 from .knowledge.code.service import code_impact_for_elements
@@ -74,7 +75,7 @@ class McpKnowledgeCodeImpactTool(KnowledgeCodeImpactTool):
             return failure(error.state.value)
         except GraphStoreError:
             return failure("unavailable")
-        answer = _answer(result, scope, Codebase(CODEBASE_CLIENT_FILES, commit))
+        answer = code_impact_answer(result, scope=scope, codebase=Codebase(CODEBASE_CLIENT_FILES, commit))
         answer["files"] = sent.file_count
         answer["session_bound"] = False
         return answer

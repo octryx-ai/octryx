@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
-from ....services.access_control import _user_is_admin
+from ....services.access_control import user_is_admin
 from ....services.auth import get_current_user
 from ....services.skill_catalog.errors import SkillCatalogError
 
@@ -18,7 +18,7 @@ ADMIN_FORBIDDEN = "Platform admin role required"
 async def require_platform_admin(
     current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> User:
-    if not await _user_is_admin(db, current_user.id):
+    if not await user_is_admin(db, current_user.id):
         raise HTTPException(status_code=403, detail=ADMIN_FORBIDDEN)
     return current_user
 

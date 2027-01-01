@@ -63,6 +63,34 @@
   .model-order__choices {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .model-order__add {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* The five views wrap, so none of them hides behind a sideways scroll. */
+  .model-catalog > .ds-segments {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .model-catalog > .ds-segments > [role="tab"] {
+    flex: 1 1 auto;
+  }
+}
+
+/* A long model name shortens inside the control instead of widening the page. */
+.model-order__add select {
+  width: 100%;
+  min-width: 0;
+}
+
+.model-order__row > *,
+.model-order__choices > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Explain a turn. */

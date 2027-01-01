@@ -27,4 +27,3 @@
 .review-bot .admin-option-card__title .ds-status { margin-left: var(--ds-space-1); vertical-align: middle; }
 /* The browser's 3 px checkbox margin is off the 4 px rhythm; the label's gap spaces it. */
 .review-bot .admin-panel__checkbox input { margin: 0; }
-

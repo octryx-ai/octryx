@@ -68,7 +68,7 @@ const PROJECTS = [{ id: "ws-test", name: "Test" }, { id: "ws-rs", name: "Acme Or
 async function openSwitch(props) {
   const win = browser("?area=chat");
   const load = loader({ window: win, document: { documentElement: {} } });
-  load("chat/activeWorkspace.ts").setActiveWorkspaceUser("u-alex");
+  load("features/workspace/activeWorkspace.ts").setActiveWorkspaceUser("u-alex");
   const { GlobalWorkspaceSwitch } = load("chat/workspace/GlobalWorkspaceSwitch.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(GlobalWorkspaceSwitch, { projects: PROJECTS, fallbackWorkspaceId: "ws-test", ...props })); });
@@ -83,7 +83,7 @@ test("an administrator chooses Global in the one switch; the choice is stored as
   assert.equal(text(global[0]), "–Global · no workspace");
   assert.equal(global[0].props["aria-checked"], false);
   await act(async () => { global[0].props.onClick(); });
-  assert.equal(load("chat/activeWorkspace.ts").readStoredWorkspacePreference(), "");
+  assert.equal(load("features/workspace/activeWorkspace.ts").readStoredWorkspacePreference(), "");
   assert.match(byTestId(view, "global-workspace-switch")[0].findByType("button").props["aria-label"], /No workspace selected/);
   act(() => view.unmount());
 });
@@ -98,8 +98,8 @@ test("without the right to chat globally the switch offers Workspaces only", asy
 test("Global from the switch reaches a new chat, and leaves an open chat of a Workspace for a new one", async () => {
   const win = browser("?new=true");
   const load = loader({ window: win, document: { documentElement: {} } });
-  const { storeWorkspacePreference, setActiveWorkspaceUser } = load("chat/activeWorkspace.ts");
-  const { useChatWorkspaceSync } = load("chat/useActiveWorkspace.ts");
+  const { storeWorkspacePreference, setActiveWorkspaceUser } = load("features/workspace/activeWorkspace.ts");
+  const { useChatWorkspaceSync } = load("features/workspace/useActiveWorkspace.ts");
   setActiveWorkspaceUser("u-alex");
   storeWorkspacePreference("ws-test");
   const chosen = [];

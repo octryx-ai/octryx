@@ -1,7 +1,4 @@
 // Save, Test and Use global of a Workspace connector connection, with the secret rebind refusal handling.
-import type { AtlassianAuthView } from "../connectorsTab/atlassianAuthView";
-import type { AtlassianProduct } from "../connectorsTab/atlassianAuthModes";
-import { authModeFields } from "../connectorsTab/atlassianAuthModes";
 import { connectionUrl, parseConnection, sourceOf } from "./workspaceConnectionModel";
 import { settledMessage, testResultText } from "./workspaceConnectionMessages";
 import { rebindFocusField, rebindRefusalOf, rebindRefusalText } from "./workspaceConnectionRebind";
@@ -13,10 +10,10 @@ type Message = { ok: boolean; text: string } | null;
 type Input = {
   projectId: string;
   connectorName: string;
-  product: AtlassianProduct;
   label: string;
   readJson: ReadJson;
-  view: AtlassianAuthView;
+  /** The secret of the chosen sign-in method, focused when the server refuses to keep it. */
+  chosenSecret: { field: string; label: string } | null;
   hasErrors: boolean;
   ownBody: () => Record<string, unknown>;
   apply: (next: WorkspaceConnection) => void;
@@ -29,7 +26,7 @@ type Input = {
 };
 
 // Runs one request with the busy state and the refusal message, and settles a saved connection from the server.
-function workspaceConnectionRunner({ projectId, connectorName, product, label, readJson, view, apply, setBusy, setMessage,
+function workspaceConnectionRunner({ projectId, connectorName, label, readJson, chosenSecret, apply, setBusy, setMessage,
   setFocusField }: Input) {
   const run = async (
     kind: "save" | "test" | "global",
@@ -43,11 +40,10 @@ function workspaceConnectionRunner({ projectId, connectorName, product, label, r
       // A changed URL with a kept secret is refused (409). Never retried: the author re-enters it.
       const refusal = rebindRefusalOf(error);
       if (refusal && kind !== "global") {
-        const chosen = view.mode ? authModeFields(product, view.mode) : null;
-        const focus = rebindFocusField(refusal, chosen?.secret ?? null);
+        const focus = rebindFocusField(refusal, chosenSecret?.field ?? null);
         const secretLabel =
-          chosen && focus === chosen.secret
-            ? chosen.secretLabel
+          chosenSecret && focus === chosenSecret.field
+            ? chosenSecret.label
             : (focus ?? "secret").replace(/_/g, " ");
         setMessage({
           ok: false,
@@ -82,8 +78,27 @@ function workspaceConnectionRunner({ projectId, connectorName, product, label, r
   return { run, settle };
 }
 
+// Tests the typed values and shows the result.
+async function testConnection({ projectId, connectorName, readJson, ownBody, setMessage, setConnection }: Input) {
+  const result = await readJson(
+    connectionUrl(projectId, connectorName, "/test"),
+    { method: "POST", body: JSON.stringify(ownBody()) },
+  );
+  setMessage(testResultText(result));
+  // A test of the saved connection is recorded as its health: refresh only that, keep the typed draft.
+  const latest = parseConnection(
+    await readJson(connectionUrl(projectId, connectorName)).catch(
+      () => null,
+    ),
+  );
+  if (latest)
+    setConnection((current) =>
+      current ? { ...current, health: latest.health } : current,
+    );
+}
+
 export function workspaceConnectionActions(input: Input) {
-  const { projectId, connectorName, label, readJson, hasErrors, ownBody, setMessage, setAttempted, setConnection,
+  const { projectId, connectorName, label, readJson, hasErrors, ownBody, setMessage, setAttempted,
     setConfirmingGlobal } = input;
   const { run, settle } = workspaceConnectionRunner(input);
   const save = () => {
@@ -112,23 +127,7 @@ export function workspaceConnectionActions(input: Input) {
       setAttempted(true);
       return;
     }
-    void run("test", async () => {
-      const result = await readJson(
-        connectionUrl(projectId, connectorName, "/test"),
-        { method: "POST", body: JSON.stringify(ownBody()) },
-      );
-      setMessage(testResultText(result));
-      // A test of the saved connection is recorded as its health: refresh only that, keep the typed draft.
-      const latest = parseConnection(
-        await readJson(connectionUrl(projectId, connectorName)).catch(
-          () => null,
-        ),
-      );
-      if (latest)
-        setConnection((current) =>
-          current ? { ...current, health: latest.health } : current,
-        );
-    });
+    void run("test", () => testConnection(input));
   };
   const useGlobal = () =>
     void run("global", async () => {

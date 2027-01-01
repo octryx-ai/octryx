@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import html
 import re
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import WorkflowRun, WorkItem
+from ...connector_registry import provider_modules, providers
+from ...models import WorkflowRun
 from ..workflow_runs import safe_git
 
-MAX_SECTIONS, MAX_SPEC_CHARS, MAX_PAGES, MAX_PAGE_CHARS = 3, 8_000, 3, 8_000
+MAX_SECTIONS, MAX_SPEC_CHARS = 3, 8_000
 _HEADING = re.compile(r"^(#{1,3})\s+(.+)$", re.MULTILINE)
-_PAGE = re.compile(r"https?://[^\s)\]>\"']+?/wiki/[^\s)\]>\"']*?pages/(\d+)|[?&]pageId=(\d+)")
-_TAG = re.compile(r"<[^>]+>")
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
 
 
@@ -74,71 +72,18 @@ def repository_spec(root: str, changed: list[str], names: set[str]) -> tuple[str
     return (spec.relative_to(base).as_posix(), text) if text else ("", "")
 
 
-def page_ids(text: str) -> list[str]:
-    ids = []
-    for match in _PAGE.finditer(text or ""):
-        page = match.group(1) or match.group(2)
-        if page and page not in ids:
-            ids.append(page)
-    return ids[:MAX_PAGES]
-
-
-def page_text(content: str) -> list[tuple[str, str]]:
-    marked = re.sub(r"<h([1-3])[^>]*>(.*?)</h\1>", lambda m: "\n" + "#" * int(m.group(1)) + " " + m.group(2) + "\n",
-                    content or "", flags=re.IGNORECASE | re.DOTALL)
-    plain = html.unescape(_TAG.sub(" ", marked))
-    return sections(re.sub(r"[ \t]+", " ", plain))
-
-
-async def _confidential(db: AsyncSession, project_id: str) -> bool:
-    from ...models.security.data_classification import CLASSIFICATION_CONFIDENTIAL
-    from ..model_gateway.data_policy.classification import classification_rank
-    from ..model_gateway.data_policy.source import resolve_workspace_data_classification
-
-    level = await resolve_workspace_data_classification(db, project_id=project_id)
-    if not level.resolved:
-        return True  # unknown counts as the strict case
-    rank, strict = classification_rank(level.classification), classification_rank(CLASSIFICATION_CONFIDENTIAL)
-    return rank is None or strict is None or rank >= strict
-
-
-async def _own_spaces(db: AsyncSession, project_id: str) -> set[str]:
-    from ...tools._confluence_access import normalize_space_rules
-    from ..project.service import get_project_config
-
-    config = await get_project_config(project_id, db)
-    return {rule["space_key"].upper() for rule in normalize_space_rules(config) if rule.get("enabled", True)}
-
-
-async def confluence_pages(db: AsyncSession, run: WorkflowRun, names: set[str]) -> tuple[list[dict[str, Any]],
-                                                                                         list[str]]:
-    from ..workflow_runs.platform.dispatch import dispatch_tool
-
-    item = await db.get(WorkItem, run.work_item_id) if run.work_item_id else None
-    ids = page_ids(str(item.description or "")) if item is not None else []
-    if not ids:
-        return [], []
-    strict = await _confidential(db, str(run.project_id))
-    own = await _own_spaces(db, str(run.project_id)) if strict else set()
-    found, notes = [], []
-    for page in ids:
-        read = await dispatch_tool(db, run, "get_confluence_page", {"page_id": page}, capability_class="read_only")
-        result = dict(read.result or {}) if read.ok else {}
-        if not read.ok or result.get("error"):
-            notes.append(f"Confluence page {page} not readable")
-            continue
-        space = str(result.get("space_key") or "").upper()
-        if strict and space not in own:
-            notes.append(f"Confluence page {page} left out: space {space or '?'} is not this confidential "
-                         "Workspace's own")
-            continue
-        text = relevant(page_text(str(result.get("content") or result.get("body") or "")), names, MAX_SECTIONS,
-                        MAX_PAGE_CHARS)
-        if text:
-            found.append({"title": f"specification page '{str(result.get('title') or page)[:80]}' ({space})",
-                          "text": text, "page": {"id": page, "title": result.get("title"), "space": space,
-                                                 "url": result.get("url")}})
-    return found, notes
+async def linked_pages(db: AsyncSession, run: WorkflowRun, names: set[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    pages, notes = [], []
+    for kind, reader in provider_modules("review_spec", point="review.specification").items():
+        matches, warnings = await reader.read_pages(db, run, names)
+        for match in matches:
+            if isinstance(match["page"], str):
+                pages.append(match)
+                continue
+            page = {**match["page"], "provider_label": providers()[kind].label}
+            pages.append({**match, "page": page})
+        notes.extend(warnings)
+    return pages, notes
 
 
 async def spec_context(db: AsyncSession, run: WorkflowRun, root: str, base: str, head: str) -> dict[str, Any]:
@@ -146,16 +91,18 @@ async def spec_context(db: AsyncSession, run: WorkflowRun, root: str, base: str,
     diff = (await safe_git.git(root, *safe_git.DIFF, base, head))[1] if root and base else ""
     names = terms([path for path in changed if path.strip()], diff)
     path, text = repository_spec(root, changed, names)
-    pages, notes = await confluence_pages(db, run, names)
+    pages, notes = await linked_pages(db, run, names)
     added = ([{"title": f"specification {path}: the sections this change touches", "text": text}] if text else [])
     added += [{"title": page["title"], "text": page["text"]} for page in pages]
     if added:
         context = dict(run.context or {})
         context["review_context_sections"] = [*(context.get("review_context_sections") or []), *added]
         run.context = context
-    return {key: value for key, value in (("path", path), ("pages", [page["page"] for page in pages]),
+    references = [item["page"] if isinstance(item["page"], dict) else
+                  {"id": item["page"], "title": item["title"], "provider_label": "Page"} for item in pages]
+    return {key: value for key, value in (("path", path), ("pages", references),
                                           ("notes", notes)) if value}
 
 
-__all__ = ["confluence_pages", "page_ids", "page_text", "relevant", "repository_spec", "sections", "spec_context",
+__all__ = ["linked_pages", "relevant", "repository_spec", "sections", "spec_context",
            "terms"]

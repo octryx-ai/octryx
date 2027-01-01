@@ -7,9 +7,9 @@ import pytest
 from app.models import WorkflowRun, WorkItem
 from app.models.runtime.secure_work import WorkItemSyncConfig
 from app.services.pr_review_bot import ticket_context
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.render import build_post
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.runner import run_due_reviews
 from app.services.workflow_runs.review.verdict import MAX_ACCEPTANCE, parse_verdict
 from tests.pr_review_bot_flow_support import HEADERS, REVIEW, _origin, _payload, _tools, _workspace

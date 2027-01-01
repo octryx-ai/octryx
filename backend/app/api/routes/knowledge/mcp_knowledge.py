@@ -9,11 +9,19 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
+
 from ....db import get_db
 from ....models import User
+from ....services.audit_trail.request_scope import record_verified_actor
 from ....services.data_access import bind_request_viewer
-from ....services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS
-from ....services.mcp_governed_knowledge import SESSION_HEADER, WORKSPACE_HEADER, McpCaller, run_governed_mcp_tool
+from ....services.mcp_governed_caller import SESSION_HEADER, WORKSPACE_HEADER, McpCaller
+from ....services.mcp_governed_dispatch import (
+    EXTRA_GOVERNED_MCP_TOOLS,
+    GOVERNED_MCP_TOOLS,
+    run_governed_mcp_tool,
+)
+from ....services.mcp_http_phase_deny import http_phase_deny_refusal
 from ....services.mcp_knowledge_observability import audit_mcp_knowledge_tool_call
 from ....services.mcp_parity_dispatch import PARITY_MCP_TOOLS, run_parity_mcp_tool
 from ....services.oauth_provider import OAuthResourceContext, acceptable_mcp_audiences, resolve_oauth_resource_context
@@ -39,9 +47,10 @@ SUPPORTED_KNOWLEDGE_MCP_TOOLS = {
         "description": "List the typed, cited change facts of one product up to a version.",
         "required_scopes": ["knowledge:read"],
     },
-    "jira_release_status": {
-        "description": "Query Jira live (read-only) for the status of one product release.",
-        "required_scopes": ["knowledge:read"],
+    # The governed read an installed provider brings, described by its own class.
+    **{
+        name: {"description": GOVERNED_MCP_TOOLS[name][0].summary, "required_scopes": ["knowledge:read"]}
+        for name in (p.governed_read[0] for p in providers().values() if p.governed_read)
     },
     "knowledge_code_impact": {
         "description": "Where a product version change applies in this codebase, cited, with file:line links.",
@@ -112,9 +121,11 @@ async def _call_governed_tool(
     pinned = await pinned_analysis(db, caller.session_key)
     refusal = analysis_tool_refusal(pinned, tool_name)
     if refusal is None:
-        from ....services.agent_tools_deny import run_session_mcp_refusal
+        from ....services.workflow_runs.octryx.session_tools_deny import run_session_mcp_refusal
 
         refusal = await run_session_mcp_refusal(db, caller.session_key, tool_name)  # the run phase's deny
+    if refusal is None:  # the phase's own tools and deny patterns, as on the session MCP endpoint
+        refusal = await http_phase_deny_refusal(db, caller, tool_name)
     if refusal is not None:
         return {"tool": tool_name, "result": refusal}
     runner = run_parity_mcp_tool if tool_name in PARITY_MCP_TOOLS else run_governed_mcp_tool
@@ -149,7 +160,7 @@ async def _require_oauth_context(request: Request, db: AsyncSession) -> OAuthRes
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Knowledge MCP requires OAuth Bearer authentication",
         )
-    from ....services.mcp_knowledge_protocol import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
+    from ....services.oauth_provider.audiences import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
 
     audiences = acceptable_mcp_audiences(
         mount_path=KNOWLEDGE_MCP_MOUNT_PATH,
@@ -163,6 +174,8 @@ async def _require_oauth_context(request: Request, db: AsyncSession) -> OAuthRes
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="OAuth token is invalid, expired, or its grant is revoked",
         )
+    if context.bound_project_ids == ():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No Workspace granted")
     if not context.has_scope("knowledge:read"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -175,4 +188,5 @@ async def _require_active_user(db: AsyncSession, context: OAuthResourceContext) 
     user = await db.get(User, context.user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="OAuth user is not active")
+    record_verified_actor(user.id)
     return user

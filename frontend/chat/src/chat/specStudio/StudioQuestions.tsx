@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { OptionCards } from "../../admin/components/settingsKit/SettingsKit";
+import { OptionCards } from "../../features/settingsKit/SettingsKit";
 import { SaveLine } from "./SaveLine";
 import { answerOf, type Question, type StudioPayload } from "./specStudioModel";
 import type { SpecStudioHandle } from "./useSpecStudio";

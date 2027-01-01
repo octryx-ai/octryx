@@ -10,8 +10,8 @@ from typing import Any
 
 from app.tools.context import ToolContext
 
-from ..runtime_impl._runtime_execution_events import build_execution_event
-from ..runtime_impl._runtime_policy import evaluate_workspace_mutation_policy
+from ..runtime_impl.execution_events import build_execution_event
+from ..runtime_impl.workspace_mutation_policy import evaluate_workspace_mutation_policy
 from ._code_common import _ensure_repository_for_write, _resolve_workspace_path
 from ._code_edit_preview import apply_all, proposed_content
 from ._code_syntax import CheckFileSyntaxTool

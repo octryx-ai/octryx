@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import (
     AuditLog,
     Notification,
-    NotificationPreference,
     Project,
     Role,
     Team,
@@ -20,8 +19,16 @@ from ...models import (
     UserRole,
 )
 from ...time_utils import utc_now
+from ..notification_outbox import (
+    create_notification,
+    enqueue_project_notification_deliveries,
+    notification_preferences,
+    queue_best_effort,
+)
+from ..notification_quiet_hours import normalize
 
 TEAM_MEMBER_ROLES = {"owner", "admin", "member", "viewer"}
+WorkspaceApproval = Callable[[AsyncSession, User, str], Awaitable[bool]]  # may the person decide for the Workspace
 
 
 async def _user_role_names(db: AsyncSession, user_id: str) -> set[str]:
@@ -226,6 +233,7 @@ async def grant_team_project(
     current_user: User,
     project_id: str,
     role: str,
+    may_approve: WorkspaceApproval,
 ) -> dict:
     team = await db.get(Team, team_id)
     if not team:
@@ -234,8 +242,6 @@ async def grant_team_project(
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     await _require_team_manager(db, team_id, current_user)
-    from ..check_proposals.approver import may_approve
-
     # A linked team's checks run on the Workspace's pull requests: its approver links it, not any member.
     if not await may_approve(db, current_user, project_id):
         raise HTTPException(status_code=403, detail="Linking a team needs this Workspace's approver")
@@ -264,15 +270,6 @@ async def grant_team_project(
     return await _serialize_team(db, team, current_user.id)
 
 
-async def _notification_preferences(db: AsyncSession, user_id: str) -> NotificationPreference:
-    pref = await db.get(NotificationPreference, user_id)
-    if pref is None:
-        pref = NotificationPreference(user_id=user_id)
-        db.add(pref)
-        await db.flush()
-    return pref
-
-
 async def list_notifications(
     db: AsyncSession,
     *,
@@ -287,7 +284,7 @@ async def list_notifications(
         .limit(max(1, min(limit, 200)))
     )
     if unread_only:
-        stmt = stmt.where(not Notification.is_read)
+        stmt = stmt.where(Notification.is_read.is_(False))
     rows = (await db.execute(stmt)).scalars().all()
     return [
         {
@@ -329,7 +326,7 @@ async def mark_notification_read(
 
 
 async def get_notification_preferences(db: AsyncSession, current_user: User) -> dict:
-    pref = await _notification_preferences(db, current_user.id)
+    pref = await notification_preferences(db, current_user.id)
     await db.commit()
     return _preference_view(pref)
 
@@ -356,9 +353,7 @@ async def update_notification_preferences(
     quiet_hours: dict | None = None,
 ) -> dict:
     """A partial update: ``None`` keeps the stored value (the companion sends only its quiet hours)."""
-    from ..attention.quiet_hours import normalize
-
-    pref = await _notification_preferences(db, current_user.id)
+    pref = await notification_preferences(db, current_user.id)
     for name, value in (("in_app_enabled", in_app_enabled), ("email_enabled", email_enabled),
                         ("slack_enabled", slack_enabled), ("teams_enabled", teams_enabled)):
         if value is not None:
@@ -367,51 +362,6 @@ async def update_notification_preferences(
         pref.quiet_hours = normalize(quiet_hours)
     await db.commit()
     return _preference_view(pref)
-
-
-async def create_notification(
-    db: AsyncSession,
-    *,
-    user_id: str,
-    notification_type: str,
-    title: str,
-    body: str | None = None,
-    link: str | None = None,
-    payload: dict | None = None,
-    project_id: str | None = None,
-) -> Notification | None:
-    pref = await _notification_preferences(db, user_id)
-    notification: Notification | None = None
-    if not pref.in_app_enabled:
-        notification = None
-    else:
-        notification = Notification(
-            id=str(uuid.uuid4()),
-            user_id=user_id,
-            type=notification_type,
-            title=title,
-            body=body,
-            link=link,
-        )
-        db.add(notification)
-        await db.flush()
-    try:
-        from ..notification_delivery import enqueue_outbound_notification_deliveries
-
-        await enqueue_outbound_notification_deliveries(
-            db,
-            notification_id=notification.id if notification else None,
-            user_id=user_id,
-            notification_type=notification_type,
-            title=title,
-            body=body,
-            link=link,
-            payload=payload,
-            project_id=project_id,
-        )
-    except Exception:
-        pass
-    return notification
 
 
 async def notify_admins(
@@ -443,17 +393,13 @@ async def notify_admins(
             link=link,
         )
     if project_id:
-        try:
-            from ..notification_delivery import enqueue_project_notification_deliveries
-
-            await enqueue_project_notification_deliveries(
-                db,
-                notification_type=notification_type,
-                title=title,
-                body=body,
-                link=link,
-                payload=payload,
-                project_id=project_id,
-            )
-        except Exception:
-            pass
+        await queue_best_effort(
+            db,
+            enqueue_project_notification_deliveries,
+            notification_type=notification_type,
+            title=title,
+            body=body,
+            link=link,
+            payload=payload,
+            project_id=project_id,
+        )

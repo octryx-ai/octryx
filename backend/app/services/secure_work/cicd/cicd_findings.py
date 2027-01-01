@@ -16,12 +16,13 @@ from ....models import (
     WorkItem,
     WorkItemStateEvent,
 )
+from ....models.runtime.work_persistence_compat import stored_preview
 from ....time_utils import utc_now
 from ...prompt_catalog import prompt_set_scope, render_prompt
 from ...prompt_catalog.out_of_turn import prompt_set_for
 from ..cicd_serializers import serialize_cicd_finding
-from ..jira_values import blank_to_none, object_value
 from ..related_rows import CICD_PROVIDER, PIPELINE_TRACE, load_optional_related
+from ..work_item_values import blank_to_none, object_value
 
 PASSING_STATUSES = {"passed", "pass", "success", "succeeded", "ok", "completed"}
 FAILING_STATUSES = {"failed", "failure", "error", "blocked", "aborted", "unstable"}
@@ -54,8 +55,7 @@ async def list_work_item_cicd_findings(db: AsyncSession, work_item_id: str) -> d
 
 
 async def record_work_item_cicd_finding(
-    db: AsyncSession,
-    *,
+    db: AsyncSession, *,
     work_item_id: str,
     current_user: User,
     payload: dict[str, Any],
@@ -137,7 +137,7 @@ async def _apply_current_finding(
         reason=f"CI/CD finding requires remediation: {finding.title}",
         source="cicd_finding",
         dry_run=False,
-        jira_sync_preview_json={"mode": "local_only", "will_mutate_jira": False},
+        source_sync_preview_json=stored_preview("local_only"),
         conflict_json={},
         created_at=utc_now(),
     )

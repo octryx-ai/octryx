@@ -85,12 +85,12 @@ async def test_disk_hygiene_keeps_every_profile_a_workspace_uses(client, auth_he
     kept: dict = {}
 
     async def hygiene(_db, **kwargs):
-        kept["hygiene"] = kwargs["excluded_corp_identity_profile_ids"]
+        kept["hygiene"] = kwargs["excluded_profile_ids"]
 
     async def prune(_db, **kwargs):
         kept["prune"] = kwargs
 
-    monkeypatch.setattr("app.services.disk_hygiene.run_backend_disk_hygiene", hygiene)
+    monkeypatch.setattr(profile_cleanup, "remove_stale_extracted_caches", hygiene)
     monkeypatch.setattr(profile_cleanup, "_prune_unreferenced_corp_identity_roots", prune)
     await profile_cleanup._run_corp_identity_cleanup(db, active_profile_id="old", corp_identity_root=tmp_path)
     assert kept["hygiene"] == {"old", "house", "product"} and "prune" in kept

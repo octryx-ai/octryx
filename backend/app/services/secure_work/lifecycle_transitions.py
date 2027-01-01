@@ -10,7 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User, WorkItem, WorkItemStateEvent, WorkItemWorkflowDefinition
+from ...models.runtime.work_persistence_compat import stored_preview
 from ...time_utils import utc_now
+from .public_aliases import public_reason
 from .workflow_access import CODE_PROJECT_MISMATCH
 from .workflow_mapping import DEFAULT_WORKFLOW_STATES, normalize_workflow_states, transition_work_item
 
@@ -97,14 +99,14 @@ def _move_platform_item(
     db.add(WorkItemStateEvent(
         work_item_id=item.id, from_state=previous, to_state=to_state, actor_id=current_user.id, reason=reason,
         source=SOURCE_PLATFORM_LIFECYCLE, dry_run=False,
-        jira_sync_preview_json={"mode": "local_only", "will_mutate_jira": False}, conflict_json={},
+        source_sync_preview_json=stored_preview("local_only"), conflict_json={},
     ))
     logger.info("work_item_auto_transition_applied source_key=%s state=%s platform_default_states",
                 item.source_key, to_state)
     return {"status": "applied", "from_state": previous, "to_state": to_state, "mode": "platform_default_states"}
 
 
-REASON_JIRA_CHANGED = "jira_changed_since_sync"
+REASON_SOURCE_CHANGED = "source_changed_since_sync"
 
 
 async def auto_transition_work_item(
@@ -144,9 +146,9 @@ async def auto_transition_work_item(
             return _not_applied(item, status="refused", reason=CODE_PROJECT_MISMATCH, to_state=to_state,
                                 workflow_id=workflow.id)
         if exc.status_code == 409 and "changed after the Work Item was last synced" in str(exc.detail):
-            # Someone (a person, a Jira automation reacting to the pull request) moved the issue since the last sync:
+            # Someone (a person, an automation reacting to the pull request) moved the issue since the last sync:
             # their change stands, the flow goes on (otherwise the run never reaches "done").
-            return _not_applied(item, status="skipped", reason=REASON_JIRA_CHANGED, to_state=to_state,
+            return _not_applied(item, status="skipped", reason=public_reason(REASON_SOURCE_CHANGED), to_state=to_state,
                                 workflow_id=workflow.id, detail=str(exc.detail))
         return _not_applied(item, status="skipped", reason="tracker_refused", to_state=to_state,
                             workflow_id=workflow.id, detail=str(exc.detail))
@@ -154,7 +156,7 @@ async def auto_transition_work_item(
 
 
 __all__ = [
-    "REASON_JIRA_CHANGED",
+    "REASON_SOURCE_CHANGED",
     "STATE_DEVELOPMENT",
     "STATE_REVIEW",
     "auto_transition_work_item",

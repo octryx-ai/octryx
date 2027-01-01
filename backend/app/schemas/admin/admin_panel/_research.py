@@ -92,7 +92,7 @@ class DesignArtifactTaskCreateRequest(BaseModel):
     config: dict[str, Any] = Field(default_factory=dict)
     max_concurrent_agents: int = Field(default=3, ge=1, le=MAX_CONCURRENT_AGENTS)
     is_active: bool = True
-    # How the created Action runs, always authored (services/admin/task/_dispatch_binding.py).
+    # How the created Action runs, always authored (services/admin/task/dispatch_binding.py).
     dispatch_binding: DispatchBinding
 
 

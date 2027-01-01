@@ -16,6 +16,7 @@ from ....db import get_db
 from ....models import User
 from ....services.auth import get_current_user
 from ....services.data_access import background_viewer, reading_as
+from ....services.knowledge.turn_captures import capture_completed_turn
 from ....services.workspace_integrations.invocations.polling import look, snapshot
 from ....services.workspace_integrations.invocations.service import (
     create_invocation,
@@ -52,7 +53,7 @@ async def post_invocation(workspace_id: str, body: InvocationCreate, request: Re
     invocation, created = await create_invocation(
         db, user, workspace_id, kind=body.target.kind, key=body.target.key, raw_input=body.input,
         idempotency_key=body.idempotency_key, callback_url=body.callback, key_scopes=_key_scopes(request),
-        api_key_id=getattr(request.state, "api_key_id", None))
+        api_key_id=getattr(request.state, "api_key_id", None), on_turn_completed=capture_completed_turn)
     if not created:
         response.status_code = 200
     response.headers["Location"] = f"/api/v1/invocations/{invocation.id}"

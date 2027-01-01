@@ -15,6 +15,8 @@ from ...models import (
     EngineeringKnowledgeRetrievalIndex,
 )
 from ._runtime_types import EngineeringUpgradeTarget
+from .pack_access import EDITABLE_VERSION_STATUS, UNVERIFIED_ACTOR, PackActor, visible_versions
+from .pack_evidence import load_pack_evidence
 from .runtime_prompt import build_engineering_runtime_request
 from .search_tools_views import (
     _clean_versions,
@@ -39,6 +41,7 @@ __all__ = [
 async def search_engineering_knowledge_packs(
     db: AsyncSession,
     *,
+    actor: PackActor = UNVERIFIED_ACTOR,
     stack_key: str = "",
     source_versions: dict[str, str] | None = None,
     target_versions: dict[str, str] | None = None,
@@ -49,8 +52,8 @@ async def search_engineering_knowledge_packs(
     quality_status: str = "passed",
     limit: int = 10,
 ) -> dict[str, Any]:
-    """Search Engineering Packs with version-aware filtering."""
-    versions = await _load_candidate_versions(db, stack_key=stack_key)
+    """Search the Engineering Packs ``actor`` may see with version-aware filtering."""
+    versions = await _load_candidate_versions(db, actor=actor, stack_key=stack_key)
     query_text = " ".join(part for part in [topic, artifact] if part).strip().lower()
     source_filter = _clean_versions(source_versions)
     target_filter = _clean_versions(target_versions)
@@ -92,16 +95,18 @@ async def search_engineering_knowledge_packs(
 async def get_engineering_knowledge_pack_detail(
     db: AsyncSession,
     *,
+    actor: PackActor = UNVERIFIED_ACTOR,
     pack_key: str = "",
     pack_version_id: str = "",
     include_items: bool = True,
     include_sources: bool = True,
     max_items: int = 12,
 ) -> dict[str, Any]:
-    """Return bounded details for one Engineering Pack version."""
-    version = await _find_version(db, pack_key=pack_key, pack_version_id=pack_version_id)
+    """Return bounded details for one Engineering Pack version ``actor`` may see."""
+    version = await _find_version(db, actor=actor, pack_key=pack_key, pack_version_id=pack_version_id)
     if version is None:
         return {"error": "Engineering Knowledge Pack version not found"}
+    offers_facts = include_sources and version.status == EDITABLE_VERSION_STATUS
     return {
         "status": "ok",
         "pack": _version_detail(
@@ -109,6 +114,7 @@ async def get_engineering_knowledge_pack_detail(
             include_items=include_items,
             include_sources=include_sources,
             max_items=max_items,
+            evidence=await load_pack_evidence(db, pack=version.pack, version=version) if offers_facts else None,
         ),
     }
 
@@ -224,10 +230,13 @@ async def search_engineering_knowledge_retrieval_index(
     }
 
 
-async def _load_candidate_versions(db: AsyncSession, *, stack_key: str) -> list[EngineeringKnowledgePackVersion]:
+async def _load_candidate_versions(
+    db: AsyncSession, *, actor: PackActor, stack_key: str
+) -> list[EngineeringKnowledgePackVersion]:
     stmt = (
         select(EngineeringKnowledgePackVersion)
         .join(EngineeringKnowledgePack, EngineeringKnowledgePackVersion.pack_id == EngineeringKnowledgePack.id)
+        .where(visible_versions(actor))
         .options(
             selectinload(EngineeringKnowledgePackVersion.pack),
             selectinload(EngineeringKnowledgePackVersion.sources),
@@ -243,12 +252,14 @@ async def _load_candidate_versions(db: AsyncSession, *, stack_key: str) -> list[
 async def _find_version(
     db: AsyncSession,
     *,
+    actor: PackActor,
     pack_key: str,
     pack_version_id: str,
 ) -> EngineeringKnowledgePackVersion | None:
     stmt = (
         select(EngineeringKnowledgePackVersion)
         .join(EngineeringKnowledgePack, EngineeringKnowledgePackVersion.pack_id == EngineeringKnowledgePack.id)
+        .where(visible_versions(actor))
         .options(
             selectinload(EngineeringKnowledgePackVersion.pack),
             selectinload(EngineeringKnowledgePackVersion.sources),

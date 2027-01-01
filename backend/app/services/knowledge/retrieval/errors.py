@@ -2,41 +2,11 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
+from ...knowledge_contracts.errors import KnowledgeRetrievalError, RetrievalFailureState
 
 # Must equal the ``RetrievalMode`` values (pinned by a unit test); kept literal
 # here because ``contracts`` depends on this module.
 INDEX_MODES = frozenset({"lexical", "vector", "graph"})
-
-
-class RetrievalFailureState(StrEnum):
-    DENIED = "denied"
-    INVALID_REQUEST = "invalid_request"
-    NEEDS_CONFIGURATION = "needs_configuration"
-    UNAVAILABLE = "unavailable"
-    STORE_CONTRACT_VIOLATION = "store_contract_violation"
-
-
-class KnowledgeRetrievalError(Exception):
-    state: RetrievalFailureState = RetrievalFailureState.DENIED
-    default_message = "knowledge retrieval failed"
-
-    def __init__(self) -> None:
-        super().__init__(self.default_message)
-
-
-class WorkspaceScopeError(KnowledgeRetrievalError):
-    # Retrieval is denied, never widened.
-    state = RetrievalFailureState.DENIED
-    default_message = "a valid workspace is required"
-
-
-class WorkspaceRequiredError(WorkspaceScopeError):
-    default_message = "workspace is required"
-
-
-class InvalidWorkspaceError(WorkspaceScopeError):
-    default_message = "workspace must be a canonical non-nil UUID"
 
 
 class InvalidRetrievalRequestError(KnowledgeRetrievalError, ValueError):

@@ -58,7 +58,7 @@ async def _ensure_source(
         except IntegrityError:
             raise _RevisionInsertConflictError(stage=_STAGE_SOURCE, attempted_ordinal=None) from None
     else:
-        # A new revision carries the source's current title (a renamed Confluence page), so the
+        # A new revision carries the source's current title (a renamed page), so the
         # Sources list shows what the source is called now. Identical bytes never reach this point.
         await db.execute(
             update(KnowledgeEvidenceSource)

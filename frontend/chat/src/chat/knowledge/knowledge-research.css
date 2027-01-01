@@ -12,6 +12,7 @@
 .knowledge-research__provider > summary:focus-visible { outline: none; border-radius: var(--ds-radius-sm); box-shadow: 0 0 0 3px var(--accent-soft); }
 .knowledge-research__provider--attention > summary { color: var(--status-attention-ink, var(--status-attention)); }
 .knowledge-research__provider-body { display: grid; gap: 0.5rem; padding-top: 0.5rem; }
+.knowledge-research__steps { display: grid; gap: var(--ds-space-1); margin: var(--ds-space-2) 0 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
 
 /* Research websites list: the shared DataTable; the website cell keeps the domain and a two-line reason.
    Approve, Block and Remove live in the row's side panel, not in the row. */

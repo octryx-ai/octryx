@@ -40,7 +40,7 @@ function plan(workItemId = "ops-2", version = 4, status = "approved") {
     understood_request: "", assumptions: [], open_questions: [], affected_repositories: [{ repository_name: "ops-repo" }],
     change_units: [], proposed_branches: [], planned_files: [], validation_plan: [], acceptance_criteria: [], security_risks: [],
     reviewer_recommendations: [], required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {},
-    jira_sync_preview: {}, created_by: "u1" };
+    source_sync_preview: {}, created_by: "u1" };
 }
 
 function unit(workItemId = "ops-2") {
@@ -243,7 +243,7 @@ function makeLoader(stubs) {
     }).outputText;
     const module = { exports: {} };
     cache.set(file, module);
-    vm.runInNewContext(output, { module, exports: module.exports, window: globalThis.window, URL, URLSearchParams, Intl, console,
+    vm.runInNewContext(output, { module, exports: module.exports, window: globalThis.window, URL, URLSearchParams, Intl, console, AbortController,
       require: (name) => resolve(name, path.dirname(file)) });
     return module.exports;
   };

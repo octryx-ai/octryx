@@ -4,9 +4,26 @@ import {
   createDefaultDatabaseToolForm,
   createDefaultGithubConnectorRepoForm,
 } from "../config/adminPanelDefaults";
-import type { AdminConnectorHealthLog, GitHubConnectorRepository } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnectorHealthLog, GitHubConnectorRepository } from "../../features/governance/adminPanelTypes.usersProviders";
 
-export function useAdminConnectorFormState() {
+type DatabaseConnectorDraft = {
+  description: string;
+  db_type: string;
+  host: string;
+  port: string;
+  database: string;
+  username: string;
+  password: string;
+  dsn: string;
+  driver: string;
+  file_path: string;
+  is_active: boolean;
+};
+
+type DatabaseConnectorTestResult = { ok: boolean; summary: string; details?: string };
+
+// The repositories of the GitHub connector and the form that creates one.
+function useGithubConnectorRepoState() {
   const [githubConnectorRepositories, setGithubConnectorRepositories] =
     useState<GitHubConnectorRepository[]>([]);
   const [
@@ -23,6 +40,23 @@ export function useAdminConnectorFormState() {
   const [githubConnectorRepoForm, setGithubConnectorRepoForm] = useState(() =>
     createDefaultGithubConnectorRepoForm(),
   );
+
+  return {
+    githubConnectorRepoCreateLoading,
+    setGithubConnectorRepoCreateLoading,
+    githubConnectorRepoError,
+    setGithubConnectorRepoError,
+    githubConnectorRepoForm,
+    setGithubConnectorRepoForm,
+    githubConnectorRepositories,
+    setGithubConnectorRepositories,
+    githubConnectorRepositoriesLoading,
+    setGithubConnectorRepositoriesLoading,
+  };
+}
+
+// The "add database connector" and "add database tool" forms with their saving and error state.
+function useDatabaseFormState() {
   const [databaseConnectorForm, setDatabaseConnectorForm] = useState(() =>
     createDefaultDatabaseConnectorForm(),
   );
@@ -37,13 +71,30 @@ export function useAdminConnectorFormState() {
   const [databaseToolError, setDatabaseToolError] = useState<string | null>(
     null,
   );
+
+  return {
+    databaseConnectorError,
+    setDatabaseConnectorError,
+    databaseConnectorForm,
+    setDatabaseConnectorForm,
+    databaseConnectorSaving,
+    setDatabaseConnectorSaving,
+    databaseToolError,
+    setDatabaseToolError,
+    databaseToolForm,
+    setDatabaseToolForm,
+    databaseToolSaving,
+    setDatabaseToolSaving,
+  };
+}
+
+// The database connector list: connection tests, which forms and rows are open, and the row drafts.
+function useDatabaseConnectorListState() {
   const [databaseConnectorTestBusy, setDatabaseConnectorTestBusy] = useState<
     string | null
   >(null);
   const [databaseConnectorTestResult, setDatabaseConnectorTestResult] =
-    useState<
-      Record<string, { ok: boolean; summary: string; details?: string }>
-    >({});
+    useState<Record<string, DatabaseConnectorTestResult>>({});
   const [showAddDatabaseConnector, setShowAddDatabaseConnector] =
     useState(false);
   const [showAddDatabaseTool, setShowAddDatabaseTool] = useState(false);
@@ -51,23 +102,26 @@ export function useAdminConnectorFormState() {
     string | null
   >(null);
   const [databaseConnectorDrafts, setDatabaseConnectorDrafts] = useState<
-    Record<
-      string,
-      {
-        description: string;
-        db_type: string;
-        host: string;
-        port: string;
-        database: string;
-        username: string;
-        password: string;
-        dsn: string;
-        driver: string;
-        file_path: string;
-        is_active: boolean;
-      }
-    >
+    Record<string, DatabaseConnectorDraft>
   >({});
+
+  return {
+    databaseConnectorDrafts,
+    setDatabaseConnectorDrafts,
+    databaseConnectorTestBusy,
+    setDatabaseConnectorTestBusy,
+    databaseConnectorTestResult,
+    setDatabaseConnectorTestResult,
+    expandedDatabaseConnector,
+    setExpandedDatabaseConnector,
+    showAddDatabaseConnector,
+    setShowAddDatabaseConnector,
+    showAddDatabaseTool,
+    setShowAddDatabaseTool,
+  };
+}
+
+function useConnectorHealthState() {
   const [connectorHealthHistory, setConnectorHealthHistory] = useState<
     Record<string, AdminConnectorHealthLog[]>
   >({});
@@ -80,39 +134,19 @@ export function useAdminConnectorFormState() {
     setConnectorHealthHistory,
     connectorHealthLoading,
     setConnectorHealthLoading,
-    databaseConnectorDrafts,
-    setDatabaseConnectorDrafts,
-    databaseConnectorError,
-    setDatabaseConnectorError,
-    databaseConnectorForm,
-    setDatabaseConnectorForm,
-    databaseConnectorSaving,
-    setDatabaseConnectorSaving,
-    databaseConnectorTestBusy,
-    setDatabaseConnectorTestBusy,
-    databaseConnectorTestResult,
-    setDatabaseConnectorTestResult,
-    databaseToolError,
-    setDatabaseToolError,
-    databaseToolForm,
-    setDatabaseToolForm,
-    databaseToolSaving,
-    setDatabaseToolSaving,
-    expandedDatabaseConnector,
-    setExpandedDatabaseConnector,
-    githubConnectorRepoCreateLoading,
-    setGithubConnectorRepoCreateLoading,
-    githubConnectorRepoError,
-    setGithubConnectorRepoError,
-    githubConnectorRepoForm,
-    setGithubConnectorRepoForm,
-    githubConnectorRepositories,
-    setGithubConnectorRepositories,
-    githubConnectorRepositoriesLoading,
-    setGithubConnectorRepositoriesLoading,
-    showAddDatabaseConnector,
-    setShowAddDatabaseConnector,
-    showAddDatabaseTool,
-    setShowAddDatabaseTool,
+  };
+}
+
+export function useAdminConnectorFormState() {
+  const githubRepoState = useGithubConnectorRepoState();
+  const databaseFormState = useDatabaseFormState();
+  const databaseConnectorListState = useDatabaseConnectorListState();
+  const healthState = useConnectorHealthState();
+
+  return {
+    ...githubRepoState,
+    ...databaseFormState,
+    ...databaseConnectorListState,
+    ...healthState,
   };
 }

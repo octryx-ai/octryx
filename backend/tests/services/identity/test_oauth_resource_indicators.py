@@ -6,12 +6,16 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE, SCOPE_MODEL_INVOKE
-from app.services.mcp_knowledge_protocol import KNOWLEDGE_MCP_MOUNT_PATH, KNOWLEDGE_MCP_STREAMABLE_PATH
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.services.oauth_provider import (
     acceptable_mcp_audiences,
     resolve_oauth_resource_context,
     verify_access_token,
+)
+from app.services.oauth_provider.audiences import (
+    GATEWAY_AUDIENCE,
+    KNOWLEDGE_MCP_MOUNT_PATH,
+    KNOWLEDGE_MCP_STREAMABLE_PATH,
 )
 from app.services.oauth_provider.tokens import DEFAULT_RESOURCE_AUDIENCE
 from tests.support.oauth_test_utils import obtain_oauth_tokens, pkce_pair

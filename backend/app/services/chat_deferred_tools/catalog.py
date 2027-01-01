@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from app import provider_policy
+
 TOOL_SEARCH = "tool_search"
 SELECT_PREFIX = "select:"
 _KEYWORD_RESULTS = 5
@@ -21,20 +23,14 @@ CHAT_CORE_TOOLS: tuple[str, ...] = (
     "knowledge_read",
     "memory_recall",
     "web_search",
-    "search_jira_tickets",
-    "get_jira_ticket",
-    # The two writes a chat asks for most: deferred, every write turn spends one model
-    # call on ``tool_search("select:create_jira_ticket")`` first. Sent in full only when the turn offers them (the
-    # connection decides); the confirmed write plan still governs every call.
-    "create_jira_ticket",
-    "add_jira_comment",
+    *provider_policy.entries("CORE_CHAT"),
 )
 # Optional parameters a chat request leaves out of the schemas it sends in full: the
 # core schemas ride on every model call of a chat turn, about four per task. None of these was used in any eval or
 # live chat; the tool still accepts them, and a workflow phase or the MCP clients keep the full schema.
 CHAT_OMITTED_PARAMS: dict[str, tuple[str, ...]] = {
     "web_search": ("exclude_domains", "exclude_terms", "exclude_preprints"),
-    "search_jira_tickets": ("fix_version", "start_at"),  # fix_versions takes one name as well
+    **provider_policy.mapping("CHAT_OMIT"),
     "ask_clarification": ("priority", "context_snapshot"),
     "memory_recall": ("classes",),
     "propose_write_plan": ("scope",),  # the written fields' projects, issues and branches are its scope already
@@ -99,8 +95,8 @@ _FAMILY_HINTS: dict[str, str] = {
 }
 # Connector families are summed up by the systems their offered tools reach, so the line stays filtered.
 _SYSTEMS: tuple[tuple[str, str], ...] = (
-    ("jira", "Jira"), ("confluence", "Confluence"), ("bitbucket", "Bitbucket"), ("github", "GitHub"),
-    ("gitlab", "GitLab"), ("k8s", "Kubernetes"), ("pod", "Kubernetes"), ("aws", "AWS"), ("servicenow", "ServiceNow"),
+    *provider_policy.entries("CHAT_SYSTEMS"), ("bitbucket", "Bitbucket"), ("github", "GitHub"),
+    ("gitlab", "GitLab"), ("k8s", "Kubernetes"), ("pod", "Kubernetes"), ("aws", "AWS"),
 )
 
 
@@ -148,7 +144,7 @@ def tool_search_definition(catalog: str) -> dict[str, Any]:
         "function": {
             "name": TOOL_SEARCH,
             "description": (
-                "More tools, by family. Search with keywords (e.g. 'confluence page', 'pull requests') to load the "
+                "More tools, by family. Search with keywords (e.g. 'knowledge search', 'pull requests') to load the "
                 "closest ones, or select:<name>,<name> for names you know; they are callable from your next step on. "
                 "If nothing found does what the person asked, say it is not available and stop.\n" + catalog
             ),

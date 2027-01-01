@@ -1,4 +1,6 @@
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { text, useLocale } from "../../../i18n/index";
+import { usePanelKeyboard } from "../../../layout/SidePanel";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 
 // Right-side drawer of the governed admin editors (design guide §9.11): backdrop click and ESC
 // close it; width by variant.
@@ -14,29 +16,30 @@ type Props = {
 };
 
 export function GovernedDrawer({ title, eyebrow, variant, onClose, footer, children }: Props) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
+  const locale = useLocale();
+  const startedOutside = useRef(false);
+  const { sheetRef, onSheetKey } = usePanelKeyboard<HTMLElement>(onClose);
   return (
-    <div className="ws-drawer__backdrop" onClick={onClose}>
+    <div className="ws-drawer__backdrop" onMouseDownCapture={(event) => {
+      startedOutside.current = event.target === event.currentTarget;
+      if (startedOutside.current) event.preventDefault();
+    }} onClick={(event) => {
+      if (startedOutside.current && event.target === event.currentTarget) onClose();
+      startedOutside.current = false;
+    }}>
       <aside
         className="ws-drawer"
         style={{ "--ws-drawer-width": WIDTHS[variant] } as CSSProperties}
-        role="dialog"
+        ref={sheetRef} tabIndex={-1} onKeyDown={onSheetKey}
+        role="dialog" aria-modal="true"
         aria-label={title}
-        onClick={(event) => event.stopPropagation()}
       >
         <header className="ws-drawer__header">
           <div>
             <div className="ws-eyebrow">{eyebrow}</div>
             <div className="ws-bar__name">{title}</div>
           </div>
-          <button type="button" className="ws-drawer__close" onClick={onClose} aria-label="Close">
+          <button type="button" className="ws-drawer__close" onClick={onClose} aria-label={text(locale, "Close", "Schliessen")}>
             ✕
           </button>
         </header>
@@ -47,13 +50,16 @@ export function GovernedDrawer({ title, eyebrow, variant, onClose, footer, child
   );
 }
 
-const STATE_BADGE: Record<string, string> = {
-  draft: "inactive",
-  in_review: "warning",
-  published: "active",
-  retired: "inactive",
-};
+const STATES = new Map([
+  ["draft", { tone: "inactive", de: "Entwurf" }],
+  ["in_review", { tone: "warning", de: "In Prüfung" }],
+  ["published", { tone: "active", de: "Veröffentlicht" }],
+  ["retired", { tone: "inactive", de: "Zurückgezogen" }],
+]);
 
 export function RevisionStateBadge({ state }: { state: string }) {
-  return <span className={`admin-panel__badge admin-panel__badge--${STATE_BADGE[state] ?? "inactive"}`}>{state.replace("_", " ")}</span>;
+  const locale = useLocale();
+  const presentation = STATES.get(state);
+  const label = locale === "de" && presentation ? presentation.de : state.replace("_", " ");
+  return <span className={`admin-panel__badge admin-panel__badge--${presentation?.tone ?? "inactive"}`}>{label}</span>;
 }

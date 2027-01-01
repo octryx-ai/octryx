@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.services.knowledge.identity.workspace import WorkspaceId
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.knowledge_evidence_seed_support import new_workspace_id
 
 PAYLOAD = b"Alpha datacenter in Zurich.\n\nBeta paragraph.\n"

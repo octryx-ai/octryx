@@ -19,7 +19,11 @@ test("the side panel is opaque in both themes", () => {
   assert.match(TOKENS, /--ds-panel-backing: var\(--bg\);/);
   const bgs = [...THEME.matchAll(/^\s*--bg: ([^;]+);/gm)].map((match) => match[1]);
   assert.equal(bgs.length, 2, "dark and light define the page colour");
-  for (const bg of bgs) assert.match(bg, /^#[0-9a-f]{6}$/i, `${bg} is an opaque colour`);
+  const palette = fs.readFileSync(path.resolve(STYLES, "../../foundry/palette.css"), "utf8");
+  for (const [index, mode] of ["dark", "light"].entries()) {
+    assert.equal(bgs[index], `var(--fdy-${mode}-page)`);
+    assert.match(palette, new RegExp(`--fdy-${mode}-page: #[0-9a-f]{6};`, "i"));
+  }
 });
 
 test("the panel never gets wider than the screen", () => {

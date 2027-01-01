@@ -15,7 +15,7 @@ from app.services.agent_gateway.confirmation import (
     ask_for_confirmation,
     redeem_confirmation_ticket,
 )
-from app.services.agent_gateway.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL, redeem_decision_ticket
+from app.services.gateway_actions.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL, redeem_decision_ticket
 from app.services.workflow_runs.octryx.decisions import arguments_digest
 from tests.agent_gateway_hook_support import confirm_hook_input
 from tests.alembic_model_parity_support import migrated_database, requires_postgres

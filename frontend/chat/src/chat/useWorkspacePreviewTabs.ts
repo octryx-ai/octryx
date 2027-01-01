@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 
 import type { WorkspaceFileEntry } from "../chatWorkspaceTypes";
 
@@ -17,28 +17,28 @@ type UseWorkspacePreviewTabsResult = {
   closeActivePreview: () => void;
 };
 
+type PreviewTabs = {
+  filesByRelativePath: Map<string, WorkspaceFileEntry>;
+  activePreviewPath: string;
+  setOpenPreviewPaths: Dispatch<SetStateAction<string[]>>;
+  setActivePreviewPath: Dispatch<SetStateAction<string>>;
+};
+
 function isPreviewableFile(
   entry: WorkspaceFileEntry | undefined,
 ): entry is WorkspaceFileEntry {
   return Boolean(entry && entry.kind !== "directory" && entry.url);
 }
 
-export function useWorkspacePreviewTabs({
-  workspaceRootPath,
-  files,
-}: UseWorkspacePreviewTabsArgs): UseWorkspacePreviewTabsResult {
-  const [openPreviewPaths, setOpenPreviewPaths] = useState<string[]>([]);
-  const [activePreviewPath, setActivePreviewPath] = useState("");
-
-  const filesByRelativePath = useMemo(
-    () => new Map(files.map((entry) => [entry.relativePath, entry])),
-    [files],
-  );
-
+// Keeps the tabs valid: none after a workspace change, none for a file that is gone, and one active while any is open.
+function usePreviewTabUpkeep(
+  workspaceRootPath: string | undefined,
+  { filesByRelativePath, activePreviewPath, setOpenPreviewPaths, setActivePreviewPath }: PreviewTabs,
+) {
   useEffect(() => {
     setOpenPreviewPaths([]);
     setActivePreviewPath("");
-  }, [workspaceRootPath]);
+  }, [workspaceRootPath, setOpenPreviewPaths, setActivePreviewPath]);
 
   useEffect(() => {
     setOpenPreviewPaths((current) =>
@@ -49,7 +49,7 @@ export function useWorkspacePreviewTabs({
     setActivePreviewPath((current) =>
       isPreviewableFile(filesByRelativePath.get(current)) ? current : "",
     );
-  }, [filesByRelativePath]);
+  }, [filesByRelativePath, setOpenPreviewPaths, setActivePreviewPath]);
 
   useEffect(() => {
     if (activePreviewPath) {
@@ -65,21 +65,15 @@ export function useWorkspacePreviewTabs({
       }
       return current;
     });
-  }, [activePreviewPath]);
+  }, [activePreviewPath, setOpenPreviewPaths, setActivePreviewPath]);
+}
 
-  const openPreviewEntries = useMemo(
-    () =>
-      openPreviewPaths
-        .map((relativePath) => filesByRelativePath.get(relativePath))
-        .filter(isPreviewableFile),
-    [filesByRelativePath, openPreviewPaths],
-  );
-
-  const activePreviewEntry = useMemo(
-    () => filesByRelativePath.get(activePreviewPath) ?? null,
-    [activePreviewPath, filesByRelativePath],
-  );
-
+function previewTabActions({
+  filesByRelativePath,
+  activePreviewPath,
+  setOpenPreviewPaths,
+  setActivePreviewPath,
+}: PreviewTabs) {
   const openPreviewFile = (entry: WorkspaceFileEntry) => {
     if (!isPreviewableFile(entry)) {
       return;
@@ -102,17 +96,11 @@ export function useWorkspacePreviewTabs({
   const closePreviewPath = (relativePath: string) => {
     setOpenPreviewPaths((current) => {
       const next = current.filter((path) => path !== relativePath);
-      setActivePreviewPath((currentActivePath) => {
-        if (currentActivePath !== relativePath) {
-          return currentActivePath;
-        }
-        const closingIndex = current.indexOf(relativePath);
-        return (
-          next[Math.min(closingIndex, next.length - 1)] ??
-          next[next.length - 1] ??
-          ""
-        );
-      });
+      setActivePreviewPath((currentActivePath) =>
+        currentActivePath === relativePath
+          ? neighbourOf(current.indexOf(relativePath), next)
+          : currentActivePath,
+      );
       return next;
     });
   };
@@ -124,13 +112,55 @@ export function useWorkspacePreviewTabs({
     closePreviewPath(activePreviewPath);
   };
 
+  return { openPreviewFile, selectPreviewPath, closePreviewPath, closeActivePreview };
+}
+
+/** The tab that takes over when the one at `closingIndex` closes. */
+function neighbourOf(closingIndex: number, remaining: string[]) {
+  return (
+    remaining[Math.min(closingIndex, remaining.length - 1)] ??
+    remaining[remaining.length - 1] ??
+    ""
+  );
+}
+
+export function useWorkspacePreviewTabs({
+  workspaceRootPath,
+  files,
+}: UseWorkspacePreviewTabsArgs): UseWorkspacePreviewTabsResult {
+  const [openPreviewPaths, setOpenPreviewPaths] = useState<string[]>([]);
+  const [activePreviewPath, setActivePreviewPath] = useState("");
+
+  const filesByRelativePath = useMemo(
+    () => new Map(files.map((entry) => [entry.relativePath, entry])),
+    [files],
+  );
+  const tabs = {
+    filesByRelativePath,
+    activePreviewPath,
+    setOpenPreviewPaths,
+    setActivePreviewPath,
+  };
+
+  usePreviewTabUpkeep(workspaceRootPath, tabs);
+
+  const openPreviewEntries = useMemo(
+    () =>
+      openPreviewPaths
+        .map((relativePath) => filesByRelativePath.get(relativePath))
+        .filter(isPreviewableFile),
+    [filesByRelativePath, openPreviewPaths],
+  );
+
+  const activePreviewEntry = useMemo(
+    () => filesByRelativePath.get(activePreviewPath) ?? null,
+    [activePreviewPath, filesByRelativePath],
+  );
+
   return {
     activePreviewEntry,
     activePreviewPath,
     openPreviewEntries,
-    openPreviewFile,
-    selectPreviewPath,
-    closePreviewPath,
-    closeActivePreview,
+    ...previewTabActions(tabs),
   };
 }

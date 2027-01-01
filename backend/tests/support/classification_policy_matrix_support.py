@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.models import LLMModel, LLMProvider, Project, User
 from app.services.auth import create_access_token
 from app.services.data_classification.policy_matrix_admin import set_classification_policy
+from app.services.model_gateway.level_policy import load_level_policy
 from app.services.secret import set_secret_value
 from tests.model_gateway.conftest import ALIAS, GATEWAY_HOST, VIRTUAL_KEY, gateway_provider
 
@@ -45,7 +46,8 @@ async def _workspace(db, level: str | None = "internal", **config) -> str:
 
 
 async def _matrix(db, level: str = "internal", **rules) -> None:
-    await set_classification_policy(db, levels=[{"level": level, "rules": rules}], actor_id=await _admin_id(db))
+    await set_classification_policy(db, levels=[{"level": level, "rules": rules}], actor_id=await _admin_id(db),
+                                    read_policy=load_level_policy)
     await db.commit()
 
 

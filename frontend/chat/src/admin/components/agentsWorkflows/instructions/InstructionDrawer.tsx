@@ -2,7 +2,7 @@
 // the text with its token count against the layer budget, the conflict check, and the governed lifecycle: save a
 // draft, submit it for four-eyes review (findings must be accepted explicitly), publish once approved.
 import type { ReadJsonFn } from "../../../hooks/useAdminTabLoader.types";
-import { SettingsDrawer } from "../../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../../features/projectsTab/SettingsDrawer";
 import { Badge } from "../awBadges";
 import type { SetupOptions } from "../effectiveSetup/effectiveSetupModel";
 import { findingText, type InstructionBinding, type InstructionRow, type InstructionScope } from "./instructionsModel";

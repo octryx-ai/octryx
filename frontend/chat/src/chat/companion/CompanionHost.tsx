@@ -1,8 +1,9 @@
+import { useLocale } from "../../i18n/index";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { browserNotificationApi, type NotificationApi } from "../agents/browserNotifications";
 import { CompanionPanel } from "./CompanionPanel";
-import { badgeCount } from "./companionGroups";
 import { companionLabel, faceState } from "./companionModel";
+import { attentionCount } from "./companionNowGroups";
 import { OctryxLogo } from "./OctryxLogo";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { useCompanion } from "./useCompanion";
@@ -36,8 +37,8 @@ export function CompanionHost({ children, userId, onOpenAgents, onOpenSession, i
   const reducedMotion = usePrefersReducedMotion();
   const openItem = useCallback(() => setOpen(true), []);
   const { attention, problem, reload, remove, watchJob } = useCompanion({ userId: userId ?? "", notificationApi: api, onOpenItem: openItem, pollMs, socket });
-  const label = companionLabel(attention);
-  const count = badgeCount(attention?.items ?? []);
+  const label = companionLabel(attention, useLocale());
+  const count = attentionCount(attention);
   const state = faceState(attention);
   const working = (attention?.running ?? []).some((run) => run.state === "working");
   const toggle = useCallback(() => setOpen((value) => !value), []);
@@ -50,7 +51,7 @@ export function CompanionHost({ children, userId, onOpenAgents, onOpenSession, i
     <CompanionContext.Provider value={control}>
       {children}
       {open ? (
-        <CompanionPanel attention={attention} problem={problem} onClose={() => setOpen(false)}
+        <CompanionPanel attention={attention} problem={problem} onClose={() => setOpen(false)} onRetry={reload}
           onDone={(key) => { remove(key); reload(); }}
           onOpenAgents={() => { setOpen(false); onOpenAgents(); }}
           footer={{ userId: userId ?? "", notificationApi: api }} watchJob={watchJob}

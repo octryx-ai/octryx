@@ -9,22 +9,29 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import * as api from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
-import * as request from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
-import * as presenter from "../../src/admin/components/workspaceKnowledge/knowledgeSearchPresenter.ts";
-import * as searchFacets from "../../src/admin/components/workspaceKnowledge/search/searchFacets.ts";
+import * as api from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import * as request from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import * as presenter from "../../src/features/workspaceKnowledge/knowledgeSearchPresenter.ts";
+import * as searchFacets from "../../src/features/workspaceKnowledge/search/searchFacets.ts";
 import * as searchFamilies from "../../src/admin/components/workspaceKnowledge/search/searchFamilies.ts";
 import * as snippet from "../../src/admin/components/workspaceKnowledge/search/snippet.ts";
 import * as searchProgress from "../../src/admin/components/workspaceKnowledge/search/searchProgress.ts";
 import * as askInChat from "../../src/admin/components/workspaceKnowledge/search/askInChat.ts";
 import * as answerApi from "../../src/admin/components/workspaceKnowledge/search/answerApi.ts";
-import * as dateTime from "../../src/admin/utils/dateTime.ts";
+import * as dateTime from "../../src/features/format/dateTime.ts";
 import * as SidePanel from "../../src/layout/SidePanel.ts";
 
 const {
   ANSWER_PASSAGES, answerEvidenceKeys, answerMarkers, answerStateText, readKnowledgeAnswer,
 } = answerApi;
-
+import * as factSourceLink from "../../src/features/workspaceKnowledge/factSourceLink.ts";
+import * as i18n from "../../src/i18n/index.ts";
+import * as searchText from "../../src/admin/components/workspaceKnowledge/search/searchText.ts";
+import * as filterOptions from "../../src/admin/components/workspaceKnowledge/search/filterOptions.ts";
+import * as evidenceLink from "../../src/admin/components/workspaceKnowledge/search/evidenceLink.ts";
+// "index" is the localization contract (src/i18n/index.ts), imported by that name.
+import * as localeTime from "../../src/features/format/localeTime.ts";
+const shared = { localeTime, index: i18n, searchText, filterOptions, evidenceLink, searchFacets, searchProgress };
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
 const { act } = TestRenderer;
@@ -80,13 +87,20 @@ test("markers carry the hit numbers on the page; a hit hidden by filters has non
   assert.deepEqual(answerMarkers(["b", "z"], new Map([["a", 1], ["b", 2]])), [{ key: "b", number: 2 }, { key: "z", number: null }]);
 });
 
+test("the cited sources list each page once, in the order the answer cites them", () => {
+  const sentences = [{ text: "One.", cites: ["b", "a"] }, { text: "Two.", cites: ["a2", "z", "z"] }];
+  assert.deepEqual(answerApi.citedSources(sentences, new Map([["a", 1], ["a2", 1], ["b", 2]])),
+    [{ key: "b", number: 2 }, { key: "a", number: 1 }, { key: "z", number: null }], "passages of one page share its number");
+  assert.deepEqual(answerApi.citedSources([], new Map()), []);
+});
+
 test("the answer progress names its stage", () => {
   assert.equal(searchProgress.answerProgressText(0), "Writing a short answer…");
   assert.equal(searchProgress.answerProgressText(3), "Writing a short answer · 3 s");
 });
 
 function renderAnswer(loadAnswer, extra = {}) {
-  const { KnowledgeAnswer } = load("admin/components/workspaceKnowledge/search/KnowledgeAnswer.tsx", { answerApi, searchProgress });
+  const { KnowledgeAnswer } = load("admin/components/workspaceKnowledge/search/KnowledgeAnswer.tsx", { ...shared, answerApi });
   const opened = [];
   const asked = [];
   const props = { workspaceId: "w1", query: "When does 4.1 ship?", evidenceKeys: ["a", "b"],
@@ -151,10 +165,10 @@ test("on the page the answer stands above the hits, asks with the top hits' keys
     calls.push(JSON.parse(JSON.stringify(args)));
     return { state: "ok", sentences: [{ text: "Doc b says so.", cites: ["b"] }], cited_keys: ["b"] };
   } };
-  const modules = { workspaceKnowledgeApi: api, workspaceKnowledgeRequest: request, knowledgeSearchPresenter: presenter, searchFacets, searchFamilies, snippet, searchProgress,
-    askInChat, answerApi: stubAnswerApi, dateTime, SidePanel };
+  const modules = { ...shared, factSourceLink, workspaceKnowledgeApi: api, workspaceKnowledgeRequest: request,
+    knowledgeSearchPresenter: presenter, searchFamilies, snippet, askInChat, answerApi: stubAnswerApi, dateTime, SidePanel };
   const { KnowledgeSearchResults } = load("admin/components/workspaceKnowledge/KnowledgeSearchResults.tsx", modules);
-  const search = { busy: false, error: null, query: "Who says so?", result: { evidence: [hit("a"), hit("b")] } };
+  const search = { busy: false, error: null, query: "Who says so?", result: { evidence: [hit("a"), hit("b", { source_url: "https://docs.example.test/b" })] } };
   let view;
   act(() => { view = TestRenderer.create(createElement(KnowledgeSearchResults, { workspaceId: "w1", search })); });
   await flush();
@@ -170,6 +184,14 @@ test("on the page the answer stands above the hits, asks with the top hits' keys
   act(() => cite.props.onClick());
   const preview = view.root.findByProps({ "data-testid": "search-preview" });
   assert.equal(text(preview.findByType("h2")), "Doc b", "the cited hit opens in the side panel");
+  // Only the cited source is listed under the answer, with its preview and its original one click away.
+  const cited = view.root.findAllByProps({ "data-testid": "answer-source" }).filter((node) => node.type === "button");
+  assert.deepEqual(cited.map((node) => node.props["aria-label"]), ["Source 2: Doc b"]);
+  assert.equal(cited[0].parent.findByType("a").props.href, "https://docs.example.test/b");
+  act(() => view.root.findByProps({ "data-testid": "search-preview-close" }).props.onClick());
+  assert.equal(view.root.findAllByProps({ "data-testid": "search-preview" }).length, 0);
+  act(() => cited[0].props.onClick());
+  assert.equal(text(view.root.findByProps({ "data-testid": "search-preview" }).findByType("h2")), "Doc b");
   // Ask in chat sits with the answer, once on the page.
   assert.equal(view.root.findAllByProps({ "data-testid": "ask-in-chat" }).filter((n) => n.type === "button").length, 1);
   act(() => view.unmount());

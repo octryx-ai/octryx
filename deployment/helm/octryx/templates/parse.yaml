@@ -1,0 +1,128 @@
+{{- if and .Values.parser.enabled .Values.parser.onDemand.enabled }}
+{{- $fullname := include "octryx.fullname" . }}
+{{- $secret := include "octryx.secretName" . }}
+{{- $demand := .Values.parser.onDemand }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-parse
+  labels: {{- include "octryx.labels" . | nindent 4 }}
+spec:
+  {{- if .Release.IsInstall }}
+  replicas: 0
+  {{- end }}
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "octryx.selector" (dict "root" . "component" "parse") | nindent 6 }}
+  template:
+    metadata:
+      {{- with $demand.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "octryx.labels" . | nindent 8 }}
+        app.kubernetes.io/component: parse
+    spec:
+      serviceAccountName: {{ include "octryx.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $demand.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $demand.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "octryx.podSecurity" . | nindent 8 }}
+        fsGroup: 10001
+      initContainers:
+        # The API pod migrates; this pod may start first, on an install or an upgrade.
+        - name: wait-for-schema
+          image: {{ include "octryx.image" .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.api.pullPolicy }}
+          command: ["python", "-m", "app.parse_worker_main", "--wait-for-schema"]
+          securityContext: {{- include "octryx.containerSecurity" . | nindent 12 }}
+            runAsUser: 10001
+            runAsGroup: 10001
+          resources: {{- toYaml $demand.workerResources | nindent 12 }}
+          env: &workerEnv
+            {{- range $key := list "JWT_SECRET" "ENCRYPTION_KEY" "OCTRYX_KNOWLEDGE_PARSER_API_KEY" }}
+            - name: {{ $key }}
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: {{ $key }}}}
+            {{- end }}
+            {{- if .Values.database.internal }}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: POSTGRES_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql+asyncpg://octryx:$(POSTGRES_PASSWORD)@{{ $fullname }}-postgres:5432/{{ .Values.database.name }}"}
+            {{- else }}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ $secret }}, key: DATABASE_URL}}
+            {{- end }}
+            - {name: OCTRYX_PROJECTION_ROLE, value: parse}
+            - {name: OCTRYX_RUNTIME_PROFILE, value: staging}
+            - {name: DEBUG, value: "false"}
+            - {name: OCTRYX_PUBLIC_ORIGIN, value: "https://{{ .Values.host }}"}
+            - {name: CORS_ALLOWED_ORIGINS, value: "https://{{ .Values.host }}"}
+            - {name: FORCE_SECURE_AUTH_COOKIES, value: "true"}
+            - {name: HF_HUB_OFFLINE, value: "1"}
+            - {name: AWS_REGION, value: {{ .Values.model.awsRegion | quote }}}
+            - {name: OCTRYX_KNOWLEDGE_OBJECT_ENDPOINT_URL, value: {{ required "parser requires objectStore.endpoint" .Values.objectStore.endpoint | quote }}}
+            - {name: OCTRYX_KNOWLEDGE_OBJECT_BUCKET, value: {{ required "parser requires objectStore.bucket" .Values.objectStore.bucket | quote }}}
+            - {name: OCTRYX_KNOWLEDGE_OBJECT_REGION, value: {{ .Values.objectStore.region | default .Values.model.awsRegion | quote }}}
+            - {name: OCTRYX_KNOWLEDGE_PARSER_SOCKET, value: /run/octryx-parser/docling.sock}
+            - {name: OCTRYX_KNOWLEDGE_PARSER_VERSION, value: {{ .Values.parser.version | quote }}}
+            {{- range $name, $value := .Values.extraEnv }}
+            {{- if or (hasPrefix "OCTRYX_KNOWLEDGE_OBJECT_" $name) (eq $name "OCTRYX_KNOWLEDGE_MAX_PARSE_WAIT_MINUTES") }}
+            - {name: {{ $name }}, value: {{ $value | quote }}}
+            {{- end }}
+            {{- end }}
+          volumeMounts: &workerMounts
+            - {name: parser-socket, mountPath: /run/octryx-parser}
+            - {name: data, mountPath: /app/data}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: parse-worker
+          image: {{ include "octryx.image" .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.api.pullPolicy }}
+          command: ["python", "-m", "app.parse_worker_main"]
+          securityContext: {{- include "octryx.containerSecurity" . | nindent 12 }}
+            runAsUser: 10001
+            runAsGroup: 10001
+          resources: {{- toYaml $demand.workerResources | nindent 12 }}
+          env: *workerEnv
+          volumeMounts: *workerMounts
+        {{- include "octryx.docling" . | nindent 8 }}
+      volumes:
+        - {name: parser-socket, emptyDir: {}}
+        - {name: data, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ $fullname }}-parse
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: {{ required "parser.onDemand.scalerSecret is required" $demand.scalerSecret }}
+      key: connection
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $fullname }}-parse
+spec:
+  scaleTargetRef:
+    name: {{ $fullname }}-parse
+  pollingInterval: 10
+  cooldownPeriod: 60
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  triggers:
+    - type: postgresql
+      authenticationRef: {name: {{ $fullname }}-parse}
+      metadata:
+        targetQueryValue: "1"
+        query: "SELECT demand FROM public.octryx_parse_demand"
+{{- end }}

@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import User
 from ....services.auth import get_current_user
-from ....services.flow_definitions import publish_flow_definition_version
-from ....services.flow_publish_review import request_review, require_version_publisher
+from ....services.flow_definitions import publish_flow_definition_version, request_review
+from ....services.flow_publish_review import require_version_publisher
 
 router = APIRouter()
 

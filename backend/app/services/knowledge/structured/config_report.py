@@ -20,7 +20,7 @@ from .config_linkage_rules import MAX_NAME_MATCHES
 from .config_report_findings import select_findings
 from .config_report_items import fill_lists, wanted_citations
 from .profile_types import LAYER_CONFIGURATION, LAYER_MANUAL
-from .read import cites_of, presented_citations, visible_nodes, visible_revisions
+from .read import presented_citations, visible_edges, visible_nodes
 from .workspace_profile import workspace_profile_id
 
 DEFAULT_LIMIT = 50
@@ -102,8 +102,7 @@ async def _capped_edges(db: AsyncSession, authorized: AuthorizedWorkspace, profi
 
 
 async def _visible_edges(db: AsyncSession, authorized: AuthorizedWorkspace, edges: list) -> tuple[list, dict]:
-    visible = await visible_revisions(db, authorized, {cite[0] for edge in edges for cite in cites_of(edge.citations)})
-    edges = [edge for edge in edges if all(cite[0] in visible for cite in cites_of(edge.citations))]
+    edges, visible = await visible_edges(db, authorized, edges)
     nodes = await visible_nodes(db, authorized, {e.source_id for e in edges} | {e.target_id for e in edges},
                                 visible=visible)
     return [edge for edge in edges if edge.source_id in nodes and edge.target_id in nodes], nodes

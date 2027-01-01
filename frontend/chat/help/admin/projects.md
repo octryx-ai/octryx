@@ -16,14 +16,14 @@ A Workspace keeps one customer, team or product apart: its own access, sources, 
 - [Open connections](/chat?area=admin&tab=adminConnections)
 - [Add a knowledge source](/chat?area=knowledge&tab=workspaceKnowledge)
 - [Check the models](/chat?area=admin&tab=providers)
-- [Review agents](/chat?area=workflows&tab=agents)
+- [Review agents](/chat?area=agents&tab=agents)
 
 ### Data › Connectors
 - **Connections** lists the connections available in this Workspace. They are read-only here: set them up, test them and choose where they are available in [Admin › Connections](/chat?area=admin&tab=adminConnections). A row opens the connection there.
 - **Connector access** is what only a Workspace sets for each platform connector. A row opens it in a side panel:
   - **Use … in this Workspace** turns the connector on or off for this Workspace. Save access stores this and the limits; it never changes the connection.
-  - **Workspace limits** narrow what the connector may reach here (Jira projects, Confluence spaces and pages, Bitbucket repositories, …). Empty: the platform connector's limits apply. Workspace limits override them.
-  - **Connection** (Jira, Confluence): use the platform connection, or an own URL and account for this Workspace only.
+  - **Workspace limits** narrow what the connector may reach here (projects, spaces, pages or repositories). Empty: the platform connector's limits apply. Workspace limits override them.
+  - **Connection** (where available): use the platform connection, or an own URL and account for this Workspace only.
   - **Named connections**: one account per project, space or repository; everything else uses the default connection.
   - **Effective inherited limits** shows the platform limits in effect.
 - "Global setup required": the connector is on here, but cannot run until the platform connector is set up and on, or this Workspace has its own connection.

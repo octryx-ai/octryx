@@ -11,7 +11,7 @@ from app.services.model_gateway.litellm.qualification_codes import QUALIFICATION
 APP = Path(__file__).resolve().parents[2] / "app"
 #: (module, enclosing function) → why the request needs no enforcement.
 EXCEPTIONS = {
-    ("services/model_gateway/bundled_routes.py", "test_route"):
+    ("services/provider_setup/bundled_routes.py", "test_route"):
         "the route check sends a fixed probe with the platform's own virtual key",
     ("services/model_gateway/litellm/qualification.py", "run_alias_qualification"):
         "the alias qualification sends a fixed probe through the final-bytes check",
@@ -56,7 +56,7 @@ def test_every_model_request_is_enforced_or_a_named_exception():
 
 
 def test_the_route_check_sends_only_its_fixed_probe():
-    tree = ast.parse((APP / "services/model_gateway/bundled_routes.py").read_text(encoding="utf-8"))
+    tree = ast.parse((APP / "services/provider_setup/bundled_routes.py").read_text(encoding="utf-8"))
     (function,) = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "test_route"]
     (post,) = [node for node in ast.walk(function) if isinstance(node, ast.Call) and _model_request(node)]
     (body,) = [keyword.value for keyword in post.keywords if keyword.arg == "json"]

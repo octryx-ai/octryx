@@ -9,6 +9,7 @@ import pytest
 
 from app.models import CodeRepository, WorkflowRun
 from app.models.runtime.secure_work import WorkItem, WorkRepositoryProfile
+from app.services.repository_identity import parse_repository
 from app.services.secure_work.plans.repository_planning import normalized_profile_payload, suggest_branch_name
 from app.services.source_control.branch_naming import DEFAULT_BRANCH_RULE, render_branch
 from app.services.workflow_runs.platform import repo_ref
@@ -34,7 +35,7 @@ async def test_work_planning_and_workflow_runs_name_the_same_branch(db, rule):
     await db.flush()
     run = WorkflowRun(project_id=project.id, ticket_key="PAY-1", work_item_id=item.id, title="Totals",
                       repository="github:acme/payments", requested_by=str(uuid.uuid4()))
-    from_run = await repo_ref.branch_name(db, run, repo_ref.parse_repository(run.repository), "feature")
+    from_run = await repo_ref.branch_name(db, run, parse_repository(run.repository), "feature")
     profile = WorkRepositoryProfile(name="payments", branch_naming_rule=rule) if rule else None
     assert from_run == "feature/PAY-1-totals" and suggest_branch_name(item, profile) == "feature/PAY-1-totals"
 
@@ -48,7 +49,7 @@ async def test_a_platform_work_item_names_the_branch_and_pull_request_with_its_o
     run = WorkflowRun(project_id=project.id, work_item_id=item.id, title="Trip and member API",
                       repository="github:acme/packmate", requested_by=str(uuid.uuid4()))
     assert repo_ref.work_key(run, item) == "OCX-24"
-    assert await repo_ref.branch_name(db, run, repo_ref.parse_repository(run.repository), "feature") == (
+    assert await repo_ref.branch_name(db, run, parse_repository(run.repository), "feature") == (
         "feature/OCX-24-trip-and-member-api")
     jira_item = WorkItem(source_type="manual", source_instance="m", source_key="M-1", title="x")
     assert repo_ref.work_key(run, jira_item) == ""

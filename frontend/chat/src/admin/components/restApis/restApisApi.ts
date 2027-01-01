@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 
 // Custom REST APIs: the backend's admin routes for reads and writes (web/routers/panel_rest_connectors.py), all
 // platform-admin only. Field names follow the backend. readJson throws an Error carrying `status` and the server's

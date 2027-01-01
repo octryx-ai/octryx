@@ -8,10 +8,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...metrics.review_bot_metrics import count_trigger
 from ...models.runtime.code_intelligence import CodeRepository
-from ..observability.review_bot_metrics import count_trigger
+from ..pull_request_events import PullRequestEvent
 from .bot_user import ensure_review_bot_user
-from .events import PullRequestEvent
 from .settings import repository_of, settings_of
 from .starter import TRIGGER_SYNC, start_review
 
@@ -19,7 +19,8 @@ logger = logging.getLogger(__name__)
 
 
 async def tool_context(db: AsyncSession, project_id: str, user_id: str, *, capability: str = "read_only") -> Any:
-    from ...tools.context import ToolContext
+    from app.tool_contracts.context import ToolContext
+
     from ..project.service import get_project_config
     from ..run_capability.declared import SOURCE_FLOW_DEFINITION, declared_run_capability
 

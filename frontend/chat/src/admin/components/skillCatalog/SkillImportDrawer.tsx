@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import { SkillImportGit } from "./SkillImportGit";
 import { SkillImportResults } from "./SkillImportResults";
 import { SkillImportUpload } from "./SkillImportUpload";

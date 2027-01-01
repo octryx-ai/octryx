@@ -9,6 +9,9 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
+from app.metrics import token_metrics
+from app.metrics.token_split import Call, ToolResult, Turn, fixed_start, split_turn
+from app.metrics.token_turns import PROFILE_KIND, SUBAGENT_LABEL, TurnFacts
 from app.models import (
     DeviceJob,
     DeviceJobEvent,
@@ -22,11 +25,8 @@ from app.models import (
 )
 from app.services.devices.job_events import apply_event
 from app.services.observability import agent_metrics
-from app.services.observability.token_profile import metrics
-from app.services.observability.token_profile.assemble import PROFILE_KIND, SUBAGENT_LABEL, TurnFacts
 from app.services.observability.token_profile.read_model import profile_of
 from app.services.observability.token_profile.rules import hints
-from app.services.observability.token_profile.split import Call, ToolResult, Turn, fixed_start, split_turn
 from app.time_utils import utc_now
 from tests.policy_engine_support import bearer
 
@@ -71,7 +71,7 @@ def test_parts_never_exceed_the_measured_input_and_runs_before_the_profile_are_e
 
 
 def test_the_cache_hit_rate_is_the_read_share_of_the_input_per_phase_and_run():
-    from app.services.observability.token_profile.split import hit_rate
+    from app.metrics.token_split import hit_rate
 
     assert hit_rate({"read": 90, "write": 5, "uncached": 5, "output": 1_000}) == 0.9  # output is no input
     assert hit_rate({"read": 0, "write": 0, "uncached": 0, "output": 7}) is None
@@ -184,19 +184,19 @@ async def test_a_profile_is_counted_by_workflow_class_phase_and_category_when_it
             "calls": [[5, 0, 30_000, 100, 0], [2, 30_000, 20_000, 50, 0]], "tools": []}
     await apply_event(db, job, "job_event", body, limits={})
     await db.commit()
-    assert not metrics.TOKENS.series  # the first of two parts: nothing counted yet
+    assert not token_metrics.TOKENS.series # the first of two parts: nothing counted yet
     await apply_event(db, job, "job_event", {"turn_id": "t2", "kind": "token_profile", "part": 1, "parts": 2,
                                              "calls": [], "tools": [["b1", "Bash", 69_000, "d1", "", 0, 0]]},
                       limits={})
     await db.commit()
     labels = {"workflow": "bug-fix-reproduction", "size_class": "S", "phase": "reproduce", "effort": "default"}
-    tokens = {key[4:]: value for key, value in _series(metrics.TOKENS, labels).items()}
+    tokens = {key[4:]: value for key, value in _series(token_metrics.TOKENS, labels).items()}
     # The fixed start is the first call minus the prompt (30,005 - 100); call 1 carries the 69 KB result whole.
     assert tokens[("tool_results", "Bash")] == 17_250 and tokens[("prompt", "none")] == 200
-    assert _series(metrics.CACHE, labels)[(*labels.values(), "write")] == 50_000
-    assert _series(metrics.CALLS, labels)[tuple(labels.values())] == 2  # tokens per call = sum / calls
-    counts, total = metrics.HIT_RATIO.series[tuple(labels.values())]  # read 30,000 of 80,007 input tokens
-    assert counts[-1] == 1 and total == 0.375 and counts[metrics.HIT_RATIO.buckets.index(0.25)] == 0
+    assert _series(token_metrics.CACHE, labels)[(*labels.values(), "write")] == 50_000
+    assert _series(token_metrics.CALLS, labels)[tuple(labels.values())] == 2  # tokens per call = sum / calls
+    counts, total = token_metrics.HIT_RATIO.series[tuple(labels.values())]  # read 30,000 of 80,007 input tokens
+    assert counts[-1] == 1 and total == 0.375 and counts[token_metrics.HIT_RATIO.buckets.index(0.25)] == 0
     assert run.current_node_id == "reproduce"  # the phase label is the run's phase when the profile arrived
 
 

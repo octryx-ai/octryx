@@ -1,5 +1,6 @@
 // The Workspace session pool (GET /api/v1/session-handovers/pool): sessions someone handed into the pool, with what
 // a taker's runtime needs. A member sees the entry, never the transcript, until they take it.
+import { timeOf } from "../../features/format/dateTime";
 import { record, str } from "./companionValues";
 
 export type PoolEntry = {
@@ -35,6 +36,15 @@ export function readPool(payload: unknown): PoolEntry[] {
       createdAt: str(entry.created_at) || null,
     };
   }).filter((entry): entry is PoolEntry => entry !== null);
+}
+
+export const isPoolPayload = (payload: unknown): boolean => Array.isArray(record(payload)?.entries);
+
+/** What the person can run now first, then the longest waiting; each entry once. */
+export function orderPool(entries: PoolEntry[]): PoolEntry[] {
+  const since = (entry: PoolEntry) => (entry.createdAt ? timeOf(entry.createdAt) : null) ?? Number.MAX_SAFE_INTEGER;
+  return entries.filter((entry, index) => entries.findIndex((other) => other.id === entry.id) === index)
+    .sort((a, b) => Number(b.canRunNow) - Number(a.canRunNow) || since(a) - since(b));
 }
 
 export const engineName = (engine: string) =>

@@ -1,5 +1,6 @@
 import type { ToolArtifact } from "../chatThreadTypes";
 import type { WorkspaceFileEntry } from "../chatWorkspaceTypes";
+import { useLocale } from "../i18n/index";
 import { ArtifactPreviewBody } from "./artifactPreviewBody";
 import { artifactDownloadUrl, artifactOpenUrl, humanFileSize } from "./artifactPreviewUtils";
 import { classifyArtifact, previewCopy } from "./artifactPreviewKind";
@@ -40,6 +41,90 @@ function WorkspacePreviewEmptyState() {
   );
 }
 
+function WorkspacePreviewIdentity({
+  artifact,
+  entry,
+}: {
+  artifact: ToolArtifact;
+  entry: WorkspaceFileEntry;
+}) {
+  const locale = useLocale();
+  const kind = classifyArtifact(artifact);
+  const copy = previewCopy(kind);
+
+  return (
+    <div className="workspace-sidepanel__preview-identity">
+      <div className="workspace-sidepanel__preview-eyebrow">
+        {copy.eyebrow}
+      </div>
+      <div
+        className="workspace-sidepanel__preview-name"
+        title={entry.relativePath || entry.path}
+      >
+        {entry.name}
+      </div>
+      <div className="workspace-sidepanel__preview-meta">
+        <span>{kind}</span>
+        <span>{artifact.mediaType || "unknown"}</span>
+        {artifact.sizeBytes ? (
+          <span>{humanFileSize(artifact.sizeBytes)}</span>
+        ) : null}
+        {entry.modifiedAt || entry.createdAt ? (
+          <span>{formatTime(entry.modifiedAt || entry.createdAt, locale)}</span>
+        ) : null}
+      </div>
+      <div
+        className="workspace-sidepanel__preview-path"
+        title={entry.relativePath || entry.path}
+      >
+        {entry.relativePath || entry.path}
+      </div>
+    </div>
+  );
+}
+
+function WorkspacePreviewActions({
+  artifact,
+  onOpenArtifact,
+}: {
+  artifact: ToolArtifact;
+  onOpenArtifact: (artifact: ToolArtifact) => void;
+}) {
+  return (
+    <div
+      className="workspace-sidepanel__preview-actions"
+      role="toolbar"
+      aria-label="Preview actions"
+    >
+      <button
+        type="button"
+        className="workspace-sidepanel__preview-action workspace-sidepanel__preview-action--primary"
+        onClick={() => onOpenArtifact(artifact)}
+      >
+        <WorkspacePreviewExpandIcon />
+        <span>Expand</span>
+      </button>
+      <a
+        href={artifactOpenUrl(artifact)}
+        target="_blank"
+        rel="noreferrer"
+        className="workspace-sidepanel__preview-action"
+      >
+        <WorkspacePreviewExpandIcon />
+        <span>Open</span>
+      </a>
+      <a
+        href={artifactDownloadUrl(artifact)}
+        download={artifact.name}
+        className="workspace-sidepanel__preview-action"
+      >
+        <WorkspacePreviewDownloadIcon />
+        <span>Download</span>
+      </a>
+    </div>
+  );
+}
+
 function WorkspacePreviewHeader({
   artifact,
   entry,
@@ -49,69 +134,10 @@ function WorkspacePreviewHeader({
   entry: WorkspaceFileEntry;
   onOpenArtifact: (artifact: ToolArtifact) => void;
 }) {
-  const kind = classifyArtifact(artifact);
-  const copy = previewCopy(kind);
-
   return (
     <div className="workspace-sidepanel__preview-header">
-      <div className="workspace-sidepanel__preview-identity">
-        <div className="workspace-sidepanel__preview-eyebrow">
-          {copy.eyebrow}
-        </div>
-        <div
-          className="workspace-sidepanel__preview-name"
-          title={entry.relativePath || entry.path}
-        >
-          {entry.name}
-        </div>
-        <div className="workspace-sidepanel__preview-meta">
-          <span>{kind}</span>
-          <span>{artifact.mediaType || "unknown"}</span>
-          {artifact.sizeBytes ? (
-            <span>{humanFileSize(artifact.sizeBytes)}</span>
-          ) : null}
-          {entry.modifiedAt || entry.createdAt ? (
-            <span>{formatTime(entry.modifiedAt || entry.createdAt)}</span>
-          ) : null}
-        </div>
-        <div
-          className="workspace-sidepanel__preview-path"
-          title={entry.relativePath || entry.path}
-        >
-          {entry.relativePath || entry.path}
-        </div>
-      </div>
-      <div
-        className="workspace-sidepanel__preview-actions"
-        role="toolbar"
-        aria-label="Preview actions"
-      >
-        <button
-          type="button"
-          className="workspace-sidepanel__preview-action workspace-sidepanel__preview-action--primary"
-          onClick={() => onOpenArtifact(artifact)}
-        >
-          <WorkspacePreviewExpandIcon />
-          <span>Expand</span>
-        </button>
-        <a
-          href={artifactOpenUrl(artifact)}
-          target="_blank"
-          rel="noreferrer"
-          className="workspace-sidepanel__preview-action"
-        >
-          <WorkspacePreviewExpandIcon />
-          <span>Open</span>
-        </a>
-        <a
-          href={artifactDownloadUrl(artifact)}
-          download={artifact.name}
-          className="workspace-sidepanel__preview-action"
-        >
-          <WorkspacePreviewDownloadIcon />
-          <span>Download</span>
-        </a>
-      </div>
+      <WorkspacePreviewIdentity artifact={artifact} entry={entry} />
+      <WorkspacePreviewActions artifact={artifact} onOpenArtifact={onOpenArtifact} />
     </div>
   );
 }

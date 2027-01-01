@@ -18,7 +18,7 @@ from dependency_gates.manifest import PYPROJECT_PATH, canonical_name
 
 # Distributions once found undeclared while the committed code imported them. Kept as an explicit regression
 # list so the specific defect cannot come back unnoticed through an allowlist edit.
-ISSUE_763_DISTRIBUTIONS = ("lxml", "python-pptx")
+ISSUE_763_DISTRIBUTIONS = ("lxml",)
 
 
 def test_backend_app_declares_every_third_party_distribution_it_imports():
@@ -35,6 +35,12 @@ def test_the_office_distributions_of_issue_763_are_base_dependencies(distributio
     assert canonical_name(distribution) in read_declared_contract().base, (
         f"{distribution} must stay a [project].dependencies entry: an extra would not be installed"
     )
+
+
+def test_optional_office_imports_do_not_leak_into_the_base_install():
+    declared = read_declared_contract()
+    for name in ("python-docx", "python-pptx", "octryx-office"):
+        assert name in declared.extras and name not in declared.base
 
 
 def test_no_required_import_is_covered_only_by_an_allowlist_entry():

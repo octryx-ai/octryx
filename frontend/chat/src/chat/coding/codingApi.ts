@@ -1,4 +1,4 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import { loadRepositoryProfiles, loadWorkItems } from "../work/workApi";
 import { loadCodingPipelineTrace, loadCodingAuditReport, loadCodingReviewEvents, loadWorkItemCicdFindings, loadWorkItemCicdPipelineTraces } from "../work/workCodingApi";
 import { loadReviewerRecommendations, loadWorkItemChangePlans, loadWorkItemChangeUnits } from "../work/workChangePlanApi";
@@ -7,7 +7,7 @@ import type { WorkChangePlan } from "../work/workChangePlanTypes";
 import type { WorkChangeUnit, WorkReviewerRecommendationPayload } from "../work/workPullRequestTypes";
 import type { WorkItem } from "../work/workItemTypes";
 import type { WorkRepositoryProfile } from "../work/workCodingPipelineTypes";
-import type { WorkStateEvent } from "../work/workSyncWorkflowTypes";
+import type { WorkStateEvent } from "../../features/work/workSyncWorkflowTypes";
 import type { CodingSessionDetailData, WorkCodingObservability } from "./codingTypes";
 import type { CodingAgentChatSession, CodingAgentExecutionResult } from "./codingTypes";
 

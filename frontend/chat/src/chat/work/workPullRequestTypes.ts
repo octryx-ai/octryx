@@ -45,7 +45,7 @@ export type WorkPullRequest = {
   approvals: unknown[];
   build_status?: string | null;
   mergeability?: string | null;
-  linked_jira_keys: string[];
+  linked_item_keys: string[];
   mismatches: WorkPullRequestMismatch[];
   raw_summary: Record<string, unknown>;
   source_created_at?: string | null;

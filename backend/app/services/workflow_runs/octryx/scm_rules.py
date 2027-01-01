@@ -1,4 +1,4 @@
-"""Delivery rules of every run-bound shell command: no push on the device, no SCM / Jira client or host."""
+"""Delivery rules of every run-bound shell command: no push on the device, no SCM or ticket client or host."""
 
 from __future__ import annotations
 
@@ -9,23 +9,25 @@ from urllib.parse import urlparse
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...agent_gateway.command_match import command_segments, git_normalized, segment_matches
+from app.compatibility.work import PROTECTED_CLIENTS, PROTECTED_CONNECTORS, PROTECTED_HOSTS
+
 from ...agent_gateway.tool_check import ToolDecision
+from ...command_analysis.command_match import git_normalized, segment_matches
+from ...command_analysis.command_parser import command_segments
 from ..run_texts import run_text
 from .hard_deny import hard_denied
 from .tool_denial import REASON_HARD_DENY, REASON_PUSH_BY_PLATFORM, REASON_SCM_CLIENT, _deny
 
-SCM_CLIENTS = frozenset({"gh", "glab", "hub", "jira", "acli", "bb"})
+SCM_CLIENTS = PROTECTED_CLIENTS
 HTTP_CLIENTS = frozenset({"curl", "wget", "http", "https", "xh", "httpie"})
-DEFAULT_SCM_HOSTS = frozenset({"github.com", "api.github.com", "gitlab.com", "bitbucket.org", "api.bitbucket.org",
-                               "atlassian.net", "atlassian.com"})
+DEFAULT_SCM_HOSTS = PROTECTED_HOSTS
 
 
 async def scm_hosts(db: AsyncSession, workspace_id: str | None) -> frozenset[str]:
     from ....models import BuiltInToolConfig
 
     rows = (await db.execute(select(BuiltInToolConfig.config).where(
-        BuiltInToolConfig.tool_name.in_(("jira", "github", "gitlab", "bitbucket")),
+        BuiltInToolConfig.tool_name.in_(PROTECTED_CONNECTORS),
         or_(BuiltInToolConfig.project_id.is_(None), BuiltInToolConfig.project_id == workspace_id),
     ))).scalars().all()
     hosts = set(DEFAULT_SCM_HOSTS)

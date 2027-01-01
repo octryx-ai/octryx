@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, PolicyTestCase
 from ...time_utils import utc_now
+from ..policy_evaluation.engine import text_digest
 from .bench_question import BenchError, parse_question
-from .engine import text_digest
 from .test_bench import CustomText, ask
 
 EXPECTED = ("allow", "deny")

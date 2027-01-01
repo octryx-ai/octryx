@@ -2,10 +2,19 @@
 import { booleanAt } from "./researchPolicySpecHelpers";
 import type { ResearchPolicySectionProps } from "./researchPolicyFormShared";
 
+type SourceLimit =
+  | "prefer_primary_sources"
+  | "prefer_pdf_when_available"
+  | "reject_low_signal_sources";
+
 export function ResearchPolicySourceLimitsSection({
   spec,
   setPath,
 }: Pick<ResearchPolicySectionProps, "spec" | "setPath">) {
+  const isOn = (limit: SourceLimit) =>
+    booleanAt(spec, ["source_policy", limit], true);
+  const setOn = (limit: SourceLimit, on: boolean) =>
+    setPath(["source_policy", limit], on);
   return (
     <section className="research-policy-admin__form-section">
       <div className="research-policy-admin__form-section-title">
@@ -18,16 +27,9 @@ export function ResearchPolicySourceLimitsSection({
         <label>
           <input
             type="checkbox"
-            checked={booleanAt(
-              spec,
-              ["source_policy", "prefer_primary_sources"],
-              true,
-            )}
+            checked={isOn("prefer_primary_sources")}
             onChange={(event) =>
-              setPath(
-                ["source_policy", "prefer_primary_sources"],
-                event.target.checked,
-              )
+              setOn("prefer_primary_sources", event.target.checked)
             }
           />
           Prefer primary sources
@@ -35,16 +37,9 @@ export function ResearchPolicySourceLimitsSection({
         <label>
           <input
             type="checkbox"
-            checked={booleanAt(
-              spec,
-              ["source_policy", "prefer_pdf_when_available"],
-              true,
-            )}
+            checked={isOn("prefer_pdf_when_available")}
             onChange={(event) =>
-              setPath(
-                ["source_policy", "prefer_pdf_when_available"],
-                event.target.checked,
-              )
+              setOn("prefer_pdf_when_available", event.target.checked)
             }
           />
           Prefer PDFs/Office
@@ -52,16 +47,9 @@ export function ResearchPolicySourceLimitsSection({
         <label>
           <input
             type="checkbox"
-            checked={booleanAt(
-              spec,
-              ["source_policy", "reject_low_signal_sources"],
-              true,
-            )}
+            checked={isOn("reject_low_signal_sources")}
             onChange={(event) =>
-              setPath(
-                ["source_policy", "reject_low_signal_sources"],
-                event.target.checked,
-              )
+              setOn("reject_low_signal_sources", event.target.checked)
             }
           />
           Reject low-signal sources

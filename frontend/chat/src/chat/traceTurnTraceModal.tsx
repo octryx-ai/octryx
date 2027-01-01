@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
 import type { TurnTrace } from "../chatThreadTypes";
+import { useTraceDialogFocus } from "./traceDialogFocus";
 import { extractWithinTurnWorkingSummary } from "./traceTurnDiff";
 import { TraceValue } from "./traceUiComponents";
 import { TraceCallsSection } from "./traceCallsSection";
 import { TraceDecisionTimeline } from "./traceDecisionTimeline";
+import { TraceModelAttempts, TraceOutcome } from "./traceOutcome";
+import { turnOutcome } from "./traceOutcomeModel";
 import { TraceTurnDiffSection } from "./traceTurnDiffUi";
 import { TraceRawSections, TraceUsageTiles, TraceWorkingSetTiles } from "./traceTurnTraceUsage";
 import { TraceWorkflowRoutingPanel } from "./traceWorkflowRoutingPanel";
@@ -20,39 +22,28 @@ type TurnTraceModalProps = {
   loadTrace?: (traceId: string) => Promise<TurnTrace | null>;
 };
 
-// Escape closes the trace like every other dialog.
-function useEscapeToClose(open: boolean, onClose: () => void) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        event.preventDefault();
-        closeRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
-}
-
 function TraceModalBody({ trace, executionSummary, onRetryExecutionSummary, loadTrace }: TurnTraceModalProps) {
   const workingSetSummary = extractWithinTurnWorkingSummary(trace);
   const turnDiff =
     (trace.contextSnapshot?.turn_diff as Record<string, unknown> | undefined) ??
     null;
+  const summaryReady = executionSummary?.status === "ready";
+  const details = executionSummary ? (
+    <TurnExecutionDetailsSection
+      load={executionSummary}
+      onRetry={onRetryExecutionSummary}
+    />
+  ) : null;
   return (
     <div className="turn-trace-modal__stack">
-      {executionSummary ? (
-        <TurnExecutionDetailsSection
-          load={executionSummary}
-          onRetry={onRetryExecutionSummary}
-        />
-      ) : null}
+      <TraceOutcome outcome={turnOutcome(trace, executionSummary)} />
+      {summaryReady ? null : details}
+      <TraceDecisionTimeline trace={trace} />
+      <TraceModelAttempts trace={trace} />
+      <TraceCallsSection trace={trace} loadTrace={loadTrace} />
+      {summaryReady ? details : null}
       <TraceUsageTiles trace={trace} />
       <TraceWorkingSetTiles trace={trace} />
-      <TraceCallsSection trace={trace} loadTrace={loadTrace} />
       {workingSetSummary ? (
         <section className="turn-trace-section">
           <h4>Within-Execution Summary</h4>
@@ -60,7 +51,6 @@ function TraceModalBody({ trace, executionSummary, onRetryExecutionSummary, load
         </section>
       ) : null}
       <TraceWorkflowRoutingPanel trace={trace} />
-      <TraceDecisionTimeline trace={trace} />
       <TraceTurnDiffSection
         turnDiff={turnDiff}
         className="trace-turn-diff turn-trace-modal__diff"
@@ -73,13 +63,15 @@ function TraceModalBody({ trace, executionSummary, onRetryExecutionSummary, load
 
 export function TurnTraceModal(props: TurnTraceModalProps) {
   const { trace, open, onClose } = props;
-  useEscapeToClose(open, onClose);
+  const dialogRef = useTraceDialogFocus<HTMLDivElement>(open, onClose, { over: '[role="alertdialog"]' });
   if (!open) {
     return null;
   }
   return (
     <div className="admin-modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="admin-panel admin-modal turn-trace-modal"
         role="dialog"
         aria-modal="true"

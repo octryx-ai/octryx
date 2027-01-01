@@ -3,13 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { answerWorkPlanClarifications, decideWorkChangePlan, generateWorkItemLlmWorkPlan, loadWorkItemChangePlans } from "./workChangePlanApi";
 import type { WorkChangePlan } from "./workChangePlanTypes";
 import type { WorkItem } from "./workItemTypes";
-import type { WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
+import type { WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
 import { errorMessage } from "./workPlanListModel";
 import { FINAL_PLAN_STATUSES } from "./planStatus";
-import { formatDateTime } from "./workUtils";
+import { text, useLocale } from "../../i18n/index";
 import type { ClarificationAnswerResult } from "./WorkPlanClarificationAnswers";
 import type { ClarificationAnswer } from "./workPlanClarificationModel";
+import { PlanToolbar, PlanVersions } from "./WorkChangePlanToolbar";
 import { WorkChangePlanView } from "./WorkChangePlanView";
+import { planProblemText } from "./workPlansText";
+import { useCanManageWork } from "./workAccess";
 
 type ChangePlansProps = {
   item: WorkItem;
@@ -182,70 +185,13 @@ async function decide(
   }
 }
 
-function PlanToolbar({ selected, newest, focusMissing, busyAction, hasPlans, onGenerate }: {
-  selected: WorkChangePlan | null;
-  newest: WorkChangePlan | null;
-  focusMissing: boolean;
-  busyAction: string | null;
-  hasPlans: boolean;
-  onGenerate: () => void;
-}) {
-  return (
-    <div className="work-change-plan__toolbar">
-      <div>
-        <strong>
-          {selected ? `Version ${selected.version}` : focusMissing ? "Requested plan not found" : "No Change Plan"}
-        </strong>
-        <span>
-          {selected
-            ? `${selected.status.replaceAll("_", " ")} · ${formatDateTime(selected.updated_at || selected.created_at)}`
-              + (newest && newest.id !== selected.id ? ` · newest is v${newest.version}` : "")
-            : focusMissing
-              ? "Choose a version below."
-              : "Generate a structured plan before code-changing execution."}
-        </span>
-      </div>
-      <button
-        type="button"
-        className="work-area__button"
-        onClick={onGenerate}
-        disabled={Boolean(busyAction)}
-      >
-        {busyAction === "generate" ? "Generating..." : hasPlans ? "New version" : "Generate plan"}
-      </button>
-    </div>
-  );
-}
-
-function PlanVersions({ plans, selected, busyAction, onSelectPlan }: {
-  plans: WorkChangePlan[];
-  selected: WorkChangePlan | null;
-  busyAction: string | null;
-  onSelectPlan?: (planId: string) => void;
-}) {
-  return (
-    <div className="work-change-plan__versions" aria-label="Change Plan versions">
-      {plans.map((plan) => {
-        const label = `v${plan.version} · ${plan.status.replaceAll("_", " ")}`;
-        const current = plan.id === selected?.id;
-        return onSelectPlan ? (
-          <button key={plan.id} type="button" className={`work-area__button ${current ? "is-active" : ""}`}
-            aria-pressed={current} disabled={Boolean(busyAction)} onClick={() => onSelectPlan(plan.id)}>
-            {label}
-          </button>
-        ) : (
-          <span key={plan.id}>{label}</span>
-        );
-      })}
-    </div>
-  );
-}
-
 // A plan opened from Change Plans or Plan reviews (or a `change_plan_id` link) is shown and decided
 // by its exact id. Without a requested id the newest version is shown. A
 // requested id that is not a plan of this Work Item is an explicit error: nothing is selected and
 // no decision is offered, never a silent fallback to another version.
 export function WorkChangePlans({ item, workflows, focusPlanId = null, onSelectPlan, onPlansChanged }: ChangePlansProps) {
+  const locale = useLocale();
+  const canManage = useCanManageWork();
   const state = useChangePlanState(item.id, focusPlanId);
   const { plans, loaded, error, busyAction, decisionText, setDecisionText } = state;
   const { workflow, refresh } = useChangePlanLoading(state, item.id, workflows);
@@ -253,27 +199,40 @@ export function WorkChangePlans({ item, workflows, focusPlanId = null, onSelectP
   const newest = plans[0] || null;
   const selected = focusPlanId ? plans.find((plan) => plan.id === focusPlanId) || null : newest;
   const focusMissing = Boolean(focusPlanId) && loaded && !error && !selected;
+  // A failed read is not "no plan": the view says that it does not know.
+  const notLoaded = Boolean(error) && plans.length === 0;
   const previous = selected ? plans.find((plan) => plan.version < selected.version) || null : null;
   const ctx: PlanContext = { state, item, workflow, selected, refresh, onSelectPlan, onPlansChanged };
-  const canDecide = Boolean(selected && !FINAL_PLAN_STATUSES.has(selected.status));
+  const canDecide = canManage && Boolean(selected && !FINAL_PLAN_STATUSES.has(selected.status));
 
   if (!loaded) {
-    return <div className="work-change-plan"><p className="work-detail__empty">Loading Change Plans…</p></div>;
+    return (
+      <div className="work-change-plan">
+        <p className="work-detail__empty" role="status">{text(locale, "Loading Change Plans…", "Änderungspläne werden geladen…")}</p>
+      </div>
+    );
   }
 
   return (
     <div className="work-change-plan">
-      <PlanToolbar selected={selected} newest={newest} focusMissing={focusMissing} busyAction={busyAction}
-        hasPlans={plans.length > 0} onGenerate={() => void generatePlan(ctx)} />
-      {error ? <p className="work-detail__empty" role="alert">{error}</p> : null}
+      <PlanToolbar selected={selected} newest={newest} focusMissing={focusMissing} notLoaded={notLoaded} busyAction={busyAction}
+        hasPlans={plans.length > 0} onGenerate={canManage ? () => void generatePlan(ctx) : undefined} />
+      {error ? <p className="work-detail__empty" role="alert">{planProblemText(locale, error)}</p> : null}
+      {notLoaded ? (
+        <button type="button" className="work-area__button work-change-plan__retry" disabled={Boolean(busyAction)}
+          onClick={() => void refresh()}>
+          {text(locale, "Try again", "Erneut versuchen")}
+        </button>
+      ) : null}
       {focusMissing ? (
         <p className="work-detail__empty" role="alert" data-testid="change-plan-focus-missing">
-          The requested Change Plan is not a plan of this Work Item, or it no longer exists. No version is selected
-          and no decision is offered.
+          {text(locale,
+            "The requested Change Plan is not a plan of this Work Item, or it no longer exists. No version is selected and no decision is offered.",
+            "Der angeforderte Änderungsplan gehört nicht zu diesem Vorgang oder existiert nicht mehr. Es ist keine Version ausgewählt und es wird keine Entscheidung angeboten.")}
         </p>
       ) : null}
       {selected ? (
-        <WorkChangePlanView selected={selected} newest={newest} previous={previous} busyAction={busyAction}
+        <WorkChangePlanView sourceType={item.source_type} selected={selected} newest={newest} previous={previous} busyAction={busyAction}
           canDecide={canDecide} decisionText={decisionText} setDecisionText={setDecisionText}
           answerPlan={(plan, payload) => answerPlan(ctx, plan, payload)} decide={(action) => decide(ctx, action)} />
       ) : null}
@@ -282,13 +241,15 @@ export function WorkChangePlans({ item, workflows, focusPlanId = null, onSelectP
       ) : null}
       {!selected && !focusMissing && !error ? (
         <p className="work-detail__empty">
-          No Change Plan exists yet. Generate one after repository impact and reviewer setup are available.
+          {text(locale, "No Change Plan exists yet. Generate one after repository impact and reviewer setup are available.",
+            "Es gibt noch keinen Änderungsplan. Erstellen Sie ihn, sobald betroffene Repositorys und Prüfer feststehen.")}
         </p>
       ) : null}
     </div>
   );
 }
 
+// Stored with the decision, so it stays English in both languages.
 function defaultDecisionReason(action: string): string {
   if (action === "approve") return "Approved from Work Item detail.";
   if (action === "reject") return "Rejected from Work Item detail.";

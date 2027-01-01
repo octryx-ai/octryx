@@ -80,7 +80,7 @@ async def test_a_role_phase_moves_only_its_own_tasks():
 
     tasks = [{**item, "status": "done"} for item in parse(ANSWER)]
     run = SimpleNamespace(id="r1", work_item_id=None, context={"task_list": tasks})
-    change = {"patch": "diff --git a/tests/test_corpus.py b/tests/test_corpus.py\n+def test_corpus():\n"}
+    change = {"patch": "diff --git a/tests/test_corpus.py b/tests/test_corpus.py\n@@ -0,0 +1 @@\n+def test_corpus():\n"}
     await _keep_task_list(None, run, _phase(tasks="frontend"), "done", change=change)
     statuses = {item["id"]: item["status"] for item in run.context["task_list"]}
     assert statuses == {"T1": "done", "T2": "open", "T3": "open", "T4": "in_progress"}

@@ -51,8 +51,8 @@ export function gitConnectionRefusalText(reason: string): string | null {
   return REFUSAL_TEXT[reason] ?? null;
 }
 
-export const URL_REFUSED_TEXT = "This is no repository address Octryx can read. Use https://github.com/<owner>/<repo>, "
-  + "https://bitbucket.org/<workspace>/<repo> or the address the connection lists.";
+export const URL_REFUSED_TEXT = "This is no repository address Octryx can read. Use the repository's https "
+  + "address on a supported Git host, or the address the connection lists.";
 
 export function unlinkedWithCandidates<T extends { kind: string; connection_id?: string | null; connection_candidates?: GitConnectionCandidate[] }>(
   connectors: T[],

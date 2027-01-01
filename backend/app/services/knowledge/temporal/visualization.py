@@ -4,8 +4,6 @@ against the ledger and source ACL."""
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import time
 from collections import Counter
 
 from ..retrieval.locator import citation_link
@@ -13,7 +11,6 @@ from .changes_facts import cited_facts
 from .errors import GraphStoreError
 from .postgres_graph import PostgresGraphDriver
 from .visualization_queries import (
-    COUNT_QUERY,
     FACTS_QUERY,
     MAX_CANDIDATES,
     MAX_EDGES,
@@ -21,30 +18,6 @@ from .visualization_queries import (
     QUERY_SECONDS,
     visible_episodes,
 )
-
-TOTALS_SECONDS = 60
-_totals_cache: dict[str, tuple[float, dict]] = {}
-
-
-async def _totals(driver, workspace_id: str, episodes: list[str]) -> dict | None:
-    key = hashlib.sha256("\0".join([workspace_id, *sorted(episodes)]).encode()).hexdigest()
-    hit = _totals_cache.get(key)
-    if hit and time.monotonic() - hit[0] < TOTALS_SECONDS:
-        return hit[1]
-    try:
-        records, _, _ = await driver.execute_query(COUNT_QUERY, episodes=episodes)
-    except GraphStoreError:
-        return None  # the shown window stays valid; only N is unknown
-    if not isinstance(records, list) or not records:
-        return None
-    row = dict(records[0])
-    if not all(type(row.get(name)) is int for name in ("nodes", "edges")):
-        return None
-    totals = {"nodes": row["nodes"], "edges": row["edges"]}
-    if len(_totals_cache) > 256:
-        _totals_cache.clear()
-    _totals_cache[key] = (time.monotonic(), totals)
-    return totals
 
 
 def _empty(workspace_id, state, *, query="", truncated=False):
@@ -67,6 +40,7 @@ def _provenance(fact):
         "evidence_key": citation.evidence_key, "source_title": citation.source_title,
         "source_url": citation.source_url, "section": " > ".join(citation.section_path) or None,
         "source_id": citation.source_id, "revision_id": citation.revision_id,
+        **({"repository": citation.repository} if getattr(citation, "repository", None) else {}),
     }
 
 
@@ -109,6 +83,25 @@ def _present(workspace_id, cited, rows, query, max_nodes, truncated):
     return result
 
 
+def _matching_rows(records, query, focus_node_id):
+    rows = {}
+    for record in records[:MAX_CANDIDATES]:
+        row = dict(record)
+        if not all(isinstance(row.get(key), str) and row[key] for key in ("uuid", "source_uuid", "target_uuid")):
+            return None
+        if not isinstance(row.get("episodes"), list) or not all(
+            isinstance(episode, str) for episode in row["episodes"]
+        ):
+            return None
+        # Recheck selectors on returned projection rows before provenance resolution.
+        if focus_node_id and focus_node_id not in (row["source_uuid"], row["target_uuid"]):
+            continue
+        if query and not any(query in str(row.get(key) or "").casefold() for key in ("source", "target", "fact")):
+            continue
+        rows[row["uuid"]] = row
+    return rows
+
+
 async def build_current_graph(db, *, runtime, authorized, query="", focus_node_id="", max_nodes=150):
     query = query.strip().casefold()[:500]
     max_nodes = max(2, min(int(max_nodes), MAX_NODES))
@@ -127,7 +120,22 @@ async def build_current_graph(db, *, runtime, authorized, query="", focus_node_i
                     FACTS_QUERY, episodes=list(episode_spans), query=query,
                     focus=focus_node_id, limit=MAX_CANDIDATES + 1,
                 )
-                totals = await _totals(driver, authorized.project_id, list(episode_spans))
+                if truncated and (query or focus_node_id) and isinstance(records, list):
+                    seen = {row["uuid"] for row in records}
+                    while truncated and len(records) <= MAX_CANDIDATES:
+                        episodes, truncated = await visible_episodes(db, authorized, after=episodes[-1])
+                        if not episodes:
+                            break
+                        window = {e.episode_uuid: (e.revision_id, e.span_ordinal) for e in episodes}
+                        page, _, _ = await driver.execute_query(
+                            FACTS_QUERY, episodes=list(window), query=query,
+                            focus=focus_node_id, limit=MAX_CANDIDATES + 1,
+                        )
+                        episode_spans.update(window)
+                        for row in page:
+                            if row["uuid"] not in seen:
+                                records.append(row)
+                                seen.add(row["uuid"])
         finally:
             await asyncio.wait_for(driver.close(), timeout=2)
     except TimeoutError:
@@ -137,30 +145,21 @@ async def build_current_graph(db, *, runtime, authorized, query="", focus_node_i
     if not isinstance(records, list):
         return empty("contract_violation")
     truncated = truncated or len(records) > MAX_CANDIDATES
-    rows = {}
-    for record in records[:MAX_CANDIDATES]:
-        row = dict(record)
-        if not all(isinstance(row.get(key), str) and row[key] for key in ("uuid", "source_uuid", "target_uuid")):
-            return empty("contract_violation")
-        if not isinstance(row.get("episodes"), list) or not all(
-            isinstance(episode, str) for episode in row["episodes"]
-        ):
-            return empty("contract_violation")
-        # Recheck selectors on returned projection rows before provenance resolution.
-        if focus_node_id and focus_node_id not in (row["source_uuid"], row["target_uuid"]):
-            continue
-        if query and not any(query in str(row.get(key) or "").casefold() for key in ("source", "target", "fact")):
-            continue
-        rows[row["uuid"]] = row
+    rows = _matching_rows(records, query, focus_node_id)
+    if rows is None:
+        return empty("contract_violation")
     cited = await cited_facts(db, authorized, list(rows), rows, episode_spans, {})
-    result = _present(authorized.project_id, cited, rows, query, max_nodes, truncated)
-    if totals:
-        result["stats"].update({"total_nodes": totals["nodes"], "total_edges": totals["edges"]})
-    return result
+    return _present(authorized.project_id, cited, rows, query, max_nodes, truncated)
 
 
 async def current_graph_node(db, *, runtime, authorized, node_id):
-    graph = await build_current_graph(db, runtime=runtime, authorized=authorized, focus_node_id=node_id)
+    if node_id.startswith("mention-"):
+        from ..structured.evidence_mentions import add_mentions
+
+        graph = _empty(authorized.project_id, "no_matches")
+        await add_mentions(db, authorized, graph, "", node_id, MAX_NODES)
+    else:
+        graph = await build_current_graph(db, runtime=runtime, authorized=authorized, focus_node_id=node_id)
     if graph["state"] not in ("ok", "no_matches", "not_extracted"):
         return graph
     node = next((node for node in graph["nodes"] if node["id"] == node_id), None)
@@ -172,6 +171,8 @@ async def current_graph_node(db, *, runtime, authorized, node_id):
         provenance = {key: edge[key] for key in (
             "citation", "cite_as", "evidence_key", "source_title", "source_url", "section", "source_id", "revision_id"
         )}
+        if edge.get("repository"):
+            provenance["repository"] = edge["repository"]
         outgoing = edge["source"] == node_id
         peer = nodes[edge["target"] if outgoing else edge["source"]]
         relations.append({
@@ -185,7 +186,8 @@ async def current_graph_node(db, *, runtime, authorized, node_id):
         })
     return {
         **node, "store": "extracted_graph", "workspace_id": authorized.project_id, "state": "ok",
-        "truncated": graph["truncated"], "status": "extracted", "properties": {}, "aliases": [],
+        "truncated": graph["truncated"], "status": "text_match" if node.get("layer") == "evidence" else "extracted",
+        "properties": {}, "aliases": [],
         "source_refs": sorted({edge["cite_as"] for edge in graph["edges"]}),
         "claims": claims, "relations": relations,
     }

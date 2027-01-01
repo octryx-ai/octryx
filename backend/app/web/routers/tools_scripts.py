@@ -13,10 +13,11 @@ from app.services.script import delete_saved_script, save_python_script
 from app.services.secret import resolve_secret_refs, secret_ref_label
 from app.services.tool_config import upsert_tool_config
 from app.services.tool_config.secret_rebind import SecretRebindRequiredError
-from app.web._context import templates
-from app.web._helpers._tool_config_payload import _build_tool_config_payload
-from app.web._helpers.control_plane import _build_tools_context
-from app.web._helpers.page_admin_guard import LoginRequiredError, require_page_admin
+from app.web.context import templates
+from app.web.login_redirect import login_redirect
+from app.web.page_admin_guard import LoginRequiredError, require_page_admin
+from app.web.tool_config_form import build_tool_config_payload
+from app.web.tools_page import build_tools_context
 
 router = APIRouter(route_class=BoundedFormRoute)
 
@@ -40,8 +41,8 @@ async def tools_page(
     try:
         user = await require_page_admin(request, db)
     except LoginRequiredError:
-        return _login_redirect()
-    context = await _build_tools_context(request, db, user=user, script_id=script_id, project_id=project_id)
+        return login_redirect(request)
+    context = await build_tools_context(request, db, user=user, script_id=script_id, project_id=project_id)
     return templates.TemplateResponse(request, "tools.html", context)
 
 
@@ -111,7 +112,7 @@ async def tools_config_save(
         return _login_redirect()
     await require_existing_workspace(db, user.id, project_id or None)
     try:
-        parsed_config = await _build_tool_config_payload(
+        parsed_config = await build_tool_config_payload(
             request,
             db,
             tool_name=tool_name,
@@ -151,7 +152,7 @@ async def tools_config_test(
         return _login_redirect()
     await require_existing_workspace(db, user.id, project_id or None)
     try:
-        parsed_config = await _build_tool_config_payload(
+        parsed_config = await build_tool_config_payload(
             request,
             db,
             tool_name=tool_name,
@@ -166,7 +167,7 @@ async def tools_config_test(
     resolved_config = await resolve_secret_refs(db, parsed_config, tool_name=tool_name, project_id=project_id or None,
                                             purpose="connector.connection_test")
 
-    context = await _build_tools_context(
+    context = await build_tools_context(
         request,
         db,
         user=user,

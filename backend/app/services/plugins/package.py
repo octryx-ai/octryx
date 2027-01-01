@@ -7,8 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from octryx_plugins.manifest import MANIFEST_FILE, Manifest, ManifestError, issue
+
 from ..skill_catalog.bundle import MAX_BUNDLE_BYTES, MAX_BUNDLE_FILES, MAX_FILE_BYTES, BundleError, normalize_path
-from .manifest import MANIFEST_FILE, Manifest, ManifestError, issue
 from .manifest_parse import parse_manifest
 from .package_content import RoleContent, SkillContent, WorkflowContent, _document, _role, _skill, _workflow
 
@@ -72,10 +73,10 @@ def _checked(entries: list[tuple[str, bytes]]) -> dict[str, bytes]:
 
 
 def files_from_zip(data: bytes) -> dict[str, bytes]:
-    from ..skill_catalog.archive import _zip_files
+    from ..skill_catalog.archive import read_archive
 
     try:
-        return _checked([(path, content) for path, content, _ in _zip_files(data)])
+        return _checked([(entry.path, entry.content) for entry in read_archive(data)])
     except BundleError as error:
         raise PackageError([issue(error.code, error.message, str(error.details.get("path") or ""))]) from None
 

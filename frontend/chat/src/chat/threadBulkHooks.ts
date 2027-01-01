@@ -146,7 +146,7 @@ export function useThreadBulkDialogOpen(
         const preview = await previewThreadBulkAction(readJson, target, action);
         setDialog((current) => (current?.selection === target ? { ...current, preview } : current));
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Could not check the selection";
+        const message = error instanceof Error ? error.message : "";
         setDialog((current) => (current?.selection === target ? { ...current, error: message } : current));
       }
     },

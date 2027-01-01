@@ -1,6 +1,6 @@
 """Run capability: the workflow is the only execution contract."""
 
-from app.tools.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
+from app.tool_contracts.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_DELIVER, CAPABILITY_READ_ONLY
 
 from .classes import (
     CAPABILITY_CLASSES,

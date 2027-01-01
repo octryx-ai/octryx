@@ -4,8 +4,8 @@
 
 import { useState } from "react";
 import { StatusLabel, type StatusTone } from "../layout/StatusLabel";
-import { WRITE_PLAN_NOTE } from "../chat/approval/writePlanView";
-import { RedactedText } from "../chat/redaction/RedactedText";
+import { WRITE_PLAN_NOTE } from "../features/approval/writePlanView";
+import { RedactedText } from "../features/redaction/RedactedText";
 import { Icon } from "./icons";
 import { decideApproval } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
@@ -22,6 +22,7 @@ import {
   type PhoneDecision,
 } from "./phoneApprovals";
 import { PhonePreview } from "./ApprovalPreview";
+import { useApprovalWatch } from "./useApprovalWatch";
 
 type Props = {
   approval: PhoneApproval;
@@ -41,7 +42,7 @@ function approvalStatus(approval: PhoneApproval, outcome: Outcome, settled: bool
   return outcome
     ? { label: decided, tone: outcome.decision === "approve" ? "neutral" : "problem" }
     : settled
-      ? { label: "Not waiting", tone: "neutral" }
+      ? { label: "No longer waiting", tone: "neutral" }
       : { label: "Waiting for you", tone: "attention" };
 }
 
@@ -92,7 +93,7 @@ function DecisionButtons({ approval, busy, setDenying, decide }: {
   const deny = approval.decisions.find((item) => item.kind === "reject");
   const allow = approval.decisions.find((item) => item.kind === "approve");
   return (
-    <>
+    <div className="m-approval-bar">
       <p className="m-muted">
         {approval.preview === "plan" ? WRITE_PLAN_NOTE : "Only this request. The next one asks again."}
       </p>
@@ -120,7 +121,7 @@ function DecisionButtons({ approval, busy, setDenying, decide }: {
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -150,6 +151,25 @@ function ApprovalDecisions({ approval, outcome, settled, denying, setDenying, re
     <DenyForm reason={reason} setReason={setReason} busy={busy} setDenying={setDenying} decide={decide} />
   ) : (
     <DecisionButtons approval={approval} busy={busy} setDenying={setDenying} decide={decide} />
+  );
+}
+
+// The run or chat that asks, when the approval names one.
+function ApprovalLink({ approval, onOpenRun, onOpenChat }: Pick<Props, "approval" | "onOpenRun" | "onOpenChat">) {
+  const link = phoneApprovalLink(approval);
+  if (!link) return null;
+  return (
+    <button
+      type="button"
+      className="m-approval-link"
+      data-testid="m-approval-link"
+      onClick={() =>
+        link.kind === "run" ? onOpenRun(link.runId, approval.title) : onOpenChat(link.sessionId, approval.title)
+      }
+    >
+      <span>{link.kind === "run" ? "Open the run" : "Open the chat"}</span>
+      <Icon name="chevronRight" size={18} className="m-row-chevron" />
+    </button>
   );
 }
 
@@ -191,7 +211,12 @@ export function ApprovalPage({ approval, workspace, onBack, onSettled, onOpenRun
   const [outcome, setOutcome] = useState<{ decision: PhoneDecision; text: string } | null>(null);
   // Refused because it is not waiting for this person any more (decided elsewhere, gone, out of reach): no buttons.
   const [settled, setSettled] = useState(false);
-  const link = phoneApprovalLink(approval);
+  useApprovalWatch(approval.id, !busy && !outcome && !settled, () => {
+    setSettled(true);
+    setDenying(false);
+    setError("");
+    onSettled();
+  });
   const meta = approvalMeta({
     workspace,
     requestedBy: approval.requestedByName ?? "",
@@ -216,22 +241,15 @@ export function ApprovalPage({ approval, workspace, onBack, onSettled, onOpenRun
             <p className="m-approval-subtitle" data-testid="m-approval-subtitle"><RedactedText value={approval.subtitle} /></p>
           )}
           {meta && <p className="m-muted">{meta}</p>}
-          {link && (
-            <button
-              type="button"
-              className="m-approval-link"
-              data-testid="m-approval-link"
-              onClick={() =>
-                link.kind === "run" ? onOpenRun(link.runId, approval.title) : onOpenChat(link.sessionId, approval.title)
-              }
-            >
-              <span>{link.kind === "run" ? "Open the run" : "Open the chat"}</span>
-              <Icon name="chevronRight" size={18} className="m-row-chevron" />
-            </button>
-          )}
+          <ApprovalLink approval={approval} onOpenRun={onOpenRun} onOpenChat={onOpenChat} />
           <PhonePreview approval={approval} />
           <ApprovalDecisions approval={approval} outcome={outcome} settled={settled} denying={denying}
             setDenying={setDenying} reason={reason} setReason={setReason} busy={busy} decide={decide} />
+          {settled && !outcome && !error && (
+            <p className="m-plan-result" role="status" data-testid="m-approval-gone">
+              This request no longer waits for you: it was already decided, withdrawn, or your access changed.
+            </p>
+          )}
           {error && (
             <p className="m-error" role="alert" data-testid="m-approval-error">
               {error}

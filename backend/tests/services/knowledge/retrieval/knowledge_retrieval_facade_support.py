@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.retrieval.contracts import Evidence, EvidenceKind, RetrievalMode, RetrievalRequest
 from app.services.knowledge.retrieval.errors import KnowledgeIndexUnavailableError
+from app.services.knowledge_contracts.workspace import WorkspaceId
 
 WS = WorkspaceId.parse("3f2b8c1e-9a4d-4e7b-8c21-5d6f7a8b9c0d")
 

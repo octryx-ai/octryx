@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.workflow_runs import refusals
+from app.services.workflow_runs import pause, refusals
+from app.services.workflow_runs.platform import external_writes
 from app.services.workflow_runs.states import PAUSE_PHASE_SCOPE_EXCEEDED
 
 RULES = [{"reason": "outside_phase_tools", "repeat": 3, "action": "pause"},
@@ -28,6 +29,7 @@ def world(monkeypatch):
 
     async def pause(db, run, *, reason, actor_id, detail):
         run.status, run.pause_reason = "paused", reason
+        run.node_state = {**run.node_state, "pause": {"reason": reason, **detail}}  # as pause_run stores it
         calls["paused"].append((reason, detail))
 
     async def restart(db, run, node_id, *, actor_id):
@@ -75,6 +77,91 @@ async def test_editing_a_protected_test_goes_back_to_reproduce_when_the_turn_end
     assert run.context["change_plan_reason"]["from"] == "fix" and "test file" in run.context["change_plan_reason"][
         "refusal"]
     assert await refusals.apply_pending_change_plan(None, run) is False
+
+
+@pytest.mark.asyncio
+async def test_going_back_forgets_only_delivered_comments_before_the_restart(world, monkeypatch):
+    run, _calls = world
+    sent = {"state": "delivered", "ref": "r", "step": "act", "receipt": {}}
+    kept = {"jira.comment:unclear": {**sent, "state": external_writes.DISPATCHING},
+            "jira.comment:unsent": {**sent, "state": "not_sent"},
+            **dict.fromkeys(("jira.issue:ticket", "jira.link:PAY-1", "tool_step:act:a"), sent)}
+    stored = {**kept, **dict.fromkeys(("jira.comment:a", "jira.round_comment:a", "scm_comment:a"), sent)}
+    run.context = {external_writes.WRITES_KEY: stored}
+    at_restart = []
+
+    async def restart(db, run, node_id, *, actor_id):
+        at_restart.append((node_id, external_writes.writes(run)))
+        run.status, run.pause_reason = "running", None
+
+    monkeypatch.setattr("app.services.workflow_runs.engine.restart_at", restart)
+    run.pause_reason = PAUSE_PHASE_SCOPE_EXCEEDED
+    assert await refusals.apply_pending_change_plan(None, run) is False  # paused, but nothing pending
+    assert external_writes.writes(run) == stored
+    test = {"file_path": "test/x_test.dart"}
+    assert await refusals.react(None, run, tool="Edit", reason="protected_path", tool_input=test) == "change_plan"
+    run.pause_reason = "budget_limit"
+    assert await refusals.apply_pending_change_plan(None, run) is False  # pending, but paused for something else
+    assert external_writes.writes(run) == stored
+    run.pause_reason = PAUSE_PHASE_SCOPE_EXCEEDED
+    assert await refusals.apply_pending_change_plan(None, run) is True
+    assert at_restart == [("reproduce", kept)] and external_writes.writes(run) == kept
+
+
+@pytest.fixture
+def continued(world, monkeypatch):
+    run, _calls = world
+    sent = {"state": "delivered", "ref": "r", "step": "act", "receipt": {}}
+    run.context = {external_writes.WRITES_KEY: {
+        "jira.comment:a": sent, "jira.comment:unclear": {**sent, "state": external_writes.DISPATCHING}}}
+    seen = {"restarted": [], "redriven": []}
+
+    async def restart(db, run, node_id, *, actor_id):
+        seen["restarted"].append((node_id, actor_id, sorted(external_writes.writes(run))))
+        run.status, run.pause_reason = "running", None
+
+    async def started(db, run):
+        return True
+
+    monkeypatch.setattr("app.services.workflow_runs.engine.restart_at", restart)
+    monkeypatch.setattr("app.services.workflow_runs.automation.is_action_started", started)
+    monkeypatch.setattr("app.services.workflow_runs.automation.mark_redrive", seen["redriven"].append)
+    monkeypatch.setattr(pause, "record_decision", lambda *args, **kwargs: None)
+    return run, seen
+
+
+async def _continue(run):
+    await pause.continue_run(None, run, user=SimpleNamespace(id="user-1"), k=1, is_admin=False)
+
+
+@pytest.mark.asyncio
+async def test_continue_before_the_turn_ended_goes_back_as_the_pending_plan_change(continued):
+    run, seen = continued
+    test = {"file_path": "test/x_test.dart"}
+    assert await refusals.react(None, run, tool="Edit", reason="protected_path", tool_input=test) == "change_plan"
+    await _continue(run)
+    assert seen == {"restarted": [("reproduce", "user-1", ["jira.comment:unclear"])], "redriven": [run]}
+    assert run.context["change_plan_reason"]["from"] == "fix"
+    assert await refusals.apply_pending_change_plan(None, run) is False  # the ended turn finds nothing left to do
+    assert len(seen["restarted"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stale", [None, {"node_id": "reproduce", "from": "fix"},
+                                   {"node_id": "plan", "from": "reproduce"}])
+async def test_a_plain_continue_stays_as_it_was_even_with_a_stale_plan_change(continued, stale):
+    run, seen = continued
+    if stale:
+        run.context = {**run.context, refusals.PENDING_KEY: stale}
+    run.status, run.pause_reason = "paused", PAUSE_PHASE_SCOPE_EXCEEDED
+    run.current_node_id = "reproduce"
+    run.node_state = {"pause": {"phase": "reproduce", "resume": {"kind": "restart", "node_id": "reproduce"}}}
+    before = dict(run.context)
+    assert await refusals.apply_pending_change_plan(None, run) is False
+    await _continue(run)
+    assert seen == {"restarted": [("reproduce", "user-1", ["jira.comment:a", "jira.comment:unclear"])],
+                    "redriven": [run]}
+    assert run.context == before
 
 
 @pytest.mark.asyncio

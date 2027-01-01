@@ -50,7 +50,7 @@ async def _start_target(db: AsyncSession, *, user: User, scope: str, raw: Any, r
 
 
 async def _refuse_flow_on_work_item(db: AsyncSession, workflow_key: str, scope: str | None) -> None:
-    from ..flows.dispatch_guard import is_flow_workflow
+    from ..flow_tasks import is_flow_workflow
 
     # A flow's outcomes are a brief's (done, stopped), not a Work item's: started on one it would move the item.
     if await is_flow_workflow(db, workflow_key, scope):

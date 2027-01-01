@@ -60,8 +60,8 @@ function makeLoader(stubs) {
   return (relative) => load(path.join(ADMIN, relative));
 }
 
-const loadModule = makeLoader({ "/utils/adminPanelHelpers": { readJson: recordedRead } });
-const { AdminNavigationContext } = loadModule("adminNavigation.ts");
+const loadModule = makeLoader({ "/adminPanelHelpers": { readJson: recordedRead } });
+const { AdminNavigationContext } = loadModule("../features/navigation/adminNavigation.ts");
 const { AdminSchedulersTab } = loadModule("components/AdminSchedulersTab.tsx");
 const { useAdminWorkflowState } = loadModule("hooks/useAdminWorkflowState.ts");
 const { useAdminTaskSchedulerActions } = loadModule("hooks/useAdminTaskSchedulerActions.ts");

@@ -39,6 +39,8 @@ def client_copy(tmp_path) -> Path:
     shutil.copytree(CLIENT_DIR / "octryx_claude", copy / "octryx_claude",
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(CLIENT_DIR / "pyproject.toml", copy / "pyproject.toml")
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copy(CLIENT_DIR / name, copy / name)
     return copy
 
 
@@ -189,6 +191,10 @@ def test_wheel_layout_metadata_and_record(client_copy):
         assert "octryx_claude/_platform_scripts/transcript_secrets.py" in names
         assert "octryx_claude/_platform_scripts/secret_patterns.py" in names
         assert not [name for name in names if "tests/" in name or "__pycache__" in name]
+        assert "License-Expression: Apache-2.0" in metadata
+        for notice in ("LICENSE", "NOTICE"):
+            assert f"License-File: {notice}" in metadata
+            assert wheel.read(f"{dist_info}/licenses/{notice}") == (CLIENT_DIR / notice).read_bytes()
         assert f"Version: {built.version}" in metadata
         assert "Requires-Python: >=3.11" in metadata
         assert "Requires-Dist: httpx==0.28.1" in metadata

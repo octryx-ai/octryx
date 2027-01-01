@@ -5,11 +5,10 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, UniqueConstraint, event
-from sqlalchemy.orm import Mapper
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, String, UniqueConstraint
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -75,14 +74,6 @@ class SourceWatch(WorkspaceBound, Base):
     last_polled_at = Column(DateTime, nullable=True)
     last_error = Column(String(500), nullable=True)
     created_at = Column(DateTime, nullable=False, default=utc_now)
-
-
-@event.listens_for(Mapper, "after_configured")
-def _register_work_item_events() -> None:
-    # Work item events belong to the model: any process that maps the models (the app, a worker, a script) emits them.
-    from ...services.flows.trigger_work_items import register_work_item_events
-
-    register_work_item_events()
 
 
 __all__ = ["SourceWatch", "TriggerDelivery", "TriggerEvent"]

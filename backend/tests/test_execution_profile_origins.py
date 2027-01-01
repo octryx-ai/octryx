@@ -6,7 +6,7 @@ from app.services.product_run.turn_outcome import gate_move
 from app.services.run_capability import decide_run_capability
 from app.services.session.execution_gate import evaluate_execution_gate
 from app.services.worker_execution_profile import build_worker_execution_profile, worker_turn_refusal
-from app.services.workflow_contracts.decisions import ALLOW_CHANGES, CAPABILITY_ESCALATION_DECISION
+from app.services.workflow_selection.decisions import ALLOW_CHANGES, CAPABILITY_ESCALATION_DECISION
 
 CHANGE_WORKFLOW = {"source": "db", "status": "matched", "workflow_contract": {"capability_class": "change"}}
 

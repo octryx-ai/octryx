@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 from sqlalchemy import event
 
+from app.metrics import attribution
 from app.models import UsageEvent, WorkflowRun
-from app.services.observability import agent_metrics, attribution, maintenance_metrics, run_quality_metrics
+from app.services.observability import agent_metrics, maintenance_metrics, run_quality_metrics
 from app.time_utils import utc_now
 from tests.observability_support import admin_user, call_as, session_for, workspace
 

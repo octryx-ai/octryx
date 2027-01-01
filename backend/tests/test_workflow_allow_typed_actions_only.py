@@ -46,6 +46,6 @@ async def test_a_free_tool_step_is_dispatched_as_not_typed(monkeypatch):
     run = SimpleNamespace(id="r1", context={}, node_state={"entry": 1}, current_node_id="act", requested_by="u1",
                           project_id=None, created_at=None, ticket_key=None, repository=None, branch=None,
                           workflow_key="w")
-    node = PhasedNode("act", "platform_action", "Comment", {"tool": "add_jira_comment", "arguments": {"body": "q"}})
+    node = PhasedNode("act", "platform_action", "Comment", {"tool": "get_jira_ticket", "arguments": {"ticket_id": "q"}})
     await platform_actions.run_platform_action(_Db(), run, node)
-    assert seen == {"tool": "add_jira_comment", "typed_action": False}
+    assert seen == {"tool": "get_jira_ticket", "typed_action": False}

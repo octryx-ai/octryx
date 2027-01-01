@@ -24,9 +24,9 @@ from app.services.database_tool.query_runs import (
 )
 from app.services.database_tool.runtime_policy import database_runtime_profile
 from app.services.error_facts import error_text
+from app.tool_contracts.context import ToolContext
 
 from ...models import DatabaseConnector, DatabaseQueryTool
-from ...tools.context import ToolContext
 from .connector_engine import get_connector_engine, resolve_connector_config
 from .parameters import (
     DatabaseToolParameterError,

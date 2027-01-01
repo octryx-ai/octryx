@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..model_access.policy import MODEL_POLICY_CONFIG_KEY, model_alias_access_decision
 from ..model_catalog.clearance import cleared_for
 from ..model_catalog.contract import CAPABILITY_KEYS
-from ..model_gateway.litellm.policy import MODEL_POLICY_CONFIG_KEY, model_alias_access_decision
 
 GATEWAY_DRIVER = "litellm_gateway"
 

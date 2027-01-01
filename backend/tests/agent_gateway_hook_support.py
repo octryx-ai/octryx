@@ -44,7 +44,7 @@ def decide_hook_input(
     key: bytes, *, session_key: str, run_id: str, tool_input: dict, tool_use_id: str = "toolu_decide_1",
     nonce: str | None = None,
 ) -> dict:
-    from app.services.agent_gateway.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL
+    from app.services.gateway_actions.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL
 
     nonce = nonce or secrets.token_hex(16)
     ts = int(time.time())

@@ -3,14 +3,11 @@
 // the phone passes its own request function, which renews the phone session.
 
 import type { ReactNode } from "react";
-import { PluginFrame } from "../admin/components/plugins/PluginFrame";
-import { type PluginViewer } from "../admin/components/plugins/usePluginFrame";
-import type { Fetcher } from "../admin/components/plugins/pluginUiApi";
-import type { PluginSlotEntry } from "../admin/components/plugins/pluginUiModel";
-import { api } from "./mobileSession";
+import { PluginFrame } from "../features/plugins/PluginFrame";
+import { type PluginViewer } from "../features/plugins/usePluginFrame";
+import type { PluginSlotEntry } from "../features/plugins/pluginUiModel";
 import { DetailHeader } from "./PageHeader";
-
-const phoneFetch: Fetcher = (path, init) => api(path, init);
+import { phoneFetch } from "./phoneFetch";
 
 export function PluginPage({ entry, workspaceId, workspaceName, viewer, switcher, onBack }: {
   entry: PluginSlotEntry;
@@ -31,5 +28,3 @@ export function PluginPage({ entry, workspaceId, workspaceName, viewer, switcher
     </div>
   );
 }
-
-export { phoneFetch };

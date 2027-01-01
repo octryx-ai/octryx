@@ -28,11 +28,11 @@
   --ds-space-6: 1.5rem;
   --ds-space-8: 2rem;
   --ds-space-10: 2.5rem;
-  /* Radii: 4 small parts (badge, checkbox), 8 controls and rows, 12 cards and panels, 16 sheets and shell. */
+  /* Radii: 4 small parts (badge, checkbox), 6 controls and rows, 8 cards and panels, 12 sheets and shell. */
   --ds-radius-sm: 0.25rem;
-  --ds-radius-md: 0.5rem;
-  --ds-radius-lg: 0.75rem;
-  --ds-radius-xl: 1rem;
+  --ds-radius-md: 0.375rem;
+  --ds-radius-lg: 0.5rem;
+  --ds-radius-xl: 0.75rem;
   --ds-radius-pill: 999px;
   /* Controls (buttons, inputs, selects): one height per size. The phone uses lg and touch. */
   --ds-control-sm: 1.75rem;
@@ -44,8 +44,8 @@
   --ds-icon-md: 1rem;
   --ds-icon-lg: 1.25rem;
 
-  /* Text on the accent colour (cream in dark, taupe in light). */
-  --ds-on-accent: var(--brand-taupe-deep, #1f1c17);
+  /* Text on the accent colour. */
+  --ds-on-accent: var(--cs-on-accent);
 
   --ds-row-height: 36px;
   --ds-cell-pad-x: 0.75rem;
@@ -86,6 +86,6 @@
 }
 
 [data-theme="light"] {
-  --ds-on-accent: #ffffff;
+  --ds-on-accent: var(--cs-on-accent);
   --ds-backdrop: rgba(30, 29, 26, 0.28);
 }

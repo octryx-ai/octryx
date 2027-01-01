@@ -13,7 +13,7 @@ from app.services.agent_board.takeover_listing import takeover_views
 from ....db import get_db
 from ....models import AgentBoardMessage, User, WorkItem
 from ....schemas.core.workspace_ref import WorkspaceId
-from ....services.access_control import _user_is_admin
+from ....services.access_control import user_is_admin
 from ....services.agent_board.action_needed import action_needed, resolve_message_notifications, sync_notifications
 from ....services.agent_board.envelope import RECIPIENT_USER, envelopes
 from ....services.agent_board.messages import AUTHOR_HUMAN, Author, decide, redact
@@ -136,7 +136,7 @@ async def list_action_needed(
     items = await action_needed(db, current_user.id)
     await sync_notifications(db, current_user.id, items)
     await db.commit()
-    platform_admin = await _user_is_admin(db, current_user.id)
+    platform_admin = await user_is_admin(db, current_user.id)
     return {"count": len(items), "items": items,
             "viewer": {"user_id": current_user.id, "can_admin": platform_admin}}
 

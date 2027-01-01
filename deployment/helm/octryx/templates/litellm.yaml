@@ -1,3 +1,4 @@
+{{- if .Values.model.bundledGateway }}
 # The bundled LiteLLM's settings: no message, spend or error logging and no callbacks, so prompts and answers never
 # land in its database.
 apiVersion: v1
@@ -13,3 +14,5 @@ data:
     general_settings:
       disable_spend_logs: true
       disable_error_logs: true
+
+{{- end }}

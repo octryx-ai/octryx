@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import type { AccessMode } from "./connectorTypes";
+import type { AccessMode } from "../../../features/workspaceKnowledge/connectorTypes";
 import { connectionRepositoriesApi } from "./connectionRepositoriesApi";
 import type { ConnectionRepository, ConnectionWorkspace, RepositoryConnection } from "./connectionRepositoriesApi";
 import { addRepositoryToWorkspaces, defaultWorkspaceSelection, orderedWorkspaces } from "./connectionRepositoryModel";
 import type { WorkspaceSaveResult } from "./connectionRepositoryModel";
-import { refProblem } from "./gitRepositoryScope";
+import { refProblem } from "../../../features/workspaceKnowledge/gitRepositoryScope";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 

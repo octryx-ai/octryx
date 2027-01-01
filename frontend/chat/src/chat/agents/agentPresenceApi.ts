@@ -1,4 +1,4 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 
 export function loadAgentPresence(projectId: string): Promise<unknown> {
   return readJson<unknown>(`/api/v1/agent-gateway/presence?project_id=${encodeURIComponent(projectId)}`);

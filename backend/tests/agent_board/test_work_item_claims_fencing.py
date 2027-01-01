@@ -81,19 +81,18 @@ async def test_reads_are_not_fenced_and_a_bad_epoch_is_refused(db):
 
 def test_the_protocol_dispatch_fences_the_five_write_tools():
     from app.services.agent_board.fencing import FENCED_TOOLS
-    from app.services.mcp_secure_work_tools import MCP_SECURE_WORK_TOOL_HANDLERS
+    from app.services.secure_work.agent_actions.handlers import WORK_ACTION_HANDLERS
 
-    wrapped = fenced_handlers(MCP_SECURE_WORK_TOOL_HANDLERS, headers={})
+    wrapped = fenced_handlers(WORK_ACTION_HANDLERS, headers={})
     assert FENCED_TOOLS == {"work_item_transition", "work_item_note", "change_units_plan", "change_plan_generate",
                             "change_plan_decide"}
-    assert {name for name, handler in wrapped.items() if handler is not MCP_SECURE_WORK_TOOL_HANDLERS[name]} == \
-        FENCED_TOOLS
+    assert {name for name, handler in wrapped.items() if handler is not WORK_ACTION_HANDLERS[name]} == FENCED_TOOLS
 
 
 @pytest.mark.asyncio
 async def test_the_mcp_protocol_dispatches_secure_work_tools_through_the_fence(monkeypatch):
     from app.services import mcp_knowledge_protocol as protocol
-    from app.services.mcp_secure_work_tools import MCP_SECURE_WORK_TOOL_HANDLERS
+    from app.services.secure_work.agent_actions.handlers import WORK_ACTION_HANDLERS
 
     seen = {}
 
@@ -104,5 +103,5 @@ async def test_the_mcp_protocol_dispatches_secure_work_tools_through_the_fence(m
     monkeypatch.setattr(protocol, "_authenticated_context", lambda ctx: ("user-1", None, "grant-1", ("work:manage",)))
     monkeypatch.setattr(protocol, "run_secure_work_tool", capture)
     await protocol._call_secure_work_tool(None, "work_item_note", {"work_item": "BRD-1"})
-    assert seen["work_item_note"] is not MCP_SECURE_WORK_TOOL_HANDLERS["work_item_note"]
-    assert seen["work_item_find"] is MCP_SECURE_WORK_TOOL_HANDLERS["work_item_find"]
+    assert seen["work_item_note"] is not WORK_ACTION_HANDLERS["work_item_note"]
+    assert seen["work_item_find"] is WORK_ACTION_HANDLERS["work_item_find"]

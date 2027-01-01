@@ -7,7 +7,7 @@ import pytest
 from app.services.knowledge.access.authorization import authorize_tool_workspace, authorize_workspace
 from app.services.knowledge.ledger.errors import WorkspaceNotAccessibleError
 from app.services.knowledge.projection.projector import EvidenceProjector
-from app.tools.definitions.knowledge_evidence import MAX_TOOL_RESULT_LIMIT
+from app.tool_definitions.knowledge_evidence import MAX_TOOL_RESULT_LIMIT
 from app.tools.knowledge_evidence.search import KnowledgeSearchTool
 from app.tools.registry import TOOL_REGISTRY
 from tests.knowledge_evidence_runtime_support import build_runtime
@@ -25,10 +25,10 @@ from tests.support.knowledge_evidence_s3_support import FakeS3Client
 
 
 def test_the_tool_schema_exposes_no_workspace_or_project_property():
-    from app.tools.definitions import get_all_definitions
+    from app.tool_definitions import get_all_definitions
 
     schema = get_all_definitions()["knowledge_search"]["function"]["parameters"]["properties"]
-    assert set(schema) == {"query", "limit", "products", "version"}
+    assert set(schema) == {"query", "limit", "products", "version", "as_of", "observed_on"}
     for forbidden in ("project_id", "workspace_id", "workspace", "database", "bucket"):
         assert forbidden not in schema
     assert "knowledge_search" in TOOL_REGISTRY

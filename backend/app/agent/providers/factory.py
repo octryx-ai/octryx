@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_PERMANENT, ProviderRuntimeError
+from app.agent.contracts.provider_drivers import SUPPORTED_DRIVERS_MESSAGE, infer_provider_runtime
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_PERMANENT, ProviderRuntimeError
 
 from .base import BaseLLMProvider
-from .provider_registry import SUPPORTED_DRIVERS_MESSAGE, infer_provider_runtime
 
 
 def get_provider(

@@ -22,15 +22,18 @@ class OperationSpec:
     key: str
     kind: OperationKind
     parameters: frozenset[str]
+    optional: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         if type(self.key) is not str or not _OPERATION_KEY.fullmatch(self.key):
             raise ValueError("operation key must be a versioned lower-case identifier")
         if type(self.kind) is not OperationKind:
             raise TypeError("kind must be an OperationKind")
-        if not all(type(name) is str and _PARAMETER_NAME.fullmatch(name) for name in self.parameters):
+        names = (*self.parameters, *self.optional)
+        if not all(type(name) is str and _PARAMETER_NAME.fullmatch(name) for name in names):
             raise ValueError("parameter names must be lower-case identifiers")
         object.__setattr__(self, "parameters", frozenset(self.parameters))
+        object.__setattr__(self, "optional", frozenset(self.optional))
 
 
 _READ = OperationKind.READ
@@ -53,6 +56,8 @@ SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED_VERSION = "search_evidence_lexical_pair_scop
 SEARCH_EVIDENCE_VECTOR = "search_evidence_vector_v3"
 SEARCH_EVIDENCE_VECTOR_SCOPED = "search_evidence_vector_scoped_v3"
 SEARCH_EVIDENCE_VECTOR_SCOPED_VERSION = "search_evidence_vector_scoped_version_v3"
+# Per revision: its indexed spans, and how many of them the reader can find by vector in one space.
+COUNT_REVISION_VECTORS = "count_revision_vectors_v1"
 
 
 def set_vector_operation(space_key: str) -> str:
@@ -65,6 +70,15 @@ def read_vector_operation(space_key: str) -> str:
 
 def _spec(key: str, kind: OperationKind, *parameters: str) -> OperationSpec:
     return OperationSpec(key=key, kind=kind, parameters=frozenset(parameters))
+
+
+# Revisions a search leaves out before its bound applies; every search accepts it, none requires it.
+EXCLUDED_REVISIONS = "excluded_revisions"
+REVISIONS = "revisions"
+
+
+def _search(key: str, *parameters: str) -> OperationSpec:
+    return OperationSpec(key, _READ, frozenset(parameters), optional=frozenset({EXCLUDED_REVISIONS}))
 
 
 _ONE = ("term",)
@@ -84,15 +98,16 @@ _SPECS: list[OperationSpec] = [
     _spec(DELETE_EVIDENCE, _WRITE, "evidence_key"),
     _spec(COUNT_EVIDENCE_BY_KEY, _READ, "evidence_key"),
     _spec(MARK_UNMARKED_EVIDENCE, _WRITE, "acl_keys", "cap"),
-    _spec(SEARCH_EVIDENCE_LEXICAL, _READ, *_ONE, "principals", "cap"),
-    _spec(SEARCH_EVIDENCE_LEXICAL_PAIR, _READ, *_PAIR, "principals", "cap"),
-    _spec(SEARCH_EVIDENCE_LEXICAL_SCOPED, _READ, *_ONE, "products", "principals", "cap"),
-    _spec(SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED, _READ, *_PAIR, "products", "principals", "cap"),
-    _spec(SEARCH_EVIDENCE_LEXICAL_SCOPED_VERSION, _READ, *_ONE, "products", "version", "principals", "cap"),
-    _spec(SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED_VERSION, _READ, *_PAIR, "products", "version", "principals", "cap"),
-    _spec(SEARCH_EVIDENCE_VECTOR, _READ, "space", "vector", "principals", "k"),
-    _spec(SEARCH_EVIDENCE_VECTOR_SCOPED, _READ, "space", "vector", "products", "principals", "k"),
-    _spec(SEARCH_EVIDENCE_VECTOR_SCOPED_VERSION, _READ, "space", "vector", "products", "version", "principals", "k"),
+    _search(SEARCH_EVIDENCE_LEXICAL, *_ONE, "principals", "cap"),
+    _search(SEARCH_EVIDENCE_LEXICAL_PAIR, *_PAIR, "principals", "cap"),
+    _search(SEARCH_EVIDENCE_LEXICAL_SCOPED, *_ONE, "products", "principals", "cap"),
+    _search(SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED, *_PAIR, "products", "principals", "cap"),
+    _search(SEARCH_EVIDENCE_LEXICAL_SCOPED_VERSION, *_ONE, "products", "version", "principals", "cap"),
+    _search(SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED_VERSION, *_PAIR, "products", "version", "principals", "cap"),
+    _search(SEARCH_EVIDENCE_VECTOR, "space", "vector", "principals", "k"),
+    _search(SEARCH_EVIDENCE_VECTOR_SCOPED, "space", "vector", "products", "principals", "k"),
+    _search(SEARCH_EVIDENCE_VECTOR_SCOPED_VERSION, "space", "vector", "products", "version", "principals", "k"),
+    _spec(COUNT_REVISION_VECTORS, _READ, "space", REVISIONS, "principals"),
 ]
 
 
@@ -130,9 +145,12 @@ def operation_keys() -> frozenset[str]:
 
 __all__ = [
     "COUNT_EVIDENCE_BY_KEY",
+    "COUNT_REVISION_VECTORS",
     "DELETE_EVIDENCE",
+    "EXCLUDED_REVISIONS",
     "MARK_UNMARKED_EVIDENCE",
     "OPERATIONS",
+    "REVISIONS",
     "SEARCH_EVIDENCE_LEXICAL",
     "SEARCH_EVIDENCE_LEXICAL_PAIR",
     "SEARCH_EVIDENCE_LEXICAL_PAIR_SCOPED",

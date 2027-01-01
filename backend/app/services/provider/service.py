@@ -9,13 +9,13 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...agent.contracts.provider_drivers import infer_provider_runtime, provider_supports_model_sync
 from ...agent.providers import get_provider as get_provider_client
-from ...agent.providers import infer_provider_runtime, provider_supports_model_sync
 from ...models import LLMModel, LLMProvider
 from ...schemas.operations.provider import ModelResponse, ProviderCreate, ProviderResponse
-from ...services.control_plane.provider_auth import provider_secret_scope
 from ...services.secret import set_secret_value
 from ...time_utils import utc_now
+from ..provider_credentials import provider_secret_scope
 from .driver_policy import require_supported_driver
 from .model_sync import (
     apply_model_sync_provider_metadata,
@@ -25,6 +25,7 @@ from .model_sync import (
     normalize_model_catalog_payload,
     raise_model_sync_http_error,
 )
+from .synced_model import create_synced_model_if_missing
 
 BuildProviderClientKwargs = Callable[[AsyncSession, LLMProvider], Awaitable[dict[str, object]]]
 ProviderSyncResponse = dict[str, Any]
@@ -65,6 +66,7 @@ async def sync_provider_models(
     *,
     provider_id: str,
     build_provider_client_kwargs_async_func: BuildProviderClientKwargs,
+    actor_user_id: str | None = None,
 ) -> ProviderSyncResponse:
     provider = await _get_provider_or_404(db, provider_id=provider_id)
     supports_model_sync = provider_supports_model_sync(driver=provider.driver)
@@ -84,6 +86,7 @@ async def sync_provider_models(
             db,
             provider=provider,
             build_provider_client_kwargs_async_func=build_provider_client_kwargs_async_func,
+            actor_user_id=actor_user_id,
         )
     except Exception as exc:
         total_models, active_models = await _provider_model_counts(db, provider_id=provider.id)
@@ -199,6 +202,7 @@ async def _sync_provider_models_from_runtime(
     *,
     provider: LLMProvider,
     build_provider_client_kwargs_async_func: BuildProviderClientKwargs,
+    actor_user_id: str | None,
 ) -> tuple[int, int, int]:
     client_factory = _resolve_provider_client()
     client = None
@@ -211,10 +215,11 @@ async def _sync_provider_models_from_runtime(
         models, models_ignored = normalize_model_catalog_payload(raw_models)
         models_seen = len(models)
         for model_payload in models:
-            added_model = await _create_synced_model_if_missing(
+            added_model = await create_synced_model_if_missing(
                 db,
                 provider=provider,
                 model_payload=model_payload,
+                actor_user_id=actor_user_id,
             )
             if added_model is not None:
                 db.add(added_model)
@@ -224,39 +229,6 @@ async def _sync_provider_models_from_runtime(
             await client.close()
     await db.flush()
     return models_added, models_seen, models_ignored
-
-
-async def _create_synced_model_if_missing(
-    db: AsyncSession,
-    *,
-    provider: LLMProvider,
-    model_payload: dict[str, object],
-) -> LLMModel | None:
-    model_id = model_payload.get("id")
-    if not isinstance(model_id, str) or not model_id:
-        return None
-
-    existing = await db.execute(
-        select(LLMModel).where(
-            LLMModel.provider_id == provider.id,
-            LLMModel.model_id == model_id,
-        )
-    )
-    if existing.scalar_one_or_none():
-        return None
-
-    display_name = model_payload.get("name")
-    context_length = model_payload.get("context_length")
-    return LLMModel(
-        id=str(uuid.uuid4()),
-        provider_id=provider.id,
-        model_id=model_id,
-        display_name=display_name if isinstance(display_name, str) else model_id,
-        context_length=context_length if isinstance(context_length, int) else None,
-        supports_streaming=True,
-        supports_tools=bool(model_payload.get("supports_tools", False)),
-        supports_vision=bool(model_payload.get("supports_vision", False)),
-    )
 
 
 def _serialize_provider(provider: LLMProvider, model_count: int) -> ProviderResponse:

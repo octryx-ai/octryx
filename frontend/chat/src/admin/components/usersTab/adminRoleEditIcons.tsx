@@ -1,21 +1,4 @@
-// Icons of the role edit panel: close and shield.
-
-export function CloseIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      aria-hidden="true"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <path d="M5 5 15 15M15 5 5 15" />
-    </svg>
-  );
-}
+// Icon of the role edit panel: the shield of a protected core role.
 
 export function ShieldIcon() {
   return (

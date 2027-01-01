@@ -81,10 +81,11 @@ const openRowMenu = async (view, name) => {
   return view.root.findAll((node) => node.props.role === "menuitem").map((node) => text(node));
 };
 
-test("a source row opens its panel; Sync now, Pause, Edit and Releases sit in its ⋯ menu, Remove last", async () => {
+test("a source row opens its panel and holds one named refresh; Sync now, Pause, Edit and Releases sit in its ⋯ menu, Remove last", async () => {
   const { view } = await mountWithConnector();
   const row = view.root.find((node) => node.type === "tr" && node.props["data-row-key"] === "jira-shop");
-  assert.equal(row.findAll((node) => node.type === "button" && !node.props["aria-haspopup"]).length, 0, "no buttons in the row itself");
+  assert.deepEqual(row.findAll((node) => node.type === "button" && !node.props["aria-haspopup"]).map((node) => node.props["aria-label"]),
+    ["Sync jira-shop now"], "the refresh icon is the only button in the row itself");
   assert.deepEqual(await openRowMenu(view, "jira-shop"), ["Sync now", "Pause", "Edit", "Releases", "Remove"]);
   act(() => view.unmount());
 });

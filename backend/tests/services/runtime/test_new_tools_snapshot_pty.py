@@ -5,8 +5,31 @@ from __future__ import annotations
 import sys
 
 import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.models import SystemConfig
+from app.services.persistent_process_runtime import service as process_runtime
 from tests.support.new_tools_support import _Ctx
+
+
+@pytest_asyncio.fixture
+async def stored_hard_sandbox(tmp_path, monkeypatch):
+    # The runtime's session factory is process-wide: one left behind by an earlier test may be bound to a connection
+    # that test has closed. This database lives exactly as long as the test, and the previous factory is put back.
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'runtime_settings.db'}")
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(SystemConfig.__table__.create)
+        sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with sessions() as session:
+            session.add(SystemConfig(key="agent.execution_runtime_sandbox_mode", value="hard"))
+            await session.commit()
+        with monkeypatch.context() as patch:
+            patch.setattr(process_runtime, "_async_session_factory", sessions)
+            yield
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -65,17 +88,22 @@ async def test_snapshot_diff(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(sys.platform == "win32", reason="PTY not available on Windows")
-async def test_pty_create_and_close():
+async def test_pty_create_and_close(stored_hard_sandbox):
     from app.services.pty import PTYManager
 
     mgr = PTYManager()
-    session = await mgr.create(command="/bin/echo")
-    assert session.status == "running"
-    assert session.pid > 0
-    assert session.master_fd > 0
-    assert session.execution_runtime["runtime_kind"] == "pty"
-    mgr.close(session.id)
-    assert session.id not in [s["id"] for s in mgr.list()]
+    try:
+        session = await mgr.create(command="/bin/echo")
+        assert session.status == "running"
+        assert session.pid > 0
+        assert session.master_fd > 0
+        assert session.execution_runtime["runtime_kind"] == "pty"
+        # Not the default ("compat"): the value was read from the stored row.
+        assert session.execution_runtime["sandbox_mode"] == "hard"
+        mgr.close(session.id)
+        assert session.id not in [s["id"] for s in mgr.list()]
+    finally:
+        mgr.stop_all()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="PTY not available on Windows")

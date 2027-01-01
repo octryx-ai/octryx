@@ -11,7 +11,7 @@ from app.tools.context import ToolContext
 from ...services.coding_validation import build_validation_outcome
 from ...services.execution_runtime.foreign_build_guard import runtime_refusal
 from ...services.process_output_redaction import redact_process_output
-from ...services.session.workspace_sync import (
+from ...services.session_workspace.workspace_sync import (
     capture_workspace_file_snapshot,
     resolve_workspace_sync_policy,
     sync_workspace_changes_since_snapshot,
@@ -22,7 +22,7 @@ from ...services.workspace_change_safety import (
     workspace_has_dirty_files,
 )
 from ._runtime_cli_helpers import _ensure_repository_for_write, _truncate, detect_system_context
-from ._runtime_execution_events import build_execution_event, execution_status_from_exit_code
+from .execution_events import build_execution_event, execution_status_from_exit_code
 
 
 @dataclass(frozen=True, kw_only=True)

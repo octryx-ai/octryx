@@ -7,12 +7,12 @@ import contextlib
 import logging
 import secrets
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from typing import Any
 
 from ...models import AuditLog, UserDevice
-from ...time_utils import utc_now
-from ..data_access import as_viewer
+from . import channel_lease
+from .channel_drain import closed_within, stop_loops
 from .channel_protocol import (
     CLOSE_FORBIDDEN,
     CLOSE_PROTOCOL,
@@ -42,7 +42,7 @@ from .credential import DeviceCredential, resolve_device_credential
 from .hub import device_hub
 from .registry import report_device_state
 from .runner_pool import RUNNER_SERVICE_KIND
-from .runner_tenant import runner_channel_viewer
+from .turn_outbox import TurnOutbox
 
 logger = logging.getLogger(__name__)
 
@@ -66,17 +66,12 @@ class DeviceChannelSession:
         self.connection: DeviceChannelConnection | None = None
         self._last_recheck = self._last_seen = 0.0
         self._runner = False
+        self.lease = channel_lease.ChannelLease()
+        self._pulse_lock = asyncio.Lock()
+        self._outbox: TurnOutbox | None = None
 
-    @contextlib.asynccontextmanager
-    async def _for_turns(self, db: Any, device_id: str) -> AsyncIterator[None]:
-        # A server runner's account is a member of nothing: its channel reads as the person whose open turns it
-        # holds (``runner_tenant``), so a turn in that person's private Workspace is offered and its events land.
-        owner = await runner_channel_viewer(db, device_id) if self._runner else None
-        if owner is None:
-            yield
-            return
-        with as_viewer(owner):
-            yield
+    def _for_turns(self, db: Any, device_id: str):
+        return channel_lease.turn_viewer(self._runner, db, device_id)
 
     async def _credential(self, token: str) -> DeviceCredential | str:
         async with self.session_factory() as db:
@@ -107,9 +102,11 @@ class DeviceChannelSession:
             await self._refuse(CLOSE_FORBIDDEN, REASON_SIGNATURE_INVALID)
             return None
         async with self.session_factory() as db:
-            device = await db.get(UserDevice, credential.device.id)
+            device = await db.get(UserDevice, credential.device.id, with_for_update=True, populate_existing=True)
+            previous_stamp = device.last_seen_at
             self._runner = device.service_kind == RUNNER_SERVICE_KIND
             await report_device_state(db, device, body)
+            self.lease.take(device, previous_stamp)
             async with self._for_turns(db, device.id):
                 streams = await self.handlers.welcome_streams(db, device)
             db.add(AuditLog(user_id=credential.user_id, action="device.channel.connected", resource_type="user_device",
@@ -121,6 +118,7 @@ class DeviceChannelSession:
         connection.seat_login = body.get("seat_login") is True
         connection.codex_seat_login = body.get("codex_seat_login") is True
         connection.tools = reported_tools(body.get("tools"))
+        self.connection = connection
         previous = await device_hub.attach(connection)
         if previous is not None and previous is not connection:
             await previous.close(REASON_REPLACED)
@@ -129,10 +127,15 @@ class DeviceChannelSession:
         return connection
 
     async def run(self) -> None:
-        connection = await self._handshake()
+        try:
+            connection = await self._handshake()
+        except BaseException:
+            # A failed welcome can leave an authenticated, committed channel.
+            if self.connection is not None:
+                await self._disconnect(self.connection)
+            raise
         if connection is None:
             return
-        self.connection = connection
         ticker = asyncio.create_task(self._tick_loop(connection))
         receiver = asyncio.create_task(self._receive_loop(connection))
         try:
@@ -145,20 +148,30 @@ class DeviceChannelSession:
                 await connection.close(REASON_CHANNEL_ERROR)
             await receiver
         finally:
-            for task in (ticker, receiver):
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await task
-            connection.closed.set()
-            await device_hub.detach(connection)
-            async with self.session_factory() as db:
+            try:
+                await stop_loops(connection, ticker, receiver)
+            finally:
+                await self._disconnect(connection)
+
+    async def _disconnect(self, connection: DeviceChannelConnection) -> None:
+        connection.closed.set()
+        await device_hub.detach(connection)
+        async with self.session_factory() as db:
+            if await self.lease.release(db, runner=self._runner):
                 await self.handlers.disconnected(db, connection.device_id)
-                db.add(AuditLog(user_id=connection.owner_user_id, action="device.channel.disconnected",
-                                resource_type="user_device", resource_id=connection.device_id,
-                                details={"reason": connection.close_reason or "closed"}))
-                await db.commit()
-            logger.info("device_channel.disconnected device=%s reason=%s", connection.device_id,
-                        connection.close_reason or "closed")
+            db.add(AuditLog(user_id=connection.owner_user_id, action="device.channel.disconnected",
+                            resource_type="user_device", resource_id=connection.device_id,
+                            details={"reason": connection.close_reason or "closed"}))
+            await db.commit()
+        logger.info("device_channel.disconnected device=%s reason=%s", connection.device_id,
+                    connection.close_reason or "closed")
+
+    async def _runner_pulse(self, connection: DeviceChannelConnection, state: dict | None = None) -> bool:
+        async with self._pulse_lock, self.session_factory() as db:
+            if await self.lease.renew(db, state):
+                return True
+        await connection.close(REASON_REPLACED)
+        return False
 
     async def _receive_loop(self, connection: DeviceChannelConnection) -> None:
         receive = asyncio.ensure_future(self.socket.receive_json())
@@ -188,25 +201,29 @@ class DeviceChannelSession:
         if message_type in ("ping", "heartbeat"):
             await connection.send("pong", {})
             return
-        async with self.session_factory() as db:
-            if message_type == "state":
-                device = await db.get(UserDevice, connection.device_id)
-                if device is not None:
-                    await report_device_state(db, device, body)
+        if message_type == "state":
+            if await self._runner_pulse(connection, body):
                 apply_reported_state(connection, body)
-            elif message.get("stream") and isinstance(message.get("seq"), int):
-                async with self._for_turns(db, connection.device_id):
-                    result = await self.handlers.stream_event(db, connection, message)
-                await db.commit()
-                if result in (RESULT_STORED, RESULT_DUPLICATE):
-                    await connection.send("ack", {"stream": message["stream"], "seq": message["seq"]})
-                else:
-                    await connection.send("nack", {"stream": message["stream"], "expected": int(result)})
-                return
-            else:
+            return
+        result: str | int | None = None
+        async with self.session_factory() as db:
+            if not (message.get("stream") and isinstance(message.get("seq"), int)):
+                # Never replayed by the device: a late answer is still taken, its handler checks the row's state.
                 async with self._for_turns(db, connection.device_id):
                     await self.handlers.message(db, connection, message)
-            await db.commit()
+                await db.commit()
+                return
+            if await self.lease.hold(db):
+                async with self._for_turns(db, connection.device_id):
+                    result = await self.handlers.stream_event(db, connection, message)
+            if not await self.lease.commit(db):
+                result = None
+        if result is None:  # not acknowledged: the device replays it on its new connection
+            await connection.close(REASON_REPLACED)
+        elif result in (RESULT_STORED, RESULT_DUPLICATE):
+            await connection.send("ack", {"stream": message["stream"], "seq": message["seq"]})
+        else:
+            await connection.send("nack", {"stream": message["stream"], "expected": int(result)})
 
     async def _replace_token(self, connection: DeviceChannelConnection, token: str) -> None:
         credential = await self._credential(token)
@@ -223,8 +240,9 @@ class DeviceChannelSession:
         self._last_recheck = self._last_seen = self.clock()
         failures = 0
         while not connection.closed.is_set():
-            await asyncio.sleep(min(TICK_SECONDS * 2 ** failures, TICK_BACKOFF_MAX_SECONDS) if failures
-                                else TICK_SECONDS)
+            if await closed_within(connection, min(TICK_SECONDS * 2 ** failures, TICK_BACKOFF_MAX_SECONDS) if failures
+                                   else TICK_SECONDS):
+                return
             try:
                 if not await self._tick(connection):
                     return
@@ -253,15 +271,23 @@ class DeviceChannelSession:
             if isinstance(credential, str):
                 await connection.close(_close_reason(credential))
                 return False
+        due = now - self._last_seen >= LAST_SEEN_SECONDS
+        if due and not await self._runner_pulse(connection):
+            return False
+        self._outbox = self._outbox or TurnOutbox(connection)  # a session has one connection
+        self._outbox.discard()  # a failed tick's messages: its transaction was rolled back
         async with self.session_factory() as db:
-            if now - self._last_seen >= LAST_SEEN_SECONDS:
-                device = await db.get(UserDevice, connection.device_id)
-                if device is not None:
-                    device.last_seen_at = utc_now()
-            async with self._for_turns(db, connection.device_id):
-                await self.handlers.tick(db, connection)
-            await db.commit()
-        if now - self._last_seen >= LAST_SEEN_SECONDS:
+            if await self.lease.hold(db):
+                async with self._for_turns(db, connection.device_id):
+                    await self.handlers.tick(db, self._outbox)
+            # Checked again before the send: a reconnect since the commit made these turns pending again.
+            owned = await self.lease.commit(db) and (not self._outbox.holding or await self.lease.owned(db))
+        if not owned:
+            await connection.close(REASON_REPLACED)
+            return False
+        if not await self._outbox.deliver():
+            return False
+        if due:
             self._last_seen = now
         return True
 

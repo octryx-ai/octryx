@@ -8,8 +8,8 @@ import pytest
 from app.models import WorkItem
 from app.models.runtime.team_facts import TeamFactDaily
 from app.services.flows.blocks import compile_blocks
-from app.services.observability.team_facts import add_facts, customer_key
-from app.services.observability.team_trends import TEAM, TEAM_KEY
+from app.services.team_facts.store import add_facts, customer_key
+from app.services.team_facts.work_items import TEAM, TEAM_KEY
 from app.services.workflow_runs.records import new_chat_session, start_run
 from app.time_utils import utc_now
 from tests.flow_support import connect, gateway_model, tickets  # noqa: F401 - fixtures

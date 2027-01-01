@@ -9,9 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project
 from ..agent_gateway.policy import resolve_policy_from_config
-from ..data_classification.policy_matrix import load_classification_policy
 from ..data_classification.workspace_overrides import stored_overrides
-from .engine import text_digest
+from ..model_gateway.level_policy import load_level_policy
+from ..policy_evaluation.engine import text_digest
 from .translator import WorkspaceSources, instance_baseline
 
 
@@ -39,7 +39,7 @@ async def workspace_sources(db: AsyncSession) -> list[WorkspaceSources]:
 
 
 async def load_baseline(db: AsyncSession) -> Baseline:
-    matrix = await load_classification_policy(db)
+    matrix = await load_level_policy(db)
     sources = await workspace_sources(db)
     text = instance_baseline(matrix, sources)
     return Baseline(text, text_digest(text), len(sources), matrix.state)

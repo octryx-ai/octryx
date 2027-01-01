@@ -8,11 +8,11 @@ from fastapi import HTTPException
 
 from app.tools.context import ToolContext
 
-from ...services.workflow_runs.phase_workspace import code_index_repository_id
+from ...services.workflow_run_contracts.working_copy import code_index_repository_id
 from ._runtime_cli_helpers import _with_code_intelligence_provenance
 from ._runtime_code_intelligence_execution import _execute_outline_code_intelligence, _execute_symbol_code_intelligence
 from ._runtime_code_service_resolvers import resolve_code_intelligence_service
-from ._runtime_cwd_resolution import _resolve_cwd
+from .cwd_resolution import resolve_cwd
 
 
 class CodeIntelligenceStatusTool:
@@ -64,7 +64,7 @@ class CodeSearchRepositoryTool:
         if not query:
             return {"error": "query is required"}
         try:
-            cwd = _resolve_cwd(
+            cwd = resolve_cwd(
                 context.workspace_root,
                 params.get("cwd"),
                 context=context,

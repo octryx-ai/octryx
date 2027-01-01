@@ -11,9 +11,11 @@ from fastapi import HTTPException
 from app.models import BuiltInToolConfig
 from app.services.admin.project.named_connection_service import save_named
 from app.services.admin.project.named_connection_view import list_named
-from app.services.mcp_connector_tools import CONNECTOR_MCP_TOOLS, KUBERNETES_CREDENTIALS_REQUIRED
-from app.services.mcp_extra_tools import EXTRA_GOVERNED_MCP_TOOLS
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS, McpCaller, run_governed_mcp_tool
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
+from app.services.mcp_connector_tools import CONNECTOR_MCP_TOOLS, credentials_refusal
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import EXTRA_GOVERNED_MCP_TOOLS, GOVERNED_MCP_TOOLS, run_governed_mcp_tool
+from app.services.mcp_infra_tools import ACCESS_RULES
 from app.services.named_connections.routes_model import (
     NAMED_CONNECTIONS_KEY,
     NamedConnectionRoutes,
@@ -27,6 +29,7 @@ from app.tools.kubernetes_pods import ListPods
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.support.kubernetes_patch_support import patch_kubernetes
 
+KUBERNETES_CREDENTIALS_REQUIRED = credentials_refusal(ACCESS_RULES["kubernetes"], "kubernetes_credentials_required")
 PROD_TOKEN, DEFAULT_TOKEN = "fake-prod-token-1", "fake-default-token-2"
 DEFAULT = {"kubeconfig_path": "/home/x/.kube/config", "k8s_context": "nonprod", "k8s_namespace": "shop",
            "k8s_use_kubectl": True}
@@ -147,7 +150,8 @@ async def test_the_admin_api_needs_url_and_token_and_keeps_the_token_write_only(
     assert saved["fields"]["k8s_allowed_namespaces"] == ["shop", "demo-jobs"]
     assert saved["fields"]["k8s_verify_tls"] is False
     assert saved["secret_status"] == {"k8s_token": True}
-    listed = await list_named(db, connector="kubernetes", project_id=workspace_id)
+    listed = await list_named(db, connector="kubernetes", project_id=workspace_id,
+                              knowledge_usage=knowledge_connector_usage)
     assert listed["descriptor"]["binding"]["label"] == "cluster"
     assert PROD_TOKEN not in json.dumps(listed) and "_secret_ref" not in json.dumps(listed)
     with pytest.raises(HTTPException) as bad_key:

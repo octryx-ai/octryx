@@ -1,0 +1,140 @@
+{{- $name := .Release.Name -}}
+{{- $ns := .Release.Namespace -}}
+{{- $cfg := .Values.collector -}}
+{{- if not (regexMatch "^[a-f0-9]{64}$" .Values.watchKey) }}{{ fail "Expected operator watch key" }}{{ end -}}
+{{- if not (regexMatch "^.+@sha256:[a-f0-9]{64}$" .Values.image) }}{{ fail "Pin the observer image by digest" }}{{ end -}}
+{{- if or (gt (len $name) 50) (contains "." $name) }}{{ fail "Use a short DNS label as release name" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+data:
+  target.json: {{ $cfg | toJson | quote }}
+{{- range $i, $namespace := list $cfg.argo_namespace $cfg.namespace }}
+{{- $role := printf "%s-%s-%d" $ns $name $i }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role }}
+  namespace: {{ required "Set both target namespaces" $namespace | quote }}
+rules:
+{{- if eq $i 0 }}
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    resourceNames: [{{ required "Set the application name" $cfg.application | quote }}]
+    verbs: ["get"]
+{{- else }}
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role }}
+  namespace: {{ $namespace | quote }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $role }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+spec:
+  suspend: false
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 60
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 160
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/component: delivery-watch
+        spec:
+          serviceAccountName: {{ $name }}
+          restartPolicy: Never
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: observe
+              image: {{ .Values.image | quote }}
+              command: ["python", "-I", "-B", "-m", "octryx_code_intelligence.delivery_channel"]
+              args: ["/config/target.json", {{ .Values.watchKey | quote }}]
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: ["ALL"]}
+              resources:
+                requests: {cpu: 10m, memory: 48Mi}
+                limits: {cpu: 250m, memory: 256Mi}
+              volumeMounts:
+                - {name: config, mountPath: /config, readOnly: true}
+          volumes:
+            - name: config
+              configMap: {name: {{ $name }}}
+
+---
+{{- $channel := printf "delivery-%.40s" .Values.watchKey }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $channel }}
+  namespace: {{ $ns }}
+  annotations:
+    octryx.io/target: {{ .Values.watchKey | quote }}
+{{- range $i, $account := list $name .Values.apiAccount }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-samples-{{ $i }}
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ $channel | quote }}]
+    verbs: {{ if eq $i 0 }}["get", "patch"]{{ else }}["get"]{{ end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-samples-{{ $i }}
+  namespace: {{ $ns }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $account | quote }}
+    namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-samples-{{ $i }}
+{{- end }}

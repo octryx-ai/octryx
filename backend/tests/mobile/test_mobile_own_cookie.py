@@ -120,3 +120,33 @@ def test_the_rate_limiter_and_the_panel_guard_know_the_phone_cookie():
     assert request_principal(request(f"{ACCESS_TOKEN_COOKIE}={web}; {PHONE_ACCESS_COOKIE}={phone}")) == "user:u-web"
     assert request_principal(request(f"{PHONE_ACCESS_COOKIE}={web}")) is None
     assert PHONE_ACCESS_COOKIE in PANEL_AUTH_COOKIES  # a cookie-authenticated panel mutation needs its origin
+
+
+@pytest.mark.asyncio
+async def test_paired_phone_reads_personal_cards_until_membership_ends(client, db):
+    from app.models.security.user import UserProject
+    from app.services.phone_access.surfaces import phone_may_use
+    from tests.knowledge_evidence_seed_support import seed_workspace
+
+    user, _, claimed = await _paired_phone(client, db)
+    headers = _header(_phone_jar(claimed))
+    workspace = await seed_workspace(db)
+    membership = UserProject(user_id=user.id, project_id=workspace, role="member")
+    db.add(membership)
+    await db.commit()
+    params = {"workspace_id": workspace}
+    for route in ("personal", "signals"):
+        path = "/api/v1/attention/" + route
+        assert not phone_may_use("POST", path)
+        response = await client.get(path, params=params, headers=headers)
+        assert response.status_code == 200
+        assert "no-store" in response.headers["cache-control"]
+    decisions = {**params, "decision_after": "0"}
+    page = await client.get("/api/v1/attention/personal", params=decisions, headers=headers)
+    assert page.status_code == 200 and page.json() == {"items": [], "truncated": False, "next": None}
+    await db.delete(membership)
+    await db.commit()
+    denied = await client.get("/api/v1/attention/personal", params=params, headers=headers)
+    assert denied.status_code == 404
+    assert (await client.get("/api/v1/attention/personal", params=decisions, headers=headers)).status_code == 404
+    assert (await client.get("/api/v1/attention/signals", params=params, headers=headers)).json()["items"] == []

@@ -4,6 +4,7 @@ import type { MessageFeedbackPayload } from "./messageFeedbackModel";
 import type { ChatMessage, ToolArtifact, TurnTrace } from "../chatThreadTypes";
 import type { WorkflowOption } from "../chatOptionTypes";
 import type { WorkflowProposalView } from "../chatDecisionTypes";
+import { text, useLocale } from "../i18n/index";
 import { formatMessageTimestamp } from "./messageBubbleHelpers";
 import { isToolOnlyAssistantMessage } from "./chatTimelineHelpers";
 import { MessageBubbleContent } from "./messageBubbleContent";
@@ -20,6 +21,7 @@ import {
 
 type MessageBubbleProps = {
   message: ChatMessage;
+  sessionId?: string | null;
   currentUserName?: string;
   currentUserEmail?: string;
   feedbackDisabled: boolean;
@@ -50,10 +52,11 @@ type ContentProps = ComponentProps<typeof MessageBubbleContent>;
 // The platform's own git turn of a team run is stored as a user turn; it is a note from Octryx, not the
 // person's message (origin "platform", from the turn's idempotency key). The stored prompt stays in the tooltip.
 function MessagePlatformNote({ message, timestamp }: { message: ChatMessage; timestamp: string }) {
+  const locale = useLocale();
   return (
     <div className="message-platform-note" data-testid="message-platform-note" title={message.content}>
       <span className="message-platform-note__author">Octryx</span>
-      <span>Git work for the run's items: worktrees and merges</span>
+      <span>{text(locale, "Git work for the run's items: worktrees and merges", "Git-Arbeiten für die Vorgänge des Laufs: Worktrees und Merges")}</span>
       {timestamp ? <time className="message-platform-note__time">{timestamp}</time> : null}
     </div>
   );
@@ -81,6 +84,7 @@ function stateContentProps(state: MessageBubbleState) {
 function passedContentProps(props: MessageBubbleProps) {
   const { message, onLoadTurnTrace } = props;
   return {
+    sessionId: props.sessionId,
     theme: props.theme,
     referencedArtifacts: props.referencedArtifacts,
     onPreviewArtifact: props.onPreviewArtifact,
@@ -100,9 +104,10 @@ export function MessageBubble(props: MessageBubbleProps) {
   const { message, intermediateToolStep = false } = props;
   const isUser = message.role === "user";
   const isThinking = message.id === "pending-assistant-message";
-  const timestamp = formatMessageTimestamp(message.createdAt);
+  const locale = useLocale();
+  const timestamp = formatMessageTimestamp(message.createdAt, locale);
   const { fromWorkflow, participantTitle, participantSupportLabel } = participantLabels(
-    message, isUser, props.currentUserName, props.currentUserEmail);
+    message, isUser, props.currentUserName, props.currentUserEmail, locale);
   const displayContent = message.content || "";
   const toolOnlyAssistant = isToolOnlyAssistantMessage(message);
   // Only an explicit server-provided trace id links a message to its summary.

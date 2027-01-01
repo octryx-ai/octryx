@@ -6,37 +6,31 @@ import functools
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Protocol
 
 from fastapi import Request
 
+from ..content_contract.gateway_stages import (
+    OUTCOME_FORWARDED,
+    OUTCOME_NOT_SENT,
+    OUTCOME_REFUSED,
+    REASON_NOT_DISPATCHED,
+    STAGE_BODY,
+    STAGE_BUDGET,
+    STAGE_CEDAR,
+    STAGE_CONTENT,
+    STAGE_TOOL_RESULT_POLICY,
+    STAGE_UPSTREAM,
+)
+from ..content_contract.handling import ACTION_MASK, ACTION_NONE, ACTION_REFUSE, ACTION_REPORT, SURFACE_GATEWAY
 from ..content_detection.examination import RequestBudget
 from ..content_detection.scanner import ScanReport
-from ..content_security.handling import (
-    ACTION_MASK,
-    ACTION_NONE,
-    ACTION_REFUSE,
-    ACTION_REPORT,
-    RECORD_KIND,
-    SURFACE_GATEWAY,
-    HandlingPlan,
-)
-from ..content_security.record_types import GatewayObligation, GatewayRecordContent
+from ..content_handling.plan import RECORD_KIND, HandlingPlan
 from ..decisions.recorder import GATE_CONTENT_SECURITY, OUTCOME_DENIED, OUTCOME_REPORTED, build_gate_record
-from ..model_gateway.inbound.refusals import InboundRefusal
-from ..policy_engine.decision_log import record_decision
+from ..gateway_contract.refusals import InboundRefusal
+from ..policy_evaluation.decision_log import record_decision
 from .conversation_state import remember
-
-STAGE_BODY = "body"
-STAGE_CONTENT = "content"
-STAGE_TOOL_RESULT_POLICY = "tool_result_policy"
-STAGE_CEDAR = "cedar"
-STAGE_BUDGET = "budget"
-STAGE_UPSTREAM = "upstream"
-OUTCOME_FORWARDED = "forwarded"
-OUTCOME_REFUSED = "refused"
-OUTCOME_NOT_SENT = "not_sent"
-REASON_NOT_DISPATCHED = "not_dispatched"
+from .record_types import GatewayObligation, GatewayRecordContent
 
 
 @dataclass(slots=True)
@@ -161,23 +155,29 @@ class GatewayOutcome:
 Handler = Callable[[Request, Any], Awaitable[Any]]
 
 
-def recorded(handler: Handler) -> Handler:
-    @functools.wraps(handler)
-    async def run(request: Request, db: Any) -> Any:
-        outcome = GatewayOutcome()  # the content deadline starts on entry
-        request.state.gateway_outcome = outcome
-        response = None
-        try:
-            response = await handler(request, db)
-            return response
-        finally:
-            outcome.write()
-            if response is not None:
-                from ..model_gateway.inbound.refusal_note import note_refusal
+class RefusalNote(Protocol):
+    async def __call__(self, session_id: str, response: Any, *, route: str = "") -> None: ...
 
-                await note_refusal(outcome.session_id, response, route=outcome.route)
 
-    return run
+# ``note`` is the gateway's own: it keeps the answer's refusal for the turn, after the content record is written.
+def recorded(*, note: RefusalNote) -> Callable[[Handler], Handler]:
+    def wrap(handler: Handler) -> Handler:
+        @functools.wraps(handler)
+        async def run(request: Request, db: Any) -> Any:
+            outcome = GatewayOutcome()  # the content deadline starts on entry
+            request.state.gateway_outcome = outcome
+            response = None
+            try:
+                response = await handler(request, db)
+                return response
+            finally:
+                outcome.write()
+                if response is not None:
+                    await note(outcome.session_id, response, route=outcome.route)
+
+        return run
+
+    return wrap
 
 
 def gateway_outcome(request: Request) -> GatewayOutcome:
@@ -196,6 +196,7 @@ __all__ = [
     "STAGE_TOOL_RESULT_POLICY",
     "STAGE_UPSTREAM",
     "GatewayOutcome",
+    "RefusalNote",
     "gateway_outcome",
     "recorded",
 ]

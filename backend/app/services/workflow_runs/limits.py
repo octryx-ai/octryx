@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import UsageEvent, WorkflowRun, WorkflowRunSession
 from ...models.runtime.secure_work import WorkItem
 from ...time_utils import ensure_utc, utc_now
-from ..system_config.values import get_system_config_value, set_system_config_value
+from ..config_store.values import get_system_config_value, set_system_config_value
 from .graph import PhasedEdge, PhasedGraph
 from .records import record_event
 from .states import EVENT_PAUSED, PAUSE_BUDGET_LIMIT, ROUND_LIMIT_REASONS, STATUS_PAUSED

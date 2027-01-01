@@ -2,43 +2,15 @@
 
 from __future__ import annotations
 
-import re
 import shutil
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from .parsing import (
-    NS_P,
-    load_rels,
-    placeholder_meta,
-    ppt_text,
-    slugify,
-    xml_root,
-)
-from .slide_icons import slide_icons
-
-
-def icon_slide_category(root: ET.Element) -> str | None:
-    title_text = ""
-    for shape in root.findall(f".//{{{NS_P}}}sp"):
-        placeholder = placeholder_meta(shape)
-        if placeholder is None:
-            continue
-        if placeholder[0] in {"title", "ctrTitle"}:
-            title_text = ppt_text(shape)
-            break
-    all_text = ppt_text(root).lower()
-    if "icons" not in title_text.lower() and "icons" not in all_text:
-        return None
-    category = re.sub(r"^\s*icons\s*", "", title_text, flags=re.IGNORECASE)
-    category = re.sub(r"new\s*[–-]\s*", "", category, flags=re.IGNORECASE).strip()
-    category = re.sub(r"^\d+\s*", "", category).strip() or "General"
-    return category
-
-
-def slide_icon_category(root: ET.Element) -> str:
-    return icon_slide_category(root) or "General"
+from ..office_open_xml.elements import slugify
+from ..office_open_xml.namespaces import NS_P
+from ..office_open_xml.slide_icons import slide_icon_category, slide_icons
+from .parsing import load_rels, xml_root
 
 
 def _slide_width(slides_dir: Path) -> int:

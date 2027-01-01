@@ -16,6 +16,7 @@ from app.runtime_lifecycle import get_task_scheduler
 from app.services.admin.connector import admin_webhook_service
 from app.services.inbound_alerts.samples import sample_payload
 from app.services.inbound_alerts.signature import sign_timestamped
+from app.services.secure_work.intake.registry import sync_task_types
 from tests.conftest import send_without_origin
 from tests.phased_workflow_fixtures import join_workspace
 from tests.scripted_pool_support import (
@@ -93,7 +94,8 @@ async def test_a_test_alert_runs_the_action_but_posts_nothing(client, db, monkey
     monkeypatch.setattr("app.services.outbound_webhook.emit_outbound_webhook_event", record_emit)
     monkeypatch.setattr("app.scheduler.execution.task_run_finish.emit_outbound_webhook_event", record_emit)
 
-    accepted = await admin_webhook_service.send_test_alert(db, webhook_id=created["id"], viewer_id=admin.id, sample="firing_error_rate")
+    accepted = await admin_webhook_service.send_test_alert(db, webhook_id=created["id"], viewer_id=admin.id, sample="firing_error_rate",
+                                                          intake_task_types=sync_task_types)
     assert accepted["signature"] == "hmac_timestamped", "the test alert passes the real signature check"
     await get_task_scheduler()._execute_task(task.id, task_run_id=accepted["task_run_id"], trigger_type="webhook",
                                              trigger_id=created["id"])

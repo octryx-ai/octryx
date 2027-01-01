@@ -22,7 +22,7 @@ import { SHARED_WORK_STATES, workBoardColumns, workStateKey } from "../../src/ch
 import { assigneeFilterOptions, assigneeLabel, personLabel, reporterLabel, watcherLabels } from "../../src/chat/work/workPeople.ts";
 import { filterWorkItems, EMPTY_WORK_FILTERS } from "../../src/chat/work/workUtils.ts";
 import {
-  jiraEffectText,
+  sourceEffectText,
   preselectedWorkflow,
   targetStates,
   transitionPlan,
@@ -181,7 +181,7 @@ test("rendered F-2: card and table show the name", () => {
 
 const preview = (sync, conflict = { has_conflict: false }) => ({
   valid: true, workflow_id: "wf-1", work_item_id: "wi-4", source_key: "BRD-4", from_state: "ready_for_development",
-  to_state: "development", reason: "", jira_sync_preview: { mode: "dry_run", will_mutate_jira: false, ...sync }, conflict,
+  to_state: "development", reason: "", source_sync_preview: { mode: "dry_run", will_mutate_source: false, ...sync }, conflict,
 });
 
 test("F-3: workflow choice, target states, and exactly what an apply writes to Jira", () => {
@@ -194,20 +194,20 @@ test("F-3: workflow choice, target states, and exactly what an apply writes to J
   assert.equal(targetStates(item(), WORKFLOW).some((state) => state.key === "ready_for_development"), false, "not the current state");
   assert.equal(targetStates(item(), null).length, 0);
 
-  const written = transitionPlan(item(), WORKFLOW, preview({ will_mutate_jira: true,
+  const written = transitionPlan(item(), WORKFLOW, preview({ will_mutate_source: true,
     effects: [{ kind: "status", value: "In Arbeit" }, { kind: "comment", value: "Started by PRJ" }, { kind: "labels", value: ["octryx", "dev"] }] }));
-  assert.deepEqual(json(written), { writesToJira: true, localReason: null, conflict: null, blocked: null, offers: [], effects: [
+  assert.deepEqual(json(written), { writesToSource: true, localReason: null, conflict: null, blocked: null, offers: [], effects: [
     { kind: "status", text: "Status → In Arbeit" }, { kind: "comment", text: "Comment: Started by PRJ" }, { kind: "labels", text: "Labels: octryx, dev" },
   ] });
   const dryOnly = transitionPlan(item(), { ...WORKFLOW, sync_policy: { sync_mode: "dry_run_only" } },
-    preview({ will_mutate_jira: false, effects: [{ kind: "status", value: "In Arbeit" }] }));
-  assert.equal(dryOnly.writesToJira, false);
+    preview({ will_mutate_source: false, effects: [{ kind: "status", value: "In Arbeit" }] }));
+  assert.equal(dryOnly.writesToSource, false);
   assert.deepEqual(json(dryOnly.effects), [], "nothing listed as written when nothing is");
   assert.match(dryOnly.localReason, /dry-run mode only/);
   assert.match(transitionPlan(item(), WORKFLOW, preview({ effects: [] , sync_back: false })).localReason, /no Jira sync-back/);
-  assert.match(transitionPlan(item({ source_type: "platform" }), WORKFLOW, preview({ effects: [] })).localReason, /not from Jira/);
-  // The server's `will_mutate_jira` decides; nothing is inferred from the mapping.
-  assert.equal(transitionPlan(item(), WORKFLOW, preview({ sync_back: true, target_status: "In Arbeit", effects: [] })).writesToJira, false,
+  assert.match(transitionPlan(item({ source_type: "platform" }), WORKFLOW, preview({ effects: [] })).localReason, /native work item/);
+  // The server's `will_mutate_source` decides; nothing is inferred from the mapping.
+  assert.equal(transitionPlan(item(), WORKFLOW, preview({ sync_back: true, target_status: "In Arbeit", effects: [] })).writesToSource, false,
     "nothing to write");
   assert.match(transitionPlan(item(), WORKFLOW, preview({ effects: [] }, { has_conflict: true, reason: "updated in Jira" })).conflict,
     /^Jira changed after this item was last synced \(updated in Jira\): run the intake sync first/);
@@ -222,15 +222,15 @@ test("F-3: a 409 refusal lists Jira's offers; results and timeline entries say w
     { text: "Workflow requests a Jira transition but the project has no Jira credentials configured", offers: null, stale: false });
   assert.equal(transitionRefusal("x").text, "The transition was not applied.");
 
-  assert.equal(transitionResultText("Development", preview({ execution: { executed: true, transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true, labels_applied: ["octryx"] } })),
+  assert.equal(transitionResultText("Development", preview({ execution: { executed: true, transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true, labels_applied: ["octryx"] } }), "jira"),
     "Moved to Development. Jira: transition “Start” → In Arbeit; comment posted; labels applied: octryx.");
-  assert.equal(transitionResultText("Development", preview({})), "Moved to Development. Nothing was written to Jira.");
-  assert.equal(transitionResultText("Review", preview({ execution: { mode: "comment_only" } })), "Moved to Review. Jira: comment posted, status unchanged.");
-  const event = (overrides) => ({ id: "e", to_state: "development", dry_run: false, jira_sync_preview: {}, conflict: {}, ...overrides });
-  assert.equal(jiraEffectText(event({ dry_run: true })), "Jira: nothing written (preview).");
-  assert.equal(jiraEffectText(event({ jira_sync_preview: { execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true } } })),
+  assert.equal(transitionResultText("Development", preview({}), "jira"), "Moved to Development. Nothing was written to Jira.");
+  assert.equal(transitionResultText("Review", preview({ execution: { mode: "comment_only" } }), "jira"), "Moved to Review. Jira: comment posted, status unchanged.");
+  const event = (overrides) => ({ id: "e", to_state: "development", dry_run: false, source_sync_preview: {}, conflict: {}, ...overrides });
+  assert.equal(sourceEffectText(event({ dry_run: true }), "jira"), "Jira: nothing written (preview).");
+  assert.equal(sourceEffectText(event({ source_sync_preview: { execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true } } }), "jira"),
     "Jira: transition “Start” → In Arbeit, comment posted.");
-  assert.equal(jiraEffectText(event({})), "Jira: nothing written.");
+  assert.equal(sourceEffectText(event({}), "jira"), "Jira: nothing written.");
 });
 
 // ---- F-3 rendered -------------------------------------------------------------------------------
@@ -251,10 +251,10 @@ const choose = (view, label, value) => act(() => view.root.find((node) => node.t
 test("rendered F-3: preview, then an explicit apply that lists what is written to Jira; a stale preview is never applied", async () => {
   const effects = [{ kind: "status", value: "In Arbeit" }, { kind: "comment", value: "Started by PRJ" }];
   const srv = server((url, method, body) => {
-    if (url.endsWith("/dry-run-transition")) return { status: 200, body: { preview: preview({ will_mutate_jira: true, effects }), event: {} } };
+    if (url.endsWith("/dry-run-transition")) return { status: 200, body: { preview: preview({ will_mutate_source: true, effects }), event: {} } };
     if (url.endsWith("/transition")) {
       return { status: 200, body: { item_id: "wi-4", work_state: body.to_state, event: {},
-        preview: preview({ will_mutate_jira: true, effects, execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true } }) } };
+        preview: preview({ will_mutate_source: true, effects, execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: true } }) } };
     }
     return { status: 404, body: {} };
   });
@@ -287,7 +287,7 @@ test("rendered F-3: a 409 shows Jira's offers; a conflict blocks the apply; a lo
   let local = false;
   const srv = server((url) => {
     if (url.endsWith("/dry-run-transition")) {
-      return { status: 200, body: { preview: preview(local ? { will_mutate_jira: false, effects: [], sync_back: false } : { will_mutate_jira: true, effects: [{ kind: "status", value: "In Arbeit" }] },
+      return { status: 200, body: { preview: preview(local ? { will_mutate_source: false, effects: [], sync_back: false } : { will_mutate_source: true, effects: [{ kind: "status", value: "In Arbeit" }] },
         conflict ? { has_conflict: true, reason: null } : { has_conflict: false }), event: {} } };
     }
     return { status: 409, body: { detail: refusal } };
@@ -318,17 +318,17 @@ test("rendered F-3: a 409 shows Jira's offers; a conflict blocks the apply; a lo
 test("rendered F-3: the audit timeline lists applied and previewed state events", async () => {
   const srv = server(() => ({ status: 200, body: { items: [
     { id: "e2", from_state: "ready_for_development", to_state: "development", dry_run: false, reason: "go", created_at: "2026-10-05T10:00:00Z",
-      jira_sync_preview: { execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: false } }, conflict: {} },
-    { id: "e1", from_state: "ready_for_development", to_state: "development", dry_run: true, created_at: "2026-10-05T09:59:00Z", jira_sync_preview: {}, conflict: {} },
+      source_sync_preview: { execution: { transition_name: "Start", resulting_status: "In Arbeit", comment_posted: false } }, conflict: {} },
+    { id: "e1", from_state: "ready_for_development", to_state: "development", dry_run: true, created_at: "2026-10-05T09:59:00Z", source_sync_preview: {}, conflict: {} },
   ] } }));
   const { WorkItemStateTimeline } = load("chat/work/WorkItemStateTimeline.tsx", { fetch: srv.fetch });
   let view;
-  await act(async () => { view = TestRenderer.create(createElement(WorkItemStateTimeline, { workItemId: "wi-4", reloadKey: 0 })); });
+  await act(async () => { view = TestRenderer.create(createElement(WorkItemStateTimeline, { workItemId: "wi-4", sourceType: "jira", reloadKey: 0 })); });
   const entries = byTestId(view, "state-timeline")[0].findAllByType("li").map(text);
   // L-f: states by their human label (shared vocabulary without workflows).
   assert.match(entries[0], /^Ready for development → Development · applied · .*12:00.*Reason: goJira: transition “Start” → In Arbeit\.$/);
   assert.match(entries[1], /preview \(dry run\).*Jira: nothing written \(preview\)\.$/);
-  await act(async () => { view.update(createElement(WorkItemStateTimeline, { workItemId: "wi-4", reloadKey: 1 })); });
+  await act(async () => { view.update(createElement(WorkItemStateTimeline, { workItemId: "wi-4", sourceType: "jira", reloadKey: 1 })); });
   assert.equal(srv.calls.length, 2, "reloads after an apply");
   act(() => view.unmount());
 });
@@ -359,7 +359,7 @@ test("F-4: plain-text paragraphs and lists, sprint/board/Workspace by name, mapp
 });
 
 test("rendered F-4: request and comments render as text (no HTML), people and Workspace by name, safe comment links", () => {
-  const { WorkItemJiraSource } = load("chat/work/WorkItemJiraSource.tsx");
+  const { WorkItemJiraSource } = load("chat/providers/jira/WorkItemJiraSource.tsx");
   const shown = item({
     description: "During the peak the API returned 503.\nRoot cause: pool capped.\n\n* raise the pool\n* enable the breaker\n\n<script>alert(1)</script>",
     sprint: { id: 5, name: "BRD Sprint 1", state: "active", goal: "Stabilise payments" }, board: { id: 1, name: "BRD board" },
@@ -401,7 +401,7 @@ test("F-5: a product without a global entry points to its own connection", () =>
 
 test("rendered F-5: a listed Jira card without any entry is offered", async () => {
   const { ProjectConnectorSettingsSection } = load("admin/components/projectsTab/ProjectConnectorSettingsSection.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const access = (connector_name, label) => ({
     connector_name, label, description: "", limit_fields: [], global_configured: false, global_active: false,
     project_enabled: false, project_configured: false, project_limits: {}, inherited_limits: {}, effective_limits: {}, inherits_global_limits: true,

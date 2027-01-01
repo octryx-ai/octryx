@@ -12,9 +12,9 @@ import TestRenderer from "react-test-renderer";
 import {
   ROUTE_REFUSED, approvedAliases, categoriesOf, contentAction, effectBadge, normalizeContent, outcomeRefusal, previewMark,
   readContentPreview, readDetectorCatalog, routeTargetWarning, toggleDetector, withOutcome,
-} from "../../src/admin/components/policyEngine/builderContentModel.ts";
-import { blankModel, fromTemplate, readModel, startStep, stepDone, visibleSteps } from "../../src/admin/components/policyEngine/policyBuilderModel.ts";
-import { readCatalog, readPickerEntities } from "../../src/admin/components/policyEngine/policyCatalogModel.ts";
+} from "../../src/features/policyEngine/builderContentModel.ts";
+import { blankModel, fromTemplate, readModel, startStep, stepDone, visibleSteps } from "../../src/features/policyEngine/policyBuilderModel.ts";
+import { readCatalog, readPickerEntities } from "../../src/features/policyEngine/policyCatalogModel.ts";
 import { CATALOG, act, byTestId, change, load, server, text, tick } from "./policyEngineHarness.mjs";
 
 const catalog = readCatalog(CATALOG);
@@ -153,7 +153,7 @@ test("builder page: a mask-and-route policy — Outcome first, only approved ali
 });
 
 test("the policy list's Effect shows a content policy's obligation like the builder badge", async () => {
-  const { effectOf, readPolicyItem } = await import("../../src/admin/components/policyEngine/policyCatalogModel.ts");
+  const { effectOf, readPolicyItem } = await import("../../src/features/policyEngine/policyCatalogModel.ts");
   const item = (effect, model) => readPolicyItem({ id: "p1", name: "P", effect, model });
   const content = (kind) => ({ actions: ["call_model"], content: { detectors: ["iban"] }, outcome: { kind } });
   assert.deepEqual(effectOf(item("forbid", content("mask_reroute"))), { label: "Masks · routes", tone: "running" });

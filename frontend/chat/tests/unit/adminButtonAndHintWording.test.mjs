@@ -28,16 +28,16 @@ test("Add provider and Register OIDC provider open a side panel; the header butt
 test("New profile from template opens a side panel; the header button never turns into Cancel", () => {
   const source = read("AdminCorpIdentityTab.tsx");
   assert.doesNotMatch(source, /showNewProfile \? "Cancel"/);
-  assert.match(source, /<SidePanel title="New corporate identity profile"/);
+  assert.match(source, /<SidePanel title=\{t\(locale, "New corporate identity profile", /);
 });
 
 test("the Channels empty line offers the same Add channel as the page header", () => {
-  assert.match(read("AdminChannelsTab.tsx"), /\{availableLoading \? "Loading…" : "Add channel"\}/);
-  assert.match(read("AdminChannelCardList.tsx"), /label: "Add channel", onClick: onAdd/);
+  assert.match(read("AdminChannelsTab.tsx"), /\{availableLoading \? text\(locale, "Loading…", "Wird geladen…"\) : text\(locale, "Add channel", "Kanal hinzufügen"\)\}/);
+  assert.match(read("AdminChannelCardList.tsx"), /label: text\(locale, "Add channel", "Kanal hinzufügen"\), onClick: onAdd/);
 });
 
 test("Available in keeps one line in the Connections table", () => {
-  assert.match(read("connections/ConnectionsPage.tsx"), /\{ key: "available", header: "Available in", nowrap: true,/);
+  assert.match(read("connections/ConnectionsPage.tsx"), /\{ key: "available", header: t\(locale, "Available in", "Verfügbar in"\), nowrap: true,/);
 });
 
 test("a hint under a connection field is a sentence, not an uppercase label", () => {

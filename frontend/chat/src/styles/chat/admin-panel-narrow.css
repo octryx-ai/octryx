@@ -51,4 +51,107 @@
   .admin-panel--admin .admin-panel__sidebar {
     display: none;
   }
+
+  /* The builder pages of Agents and the pages of Workflows are in the compact menu too, so both follow. */
+  .admin-panel--agents,
+  .admin-panel--workflows {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "header"
+      "body";
+  }
+
+  .admin-panel--agents .admin-panel__sidebar,
+  .admin-panel--workflows .admin-panel__sidebar {
+    display: none;
+  }
+
+  /* My settings has three pages that are not in the compact menu: they stay here as one row of tabs, as high as the
+     tabs, instead of a third of the screen. The page header already names the area. */
+  .admin-panel--personal {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .admin-panel--personal .admin-panel__sidebar {
+    padding: 0 var(--ds-space-2);
+  }
+
+  .admin-panel--personal .admin-panel__sidebar-logo,
+  .admin-panel--personal .admin-panel__tab-group-label {
+    display: none;
+  }
+
+  .admin-panel--personal .admin-panel__tab-tree {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .admin-panel--personal .admin-panel__tab {
+    width: auto;
+    min-height: var(--ds-control-touch);
+    padding: 0 var(--ds-space-2);
+    border-bottom: 2px solid transparent;
+    border-left: 0;
+  }
+
+  .admin-panel--personal .admin-panel__tab--active {
+    border-bottom-color: var(--accent);
+  }
+
+  /* Operations keeps its menu too: Workspace admins reach its pages, and the compact menu does not list them. Its
+     eleven entries are one row that scrolls sideways, so the page starts right below it. A menu collapsed on a wide
+     screen shows its names here as well: this row has no control to expand it. */
+  .admin-panel--operations {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .admin-panel--operations .admin-panel__sidebar {
+    flex-direction: row;
+    gap: 0;
+    min-width: 0;
+    padding: 0 var(--ds-space-2);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__sidebar-logo,
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__tab-group-label {
+    display: none;
+  }
+
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__tab-group {
+    display: flex;
+    flex: none;
+    padding: 0;
+  }
+
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__tab {
+    width: auto;
+    min-height: var(--ds-control-touch);
+    margin: 0;
+    padding: 0 var(--ds-space-3);
+    border-bottom: 2px solid transparent;
+    border-left: 0;
+    border-radius: 0;
+    white-space: nowrap;
+  }
+
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__tab--active {
+    border-bottom-color: var(--accent);
+    box-shadow: none;
+  }
+
+  /* Drawn inside the entry: the scrolling row would cut an outer ring. */
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__tab:focus-visible {
+    outline: 2px solid var(--ds-focus);
+    outline-offset: -2px;
+  }
+
+  .admin-panel--operations .admin-panel__sidebar .admin-panel__tab-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
 }

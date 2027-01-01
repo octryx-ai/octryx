@@ -1,4 +1,5 @@
 import type { ThreadSummary } from "../chatThreadTypes";
+import { text, useLocale } from "../i18n/index";
 import type { GroupCheckState } from "./threadSelection";
 import { ThreadCheckboxBox } from "./threadSidebarIcons";
 
@@ -53,14 +54,16 @@ export function GroupBanner({
   onSelectScope: () => void;
   onClearScope: () => void;
 }) {
+  const locale = useLocale();
   if (banner.kind === "offer") {
     return (
       <div className="thread-group__banner" role="status">
         <span>
-          The <strong>{banner.shown}</strong> shown are selected.
+          {text(locale, "The", "Die")} <strong>{banner.shown}</strong>{" "}
+          {text(locale, "shown are selected.", "angezeigten sind ausgewählt.")}
         </span>
         <button type="button" className="thread-group__banner-link" onClick={onSelectScope}>
-          Select all {banner.total} {banner.label}
+          {text(locale, `Select all ${banner.total} ${banner.label}`, `Alle ${banner.total} Chats ${banner.label} auswählen`)}
         </button>
       </div>
     );
@@ -70,18 +73,20 @@ export function GroupBanner({
       <span>
         {banner.selected === banner.total ? (
           <>
-            All <strong>{banner.selected}</strong>
+            {text(locale, "All", "Alle")} <strong>{banner.selected}</strong>
           </>
         ) : (
           <>
-            <strong>{banner.selected}</strong> of {banner.total}
+            <strong>{banner.selected}</strong> {text(locale, "of", "von")} {banner.total}
           </>
         )}{" "}
-        chats {banner.label} are selected
-        {banner.notLoaded ? ` — ${banner.notLoaded} of them not loaded yet` : ""}.
+        {text(locale, `chats ${banner.label} are selected`, `Chats ${banner.label} sind ausgewählt`)}
+        {banner.notLoaded
+          ? text(locale, ` — ${banner.notLoaded} of them not loaded yet`, ` — ${banner.notLoaded} davon noch nicht geladen`)
+          : ""}.
       </span>
       <button type="button" className="thread-group__banner-link" onClick={onClearScope}>
-        Clear
+        {text(locale, "Clear", "Aufheben")}
       </button>
     </div>
   );

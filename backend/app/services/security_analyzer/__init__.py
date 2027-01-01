@@ -1,6 +1,6 @@
 """Security analyzer package exports."""
 
-from .contract import (
+from ..command_analysis.contract import (
     AVAILABLE_SECURITY_ANALYZERS,
     DEFAULT_SECURITY_ANALYZER_CHAIN,
     SecurityAnalysisReport,

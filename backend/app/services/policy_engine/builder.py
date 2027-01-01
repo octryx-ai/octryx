@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ..model_gateway.data_policy.classification import classification_rank
+from ..data_classification.levels import level_registry
+from ..policy_evaluation.cedar_text import entity, literal, policy, string_set
 from .builder_content import content_annotations, content_unless, content_when
 from .builder_model import BUILDER_VERSION, PolicyModel
-from .cedar_text import entity, literal, policy, string_set
 
 ENTITY_OF_MODE = {"users": "User", "roles": "Role", "groups": "Group"}
 
 
 def _rank(level: str) -> int:
-    rank = classification_rank(level)
+    rank = level_registry().rank(level)
     if rank is None:
         raise KeyError(level)
     return rank

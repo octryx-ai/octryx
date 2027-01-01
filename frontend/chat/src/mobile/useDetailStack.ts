@@ -1,7 +1,8 @@
 // The phone's page stack above the tabs (a chat, a Work item, a run): opening one pushes a browser history entry, so
 // the system back gesture (Android, a browser) goes back a page; the app's own ‹ does the same through the history.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { restoreScroll } from "./restoreScroll";
 
 type Entry = { mDepth?: number } | null;
 
@@ -9,6 +10,16 @@ export function useDetailStack<T>() {
   const [stack, setStack] = useState<T[]>([]);
   const depth = useRef(0);
   depth.current = stack.length;
+  // Where each page was scrolled when the next one opened above it (0: the tab's page).
+  const offsets = useRef<number[]>([]);
+  const shown = useRef(0);
+
+  useLayoutEffect(() => {
+    if (shown.current === stack.length) return;
+    const returned = stack.length < shown.current;
+    shown.current = stack.length;
+    return restoreScroll(returned ? offsets.current[stack.length] ?? 0 : 0);
+  }, [stack.length]);
 
   useEffect(() => {
     const onPop = (event: PopStateEvent) => {
@@ -21,6 +32,7 @@ export function useDetailStack<T>() {
   }, []);
 
   const open = useCallback((page: T) => {
+    offsets.current[depth.current] = window.scrollY ?? 0;
     setStack((current) => [...current, page]);
     window.history.pushState({ mDepth: depth.current + 1 }, "");
   }, []);
@@ -37,7 +49,10 @@ export function useDetailStack<T>() {
   }, []);
 
   // A tab or a notification starts over from the tab's page.
-  const reset = useCallback(() => setStack([]), []);
+  const reset = useCallback(() => {
+    offsets.current = [];
+    setStack([]);
+  }, []);
 
   return { page: stack.length ? stack[stack.length - 1] : null, open, replace, back, reset };
 }

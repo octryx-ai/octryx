@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_runs.phase_steps_graph import definition_from_graph, definition_graph
 
-SEEDS = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
 FIELDS = ("workflow_id", "workflow_class", "workflow_contract", "tool_policy", "safety_constraints")
 KNOWLEDGE_PHASE = {
     "workflow_id": "knowledge_request",
@@ -27,12 +26,10 @@ KNOWLEDGE_PHASE = {
 def _phase_payloads() -> list[dict]:
     return [
         {field: node["config"].get(field) for field in FIELDS}
-        for seed in json.loads(SEEDS.read_text())
+        for seed in phased_seeds()
         for node in seed["definition"]["nodes"]
         if node.get("type") == "phase"
     ]
-
-
 
 
 @pytest.mark.parametrize("payload", _phase_payloads(), ids=lambda payload: payload["workflow_id"])
@@ -60,8 +57,6 @@ def test_the_graph_reads_start_steps_checks_result_with_modes_approvals_and_allo
         ("strict", False, True), ("guided", True, False)]
     assert [node["blocking"] for node in graph["nodes"] if node["kind"] == "check"] == [False, True]
     assert len(graph["edges"]) == len(graph["nodes"]) - 1
-
-
 
 
 def test_derived_nodes_are_ignored_and_a_malformed_node_is_refused():

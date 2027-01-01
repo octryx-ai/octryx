@@ -10,9 +10,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE, STATE_DENIED
 from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity
-from ....services.agent_gateway.sessions import find_gateway_session
+from ....services.gateway_actions.sessions import find_gateway_session
+from ....services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE, STATE_DENIED
 from ....services.session_transcripts.store import REASON_INVALID, TranscriptBatch, TranscriptBatchError, store_batch
 
 router = APIRouter(tags=["agent-gateway"])

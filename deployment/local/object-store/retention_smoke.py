@@ -3,7 +3,7 @@
 One phase of ``product_smoke.py``, in its own module because it drives a different product
 class with a different identity and a different privilege set: the immutable store is
 ``PutObject``/``GetObject`` with the Knowledge client identity, while
-``KnowledgeObjectMaintenance`` is ``ListObjectsV2``/``DeleteObject`` with the reconciliation
+``KnowledgeObjectMaintenance`` is ``ListObjectsV2`` with the reconciliation
 identity, which holds no ``Read`` grant at all.
 
 What it proves against the pinned real server rather than a double:
@@ -16,10 +16,8 @@ What it proves against the pinned real server rather than a double:
   deletable — including the narrow case that containment alone accepts, a well-shaped key
   whose fan-out segments do not belong to the digest behind them;
 - bounded pages continue deterministically after the last key, with no server cursor;
-- another Workspace's object never appears in a listing, and deleting it — or any
-  non-derived key — is refused *without a request reaching the wire*;
-- one approved deletion removes exactly one object and leaves the rest untouched;
-- the reconciliation identity cannot read an object's bytes.
+- another Workspace's objects are excluded;
+- the inventory identity cannot read, write or delete objects.
 
 No credential, object body or server error body is printed; output is fixed text plus
 product state names.
@@ -46,11 +44,10 @@ from wire_observer import MAINTENANCE_OPERATIONS
 
 
 async def run_reconciliation(context) -> None:
-    """The operator-owned inventory and single-object deletion.
+    """The operator-owned inventory.
 
     Runs last on purpose: it reconciles the objects the phases above really wrote.
     """
-    objects = context.objects
     maintain = context.maintenance(BUCKET, RETENTION_IDENTITY, context.secrets[RETENTION_IDENTITY])
     workspace_1 = context.workspace(WORKSPACE_1)
     workspace_2 = context.workspace(WORKSPACE_2)
@@ -60,7 +57,7 @@ async def run_reconciliation(context) -> None:
     corrupt_key = context.key(workspace_1, context.digest(ADDRESSED))
 
     # Two keys under the Workspace prefix that the product never derives: both must be
-    # counted and neither may ever become a deletion candidate. The second one is the narrow
+    # counted and excluded from the inventory. The second one is the narrow
     # case containment alone accepts — a well-shaped key whose fan-out segments do not belong
     # to the digest behind them, which only the content-address predicate rejects.
     stray_key = f"{prefix_1}sha256/aa/bb/not-a-content-address"
@@ -112,42 +109,6 @@ async def run_reconciliation(context) -> None:
         list_prefix=prefix_2,
     )
 
-    foreign_key = next(iter({item.key for item in other.objects}))
-    await context.expect_state(
-        "isolation: deleting an object of another Workspace",
-        lambda: maintain.delete_one(workspace_1, foreign_key),
-        objects.KnowledgeObjectNotFoundError,
-    )
-    await context.expect_state(
-        "isolation: deleting a key the product never derives",
-        lambda: maintain.delete_one(workspace_1, stray_key),
-        objects.KnowledgeObjectNotFoundError,
-    )
-    await context.expect_state(
-        "isolation: deleting a contained key that is not content-addressed",
-        lambda: maintain.delete_one(workspace_1, mismatched_key),
-        objects.KnowledgeObjectNotFoundError,
-    )
-    context.assert_wire(
-        "wire (deletion refusals)", BUCKET, (), allowed=MAINTENANCE_OPERATIONS
-    )
-
-    await maintain.delete_one(workspace_1, corrupt_key)
-    remaining = await maintain.list_workspace(workspace_1)
-    if {item.key for item in remaining.objects} != {stored_key}:
-        raise SmokeError("deletion: the listing after the delete is not the expected remainder")
-    report_pass("deletion: exactly one addressed object was removed, the other is untouched")
-    context.assert_wire(
-        "wire (deletion)",
-        BUCKET,
-        ("DeleteObject", "ListObjectsV2"),
-        allowed=MAINTENANCE_OPERATIONS,
-        list_prefix=prefix_1,
-    )
-
-    # The reconciliation identity holds List and Write on the bucket and no Read grant, so
-    # it cannot read Workspace bytes. The product capability has no read operation at all,
-    # which is why this is measured from outside product code.
     reader = FixtureAdmin(
         endpoint_url=f"http://{HOST}:{context.port}",
         region=REGION,
@@ -160,3 +121,8 @@ async def run_reconciliation(context) -> None:
             f"least privilege: the reconciliation identity could read an object ({refused_with or 'accepted'})"
         )
     report_pass(f"least privilege: the reconciliation identity cannot read an object ({refused_with})")
+    for operation in ("put", "delete"):
+        refused = await asyncio.to_thread(reader.mutation_rejection_code, BUCKET, prefix_1 + "probe", operation)
+        if refused not in ("AccessDenied", "403"):
+            raise SmokeError(f"least privilege: expected {operation} denial, got {refused or 'accepted'}")
+        report_pass(f"least privilege: inventory cannot {operation} objects ({refused})")

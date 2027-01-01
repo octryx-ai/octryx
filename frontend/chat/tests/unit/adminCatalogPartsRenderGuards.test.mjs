@@ -210,7 +210,7 @@ test("a plugin frame loads its view into a sandboxed iframe, or says why it fail
   const MutationObserver = class { observe() {} disconnect() {} };
   const view = { base_url: "https://plugin.example/ui/", token: "t", methods: ["read"], slots: [] };
   const ok = async () => view;
-  const { PluginFrame } = load("admin/components/plugins/PluginFrame.tsx", { MutationObserver,
+  const { PluginFrame } = load("features/plugins/PluginFrame.tsx", { MutationObserver,
     window: { setTimeout: () => 0, clearTimeout: () => {}, addEventListener: () => {}, removeEventListener: () => {} } });
   const props = { install: { id: "i1", name: "Board", scope: "workspace" }, slot: { id: "main", entry: "index.html" }, title: "Board",
     workspaceId: "w1", viewer: { id: "u1", name: "Ada", role: "admin" } };

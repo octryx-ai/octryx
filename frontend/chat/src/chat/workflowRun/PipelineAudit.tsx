@@ -1,5 +1,5 @@
 import { StatusLabel } from "../../layout/StatusLabel";
-import { pipelineAuditView, type RunPipeline } from "./pipelineAuditModel";
+import { pipelineAuditView, type RunPipeline } from "../../features/workflowRun/pipelineAuditModel";
 
 // The pipeline's audit on the run view: one line (how many commands, from which declaration, on which commit), the
 // reason when the environment file stopped it, and the commands and folder folded away.

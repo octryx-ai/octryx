@@ -1,0 +1,9 @@
+/* The global `a` rule removes colour and underline. --accent-strong, not --accent: the plain accent falls below
+   4.5:1 on a hovered row in the dark theme. */
+.relationship-source__link {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.relationship-source__link:hover { color: var(--text); }
+.relationship-source__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--ds-radius-sm); }

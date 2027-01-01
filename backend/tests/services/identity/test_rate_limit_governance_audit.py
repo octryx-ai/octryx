@@ -16,7 +16,7 @@ from app.services.auth_rate_limit import (
 )
 from app.services.auth_rate_limit import service as auth_rate_limit_service
 from app.services.worker_pool.helpers import _should_pause_low_priority
-from app.services.worker_pool.state import _refresh_rate_limit_usage, get_or_create_worker_rate_limit
+from app.services.worker_pool.state import get_or_create_worker_rate_limit, load_measured_worker_rate_limit
 from app.time_utils import utc_now
 
 
@@ -92,7 +92,7 @@ async def test_worker_pool_throttling_remains_project_usage_driven(db) -> None:
     )
     await db.commit()
 
-    await _refresh_rate_limit_usage(db, rate_limit)
+    rate_limit = await load_measured_worker_rate_limit(db, project.id)
 
     assert rate_limit.current_rpm == 1.0
     assert rate_limit.current_hour_tokens == 125

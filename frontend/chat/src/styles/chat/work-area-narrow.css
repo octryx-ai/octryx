@@ -23,8 +23,4 @@
   .work-area__summary {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .work-area__content-grid.has-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

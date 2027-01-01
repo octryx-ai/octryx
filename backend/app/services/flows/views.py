@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Task, User, WorkflowRun
 from ...time_utils import utc_now_aware
-from .authoring import ADMIN_ROLES, workspace_role
+from ..flow_access.authoring import ADMIN_ROLES, workspace_role
+from ..flow_tasks import flow_key, is_flow
 from .budget import budget_of, month_cost
-from .dispatch_guard import is_flow
 
 HISTORY = 10
 NOT_FOUND = {"code": "flow_not_found", "message": "No such flow."}
@@ -21,11 +21,6 @@ NOT_FOUND = {"code": "flow_not_found", "message": "No such flow."}
 
 def flow_config(task: Task) -> dict[str, Any]:
     return dict(dict(task.config or {}).get("flow") or {}) if isinstance(task.config, dict) else {}
-
-
-def flow_key(task: Task) -> str:
-    workflow = dict(task.config or {}).get("workflow_run") if isinstance(task.config, dict) else None
-    return str(dict(workflow or {}).get("workflow_key") or "") if isinstance(workflow, dict) else ""
 
 
 async def visible_flow(db: AsyncSession, user: User, flow_id: str) -> tuple[Task, str]:
@@ -57,8 +52,9 @@ def _next_run(expression: str | None) -> str | None:
 
 
 async def flow_view(db: AsyncSession, task: Task, *, user: User | None = None, role: str = "") -> dict[str, Any]:
+    from app.services.workflow_run_contracts.session_runs import main_session_id
+
     from ...scheduler.dispatch.cron_schedule import split_zone
-    from ..workflow_runs.records import main_session_id
     from .trigger_match import when_of
     from .trigger_subject import loop_threshold
     from .trigger_views import last_trigger

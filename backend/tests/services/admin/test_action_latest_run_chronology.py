@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project, Task, TaskQueueEntry, TaskRun, User
-from app.services.admin.task._admin_task_management import list_task_runs
 from app.services.admin.task._admin_task_stats import serialize_task_with_stats
+from app.services.admin.task.task_run_control import list_task_runs
 
 
 def at(minute: int) -> datetime:

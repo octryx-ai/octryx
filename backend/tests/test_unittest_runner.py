@@ -4,7 +4,7 @@ although the runners in stacks.json know pytest only."""
 from __future__ import annotations
 
 from app.models import ToolCall
-from app.services.agent_gateway.contract import (
+from app.services.gateway_contract.agent import (
     EXECUTION_OUTCOME_SUCCEEDED,
     TOOL_CALL_EXECUTED_KEY,
     TOOL_CALL_SOURCE_HOOK,

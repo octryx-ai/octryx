@@ -4,15 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.confluence_pages.rules import validate_page_rules
+from app.connector_registry import provider_modules, providers, resolve
 from app.services.connector_auth.atlassian_validation import validate_auth_config
-from app.services.servicenow_record_limit import (
-    GROUPS_FIELD,
-    MODE_FIELD,
-    SERVICES_FIELD,
-    normalize_entries,
-    normalize_mode,
-)
 from app.services.tool_config.presets import TOOL_CONFIG_PRESETS
 from app.services.tool_config.web_url import WEB_URL_FIELD_SUFFIX, validate_web_url_field
 
@@ -58,6 +51,9 @@ def validate_tool_config(tool_name: str, config: dict[str, Any]) -> dict[str, An
     if unknown_fields:
         raise ValueError(f"Unknown config fields for {tool_name}: {', '.join(unknown_fields)}")
 
+    provider = providers().get(tool_name)
+    validator = resolve(provider.validate_field) if provider and provider.validate_field else None
+    list_fields = getattr(provider_modules("policy", point="tools.policy").get(tool_name), "LIST_FIELDS", {})
     example = preset.get("example") or {}
     for field_name, value in config.items():
         if value is None:
@@ -76,54 +72,19 @@ def validate_tool_config(tool_name: str, config: dict[str, Any]) -> dict[str, An
                 raise ValueError(f"{field_name} must be between 1 and 65535")
         if expected == "str" and not isinstance(value, str):
             raise ValueError(f"{field_name} must be a string")
-        if field_name == MODE_FIELD:
-            normalize_mode(value)
+        if validator:
+            validator(field_name, value)
         if field_name.endswith(WEB_URL_FIELD_SUFFIX):
             validate_web_url_field(field_name, value)
         if expected == "dict" and not isinstance(value, dict):
             raise ValueError(f"{field_name} must be an object")
         if expected != "list":
             continue
-        if field_name in {
-            "jira_allowed_projects",
-            "servicenow_allowed_tables",
-            "postgres_allowed_schemas",
-            "notion_allowed_pages",
-            "notion_allowed_databases",
-            "sharepoint_site_paths",
-            "elasticsearch_allowed_indices",
-            "aws_allowed_services",
-            "azure_subscription_ids",
-            "gcp_allowed_services",
-            "gitlab_allowed_projects",
-            "github_allowed_repositories",
-            "argocd_allowed_applications",
-            "terraform_allowed_workspaces",
-            "vault_allowed_paths",
-            "sonarqube_allowed_projects",
-            "ansible_allowed_playbooks",
-            "ansible_allowed_hosts",
-            "outlook_allowed_mailboxes",
-            "outlook_absence_mailboxes",
-            "pagerduty_service_ids",
-            "pagerduty_schedule_ids",
-            "pagerduty_escalation_policy_ids",
-            "opsgenie_schedule_ids",
-            "opsgenie_team_ids",
-            "opsgenie_escalation_ids",
-        }:
+        required = list_fields.get(field_name)
+        if required == ():
             validate_string_list(field_name, value)
-        elif field_name in (GROUPS_FIELD, SERVICES_FIELD):
-            # names or sys_ids; refuses separators and scripts (an only-narrowing limit)
-            normalize_entries(value, field=field_name)
-        elif field_name in {"bitbucket_allowed_repos"}:
-            validate_object_list(field_name, value, required_keys=("project_key", "repo_slug"))
-        elif field_name in {"confluence_allowed_spaces"}:
-            validate_object_list(field_name, value, required_keys=("space_key",))
-        elif field_name in {"confluence_allowed_pages"}:
-            validate_page_rules(value)  # pages, subtrees with excludes, whole spaces
-        elif field_name in {"jenkins_allowed_jobs"}:
-            validate_object_list(field_name, value, required_keys=("job_name",))
+        elif required:
+            validate_object_list(field_name, value, required_keys=required)
         elif not isinstance(value, list):
             raise ValueError(f"{field_name} must be a list")
 

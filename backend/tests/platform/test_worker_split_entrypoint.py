@@ -46,7 +46,7 @@ async def _get(port: int, path: str) -> tuple[int, dict]:
 @pytest.mark.asyncio
 async def test_worker_entrypoint_starts_the_workers_and_serves_health(monkeypatch) -> None:
     runtime = _HealthRuntime()
-    monkeypatch.setattr(worker_main, "get_platform_runtime", lambda *_args: runtime)
+    monkeypatch.setattr(worker_main, "bootstrap_platform_runtime", lambda *_args: runtime)
     monkeypatch.setattr(worker_main, "configure_json_logging", lambda: None)
     # The shared environment may disable the workers for the API: the worker turns them on regardless.
     monkeypatch.setenv(DISABLE_BACKGROUND_WORKERS_ENV, "1")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...services.office.engine import IMPORT_ROOT
 from ._office_excel_script_template import render_excel_script_template
 from ._office_generated_base import _json_script_literal
 
@@ -16,6 +15,8 @@ def generate_excel_script(
     sheets: list[dict[str, Any]],
     template_data: dict[str, Any],
 ) -> str:
+    from octryx_office import IMPORT_ROOT
+
     return render_excel_script_template(
         import_root=str(IMPORT_ROOT),
         template_path=template_path,

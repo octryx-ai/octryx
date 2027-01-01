@@ -1,7 +1,7 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import { quietHoursBody, readQuietHours } from "./companionModel";
 import { readAttention } from "./companionRead";
-import { type Attention, type AttentionRequest, type QuietHours } from "./companionTypes";
+import { type Attention, type AttentionRequest, type QuietHours } from "../../features/companion/companionTypes";
 import { emergencyStopRequest, handoverRequest, readCandidates, type HandoverCandidate } from "./companionHandoverModel";
 import { abortRequest, jobPath, jobsPath, readJobDetail, readJobs, type Job, type JobDetail, type JobScope } from "./companionJobModel";
 import { prefetch, takePrefetched } from "../startupPrefetch";
@@ -13,16 +13,24 @@ export const ATTENTION_PATH = "/api/v1/attention";
 export const ATTENTION_WS_PATH = "/api/v1/attention/ws";
 const PREFERENCES_PATH = "/api/v1/notifications/preferences";
 
+const readCoreQueue = () => readJson<unknown>(ATTENTION_PATH, { headers: { "X-Octryx-Defer-Signals": "1" } });
+
+export async function loadPersonalSignals() {
+  const result = readAttention(await readJson<unknown>(ATTENTION_PATH + "/signals"));
+  if (!result) throw new Error("Invalid personal signals");
+  return result.items.filter((item) => item.kind === "problem" && item.key.startsWith("signal:"));
+}
+
 /** The attention payload; a refusal keeps the server's message and status. */
 export async function loadAttention(): Promise<Attention> {
-  const attention = readAttention(await (takePrefetched<unknown>(ATTENTION_PATH) ?? readJson<unknown>(ATTENTION_PATH)));
+  const attention = readAttention(await (takePrefetched<unknown>(ATTENTION_PATH) ?? readCoreQueue()));
   if (!attention) throw Object.assign(new Error("The server's answer was not an attention list."), { status: 0 });
   return attention;
 }
 
 /** Starts the first attention read with the bundle, before the shell that shows it has mounted. */
 export function prefetchAttention(): void {
-  prefetch(ATTENTION_PATH, () => readJson<unknown>(ATTENTION_PATH));
+  prefetch(ATTENTION_PATH, () => readCoreQueue());
 }
 
 export function sendAttentionAction(request: AttentionRequest): Promise<unknown> {

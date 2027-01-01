@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import type { AdminIdentityGroupRow } from "./identityTypes";
 
 type RlsAttribute = { key: string; value: string };
@@ -19,6 +20,7 @@ export function AdminIdentityGroupRlsEditor({
   loading,
   onSave,
 }: AdminIdentityGroupRlsEditorProps) {
+  const locale = useLocale();
   const initialRows = useMemo(
     () => normalizeRows(group.rls_attributes || []),
     [group.rls_attributes],
@@ -51,7 +53,7 @@ export function AdminIdentityGroupRlsEditor({
     ? group.rls_attributes
         .map((attribute) => `${attribute.key}=${attribute.value}`)
         .join(", ")
-    : "No data access attributes";
+    : t(locale, "No data access attributes", "Keine Datenzugriffsattribute");
 
   return (
     <details className="admin-users__rls-editor">
@@ -66,7 +68,9 @@ export function AdminIdentityGroupRlsEditor({
         setRows((current) => [...current, { key: "", value: "" }])
       } onSave={() => onSave(cleanedRows)} />
       <p className="admin-panel__hint">
-        Managed database row-level security (RLS) rules can reference these as <code>$group.rls.tenantid</code> to limit which rows members see.
+        {t(locale, "Managed database row-level security (RLS) rules can reference these as",
+          "Regeln für die Zeilensicherheit (RLS) verwalteter Datenbanken können diese Attribute verwenden, z. B. als")} <code>$group.rls.tenantid</code>{" "}
+        {t(locale, "to limit which rows members see.", "– so sehen Mitglieder nur bestimmte Zeilen.")}
       </p>
     </details>
   );
@@ -81,6 +85,7 @@ function RlsRow({ row, index, groupName, removable, setRowField, removeRow }: {
   setRowField: (index: number, field: keyof RlsAttribute, value: string) => void;
   removeRow: (index: number) => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="admin-users__rls-row">
       <input
@@ -90,7 +95,7 @@ function RlsRow({ row, index, groupName, removable, setRowField, removeRow }: {
           setRowField(index, "key", event.target.value)
         }
         placeholder="tenantid"
-        aria-label={`Data access attribute key ${index + 1} for ${groupName}`}
+        aria-label={t(locale, `Data access attribute key ${index + 1} for ${groupName}`, `Schlüssel des Datenzugriffsattributs ${index + 1} für ${groupName}`)}
       />
       <input
         className="connector-field__input"
@@ -99,7 +104,7 @@ function RlsRow({ row, index, groupName, removable, setRowField, removeRow }: {
           setRowField(index, "value", event.target.value)
         }
         placeholder="11"
-        aria-label={`Data access attribute value ${index + 1} for ${groupName}`}
+        aria-label={t(locale, `Data access attribute value ${index + 1} for ${groupName}`, `Wert des Datenzugriffsattributs ${index + 1} für ${groupName}`)}
       />
       <button
         type="button"
@@ -107,13 +112,14 @@ function RlsRow({ row, index, groupName, removable, setRowField, removeRow }: {
         onClick={() => removeRow(index)}
         disabled={!removable}
       >
-        Remove
+        {t(locale, "Remove", "Entfernen")}
       </button>
     </div>
   );
 }
 
 function RlsEditorActions({ loading, onAdd, onSave }: { loading: boolean; onAdd: () => void; onSave: () => void }) {
+  const locale = useLocale();
   return (
     <div className="admin-inline-actions">
       <button
@@ -121,7 +127,7 @@ function RlsEditorActions({ loading, onAdd, onSave }: { loading: boolean; onAdd:
         className="admin-panel__action-btn"
         onClick={onAdd}
       >
-        Add attribute
+        {t(locale, "Add attribute", "Attribut hinzufügen")}
       </button>
       <button
         type="button"
@@ -129,7 +135,7 @@ function RlsEditorActions({ loading, onAdd, onSave }: { loading: boolean; onAdd:
         onClick={onSave}
         disabled={loading}
       >
-        {loading ? "Saving..." : "Save attributes"}
+        {loading ? t(locale, "Saving...", "Wird gespeichert…") : t(locale, "Save attributes", "Attribute speichern")}
       </button>
     </div>
   );

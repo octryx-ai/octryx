@@ -11,10 +11,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agent_gateway.seat_policy import workspace_seat_decision
+from ..gateway_contract.alias_entry import AliasEntry
 from ..model_gateway.inbound.admission import admitted_tool_aliases
 from ..model_gateway.inbound.model_listing import PickerModel, company_models, seat_models
-from ..model_gateway.litellm.alias_catalog import AliasEntry
-from ..policy_engine.request_principal import SEAT_PROFILE, load_seat_principal, policy_principal_scope
+from ..policy_evaluation.request_principal import SEAT_PROFILE, load_seat_principal, policy_principal_scope
 from .contract import DEVICE_POLICY_CLIENT, PROFILE_GOVERNED, PROFILE_SEAT, STATE_DENIED
 
 REASON_MODEL_NOT_ALLOWED = "device_model_not_allowed"
@@ -79,7 +79,7 @@ async def subscription_model_names(db: AsyncSession, model_ids: Sequence[str]) -
 
 
 def _is_codex_model(model: str) -> bool:
-    from ..workflow_runs.octryx.model_guard import codex_tier  # noqa: PLC0415
+    from ..gateway_contract.codex_models import codex_tier  # noqa: PLC0415
 
     return codex_tier(model) is not None
 
@@ -152,19 +152,20 @@ async def admitted_device_model(db: AsyncSession, *, user_id: str, workspace_id:
     if refused is None or refused[1] != REASON_MODEL_NOT_ALLOWED:
         return model, refused
     from ..agent_gateway.policy import load_workspace_policy  # noqa: PLC0415
-    from .device_runs_keys import device_runs_section, tool_defaults  # noqa: PLC0415
+    from ..device_contracts.device_runs_keys import device_runs_section, tool_defaults  # noqa: PLC0415
 
     loaded = await load_workspace_policy(db, workspace_id) if workspace_id else None
     raw = loaded.policy.raw if loaded is not None and loaded.policy is not None else {}
-    if tool_defaults(device_runs_section(raw))["device_models"] == "list_only":
+    if tool_defaults(device_runs_section(raw))["device_models"] != "nearest":
         return model, refused
     if profile == PROFILE_SEAT and _is_codex_model(model):
         decision = await workspace_seat_decision(db, workspace_id, principal=await load_seat_principal(
             user_id, session_id=_session_id(device_id), client=DEVICE_POLICY_CLIENT), codex=True)
         options: list[str] = list(decision.models) if decision.allowed else []
     else:
-        options = list((await device_model_options(db, user_id=user_id, workspace_id=workspace_id, profile=profile,
-                                                   device_id=device_id)).ids())
+        listed = await device_model_options(db, user_id=user_id, workspace_id=workspace_id, profile=profile,
+                                            device_id=device_id)
+        options = [option.id for option in listed.models]  # in list order: a tie always takes the first
     chosen = nearest_model(model, options)
     return (chosen, None) if chosen else (model, refused)
 

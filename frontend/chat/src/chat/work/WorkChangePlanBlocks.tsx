@@ -1,5 +1,6 @@
 // Building blocks of the Change Plan view: titled blocks, string lists, compact objects and the version delta.
 
+import { text, useLocale } from "../../i18n/index";
 import type { WorkChangePlan } from "./workChangePlanTypes";
 import { compactDetails, compactLabel } from "./workChangePlanLabels";
 
@@ -24,12 +25,13 @@ export function StringList({ values, emptyText }: { values: string[]; emptyText:
 }
 
 export function CompactObjects({ values, emptyText }: { values: Array<Record<string, unknown>>; emptyText: string }) {
+  const locale = useLocale();
   if (values.length === 0) return <p>{emptyText}</p>;
   return (
     <div className="work-change-plan__objects">
       {values.map((value, index) => (
         <article key={`${index}-${compactLabel(value)}`}>
-          <strong>{compactLabel(value)}</strong>
+          <strong>{compactLabel(value, locale)}</strong>
           <span>{compactDetails(value)}</span>
         </article>
       ))}
@@ -38,20 +40,23 @@ export function CompactObjects({ values, emptyText }: { values: Array<Record<str
 }
 
 export function VersionDelta({ current, previous }: { current: WorkChangePlan; previous: WorkChangePlan }) {
-  const changed = [
-    ["request", current.understood_request, previous.understood_request],
-    ["questions", current.open_questions, previous.open_questions],
-    ["repositories", current.affected_repositories, previous.affected_repositories],
-    ["validation", current.validation_plan, previous.validation_plan],
-    ["risks", current.security_risks, previous.security_risks],
-    ["reviewers", current.reviewer_recommendations, previous.reviewer_recommendations],
-  ]
-    .filter(([, a, b]) => JSON.stringify(a) !== JSON.stringify(b))
-    .map(([label]) => String(label));
+  const locale = useLocale();
+  const parts: Array<[string, unknown, unknown]> = [
+    [text(locale, "request", "Anfrage"), current.understood_request, previous.understood_request],
+    [text(locale, "questions", "Fragen"), current.open_questions, previous.open_questions],
+    [text(locale, "repositories", "Repositorys"), current.affected_repositories, previous.affected_repositories],
+    [text(locale, "validation", "Validierung"), current.validation_plan, previous.validation_plan],
+    [text(locale, "risks", "Risiken"), current.security_risks, previous.security_risks],
+    [text(locale, "reviewers", "Prüfer"), current.reviewer_recommendations, previous.reviewer_recommendations],
+  ];
+  const changed = parts.filter(([, now, before]) => JSON.stringify(now) !== JSON.stringify(before)).map(([label]) => label);
   return (
     <div className="work-change-plan__delta">
-      <strong>Changes since v{previous.version}</strong>
-      <span>{changed.length > 0 ? changed.join(", ") : "No content changes detected."}</span>
+      <strong>{text(locale, `Changes since v${previous.version}`, `Änderungen seit v${previous.version}`)}</strong>
+      <span>
+        {changed.length > 0 ? changed.join(", ")
+          : text(locale, "No content changes detected.", "Keine inhaltlichen Änderungen gefunden.")}
+      </span>
     </div>
   );
 }

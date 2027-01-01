@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ...services.model_gateway.dispatch_admission import (
+from ...services.gateway_contract.dispatch_states import (
     DISPATCH_STATE_ALLOWED,
     DISPATCH_STATE_DENIED,
     DISPATCH_STATE_NEEDS_CONFIGURATION,

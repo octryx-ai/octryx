@@ -4,18 +4,13 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from tests.support.postgres_env import postgres_url
+from tests.support.postgres_env import postgres_requirement, postgres_url
 
-POSTGRES_URL_ENV = "OCTRYX_TEST_LEDGER_POSTGRES_URL"
-requires_postgres = pytest.mark.skipif(
-    not postgres_url("LEDGER_POSTGRES_URL"),
-    reason=f"set {POSTGRES_URL_ENV} to a disposable PostgreSQL database migrated to head",
-)
+requires_postgres = postgres_requirement("LEDGER_POSTGRES_URL")
 
 # Bounded polls, never a sleep an assertion depends on.
 POLL_SECONDS = 0.05

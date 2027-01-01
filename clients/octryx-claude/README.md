@@ -5,6 +5,15 @@ this launcher use the platform's model gateway, its Workspace policy and its hoo
 Plain `claude` stays untouched: the kit writes nothing to `~/.claude` and installs no
 managed settings.
 
+## Upload an original document
+
+Run `octryx-claude knowledge upload manual.pdf --base-url https://octryx.example.org --workspace "$WORKSPACE_ID" --source-key manual --title "Manual"`.
+Enter a Workspace API key with `knowledge:write` at the hidden prompt. For automation, pipe the key from a secret
+manager and add `--key-stdin`. Never pass credentials as command arguments. Use the canonical HTTPS origin.
+Optionally pass `--products` and `--version` to scope retrieval. The command checks the returned Workspace,
+source key, byte count and SHA-256. A receipt with `parsing` or `pending` means the upload was accepted.
+Check the Knowledge source for completed indexing. Reusing the same key and bytes reuses the revision.
+
 ## Use
 
 ```bash
@@ -241,6 +250,13 @@ the package index at install time and are not hash-pinned.
     a possible later hardening.
 
 ## Company models in `/model`
+
+When the platform supplies a model list, governed Claude Code sessions on the CLI and on a device check the
+requested model before registration. Without a selection, the launcher uses the configured main model if allowed.
+If that model is unavailable, a single admitted company model can serve as the default. With multiple choices,
+select one in the web chat or pass its exact ID with `--model`. An empty list prevents startup.
+Helper aliases that are unavailable in this Workspace use the selected model. The launcher leaves your saved
+aliases unchanged. Platforms without a model list still enforce admission at the gateway.
 
 `/model` lists the models the Workspace admits for this session, after Claude Code's own lineup:
 
@@ -480,6 +496,131 @@ login of its own. Zed, in `settings.json`:
 - Not offered: images and audio in prompts, the editor's file system and terminal.
 - stdout carries only protocol messages; the launcher's own lines go to stderr (Zed: `dev: open acp logs`).
 
+## Codex model selection
+
+For governed sessions choose a company alias that supports the Responses API, for example
+`octryx codex --model ALIAS -- exec "Review the current diff"`. To set the launcher's default across
+Workspaces, set `codex_model` in `~/.octryx/claude/config.json`. A model named by the user or job takes
+precedence. Specify the model only once, either before the separator or in the native Codex arguments.
+
+Terminal, editor and device sessions check the selection against the current Workspace's company models
+before registration. A missing default requires an explicit choice. Claude aliases are independent.
+The Workspace list establishes access. Confirm Responses support with the gateway operator.
+Seat sessions use the person's own Codex account and model settings.
+
+## Knowledge answer checks
+
+Claude Code and Codex share a local check at the native Stop hook for direct Octryx Knowledge
+reads. The launcher groups search and read results by prompt or turn ID. It compares complete
+evidence keys with this turn's returned keys and checks for omitted later references. When a
+cited revision has a dated implementation report, it checks for that report's date or key in
+the opening paragraph and the report key in the answer. These are consistency checks. They
+cannot establish that every claim follows from the sources.
+
+To request stricter checks in Claude Code or a Codex knowledge-only prompt, ask for exact
+evidence keys, explicitly request `knowledge_read` and specify “no personal names” if needed.
+The name check recognises some full names from dated author headings. Treat all raw tool
+events and intermediate drafts as potentially sensitive. Only the final answer after Stop
+represents the completed turn. Streaming consumers may see an earlier draft before correction.
+
+Prompts that name `knowledge_read` and ask for a short answer, a reason or a conditional outcome
+also receive writing guidance before the first attempt. This covers Claude Code, managed Codex
+turns and Codex knowledge-only prompts. Other native Codex prompts intentionally receive it only
+with a revision request, because the launcher declares no prompt hook for Codex.
+
+For explicit requests such as “Antworte knapp” or “Be concise”, the default budget is
+130 words of prose. Recognised word limits override this default. Complete evidence keys
+and link destinations do not count. German and English wording checks flag common positive
+and negative rollout claims without attribution in the same sentence. They cannot verify
+a deployment. Cite the report, and distinguish its contents from direct observation.
+Length and attribution issues remaining after revision produce a `warning` verdict and
+preserve the answer. Evidence issues still follow the normal verification path.
+
+For direct CLI turns, a new length warning alone does not trigger a second revision.
+A newly missing citation or attribution may prompt another correction when the Stop
+hook is not already active. A remaining concern produces a
+warning at launcher exit. The native process exit code is preserved. A compact
+`quality-verdict-*.json` in the private session directory records issue codes and an answer
+digest. The launcher removes temporary evidence records on exit. Missing hook data or a
+missing verdict does not establish success.
+
+For server Codex jobs and plain Claude Code workflow jobs, the driver checks the final
+result before replaying Stop for platform verification. Each device offer has a fresh
+evidence scope, including any continuation in that offer. The driver can request one
+revision in the same thread. If it resolves the original findings but introduces a writing
+issue, the driver can request one more edit. A wording-only edit that introduces an evidence
+issue allows one further evidence correction. During revisions the pre-tool hook denies all tools
+except Octryx Knowledge search and read, which remain subject to normal policy.
+If a wording edit leaves unresolved evidence issues, the driver rechecks the previous
+answer against the current evidence. It can return that answer with a warning only if
+the remaining issues are advisory. The driver keeps the candidate in memory for this
+correction only. Without an acceptable answer the check returns `answer_quality_unresolved`
+and no final result. This recovery does not cover a failed process or a cancelled job.
+Inspect prior actions before retrying a job. A failed answer check does not undo actions
+already performed. A successful check still requires normal workflow verification.
+Interactive workflow and work-item sessions use the native check before their normal Stop
+verification. Internal subagent outputs are excluded.
+
+## Codex knowledge reads
+
+Use the explicit knowledge-only mode for a one-shot read. For example, in an admitted Workspace run
+
+```sh
+octryx codex --knowledge-only -- exec --ephemeral --json "Search the Workspace for the release procedure."
+```
+
+The launcher accepts a single prompt and the optional exec flags `--ephemeral`, `--json` and
+`--skip-git-repo-check`. Supply the model and work item before the separator. A prompt by itself does
+not select this mode. Normal coding sessions retain their shell.
+
+Terminal sessions require the platform MCP server at startup. Knowledge-only sessions also check the
+session's tool list before starting Codex. The launcher disables shell and subagent tools, requests a
+read-only sandbox and checks the tool name before calling the usual platform policy hook. Allowed reads
+are `knowledge_search`, `knowledge_read` and `work_item_context`, directly or via `tool_call`. The
+`tool_search` discovery tool is allowed. Workspace authorization still applies to each call.
+
+If discovery fails, check the Workspace, login and MCP service. A `no_read_tools` result means the session
+offered neither a supported read nor the discovery and dispatch pair. Stop the workflow on failure.
+
+## Claude Code readiness and session lifetime
+
+Before Claude Code starts, the launcher lists the session's Octryx knowledge tools (at most 10 seconds for the
+list request). `octryx-claude analyze` depends on them and does not start without them
+(`platform_tools_unavailable: <reason>`). Every other terminal or editor session prints that reason as a warning
+and starts.
+
+A Claude Code device turn is checked when its run phase allows `knowledge_search` or `knowledge_read`. Without usable
+knowledge tools, or when a Workspace deny rule blocks them, the device rejects the turn before Claude Code starts
+(`platform_tools_unavailable_<reason>`), whatever its shell or permission mode. Chat turns, local profiles and phases
+without these tools start without a check.
+
+The `session-end` hook finalizes the session with its digest but does not confirm success: the session is
+`unconfirmed` until the launcher reports an outcome. After Claude Code ends, or a start fails after registration,
+the launcher always sends the outcome without a digest and keeps the exit code. The platform then shows `completed`,
+`failed` or `cancelled`, and the first reported outcome stands. A device turn does the same with its result once the
+turn's usage is read; a stopped or timed-out turn is `cancelled`.
+
+A killed launcher cannot do this. After two minutes without a heartbeat or gateway activity the platform's sweep
+(normally every five minutes) closes the terminal, editor or device session as `cancelled`. Silence can also be a sleeping
+computer: the next heartbeat or gateway call reopens the session, and its seat credential stays valid until its
+own expiry. Work-item claims follow their own lease. Older launchers promise no heartbeat; their session ends as
+`unconfirmed` together with its presence after seven days without a sign of life. The sweep also ends sessions that
+have no presence and were silent for seven days. Removing a device from the connected clients ends its open sessions as
+`unconfirmed`; a launcher that is still running can report its outcome afterwards.
+
+## Codex session lifetime
+
+The launcher finalizes a registered Codex session when the terminal child exits, the editor session closes,
+or a device job ends. A failed startup after registration also releases the session. Closing a single editor
+turn keeps the editor session open. Finalization sends the end reason without a transcript and preserves
+the child exit code. A warning on stderr means that the launcher could not confirm finalization.
+
+The launcher advertises heartbeat support and sends a heartbeat every 30 seconds. On a server with lease
+support, two minutes without a heartbeat or gateway activity make that session eligible for cleanup.
+The existing sweep normally runs every five minutes. It stops presence, revokes the session seat credential
+and releases work-item claims. A delayed worker can extend the interval. Older launchers and sessions
+without the explicit heartbeat lease keep their previous behavior.
+
 ## Codex device turns
 
 A device turn on `codex app-server` runs only with the launcher's own hooks, settings and platform tools
@@ -563,3 +704,11 @@ bash tests/installer/install_sh_test.sh                  # install.sh against a 
 `tests/test_installer_scripts.py` runs the install.sh suite too (real venvs: pip needs its index, or
 `PIP_NO_INDEX=1 PIP_FIND_LINKS=<wheelhouse>`) and tests `install.ps1` statically (no PowerShell 7-only syntax) and,
 when `pwsh` is installed, with a fake `wsl.exe`.
+
+### Verifying evidence in answers
+
+When the request requires source reads, every cited passage must be covered by a successful
+knowledge_read response, including its actual neighbouring passages. Search results and graph
+references provide leads. A revision request lists keys to open. Unresolved evidence issues prevent
+approval. Wording checks for attribution can still warn after revision. A checked answer is not
+independent proof that a change was deployed or caused an observed outcome.

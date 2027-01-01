@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.services.workflow_runs.seeding import phased_seeds
+from app.services.flow_definitions.seeding import phased_seeds
 
 
 def test_every_phase_of_the_shipped_workflows_names_a_platform_agent():

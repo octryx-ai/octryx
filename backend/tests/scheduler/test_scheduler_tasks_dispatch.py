@@ -164,6 +164,7 @@ async def test_scheduler_dispatches_higher_priority_task_first(db, monkeypatch, 
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
         order.append(task_id)
 
@@ -237,6 +238,7 @@ async def test_scheduler_prunes_stale_active_task_locks_before_dispatch(db, monk
         task_run_id: str | None = None,
         assigned_worker_id: str | None = None,
         queue_domain: str | None = None,
+        claim=None,
     ):
         order.append(task_id)
 

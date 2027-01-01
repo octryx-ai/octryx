@@ -13,9 +13,9 @@ from sqlalchemy import select
 from app.agent.runtime.trace_runtime import persist_turn_trace
 from app.models import AuditLog, Message, ToolCall, TurnTrace, UsageEvent
 from app.services.devices.run_trace import record_device_turn
-from app.services.observability.run_summary import gateway_run_summary, run_summary_fields, turn_outcome
 from app.services.observability.runs_read_model import list_runs, run_metrics
 from app.services.request_context import reset_current_request_id, set_current_request_id
+from app.services.run_records.summary import gateway_run_summary, run_summary_fields, turn_outcome
 from app.time_utils import utc_now
 from tests.observability_support import add_trace, admin_user, call_as, session_for, user_with_role, workspace
 

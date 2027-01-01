@@ -11,8 +11,8 @@ import TestRenderer from "react-test-renderer";
 import {
   actionsWithoutUser, blankModel, blockState, commandSplit, duplicateModel, fieldValue, fromTemplate, missingPlaceholders, readModel,
   saveBody, slug, startStep, usesWho, withField,
-} from "../../src/admin/components/policyEngine/policyBuilderModel.ts";
-import { readCatalog } from "../../src/admin/components/policyEngine/policyCatalogModel.ts";
+} from "../../src/features/policyEngine/policyBuilderModel.ts";
+import { readCatalog } from "../../src/features/policyEngine/policyCatalogModel.ts";
 import { actionBreakdown, exampleCase, lineDiff, readDraftImpact, readImpact, readReview } from "../../src/admin/components/policyEngine/policyLifecycleModel.ts";
 import { CATALOG, STATUS, act, byTestId, change, click, load, server, text, tick } from "./policyEngineHarness.mjs";
 

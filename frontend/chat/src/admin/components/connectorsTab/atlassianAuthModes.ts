@@ -1,13 +1,15 @@
+import type { AtlassianProduct, AtlassianAuthMode } from "../../providers/signinTypes";
+export type { AtlassianProduct, AtlassianAuthMode, Signin } from "../../providers/signinTypes";
+import { providerSignins } from "../../providers/installedSignins";
 // Atlassian sign-in methods, their fields per product and the saved method of a connector.
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
+import { text as t, type Locale } from "../../../i18n/index";
 import {
-  OIDC_TEXT,
   atlassianOidcFields,
   oidcSettingFields,
+  oidcText,
 } from "./oidcClientCredentialsModel";
 
-export type AtlassianProduct = "confluence" | "jira";
-export type AtlassianAuthMode = "cloud_api_token" | "basic" | "bearer_pat" | "oidc_client_credentials";
 export type AtlassianLocation = "cloud" | "own";
 export type StoredAuthMode = AtlassianAuthMode | "none" | "unknown";
 
@@ -30,31 +32,9 @@ export type AuthModeFields = {
   help: string;
 };
 
-export const PRODUCT_LABEL: Record<AtlassianProduct, string> = {
-  confluence: "Confluence",
-  jira: "Jira",
-};
-
-const MODE_FIELDS: Record<
-  AtlassianProduct,
-  Record<AtlassianAuthMode, { principal: string | null; secret: string }>
-> = {
-  confluence: {
-    cloud_api_token: {
-      principal: "confluence_username",
-      secret: "confluence_token",
-    },
-    basic: { principal: "confluence_username", secret: "confluence_password" },
-    bearer_pat: { principal: null, secret: "confluence_token" },
-    oidc_client_credentials: { principal: "confluence_oidc_client_id", secret: "confluence_oidc_client_secret" },
-  },
-  jira: {
-    cloud_api_token: { principal: "jira_email", secret: "jira_token" },
-    basic: { principal: "jira_username", secret: "jira_password" },
-    bearer_pat: { principal: null, secret: "jira_token" },
-    oidc_client_credentials: { principal: "jira_oidc_client_id", secret: "jira_oidc_client_secret" },
-  },
-};
+export const PRODUCT_LABEL = Object.fromEntries(providerSignins.map(({ key, label }) => [key, label]));
+const MODE_FIELDS = Object.fromEntries(providerSignins.map(({ key, fields }) => [key, fields]));
+export const usesWikiPath = (product: AtlassianProduct) => providerSignins.some((item) => item.key === product && item.wiki);
 
 export function authModeField(product: AtlassianProduct): string {
   return `${product}_auth_mode`;
@@ -72,44 +52,49 @@ export function authLocationDraftKey(product: AtlassianProduct): string {
 export function authModeFields(
   product: AtlassianProduct,
   mode: AtlassianAuthMode,
+  locale: Locale = "en",
 ): AuthModeFields {
   const fields = MODE_FIELDS[product][mode];
   const name = PRODUCT_LABEL[product];
   if (mode === "cloud_api_token") {
+    const wiki = usesWikiPath(product) ? t(locale, ` The ${name} URL ends with /wiki.`, ` Die ${name}-URL endet auf /wiki.`) : "";
     return {
       ...fields,
-      principalLabel: "Atlassian account email",
-      secretLabel: "API token",
+      principalLabel: t(locale, "Atlassian account email", "E-Mail des Atlassian-Kontos"),
+      secretLabel: t(locale, "API token", "API-Token"),
       label: "Atlassian Cloud",
-      help: `The email of the Atlassian account and an API token created at id.atlassian.com (Security, API tokens).${
-        product === "confluence" ? " The Confluence URL ends with /wiki." : ""
-      }`,
+      help: t(locale, `The email of the Atlassian account and an API token created at id.atlassian.com (Security, API tokens).${wiki}`,
+        `Die E-Mail des Atlassian-Kontos und ein unter id.atlassian.com (Security, API tokens) erstelltes API-Token.${wiki}`),
     };
   }
   if (mode === "basic") {
     return {
       ...fields,
-      principalLabel: "Username",
-      secretLabel: "Password",
-      label: "Username and password",
-      help: `A ${name} account's username and password. Some installations turn basic sign-in off; then use a personal access token.`,
+      principalLabel: t(locale, "Username", "Benutzername"),
+      secretLabel: t(locale, "Password", "Passwort"),
+      label: t(locale, "Username and password", "Benutzername und Passwort"),
+      help: t(locale, `A ${name} account's username and password. Some installations turn basic sign-in off; then use a personal access token.`,
+        `Benutzername und Passwort eines ${name}-Kontos. Manche Installationen deaktivieren diese Anmeldung; verwenden Sie dann ein persönliches Zugriffstoken.`),
     };
   }
   if (mode === "oidc_client_credentials") {
+    const oidc = oidcText(locale);
     return {
       ...fields,
-      principalLabel: OIDC_TEXT.clientIdLabel,
-      secretLabel: OIDC_TEXT.clientSecretLabel,
-      label: OIDC_TEXT.label,
-      help: OIDC_TEXT.help,
+      principalLabel: oidc.clientIdLabel,
+      secretLabel: oidc.clientSecretLabel,
+      label: oidc.label,
+      help: oidc.help,
     };
   }
+  const token = t(locale, "Personal access token", "Persönliches Zugriffstoken");
   return {
     ...fields,
     principalLabel: "",
-    secretLabel: "Personal access token",
-    label: "Personal access token",
-    help: `A personal access token created in the ${name} profile (Personal access tokens). No username is needed.`,
+    secretLabel: token,
+    label: token,
+    help: t(locale, `A personal access token created in the ${name} profile (Personal access tokens). No username is needed.`,
+      `Ein im ${name}-Profil erstelltes persönliches Zugriffstoken (Personal access tokens). Ein Benutzername ist nicht nötig.`),
   };
 }
 

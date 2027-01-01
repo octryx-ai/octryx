@@ -6,7 +6,7 @@ import copy
 import pytest
 
 from app.services.flow_definitions import validate_flow_definition
-from app.services.workflow_runs.seeding import phased_seeds
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_runs.watch import deliver_event, poll_watching_runs
 from app.services.workflow_runs.watch_events import WatchEvent
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture

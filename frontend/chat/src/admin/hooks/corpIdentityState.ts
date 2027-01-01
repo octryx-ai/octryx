@@ -1,3 +1,4 @@
+import { officeAvailable } from "../../officeCapability";
 // Corporate identity admin state and the initial profile list load.
 import { useEffect, useRef, useState } from "react";
 import type { AdminCorpIdentityDetail, AdminCorpIdentityListResponse, AdminCorpIdentityProfile } from "../types/adminPanelTypes.runtimeCorp";
@@ -45,7 +46,7 @@ export function useCorpIdentityListLoad(
   { setCorpIdentityProfiles, setCorpIdentityDefaultId, setCorpIdentityError }: CorpIdentityState,
 ) {
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!officeAvailable || !enabled) return undefined;
     let disposed = false;
     void (async () => {
       try {

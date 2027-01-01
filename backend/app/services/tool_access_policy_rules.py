@@ -5,11 +5,18 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from .tool_access_policy_config import _normalize_string_set, _project_tool_policy
-from .workflow_routing.tool_policy import (
+from app.tool_contracts.visibility import (
     normalized_tool_policy,
     tool_name_is_allowed_by_policy,
     tool_name_matches_any_pattern,
+    tool_policy_has_rules,
+)
+
+from .tool_access_policy_config import (
+    project_enforces_read_only_tools,
+    project_tool_policy,
+    project_tool_visibility_policy,
+    read_only_tool_lists,
 )
 
 # The refusal a per-call confirmation answers (chat connector writes); every other refusal stands.
@@ -30,6 +37,9 @@ _READ_ONLY_EXTRA_DENYLIST = frozenset(
         "release_context",
         "worktree_create",
         "batch",
+        # Internal writes that are not change-only: pack rows with archived sources, design trace links.
+        "build_engineering_knowledge_pack",
+        "run_design_trace_sync_workflow",
     }
 )
 
@@ -53,8 +63,6 @@ class ToolProjectPolicyDecision:
 
 
 def _tool_requires_explicit_allow(metadata: Any) -> bool:
-    if metadata.owner_type == "unknown" or metadata.risk == "unknown":
-        return True
     return metadata.owner_type == "connector" and metadata.risk in {"write", "admin"}
 
 
@@ -177,8 +185,7 @@ def _read_only_decision(
     project_config: dict[str, Any] | None,
     requires_explicit_allow: bool,
 ) -> ToolProjectPolicyDecision:
-    policy = _project_tool_policy(project_config)
-    explicit_allowlist = _normalize_string_set(policy.get("read_only_allowlist"))
+    explicit_allowlist, explicit_denylist = read_only_tool_lists(project_config)
     if explicit_allowlist:
         allowed = normalized_name in explicit_allowlist
         return _decision(
@@ -191,7 +198,6 @@ def _read_only_decision(
             matched_rule="read_only_allowlist",
             requires_explicit_allow=requires_explicit_allow,
         )
-    explicit_denylist = _normalize_string_set(policy.get("read_only_denylist"))
     if normalized_name in explicit_denylist or normalized_name in _READ_ONLY_EXTRA_DENYLIST:
         return _decision(
             tool_name=normalized_name,
@@ -223,7 +229,7 @@ def _explicit_allow_decision(
     # A high-risk tool without visibility rules runs only on an explicit grant.
     # A policy carrying only high_risk_grants has no visibility rules and
     # lands here — the grant must still count.
-    explicit_match = _tool_policy_explicitly_allows(normalized_name, _project_tool_policy(project_config))
+    explicit_match = _tool_policy_explicitly_allows(normalized_name, project_tool_policy(project_config))
     if explicit_match:
         return _decision(
             tool_name=normalized_name,
@@ -245,7 +251,47 @@ def _explicit_allow_decision(
     )
 
 
+def decide_tool_project_policy(
+    normalized_name: str, metadata: Any, project_config: dict[str, Any] | None
+) -> ToolProjectPolicyDecision:
+    if not normalized_name:
+        return _decision(
+            tool_name=normalized_name,
+            allowed=False,
+            policy="tool_name",
+            reason="empty_tool_name",
+            metadata=metadata,
+            error_message="Tool name is empty.",
+        )
+    if metadata.owner_type == "unknown" or metadata.risk == "unknown":
+        return _decision(
+            tool_name=normalized_name,
+            allowed=False,
+            policy="tool_governance_metadata",
+            reason="unknown_tool_requires_metadata",
+            metadata=metadata,
+            error_message="Tool requires explicit governance metadata before execution.",
+            requires_explicit_allow=True,
+        )
+    requires_explicit_allow = _tool_requires_explicit_allow(metadata)
+    visibility_policy = project_tool_visibility_policy(project_config)
+    if tool_policy_has_rules(visibility_policy):
+        return _visibility_decision(normalized_name, metadata, visibility_policy, requires_explicit_allow)
+    if project_enforces_read_only_tools(project_config):
+        return _read_only_decision(normalized_name, metadata, project_config, requires_explicit_allow)
+    if requires_explicit_allow:
+        return _explicit_allow_decision(normalized_name, metadata, project_config)
+    return _decision(
+        tool_name=normalized_name,
+        allowed=True,
+        policy="default_platform_policy",
+        reason="allowed_by_default_platform_policy",
+        metadata=metadata,
+    )
+
+
 __all__ = [
     "HIGH_RISK_EXPLICIT_ALLOW_REASON",
     "ToolProjectPolicyDecision",
+    "decide_tool_project_policy",
 ]

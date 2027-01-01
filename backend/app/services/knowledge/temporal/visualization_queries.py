@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from ....models.project.knowledge_evidence import (
     REVISION_STATE_PROJECTED,
@@ -28,22 +28,20 @@ FACTS_QUERY = (
     "e.created_at AS created_at, a.name AS source, b.name AS target, "
     "a.uuid AS source_uuid, b.uuid AS target_uuid ORDER BY e.uuid LIMIT $limit"
 )
-# The totals of the same visible window (every fact whose episode the reader may see), not of the shown page.
-COUNT_QUERY = (
-    "MATCH (a:Entity)-[e:RELATES_TO]->(b:Entity) "
-    "WHERE size([episode IN e.episodes WHERE episode IN $episodes]) > 0 "
-    "UNWIND [a.uuid, b.uuid] AS node "
-    "RETURN count(DISTINCT node) AS nodes, count(DISTINCT e.uuid) AS edges"
-)
 
 
-async def visible_episodes(db, authorized):
+async def visible_episodes(db, authorized, after=None):
+    episode = KnowledgeGraphEpisode
+    following = True if after is None else or_(
+        episode.extracted_at < after.extracted_at,
+        and_(episode.extracted_at == after.extracted_at, episode.episode_uuid > after.episode_uuid),
+    )
     rows = (await db.execute(
         select(KnowledgeGraphEpisode)
         .join(KnowledgeSourceRevision, KnowledgeSourceRevision.id == KnowledgeGraphEpisode.revision_id)
         .join(KnowledgeEvidenceSource, KnowledgeEvidenceSource.id == KnowledgeSourceRevision.source_id)
         .where(
-            KnowledgeGraphEpisode.project_id == authorized.project_id,
+            following, KnowledgeGraphEpisode.project_id == authorized.project_id,
             KnowledgeSourceRevision.project_id == authorized.project_id,
             KnowledgeSourceRevision.state == REVISION_STATE_PROJECTED,
             KnowledgeEvidenceSource.project_id == authorized.project_id,

@@ -94,7 +94,7 @@ test("the costs page shows the views, the filters and the cost table with a tota
     totals: row("total", "Total", 1.5) };
   const requests = [];
   const mocks = {
-    "./operationsApi": { loadCosts: async (query) => { requests.push(query); return report; }, loadRunSession: async () => "s-1" },
+    "/operationsApi": { loadCosts: async (query) => { requests.push(query); return report; }, loadRunSession: async () => "s-1" },
     "./useSeatUsage": { useSeatUsage: () => ({ report: null, error: "", missing: false, reload: noop }) },
     "useActiveWorkspace": { useActiveWorkspace: () => ["w1"] },
   };
@@ -133,7 +133,7 @@ test("the knowledge bindings panel lists both directions and binds another Works
     bind: async (id, body) => { calls.push(["bind", id, body]); return overview; },
     unbind: async (id, bindingId) => { calls.push(["unbind", id, bindingId]); return { ...overview, reads_from: [] }; } };
   const { KnowledgeBindingsPanel } = loadStubbed("admin/components/workspaceKnowledge/KnowledgeBindingsPanel.tsx", [], {}, {
-    "./workspaceKnowledgeApi": { workspaceKnowledgeApi: knowledge, splitProducts: (value) => value.split(",").map((part) => part.trim()).filter(Boolean) } });
+    "/workspaceKnowledgeApi": { workspaceKnowledgeApi: knowledge, splitProducts: (value) => value.split(",").map((part) => part.trim()).filter(Boolean) } });
   const projects = [{ id: "w1", name: "Self" }, { id: "w2", name: "Library" }, { id: "w3", name: "Docs" }];
   const view = await createAsync(createElement(KnowledgeBindingsPanel, { workspaceId: "w1", projects }));
   includesAll(text(view.root), ["Read another Workspace", "This Workspace reads from (2)", "Library", "All", "active", "Old", "spring",

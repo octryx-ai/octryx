@@ -1,3 +1,4 @@
+import { text as t, useLocale } from "../../../i18n/index";
 import { RuntimeArtifactStoreFields } from "./RuntimeArtifactStoreFields";
 import { RuntimeExecutionIsolationFields } from "./RuntimeExecutionIsolationFields";
 import { RuntimeWorkspaceCleanupFields } from "./RuntimeWorkspaceCleanupFields";
@@ -20,7 +21,9 @@ export function RuntimeExecutionSection({ ctx }: RuntimeExecutionSectionProps) {
     runtimeExecutionProviderDraft,
     runtimeSettings,
   } = ctx;
-  const effective = executionModeSummary(runtimeSettings);
+  const locale = useLocale();
+  const effective = executionModeSummary(runtimeSettings, locale);
+  const unisolated = effective.target === "Host";
   const pending = executionModeChanged(runtimeSettings, {
     execution_runtime_provider: runtimeExecutionProviderDraft,
     execution_runtime_allow_host_fallback: runtimeExecutionAllowHostFallback,
@@ -33,14 +36,15 @@ export function RuntimeExecutionSection({ ctx }: RuntimeExecutionSectionProps) {
 
   return (
     <div className="admin-panel__subsection runtime-panel__card">
-      <div className="runtime-execution__mode" role="status">
+      <div className={`runtime-execution__mode${unisolated ? " runtime-execution__mode--warning" : ""}`} role="status">
         <div className="runtime-execution__mode-line">
-          Shell and scripts run on: <strong>{effective.target}</strong>
+          {unisolated ? <strong className="runtime-execution__mode-flag">{t(locale, "Warning:", "Warnung:")} </strong> : null}
+          {t(locale, "Shell and scripts run on:", "Shell und Skripte laufen auf:")} <strong>{effective.target}</strong>
         </div>
         <div className="admin-panel__hint">{effective.detail}</div>
         {pending ? (
           <div className="admin-panel__hint">
-            Unsaved change: after saving, commands run on{" "}
+            {t(locale, "Unsaved change: after saving, commands run on", "Nicht gespeicherte Änderung: Nach dem Speichern laufen Befehle auf")}{" "}
             <strong>{pendingSummary.target}</strong>.
           </div>
         ) : null}
@@ -56,7 +60,7 @@ export function RuntimeExecutionSection({ ctx }: RuntimeExecutionSectionProps) {
           className="admin-panel__action-btn admin-panel__action-btn--primary"
           onClick={() => void handleSaveRuntimeSettings("execution")}
         >
-          Save runtime settings
+          {t(locale, "Save runtime settings", "Laufzeiteinstellungen speichern")}
         </button>
       </div>
 

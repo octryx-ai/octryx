@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Approval
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.services.tool_approval.rules import tool_approval_requirement
 from app.tools.context import ToolContext
@@ -57,7 +57,7 @@ def test_tool_rule_requires_approval_by_name() -> None:
 
 
 def test_exempt_wins_over_other_rules() -> None:
-    from app.services.tool_approval.policy import set_platform_default
+    from app.services.tool_approval_policy import set_platform_default
 
     workspace = {"approval_policy": {"require_for_risks": ["write"], "require_for_tools": [WRITE_TOOL],
                                      "exempt_tools": [WRITE_TOOL]}}

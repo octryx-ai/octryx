@@ -11,6 +11,16 @@
     padding-right: var(--page-help-width);
   }
 
+  /* Only the content area yields space. Keep the global controls above the drawer. */
+  .app-shell--help-open .area-rail {
+    margin-right: calc(-1 * var(--page-help-width));
+    z-index: 91;
+  }
+
+  .app-shell--help-open .page-help {
+    top: var(--topbar-height);
+  }
+
   .app-shell--help-open .ds-panel__backdrop {
     right: var(--page-help-width);
   }

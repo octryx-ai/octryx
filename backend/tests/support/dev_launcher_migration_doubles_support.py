@@ -109,9 +109,18 @@ def get_settings():
     )
 """.replace("SETTINGS_SECRET", SETTINGS_SECRET)
 
-# env.py imports every model. With SANDBOX_LIBRARY_FAILS, a model import fails inside a library
-# of the venv below this backend, whose frames the launcher must not name.
-MODELS_MODULE = """import os
+# env.py imports the platform and the MASH master models. With SANDBOX_METADATA_RECORD set, each load
+# of one of them leaves its module name in that file.
+RECORD_LOAD = """import os
+
+if os.environ.get("SANDBOX_METADATA_RECORD"):
+    with open(os.environ["SANDBOX_METADATA_RECORD"], "a") as handle:
+        handle.write(__name__ + "\\n")
+"""
+
+# With SANDBOX_LIBRARY_FAILS, a model import fails inside a library of the venv below this backend,
+# whose frames the launcher must not name.
+MODELS_MODULE = RECORD_LOAD + """
 import sys
 
 if os.environ.get("SANDBOX_LIBRARY_FAILS"):
@@ -119,28 +128,13 @@ if os.environ.get("SANDBOX_LIBRARY_FAILS"):
     import launcher_test_library  # noqa: F401
 """
 
-# Since the parity revisions, env.py takes its target metadata from app.db.migration_metadata, which imports
-# the models itself. With SANDBOX_METADATA_RECORD set, each call leaves a line in that file.
-MIGRATION_METADATA_MODULE = """import os
-
-from app.db import Base
-
-
-def load_migration_metadata():
-    from app import models  # noqa: F401
-
-    record = os.environ.get("SANDBOX_METADATA_RECORD")
-    if record:
-        with open(record, "a") as handle:
-            handle.write("loaded\\n")
-    return Base.metadata
-"""
-
 APP_PACKAGE = {
     "__init__.py": "",
     "db/__init__.py": "from sqlalchemy.orm import declarative_base\n\nBase = declarative_base()\n",
-    "db/migration_metadata.py": MIGRATION_METADATA_MODULE,
     "models/__init__.py": MODELS_MODULE,
+    "mash/__init__.py": "",
+    "mash/master/__init__.py": "",
+    "mash/master/models.py": RECORD_LOAD,
     "config.py": SETTINGS_MODULE,
 }
 VENV_LIBRARY = 'raise RuntimeError("launcher test library failure")\n'

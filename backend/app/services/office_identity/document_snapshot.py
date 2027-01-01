@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from docx import Document
-from docx.enum.style import WD_STYLE_TYPE
+if TYPE_CHECKING:
+    from docx import Document
 
 from ..error_facts import error_type
 from .document_branding import extract_branding, extract_theme
@@ -121,6 +121,8 @@ def _page(document: Document) -> dict[str, Any]:
 
 
 def _collect_styles(document: Document) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    from docx.enum.style import WD_STYLE_TYPE
+
     styles: list[dict[str, Any]] = []
     role_to_style: dict[str, str] = {}
     for style in document.styles:
@@ -152,6 +154,8 @@ def _collect_styles(document: Document) -> tuple[list[dict[str, Any]], dict[str,
 
 def build_document_snapshot(template_path: str | Path) -> dict[str, Any]:
     """Extract the deterministic style brief of a Word template."""
+    from docx import Document
+
     path = Path(template_path)
     if not path.is_file():
         raise FileNotFoundError(f"template not found: {path.name}")

@@ -28,7 +28,7 @@ test("rights are on by default so the work runs; a connection is named with its 
 });
 
 test("a local repository URL in the Knowledge form points to 'Add a repository for runs', https stays the rule", async () => {
-  const { repositoryUrlProblem } = await import("../../src/admin/components/workspaceKnowledge/gitRepositoryScope.ts");
+  const { repositoryUrlProblem } = await import("../../src/features/workspaceKnowledge/gitRepositoryScope.ts");
   assert.match(repositoryUrlProblem("http://127.0.0.1:21944/octryx/demo-shop.git"), /Add a repository for runs/);
   assert.match(repositoryUrlProblem("http://localhost:8080/x/y"), /Add a repository for runs/);
   assert.equal(repositoryUrlProblem("http://github.com/demo-org/demo-shop"), "The repository URL must use https.");

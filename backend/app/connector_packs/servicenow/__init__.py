@@ -1,0 +1,45 @@
+"""Provider contributions. Importing this manifest opens no connections."""
+
+from octryx_connectors.provider import Extension, Provider
+
+PROVIDER = Provider(
+    extensions=(
+        Extension("knowledge.records", "records"),
+        Extension("events.alert", "alerts"),
+        Extension("tools.policy", "policy"),
+        Extension("tools.catalog", "catalog"),
+        Extension("tools.definitions", "definitions"),
+        Extension("connections.settings", "settings"),
+        Extension("connections.errors", "error_texts"),
+        Extension("knowledge.source", "knowledge"),
+        Extension("work.events", "work_events"),
+    ),
+    validate_auth="app.services.connector_auth.servicenow:validate_servicenow_auth_config",
+    auth_fields="app.connector_packs.servicenow.fields:credentials",
+    validate_field="app.connector_packs.servicenow.fields:validate",
+    ticket_field="tables",
+    scopes="app.connector_packs.servicenow.health:visible_scopes",
+    scope_key="tables",
+    knowledge_field="tables",
+    poll=("servicenow_change", "ServiceNow change", "app.connector_packs.servicenow.poll:fetch"),
+    workflow_sources="app.services.workflow_runs.sources.servicenow:register",
+    work_router="app.connector_packs.servicenow.work_api:router",
+    admin_router="app.connector_packs.servicenow.admin:router",
+    key="servicenow",
+    label="ServiceNow",
+    connection_test="app.connector_packs.servicenow.health:check",
+    order=8,
+    preset="app.connector_packs.servicenow.settings:PRESET",
+    descriptor="app.services.named_connections.descriptors.servicenow:SERVICENOW",
+    descriptor_order=2,
+    work=("secure_work_servicenow_sync", "app.services.secure_work.servicenow.intake_source:SOURCE"),
+    tools=(
+        (1125, "list_servicenow_records", "app.tools.connectors.servicenow:ListServiceNowRecordsTool"),
+        (1126, "get_servicenow_record", "app.tools.connectors.servicenow:GetServiceNowRecordTool"),
+        (1127, "list_servicenow_incidents", "app.tools.connectors.servicenow:ListServiceNowIncidentsTool"),
+        (1128, "list_servicenow_changes", "app.tools.connectors.servicenow:ListServiceNowChangesTool"),
+    ),
+    mcp=("list_servicenow_records", "get_servicenow_record", "list_servicenow_incidents", "list_servicenow_changes"),
+    knowledge_order=2,
+    registration="app.connector_packs.servicenow.mcp:register",
+)

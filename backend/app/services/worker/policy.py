@@ -5,6 +5,8 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 
+from app.connector_registry import provider_modules
+
 from ...models import AgentWorker, WorkerOnboarding
 from ...time_utils import ensure_utc, utc_now_aware
 
@@ -14,7 +16,8 @@ DEFAULT_WORKER_KNOWLEDGE_CATEGORIES = [
     "alert_definitions",
     "team_contacts",
 ]
-CRITICAL_CONNECTORS = ("jira", "kubernetes")
+CRITICAL_CONNECTORS = tuple(key for key, policy in provider_modules(point="tools.policy").items()
+                            if getattr(policy, "WORKER_CRITICAL", False))
 AUTONOMY_LEVEL_ORDER = {
     "supervised": 0,
     "semi_auto": 1,

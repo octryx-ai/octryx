@@ -25,6 +25,7 @@ from ....services.secure_work import (
     update_coding_pipeline_stage,
 )
 from ....services.secure_work.access import work_scope_project_ids
+from ....services.workflow_runs.work_item_start import start_work_item_run
 
 router = APIRouter()
 
@@ -162,6 +163,7 @@ async def post_work_item_coding_agent_start(
         work_item_id=work_item_id,
         current_user=current_user,
         payload=payload or {},
+        start_run=start_work_item_run,
     )
     await db.commit()
     return result
@@ -196,5 +198,31 @@ async def put_coding_pipeline_stage(
         current_user=current_user,
         payload=payload,
     )
+    await db.commit()
+    return result
+
+
+@router.get("/work-items/{work_item_id}/external-actions")
+async def get_external_actions(
+    work_item_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from ....services.secure_work.action_reconciliation import list_actions
+
+    return await list_actions(db, user=current_user, item_id=work_item_id)
+
+
+@router.post("/work-items/{work_item_id}/external-actions/{action_id}/reconcile")
+async def post_external_action_reconciliation(
+    work_item_id: str,
+    action_id: str,
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from ....services.secure_work.action_reconciliation import reconcile_action
+
+    result = await reconcile_action(db, user=current_user, item_id=work_item_id, action_id=action_id, payload=payload)
     await db.commit()
     return result

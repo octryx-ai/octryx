@@ -1,7 +1,7 @@
 import type { ProjectOption } from "../../chatOptionTypes";
 import { workStateLabel } from "./workBoardColumns";
-import type { WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
-import { SYNC_MODE_DRY_RUN, SYNC_MODE_EXECUTE, policyWithSyncMode, sourceStatusOf, sourceTransitionOf, syncModeOf } from "./syncNames";
+import type { WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
+import { SYNC_MODE_DRY_RUN, SYNC_MODE_EXECUTE, policyWithSyncMode, sourceStatusOf, sourceTransitionOf, syncModeOf } from "../../features/work/syncNames";
 
 // Workflow management in Work → Jira write-back (work-settings-workflows-ui B-6). Pure: no React.
 //

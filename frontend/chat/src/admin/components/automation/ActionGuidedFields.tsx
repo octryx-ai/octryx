@@ -1,4 +1,4 @@
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import {
   GuidedAgentField,
   GuidedBindingField,

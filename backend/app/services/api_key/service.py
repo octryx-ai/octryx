@@ -31,6 +31,16 @@ def generate_api_key_value() -> tuple[str, str]:
     return raw_key, raw_key[:12]
 
 
+def new_api_key(*, user_id: str, project_id: str | None, name: str, scopes: list[str], expires_at: datetime | None,
+                integration_id: str | None = None) -> tuple[APIKey, str]:
+    # The raw key is handed out once and never stored; the caller has authorized the owner and adds the row.
+    raw_key, key_prefix = generate_api_key_value()
+    entry = APIKey(user_id=user_id, project_id=project_id, integration_id=integration_id,
+                   key_hash=_hash_api_key(raw_key), key_prefix=key_prefix, name=name, scopes=scopes,
+                   expires_at=ensure_utc(expires_at) if expires_at else None)
+    return entry, raw_key
+
+
 def future_expiry(expires_at: datetime | None) -> datetime | None:
     if expires_at is not None and ensure_utc(expires_at) <= utc_now_aware():
         raise HTTPException(status_code=422, detail={"code": "expiry_in_the_past",
@@ -113,16 +123,8 @@ async def create_api_key_for_user(
         # Every route names the scope a key needs (route_scopes): a key without one could only say who it is.
         raise HTTPException(status_code=422, detail={"code": "scopes_required",
                                                      "message": "A key needs at least one scope."})
-    raw_key, key_prefix = generate_api_key_value()
-    entry = APIKey(
-        user_id=current_user.id,
-        project_id=project_id,
-        key_hash=_hash_api_key(raw_key),
-        key_prefix=key_prefix,
-        name=resolved_name,
-        scopes=resolved_scopes,
-        expires_at=ensure_utc(expires_at) if expires_at else None,
-    )
+    entry, raw_key = new_api_key(user_id=current_user.id, project_id=project_id, name=resolved_name,
+                                 scopes=resolved_scopes, expires_at=expires_at)
     db.add(entry)
     await db.flush()
     return entry, raw_key

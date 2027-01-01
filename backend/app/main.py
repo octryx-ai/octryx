@@ -8,11 +8,13 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
 from .api.routes.platform.runtime_endpoints import router as runtime_endpoints_router
+from .chat_frontend_build import STATIC_DIR
 from .config import get_settings
 from .db import async_session_factory
+from .graph_setup import configure_graph_services
 from .http_setup import configure_http
-from .runtime_lifecycle import get_platform_runtime, get_task_scheduler, set_runtime_session_factory
-from .runtime_setup import STATIC_DIR
+from .runtime_bootstrap import bootstrap_platform_runtime
+from .runtime_lifecycle import set_runtime_session_factory
 from .runtime_toggles import (
     API_WORKERS_ENV,
     DISABLE_BACKGROUND_WORKERS_ENV,
@@ -25,9 +27,10 @@ from .services.observability.metrics_listener import METRICS_PORT_ENV, metrics_p
 from .trusted_proxy_policy import uvicorn_forwarded_header_options
 
 configure_json_logging()
+configure_graph_services()
 settings = get_settings()
-platform_runtime = get_platform_runtime(async_session_factory)
-task_scheduler = get_task_scheduler()
+platform_runtime = bootstrap_platform_runtime(async_session_factory)
+task_scheduler = platform_runtime.task_scheduler
 
 
 @asynccontextmanager

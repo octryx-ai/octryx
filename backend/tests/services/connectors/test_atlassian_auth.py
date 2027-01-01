@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.connector_packs.confluence.signin import url_problem as confluence_cloud_url_problem
 from app.services.connector_auth.atlassian import auth_headers, resolve_credential
 from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import (
     auth_failure_hint,
-    confluence_cloud_url_problem,
     validate_auth_config,
 )
 from app.services.knowledge.sources.sync.connections import SourceConnection

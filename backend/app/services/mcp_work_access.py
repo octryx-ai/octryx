@@ -15,8 +15,8 @@ from ..models import User, WorkChangePlan, WorkItem
 from ..models.security.oauth_provider import OAuthGrant
 from .mcp_auto_session import record_mcp_tool_activity
 from .mcp_knowledge_observability import audit_mcp_knowledge_tool_call, enforce_mcp_knowledge_rate_limit
-from .project import get_user_project_ids
-from .secure_work.access import work_item_in_scope, work_scope_project_ids
+from .work_item_scope import work_item_in_scope, work_scope_project_ids
+from .workspace_access.memberships import get_user_project_ids
 
 WORK_MCP_SCOPE = "work:manage"
 INVALID_GRANT_DETAIL = "OAuth grant is not valid for Work tools"

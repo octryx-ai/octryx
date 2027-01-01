@@ -10,13 +10,8 @@ from typing import Any
 import httpx
 
 from ...content_security.model_call_outbound import JSON_HEADERS, final_body
-from ..health import state as health_state
-from ..upstream_retry import RETRY_TRANSPORT_ERRORS, RetryBudget, platform_budget, retryable_status
-from .alias_catalog import CAPABILITY_REASONING, AliasEntry
-from .capability_evidence import PROBE_EVIDENCE_CACHE, ProbeEvidence, ProbeEvidenceCache, parse_probe_evidence
-from .chat_contract import chat_payload, required_capabilities, served_message
-from .config import LiteLLMGatewayConfig
-from .errors import (
+from ...gateway_contract.alias_entry import CAPABILITY_REASONING, AliasEntry
+from ...gateway_contract.errors import (
     GATEWAY_STATE_CAPABILITY_NOT_PROVEN,
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_CONTEXT_PRESSURE,
@@ -25,8 +20,21 @@ from .errors import (
     gateway_state_for_status,
     gateway_transport_error,
 )
+from ...gateway_contract.upstream_detail import upstream_error_detail
+from ...model_dispatch.turn import current_turn
+from ..health import state as health_state
+from ..upstream_retry import (
+    RETRY_TRANSPORT_ERRORS,
+    UNSENT_TRANSPORT_ERRORS,
+    RetryBudget,
+    platform_budget,
+    possibly_charged_status,
+    retryable_status,
+)
+from .capability_evidence import PROBE_EVIDENCE_CACHE, ProbeEvidence, ProbeEvidenceCache, parse_probe_evidence
+from .chat_contract import chat_payload, required_capabilities, served_message
+from .config import LiteLLMGatewayConfig
 from .evidence import build_call_evidence
-from .upstream_detail import upstream_error_detail
 from .usage_contract import resolve_usage_payload
 
 CHAT_COMPLETIONS_PATH = "/chat/completions"
@@ -77,15 +85,8 @@ class LiteLLMGatewayHttpClient:
                 pool=10.0,
             ),
             transport=transport,
-            # The transport boundary is part of the credential boundary. With
-            # httpx's default ``trust_env=True`` an ambient HTTP_PROXY /
-            # HTTPS_PROXY / ALL_PROXY variable mounts a proxy transport and the
-            # ``Authorization: Bearer <virtual key>`` header travels to whatever
-            # host that variable names; SSL_CERT_FILE / SSL_CERT_DIR and .netrc
-            # would likewise become inputs to a governed call. The gateway
-            # endpoint is validated configuration, so the environment gets no
-            # vote: ``trust_env=False`` plus the explicit trust store and egress
-            # hop from the validated transport policy (``transport_policy.py``).
+            # Ambient proxies could receive the virtual key. Only the validated transport
+            # may supply the egress route and trust store, with trust_env disabled.
             **config.transport.httpx_client_kwargs(),
             # A redirect would re-send the virtual key to a host the endpoint
             # allowlist never approved. Redirects are a configuration error.
@@ -122,7 +123,12 @@ class LiteLLMGatewayHttpClient:
         # A call that served nothing is retried within a small budget (``upstream_retry``); never while LiteLLM is down.
         origin = health_state.origin_of(str(self._client.base_url))
         budget = platform_budget() if not health_state.is_down(origin) else RetryBudget(0, 0.0)
+        budget.needs_attempt = method == "POST"
+        turn = current_turn() if method == "POST" else None
+        attempt_id = ""
         while True:
+            if turn:
+                attempt_id = turn.before_send()
             failure: httpx.TransportError | None = None
             try:
                 response = await self._client.request(method, path, content=content,
@@ -130,6 +136,8 @@ class LiteLLMGatewayHttpClient:
             except httpx.TransportError as exc:
                 failure = exc
             if failure is not None:
+                if turn and isinstance(failure, UNSENT_TRANSPORT_ERRORS):
+                    turn.record_outcome(attempt_id, possible_charge=False)
                 # Raised outside the ``except``: the transport exception (a host, a path) never chains onto the error.
                 error = gateway_transport_error(failure)
                 health_state.record_transport_failure(origin, error.gateway_state, "transport_error")
@@ -138,6 +146,8 @@ class LiteLLMGatewayHttpClient:
                     continue
                 raise error
             status = response.status_code
+            if turn:
+                turn.record_outcome(attempt_id, possible_charge=possibly_charged_status(status))
             if retryable_status(status):
                 health_state.record_provider_error(origin, gateway_state_for_status(status),
                                                    f"upstream_status_{status}", status)

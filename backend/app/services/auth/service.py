@@ -14,6 +14,7 @@ from ...http_security import API_KEY_HEADER
 from ...models import Role, User, UserRole
 from ..api_key import API_KEY_PREFIX, authenticate_api_key
 from ..api_key.key_scopes import key_route_refusal
+from ..phone_access.session import mobile_access_refusal
 from .audit import record_auth_audit_event
 from .tokens import cookie_access_token, decode_token
 
@@ -66,8 +67,6 @@ async def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")
     # A paired phone's token (Octryx Mobile): the phone itself must still be valid (revoking acts now) and it only
     # reaches the surfaces the phone app uses.
-    from ..mobile.session import mobile_access_refusal  # noqa: PLC0415 - mobile builds on this module
-
     if await mobile_access_refusal(db, token, user_id=user.id, method=request.method, path=request.url.path):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Phone not paired")
     return user

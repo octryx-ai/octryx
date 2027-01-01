@@ -114,7 +114,7 @@ async def prepare_turn_instructions(
     project_id: str | None,
     agent_definition: dict[str, Any] | None,
 ) -> str:
-    from ..workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY, workflow_selection_from_resolution
+    from ..workflow_selection.selection import ROUTING_RESOLUTION_KEY, workflow_selection_from_resolution
 
     resolution = session_metadata.get(ROUTING_RESOLUTION_KEY)
     selected = workflow_selection_from_resolution(resolution).selected

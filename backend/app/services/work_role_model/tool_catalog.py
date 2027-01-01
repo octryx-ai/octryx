@@ -1,10 +1,17 @@
 """The tool catalog for tool-set editing, grouped by connector and risk."""
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import Any
 
+from ...tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from ...tool_contracts.connector_ownership import SERVICE_ONLY_TOOLS
+from ...tool_contracts.metadata import get_tool_definition_metadata
+from ..mcp_knowledge_descriptions import KNOWLEDGE_MCP_TOOL_NAMES, knowledge_mcp_descriptions
 from .tool_sets import RISKS, entries_match, is_selector
+
+ToolDefinitions = Callable[[], Mapping[str, dict[str, Any]]]
 
 SELECTORS = (
     {"entry": "risk:read", "label": "Every read tool"},
@@ -16,23 +23,15 @@ PLATFORM = "Platform"
 
 
 @lru_cache(maxsize=1)
-def _catalog() -> tuple[tuple[str, str, str, str], ...]:
-    from ...tools.definitions import get_all_definitions, get_tool_definition_metadata
-    from ...tools.definitions.connector_ownership import SERVICE_ONLY_TOOLS
-
+def _catalog(definitions: ToolDefinitions) -> tuple[tuple[str, str, str, str], ...]:
     descriptions: dict[str, str] = {}
-    for name, definition in get_all_definitions().items():
+    for name, definition in definitions().items():
         if name in SERVICE_ONLY_TOOLS:
             continue
         function = definition.get("function") if isinstance(definition, dict) else None
         descriptions[name] = str((function or {}).get("description") or "")
-    try:
-        from ..mcp_knowledge_protocol import build_knowledge_mcp_server
-
-        for name, description in build_knowledge_mcp_server().code_tool_descriptions().items():
-            descriptions.setdefault(name, description)
-    except Exception:  # noqa: BLE001 — the catalog lists the registry even when the MCP server cannot be built
-        pass
+    for name, description in knowledge_mcp_descriptions(descriptions).items():
+        descriptions.setdefault(name, description)
     rows = []
     for name in sorted(descriptions):
         metadata = get_tool_definition_metadata(name)
@@ -43,19 +42,20 @@ def _catalog() -> tuple[tuple[str, str, str, str], ...]:
 
 
 def catalog_tool_names() -> list[str]:
-    return [row[0] for row in _catalog()]
+    return sorted((BUILT_IN_TOOL_NAMES - SERVICE_ONLY_TOOLS) | KNOWLEDGE_MCP_TOOL_NAMES)
 
 
-def tool_catalog(entries: list[str] | None = None) -> dict[str, Any]:
+def tool_catalog(entries: list[str] | None = None, *, definitions: ToolDefinitions) -> dict[str, Any]:
     chosen = list(entries or [])
+    rows = _catalog(definitions)
     groups: dict[str, dict[str, Any]] = {}
-    for name, connector, risk, description in _catalog():
+    for name, connector, risk, description in rows:
         group = groups.setdefault(connector, {"connector": connector or None,
                                               "label": connector.replace("_", " ").title() if connector else PLATFORM,
                                               "risks": {key: [] for key in RISKS}})
         group["risks"][risk].append({"name": name, "description": description,
                                      "in_set": entries_match(chosen, name) if chosen else False})
-    names = {row[0] for row in _catalog()}
+    names = {row[0] for row in rows}
     unknown = [entry for entry in chosen if not is_selector(entry) and entry not in names]
     ordered = sorted(groups.values(), key=lambda item: (item["connector"] is not None, item["label"]))
     return {"groups": ordered, "selectors": list(SELECTORS), "unknown_entries": unknown}

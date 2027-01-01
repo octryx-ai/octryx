@@ -2,16 +2,17 @@
 // sign-in with the phone's own credential, then the app's areas in a bottom tab bar (Home, Chats, Runs, Work, More)
 // with one Workspace switch for all of them. Detail pages (a chat, a run, a Work item, a new chat) open above the tabs.
 
+import { useEffect } from "react";
 import { ConfirmPage } from "./ConfirmPage";
 import { ConnectPage } from "./ConnectPage";
-import { newChatWorkspace } from "./mobileWorkspace";
+import { newChatWorkspace, workspacesLoadState } from "./mobileWorkspace";
 import { detailPage } from "./mobileDetailPages";
 import { useMobileItemLinks, useMobileLoad, useMobileSignIn } from "./mobileAppSession";
 import { type MobileAppState, useMobileAppState, useShownLists } from "./mobileAppState";
 import { MobileTabScreen } from "./MobileTabScreen";
-import { phoneFetch } from "./PluginPage";
-import { usePluginSlots } from "../admin/components/plugins/usePluginSlots";
-import { slotsOf, type PluginSlotEntry } from "../admin/components/plugins/pluginUiModel";
+import { phoneFetch } from "./phoneFetch";
+import { usePluginSlots } from "../features/plugins/usePluginSlots";
+import { slotsOf, type PluginSlotEntry } from "../features/plugins/pluginUiModel";
 import { OctryxMark } from "./OctryxMark";
 import { PairPage } from "./PairPage";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -69,7 +70,7 @@ function TabScreen({ state, shown, openers, roleWorkspaceName, phonePages, choos
 
 export function MobileApp() {
   const state = useMobileAppState();
-  const { phase, session, workspace, projects, workspaceNames, setPhase } = state;
+  const { phase, session, workspace, projects, workspaceNames, setPhase, detail, back } = state;
   // Plugin phone pages (plugins contract §4) of the chosen Workspace, else the default one (as a new chat).
   const pluginWorkspace = newChatWorkspace(workspace, projects);
   // Re-read with every session renewal (app back in front, every few minutes): a list refused or empty once
@@ -84,6 +85,12 @@ export function MobileApp() {
   const load = useMobileLoad(state);
   const shown = useShownLists(state);
   const openers = useMobileItemLinks(state, load);
+  // A plugin page whose plugin is gone (removed, refused, not in the chosen Workspace) closes; left open it would
+  // show the tabs without refreshing them.
+  const pluginGone = detail?.kind === "plugin" && !phonePages.some((page) => page.key === detail.key);
+  useEffect(() => {
+    if (pluginGone) back();
+  }, [pluginGone, back]);
 
   if (confirming) return <ConfirmPage />;
   if (pairing) return <PairPage onClaim={(claim) => void signIn(claim).catch(() => setPhase("signedOut"))} />;
@@ -102,6 +109,7 @@ export function MobileApp() {
     detail: state.detail, back: state.back, openPage: state.openPage, replacePage: state.replacePage, load, projects,
     workspace, workspaceNames, cases: state.cases, liveSessions: state.liveSessions, chooseWorkspace, roleWorkspace,
     roleWorkspaceName, phonePages, session, pluginWorkspace,
+    workspacesState: workspacesLoadState(projects, state.loading, state.error),
   });
   if (openDetail) return openDetail;
   return (

@@ -10,12 +10,10 @@ import json
 import httpx
 import pytest
 
-from app.services.connector_test import collab
+from app.connector_packs.confluence.health import check as probe_confluence
+from app.connector_packs.jira.health import check as probe_jira
 from tests.egress_support import stub_settings, use_stub_settings
 
-# Imported under neutral names, so pytest does not collect the probes themselves as tests.
-probe_confluence = collab.test_confluence_connection
-probe_jira = collab.test_jira_connection
 PROBES = {"confluence": probe_confluence, "jira": probe_jira}
 PAT = "stub-personal-access-token"
 USER, PASSWORD = "svc-user", "stub-password"

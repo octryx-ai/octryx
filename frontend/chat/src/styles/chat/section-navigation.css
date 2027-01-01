@@ -1,0 +1,184 @@
+/* Desktop section sidebar of Agents, Knowledge, Work, Operations, Admin and My settings.
+   Loaded last. Selectors start at the area's root, so they outrank the base rules in work-area-sidebar.css and
+   admin-panel-*.css. Those files still own what a collapsed menu hides: no rule here sets another `display`. */
+@media (min-width: 981px) {
+  /* ---- Frame. The track includes the border; a collapsed menu keeps its 4rem track. ---- */
+  .work-area:not(.work-area--sidebar-collapsed),
+  .admin-panel--area:not(.admin-panel--sidebar-collapsed):not(:has(.aw-page--canvas)) {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+
+  .work-area > .work-area__sidebar,
+  .admin-panel--area > .admin-panel__sidebar {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 0 var(--ds-space-4);
+    gap: 0;
+    overflow-x: hidden;
+    border-right: 1px solid var(--cs-line);
+    background: var(--cs-rail);
+    color: var(--cs-ink);
+  }
+
+  /* ---- Head: the area's name and the collapse control. ---- */
+  .work-area > .work-area__sidebar .work-area__brand,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__sidebar-logo {
+    gap: var(--ds-space-2);
+    min-height: 0;
+    padding: var(--ds-space-4) var(--ds-space-3) var(--ds-space-1) var(--ds-space-4);
+    border-bottom: 0;
+  }
+
+  /* The line above the name repeats it ("Operations" / "Operations") or says only "Area". */
+  .work-area > .work-area__sidebar .work-area__eyebrow,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__sidebar-title {
+    display: none;
+  }
+
+  .work-area > .work-area__sidebar .work-area__title,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__sidebar-subtitle {
+    margin-top: 0;
+    color: var(--cs-ink);
+    font-size: var(--ds-text-xl);
+    font-weight: var(--ds-weight-strong);
+    line-height: var(--ds-leading-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .work-area > .work-area__sidebar .work-area__collapse,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__sidebar-collapse {
+    border-color: transparent;
+    background: transparent;
+    color: var(--cs-ink-muted);
+  }
+
+  .work-area > .work-area__sidebar .work-area__collapse:hover,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__sidebar-collapse:hover {
+    border-color: transparent;
+    background: var(--cs-rail-hover);
+    color: var(--cs-ink);
+  }
+
+  .work-area > .work-area__sidebar .work-area__collapse svg,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__sidebar-collapse svg {
+    width: var(--ds-icon-md);
+    height: var(--ds-icon-md);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---- Groups. ---- */
+  .work-area > .work-area__sidebar .work-area__nav {
+    padding: 0;
+  }
+
+  .work-area > .work-area__sidebar .work-area__nav-section,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab-group-label {
+    padding: var(--ds-space-4) var(--ds-space-4) var(--ds-space-1);
+    color: var(--cs-ink-muted);
+    font-size: var(--ds-text-2xs);
+    font-weight: var(--ds-weight-strong);
+    letter-spacing: var(--ds-tracking-caps);
+    line-height: var(--ds-leading);
+    text-transform: uppercase;
+    opacity: 1;
+  }
+
+  /* ---- Rows: inset from both edges, softly rounded. ---- */
+  .work-area > .work-area__sidebar .work-area__nav-button,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__subtab {
+    position: relative;
+    box-sizing: border-box;
+    width: calc(100% - 2 * var(--ds-space-2));
+    min-height: var(--ds-control-md);
+    margin: 1px var(--ds-space-2);
+    padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) var(--ds-space-3);
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    box-shadow: none;
+    color: var(--cs-ink);
+    font-size: var(--ds-text-sm);
+    font-weight: var(--ds-weight-regular);
+    line-height: var(--ds-leading-tight);
+  }
+
+  .work-area > .work-area__sidebar .work-area__nav-button,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab {
+    gap: var(--ds-space-3);
+  }
+
+  /* A page below an entry lines up with the entry's label. */
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__subtab {
+    padding-left: calc(2 * var(--ds-space-3) + var(--ds-icon-md));
+  }
+
+  /* One line weight for all icons, whatever the size of their viewBox. */
+  .work-area > .work-area__sidebar .work-area__nav-button svg,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab svg {
+    width: var(--ds-icon-md);
+    height: var(--ds-icon-md);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 1;
+  }
+
+  .work-area > .work-area__sidebar .work-area__nav-button svg *,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab svg * {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .work-area > .work-area__sidebar .work-area__nav-button:hover,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab:hover,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__subtab:hover {
+    background: var(--cs-rail-hover);
+    color: var(--cs-ink);
+  }
+
+  /* After :hover, so the selected row keeps its colour under the pointer. */
+  .work-area > .work-area__sidebar .work-area__nav-button.is-active,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab.admin-panel__tab--active,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__subtab.admin-panel__subtab--active {
+    background: var(--cs-rail-active);
+    color: var(--cs-ink);
+    font-weight: var(--ds-weight-medium);
+  }
+
+  .work-area > .work-area__sidebar .work-area__nav-button.is-active::before,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__tab.admin-panel__tab--active::before,
+  .admin-panel--area > .admin-panel__sidebar .admin-panel__subtab.admin-panel__subtab--active::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    border-radius: var(--ds-radius-sm) 0 0 var(--ds-radius-sm);
+    background: var(--cs-accent);
+    forced-color-adjust: none;
+  }
+
+  /* Drawn inside the control: the sidebar scrolls and would cut an outer ring. */
+  .work-area > .work-area__sidebar button:focus-visible,
+  .admin-panel--area > .admin-panel__sidebar button:focus-visible {
+    outline: 2px solid var(--ds-focus);
+    outline-offset: -2px;
+  }
+
+  /* ---- Collapsed: centred icon squares with the same selected bar. ---- */
+  .work-area--sidebar-collapsed > .work-area__sidebar .work-area__brand,
+  .admin-panel--sidebar-collapsed > .admin-panel__sidebar .admin-panel__sidebar-logo {
+    padding: var(--ds-space-4) var(--ds-space-2) var(--ds-space-2);
+  }
+
+  .work-area--sidebar-collapsed > .work-area__sidebar .work-area__nav-button,
+  .admin-panel--sidebar-collapsed > .admin-panel__sidebar .admin-panel__tab {
+    justify-content: center;
+    width: var(--ds-control-lg);
+    min-height: var(--ds-control-lg);
+    margin: 1px auto;
+    padding: 0;
+  }
+}

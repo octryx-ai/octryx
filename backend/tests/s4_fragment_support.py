@@ -9,8 +9,8 @@ from typing import Any
 from app.models import FlowDefinitionVersion, User
 from app.services.flow_definitions import create_flow_definition, publish_flow_definition_version
 from app.services.flow_draft_service import save_flow_draft
+from app.services.flow_seed_contract import definition_digest
 from app.services.workflow_runs.handoff.contract import canonical_hash
-from app.services.workflow_runs.seeding import definition_digest
 from tests.phased_workflow_fixtures import PHASE
 
 FLOWS = "/api/v1/flows"

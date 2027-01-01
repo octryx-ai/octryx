@@ -9,34 +9,32 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..agent_gateway.contract import STATE_DENIED
+from ..content_contract.decision_reasons import REASON_CONTENT_POLICY_DENIED, REASON_CONTENT_POLICY_UNAVAILABLE
+from ..content_contract.gateway_hints import DENIED_HINT
+from ..content_contract.gateway_stages import STAGE_BODY, STAGE_CONTENT
+from ..content_conversation.state import load_state
 from ..content_detection.request_text import UnreadableRequestError
+from ..content_handling.plan import (
+    ACTION_REFUSE,
+    MASKING,
+    REASON_ROUTE_UNAVAILABLE,
+    REROUTING,
+    SURFACE_GATEWAY,
+    HandlingPlan,
+)
+from ..content_handling.store import content_handling
 from ..content_routing.client_tool_results import client_tool_result_denial
-from ..content_routing.conversation_state import load_state
-from ..content_routing.decision import (
-    REASON_CONTENT_POLICY_DENIED,
-    REASON_CONTENT_POLICY_UNAVAILABLE,
-    ContentDecision,
-    content_detectors,
-    decide_model_content,
-)
-from ..content_routing.gateway import (
-    DENIED_HINT,
-    content_refusal,
-    fixed_refusal,
-    handling_refusal,
-    tool_result_refusal,
-)
-from ..content_routing.gateway_outcome import STAGE_BODY, STAGE_CONTENT, GatewayOutcome
+from ..content_routing.decision import ContentDecision, content_detectors, decide_model_content
+from ..content_routing.gateway import content_refusal, fixed_refusal, handling_refusal, tool_result_refusal
+from ..content_routing.gateway_outcome import GatewayOutcome
 from ..content_routing.obligations import Obligation, workspace_obligation
-from ..model_gateway.inbound.refusals import REASON_BODY_INVALID, InboundRefusal, refusal
-from ..policy_engine.runtime import MODE_ENFORCE, current_runtime
-from ..policy_engine.schema import ROUTE_GOVERNED
-from ..policy_engine.shadow import LegacyDecision
+from ..gateway_contract.refusals import REASON_BODY_INVALID, STATE_DENIED, InboundRefusal, refusal
+from ..policy_evaluation.runtime import current_runtime
+from ..policy_evaluation.runtime_state import MODE_ENFORCE
+from ..policy_evaluation.schema import ROUTE_GOVERNED
+from ..policy_evaluation.shadow import LegacyDecision
 from .enforcement import GATEWAY
 from .format_request_body import GatewayScan, examine_request_body, forwarded_bytes, mask_gateway_body
-from .handling import ACTION_REFUSE, MASKING, REASON_ROUTE_UNAVAILABLE, REROUTING, SURFACE_GATEWAY, HandlingPlan
-from .handling_store import content_handling
 
 HEADER_OBLIGATION = "x-octryx-obligation"
 

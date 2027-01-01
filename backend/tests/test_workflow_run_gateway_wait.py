@@ -7,8 +7,8 @@ import pytest
 
 from app.services.devices.job_events import apply_event
 from app.services.devices.job_offer import offer_body
-from app.services.model_gateway import bundled_litellm
 from app.services.model_gateway.health import state as health_state
+from app.services.provider_setup import bundled_litellm
 from app.services.workflow_runs.octryx import gateway_wait
 from app.services.workflow_runs.octryx.continuation_marker import CONTEXT_KEY
 from app.services.workflow_runs.runtime_target.device_wait import REASON_MODEL_GATEWAY, resume_for_device
@@ -115,7 +115,7 @@ async def test_a_run_whose_litellm_stays_down_pauses_at_the_bound(db):
 
 @pytest.mark.asyncio
 async def test_a_seat_timeout_takes_the_temporary_failure_retry_not_the_gateway_wait(db):
-    from app.services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
+    from app.services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
     from app.services.model_gateway.inbound.refusal_note import note_refusal
     from app.services.workflow_runs.runtime_target.device_wait import REASON_MODEL_RETRY
 

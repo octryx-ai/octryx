@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .mcp_access_policy import DENIAL_REASONS
+from .mcp_denial_reasons import DENIAL_REASONS
 
 RESOURCE_TYPE = "mcp_server_registration"
 

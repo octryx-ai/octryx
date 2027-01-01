@@ -1,9 +1,10 @@
-import type { AdminConnector } from "../types/adminPanelTypes.usersProviders";
+import type { AdminConnector } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { UseAdminConnectorManagementArgs } from "./useAdminConnectorManagement.types";
 import { buildConnectorSaveBody } from "./connectorSaveBody";
 import { connectorDraftActions } from "./connectorDraftActions";
-import { githubConnectorRepositoryActions } from "./githubConnectorRepositoryActions";
-import { withSecretRebindConfirmation } from "../secretRebind/secretRebindModel";
+import { providerModels } from "../providers/installedModels";
+import type { RepositoryActions } from "../providers/types";
+import { withSecretRebindConfirmation } from "../../features/navigation/secretRebind/secretRebindModel";
 import {
   deleteConnector,
   expandConnector,
@@ -12,6 +13,12 @@ import {
   testConnector,
   type ConnectorSaveOutcome,
 } from "./connectorCoreRequests";
+
+// Without a pack that manages repositories, nothing renders these actions and expanding a card loads none.
+const NO_REPOSITORY_ACTIONS: RepositoryActions = {
+  handleLoadGithubConnectorRepositories: async () => {},
+  handleCreateGithubConnectorRepository: async () => {},
+};
 
 export function useAdminConnectorCoreActions(args: UseAdminConnectorManagementArgs) {
   const {
@@ -24,7 +31,7 @@ export function useAdminConnectorCoreActions(args: UseAdminConnectorManagementAr
     toggleConnectorDisabledTool,
   } = connectorDraftActions(args);
   const { handleLoadGithubConnectorRepositories, handleCreateGithubConnectorRepository } =
-    githubConnectorRepositoryActions(args);
+    providerModels.find((model) => model.repositoryActions)?.repositoryActions?.(args) ?? NO_REPOSITORY_ACTIONS;
 
   const handleExpandConnector = (toolName: string, connector: AdminConnector) =>
     expandConnector(args, toolName, connector, handleLoadGithubConnectorRepositories);

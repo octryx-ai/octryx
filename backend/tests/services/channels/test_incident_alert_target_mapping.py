@@ -6,8 +6,8 @@ import pytest
 
 from app.models import Project, Task, TaskRun
 from app.models.integration.webhook import Webhook
+from app.services.inbound_alert_format import NormalizedAlert
 from app.services.inbound_alerts.admission import decide
-from app.services.inbound_alerts.normalize import NormalizedAlert
 from app.services.inbound_alerts.targets import (
     AlertTarget,
     map_alert_target,
@@ -54,7 +54,7 @@ def test_a_full_target_parses_and_carries_its_scope_as_context():
     assert target.required_families == ("kubernetes", "logs", "metrics")
     [minimal] = _targets(PAYMENTS)
     assert (minimal.service, minimal.lookback_minutes, minimal.reopen_window_minutes) == ("payments", 30, 60)
-    assert minimal.kubernetes is None and minimal.required_families == ()
+    assert minimal.sections["kubernetes"] is None and minimal.required_families == ()
 
 
 @pytest.mark.parametrize("entry, needle", [
@@ -62,7 +62,7 @@ def test_a_full_target_parses_and_carries_its_scope_as_context():
     ({**CHECKOUT, "match": {"labels": {"service": "check.*"}, "regex": True}}, "match takes only"),
     ({**CHECKOUT, "match": {"labels": {"service": " checkout"}}}, "exact, non-empty value"),
     ({**CHECKOUT, "match": {"labels": {"service": 1}}}, "exact, non-empty value"),
-    ({**CHECKOUT, "match": {"labels": {"bad-name": "x"}}}, "Prometheus label names"),
+    ({**CHECKOUT, "match": {"labels": {"bad-name": "x"}}}, "label names are letters, digits and '_'"),
     ({**CHECKOUT, "match": {"source_type": "nagios", "labels": {"service": "x"}}}, "not a known source"),
     ({**CHECKOUT, "id": "has space"}, "id must be"),
     ({**CHECKOUT, "kubernetes": {"namespace": "Kube System"}}, "one Kubernetes namespace"),

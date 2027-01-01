@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import AgentBoardMessage, AgentPresence, Project, WorkItem, WorkItemTakeover
-from app.services.agent_board.handoff_trigger import handoff_now
 from app.services.agent_gateway.daily_budget import DailyBudgetDecision
+from app.services.client_handoff import handoff_now
 from app.time_utils import utc_now
 from tests.agent_board.client_handoff_support import BASE, _headers, board  # noqa: F401
 from tests.agent_gateway.seat_presence_support import _gateway_headers
@@ -36,7 +36,7 @@ async def test_handoff_now_fires_once_per_crossing_for_a_seat_session(db, board)
     anna.seven_day_pct = 99.5
     anna.handoff_crossing_at = None
     later = utc_now() + timedelta(seconds=1)
-    import app.services.agent_board.handoff_trigger as trigger
+    import app.services.client_handoff as trigger
 
     original = trigger.utc_now
     trigger.utc_now = lambda: later
@@ -149,7 +149,7 @@ async def test_a_failing_handoff_now_never_costs_a_tool_call(client, db, board, 
     async def broken(*args, **kwargs):
         raise RuntimeError("trigger down")
 
-    monkeypatch.setattr("app.services.agent_board.handoff_trigger.handoff_now", broken)
+    monkeypatch.setattr("app.services.client_handoff.handoff_now", broken)
     tool = await client.post("/api/v1/agent-gateway/sessions/tool-check", json={
         "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}}, headers=gateway)
     stop = await client.post("/api/v1/agent-gateway/sessions/verification", json={"hook_event_name": "Stop"},

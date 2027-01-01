@@ -17,7 +17,7 @@ import {
   unpricedHeading,
   unpricedText,
   usdText,
-} from "../../src/chat/cost/seatEquivalent.ts";
+} from "../../src/features/cost/seatEquivalent.ts";
 
 test("the figure is labelled as what the call would cost via the API at list price", () => {
   const figures = readSeat({ seat_api_equivalent: 10.4, seat_unpriced_calls: 0 }, "seat_api_equivalent", "seat_unpriced_calls");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { knowledgeBase, request, splitProducts } from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import { knowledgeBase, request, splitProducts } from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
 
 test("the Knowledge API path is scoped by the encoded workspace id", () => {
   assert.equal(knowledgeBase("a/b"), "/api/v1/workspaces/a%2Fb/knowledge");

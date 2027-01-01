@@ -65,8 +65,8 @@ def test_the_session_summary_hides_every_known_form_too(form, value):
 
 def test_no_second_copy_of_the_list():
     for source in (SCRIPTS / "transcript_secrets.py",
-                   Path(__file__).resolve().parents[3] / "app/services/redaction_policy.py"):
+                   Path(__file__).resolve().parents[3] / "app/secret_text.py"):
         text = source.read_text(encoding="utf-8")
-        # A token regex of its own (the prefix tuple of redaction_policy, which marks whole values, is no pattern).
+        # A token regex of its own (the prefix tuple of secret_text, which marks whole values, is no pattern).
         assert not any(shape in text for shape in ("AKIA", "glpat-[", "xox[", "{36}", "eyJ[")), source.name
     assert not (Path(__file__).resolve().parents[3] / "app/services/secret_patterns.json").exists()

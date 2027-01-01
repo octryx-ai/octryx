@@ -1,9 +1,10 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type { WorkItem, WorkItemLifecycle } from "./workItemTypes";
 import type { WorkRepositoryProfile } from "./workCodingPipelineTypes";
-import type { WorkStateEvent, WorkTransitionPreview, WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
+import type { WorkStateEvent, WorkTransitionPreview, WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
+import { loadEveryWorkItem, type CompleteLoadOptions, type WorkItemsPage } from "./workItemsPaging";
 
-export type WorkItemsPage = { items: WorkItem[]; total: number | null; nextOffset: number | null };
+export type { WorkItemsPage };
 
 export const WORK_ITEMS_PAGE_SIZE = 200;
 
@@ -17,8 +18,13 @@ export async function loadWorkItemsPage(offset = 0, limit = WORK_ITEMS_PAGE_SIZE
   return { items, total: typeof payload.total === "number" ? payload.total : null, nextOffset: next };
 }
 
+// At most `limit` items; `null` reads the whole list (`complete` applies only then).
 // The first page tells the total, so the remaining pages are requested together instead of one after another.
-export async function loadWorkItems(limit = 1000, projectId = ""): Promise<WorkItem[]> {
+export async function loadWorkItems(limit: number | null = 1000, projectId = "",
+  complete?: CompleteLoadOptions): Promise<WorkItem[]> {
+  if (limit === null) {
+    return loadEveryWorkItem((offset, size) => loadWorkItemsPage(offset, size, projectId), WORK_ITEMS_PAGE_SIZE, complete);
+  }
   const first = await loadWorkItemsPage(0, Math.min(WORK_ITEMS_PAGE_SIZE, limit), projectId);
   const items: WorkItem[] = [...first.items];
   if (!first.items.length || first.nextOffset === null || items.length >= limit) return items;

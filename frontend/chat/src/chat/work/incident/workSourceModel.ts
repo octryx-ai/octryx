@@ -1,72 +1,58 @@
-import { safeHttpUrl } from "../workItemDetailModel";
+import { issuePack, incidentPack } from "../../../providers/workSources";
+import { providerNames } from "../../../providers/presentation";
 import type { WorkItem } from "../workItemTypes";
 
-// Where a Work Item comes from: Jira or ServiceNow (`source_type`). Pure: no React.
-// ServiceNow items carry `source_key` = the record number, `source_url` = the record link, `source_status` = the
-// ServiceNow state, and the record's other fields in `source_fields` (assignment group, assigned to, opened at, table).
+// Where a Work Item comes from (`source_type`). An item without one belongs to no vendor.
+export const SOURCE_PLATFORM = "platform";
+export const SOURCE_UNKNOWN = "unknown";
 
-export const SOURCE_SERVICENOW = "servicenow";
-export const SOURCE_JIRA = "jira";
+type SourceType = string | null | undefined;
+type Sourced = Pick<WorkItem, "source_type">;
 
-const SOURCE_LABEL: Record<string, string> = { servicenow: "ServiceNow", jira: "Jira" };
+const SOURCE_LABEL: Record<string, string> = { ...providerNames,
+  platform: "Platform", custom_rest: "Custom REST", unknown: "Unknown source",
+};
 
-/** The system's name for a `source_type`; an unknown one keeps its value; an empty one reads as Jira (older items). */
-export function sourceLabel(sourceType: string | null | undefined): string {
-  const value = String(sourceType || "").trim().toLowerCase();
-  if (!value) return SOURCE_LABEL.jira;
+const sourceKey = (sourceType: SourceType): string => String(sourceType || "").trim().toLowerCase() || SOURCE_UNKNOWN;
+
+/** The system's name for a `source_type`; one without a name here keeps its value. */
+export function sourceLabel(sourceType: SourceType): string {
+  const value = sourceKey(sourceType);
   return SOURCE_LABEL[value] ?? value;
 }
 
-export function isServiceNowItem(item: Pick<WorkItem, "source_type">): boolean {
-  return String(item.source_type || "").trim().toLowerCase() === SOURCE_SERVICENOW;
+export function sourceInText(sourceType: SourceType): string {
+  return sourceKey(sourceType) === SOURCE_UNKNOWN ? "the source" : sourceLabel(sourceType);
 }
 
-/** The source filter's options: every source present, as `{value: label}` (empty source_type counts as Jira). */
-export function sourceFilterOptions(items: Pick<WorkItem, "source_type">[]): { values: string[]; labels: Record<string, string> } {
-  const values = Array.from(new Set(items.map((item) => String(item.source_type || "").trim().toLowerCase() || SOURCE_JIRA))).sort();
+export function sourceAtStart(sourceType: SourceType): string {
+  const name = sourceInText(sourceType);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export const isNamedSource = (sourceType: SourceType): boolean =>
+  ![SOURCE_UNKNOWN, SOURCE_PLATFORM].includes(sourceKey(sourceType));
+
+/** The source before a noun ("source filter", "source filter"). */
+export function sourceBeforeNoun(sourceType: SourceType): string {
+  return sourceKey(sourceType) === SOURCE_UNKNOWN ? "source" : sourceLabel(sourceType);
+}
+
+/** The detail's tab and section: a named external system, else just "Source". */
+export function sourceTabLabel(sourceType: SourceType): string {
+  return [SOURCE_UNKNOWN, SOURCE_PLATFORM].includes(sourceKey(sourceType)) ? "Source" : sourceLabel(sourceType);
+}
+
+export const isIncidentSource = (item: Sourced): boolean => sourceKey(item.source_type) === incidentPack?.key;
+export const isIssueSource = (item: Sourced): boolean => sourceKey(item.source_type) === issuePack?.key;
+export const isNativeSource = (sourceType: SourceType): boolean => sourceKey(sourceType) === SOURCE_PLATFORM;
+
+/** The source filter's options: every source present, as `{value: label}`. */
+export function sourceFilterOptions(items: Sourced[]): { values: string[]; labels: Record<string, string> } {
+  const values = Array.from(new Set(items.map((item) => sourceKey(item.source_type)))).sort();
   return { values, labels: Object.fromEntries(values.map((value) => [value, sourceLabel(value)])) };
 }
 
-export function sourceMatches(item: Pick<WorkItem, "source_type">, sourceType: string): boolean {
-  if (!sourceType) return true;
-  return (String(item.source_type || "").trim().toLowerCase() || SOURCE_JIRA) === sourceType;
-}
-
-const text = (value: unknown): string => {
-  if (typeof value === "string") return value.trim();
-  // ServiceNow display values may come as {display_value, value}.
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    return text(record.display_value ?? record.name ?? record.value);
-  }
-  return "";
-};
-
-const TABLE_LABEL: Record<string, string> = { incident: "Incident", change_request: "Change request" };
-
-export type ServiceNowSourceView = {
-  number: string;
-  table: string;
-  state: string;
-  priority: string;
-  assignmentGroup: string;
-  assignedTo: string;
-  openedAt: string | null;
-  url: string | null;
-};
-
-/** The ServiceNow fields of an item, read from the item and its `source_fields`; never a raw object. */
-export function serviceNowSourceView(item: WorkItem): ServiceNowSourceView {
-  const fields = (item.source_fields || {}) as Record<string, unknown>;
-  const table = text(fields.table) || text(fields.sys_class_name);
-  return {
-    number: item.source_key,
-    table: TABLE_LABEL[table] ?? table,
-    state: text(item.source_status) || text(fields.state),
-    priority: text(item.priority) || text(fields.priority),
-    assignmentGroup: text(fields.assignment_group),
-    assignedTo: text(fields.assigned_to) || text(item.assignee_display) || text(item.assignee),
-    openedAt: text(fields.opened_at) || text(item.source_created_at) || null,
-    url: safeHttpUrl(item.source_url),
-  };
+export function sourceMatches(item: Sourced, sourceType: string): boolean {
+  return !sourceType || sourceKey(item.source_type) === sourceType;
 }

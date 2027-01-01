@@ -11,19 +11,27 @@ from app.services.content_detection.masking import WITHHELD_TEXT
 TEXT = "deploy notes for 10.11.0.1"
 
 
-async def result_adapters_case(fx):
+def _assert_withheld(result):
+    assert TEXT not in json.dumps(result)
+    assert result["reason"] == "content_scan_unfinished" and result["error_category"] == "policy_denied"
+
+
+async def tool_result_case(fx):
     from app.tools.context import ToolContext
-    from app.tools.result_content import content_checked, mcp_result_checked
+    from app.tools.result_content import content_checked
 
     context = ToolContext(user_id="u", project_ids=["ws-1"], roles=[], session_id="", project_config={})
-    for result in (await content_checked("crm_lookup", {"text": TEXT}, context),
-                   await mcp_result_checked("mcp__crm__lookup", {"text": TEXT}, "ws-1")):
-        assert TEXT not in json.dumps(result)
-        assert result["reason"] == "content_scan_unfinished" and result["error_category"] == "policy_denied"
+    _assert_withheld(await content_checked("crm_lookup", {"text": TEXT}, context))
+
+
+async def mcp_result_case(fx):
+    from app.services.mcp_result_content import mcp_result_checked
+
+    _assert_withheld(await mcp_result_checked("mcp__crm__lookup", {"text": TEXT}, "ws-1"))
 
 
 async def gateway_service_case(fx):
-    from app.services.model_gateway.inbound import service
+    from app.services.gateway_requests import service
     from tests.model_gateway.test_inbound_anthropic_gateway import ROUTE, _request_body
 
     plans = []
@@ -44,7 +52,7 @@ async def gateway_service_case(fx):
 
 async def seat_planner_case(fx):
     from app.services.content_routing.gateway_outcome import GatewayOutcome
-    from app.services.model_gateway.inbound.seat_content import seat_content_plan
+    from app.services.gateway_requests.seat_content import seat_content_plan
 
     session = types.SimpleNamespace(id=None, metadata_={"client": "octryx-claude"})
     identity = types.SimpleNamespace(workspace_id="ws-1", user=types.SimpleNamespace(id="u"))
@@ -90,8 +98,9 @@ async def provider_base_case(fx):
 
 
 BOUNDARY_CASES = {
-    "app.tools.result_content": result_adapters_case,
-    "app.services.model_gateway.inbound.service": gateway_service_case,
-    "app.services.model_gateway.inbound.seat_content": seat_planner_case,
+    "app.tools.result_content": tool_result_case,
+    "app.services.mcp_result_content": mcp_result_case,
+    "app.services.gateway_requests.service": gateway_service_case,
+    "app.services.gateway_requests.seat_content": seat_planner_case,
     "app.agent.providers.base": provider_base_case,
 }

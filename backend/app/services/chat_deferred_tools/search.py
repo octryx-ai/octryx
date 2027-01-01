@@ -52,7 +52,7 @@ async def chat_tool_search(params: dict[str, Any], context: Any) -> dict[str, An
         unmatched = (f"{unmatched} Already callable and close: {', '.join(callable_close)}.").strip()
     wanted = _select_names(query) or []
     if not names and ((wanted and set(wanted) <= core) or callable_close):
-        # ``select:create_jira_ticket`` for a tool sent in full: callable now, never "not available, stop".
+        # ``select:create_issue`` for a tool sent in full: callable now, never "not available, stop".
         return {"loaded": [], "note": unmatched + " Call it directly."}
     if not names:
         return {"loaded": [], "note": ((unmatched + " ") if unmatched else "") + (

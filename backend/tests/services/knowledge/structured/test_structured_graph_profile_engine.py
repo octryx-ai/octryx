@@ -16,12 +16,12 @@ from app.services.knowledge.structured.profile import default_profile_document, 
 from app.services.knowledge.structured.profile_patterns import (
     MAX_MATCH_INPUT_CHARS,
     ProfilePattern,
-    UnsupportedPatternError,
     check_pattern,
 )
 from app.services.knowledge.structured.profile_types import StructuredProfileError
 from app.services.knowledge.structured.tickets import ticket_mentions
 from app.services.knowledge.structured.workspace_profile import validate_document
+from app.services.safe_patterns import UnsupportedPatternError
 
 BACKEND = Path(__file__).resolve().parents[4]
 # Each passes the structural first line (no nested repeat), and each backtracks exponentially on ``re``.

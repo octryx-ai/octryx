@@ -17,7 +17,7 @@ async def integration_key(client, auth_headers, workspace_id: str, scopes: list[
 def scripted_starts(monkeypatch, links: dict, status: str = "queued", calls: list | None = None) -> list:
     calls = [] if calls is None else calls
 
-    async def start(db, user, invocation):
+    async def start(db, user, invocation, **_ports):
         calls.append((invocation.target_kind, invocation.target_key, dict(invocation.input or {})))
         return Started(status, links=dict(links))
 

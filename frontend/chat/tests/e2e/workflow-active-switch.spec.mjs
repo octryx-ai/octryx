@@ -8,7 +8,7 @@ test("an admin switches a workflow off and on again in the Workflows list", asyn
   const runtimeErrors = collectRuntimeErrors(page);
   await openWorkspaceArea(page, "Agents & workflows");
   await page.goto("/chat?area=workflows&tab=workflowList", { waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("workflow-active-hint")).toContainText("runs already going keep running");
+  await expect(page.getByTestId("workflow-active-hint")).toContainText("blocks new runs; current runs continue");
 
   const toggle = page.getByTestId("workflow-active-bug-fix-reproduction");
   await expect(toggle).toBeChecked();

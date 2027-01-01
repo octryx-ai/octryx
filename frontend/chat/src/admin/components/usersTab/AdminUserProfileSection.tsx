@@ -1,6 +1,6 @@
 // User edit panel: profile form (username, email, display name, account type) with its save button.
 import type { FormEvent } from "react";
-import { SectionLabel } from "./userEditPanelParts";
+import { SectionLabel, SectionNote, type SectionNoteValue } from "./userEditPanelParts";
 
 type AdminUserProfileSectionProps = {
   username: string;
@@ -11,14 +11,14 @@ type AdminUserProfileSectionProps = {
   setDisplayName: (value: string) => void;
   accountType: string;
   setAccountType: (value: string) => void;
-  profileOk: boolean;
+  note?: SectionNoteValue;
   profileSaving: boolean;
   handleSaveProfile: (e: FormEvent) => Promise<void>;
 };
 
 export function AdminUserProfileSection({
   username, setUsername, email, setEmail, displayName, setDisplayName,
-  accountType, setAccountType, profileOk, profileSaving, handleSaveProfile,
+  accountType, setAccountType, note, profileSaving, handleSaveProfile,
 }: AdminUserProfileSectionProps) {
   return (
     <section className="user-edit-panel__section">
@@ -62,9 +62,7 @@ export function AdminUserProfileSection({
           </select>
         </label>
         <div className="user-edit-panel__row-end">
-          {profileOk && (
-            <span className="user-edit-panel__ok">Saved</span>
-          )}
+          <SectionNote note={note} />
           <button
             type="submit"
             className="admin-panel__action-btn admin-panel__action-btn--primary"

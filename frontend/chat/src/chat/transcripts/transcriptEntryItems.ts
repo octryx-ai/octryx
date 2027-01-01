@@ -1,5 +1,5 @@
 // One transcript line as display items (user, assistant, thinking, tool call/result, system) and byte formatting.
-import { count, isRecord, text } from "./transcriptValues";
+import { count, isRecord, text } from "../../features/transcripts/transcriptValues";
 
 // ---- Entry → display items ----------------------------------------------------------------------------------------
 
@@ -85,6 +85,46 @@ function item(line: number, index: number, kind: DisplayKind, fields: Partial<Di
   };
 }
 
+function otherPartItem(line: number, index: number, part: unknown, timestamp: string | null): DisplayItem {
+  return item(line, index, "other", { label: "Message part", summary: isRecord(part) ? text(part.type) : "", body: json(part) }, timestamp);
+}
+
+// A user message: the person's text, or parts with the results of the agent's tool calls.
+function userItems(line: number, content: unknown, toolUseResult: unknown, timestamp: string | null): DisplayItem[] {
+  if (typeof content === "string") return [item(line, 0, "user", { label: "You", body: content }, timestamp)];
+  if (!Array.isArray(content)) return [];
+  const extra = toolUseResultText(toolUseResult);
+  return content.map((part, index) => {
+    if (isRecord(part) && part.type === "tool_result") {
+      const body = resultText(part.content);
+      return item(line, index, "tool_result", {
+        label: "Tool result",
+        summary: oneLine(body || extra, 120),
+        body: extra && extra !== body ? `${body}${body ? "\n\n" : ""}${extra}` : body,
+        error: part.is_error === true,
+      }, timestamp);
+    }
+    if (isRecord(part) && part.type === "text") return item(line, index, "user", { label: "You", body: text(part.text) }, timestamp);
+    return otherPartItem(line, index, part, timestamp);
+  });
+}
+
+function assistantPartItem(line: number, index: number, part: unknown, timestamp: string | null): DisplayItem {
+  if (isRecord(part) && part.type === "text") {
+    return item(line, index, "assistant", { label: "Claude", body: text(part.text), markdown: true }, timestamp);
+  }
+  if (isRecord(part) && part.type === "thinking") {
+    const body = text(part.thinking);
+    return item(line, index, "thinking", { label: "Thinking", summary: oneLine(body, 100), body }, timestamp);
+  }
+  if (isRecord(part) && part.type === "tool_use") {
+    return item(line, index, "tool_use", {
+      label: text(part.name) || "Tool call", summary: toolSummary(part.input), body: json(part.input),
+    }, timestamp);
+  }
+  return otherPartItem(line, index, part, timestamp);
+}
+
 /** One transcript line as the blocks the view shows, in their order. */
 export function entryItems(line: number, entry: unknown): DisplayItem[] {
   if (!isRecord(entry)) {
@@ -102,44 +142,13 @@ export function entryItems(line: number, entry: unknown): DisplayItem[] {
   if (type === "octryx_unparsed") {
     return [item(line, 0, "unparsed", { label: "Line could not be read", body: text(entry.text) }, timestamp)];
   }
-  const message = isRecord(entry.message) ? entry.message : null;
-  if (type === "user" && message) {
-    const content = message.content;
-    if (typeof content === "string") return [item(line, 0, "user", { label: "You", body: content }, timestamp)];
-    if (Array.isArray(content)) {
-      const extra = toolUseResultText(entry.toolUseResult);
-      const items = content.map((part, index) => {
-        if (isRecord(part) && part.type === "tool_result") {
-          const body = resultText(part.content);
-          return item(line, index, "tool_result", {
-            label: "Tool result",
-            summary: oneLine(body || extra, 120),
-            body: extra && extra !== body ? `${body}${body ? "\n\n" : ""}${extra}` : body,
-            error: part.is_error === true,
-          }, timestamp);
-        }
-        if (isRecord(part) && part.type === "text") return item(line, index, "user", { label: "You", body: text(part.text) }, timestamp);
-        return item(line, index, "other", { label: "Message part", summary: isRecord(part) ? text(part.type) : "", body: json(part) }, timestamp);
-      });
-      if (items.length) return items;
-    }
+  const content = isRecord(entry.message) ? entry.message.content : undefined;
+  if (type === "user") {
+    const items = userItems(line, content, entry.toolUseResult, timestamp);
+    if (items.length) return items;
   }
-  if (type === "assistant" && message && Array.isArray(message.content)) {
-    const items = message.content.map((part, index) => {
-      if (isRecord(part) && part.type === "text") {
-        return item(line, index, "assistant", { label: "Claude", body: text(part.text), markdown: true }, timestamp);
-      }
-      if (isRecord(part) && part.type === "thinking") {
-        const body = text(part.thinking);
-        return item(line, index, "thinking", { label: "Thinking", summary: oneLine(body, 100), body }, timestamp);
-      }
-      if (isRecord(part) && part.type === "tool_use") {
-        return item(line, index, "tool_use", {
-          label: text(part.name) || "Tool call", summary: toolSummary(part.input), body: json(part.input),
-        }, timestamp);
-      }
-      return item(line, index, "other", { label: "Message part", summary: isRecord(part) ? text(part.type) : "", body: json(part) }, timestamp);
-    });
+  if (type === "assistant" && Array.isArray(content)) {
+    const items = content.map((part, index) => assistantPartItem(line, index, part, timestamp));
     if (items.length) return items;
   }
   if (type === "system") {

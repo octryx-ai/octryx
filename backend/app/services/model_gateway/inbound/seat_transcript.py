@@ -12,14 +12,15 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import core as db_core
+from ....metrics.usage import ROUTE_GATEWAY, seat_call
 from ....models import ToolCall, TurnTrace, UsageEvent
 from ....time_utils import utc_now
-from ...agent_gateway.contract import TOOL_CALL_SOURCE_GATEWAY
 from ...budget.api_equivalent import api_equivalent_usd, stored
-from ...observability import agent_metrics
-from ...observability.run_capture import capture_mode, gateway_capture
-from ...observability.run_summary import gateway_run_summary, summary_row
+from ...gateway_contract.agent import TOOL_CALL_SOURCE_GATEWAY
+from ...model_cost.contract import SEAT_COST_SOURCE, SEAT_COST_STATUS
 from ...redaction_policy import redact_secret_text
+from ...run_records.capture import capture_mode, gateway_capture
+from ...run_records.summary import gateway_run_summary, summary_row
 from .anthropic_stream import Observation
 from .transcript_messages import (
     MAX_ASSISTANT_CHARS,
@@ -34,8 +35,6 @@ logger = logging.getLogger(__name__)
 
 SEAT_DISPATCH_OWNER = "model_gateway_inbound_anthropic_seat"
 SEAT_PROVIDER = "anthropic_seat"
-SEAT_COST_SOURCE = "seat_subscription"
-SEAT_COST_STATUS = "not_billed_to_platform"
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,7 +145,7 @@ def hosted_search_row(session_id: str, search: Mapping[str, str]) -> ToolCall:
 async def record_seat_call(record: SeatCallRecord) -> bool:
     try:
         seconds = record.duration_ms / 1000 if record.duration_ms else None
-        with agent_metrics.seat_call(agent_metrics.ROUTE_GATEWAY, seconds):
+        with seat_call(ROUTE_GATEWAY, seconds):
             async with db_core.async_session_factory() as db:
                 await _write(db, record)
                 await db.commit()

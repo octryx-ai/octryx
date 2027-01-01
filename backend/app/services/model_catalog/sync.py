@@ -9,14 +9,16 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...agent.providers import provider_supports_model_sync
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
+from ...agent.contracts.provider_drivers import provider_supports_model_sync
 from ...models import LLMModel, LLMProvider
 from ...time_utils import utc_now
-from ..admin.governance.admin_config_audit_service import record_admin_config_audit
-from ..model_gateway.cost_contract_pricing import apply_model_pricing_update, resolve_model_pricing_update
-from ..provider.model_sync import normalize_model_catalog_payload
+from ..model_cost.pricing import apply_model_pricing_update, resolve_model_pricing_update
 from .alias_mirror import alias_entries, create_alias
 from .contract import ERROR_ALIAS_EXISTS, ERROR_NOT_GATEWAY, ModelCatalogError
+from .listing import normalize_model_catalog_payload
+from .pricing_reconcile import fill_missing_gateway_pricing, reconcile_gateway_pricing
 from .usage import load_usage
 from .views import is_gateway, load_row, provider_label
 
@@ -129,6 +131,7 @@ async def sync_catalog(db: AsyncSession, *, build_kwargs: BuildKwargs, actor_id:
         for model_id, item in by_id.items():
             if model_id in rows:
                 _refresh(provider, rows[model_id], item)
+                reconcile_gateway_pricing(db, provider, rows[model_id], actor_id=actor_id)
             else:
                 proposals.append(_proposal(provider, item))
         flagged += flag_vanished_models(rows.values(), set(by_id))
@@ -179,7 +182,9 @@ async def add_selected(
                                    "coding": False, "long_context": False},
                 approved_data_categories=[],
             )
-            if not is_gateway(provider):
+            if is_gateway(provider):
+                fill_missing_gateway_pricing(provider, model)
+            else:
                 apply_model_pricing_update(model, resolve_model_pricing_update(item, driver=provider.driver))
             db.add(model)
             created.append(model.id)

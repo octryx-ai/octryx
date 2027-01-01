@@ -12,7 +12,7 @@ import {
   storedCost,
 } from "../../src/chat/run/startCardChoices.ts";
 import { proposalAnswerBody } from "../../src/chat/run/workflowProposalAnswer.ts";
-import { CODEX_SEAT_MODELS, modelOptions, modelSource } from "../../src/chat/workflowRun/runModelModel.ts";
+import { CODEX_SEAT_MODELS, modelOptions, modelSource } from "../../src/features/workflowRun/runModelModel.ts";
 import {
   confluenceSources,
   docTargetBody,
@@ -24,7 +24,7 @@ import {
   PARENT_MISSING,
   PARENT_MISSING_AUTO,
   readDocTarget,
-} from "../../src/admin/components/workspaceSettings/documentationTargetModel.ts";
+} from "../../src/admin/providers/confluence/documentationTargetModel.ts";
 
 const SEAT_KEY = "device:d1:seat:/Users/me/coffee";
 const GOVERNED_KEY = "device:d1:governed:C:\\work\\coffee";

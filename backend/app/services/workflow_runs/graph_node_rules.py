@@ -151,8 +151,11 @@ def _node_errors(node: PhasedNode, graph: PhasedGraph) -> list[dict[str, str]]:
     if node.kind == NODE_CONVERSATION and not _text(config.get("question")):
         return [_error("conversation_question", f"{name}: write the question the person is asked.")]
     if node.kind == NODE_WATCH:
+        from .platform.availability import provider_conditions
+
         conditions = route_values(node) or frozenset()
-        if not conditions or not conditions <= WATCH_CONDITIONS:
+        known = WATCH_CONDITIONS | set(provider_conditions())
+        if not conditions or not conditions <= known:
             return [_error("watch_conditions", f"{name}: choose at least one known event to wait for.")]
         from .watch_rules import validate_watch
 

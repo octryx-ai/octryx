@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -12,22 +11,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Message
 from ...models import Session as AgentSession
-from .completion_quality import (
-    latest_failed_test_validation_summary,
-    unverified_verification_contract_summary,
-)
-from .run_state import (
+from ..session_contracts.paused_turns import end_chat_turn
+from ..session_contracts.run_state import (
     RUN_STATUS_AWAITING_APPROVAL,
     RUN_STATUS_AWAITING_SUBAGENTS,
     RUN_STATUS_COMPLETED,
     RUN_STATUS_FAILED,
     RUN_STATUS_STOPPED,
-    infer_completion_reason_from_content,
-    set_session_run_state,
 )
-from .turn_approval_state import end_chat_turn
-
-logger = logging.getLogger(__name__)
+from ..session_contracts.turn_end import UnfinishedTurnHandler, report_unfinished_turn
+from .completion_quality import (
+    latest_failed_test_validation_summary,
+    unverified_verification_contract_summary,
+)
+from .run_state import infer_completion_reason_from_content, set_session_run_state
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +54,7 @@ async def finalize_chat_turn_after_agent_stream(
     db: AsyncSession,
     *,
     session_id: str,
+    on_turn_unfinished: UnfinishedTurnHandler,
 ) -> ChatTurnCompletionResult:
     session = await db.get(AgentSession, session_id)
     if session is None:
@@ -91,11 +89,7 @@ async def finalize_chat_turn_after_agent_stream(
 
     if session.status == "awaiting_subagents":
         set_session_run_state(session, RUN_STATUS_AWAITING_SUBAGENTS, "waiting_for_sub_agents")
-        return _completion_result(
-            session,
-            run_status=RUN_STATUS_AWAITING_SUBAGENTS,
-            reason="waiting_for_sub_agents",
-        )
+        return _completion_result(session, run_status=RUN_STATUS_AWAITING_SUBAGENTS, reason="waiting_for_sub_agents")
 
     latest_assistant = await _latest_assistant_message(db, session_id=session_id)
     validation_failure = await latest_failed_test_validation_summary(
@@ -110,8 +104,8 @@ async def finalize_chat_turn_after_agent_stream(
         }
         session.metadata_ = metadata
         set_session_run_state(session, RUN_STATUS_FAILED, "validation_failed")
-        await _sync_coding_pipeline(
-            db, session_id=session_id, run_status=RUN_STATUS_FAILED, reason="validation_failed"
+        await report_unfinished_turn(
+            db, on_turn_unfinished, session_id=session_id, run_status=RUN_STATUS_FAILED, reason="validation_failed"
         )
         return _completion_result(
             session,
@@ -130,8 +124,9 @@ async def finalize_chat_turn_after_agent_stream(
         metadata["completion_blocker"] = contract_blocker
         session.metadata_ = metadata
         set_session_run_state(session, RUN_STATUS_FAILED, contract_blocker["reason"])
-        await _sync_coding_pipeline(
-            db, session_id=session_id, run_status=RUN_STATUS_FAILED, reason=contract_blocker["reason"]
+        await report_unfinished_turn(
+            db, on_turn_unfinished, session_id=session_id, run_status=RUN_STATUS_FAILED,
+            reason=contract_blocker["reason"],
         )
         return _completion_result(
             session,
@@ -146,7 +141,9 @@ async def finalize_chat_turn_after_agent_stream(
     run_status = RUN_STATUS_STOPPED if completion_reason == "agent_stopped" else RUN_STATUS_COMPLETED
     set_session_run_state(session, run_status, completion_reason)
     if run_status == RUN_STATUS_STOPPED:
-        await _sync_coding_pipeline(db, session_id=session_id, run_status=run_status, reason=completion_reason)
+        await report_unfinished_turn(
+            db, on_turn_unfinished, session_id=session_id, run_status=run_status, reason=completion_reason
+        )
     follow_up = None
     if run_status == RUN_STATUS_COMPLETED:
         follow_up = _completion_follow_up_payload(session, latest_assistant, completion_reason=completion_reason)
@@ -157,19 +154,6 @@ async def finalize_chat_turn_after_agent_stream(
         latest_assistant=latest_assistant,
         completion_follow_up=follow_up,
     )
-
-
-async def _sync_coding_pipeline(
-    db: AsyncSession, *, session_id: str, run_status: str, reason: str | None
-) -> None:
-    try:  # a late import: secure_work depends on the session services
-        from ..secure_work.coding.coding_pipeline_session_sync import fail_pipeline_runs_for_session
-
-        await fail_pipeline_runs_for_session(
-            db, session_id=session_id, run_status=run_status, reason=reason
-        )
-    except Exception:  # noqa: BLE001 - pipeline sync must not break turn completion
-        logger.exception("coding_pipeline_session_sync_failed", extra={"session_id": session_id})
 
 
 async def _latest_assistant_message(db: AsyncSession, *, session_id: str) -> Message | None:

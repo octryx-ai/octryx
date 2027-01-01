@@ -3,7 +3,7 @@
 import { expect } from "@playwright/test";
 
 import { SUPPORT_TITLE } from "./flow-generation-answer.mjs";
-import { expectNoDefinitionText, flowRow, openFlows, shot } from "./nocode-ui.mjs";
+import { expectNoDefinitionText, flowRow, openFlows, openSection, shot } from "./nocode-ui.mjs";
 
 const RUNTIME_SETTINGS = "/admin/chat/api/panel/runtime-settings";
 export const DAILY_DESCRIPTION = "Every weekday at 8:00 in Zurich, prepare the team's daily: what happened yesterday "
@@ -43,6 +43,7 @@ async function sourceOf(block) {
 export async function describeStep(page, { workspaceId, model, author, flowName }) {
   await openFlows(page, workspaceId);
   const form = page.getByTestId("work-flows-generate");
+  await openSection(form);
   const flowCount = async () => (await author.ok("GET", `/api/v1/team-flows?workspace_id=${workspaceId}`)).flows.length;
 
   // Three answers the validator refuses: the third ends the loop, and nothing is saved.
@@ -97,6 +98,7 @@ export async function seatStep(page, { workspaceId, model, admin }) {
   await admin.ok("PUT", RUNTIME_SETTINGS, { allow_seat_generation: true });
   await openFlows(page, workspaceId);
   const form = page.getByTestId("work-flows-generate");
+  await openSection(form);
   const seat = form.getByTestId("work-flows-seat");
   await expect(seat).toBeVisible();
   await seat.getByRole("checkbox").check();

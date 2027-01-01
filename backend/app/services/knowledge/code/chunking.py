@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..ingestion.spans import MAX_SPAN_CHARS, MAX_SPANS_PER_REVISION, DerivedSpan
+from ..ingestion.spans import MAX_DISPLAY_TITLE_CHARS, MAX_SPAN_CHARS, MAX_SPANS_PER_REVISION, DerivedSpan
 from ..ledger.errors import EvidenceSpanLimitExceededError, InvalidEvidenceRequestError
 from .symbols import symbols_of
 
+SYMBOL_INPUT_LIMIT = 2 * 1024 * 1024
+# The smallest embedding input includes the file title and a separating newline.
+_WINDOW_CHARS = min(MAX_SPAN_CHARS, 2048 - MAX_DISPLAY_TITLE_CHARS - 1)
+# Every non-final window advances by at least half a span. Bound expansion after redaction too.
+_MAX_WINDOW_SPANS = 8400
 MAX_UNIT_LINES = 80
 WINDOW_LINES = 60
 OVERLAP_LINES = 10
@@ -153,17 +158,61 @@ class _Builder:
         self._add(head.first, tail.last, path, self.offsets[head.first - 1], self._text(head.first, tail.last))
 
 
-def derive_code_spans(text: str, language: str | None) -> tuple[DerivedSpan, ...]:
+def _text_windows(text: str) -> tuple[DerivedSpan, ...]:
+    spans: list[DerivedSpan] = []
+    start, line = 0, 1
+    while start < len(text):
+        stop = min(start + _WINDOW_CHARS, len(text))
+        if stop < len(text):
+            newline = text.rfind("\n", start + MAX_SPAN_CHARS // 2, stop)
+            if newline >= 0:
+                stop = newline + 1
+        chunk = text[start:stop]
+        breaks = chunk.count("\n")
+        body = chunk.rstrip("\n")
+        if body.strip():
+            if len(spans) >= _MAX_WINDOW_SPANS:
+                raise EvidenceSpanLimitExceededError()
+            spans.append(DerivedSpan(
+                span_ordinal=len(spans) + 1, char_start=start, char_end=start + len(body), text=body,
+                line_start=line, line_end=line + body.count("\n"),
+            ))
+        start, line = stop, line + breaks
+    if not spans:
+        raise InvalidEvidenceRequestError()
+    return tuple(spans)
+
+
+def code_chunks(text: str, language: str | None, size: int) -> tuple[tuple[DerivedSpan, ...], bool]:
     if type(text) is not str or not text.strip():
         raise InvalidEvidenceRequestError()
+    # Skip the syntax tree and the line-owner array for large or unusually dense files.
+    if size > SYMBOL_INPUT_LIMIT or text.count("\n") > 100_000:
+        return _text_windows(text), True
     builder = _Builder(text)
     owners = _owners(len(builder.lines), text, language)
     for first, last, path in _units(builder.lines, owners):
         builder.unit(first, last, path)
-    builder.emit()
+    try:
+        builder.emit()
+    except EvidenceSpanLimitExceededError:
+        if language == "sql":
+            return _text_windows(text), True
+        raise
     if not builder.spans:
         raise InvalidEvidenceRequestError()
-    return tuple(builder.spans)
+    if language == "sql" and any(len(span.text) > _WINDOW_CHARS for span in builder.spans):
+        return _text_windows(text), True
+    return tuple(builder.spans), False
 
 
-__all__ = ["MAX_UNIT_LINES", "MERGE_MAX_LINES", "OVERLAP_LINES", "WINDOW_LINES", "derive_code_spans"]
+def derive_code_spans(text: str, language: str | None) -> tuple[DerivedSpan, ...]:
+    if type(text) is not str:
+        raise InvalidEvidenceRequestError()
+    return code_chunks(text, language, len(text.encode("utf-8")))[0]
+
+
+__all__ = [
+    "MAX_UNIT_LINES", "MERGE_MAX_LINES", "OVERLAP_LINES", "SYMBOL_INPUT_LIMIT", "WINDOW_LINES",
+    "code_chunks", "derive_code_spans",
+]

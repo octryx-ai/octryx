@@ -30,6 +30,37 @@ export type ExecutionView = {
 const isRevisionNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0;
 
+function publishedExecutionView(
+  published: unknown,
+  latestRevision: number | null,
+): ExecutionView {
+  if (published === null || published === undefined) {
+    return {
+      text: "The agent has no published revision, so its runs would be refused. Publish it on the agent's page first.",
+      runnable: false,
+      retry: false,
+    };
+  }
+  if (!isRevisionNumber(published)) {
+    return {
+      text: "This server reported an invalid published revision, so the action cannot be saved here.",
+      runnable: false,
+      retry: true,
+    };
+  }
+  const newer =
+    isRevisionNumber(latestRevision) && latestRevision > published
+      ? " The agent has newer changes; they are used only after they are published."
+      : "";
+  return {
+    text: `Each run uses published revision ${published} of the agent.${newer}`,
+    runnable: true,
+    retry: false,
+    mode: "published",
+    publishedRevision: published,
+  };
+}
+
 export function executionView(
   lookup: ExecutionLookup,
   agentId: string,
@@ -69,33 +100,10 @@ export function executionView(
     };
   }
   if (execution.mode === "published") {
-    const published: unknown = execution.published_revision_number;
-    if (published === null || published === undefined) {
-      return {
-        text: "The agent has no published revision, so its runs would be refused. Publish it on the agent's page first.",
-        runnable: false,
-        retry: false,
-      };
-    }
-    if (!isRevisionNumber(published)) {
-      return {
-        text: "This server reported an invalid published revision, so the action cannot be saved here.",
-        runnable: false,
-        retry: true,
-      };
-    }
-    const newer =
-      isRevisionNumber(lookup.latestRevision) &&
-      lookup.latestRevision > published
-        ? " The agent has newer changes; they are used only after they are published."
-        : "";
-    return {
-      text: `Each run uses published revision ${published} of the agent.${newer}`,
-      runnable: true,
-      retry: false,
-      mode: "published",
-      publishedRevision: published,
-    };
+    return publishedExecutionView(
+      execution.published_revision_number,
+      lookup.latestRevision,
+    );
   }
   return {
     text: "The platform's agent execution mode is not configured correctly, so this agent's runs would be refused.",

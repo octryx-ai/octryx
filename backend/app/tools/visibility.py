@@ -2,35 +2,21 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 from typing import Any
+
+from app.connector_registry import providers
 
 from ..services.classification_tool_policy import POLICY_NAME as CLASSIFICATION_POLICY_NAME
 from ..services.classification_tool_policy import classification_tool_decision, classification_tool_refusal
+from ..tool_definitions import get_tool_definition_metadata
+from ..tool_definitions.connector_ownership import SERVICE_ONLY_TOOLS
 from .connector_activation_catalog import COMPOSITE_CONNECTOR_MEMBERS, CONNECTOR_ALIASES, CONNECTOR_CONFIG_KEYS
-from .definitions import get_tool_definition_metadata
-from .definitions.connector_ownership import SERVICE_ONLY_TOOLS
+from .visibility_decision import ToolVisibilityDecision
 
 _TRUE_VALUES = {"1", "true", "yes", "on", "enabled", "active"}
 _FALSE_VALUES = {"0", "false", "no", "off", "disabled", "inactive"}
 CONNECTION_GRANT_POLICY = "connection_grant"
 SERVICE_ONLY_POLICY = "service_only_connector"
-
-@dataclass(frozen=True)
-class ToolVisibilityDecision:
-    tool_name: str
-    visible: bool
-    reason: str
-    owner_type: str
-    source: str
-    connector: str | None = None
-    required_config: str | None = None
-    policy: str = "connector_activation"
-    evidence: str | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 def _normalize_name(value: Any) -> str:
     return str(value or "").strip().lower().replace(" ", "_")
@@ -182,6 +168,10 @@ def connector_activation_decision(
         return False, "missing_connector_metadata", None
 
     config = project_config if isinstance(project_config, dict) else {}
+    if normalized_connector not in providers() and normalized_connector not in CONNECTOR_CONFIG_KEYS and (
+        normalized_connector not in COMPOSITE_CONNECTOR_MEMBERS
+    ):
+        return False, "connector_not_installed", None
     explicit, evidence = _explicit_connector_activation(normalized_connector, config)
     if explicit is not None:
         reason = "explicit_connector_activation" if explicit else "explicit_connector_deactivation"

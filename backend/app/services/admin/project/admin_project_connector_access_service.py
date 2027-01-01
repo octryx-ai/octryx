@@ -8,6 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import provider_policy
+
 from ....models import BuiltInToolConfig, ConnectorNamedConnection, Project
 from ...tool_config import (
     TOOL_CONFIG_PRESETS,
@@ -17,9 +19,9 @@ from ...tool_config import (
 )
 
 CODE_ACCESS_INVALID = "connector_access_invalid"
-# An own Confluence/Jira connection can be set up from scratch, without any entry; source control is
+# A workspace connection can be set up from scratch, without any entry; source control is
 # usually a Workspace's own account (Bitbucket Cloud, GitHub, GitLab), so it can be switched on without a global entry.
-ALWAYS_LISTED = ("confluence", "jira", "bitbucket", "github", "gitlab")
+ALWAYS_LISTED = (*provider_policy.selected("WORKSPACE_CREDENTIALS"), "bitbucket", "github", "gitlab")
 
 _PROJECT_SCOPE_FIELDS = {
     "outlook_absence_mailboxes",
@@ -91,7 +93,7 @@ MAX_BATCH_WORKSPACES = 200
 
 async def connector_limits_in_workspaces(db: AsyncSession, *, connector_name: str, project_ids: list[str],
                                          user_id: str) -> dict[str, Any]:
-    from ...project.private_workspace import hidden_private_ids
+    from ...workspace_access.private_workspace import hidden_private_ids
 
     if connector_name not in TOOL_CONFIG_PRESETS:
         raise HTTPException(status_code=404, detail="Unknown connector")

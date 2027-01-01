@@ -1,16 +1,26 @@
-"""Who uses a named connection: Workspaces and Knowledge Source Sync connectors, by connection id."""
+"""Workspaces, intakes and knowledge connectors using each named connection."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
+from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import BuiltInToolConfig, Project, WorkItemSyncConfig
-from ...models.project.knowledge_source_sync import KnowledgeSourceConnector
-from .contract import scope_key
 from .workspace_routes import effective_connections
+
+
+@dataclass(frozen=True, slots=True)
+class ServedWorkspace:
+    name: str
+    served_by: Mapping[str, str]  # scope key -> id of the connection serving it there
+
+
+KnowledgeUsage = Callable[
+    [AsyncSession, str, Mapping[str, ServedWorkspace], Collection[str]], Awaitable[dict[str, list[dict]]]
+]
 
 
 async def _active_workspaces(db: AsyncSession, tool: str, project_id: str | None) -> dict[str, str]:
@@ -45,10 +55,9 @@ async def _work_intakes(db: AsyncSession, usage: dict[str, dict[str, list]]) -> 
 
 
 async def connection_usage(
-    db: AsyncSession, tool: str, project_id: str | None, connection_ids: Iterable[str]
+    db: AsyncSession, tool: str, project_id: str | None, connection_ids: Iterable[str], *,
+    knowledge_usage: KnowledgeUsage,
 ) -> dict[str, dict[str, list]]:
-    from ..knowledge.sources.sync.scope_connections import scope_items  # sync builds on this package
-
     wanted = set(connection_ids)
     usage = {connection_id: _empty() for connection_id in wanted}
     if not wanted:
@@ -57,45 +66,18 @@ async def connection_usage(
     workspaces = await _active_workspaces(db, tool, project_id)
     if not workspaces:
         return usage
-    serving: dict[str, dict[str, str]] = {}  # project id -> scope key -> connection id
+    served: dict[str, ServedWorkspace] = {}
     for pid, workspace_name in workspaces.items():
         effective = await effective_connections(db, tool, pid)  # the connections available there
-        serving[pid] = {key: connection.id for _, connection, keys in effective for key in keys}
+        served[pid] = ServedWorkspace(
+            workspace_name, {key: connection.id for _, connection, keys in effective for key in keys}
+        )
         for _, connection, keys in effective:
             if connection.id in wanted:
                 usage[connection.id]["workspaces"].append({"id": pid, "name": workspace_name, "scopes": sorted(keys)})
-    connectors = (
-        await db.execute(
-            select(KnowledgeSourceConnector)
-            .where(KnowledgeSourceConnector.kind == tool, KnowledgeSourceConnector.project_id.in_(list(workspaces)))
-            .order_by(KnowledgeSourceConnector.project_id, KnowledgeSourceConnector.connector_key)
-        )
-    ).scalars().all()
-    for row in connectors:
-        scope = dict(row.scope or {})
-        pin = scope.get("connection_id") or None
-        keys = [scope_key(tool, item) for item in scope_items(tool, scope)]
-        served: dict[str, list[str]] = {}
-        for key in keys:
-            ref = serving[row.project_id].get(key)
-            if ref is not None:
-                served.setdefault(ref, []).append(key)
-        for connection_id in wanted:
-            mine = served.get(connection_id, [])
-            if (pin and pin != connection_id) or (not mine and pin != connection_id):
-                continue  # pinned to another connection: it never reads with this one
-            usage[connection_id]["knowledge_connectors"].append(
-                {
-                    "workspace_id": row.project_id,
-                    "workspace_name": workspaces[row.project_id],
-                    "connector_key": row.connector_key,
-                    "scopes": sorted(mine),
-                    "pinned": pin == connection_id,
-                    # Pinned here but some item resolves elsewhere: its runs are refused (connection_pin_mismatch).
-                    "pin_mismatch": pin == connection_id and len(mine) != len(keys),
-                }
-            )
+    for connection_id, connectors in (await knowledge_usage(db, tool, served, wanted)).items():
+        usage[connection_id]["knowledge_connectors"].extend(connectors)
     return usage
 
 
-__all__ = ["connection_usage"]
+__all__ = ["KnowledgeUsage", "ServedWorkspace", "connection_usage"]

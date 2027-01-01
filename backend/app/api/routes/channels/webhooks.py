@@ -16,7 +16,8 @@ from ....services.auth.admin_principal import get_current_admin_user
 from ....services.data_access.machine_principal import authenticating_owner
 from ....services.inbound_alerts.call_guard import allow_call
 from ....services.inbound_alerts.trigger import receive_alert, verify_signature
-from ....services.project.private_workspace import hidden_private_ids
+from ....services.secure_work.intake.registry import sync_task_types
+from ....services.workspace_access.private_workspace import hidden_private_ids
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
@@ -156,7 +157,8 @@ async def trigger_webhook(webhook_id: str, request: Request, db: AsyncSession = 
             if owner.private:
                 raise _webhook_not_found() from None
             raise
-    return await receive_alert(db, webhook=webhook, body=body, headers=headers, signature=signature)
+    return await receive_alert(db, webhook=webhook, body=body, headers=headers, signature=signature,
+                               intake_task_types=sync_task_types)
 
 
 def _webhook_not_found() -> HTTPException:

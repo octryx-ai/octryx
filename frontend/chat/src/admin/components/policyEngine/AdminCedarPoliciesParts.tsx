@@ -1,8 +1,9 @@
 // Parts of the Policies page: the empty state, the tabbed sections, the guided builder panel and the drawers.
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
-import type { AdminTab } from "../../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../../features/governance/adminPanelTypes.governance";
 import { ApprovalRuleBadge } from "../approvalRule/ApprovalRuleBadge";
 import type { ApprovalRule } from "../approvalRule/approvalRule";
 import { AdminDetectors } from "./AdminDetectors";
@@ -15,11 +16,12 @@ import { PolicyDraftBar } from "./PolicyDraftBar";
 import { PolicyDrawer } from "./PolicyDrawer";
 import { PolicyEngineStatusCard, PolicyEngineStatusDrawer } from "./PolicyEngineStatusCard";
 import { PolicyList } from "./PolicyList";
+import { PolicyReviewLock } from "./PolicyListScope";
 import { PolicyTemplates, TemplateCard } from "./PolicyTemplates";
 import { PolicyImpact } from "./PolicyImpact";
 import { PolicyLifecycleDrawer } from "./PolicyLifecycleDrawer";
-import type { EngineStatus } from "./policyEngineStatus";
-import type { ListFilters, PolicyItem } from "./policyCatalogModel";
+import type { EngineStatus } from "../../../features/policyEngine/policyEngineStatus";
+import type { ListFilters, PolicyItem } from "../../../features/policyEngine/policyCatalogModel";
 import { TABS } from "./policyPageActions";
 import type { Drawer, Message, Mode, PoliciesData, PoliciesTab, PolicyPageActions } from "./policyPageActions";
 
@@ -40,16 +42,19 @@ export type PolicyPageCtx = {
 };
 
 export function PolicyEmptyState({ ctx }: { ctx: PolicyPageCtx }) {
+  const locale = useLocale();
   const { data: { catalog }, actions, labelOf } = ctx;
   return (
     <div className="policies__pane" data-testid="policy-empty">
       <div className="admin-panel__empty-state">
         <div className="policies__empty">
-          <p>No custom policies yet. The generated baseline keeps applying; add a policy to block more.</p>
+          <p>{t(locale, "No custom policies yet. The generated baseline keeps applying; add a policy to block more.",
+            "Noch keine eigenen Richtlinien. Die generierten Grundregeln gelten weiter; fügen Sie eine Richtlinie hinzu, um mehr zu sperren.")}</p>
           <div className="policies__empty-actions">
             <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" data-testid="policy-empty-new"
-              disabled={actions.frozen || !catalog} title={actions.frozen ? "The draft is in review and frozen." : undefined} onClick={actions.newPolicy}>+ New policy</button>
-            <button type="button" className="admin-panel__action-btn" data-testid="policy-empty-templates" onClick={() => actions.switchTab("templates")}>Browse all templates</button>
+              disabled={actions.frozen || !catalog} title={actions.frozen ? t(locale, "The draft is in review and frozen.", "Der Entwurf wird geprüft und ist gesperrt.") : undefined}
+              onClick={actions.newPolicy}>{t(locale, "+ New policy", "+ Neue Richtlinie")}</button>
+            <button type="button" className="admin-panel__action-btn" data-testid="policy-empty-templates" onClick={() => actions.switchTab("templates")}>{t(locale, "Browse all templates", "Alle Vorlagen ansehen")}</button>
           </div>
         </div>
       </div>
@@ -66,18 +71,20 @@ export function PolicyEmptyState({ ctx }: { ctx: PolicyPageCtx }) {
 }
 
 function PolicyListSection({ ctx, filters, setFilters }: { ctx: PolicyPageCtx; filters: ListFilters; setFilters: (next: ListFilters) => void }) {
+  const locale = useLocale();
   const { data, policies, actions, setDrawer } = ctx;
   const groups = data.catalog?.actionGroups ?? ["Connectors & tools", "Models", "Coding agent", "Knowledge", "Seats"];
   return (
     <>
+      {policies.version?.state === "in_review" ? <PolicyReviewLock onOpenReview={() => setDrawer({ kind: "lifecycle" })} /> : null}
       <PolicyList view={policies} filters={filters} onFilters={setFilters} entities={data.entities} groups={groups}
         loadingGenerated={data.loadingGenerated} onOpen={(item) => setDrawer({ kind: "policy", item, confirmRemove: false })} menuFor={actions.menuFor}
         onNew={actions.newPolicy} onTemplates={() => actions.switchTab("templates")} empty={<PolicyEmptyState ctx={ctx} />}
         newDisabled={actions.frozen || !data.catalog} />
       <div className="policies__row">
         <span className="policies__spacer" />
-        <button type="button" className="admin-panel__action-btn" data-testid="policy-history" onClick={() => setDrawer({ kind: "lifecycle" })}>Version history</button>
-        <button type="button" className="admin-panel__action-btn" data-testid="policy-advanced-cedar" onClick={() => void actions.openSet(false)}>Advanced · Edit the whole set as Cedar</button>
+        <button type="button" className="admin-panel__action-btn" data-testid="policy-history" onClick={() => setDrawer({ kind: "lifecycle" })}>{t(locale, "Version history", "Versionsverlauf")}</button>
+        <button type="button" className="admin-panel__action-btn" data-testid="policy-advanced-cedar" onClick={() => void actions.openSet(false)}>{t(locale, "Advanced · Edit the whole set as Cedar", "Erweitert · Gesamten Satz als Cedar bearbeiten")}</button>
       </div>
     </>
   );
@@ -90,6 +97,7 @@ export function PolicyTabsView({ ctx, tab, filters, setFilters, message }: {
   setFilters: (next: ListFilters) => void;
   message: Message | null;
 }) {
+  const locale = useLocale();
   const { data, policies, status, actions, approvalRule, setDrawer, setMessage } = ctx;
   const { working, catalog } = data;
   const changeCount = policies.changes.new + policies.changes.changed + policies.changes.removed;
@@ -98,9 +106,9 @@ export function PolicyTabsView({ ctx, tab, filters, setFilters, message }: {
       {/* The engine's state sits beside the sections, not in the page header: the header keeps one height and
           holds only actions (UI set, page header). */}
       <div className="policies__row policies__head">
-        <SegmentedTabs size="small" label="Policies sections" idPrefix="policies" value={tab}
+        <SegmentedTabs size="small" label={t(locale, "Policies sections", "Bereiche der Richtlinien")} idPrefix="policies" value={tab}
           onChange={(key) => actions.switchTab(key as PoliciesTab)}
-          tabs={TABS.map((item) => ({ key: item.id, label: item.label, testId: `policies-tab-${item.id}` }))} />
+          tabs={TABS.map((item) => ({ key: item.id, label: t(locale, item.label, item.labelDe), testId: `policies-tab-${item.id}` }))} />
         <span className="policies__spacer" />
         <PolicyEngineStatusCard status={status} onOpen={() => setDrawer({ kind: "engine" })} />
         <ApprovalRuleBadge rule={approvalRule} />
@@ -140,11 +148,12 @@ export function PolicyBuilderPanel({ ctx, session }: { ctx: PolicyPageCtx; sessi
 }
 
 function PolicyItemDrawer({ ctx, item, confirmRemove }: { ctx: PolicyPageCtx; item: PolicyItem; confirmRemove: boolean }) {
+  const locale = useLocale();
   const { data, policies, status, actions, setDrawer, openAdminTab } = ctx;
   const { working, published, entities } = data;
   const connectionLabel = (id: string) => {
     const found = entities.namedConnections.find((entry) => entry.id === id);
-    return id === "default" ? "default" : found ? `${found.name} · ${found.connector}` : `unknown connection ${id}`;
+    return id === "default" ? t(locale, "default", "Standard") : found ? `${found.name} · ${found.connector}` : t(locale, `unknown connection ${id}`, `unbekannte Verbindung ${id}`);
   };
   const draftTraffic: ReactNode = working && (item.change === "new" || item.change === "changed")
     ? <DraftTraffic impact={data.draftImpact} policyId={item.id} inDraft /> : null;

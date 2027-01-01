@@ -6,8 +6,8 @@ import json
 
 import pytest
 
+from app.services.gateway_contract.errors import GATEWAY_STATE_CAPABILITY_NOT_PROVEN
 from app.services.model_gateway.litellm import LiteLLMGatewayError
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_CAPABILITY_NOT_PROVEN
 from tests.model_gateway.conftest import ALIAS, MESSAGES, MODEL_GROUP, TOOLS, VIRTUAL_KEY, FakeLiteLLMGateway
 
 #: These tests call provider drivers directly: they run as the platform (``tests/support/model_call_scope_plugin.py``).

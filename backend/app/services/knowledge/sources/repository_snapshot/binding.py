@@ -6,15 +6,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from .....models import Session
 from .....models.project.knowledge_source_sync import CONNECTOR_KIND_GIT_REPOSITORY, KnowledgeSourceConnector
 from .....time_utils import utc_now
+from ....repository_hosts import HOST_BITBUCKET_DATACENTER, RepositoryLocation
 from ...code.codebase import HEAD_PUSHED
-from ..sync.git_config import FETCH_LOCAL_SNAPSHOT, HEAD_COMMIT, HEAD_DIRTY
-from ..sync.git_hosts import RepositoryLocation
+from ...ledger.errors import InvalidEvidenceRequestError
+from ..sync.git_config import FETCH_LOCAL_SNAPSHOT, HEAD_COMMIT, HEAD_DIRTY, HOST_BASE, HOST_KIND
+from ..sync.git_hosts import parse_datacenter_repository
 from .labels import display_label
 from .policy import REASON_LOCAL_SNAPSHOTS_NOT_ALLOWED, local_snapshots_allowed
 from .protocol_types import BindRequest, BindResponse, LinkMode, SessionBinding
@@ -72,7 +75,18 @@ async def _connector_for_remote(
             .order_by(KnowledgeSourceConnector.connector_key)
         )
     ).scalars()
-    return next((row for row in rows if dict(row.scope or {}).get("remote") == location.url), None)
+    candidates = list(rows)
+    for row in candidates:
+        scope = dict(row.scope or {})
+        if scope.get(HOST_KIND) != HOST_BITBUCKET_DATACENTER or not scope.get(HOST_BASE):
+            continue
+        try:
+            canonical = parse_datacenter_repository(location.url, scope[HOST_BASE])
+        except InvalidEvidenceRequestError:
+            continue
+        if canonical.url == scope.get("remote"):
+            return row
+    return next((row for row in candidates if dict(row.scope or {}).get("remote") == location.url), None)
 
 
 def _new_connector(project_id: str, location: RepositoryLocation, created_by: str) -> KnowledgeSourceConnector:
@@ -118,7 +132,10 @@ async def bind_session_repository(
     valid_root = type(root) is str and root.startswith("/") and len(root) <= 1024 and root.isprintable()
     root = root.rstrip("/") if valid_root else None
 
-    connector, snapshot_reason = await _snapshot_source(db, workspace_id, location, user_id)
+    source = await _snapshot_source(db, workspace_id, location, user_id)
+    if isinstance(source, SnapshotRefusal):
+        return source
+    connector, snapshot_reason = source
     connector_key = connector.connector_key if connector is not None else snapshot_connector_key(location)
     links = link_mode(location, dirty=dirty, pushed=pushed)
     binding: SessionBinding = {
@@ -170,13 +187,26 @@ def _reported(payload: BindRequest):
 
 async def _snapshot_source(
     db: AsyncSession, workspace_id: str, location: RepositoryLocation, user_id: str
-) -> tuple[KnowledgeSourceConnector | None, str | None]:
+) -> tuple[KnowledgeSourceConnector | None, str | None] | SnapshotRefusal:
     allowed = await local_snapshots_allowed(db, workspace_id)
     connector = await _connector_for_remote(db, workspace_id, location)
+    if connector is None and not allowed:
+        if await repository_connector(db, workspace_id, snapshot_connector_key(location)) is not None:
+            return SnapshotRefusal("denied", "repository_connector_key_conflict")
     if connector is None and allowed:
         connector = _new_connector(workspace_id, location, user_id)
-        db.add(connector)
-        await db.flush()
+        try:
+            async with db.begin_nested():
+                db.add(connector)
+                await db.flush()
+        except IntegrityError:
+            # Another session may have registered this checkout. A key alone cannot prove identity.
+            connector = await _connector_for_remote(db, workspace_id, location)
+            if connector is None:
+                key = snapshot_connector_key(location)
+                if await repository_connector(db, workspace_id, key) is None:
+                    raise
+                return SnapshotRefusal("denied", "repository_connector_key_conflict")
     snapshot_reason = None
     if not allowed:
         snapshot_reason = REASON_LOCAL_SNAPSHOTS_NOT_ALLOWED

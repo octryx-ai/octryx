@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.admin.admin_panel._agents import AgentCreateRequest, AgentUpdateRequest
+from app.schemas.admin.admin_panel import AgentCreateRequest, AgentUpdateRequest
 from app.services.agent_definition_payload import payload_from_snapshot
 from app.services.agent_tool_surface_contract import (
     ToolSurfaceConflictError,

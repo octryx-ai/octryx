@@ -39,7 +39,7 @@ from ._python_default_pack_seed_data import (
     PYTHON312_TOOLCHAIN_POLICY,
 )
 from .archive_paths import build_source_archive_paths
-from .archive_store import write_engineering_archive_text
+from .archive_store import archive_engineering_content
 from .manifest_export import export_engineering_knowledge_manifest
 
 _VERSION_NUMBER = 1
@@ -226,21 +226,17 @@ def _write_seed_archive(
     archive_base_path: Path,
 ) -> dict[str, str]:
     paths = build_source_archive_paths(pack_slug=pack_key, pack_version=version_number, source_key=spec["source_key"])
-    payload = _seed_document(spec)
-    encoded = payload.encode("utf-8")
+    encoded = _seed_document(spec).encode("utf-8")
     checksum = hashlib.sha256(encoded).hexdigest()
-    raw_path = str(Path(paths.raw) / f"{spec['source_key']}.md")
-    parsed_path = str(Path(paths.parsed) / f"{spec['source_key']}.md")
-    evidence_path = str(Path(paths.evidence) / "evidence.json")
-    write_engineering_archive_text(raw_path, payload, content_type="text/markdown")
-    write_engineering_archive_text(parsed_path, payload, content_type="text/markdown")
-    evidence_payload = json.dumps(_evidence_payload(spec, checksum), indent=2, ensure_ascii=False)
-    write_engineering_archive_text(evidence_path, evidence_payload, content_type="application/json")
+    name = f"{spec['source_key']}.md"
+    record = json.dumps(_evidence_payload(spec, checksum), indent=2, ensure_ascii=False).encode("utf-8")
     return {
         "checksum": checksum,
-        "raw_archive_path": raw_path,
-        "parsed_archive_path": parsed_path,
-        "evidence_archive_path": evidence_path,
+        "raw_archive_path": archive_engineering_content(paths.raw, name, encoded, content_type="text/markdown"),
+        "parsed_archive_path": archive_engineering_content(paths.parsed, name, encoded, content_type="text/markdown"),
+        "evidence_archive_path": archive_engineering_content(
+            paths.evidence, "evidence.json", record, content_type="application/json"
+        ),
     }
 
 

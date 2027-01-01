@@ -15,7 +15,10 @@ from .policy_rules import DEFAULT_POLICY, POLICY_MATRIX_CONFIG_KEY, Classificati
 from .policy_validation import _decoded
 
 
-async def load_classification_policy(db: AsyncSession) -> ClassificationPolicy:
+# The caller names the models cleared per level: a level left out does not narrow, so this is never assumed here.
+async def load_classification_policy(
+    db: AsyncSession, *, derived_model_aliases: Mapping[str, tuple[str, ...]]
+) -> ClassificationPolicy:
     from .candidate import current_candidate
 
     candidate = current_candidate()  # a draft under preview; never set for live traffic
@@ -27,22 +30,17 @@ async def load_classification_policy(db: AsyncSession) -> ClassificationPolicy:
     row = (
         await db.execute(select(SystemConfig).where(SystemConfig.key == POLICY_MATRIX_CONFIG_KEY))
     ).scalar_one_or_none()
-    from ..model_catalog.clearance import cleared_aliases_by_level
-
-    derived = await cleared_aliases_by_level(db)
     if row is None or not str(row.value or "").strip():
-        return replace(DEFAULT_POLICY, derived_model_aliases=derived)
+        return replace(DEFAULT_POLICY, derived_model_aliases=derived_model_aliases)
     state, overrides, updated_by = _decoded(str(row.value))
     return ClassificationPolicy(state=state, overrides=overrides, updated_at=row.updated_at, updated_by=updated_by,
-                                derived_model_aliases=derived)
+                                derived_model_aliases=derived_model_aliases)
 
 
-async def model_allowlists(db: AsyncSession) -> dict[str, frozenset[str]]:
-    return (await load_classification_policy(db)).model_allowlists()
-
-
+# For decisions that do not concern models: the rules clear none, so a model question asked here fails closed.
 async def level_rules(db: AsyncSession, level: str) -> LevelRules:
-    return (await load_classification_policy(db)).rules_for(level)
+    rules = (await load_classification_policy(db, derived_model_aliases={})).rules_for(level)
+    return replace(rules, allowed_model_aliases=())
 
 
 def encoded_overrides(overrides: Mapping[str, Any], *, updated_by: str) -> str:
@@ -53,5 +51,4 @@ __all__ = [
     "encoded_overrides",
     "level_rules",
     "load_classification_policy",
-    "model_allowlists",
 ]

@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._users import (
+from app.schemas.admin.admin_panel import (
     IdentityGroupCreateRequest,
     IdentityGroupUpdateRequest,
     RoleCreateRequest,
@@ -15,10 +15,6 @@ from app.schemas.admin.admin_panel._users import (
     UserPasswordResetRequest,
     UserUpdateRequest,
 )
-from app.services.admin.governance._admin_user_queries import (
-    list_user_oidc_identities as admin_list_user_oidc_identities,
-)
-from app.services.admin.governance._admin_user_queries import list_users as admin_list_users
 from app.services.admin.governance.admin_access_service import (
     list_effective_access_diagnostics as admin_list_effective_access_diagnostics,
 )
@@ -70,7 +66,9 @@ from app.services.admin.governance.admin_user_service import (
 from app.services.admin.governance.admin_user_service import (
     update_user as admin_update_user,
 )
-from app.web._helpers.api_guards import _require_admin_permission_api
+from app.services.admin.governance.user_directory import list_user_oidc_identities as admin_list_user_oidc_identities
+from app.services.admin.governance.user_directory import list_users as admin_list_users
+from app.web.route_security import require_admin_permission_api
 
 from ...services.access_control import require_visible_workspace
 
@@ -79,31 +77,31 @@ router = APIRouter()
 
 @router.get("/chat/api/panel/users")
 async def panel_list_users(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="users", action="read")
+    await require_admin_permission_api(request, db, resource="users", action="read")
     return JSONResponse(await admin_list_users(db))
 
 
 @router.get("/chat/api/panel/roles")
 async def panel_list_roles(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="roles", action="read")
+    await require_admin_permission_api(request, db, resource="roles", action="read")
     return JSONResponse(await admin_list_roles(db))
 
 
 @router.get("/chat/api/panel/role-permission-catalog")
 async def panel_list_role_permission_catalog(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="roles", action="read")
+    await require_admin_permission_api(request, db, resource="roles", action="read")
     return JSONResponse(await admin_list_role_permission_catalog())
 
 
 @router.get("/chat/api/panel/effective-access")
 async def panel_list_effective_access(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="audit", action="read")
+    await require_admin_permission_api(request, db, resource="audit", action="read")
     return JSONResponse(await admin_list_effective_access_diagnostics(db))
 
 
 @router.get("/chat/api/panel/identity-groups")
 async def panel_list_identity_groups(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="users", action="read")
+    await require_admin_permission_api(request, db, resource="users", action="read")
     return JSONResponse(await admin_list_identity_groups(db))
 
 
@@ -113,7 +111,7 @@ async def panel_create_identity_group(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_permission_api(request, db, resource="users", action="write")
+    await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(await admin_create_identity_group(db, payload=payload.model_dump()))
 
 
@@ -124,7 +122,7 @@ async def panel_update_identity_group(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_permission_api(request, db, resource="users", action="write")
+    await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(
         await admin_update_identity_group(db, group_id=group_id, payload=payload.model_dump(exclude_none=True))
     )
@@ -132,7 +130,7 @@ async def panel_update_identity_group(
 
 @router.delete("/chat/api/panel/identity-groups/{group_id}")
 async def panel_delete_identity_group(group_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="users", action="write")
+    await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(await admin_delete_identity_group(db, group_id=group_id))
 
 
@@ -142,7 +140,7 @@ async def panel_create_role(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="roles", action="write")
+    admin = await require_admin_permission_api(request, db, resource="roles", action="write")
     return JSONResponse(await admin_create_role(db, payload=payload.model_dump(), admin_id=admin.id))
 
 
@@ -153,7 +151,7 @@ async def panel_update_role(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="roles", action="write")
+    admin = await require_admin_permission_api(request, db, resource="roles", action="write")
     return JSONResponse(
         await admin_update_role(
             db,
@@ -166,7 +164,7 @@ async def panel_update_role(
 
 @router.delete("/chat/api/panel/roles/{role_id}")
 async def panel_delete_role(role_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    admin = await _require_admin_permission_api(request, db, resource="roles", action="write")
+    admin = await require_admin_permission_api(request, db, resource="roles", action="write")
     return JSONResponse(await admin_delete_role(db, role_id=role_id, admin_id=admin.id))
 
 
@@ -176,7 +174,7 @@ async def panel_create_user(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="users", action="write")
+    admin = await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(await admin_create_user(db, payload=payload.model_dump(), admin_id=admin.id))
 
 
@@ -187,7 +185,7 @@ async def panel_update_user(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="users", action="write")
+    admin = await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(
         await admin_update_user(
             db,
@@ -205,7 +203,7 @@ async def panel_reset_user_password(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="users", action="write")
+    admin = await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(
         await admin_reset_user_password(
             db,
@@ -218,13 +216,13 @@ async def panel_reset_user_password(
 
 @router.get("/chat/api/panel/users/{user_id}/api-keys")
 async def panel_list_user_api_keys(user_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="api_keys", action="read")
+    await require_admin_permission_api(request, db, resource="api_keys", action="read")
     return JSONResponse(await admin_list_user_api_keys(db, user_id=user_id))
 
 
 @router.get("/chat/api/panel/users/{user_id}/oidc-identities")
 async def panel_list_user_oidc_identities(user_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_permission_api(request, db, resource="users", action="read")
+    await require_admin_permission_api(request, db, resource="users", action="read")
     return JSONResponse(await admin_list_user_oidc_identities(db, user_id=user_id))
 
 
@@ -235,7 +233,7 @@ async def panel_create_user_api_key(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    actor = await _require_admin_permission_api(request, db, resource="api_keys", action="write")
+    actor = await require_admin_permission_api(request, db, resource="api_keys", action="write")
     await require_visible_workspace(db, str(actor.id), payload.project_id)
     # A key minted for someone else would act as them, private Workspace included. Only the
     # person mints their own keys; admins can still list and revoke others' keys.
@@ -256,11 +254,11 @@ async def panel_revoke_user_api_key(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_permission_api(request, db, resource="api_keys", action="write")
+    await require_admin_permission_api(request, db, resource="api_keys", action="write")
     return JSONResponse(await admin_revoke_user_api_key(db, user_id=user_id, key_id=key_id))
 
 
 @router.delete("/chat/api/panel/users/{user_id}")
 async def panel_deactivate_user(user_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    admin = await _require_admin_permission_api(request, db, resource="users", action="write")
+    admin = await require_admin_permission_api(request, db, resource="users", action="write")
     return JSONResponse(await admin_deactivate_user(db, admin_id=admin.id, user_id=user_id))

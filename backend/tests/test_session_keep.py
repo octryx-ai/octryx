@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.services.flow_definitions.seeding import SEEDS_PATH
 from app.services.workflow_runs.octryx.run_session import phase_change, shared_run_session, shares
-from app.services.workflow_runs.seeding import SEEDS_PATH
 
 TARGET = {"device_id": "dev_1", "folder": "/repo", "profile": "seat"}
 

@@ -7,7 +7,8 @@ from sqlalchemy import select
 
 from app.models import TurnTrace, User, WorkItem
 from app.models.runtime.secure_work import WorkItemSyncConfig
-from app.services.workflow_routing.phased_start import derived_title, named_jira_project
+from app.services.workflow_routing.phased_start import derived_title
+from app.services.workflow_routing.ticket_start import binding, named_project
 from tests.chat_phased_workflow_start_support import (  # noqa: F401
     IDEA,
     _answer,
@@ -29,7 +30,7 @@ PANTRY_EPIC = {"ticket_id": "CHEF-12", "summary": "Pantry management", "issue_ty
 
 def test_the_card_draft_reads_the_named_item_and_the_jira_project_from_the_request():
     assert derived_title(IDEA) == "Hello Kitchen"
-    assert named_jira_project(IDEA) == "CHEF"
+    assert named_project(binding(), IDEA) == "CHEF"
     assert derived_title("Baue eine Rezeptsuche für die App. Mit Filtern.") == "Baue eine Rezeptsuche für die App"
 
 
@@ -122,7 +123,7 @@ async def test_a_jira_connected_workspace_puts_the_epic_in_scope_and_the_held_tu
     admin = (await db.execute(select(User).where(User.username == "admin"))).scalar_one()
     db.add(WorkItemSyncConfig(name="CHEF intake", project_id=project_id, source_type="jira",
                               source_instance="jira-cloud", connection_id="jira-cloud",
-                              filters_json={"project_keys": ["CHEF"]}, created_by=admin.id))
+                              filters_json={"project_keys": ["CHEF"]}, created_by=admin.id, is_active=True))
     await db.commit()
     session_id = await _send(client, auth_headers, project_id=project_id,
                              prompt="Schreib die Spezifikation für 'Hello Kitchen' und setz sie um.")

@@ -1,8 +1,8 @@
 import { PageHeader } from "../../layout/PageHeader";
-import { PluginFrame } from "../../admin/components/plugins/PluginFrame";
-import { type PluginViewer } from "../../admin/components/plugins/usePluginFrame";
-import { desktopFetch } from "../../admin/components/plugins/pluginUiApi";
-import type { PluginSlotEntry } from "../../admin/components/plugins/pluginUiModel";
+import { PluginFrame } from "../../features/plugins/PluginFrame";
+import { type PluginViewer } from "../../features/plugins/usePluginFrame";
+import { desktopFetch } from "../../features/plugins/pluginUiApi";
+import type { PluginSlotEntry } from "../../features/plugins/pluginUiModel";
 
 // A plugin's page in the Work area (plugins contract §4): the area's page header with the plugin's name as the group,
 // the plugin's own page in its sandboxed frame below.

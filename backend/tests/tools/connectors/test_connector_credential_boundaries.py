@@ -1,9 +1,10 @@
 import pytest
 
+from app.services.git_credentials.connector_secret import connector_secret_value
 from app.services.secret import set_secret_value
-from app.services.tool_config import merge_tool_configs_into_project_config, upsert_tool_config
+from app.services.tool_config import upsert_tool_config
+from app.services.workspace_connector_config import merge_tool_configs_into_project_config
 from app.tools.bitbucket_impl._bitbucket_internal_core import _bitbucket_credentials_async
-from app.tools.connectors.credential_boundary import connector_secret_value
 from app.tools.connectors.github import ListGitHubRepositoriesTool
 from app.tools.context import ToolContext
 

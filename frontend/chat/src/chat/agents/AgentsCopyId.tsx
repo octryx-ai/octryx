@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { shortId } from "./agentBoardLabels";
+import { shortId } from "../../features/agents/agentBoardLabels";
 
 // A long id (agent key hash, commit, package checksum) shown shortened, with the full value on hover and a copy button.
 // When the clipboard is not available the full value stays in the title to select by hand.

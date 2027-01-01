@@ -14,6 +14,8 @@ class BudgetUsageSnapshot:
     requests: int
     tokens: int
     cost: Decimal
+    # Possibly billed calls whose cost was never reported; ``cost`` does not include them.
+    unresolved_attempts: int = 0
 
 
 @dataclass(frozen=True)

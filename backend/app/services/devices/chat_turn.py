@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,15 +11,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Message, Session
 from ...time_utils import utc_now
-from ..project import get_user_project_ids
-from ..session.session_title import apply_prompt_title
+from ..data_access.new_work_hold import HELD_CODE
+from ..session_contracts.titles import apply_prompt_title
+from ..workspace_access.memberships import get_user_project_ids
 from .contract import REASON_DEVICE_NOT_OWNER, STATE_DENIED, STATE_NEEDS_CONFIGURATION
 from .device_models import REASON_MODEL_NOT_ALLOWED, admitted_device_model, check_device_model
 from .dispatch_gate import check_device_dispatch, normalized_folder
 from .job_state import EFFORTS, PERMISSION_MODES, DeviceJobError
 from .jobs import start_turn
+from .model_origin import model_fields, own_model, turn_origin
 from .runner_pool import POOL_DEVICE_ID, REASON_POOL_EMPTY, REASON_POOL_NOT_SET_UP, PoolChoice
 from .turn_engine import require_engine
+
+# Stores a repeated turn's prompt in its thread, once the turn is admitted: (db, thread, prompt, author) -> prompt.
+RerunPrompt = Callable[[AsyncSession, Session, str, str], Awaitable[str]]
 
 REASON_TARGET_CONFLICT = "device_target_conflict"
 REASON_PROJECT_REQUIRED = "device_target_workspace_required"
@@ -73,6 +79,7 @@ class DeviceTurnStarted:
 _STATUS = {STATE_DENIED: 403, STATE_NEEDS_CONFIGURATION: 409}
 # What the chat says for each refusal (``detail.message``); the code stays in ``detail.reason``.
 REFUSAL_MESSAGES = {
+    HELD_CODE: "An emergency stop holds new work here. Send the message again once an administrator lifts it.",
     REASON_TARGET_CONFLICT: "A device runs the message as it is: clear the workflow and Server model selection.",
     REASON_PROJECT_REQUIRED: "Choose a Workspace for this chat first.",
     REASON_PROJECT_NOT_FOUND: "This Workspace does not exist or you are not a member of it.",
@@ -107,7 +114,7 @@ REFUSAL_MESSAGES = {
 async def _shared_writer(db: AsyncSession, session: Session, user_id: str) -> bool:
     from fastapi import HTTPException
 
-    from ..session.collaboration import require_session_access
+    from ..session_contracts.access import require_session_access
 
     try:
         await require_session_access(db, session_id=session.id, user_id=user_id, require_write=True)
@@ -135,7 +142,7 @@ async def _existing_thread(db: AsyncSession, *, user_id: str, session_id: str, p
 
 
 async def new_thread(db: AsyncSession, *, user_id: str, project_id: str, prompt: str) -> Session:
-    from ..session.workspace import ensure_session_workspace_root
+    from ..session_workspace.workspace import ensure_session_workspace_root
 
     session = Session(id=str(uuid.uuid4()), user_id=user_id, project_id=project_id, status="active",
                       origin="device_chat", metadata_={})
@@ -151,6 +158,10 @@ def device_thread_target(session: Session | None) -> dict[str, Any] | None:
     if not isinstance(target, dict) or target.get("kind") != "device" or not target.get("device_id"):
         return None
     return dict(target)
+
+
+def _recorded_target(existing: Session | str) -> dict[str, Any] | None:
+    return device_thread_target(existing) if isinstance(existing, Session) else None
 
 
 async def admitted_target(
@@ -172,16 +183,10 @@ async def admitted_target(
     return decision, model
 
 
-async def store_prompt(db: AsyncSession, thread: Session, job: Any, prompt: str, *, rerun_message: Message | None,
+async def store_prompt(db: AsyncSession, thread: Session, job: Any, prompt: str, *, rerun: RerunPrompt | None,
                         message_on_accept: bool, idempotency_key: str | None, author_user_id: str) -> str:
-    if rerun_message is not None:
-        from ..chat_rerun import rewind_chat_history  # noqa: PLC0415
-
-        rewound = await rewind_chat_history(db, session=thread, target_message=rerun_message, prompt=prompt)
-        # New words are the rerunner's; an unchanged prompt stays with the person who wrote it.
-        if rewound.text_changed:
-            rewound.target_message.author_user_id = author_user_id
-        prompt = rewound.prompt
+    if rerun is not None:
+        prompt = await rerun(db, thread, prompt, author_user_id)
     elif message_on_accept:
         from .deferred_turn_message import hold  # noqa: PLC0415
 
@@ -194,10 +199,14 @@ async def store_prompt(db: AsyncSession, thread: Session, job: Any, prompt: str,
 
 
 def record_target(thread: Session, *, device_id: str, folder: str, profile: str, model: str,
-                   permission_mode: str, effort: str, prompt: str, pool: bool = False) -> None:
+                   permission_mode: str, effort: str, prompt: str, pool: bool = False, requested: str = "",
+                   origin: str = "") -> None:
     metadata = dict(thread.metadata_ or {})
     metadata[EXECUTION_TARGET_METADATA_KEY] = {"kind": "device", "device_id": device_id, "folder": folder,
-                                               "profile": profile, "model": model,
+                                               "profile": profile,
+                                               # The Workspace's ``nearest`` may replace the model asked for.
+                                               **model_fields(model, origin=origin, requested=requested,
+                                                              kept=own_model(device_thread_target(thread))),
                                                "permission_mode": permission_mode if permission_mode in PERMISSION_MODES
                                                else "",
                                                "effort": effort if effort in EFFORTS else "",
@@ -226,7 +235,7 @@ async def _engine_checked_turn(db: AsyncSession, device: Any, **turn: Any) -> An
 async def start_device_turn(
     db: AsyncSession, *, user_id: str, prompt: str, target: dict[str, Any], session_id: str = "",
     project_id: str = "", server_selections: dict[str, str] | None = None, idempotency_key: str | None = None,
-    rerun_message: Message | None = None, fresh_session: bool = False, resume_session_id: str = "",
+    rerun: RerunPrompt | None = None, fresh_session: bool = False, resume_session_id: str = "",
     message_on_accept: bool = False, wait_for_runner: bool = False,
 ) -> DeviceTurnStarted | DeviceTurnRefusal:
     if any(str(value or "").strip() for value in (server_selections or {}).values()):
@@ -238,7 +247,7 @@ async def start_device_turn(
     if isinstance(existing, DeviceTurnRefusal):
         return existing
     workspace_id = existing.project_id if isinstance(existing, Session) else existing
-    model = str(target.get("model") or "")
+    model, origin = str(target.get("model") or ""), turn_origin(target, _recorded_target(existing))
     permission_mode, effort = str(target.get("permission_mode") or ""), str(target.get("effort") or "")
     permission_mode, refused = await _mode_for_role(db, user_id=user_id, workspace_id=workspace_id,
                                                     permission_mode=permission_mode)
@@ -248,7 +257,7 @@ async def start_device_turn(
         from .runner_queue import pool_turn_runner  # noqa: PLC0415
         choice = await pool_turn_runner(db, user_id=user_id, existing=existing, prompt=prompt, model=model,
                                         permission_mode=permission_mode, effort=effort, wait=wait_for_runner,
-                                        rerun_message=rerun_message, idempotency_key=idempotency_key)
+                                        rerun=rerun, idempotency_key=idempotency_key, origin=origin)
         if not isinstance(choice, PoolChoice):
             return choice  # refused, or waiting for a runner
         device_id, folder, profile = choice.device.id, choice.folder, profile or "governed"
@@ -257,7 +266,7 @@ async def start_device_turn(
                                       device_id=device_id, folder=folder, profile=profile, model=model)
     if isinstance(admitted, DeviceTurnRefusal):
         return admitted
-    decision, model = admitted
+    requested, (decision, model) = model, admitted
     thread = existing if isinstance(existing, Session) else await new_thread(
         db, user_id=user_id, project_id=workspace_id, prompt=prompt)
     from ...models import UserDevice
@@ -271,11 +280,12 @@ async def start_device_turn(
                                          resume_session_id=resume_session_id)
     except DeviceJobError as error:
         return DeviceTurnRefusal(error.state, error.reason, error.status)
-    prompt = await store_prompt(db, thread, job, prompt, rerun_message=rerun_message,
+    prompt = await store_prompt(db, thread, job, prompt, rerun=rerun,
                                  message_on_accept=message_on_accept, idempotency_key=idempotency_key,
                                  author_user_id=user_id)
     record_target(thread, device_id=device.id, folder=folder, profile=profile, model=model,
-                   permission_mode=permission_mode, effort=effort, prompt=prompt, pool=pool)
+                   permission_mode=permission_mode, effort=effort, prompt=prompt, pool=pool,
+                   requested=requested, origin=origin)
     await db.flush()
     return DeviceTurnStarted(session=thread, job_id=job.id)
 

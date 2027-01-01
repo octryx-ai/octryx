@@ -1,11 +1,12 @@
+import type { ClosedValue } from "./closedValue";
 import type { StartBudgetBody } from "./startCardChoices";
-// Values outside a union become an `unrecognized` marker: an unknown value must never be displayed as success.
-
 import type { TurnWorkflowChecks } from "./turnWorkflowChecks";
 import type { TurnAnswerEvidence } from "./turnAnswerEvidence";
 import type { TurnContentObligation } from "./turnContentObligations";
 import type { TurnReplyContract } from "./turnReplyContract";
 import type { TurnRunIdentity } from "./turnRunIdentityParse";
+
+export type { ClosedValue, Unrecognized } from "./closedValue";
 
 export const TURN_EXECUTION_SUMMARY_VERSION = "turn_execution_summary.v1";
 
@@ -38,10 +39,6 @@ export const TURN_NEXT_ACTION_KINDS = [
 ] as const;
 
 export type TurnNextActionKind = (typeof TURN_NEXT_ACTION_KINDS)[number];
-
-export type Unrecognized = { unrecognized: true; raw: string };
-
-export type ClosedValue<T extends string> = T | Unrecognized;
 
 export type TurnExecutionStateReason = {
   code: string | null;

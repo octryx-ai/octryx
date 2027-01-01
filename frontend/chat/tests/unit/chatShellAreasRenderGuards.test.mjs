@@ -67,7 +67,7 @@ test("each area shows its page next to the menu, the rail and the overlays", asy
     personal: ['PersonalSettingsWorkspace {"fallbackWorkspaceId":"p1"}'],
     help: ['SetupGuidePage {"fallbackWorkspaceId":"p1","isAdmin":true,"userId":"u1"}'],
     coding: ["AdminReturnFrame {}", 'CodingWorkspaceEntry {"canManageWork":true,"initialWorkspaceId":"p1","isPlatformAdmin":true}'],
-    admin: ['AdminAreaWorkspace {"adminPanelInitialTab":"users","area":"admin","currentUserId":"u1","isAdmin":true}'],
+    admin: ['AdminAreaWorkspace {"adminPanelInitialTab":"users","area":"admin","currentUserId":"u1","isAdmin":true,"pageVisit":0}'],
   };
   for (const [area, page] of Object.entries(expected)) {
     const lines = shape(await render(loadShell(windowStub, true), { ...baseProps, chatState: chatState(["admin"]), activeArea: area }));

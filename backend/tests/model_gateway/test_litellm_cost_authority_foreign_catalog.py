@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from app.services.model_gateway.cost_contract import COST_CONTRACT_PAYLOAD_KEY
-from app.services.model_gateway.cost_contract_pricing import resolve_model_pricing_update
+from app.services.model_cost.contract import COST_CONTRACT_PAYLOAD_KEY
+from app.services.model_cost.pricing import resolve_model_pricing_update
 from tests.model_gateway.conftest import ALIAS
 
 # An upstream ``/models`` entry with a governed-looking ``cost_contract`` bolted on. Each case is a price a

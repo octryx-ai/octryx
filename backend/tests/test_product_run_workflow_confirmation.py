@@ -6,13 +6,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.models.runtime.product_run import RUN_END_REASONS
-from app.services.product_run.states import END_REASON_RULES, gate_facts_match
-from app.services.product_run.turn_outcome import RunMove, gate_move
-from app.services.session.execution_gate import (
+from app.services.execution_gate_contract import (
     GATE_SOURCE_WORKFLOW_PROPOSAL,
     GATE_STATUS_NEEDS_CONFIRMATION,
     ExecutionGateDecision,
 )
+from app.services.product_run.states import END_REASON_RULES, gate_facts_match
+from app.services.product_run.turn_outcome import RunMove, gate_move
 
 END_REASON = "awaiting_workflow_confirmation"
 

@@ -1,9 +1,14 @@
 // A flow's When: the changes that start it (a type the Workspace can bind, an optional source, a filter, an optional
 // quiet window). The server checks each one; this file reads its answers and says a When in words.
-export const FILTER_LABELS: Record<string, string> = {
-  kind: "Kind", status: "Status (now)", status_from: "Status (before)", customer: "Customer", assignee: "Assignee",
-  text: "Title contains",
+import { text as inLocale, type Locale } from "../../../i18n/index";
+
+const FILTER_LABELS: Record<string, [string, string]> = {
+  kind: ["Kind", "Art"], status: ["Status (now)", "Status (jetzt)"], status_from: ["Status (before)", "Status (vorher)"],
+  customer: ["Customer", "Kunde"], assignee: ["Assignee", "Zugewiesen an"], text: ["Title contains", "Titel enthält"],
 };
+export const filterLabel = (name: string, locale: Locale = "en") =>
+  (FILTER_LABELS[name] ? inLocale(locale, ...FILTER_LABELS[name]) : name);
+
 export type WhenType = { type: string; title: string; filterable: string[]; sources: string[]; external: boolean };
 export type When = { type: string; source: string; filter: Record<string, string>; quietMinutes: number };
 export type LastTrigger = { state: string; reason: string; type: string; title: string; at: string };
@@ -39,17 +44,23 @@ export const whenBody = (when: When[]) => ({ when: when.map((item) => ({
   type: item.type, source: item.source || null, filter: item.filter, quiet_minutes: item.quietMinutes,
 })) });
 
-export function whenText(item: When, types: WhenType[]): string {
+// German nouns keep their capitals, so only the English filter names are lowered inside the sentence.
+export function whenText(item: When, types: WhenType[], locale: Locale = "en"): string {
   const title = types.find((known) => known.type === item.type)?.title ?? item.type;
-  const filters = Object.entries(item.filter).map(([key, value]) => `${(FILTER_LABELS[key] ?? key).toLowerCase()} ${value}`);
+  const filters = Object.entries(item.filter).map(([key, value]) => {
+    const label = filterLabel(key, locale);
+    return `${locale === "en" ? label.toLowerCase() : label} ${value}`;
+  });
   return [`${title}${item.source ? ` in ${item.source}` : ""}`, filters.join(", "),
-    item.quietMinutes ? `at most once per ${item.quietMinutes} quiet minutes` : ""].filter(Boolean).join(" · ");
+    item.quietMinutes ? inLocale(locale, `at most once per ${item.quietMinutes} quiet minutes`,
+      `höchstens einmal je ${item.quietMinutes} ruhige Minuten`) : ""].filter(Boolean).join(" · ");
 }
 
-export function lastTriggerText(last: LastTrigger): string {
+export function lastTriggerText(last: LastTrigger, locale: Locale = "en"): string {
   const what = last.title ? ` (${last.title})` : "";
-  if (last.state === "started") return `Started by a change${what}`;
-  if (last.state === "waiting") return `A change is waiting for the quiet window${what}`;
-  if (last.state === "starting") return `Starting on a change${what}`;
-  return `${last.state === "skipped" ? "Not started" : "Refused"}: ${last.reason || "no reason given"}${what}`;
+  if (last.state === "started") return `${inLocale(locale, "Started by a change", "Durch eine Änderung gestartet")}${what}`;
+  if (last.state === "waiting") return `${inLocale(locale, "A change is waiting for the quiet window", "Eine Änderung wartet auf das Ende der Ruhezeit")}${what}`;
+  if (last.state === "starting") return `${inLocale(locale, "Starting on a change", "Startet wegen einer Änderung")}${what}`;
+  const refused = last.state === "skipped" ? inLocale(locale, "Not started", "Nicht gestartet") : inLocale(locale, "Refused", "Abgelehnt");
+  return `${refused}: ${last.reason || inLocale(locale, "no reason given", "kein Grund angegeben")}${what}`;
 }

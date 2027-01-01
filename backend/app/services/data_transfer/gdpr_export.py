@@ -70,7 +70,7 @@ async def _gdpr_sessions(db: AsyncSession, *, user_id: str, requester_id: str | 
     if requester_id is not None and str(requester_id) != str(user_id):
         # An admin's export of another person leaves their private Workspace out; only the person's
         # own export contains it.
-        from ..project.private_workspace import PRIVATE_ACCESS_MODE  # noqa: PLC0415
+        from ..workspace_access.private_workspace import PRIVATE_ACCESS_MODE  # noqa: PLC0415
 
         query = query.where(or_(Session.project_id.is_(None), Session.project_id.not_in(
             select(Project.id).where(Project.access_mode == PRIVATE_ACCESS_MODE).scalar_subquery())))

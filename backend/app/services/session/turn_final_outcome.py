@@ -122,7 +122,7 @@ async def load_run_final_outcome(
 async def load_run_turn_error_class(
     db: AsyncSession, session_id: str, boundary: TraceBoundary
 ) -> str | None:
-    from ..content_security.refusal import recorded_turn_error_class
+    from ..content_contract.turn_error import recorded_turn_error_class
 
     query = select(TurnTrace.id, TurnTrace.created_at, TurnTrace.raw_output).where(TurnTrace.session_id == session_id)
     if boundary.created_at is not None:

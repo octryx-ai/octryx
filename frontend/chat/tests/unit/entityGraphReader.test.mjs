@@ -8,9 +8,11 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import * as links from "../../src/chat/evidence/answerSourceLinks.ts";
-import * as api from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeApi.ts";
-import * as request from "../../src/admin/components/workspaceKnowledge/workspaceKnowledgeRequest.ts";
+import * as i18n from "../../src/i18n/index.ts";
+import * as filter from "../../src/admin/components/entityGraph/entityGraphFilter.ts";
+import * as links from "../../src/features/evidence/answerSourceLinks.ts";
+import * as api from "../../src/features/workspaceKnowledge/workspaceKnowledgeApi.ts";
+import * as request from "../../src/features/workspaceKnowledge/workspaceKnowledgeRequest.ts";
 import * as reading from "../../src/admin/components/entityGraph/entityGraphReading.ts";
 import * as matchesModule from "../../src/admin/components/entityGraph/entityGraphMatches.ts";
 import * as detailModel from "../../src/admin/components/entityGraph/entityGraphDetailModel.ts";
@@ -23,6 +25,7 @@ const { act } = TestRenderer;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const dir = new URL("../../src/admin/components/entityGraph/", import.meta.url);
+const shared = { index: i18n, entityGraphFilter: filter };
 function load(file, modules) {
   const exports = {};
   const source = fs.readFileSync(new URL(file, dir), "utf8");
@@ -32,20 +35,23 @@ function load(file, modules) {
     require(name) {
       const key = name.split("/").pop();
       if (key.endsWith(".css")) return {};
-      return modules[key] ?? require(name);
+      return modules[key] ?? shared[key] ?? require(name);
     },
   });
   return exports;
 }
+const FilterField = load("EntityGraphFilterField.tsx", {});
+const useDetailTrail = load("useDetailTrail.ts", {});
 const Citation = load("EntityGraphCitation.tsx", { answerSourceLinks: links, workspaceKnowledgeApi: api, workspaceKnowledgeRequest: request });
-const Relations = load("EntityGraphDetailRelations.tsx", { EntityGraphCitation: Citation });
+const Relations = load("EntityGraphDetailRelations.tsx", { EntityGraphCitation: Citation, EntityGraphFilterField: FilterField });
 const Detail = load("AdminEntityGraphDetailPanel.tsx", {
   entityGraphTypes: types, entityGraphReading: reading, entityGraphDetailModel: detailModel,
-  EntityGraphCitation: Citation, EntityGraphDetailRelations: Relations,
+  EntityGraphCitation: Citation, EntityGraphDetailRelations: Relations, useDetailTrail,
 });
 const List = load("EntityGraphEntityList.tsx", { entityGraphMatches: matchesModule, entityGraphReading: reading });
 const { EntityGraphCanvas } = load("EntityGraphCanvas.tsx", {
   entityGraphReading: reading, AdminEntityGraphDetailPanel: Detail, EntityGraphEntityList: List, kgLayout, kgView,
+  kgCanvasLoader: { preloadGraphCanvas: () => new Promise(() => {}) },
 });
 
 const positioned = [
@@ -69,7 +75,7 @@ const detail = {
   ],
 };
 
-function render(overrides = {}) {
+function render(overrides = {}, query = undefined) {
   const calls = { select: [], focus: [], close: 0, headingFocus: [], itemFocus: [], scrollIntoView: 0 };
   const items = positioned.map((node) => ({ dataset: { entityId: node.id }, offsetParent: {}, focus: (options) => calls.itemFocus.push([node.id, options]) }));
   const props = {
@@ -83,7 +89,7 @@ function render(overrides = {}) {
   const createNodeMock = (element) => {
     const scrollIntoView = () => { calls.scrollIntoView += 1; };
     if (element.type === "h3") return { focus: (options) => calls.headingFocus.push(options), scrollIntoView };
-    if (element.type === "div") return { querySelectorAll: () => items, scrollIntoView };
+    if (element.type === "div") return { querySelectorAll: query ?? (() => items), scrollIntoView };
     return { scrollIntoView };
   };
   let view;
@@ -153,6 +159,23 @@ test("Close and Escape return to the graph with focus on the entity's list item"
   act(() => second.view.unmount());
 });
 
+test("without the entity list, closing returns focus to the entity on the canvas, else to the canvas", () => {
+  for (const drawn of [true, false]) {
+    const focused = [];
+    const target = (name, dataset) => ({ dataset, offsetParent: {}, focus: () => focused.push(name) });
+    const found = {
+      "[data-entity-id]": [{ ...target("hidden item", { entityId: "j2" }), offsetParent: null }],
+      ".react-flow__node": drawn ? [target("other", { id: "sb" }), target("node", { id: "j2" })] : [],
+      ".kg-canvas": [target("canvas", {})],
+    };
+    const { view, rerender } = render({ selectedId: "j2", detail }, (selector) => found[selector]);
+    act(() => view.root.findByProps({ "aria-label": "Close details" }).props.onClick());
+    rerender({ selectedId: "", detail: null });
+    assert.deepEqual(focused, [drawn ? "node" : "canvas"]);
+    act(() => view.unmount());
+  }
+});
+
 test("matched entities say why they matched", () => {
   const { view } = render({
     searching: true, query: "Jackson", matches: new Set(["j2", "sb"]), bases: new Map([["j2", "name"], ["sb", "statement"]]),
@@ -160,6 +183,18 @@ test("matched entities say why they matched", () => {
   const output = text(view);
   assert.match(output, /Name contains “Jackson”/);
   assert.match(output, /A relationship statement mentions “Jackson”/);
-  assert.match(output, /Matches \(","2",/);
+  assert.match(output, /Matches \(2\)/);
+  act(() => view.unmount());
+});
+
+test("same-name settings show their file and line in the list, with the full name kept", () => {
+  const name = "[server] a setting name that is much longer than any label on the canvas";
+  const node = (id, description) => ({ ...positioned[0], id, display_name: name, node_type: "ConfiguredSetting", layer: "configuration", description });
+  const { view } = render({ listOpen: true, edges: [], nodes: [node("a", "conf/a.ini line 1: hunter2"), node("b", "conf/b.ini line 2: hunter3")] });
+  const items = view.root.findAll((entry) => entry.type === "button" && entry.props["data-entity-id"]).map(textOf);
+  assert.equal(items.length, 2);
+  assert.ok(items.every((item) => item.includes(name)));
+  assert.ok(items[0].includes("a.ini:1") && items[1].includes("b.ini:2"), items.join(" | "));
+  assert.doesNotMatch(text(view), /hunter/);
   act(() => view.unmount());
 });

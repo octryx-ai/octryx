@@ -14,8 +14,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from ...models import DeviceJob, Session
 from ...time_utils import utc_now
 from ..agent_gateway.engine_keys import ENGINES
-from ..artifact_store import artifact_store_backend, artifact_store_prefix
-from ..artifact_store.service import _read_artifact_object, _write_artifact_object
+from ..artifact_store import StoredObject
 from ..secret.crypto import decrypt_bytes, encrypt_bytes
 from .job_state import ACTIVE_STATUSES, _audit
 
@@ -34,10 +33,8 @@ def snapshot_of(thread: Session | None) -> dict[str, Any]:
     return dict(state) if isinstance(state, dict) else {}
 
 
-def _location(job: DeviceJob) -> str:
-    relative = f"session-state/{job.workspace_id or 'none'}/{job.session_id}.tar.gz.fernet"
-    prefix = artifact_store_prefix()
-    return f"{prefix}/{relative}" if artifact_store_backend() != "filesystem" and prefix else relative
+def _snapshot_object(job: DeviceJob) -> StoredObject:
+    return StoredObject.at(f"session-state/{job.workspace_id or 'none'}/{job.session_id}.tar.gz.fernet")
 
 
 async def held_job(db: AsyncSession, device_id: str, job_id: str) -> DeviceJob | None:
@@ -63,16 +60,16 @@ async def store_snapshot(db: AsyncSession, job: DeviceJob, *, engine: str, engin
     thread = await db.get(Session, job.session_id)
     if thread is None:
         return REASON_INVALID
-    backend, location = artifact_store_backend(), _location(job)
+    target = _snapshot_object(job)
     sealed = await asyncio.to_thread(encrypt_bytes, data)
     try:
-        await asyncio.to_thread(_write_artifact_object, backend=backend, location=location, payload_bytes=sealed)
+        await target.write(sealed)
     except Exception:  # noqa: BLE001 - a store failure keeps the previous snapshot; the next turn sends again
         return REASON_UNAVAILABLE
     thread.metadata_ = {**dict(thread.metadata_ or {}), META_KEY: {
         "engine": engine, "engine_session_id": engine_session_id, "turn_id": turn_id, "sha256": sha256,
-        "bytes": size, "at": utc_now().isoformat(), "backend": backend, "location": location,
-        "device_id": job.device_id}}
+        "bytes": size, "at": utc_now().isoformat(), "backend": target.backend,
+        "location": target.location, "device_id": job.device_id}}
     flag_modified(thread, "metadata_")
     _audit(db, actor_id=job.owner_user_id, action="device.job.session_state_stored", job=job,
            details={"bytes": size, "sha256": sha256, "engine_session_id": engine_session_id})
@@ -85,8 +82,7 @@ async def load_snapshot(db: AsyncSession, job: DeviceJob) -> tuple[bytes, str] |
     if not state.get("location") or not state.get("sha256"):
         return None
     try:
-        sealed = await asyncio.to_thread(_read_artifact_object, backend=str(state.get("backend") or ""),
-                                         location=str(state["location"]))
+        sealed = await StoredObject(str(state.get("backend") or ""), str(state["location"])).read()
         data = await asyncio.to_thread(decrypt_bytes, sealed)
     except Exception:  # noqa: BLE001 - a missing or undecryptable object reads as no snapshot
         return None

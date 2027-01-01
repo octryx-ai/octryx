@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, ToolCall
-from .contract import (
+from ..gateway_contract.agent import (
     EXECUTION_OUTCOME_FAILED,
     EXECUTION_OUTCOME_SUCCEEDED,
     STATE_DENIED,
@@ -22,7 +22,7 @@ from .contract import (
     TOOL_CALL_SOURCE_HOOK,
     TOOL_CALL_STATUS_REQUESTED,
 )
-from .stored_types import ExecutionEvidence, ExecutionOutcome, StoredTestReport
+from ..gateway_contract.stored_types import ExecutionEvidence, ExecutionOutcome, StoredTestReport
 
 STATE_RECORDED = "recorded"
 REASON_EXECUTION_CREATED = "execution_recorded_new_row"

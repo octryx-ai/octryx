@@ -1,5 +1,5 @@
 // GitHub repositories of the GitHub connector: list them and create a new one.
-import type { GitHubConnectorRepository } from "../types/adminPanelTypes.usersProviders";
+import type { GitHubConnectorRepository } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { UseAdminConnectorManagementArgs } from "./useAdminConnectorManagement.types";
 
 type GithubRepositoryDeps = Pick<
@@ -12,6 +12,19 @@ type GithubRepositoryDeps = Pick<
   | "githubConnectorRepoForm"
   | "setGithubConnectorRepoForm"
 >;
+
+/** Empty optional fields are left out; the project is sent only when the repository is registered. */
+function repositoryCreateBody(form: GithubRepositoryDeps["githubConnectorRepoForm"]) {
+  return {
+    ...form,
+    owner: form.owner.trim() || undefined,
+    local_path: form.local_path.trim() || undefined,
+    project_id:
+      form.register_code_repository && form.project_id
+        ? form.project_id
+        : undefined,
+  };
+}
 
 export function githubConnectorRepositoryActions({
   readJson,
@@ -47,16 +60,7 @@ export function githubConnectorRepositoryActions({
     try {
       await readJson("/admin/chat/api/panel/connectors/github/repositories", {
         method: "POST",
-        body: JSON.stringify({
-          ...githubConnectorRepoForm,
-          owner: githubConnectorRepoForm.owner.trim() || undefined,
-          local_path: githubConnectorRepoForm.local_path.trim() || undefined,
-          project_id:
-            githubConnectorRepoForm.register_code_repository &&
-            githubConnectorRepoForm.project_id
-              ? githubConnectorRepoForm.project_id
-              : undefined,
-        }),
+        body: JSON.stringify(repositoryCreateBody(githubConnectorRepoForm)),
       });
       setGithubConnectorRepoForm((prev) => ({
         ...prev,

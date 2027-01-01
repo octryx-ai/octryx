@@ -6,12 +6,12 @@ from typing import Any
 
 import pytest
 
-from app.services.model_gateway.litellm import LiteLLMGatewayError
-from app.services.model_gateway.litellm.alias_catalog import AliasCostContract, AliasEntry
-from app.services.model_gateway.litellm.errors import (
+from app.services.gateway_contract.alias_catalog import AliasCostContract, AliasEntry
+from app.services.gateway_contract.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
 )
+from app.services.model_gateway.litellm import LiteLLMGatewayError
 from app.services.model_gateway.litellm.usage_contract import resolve_usage_payload
 from tests.model_gateway.conftest import (
     ALIAS,

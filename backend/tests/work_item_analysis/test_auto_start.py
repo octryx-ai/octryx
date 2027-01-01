@@ -94,11 +94,12 @@ async def test_a_failure_is_reported_and_never_raised(db, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_the_scheduled_jira_sync_starts_the_automatic_analyses(db, monkeypatch):
+    from app.services.secure_work.intake.scheduled import run_scheduled_intake
     from app.services.secure_work.jira import jira_sync_task
 
     env = await seed_env(db, monkeypatch, settings=ON)
     config = WorkItemSyncConfig(id=str(uuid.uuid4()), name="BRD", project_id=env.workspace_id, source_type="jira",
-                                created_by=env.user.id)
+                                created_by=env.user.id, is_active=True)
     db.add(config)
     await db.commit()
 
@@ -112,8 +113,9 @@ async def test_the_scheduled_jira_sync_starts_the_automatic_analyses(db, monkeyp
         return {"started": 1, "results": []}
 
     monkeypatch.setattr(jira_sync_task, "run_jira_work_item_sync", synced)
-    monkeypatch.setattr("app.services.work_item_analysis.auto_start.auto_analyze_after_sync", after_sync)
-    task = SimpleNamespace(config={"sync_config_id": config.id}, owner_id=env.user.id)
+    task = SimpleNamespace(config={"sync_config_id": config.id}, owner_id=env.user.id,
+                           project_id=env.workspace_id, task_type="secure_work_jira_sync")
     run = SimpleNamespace(output=None)
-    output = await jira_sync_task.run_scheduled_jira_work_item_sync(db, task=task, task_run=run)
+    output = await run_scheduled_intake(db, task=task, task_run=run, analyze=after_sync)
     assert calls == [(env.workspace_id, "jira", env.user.id)] and output["auto_analyze"]["started"] == 1
+    assert run.output is output and output["summary"] == {"imported": 1}

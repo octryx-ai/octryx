@@ -12,15 +12,16 @@ from sqlalchemy import select, update
 
 from app.models import PolicyDraftImpact, PolicySetVersion, Project, SystemConfig
 from app.services.classification_tool_policy import classification_tool_decision
-from app.services.policy_engine import draft_shadow, store
+from app.services.policy_engine import store
 from app.services.policy_engine.builder import render
 from app.services.policy_engine.builder_model import model_from_json
 from app.services.policy_engine.custom_policies import check_custom_policies
-from app.services.policy_engine.decision_log import RETENTION_CONFIG_KEY
-from app.services.policy_engine.draft_shadow import flush_draft_impact, pending_buckets
 from app.services.policy_engine.policy_edits import ERROR_CONFLICT, PolicyEditError, put_policy, save_set
-from app.services.policy_engine.runtime import maintain_policy_runtime, set_policy_runtime
-from app.services.policy_engine.shadow import draft_latency_summary, latency_summary
+from app.services.policy_evaluation import draft_shadow
+from app.services.policy_evaluation.decision_log import RETENTION_CONFIG_KEY
+from app.services.policy_evaluation.draft_shadow import flush_draft_impact, pending_buckets
+from app.services.policy_evaluation.runtime import maintain_policy_runtime, set_policy_runtime
+from app.services.policy_evaluation.shadow import draft_latency_summary, latency_summary
 from app.time_utils import utc_now
 from tests.knowledge_evidence_seed_support import seed_member
 from tests.policy_engine_support import BASE, bearer, make_user, publish, use_custom_policies

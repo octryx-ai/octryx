@@ -8,11 +8,12 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
+
+from ...fence_marks import unfence_text
 from ...tools.registry import execute_tool_with_plugins
-from ..content_security.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
-from ..content_security.knowledge_fence import unfence_text
-from ..content_security.model_call_scope import ModelCallScope, call_scope, model_call_scope
+from ..content_contract.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
+from ..content_contract.model_call_scope import ModelCallScope, call_scope, model_call_scope
 from ..error_facts import error_text
 from ..model_gateway.dispatch_admission import DispatchAdmissionDeniedError
 from ..worker_execution_profile import worker_turn_refusal
@@ -60,6 +61,7 @@ class CallAgentService:
     def tool_context(self) -> ToolContext:
         """Lazy-create ToolContext with project config."""
         if self._tool_context is None:
+            from ..mcp_parity_dispatch import SESSION_RUN_TOOLS
             from ..run_capability.worker_profiles import worker_tool_context_state
 
             project_id = str(self.config.project_id)
@@ -71,6 +73,7 @@ class CallAgentService:
                 project_config={"project_id": project_id},
                 db=self.db,
                 run_capability=worker_tool_context_state("call_agent"),
+                run_tools=SESSION_RUN_TOOLS,
             )
         return self._tool_context
 

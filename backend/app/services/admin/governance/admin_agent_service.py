@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.services.agent_tool_surface_contract import step_row_view
 
@@ -16,7 +17,7 @@ from ....models import AgentDefinition, AgentStep
 from ...agent_definition_authoring import governs_agent_definition_write
 from ...agent_definition_writers import AgentDefinitionWriter
 from ...agent_setup_fields import capability_ceiling_from, default_workflow_key_from, execution_mode_from
-from ...agent_visibility import editable_agent_clause
+from ...agent_visibility import agent_access, editable_agent_clause
 from ...entity_version import snapshot_agent_definition
 from ...skill_assignment_service import normalize_agent_skill_preferences
 from ._admin_agent_inputs import (
@@ -30,6 +31,17 @@ from ._admin_agent_inputs import (
     reloaded_agent,
     step_request_view,
 )
+
+
+async def list_agent_definitions(db: AsyncSession, *, user_id: str) -> list[AgentDefinition]:
+    access = await agent_access(db, user_id)
+    result = await db.execute(
+        select(AgentDefinition)
+        .options(selectinload(AgentDefinition.steps), selectinload(AgentDefinition.group))
+        .where(access.visible_clause())
+        .order_by(AgentDefinition.updated_at.desc(), AgentDefinition.name.asc())
+    )
+    return result.scalars().unique().all()
 
 
 @governs_agent_definition_write(

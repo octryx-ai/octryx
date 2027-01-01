@@ -1,5 +1,5 @@
-import { readJson } from "../../admin/utils/adminPanelHelpers";
-import type { WorkWorkflowDefinition } from "./workSyncWorkflowTypes";
+import { readJson } from "../../features/format/adminPanelHelpers";
+import type { WorkWorkflowDefinition } from "../../features/work/workSyncWorkflowTypes";
 
 // The workflow lifecycle API (api/routes/secure_work_workflows.py): update (partial), deactivate, activate.
 // A refusal keeps the server's text: 422 `workflow_state_unknown` with its message, 409 and 403 as answered.

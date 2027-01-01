@@ -20,7 +20,7 @@ export type NamedDescriptor = {
     hierarchical: boolean };
   fields: NamedField[];
   urlField: string;
-  // "fields": the generic form over `fields`; "atlassian_auth" / "servicenow_auth": the sign-in forms with modes.
+  // "fields": the generic form over `fields`; "atlassian_auth" / "source_auth": the sign-in forms with modes.
   form: string;
   testable: boolean;
 };

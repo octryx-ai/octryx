@@ -1,3 +1,5 @@
+import { formatLocaleNumber, text, type Locale } from "../../../i18n/index";
+
 export const TYPE_SLOTS = 8;
 
 // Slots come from the loaded view, never from what is visible, so a type keeps its colour when another is hidden.
@@ -83,20 +85,18 @@ export function showsEdgeLabel(look: EdgeLook, focusEdges: number): boolean {
   return look === "hover" || (look === "focus" && focusEdges <= MAX_FOCUS_EDGE_LABELS);
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+const plural = (locale: Locale, count: number, one: string, many: string) => `${formatLocaleNumber(locale, count)} ${count === 1 ? one : many}`;
 
-export function countLine(input: {
-  shown: number; loaded: number; relationships: number; totalNodes?: number | null; totalEdges?: number | null;
-}): string {
-  const of = (shown: number, total: number | null | undefined, one: string, many: string) =>
-    typeof total === "number" && total !== shown ? `${shown} of ${plural(total, one, many)}` : plural(shown, one, many);
-  const entities = typeof input.totalNodes === "number"
-    ? of(input.shown, Math.max(input.totalNodes, input.shown), "entity", "entities")
-    : of(input.shown, input.loaded, "entity", "entities");
-  const relationships = typeof input.totalEdges === "number"
-    ? of(input.relationships, Math.max(input.totalEdges, input.relationships), "relationship", "relationships")
-    : plural(input.relationships, "relationship", "relationships");
-  return `${entities} · ${relationships}`;
+// Only what is drawn: a total of the whole Workspace says nothing about this view, even when a server sends one.
+export function countLine(visible: { entities: number; relationships: number }, locale: Locale = "en"): string {
+  const { entities, relationships } = visible;
+  return text(locale,
+    `${plural("en", entities, "entity", "entities")} · ${plural("en", relationships, "relationship", "relationships")}`,
+    `${plural("de", entities, "Entität", "Entitäten")} · ${plural("de", relationships, "Beziehung", "Beziehungen")}`);
+}
+
+export function sourceCount(visible: number, locale: Locale = "en"): string {
+  return text(locale, plural("en", visible, "source", "sources"), plural("de", visible, "Quelle", "Quellen"));
 }
 
 export type LegendItem = { type: string; slot: number; shown: number; total: number; hidden: boolean };

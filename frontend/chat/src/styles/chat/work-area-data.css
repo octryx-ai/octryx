@@ -1,5 +1,6 @@
 /* Work area data stylesheet: imports its partials in cascade order. */
 @import "./work-board-table.css";
+@import "./work-empty.css";
 @import "./work-pr-sync.css";
 @import "./work-runs-epics.css";
 @import "./work-flows.css";

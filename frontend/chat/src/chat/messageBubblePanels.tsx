@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
+import { text, useLocale } from "../i18n/index";
 import { extractPerformanceSections } from "./messageBubbleHelpers";
+import { messageCaption } from "./messagePanelText";
 
 export type PerformanceSections = ReturnType<typeof extractPerformanceSections>;
 
@@ -19,6 +21,7 @@ export function MessageThinkingPanel({
   thinkingUnavailable: boolean;
   onToggleThinking: () => Promise<void>;
 }) {
+  const locale = useLocale();
   if (isUser || !hasTurnTrace) {
     return null;
   }
@@ -32,9 +35,9 @@ export function MessageThinkingPanel({
           onClick={() => void onToggleThinking()}
         >
           <div className="message-thinking-panel__header">
-            <span className="message-thinking-panel__title">Thinking</span>
+            <span className="message-thinking-panel__title">{text(locale, "Thinking", "Denkschritte")}</span>
             <span className="message-thinking-panel__hint">
-              Click to collapse
+              {text(locale, "Click to collapse", "Zum Einklappen klicken")}
             </span>
           </div>
           <pre className="message-thinking-panel__content">{thinkingText}</pre>
@@ -42,7 +45,7 @@ export function MessageThinkingPanel({
       ) : null}
       {thinkingUnavailable ? (
         <div className="message-thinking-panel__empty">
-          This response did not include visible thinking.
+          {text(locale, "This response did not include visible thinking.", "Diese Antwort enthält keine sichtbaren Denkschritte.")}
         </div>
       ) : null}
     </div>
@@ -92,32 +95,33 @@ function CodeIntelligenceSection({ codeIntelligence }: { codeIntelligence: Perfo
 }
 
 function PerformanceCard({ performance }: { performance: PerformanceSections }) {
+  const locale = useLocale();
   return (
     <div className="message-performance-panel__card">
       <div className="message-performance-panel__header">
-        <span className="message-performance-panel__title">Performance</span>
+        <span className="message-performance-panel__title">{text(locale, "Performance", "Leistungsdaten")}</span>
       </div>
       {performance.summary.length ? (
         <div className="message-performance-panel__grid">
           {performance.summary.map((item) => (
             <div key={item.label} className="message-performance-panel__stat">
-              <span>{item.label}</span>
+              <span>{messageCaption(locale, item.label)}</span>
               <strong>{item.value}</strong>
             </div>
           ))}
         </div>
       ) : null}
       {performance.modelSteps.length ? (
-        <PerformanceSection title="Model steps">
+        <PerformanceSection title={text(locale, "Model steps", "Modellschritte")}>
           <div className="message-performance-panel__list">
             {performance.modelSteps.map((step) => (
-              <PerformanceListItem key={step.label} label={step.label} value={step.value} />
+              <PerformanceListItem key={step.label} label={messageCaption(locale, step.label)} value={step.value} />
             ))}
           </div>
         </PerformanceSection>
       ) : null}
       {performance.toolSteps.length ? (
-        <PerformanceSection title="Tool steps">
+        <PerformanceSection title={text(locale, "Tool steps", "Tool-Schritte")}>
           <div className="message-performance-panel__list">
             {performance.toolSteps.map((step) => (
               <PerformanceListItem key={step.id} label={<>{step.label} · {step.status}</>} value={step.value} />
@@ -126,7 +130,7 @@ function PerformanceCard({ performance }: { performance: PerformanceSections }) 
         </PerformanceSection>
       ) : null}
       {performance.runtimeAttempts.length ? (
-        <PerformanceSection title="Runtime attempts">
+        <PerformanceSection title={text(locale, "Runtime attempts", "Ausführungsversuche")}>
           <div className="message-performance-panel__list">
             {performance.runtimeAttempts.map((attempt) => (
               <PerformanceListItem
@@ -156,6 +160,7 @@ export function MessagePerformancePanel({
   performance: PerformanceSections;
   performanceUnavailable: boolean;
 }) {
+  const locale = useLocale();
   if (isUser) {
     return null;
   }
@@ -165,7 +170,7 @@ export function MessagePerformancePanel({
       {performanceOpen && performance.hasPerformance ? <PerformanceCard performance={performance} /> : null}
       {performanceUnavailable ? (
         <div className="message-performance-panel__empty">
-          No performance metrics were captured for this response.
+          {text(locale, "No performance metrics were captured for this response.", "Für diese Antwort wurden keine Leistungsdaten erfasst.")}
         </div>
       ) : null}
     </div>

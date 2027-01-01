@@ -14,13 +14,14 @@ import {
   type BotLimits, type LimitField,
 } from "./prReviewBotLimits";
 import { WEBHOOK_HINT } from "./prReviewBotTexts";
+import type { BotStatusPolicy, BotTrigger } from "./prReviewBotTypes";
 
-export type BotTrigger = "off" | "webhook" | "sync" | "both";
+export type { BotStatusPolicy, BotTrigger } from "./prReviewBotTypes";
+
 export const BOT_TRIGGERS: readonly BotTrigger[] = ["off", "webhook", "sync", "both"];
 
 /** What the commit status octryx-review says: `inform` (default) never blocks except for a committed secret; `gate`
  *  fails on blocking findings. */
-export type BotStatusPolicy = "inform" | "gate";
 export const BOT_STATUS_POLICIES: readonly BotStatusPolicy[] = ["inform", "gate"];
 
 export type BotSettings = BotLimits & {
@@ -176,7 +177,7 @@ export function botSaveErrors(status: number, body: unknown, sent: BotSettings):
     return { general: "Not saved: only a Workspace admin or owner can change the review bot." };
   }
   if (reason === "repository_not_found") {
-    return { general: "Not saved: this repository is no longer in the Workspace on GitHub, GitLab or Bitbucket. Reload the page." };
+    return { general: "Not saved: this repository is no longer in the Workspace on a supported Git host. Reload the page." };
   }
   if (reason === "workspace_not_found") return { general: "Not saved: this Workspace no longer exists, or you are no longer a member." };
   if (status === 400) return { general: "Not saved: the server refused these settings." };

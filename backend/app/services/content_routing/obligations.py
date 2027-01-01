@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from ..content_detection.vocabulary import BUILTIN_DETECTOR_IDS, CUSTOM_PREFIX, MASK_STYLES
-from ..policy_engine.policy_text import index_statements, split_statements
-from ..policy_engine.runtime import current_runtime
+from ..policy_evaluation.policy_text import index_statements, split_statements
+from ..policy_evaluation.runtime import current_runtime
 
 logger = logging.getLogger(__name__)
 

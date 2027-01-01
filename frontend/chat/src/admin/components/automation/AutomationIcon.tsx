@@ -1,10 +1,7 @@
+import { providerFacts } from "../../../providers/installedFacts";
 import type { ReactNode } from "react";
 
-import {
-  CONNECTOR_COLORS,
-  CONNECTOR_ICONS,
-} from "../../config/adminPanelVisuals";
-import { adminBrandColors, adminBrandIcons } from "../../utils/brands";
+import { adminBrandColors, adminBrandIcons } from "../../../features/format/brands";
 
 // The brand square used on every Automation card (automation concept v2): the real simple-icons glyph in its brand
 // colour, with plain glyphs only where no brand mark exists (any JSON, SQL Server, actions).
@@ -49,33 +46,26 @@ const ACTION_GLYPH = (
   </svg>
 );
 
-const ICONS: Record<string, { glyph: ReactNode; color: string }> = {
-  alertmanager: {
-    glyph: adminBrandIcons.prometheus,
-    color: adminBrandColors.prometheus,
-  },
-  prometheus: {
-    glyph: adminBrandIcons.prometheus,
-    color: adminBrandColors.prometheus,
-  },
-  grafana: { glyph: adminBrandIcons.grafana, color: adminBrandColors.grafana },
-  datadog: { glyph: adminBrandIcons.datadog, color: adminBrandColors.datadog },
-  pagerduty: {
-    glyph: adminBrandIcons.pagerduty,
-    color: adminBrandColors.pagerduty,
-  },
-  sentry: { glyph: adminBrandIcons.sentry, color: adminBrandColors.sentry },
-  generic: { glyph: WEBHOOK_GLYPH, color: "#64748B" },
-  webhook: { glyph: WEBHOOK_GLYPH, color: "#64748B" },
-  jira_change: { glyph: CONNECTOR_ICONS.jira, color: CONNECTOR_COLORS.jira },
-  servicenow_change: {
-    glyph: CONNECTOR_ICONS.servicenow,
-    color: CONNECTOR_COLORS.servicenow,
-  },
-  postgresql: {
-    glyph: adminBrandIcons.postgres,
-    color: adminBrandColors.postgres,
-  },
+type AutomationMark = { glyph: ReactNode; color: string };
+const WEBHOOK_MARK: AutomationMark = { glyph: WEBHOOK_GLYPH, color: "#64748B" };
+const DATABASE_MARK: AutomationMark = { glyph: DATABASE_GLYPH, color: "#475569" };
+
+/** The mark of a provider pack, or the plain one when this build does not have the pack. */
+function providerMark(key: string, plain: AutomationMark): AutomationMark {
+  return adminBrandIcons[key] ? { glyph: adminBrandIcons[key], color: adminBrandColors[key] } : plain;
+}
+
+const ICONS: Record<string, AutomationMark> = {
+  alertmanager: providerMark("prometheus", WEBHOOK_MARK),
+  prometheus: providerMark("prometheus", WEBHOOK_MARK),
+  grafana: providerMark("grafana", WEBHOOK_MARK),
+  datadog: providerMark("datadog", WEBHOOK_MARK),
+  pagerduty: providerMark("pagerduty", WEBHOOK_MARK),
+  sentry: providerMark("sentry", WEBHOOK_MARK),
+  generic: WEBHOOK_MARK,
+  webhook: WEBHOOK_MARK,
+  ...Object.fromEntries(providerFacts.flatMap(({ key, polledSource }) => polledSource ? [[polledSource.source, providerMark(key, WEBHOOK_MARK)]] : [])),
+  postgresql: providerMark("postgres", DATABASE_MARK),
   mysql: { glyph: adminBrandIcons.mysql, color: adminBrandColors.mysql },
   mariadb: { glyph: adminBrandIcons.mariadb, color: adminBrandColors.mariadb },
   snowflake: {
@@ -83,15 +73,11 @@ const ICONS: Record<string, { glyph: ReactNode; color: string }> = {
     color: adminBrandColors.snowflake,
   },
   mssql: { glyph: DATABASE_GLYPH, color: "#A91D22" },
-  database: { glyph: DATABASE_GLYPH, color: "#475569" },
+  database: DATABASE_MARK,
   action: { glyph: ACTION_GLYPH, color: "#64748B" },
   teams: { glyph: adminBrandIcons.teams, color: "#6264A7" },
   slack: { glyph: adminBrandIcons.slack, color: "#4A154B" },
 };
-
-export function automationIconKnown(kind: string): boolean {
-  return kind in ICONS;
-}
 
 export function AutomationIcon({
   kind,

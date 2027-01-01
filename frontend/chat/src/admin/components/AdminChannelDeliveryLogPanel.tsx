@@ -1,54 +1,41 @@
-import { DataTable } from "../../layout/DataTable";
-import { StatusLabel, type StatusTone } from "../../layout/StatusLabel";
-import type {
-  AdminChannelDeliveryLogRow,
-  AdminChannelRow,
-  ProjectOptionRow,
+import { text, useLocale, type Locale } from "../../i18n/index";
+import { TimeText } from "../../features/format/TimeText";
+import { DataTable, type DataTableColumn } from "../../layout/DataTable";
+import { StatusLabel } from "../../layout/StatusLabel";
+import {
+  deliveryStatus,
+  type AdminChannelDeliveryLogRow,
+  type AdminChannelRow,
+  type ProjectOptionRow,
 } from "./channelTypes";
-import "./adminChannels.css";
+import "../../features/settingsKit/adminChannels.css";
 
 type AdminChannelDeliveryLogPanelProps = {
   logs: AdminChannelDeliveryLogRow[];
   channels: AdminChannelRow[];
   projects: ProjectOptionRow[];
-  formatRelativeTime: (value: string | null | undefined) => string;
   onSetUpChannel: () => void;
 };
 
-// A delivery status in words with its one state colour; an unknown status reads as words.
-const STATUS_LABELS: Record<string, { label: string; tone: StatusTone }> = {
-  sent: { label: "Sent", tone: "neutral" },
-  pending: { label: "Pending", tone: "info" },
-  retrying: { label: "Retrying", tone: "info" },
-  failed: { label: "Failed", tone: "problem" },
-  dead_letter: { label: "Failed, no more retries", tone: "problem" },
-};
-
-export function deliveryStatus(status: string): { label: string; tone: StatusTone } {
-  const known = STATUS_LABELS[status];
-  if (known) return known;
-  const words = status.replace(/_/g, " ").trim();
-  return { label: words ? words.charAt(0).toUpperCase() + words.slice(1) : "Unknown", tone: "neutral" };
-}
-
-function channelName(channels: AdminChannelRow[], channelId: number | null) {
+function channelName(channels: AdminChannelRow[], channelId: number | null, locale: Locale) {
   if (channelId == null) {
-    return "Any active channel";
+    return text(locale, "Any active channel", "Beliebiger aktiver Kanal");
   }
   return (
     channels.find((channel) => channel.id === channelId)?.name ||
-    `Channel ${channelId}`
+    `${text(locale, "Channel", "Kanal")} ${channelId}`
   );
 }
 
 function projectName(
   projects: ProjectOptionRow[],
   log: AdminChannelDeliveryLogRow,
+  locale: Locale,
 ) {
   return (
     log.project_name ||
     projects.find((project) => project.id === log.project_id)?.name ||
-    "No project"
+    text(locale, "No project", "Kein Workspace")
   );
 }
 
@@ -59,65 +46,74 @@ function shortTarget(target: string) {
   return `${target.slice(0, 34)}...${target.slice(-28)}`;
 }
 
+function deliveryLogColumns({
+  channels,
+  projects,
+}: Pick<AdminChannelDeliveryLogPanelProps, "channels" | "projects">,
+locale: Locale): DataTableColumn<AdminChannelDeliveryLogRow>[] {
+  return [
+    {
+      key: "status",
+      header: "Status",
+      nowrap: true,
+      render: (log) => {
+        const status = deliveryStatus(log.status, locale);
+        return <StatusLabel label={status.label} tone={status.tone} title={log.last_error || undefined} />;
+      },
+    },
+    {
+      key: "channel",
+      header: text(locale, "Channel", "Kanal"),
+      nowrap: true,
+      render: (log) => `${channelName(channels, log.channel_config_id, locale)} · ${log.channel_type}`,
+    },
+    { key: "project", header: "Workspace", nowrap: true, render: (log) => projectName(projects, log, locale) },
+    { key: "event", header: text(locale, "Event", "Ereignis"), nowrap: true, render: (log) => log.event_type },
+    {
+      key: "target",
+      header: text(locale, "Target", "Ziel"),
+      grow: true,
+      render: (log) => <span className="admin-channels__target-cell" title={log.target}>{shortTarget(log.target)}</span>,
+    },
+    { key: "retries", header: text(locale, "Retries", "Wiederholungen"), nowrap: true, align: "end", render: (log) => log.retry_count },
+    {
+      key: "sent",
+      header: text(locale, "Sent", "Gesendet"),
+      nowrap: true,
+      render: (log) => <TimeText value={log.sent_at || log.created_at} fallback="" />,
+    },
+    {
+      key: "error",
+      header: text(locale, "Error", "Fehler"),
+      render: (log) => (log.last_error ? <span className="admin-channels__target-cell" title={log.last_error}>{log.last_error}</span> : ""),
+    },
+  ];
+}
+
 export function AdminChannelDeliveryLogPanel({
   logs,
   channels,
   projects,
-  formatRelativeTime,
   onSetUpChannel,
 }: AdminChannelDeliveryLogPanelProps) {
+  const locale = useLocale();
   // No count cards and no section header; the messages as one compact table.
   return (
     <DataTable<AdminChannelDeliveryLogRow>
-      label="Outbound messages"
+      label={text(locale, "Outbound messages", "Ausgehende Nachrichten")}
       testId="channel-delivery-log"
       rows={logs}
       rowKey={(log) => log.id}
       empty={
         channels.length > 0
-          ? { text: "No outbound channel messages yet." }
+          ? { text: text(locale, "No outbound channel messages yet.", "Noch keine ausgehenden Kanalnachrichten.") }
           : {
-              text: "No channel is set up yet, so nothing can be sent.",
-              action: { label: "Set up a channel", onClick: onSetUpChannel },
+              text: text(locale, "No channel is set up yet, so nothing can be sent.",
+                "Es ist noch kein Kanal eingerichtet, daher kann nichts gesendet werden."),
+              action: { label: text(locale, "Set up a channel", "Kanal einrichten"), onClick: onSetUpChannel },
             }
       }
-      columns={[
-        {
-          key: "status",
-          header: "Status",
-          nowrap: true,
-          render: (log) => {
-            const status = deliveryStatus(log.status);
-            return <StatusLabel label={status.label} tone={status.tone} title={log.last_error || undefined} />;
-          },
-        },
-        {
-          key: "channel",
-          header: "Channel",
-          nowrap: true,
-          render: (log) => `${channelName(channels, log.channel_config_id)} · ${log.channel_type}`,
-        },
-        { key: "project", header: "Workspace", nowrap: true, render: (log) => projectName(projects, log) },
-        { key: "event", header: "Event", nowrap: true, render: (log) => log.event_type },
-        {
-          key: "target",
-          header: "Target",
-          grow: true,
-          render: (log) => <span className="admin-channels__target-cell" title={log.target}>{shortTarget(log.target)}</span>,
-        },
-        { key: "retries", header: "Retries", nowrap: true, align: "end", render: (log) => log.retry_count },
-        {
-          key: "sent",
-          header: "Sent",
-          nowrap: true,
-          render: (log) => formatRelativeTime(log.sent_at || log.created_at),
-        },
-        {
-          key: "error",
-          header: "Error",
-          render: (log) => (log.last_error ? <span className="admin-channels__target-cell" title={log.last_error}>{log.last_error}</span> : ""),
-        },
-      ]}
+      columns={deliveryLogColumns({ channels, projects }, locale)}
     />
   );
 }

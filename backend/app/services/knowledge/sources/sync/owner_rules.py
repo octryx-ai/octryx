@@ -6,13 +6,14 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from .....models import ConnectorNamedConnection
-from ....admin.governance.admin_access_service import is_global_admin
 from ....named_connections.contract import DEFAULT_CONNECTION_NAME
 from ....named_connections.grants import grant_for
 from ....rest_connector.authorization import grants_of
 from ....rest_connector.connections import connection_for_call
-from ....secure_work.custom_rest.listing import definition_by_key, operation_of
+from ....rest_connector.intake_listing import definition_by_key, operation_of
 from .config import ConnectorConfig
 
 CODE_CONNECTION_NOT_GRANTED = "source_connection_not_granted"

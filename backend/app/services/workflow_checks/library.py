@@ -7,6 +7,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from octryx_review.verdict import verdict_from_record
+
+from ..workflow_run_contracts.artefact_verdict import evaluate as artefact_review_outcome
+from ..workflow_run_contracts.specification_kinds import SPECIFICATION_KINDS
+from ..workflow_run_contracts.tool_use import ToolUse
+
 PASSED = "passed"
 FAILED = "failed"
 NOT_APPLICABLE = "not_applicable"
@@ -54,15 +60,6 @@ MAX_CHECKS = 20
 # (``TurnEvidence.workspace_empty``).
 READ_TOOLS = frozenset({"read_workspace_file", "grep_workspace", "glob_workspace_files", "list_workspace_directory"})
 NOTHING_TO_READ = "the run's working copy holds no file to read (empty repository)"
-
-
-@dataclass(frozen=True, slots=True)
-class ToolUse:
-    name: str
-    succeeded: bool
-    result: Any = None
-    params: Any = None
-    call_id: str = ""  # Persisted server ToolCall identity, carried only by trusted history writers.
 
 
 @dataclass(slots=True)
@@ -163,11 +160,9 @@ def validate_checks(raw: Any) -> list[dict[str, str]]:
         if check.get("params") is not None and not isinstance(check.get("params"), Mapping):
             errors.append({"code": "invalid_check_params", "message": f"checks[{index}].params must be an object"})
         if kind == "specification_ready":
-            from ..workflow_runs.specification.integration import KINDS
-
             params = check.get("params")
             if (not isinstance(params, Mapping) or set(params) != {"kind"}
-                    or type(params.get("kind")) is not str or params["kind"] not in KINDS):
+                    or type(params.get("kind")) is not str or params["kind"] not in SPECIFICATION_KINDS):
                 errors.append({"code": "invalid_check_params", "message": "specification_ready needs one known kind"})
         if kind == "evidence_families":
             errors.extend(_family_params_errors(index, check.get("params")))
@@ -210,8 +205,6 @@ def _slices(params: Mapping[str, Any], evidence: TurnEvidence) -> tuple[str, str
 
 
 def _review(evidence: TurnEvidence) -> tuple[str, str]:
-    from ..workflow_runs.review.verdict import verdict_from_record
-
     verdict = verdict_from_record(evidence.review)
     if verdict is None:
         return FAILED, "no independent review of the current change"
@@ -375,9 +368,7 @@ def _evaluate(kind: str, params: Mapping[str, Any], evidence: TurnEvidence) -> t
         size = len(value) if isinstance(value, list | dict) else (value if type(value) is int else 0)
         return (PASSED, "") if size >= minimum else (FAILED, f"{tool}.{name}: {size} of {minimum}")
     if kind == "artefact_review_passed":
-        from ..workflow_runs.review.artefact_gate import evaluate
-
-        return evaluate(evidence.review)
+        return artefact_review_outcome(evidence.review)
     if kind == "review_passed":
         return _review(evidence)
     if kind == "slices_merged":

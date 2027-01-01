@@ -130,7 +130,10 @@ def test_a_run_bound_turn_needs_a_git_repository_a_free_turn_does_not(device_sta
 
 def test_a_codex_seat_turn_ignores_a_phases_fixed_claude_model(device_state, tmp_path, monkeypatch):
     # ChatGPT has no claude-* model, so the Codex seat turn runs on Codex's own default.
-    from octryx_claude import codex_driver, codex_seat
+    from octryx_claude import codex_driver, codex_seat, platform
+
+    monkeypatch.setattr(platform, "call_control_plane", lambda *a, **kw: platform.PlatformResult(
+        "ok", state="finalized", status_code=200))
 
     monkeypatch.setattr(codex_driver, "resolve_codex", lambda: "/usr/local/bin/codex")
     monkeypatch.setattr(codex_seat, "logged_in", lambda codex, root: True)

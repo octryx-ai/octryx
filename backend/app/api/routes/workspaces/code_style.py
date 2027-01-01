@@ -9,13 +9,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
 from app.services.code_style.schema_values import LANGUAGES, CodeStyleError
 
 from ....db import get_db
 from ....models import Project, User
 from ....models.runtime.code_intelligence import CodeRepository
 from ....services.access_control import get_project_role_for_user
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
 from ....services.code_style import store
 from ....services.code_style.defaults import BUILT_IN

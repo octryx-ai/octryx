@@ -1,11 +1,11 @@
 // Knowledge › Explore › Graph redesign: the clustered layout never overlaps circles, keeps types
 // together and is stable; type colours survive a legend filter; labels go to the focus and the hubs first; the
-// focus neighbourhood, edge looks and the "N of M" count line; the breadcrumb trail.
+// focus neighbourhood, edge looks and the visible count line; the breadcrumb trail.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { egoLayout, layoutGraph, nodeRadius } from "../../src/admin/components/entityGraph/kgLayout.ts";
 import {
-  assignTypeSlots, countLine, edgeLabels, withTypes, edgeLook, placeEdgeLabels, labelOrder, legendItems, neighbourhood, onlyType, showsEdgeLabel, toggleType,
+  assignTypeSlots, countLine, edgeLabels, withTypes, edgeLook, placeEdgeLabels, labelOrder, legendItems, neighbourhood, onlyType, showsEdgeLabel, sourceCount, toggleType,
 } from "../../src/admin/components/entityGraph/kgView.ts";
 import { crumbLabel, cutTrail } from "../../src/admin/components/entityGraph/entityGraphFocusTrail.ts";
 import { placeLabels } from "../../src/admin/components/entityGraph/entityGraphLabels.ts";
@@ -145,13 +145,11 @@ test("focus: the neighbourhood is one relationship deep; edges are quiet, highli
   assert.equal(showsEdgeLabel("idle", 1), false);
 });
 
-test("the count line says how many of the loaded entities are drawn", () => {
-  assert.equal(countLine({ shown: 128, loaded: 150, relationships: 212 }), "128 of 150 entities · 212 relationships");
-  assert.equal(countLine({ shown: 1, loaded: 1, relationships: 1 }), "1 entity · 1 relationship");
-  // With the server's totals the counts are of the whole visible graph.
-  assert.equal(countLine({ shown: 128, loaded: 150, relationships: 212, totalNodes: 409, totalEdges: 915 }),
-    "128 of 409 entities · 212 of 915 relationships");
-  assert.equal(countLine({ shown: 9, loaded: 9, relationships: 9, totalNodes: 9, totalEdges: 9 }), "9 entities · 9 relationships");
+test("the count line says only what is drawn", () => {
+  assert.equal(countLine({ entities: 128, relationships: 212 }), "128 entities · 212 relationships");
+  assert.equal(countLine({ entities: 1, relationships: 1 }), "1 entity · 1 relationship");
+  assert.equal(countLine({ entities: 0, relationships: 0 }), "0 entities · 0 relationships");
+  assert.deepEqual([sourceCount(1), sourceCount(3)], ["1 source", "3 sources"]);
 });
 
 test("breadcrumbs: short names per context, and a crumb restores its context and drops the later ones", () => {

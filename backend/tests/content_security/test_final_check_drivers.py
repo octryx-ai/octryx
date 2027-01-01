@@ -12,13 +12,13 @@ import pytest
 
 import app.services.content_security.model_call_outcome as outcome_module
 from app.agent.providers.provider_registry import list_supported_driver_names
+from app.services.content_contract.refusal import ContentPolicyRefusedError
 from app.services.content_detection.examination import RequestBudget, examine
 from app.services.content_detection.final_check import FinalCheck, FinalCheckRefused, examine_request
 from app.services.content_detection.request_examination import RequestExaminer
 from app.services.content_detection.scanner import DetectorSet, Segment
-from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
+from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
 from app.services.content_security.message_trust import authored_instruction
-from app.services.content_security.refusal import ContentPolicyRefusedError
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 
 pytestmark = pytest.mark.usefixtures("platform_model_call")

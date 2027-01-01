@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { SidePanel } from "../../layout/SidePanel";
 import { StatusLabel } from "../../layout/StatusLabel";
-import { AdminDetailFacts } from "./AdminDetailFacts";
+import { AdminDetailFacts } from "../../features/navigation/AdminDetailFacts";
 import type { ServerStatus } from "./mcpAllow/mcpAllowContract";
 import { McpServerPipeline } from "./mcpAllow/McpServerPipeline";
 import { McpToolRisks } from "./securityControls/McpToolRisks";
@@ -24,6 +24,31 @@ type AdminMcpServerPanelProps = {
   // The "⋯" menu (Source, Remove), the same as the row's.
   menu: ReactNode;
 };
+
+function McpServerPanelActions({ server, onEdit, onConnect, onDisconnect }: Pick<
+  AdminMcpServerPanelProps,
+  "server" | "onEdit" | "onConnect" | "onDisconnect"
+>) {
+  return (
+    <>
+      <button type="button" className="admin-panel__action-btn" onClick={() => onEdit(server)}
+        data-testid="mcp-server-edit">
+        Edit
+      </button>
+      {server.connected ? (
+        <button type="button" className="admin-panel__action-btn" onClick={() => onDisconnect(server.name)}
+          data-testid="mcp-server-disconnect">
+          Disconnect
+        </button>
+      ) : (
+        <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary"
+          onClick={() => onConnect(server.name)} data-testid="mcp-server-connect">
+          Connect
+        </button>
+      )}
+    </>
+  );
+}
 
 // One MCP server in the side panel: its facts, the allow pipeline and, in the footer, Edit and Connect/Disconnect
 // (last). Source and Remove are in the "⋯" menu of the header.
@@ -64,23 +89,7 @@ export function AdminMcpServerPanel({
         </>
       )}
       footer={(
-        <>
-          <button type="button" className="admin-panel__action-btn" onClick={() => onEdit(server)}
-            data-testid="mcp-server-edit">
-            Edit
-          </button>
-          {server.connected ? (
-            <button type="button" className="admin-panel__action-btn" onClick={() => onDisconnect(server.name)}
-              data-testid="mcp-server-disconnect">
-              Disconnect
-            </button>
-          ) : (
-            <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary"
-              onClick={() => onConnect(server.name)} data-testid="mcp-server-connect">
-              Connect
-            </button>
-          )}
-        </>
+        <McpServerPanelActions server={server} onEdit={onEdit} onConnect={onConnect} onDisconnect={onDisconnect} />
       )}
     >
       <div className="admin-mcp-panel">

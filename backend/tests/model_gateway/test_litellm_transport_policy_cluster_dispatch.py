@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
+from app.services.gateway_contract.errors import GATEWAY_STATE_CONFIGURATION_INVALID
 from app.services.model_gateway.litellm import LiteLLMGatewayError, build_gateway_config
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_CONFIGURATION_INVALID
 from app.services.model_gateway.litellm.transport_codes import (
     PROXY_DENIAL_CLUSTER_INTERNAL_REQUIRES_DIRECT,
     PROXY_MODE_DIRECT,

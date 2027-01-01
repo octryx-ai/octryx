@@ -11,13 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_evidence import KnowledgeEvidenceSource, KnowledgeSourceRevision
+from ...citation_format import markdown_citation
+from ...platform_links import public_origin, session_link
 from ..access.authorization import AuthorizedWorkspace, WorkspaceWriteForbiddenError
 from ..ingestion.text_ingest import ingest_text_source
 from ..ledger.errors import EvidenceLedgerError
-from ..retrieval.locator import markdown_citation
 from ..runtime import get_evidence_runtime
 from ..text_safety import has_unsafe_chars, remove_unsafe_chars
-from .policy import EPISODE_WRITER_ROLES, episodes_accepted, public_origin, session_link
+from .policy import EPISODE_WRITER_ROLES, episodes_accepted
 from .redaction import redact_episode_text
 
 SOURCE_KEY_PREFIX = "session-episode."

@@ -65,6 +65,51 @@ export function ReleaseProductsTable({ rows, projectKeys, errors, onChange }: {
   );
 }
 
+function ReleaseSectionRow({ row, index, last, errors, onUpdate, onMove, onRemove }: {
+  row: SectionRow;
+  index: number;
+  last: boolean;
+  errors: FieldErrors;
+  onUpdate: (patch: Partial<SectionRow>) => void;
+  onMove: (step: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const path = `releases.sections[${index}]`;
+  const titleCode = errors[`${path}.title`];
+  const sectionCode = errors[path];
+  return (
+    <tr data-field={path}>
+      <td className="admin-panel__muted">{index + 1}</td>
+      <td>
+        <div className="admin-panel__stack admin-panel__stack--compact">
+          <input className={inputClass(Boolean(titleCode))} aria-label={`Title of section ${index + 1}`}
+            placeholder="Title, e.g. New features" value={row.title}
+            onChange={(event) => onUpdate({ title: event.target.value })} />
+          {titleCode ? <FieldError path={`${path}.title`} code={titleCode} /> : null}
+          <div className="kr-help">Issue types</div>
+          <ReleaseTagList field={`releases.sections[${index}].issue_types`} label={`Issue types of section ${index + 1}`}
+            values={row.issueTypes} errors={errors} placeholder="e.g. Story"
+            onChange={(issueTypes) => onUpdate({ issueTypes })} />
+          <div className="kr-help">Labels</div>
+          <ReleaseTagList field={`releases.sections[${index}].labels`} label={`Labels of section ${index + 1}`}
+            values={row.labels} errors={errors} placeholder="e.g. breaking-change"
+            onChange={(labels) => onUpdate({ labels })} />
+          {sectionCode ? <FieldError path={path} code={sectionCode} /> : null}
+        </div>
+      </td>
+      <td>
+        <div className="admin-panel__stack admin-panel__stack--compact">
+          <button type="button" className="admin-panel__action-btn" disabled={index === 0}
+            onClick={() => onMove(-1)}>Move up</button>
+          <button type="button" className="admin-panel__action-btn" disabled={last}
+            onClick={() => onMove(1)}>Move down</button>
+          <button type="button" className="admin-panel__action-btn" onClick={onRemove}>Remove</button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 // Ordered sections: an issue lands in the first section whose issue types or labels it matches (case-insensitive);
 // an issue no section matches is listed under its own Jira issue type.
 export function ReleaseSectionsTable({ rows, errors, onChange }: {
@@ -81,43 +126,12 @@ export function ReleaseSectionsTable({ rows, errors, onChange }: {
         <table className="kr-table" aria-label="Release note sections">
           <thead><tr><th>#</th><th>Section</th><th /></tr></thead>
           <tbody>
-            {rows.map((row, index) => {
-              const path = `releases.sections[${index}]`;
-              const titleCode = errors[`${path}.title`];
-              const sectionCode = errors[path];
-              return (
-                <tr key={row.id} data-field={path}>
-                  <td className="admin-panel__muted">{index + 1}</td>
-                  <td>
-                    <div className="admin-panel__stack admin-panel__stack--compact">
-                      <input className={inputClass(Boolean(titleCode))} aria-label={`Title of section ${index + 1}`}
-                        placeholder="Title, e.g. New features" value={row.title}
-                        onChange={(event) => update(index, { title: event.target.value })} />
-                      {titleCode ? <FieldError path={`${path}.title`} code={titleCode} /> : null}
-                      <div className="kr-help">Issue types</div>
-                      <ReleaseTagList field={`releases.sections[${index}].issue_types`} label={`Issue types of section ${index + 1}`}
-                        values={row.issueTypes} errors={errors} placeholder="e.g. Story"
-                        onChange={(issueTypes) => update(index, { issueTypes })} />
-                      <div className="kr-help">Labels</div>
-                      <ReleaseTagList field={`releases.sections[${index}].labels`} label={`Labels of section ${index + 1}`}
-                        values={row.labels} errors={errors} placeholder="e.g. breaking-change"
-                        onChange={(labels) => update(index, { labels })} />
-                      {sectionCode ? <FieldError path={path} code={sectionCode} /> : null}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="admin-panel__stack admin-panel__stack--compact">
-                      <button type="button" className="admin-panel__action-btn" disabled={index === 0}
-                        onClick={() => onChange(moveRow(rows, index, -1))}>Move up</button>
-                      <button type="button" className="admin-panel__action-btn" disabled={index === rows.length - 1}
-                        onClick={() => onChange(moveRow(rows, index, 1))}>Move down</button>
-                      <button type="button" className="admin-panel__action-btn"
-                        onClick={() => onChange(rows.filter((_, other) => other !== index))}>Remove</button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+            {rows.map((row, index) => (
+              <ReleaseSectionRow key={row.id} row={row} index={index} last={index === rows.length - 1} errors={errors}
+                onUpdate={(patch) => update(index, patch)}
+                onMove={(step) => onChange(moveRow(rows, index, step))}
+                onRemove={() => onChange(rows.filter((_, other) => other !== index))} />
+            ))}
           </tbody>
         </table>
         </div>

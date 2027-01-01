@@ -8,11 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import FlowDefinition, FlowDefinitionVersion, Session, User, WorkflowRun, WorkflowRunSession
 from ...secure_work.access import get_scoped_work_item
-from ...workspace_settings.glossary import snapshot_glossary
+from ...workspace_glossary import snapshot_glossary
+from ..definition_pin import with_pin
 from ..graph_validation import validate_phased_definition
 from ..phase_agents import phase_agent_db_errors
 from ..phase_outputs import HANDOFF_KEY
-from ..records import RUN_METADATA_KEY
+from ..records import RUN_METADATA_KEY, ticket_key_of
 from ..runtime_target.target import apply_to_thread, parse_target, with_target
 from .contract import canonical_hash, refuse
 from .permissions import rights_evaluator
@@ -77,9 +78,9 @@ async def allocate_child(*, db: AsyncSession, parent: WorkflowRun, handoff, acto
         title=flow.name, workflow_version=f"v{version.version}", flow_definition_version_id=version.id,
         requested_by=actor.id, responsible_user_id=actor.id, responsible_source="requester",
         parent_run_id=parent.id, parent_node_id=handoff.parent_node_id,
-        work_item_id=scope["work_item_id"], ticket_key=item.source_key if item and item.source_type == "jira" else None,
-        repository=scope["repository"], context=context, status="waiting", waiting_kind=PENDING_COMMIT,
-        current_node_id=None, node_state={"entry": 0}, state_version=0)
+        work_item_id=scope["work_item_id"], ticket_key=ticket_key_of(item),
+        repository=scope["repository"], context=with_pin(context, definition), status="waiting",
+        waiting_kind=PENDING_COMMIT, current_node_id=None, node_state={"entry": 0}, state_version=0)
     session = Session(user_id=actor.id, project_id=handoff.workspace_id, parent_session_id=None,
                       origin="chat", status="active", metadata_={HANDOFF_BINDING_KEY: copy.deepcopy(binding)})
     apply_to_thread(session, current["runtime_target"])

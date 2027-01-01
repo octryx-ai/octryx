@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 
-import { checkTypeLabel } from "../../src/admin/components/agentsWorkflows/canvas/checkTypeLabels.ts";
+import { checkTypeLabel } from "../../src/features/agentsWorkflows/canvas/checkTypeLabels.ts";
 import { costSourceLabel, gatewayCodeText, modelGroupFieldLabel, responseShapeLabel } from "../../src/admin/components/providerTab/litellmGatewayWords.ts";
 import { diagnosticsWords, effectiveSourceWords } from "../../src/admin/components/researchPolicies/researchProfileSummary.ts";
 import { providerDisplayName, providerSummary } from "../../src/chat/knowledge/researchSourceRows.ts";
@@ -28,7 +28,7 @@ test("MCP servers follow the global Workspace switch; the page has no Workspace 
   assert.match(read("admin/components/AdminMcpWorkspaceSelect.tsx"), /<ChooseWorkspaceLine/);
 });
 
-test("one table header style: no stylesheet sets an uppercase column header any more", () => {
+test("one table header style: only the page content layer sets uppercase column headers", () => {
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -39,6 +39,7 @@ test("one table header style: no stylesheet sets an uppercase column header any 
   walk(new URL("../../src/", import.meta.url));
   const found = [];
   for (const file of files) {
+    if (file.pathname.endsWith("/styles/chat/section-content.css")) continue;
     const css = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/text-transform:\s*uppercase/.test(rule[2])) continue;

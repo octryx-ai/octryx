@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from .handling import (
+from ..content_handling.plan import (
     ACTION_MASK,
     ACTION_MASK_REROUTE,
     ACTION_NONE,

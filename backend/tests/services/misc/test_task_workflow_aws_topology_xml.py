@@ -2,7 +2,7 @@
 
 
 from app.services.diagrams.aws_topology_diagram import build_aws_topology_diagram_tool_call
-from app.services.turn_tool_history import _latest_successful_tool_result
+from app.services.turn_tool_history import TurnToolHistory
 from tests.support.task_workflow_support import _tool_args, _tool_name
 
 # The contract the evidence-backed diagram enforcement renders with (no workflow family involved).
@@ -10,10 +10,11 @@ _EVIDENCE_CONTRACT = {"diagram_source": "aws_topology_snapshot", "topic": ""}
 
 
 def _render_from_history(turn_tool_history: list[dict], allowed_tool_names: set[str]) -> list[dict]:
+    history = TurnToolHistory(turn_tool_history)
     return build_aws_topology_diagram_tool_call(
         dict(_EVIDENCE_CONTRACT),
-        _latest_successful_tool_result(turn_tool_history, "aws_topology_snapshot"),
-        _latest_successful_tool_result(turn_tool_history, "get_shape_library"),
+        history.latest_successful_result("aws_topology_snapshot"),
+        history.latest_successful_result("get_shape_library"),
         allowed_tool_names,
     )
 

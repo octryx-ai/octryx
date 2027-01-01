@@ -12,7 +12,7 @@ import {
   triageRoutingPath,
   triageRoutingPayload,
 } from "../../src/chat/work/intake/triageRoutingModel.ts";
-import { startableWorkflowsPath } from "../../src/chat/workflowRun/workflowRunRequests.ts";
+import { startableWorkflowsPath } from "../../src/features/workflowRun/workflowRunRequests.ts";
 
 const DEFAULTS = { feature: "epic-delivery", bug: "bug-fix-reproduction", incident: "incident-analysis" };
 
@@ -42,6 +42,7 @@ test("only the differences from the defaults are saved; a removed default type i
   assert.match(triageRoutingError([...rows, { type: "bug", workflowKey: "" }]), /once/);
   assert.match(triageRoutingError([{ type: "two words", workflowKey: "" }]), /lower case/);
   assert.match(triageRoutingError([{ type: "task", workflowKey: "jira-intake-triage" }]), /triage/);
+  assert.match(triageRoutingError([{ type: "task", workflowKey: "ticket-intake-triage" }]), /triage/);
 });
 
 test("the run start asks for the Work item's entry workflow", () => {
@@ -49,4 +50,11 @@ test("the run start asks for the Work item's entry workflow", () => {
     "/api/v1/workflow-runs/startable?project_id=ws1&work_item_id=item+1");
   assert.equal(startableWorkflowsPath(null), "/api/v1/workflow-runs/startable");
   assert.equal(startableWorkflowsPath("ws1"), "/api/v1/workflow-runs/startable?project_id=ws1");
+});
+
+test("only an explicit permission enables routing changes", () => {
+  const response = { defaults: {}, effective: {} };
+  assert.equal(readTriageRouting(response).canEdit, false);
+  assert.equal(readTriageRouting({ ...response, can_edit: "false" }).canEdit, false);
+  assert.equal(readTriageRouting({ ...response, can_edit: true }).canEdit, true);
 });

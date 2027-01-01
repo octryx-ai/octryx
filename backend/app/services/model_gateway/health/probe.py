@@ -8,7 +8,7 @@ import logging
 
 import httpx
 
-from ..litellm.errors import GATEWAY_STATE_TIMEOUT, GATEWAY_STATE_UNAVAILABLE, GATEWAY_STATE_UNREACHABLE
+from ...gateway_contract.errors import GATEWAY_STATE_TIMEOUT, GATEWAY_STATE_UNAVAILABLE, GATEWAY_STATE_UNREACHABLE
 from . import state
 
 logger = logging.getLogger(__name__)
@@ -22,14 +22,14 @@ REASON_PROBE_TIMEOUT = "probe_timeout"
 
 
 def bundled_origin() -> str:
-    from ..bundled_litellm import bundled_url
+    from ...gateway_contract.bundled import bundled_url
 
     url = bundled_url()
     return state.origin_of(url) if url else ""
 
 
 async def probe_once(client: httpx.AsyncClient) -> bool | None:
-    from ..bundled_litellm import bundled_url
+    from ...gateway_contract.bundled import bundled_url
 
     url = bundled_url()
     if not url:

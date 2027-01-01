@@ -1,6 +1,13 @@
 // Channels tab actions: open the catalog and the config form, save, enable, reload or remove a channel, and manage
 // delivery targets.
-import type { AdminChannelDeliveryTargetRow, AdminChannelRow, AdminChannelsTabProps as Props } from "./channelTypes";
+import { getLocale, text } from "../../i18n/index";
+import { hasConfigForm, parseConfigJson } from "./channelConfigJson";
+import type { AdminChannelDeliveryTargetRow,AdminChannelRow, AdminChannelsTabProps as Props } from "./channelTypes";
+
+// The server's own message is shown as sent; only the fallback is ours. The language is read when the action fails.
+function failureText(err: unknown, english: string, german: string): string {
+  return err instanceof Error ? err.message : text(getLocale(), english, german);
+}
 
 function buildDefaultConfig(channel: AdminChannelRow): Record<string, unknown> {
   const defaultConfig: Record<string, unknown> = {};
@@ -30,11 +37,7 @@ async function openAddChannel(p: Props) {
     p.setChannelCatalogSearch("");
     p.setShowAddChannel(true);
   } catch (err) {
-    alert(
-      err instanceof Error
-        ? err.message
-        : "Failed to load available channels",
-    );
+    alert(failureText(err, "Failed to load available channels", "Verfügbare Kanäle konnten nicht geladen werden"));
   } finally {
     p.setAvailableLoading(false);
   }
@@ -93,7 +96,7 @@ async function updateChannelEnabled(p: Props, channel: AdminChannelRow, enabled:
     });
     p.reloadChannelsTab();
   } catch (err) {
-    alert(err instanceof Error ? err.message : "Failed to update channel");
+    alert(failureText(err, "Failed to update channel", "Kanal konnte nicht aktualisiert werden"));
   }
 }
 
@@ -104,7 +107,7 @@ async function reloadChannel(p: Props, channel: AdminChannelRow) {
     });
     p.reloadChannelsTab();
   } catch (err) {
-    alert(err instanceof Error ? err.message : "Reload failed");
+    alert(failureText(err, "Reload failed", "Neuladen fehlgeschlagen"));
   }
 }
 
@@ -133,7 +136,7 @@ async function createDeliveryTarget(p: Props): Promise<boolean> {
     return true;
   } catch (err) {
     p.setChannelDeliveryError(
-      err instanceof Error ? err.message : "Failed to save delivery target",
+      failureText(err, "Failed to save delivery target", "Zustellziel konnte nicht gespeichert werden"),
     );
     return false;
   } finally {
@@ -151,14 +154,12 @@ async function deleteDeliveryTarget(p: Props, target: AdminChannelDeliveryTarget
       prev.filter((row) => row.id !== target.id),
     );
   } catch (err) {
-    alert(
-      err instanceof Error ? err.message : "Failed to remove delivery target",
-    );
+    alert(failureText(err, "Failed to remove delivery target", "Zustellziel konnte nicht entfernt werden"));
   }
 }
 
 async function removeChannel(p: Props, channel: AdminChannelRow) {
-  if (!confirm(`Remove channel "${channel.name}"?`)) {
+  if (!confirm(text(getLocale(), `Remove channel "${channel.name}"?`, `Kanal „${channel.name}“ entfernen?`))) {
     return;
   }
   try {
@@ -167,7 +168,7 @@ async function removeChannel(p: Props, channel: AdminChannelRow) {
     });
     p.reloadChannelsTab();
   } catch (err) {
-    alert(err instanceof Error ? err.message : "Delete failed");
+    alert(failureText(err, "Delete failed", "Löschen fehlgeschlagen"));
   }
 }
 
@@ -178,8 +179,8 @@ async function saveChannel(p: Props) {
   p.setChannelFormLoading(true);
   p.setChannelFormError(null);
   try {
-    const configToSave = p.channelShowRawJson
-      ? (JSON.parse(p.channelConfigJson) as Record<string, unknown>)
+    const configToSave = p.channelShowRawJson || !hasConfigForm(p.configuringChannel)
+      ? parseConfigJson(p.channelConfigJson)
       : p.channelFormValues;
     const endpoint =
       p.configuringChannel.id == null
@@ -199,7 +200,7 @@ async function saveChannel(p: Props) {
     p.reloadChannelsTab();
   } catch (err) {
     p.setChannelFormError(
-      err instanceof Error ? err.message : "Failed to save",
+      failureText(err, "Failed to save", "Speichern fehlgeschlagen"),
     );
   } finally {
     p.setChannelFormLoading(false);

@@ -41,10 +41,20 @@ def stop_replay(*rounds, then=None):
     return replay
 
 
-def codex_launch(monkeypatch, tmp_path: Path, **scenario) -> Path:
-    from octryx_claude import cli_session, codex_cli, engine_choice
+def codex_launch(monkeypatch, tmp_path: Path, *, launch_env=None, **scenario) -> Path:
+    from octryx_claude import cli_session, codex_cli, engine_choice, platform
     from tests.codex_appserver_fake import fake_appserver
 
+    monkeypatch.setattr(platform, "call_control_plane", lambda *a, **kw: platform.PlatformResult(
+        "ok", state="finalized", status_code=200))
+    if launch_env is not None:
+        from octryx_claude.platform import PlatformResult
+
+        state = launch_env["state"]
+        state.write_config({**state.config(), "codex_model": "team-coder"})
+        models = {"governed": [{"id": "team-coder", "source": "company"}]}
+        launch_env["policy"] = PlatformResult("ok", state="allowed", status_code=200,
+                                             body={"state": "allowed", "models": models})
     codex = fake_appserver(tmp_path / "bin", **scenario)
     monkeypatch.setenv("OCTRYX_CODEX_PATH", str(codex))
     monkeypatch.setattr(codex_cli, "call_control_plane", cli_session.call_control_plane)  # launch_env's fake

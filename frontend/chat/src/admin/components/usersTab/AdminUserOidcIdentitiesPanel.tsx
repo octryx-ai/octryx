@@ -1,5 +1,5 @@
 import type { AdminUserOidcIdentityRow } from "./identityTypes";
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 
 type AdminUserOidcIdentitiesPanelProps = {
   identities: AdminUserOidcIdentityRow[];
@@ -14,6 +14,48 @@ function formatDate(value: string | null) {
 
 function formatProfile(profile: Record<string, unknown>) {
   return JSON.stringify(profile || {}, null, 2);
+}
+
+function OidcIdentityCard({ identity }: { identity: AdminUserOidcIdentityRow }) {
+  return (
+    <article className="user-edit-panel__oidc-card">
+      <div className="user-edit-panel__oidc-header">
+        <div>
+          <strong>{identity.provider_name || "OIDC provider"}</strong>
+          <span>{identity.provider_type || "oidc"}</span>
+        </div>
+        <span className="admin-panel__badge admin-panel__badge--active">
+          Last login {formatDate(identity.last_login_at)}
+        </span>
+      </div>
+      <dl className="user-edit-panel__oidc-grid">
+        <div>
+          <dt>Subject</dt>
+          <dd>{identity.subject || "-"}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{identity.external_email || "-"}</dd>
+        </div>
+        <div>
+          <dt>Username</dt>
+          <dd>{identity.external_username || "-"}</dd>
+        </div>
+        <div>
+          <dt>External groups</dt>
+          <dd>
+            {identity.external_groups.length > 0
+              ? identity.external_groups.join(", ")
+              : "-"}
+          </dd>
+        </div>
+      </dl>
+      <details className="user-edit-panel__oidc-profile">
+        <summary>Raw claims</summary>
+        <pre>{formatProfile(identity.profile)}</pre>
+      </details>
+    </article>
+  );
 }
 
 export function AdminUserOidcIdentitiesPanel({
@@ -36,43 +78,7 @@ export function AdminUserOidcIdentitiesPanel({
         </p>
       ) : null}
       {identities.map((identity) => (
-        <article key={identity.id} className="user-edit-panel__oidc-card">
-          <div className="user-edit-panel__oidc-header">
-            <div>
-              <strong>{identity.provider_name || "OIDC provider"}</strong>
-              <span>{identity.provider_type || "oidc"}</span>
-            </div>
-            <span className="admin-panel__badge admin-panel__badge--active">
-              Last login {formatDate(identity.last_login_at)}
-            </span>
-          </div>
-          <dl className="user-edit-panel__oidc-grid">
-            <div>
-              <dt>Subject</dt>
-              <dd>{identity.subject || "-"}</dd>
-            </div>
-            <div>
-              <dt>Email</dt>
-              <dd>{identity.external_email || "-"}</dd>
-            </div>
-            <div>
-              <dt>Username</dt>
-              <dd>{identity.external_username || "-"}</dd>
-            </div>
-            <div>
-              <dt>External groups</dt>
-              <dd>
-                {identity.external_groups.length > 0
-                  ? identity.external_groups.join(", ")
-                  : "-"}
-              </dd>
-            </div>
-          </dl>
-          <details className="user-edit-panel__oidc-profile">
-            <summary>Raw claims</summary>
-            <pre>{formatProfile(identity.profile)}</pre>
-          </details>
-        </article>
+        <OidcIdentityCard key={identity.id} identity={identity} />
       ))}
     </section>
   );

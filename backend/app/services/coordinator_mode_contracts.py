@@ -6,7 +6,7 @@ from typing import Any
 
 from ..models import Session
 from ..schemas.operations.coordinator import CoordinatorMode, CoordinatorStateContract
-from .session.children.limits import (
+from .session_contracts.child_limits import (
     STATE_CANCELLED,
     STATE_FAILED,
     STATE_FINISHED,
@@ -16,11 +16,24 @@ from .session.children.limits import (
     STATE_RUNNING,
     STATE_STARTING,
 )
-from .session.children.slots import child_task
-from .session.run_state import get_session_run_completion_reason, get_session_run_status
+from .session_contracts.child_tasks import child_task
+from .session_contracts.run_state import get_session_run_completion_reason, get_session_run_status
 
 _TERMINAL_CHILD_STATES = frozenset({STATE_FINISHED, STATE_FAILED, STATE_REFUSED, STATE_NEEDS_CONFIGURATION,
                                     STATE_CANCELLED})
+
+
+def coordinator_state_contract(
+    root_session: Session, *, children: list[Session], child_session_ids: list[Any]
+) -> CoordinatorStateContract:
+    session_ids = _normalize_ids(child_session_ids)
+    if children:
+        return _child_sessions_contract(root_session, children=children, child_session_ids=session_ids)
+    contract = _direct_contract(root_session, session_ids)
+    mode = _determine_metadata_mode(root_session)
+    if mode == "deterministic_workflow":
+        return contract.model_copy(update={"coordinator_mode": mode})
+    return contract
 
 
 def _normalize_ids(values: list[Any]) -> list[str]:

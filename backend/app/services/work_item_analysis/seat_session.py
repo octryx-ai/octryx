@@ -9,29 +9,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project, Session, ToolCall, WorkItem
+from ..analysis_session_tools import (
+    CLIENT_SESSION_TOOLS,
+    READ_TOOLS,
+    SESSION_TOOLS,
+    SUBMIT_TOOL,
+)
+from ..analysis_session_tools import (
+    CLIENT_TOOL_PREFIX as CLIENT_TOOL_PREFIX,
+)
+from ..work_item_lookup import ITEM_METADATA, PURPOSE_ANALYSIS, PURPOSE_METADATA, items_by_key, pinned_item_id
 from .settings import RUNNER_SEAT, settings_from_config
 
 PURPOSE_FIELD = "purpose"
-PURPOSE_ANALYSIS = "work_item_analysis"
-PURPOSE_METADATA = "gateway_purpose"
-ITEM_METADATA = "analysis_work_item_id"
-SUBMIT_TOOL = "work_item_analysis_submit"
 # The read-only analysis tools of a seat analysis session, by their MCP name on the platform's server.
-READ_TOOLS = (
-    "knowledge_search",
-    "knowledge_read",
-    "work_item_context",
-    "list_servicenow_incidents",
-    "list_servicenow_changes",
-    "list_servicenow_records",
-    "get_servicenow_record",
-)
-SESSION_TOOLS = (*READ_TOOLS, SUBMIT_TOOL)
 # ``ToolCall.parameters["source"]`` of a read tool run the platform's MCP server executed (``seat_mcp_gate``).
 TOOL_CALL_SOURCE_MCP_SERVER = "mcp_server"
 # The launcher names the platform's MCP server ``octryx-knowledge`` (``octryx_claude.launch``).
-CLIENT_TOOL_PREFIX = "mcp__octryx-knowledge__"
-CLIENT_SESSION_TOOLS = frozenset(f"{CLIENT_TOOL_PREFIX}{name}" for name in SESSION_TOOLS)
 
 REASON_PURPOSE_INVALID = "purpose_invalid"
 REASON_REQUIRES_SEAT = "analysis_requires_seat"
@@ -51,11 +45,6 @@ async def seat_runner_selected(db: AsyncSession, workspace_id: str) -> bool:
     project = await db.get(Project, workspace_id)
     settings, _source = settings_from_config(project.config if project is not None else None)
     return settings.runner == RUNNER_SEAT
-
-
-async def items_by_key(db: AsyncSession, workspace_id: str, key: str) -> list[WorkItem]:
-    return list((await db.execute(select(WorkItem).where(WorkItem.project_id == workspace_id,
-                                                         WorkItem.source_key == key).limit(2))).scalars().all())
 
 
 async def registration_refusal(
@@ -85,14 +74,6 @@ def pin_session(session: Session, item: WorkItem) -> None:
     metadata[PURPOSE_METADATA] = PURPOSE_ANALYSIS
     metadata[ITEM_METADATA] = item.id
     session.metadata_ = metadata
-
-
-def pinned_item_id(session: Session | None) -> str | None:
-    metadata = session.metadata_ if session is not None and isinstance(session.metadata_, dict) else {}
-    if metadata.get(PURPOSE_METADATA) != PURPOSE_ANALYSIS:
-        return None
-    item_id = metadata.get(ITEM_METADATA)
-    return item_id if isinstance(item_id, str) and item_id else None
 
 
 async def observed_tool_outputs(db: AsyncSession, session_id: str) -> list[str]:

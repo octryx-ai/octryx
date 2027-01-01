@@ -8,10 +8,12 @@ import pytest
 from sqlalchemy import select
 
 from app.models import ToolCall
-from app.services.agent_gateway import contract
-from app.services.agent_gateway.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL
 from app.services.agent_gateway.read_evidence import NATIVE_READ_EVIDENCE
-from app.services.agent_gateway.stored_types import (
+from app.services.agent_gateway.tool_check import DECISION_DENY, ToolDecision, record_denial
+from app.services.agent_gateway.tool_execution import record_tool_execution
+from app.services.gateway_actions.decision_confirmation import WORKFLOW_DECIDE_HOOK_TOOL
+from app.services.gateway_contract import agent as contract
+from app.services.gateway_contract.stored_types import (
     ConfirmationTicketParameters,
     DecisionTicketParameters,
     ExecutionOutcome,
@@ -26,8 +28,6 @@ from app.services.agent_gateway.stored_types import (
     NativeReadTarget,
     TicketAskResult,
 )
-from app.services.agent_gateway.tool_check import DECISION_DENY, ToolDecision, record_denial
-from app.services.agent_gateway.tool_execution import record_tool_execution
 from app.services.model_gateway.inbound.anthropic_stream import Observation
 from app.services.model_gateway.inbound.codex_seat_observer import CodexSeatObserver
 from app.services.model_gateway.inbound.seat_transcript import HOSTED_SEARCH_TOOL, SeatCallRecord

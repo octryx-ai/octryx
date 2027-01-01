@@ -9,7 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DesignTraceSyncTemplate, Project
+from .provider_selection import NEEDS_CONFIGURATION, saved_selection, visible_selection
+from .sources import default_providers
 
+# The providers of a built-in template are the installed defaults, resolved when it is read.
 TRACE_SYNC_TEMPLATE_DEFINITIONS: tuple[dict[str, Any], ...] = (
     {
         "id": "releases",
@@ -19,7 +22,6 @@ TRACE_SYNC_TEMPLATE_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "target_type": "release",
         "mode": "auto_link",
         "is_active": True,
-        "providers": ["github", "bitbucket"],
         "match_rules": ["artifact_tokens", "task_titles", "linked_pull_requests"],
         "limit_per_repository": 30,
     },
@@ -31,7 +33,6 @@ TRACE_SYNC_TEMPLATE_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "target_type": "checkpoint",
         "mode": "auto_link",
         "is_active": True,
-        "providers": ["github", "bitbucket"],
         "match_rules": ["artifact_tokens", "linked_pull_requests", "linked_releases"],
         "limit_per_repository": 30,
     },
@@ -41,7 +42,6 @@ WORKFLOW_IDS = {str(item["id"]) for item in TRACE_SYNC_TEMPLATE_DEFINITIONS}
 # Pull requests are not synced into design traceability (cut from the alpha); a trace link to a pull request is
 # still made by hand (``design_artifact``) and read by the ``linked_pull_requests`` rule.
 SOURCE_KINDS = TARGET_TYPES = {"release", "checkpoint"}
-ALLOWED_PROVIDERS = {"github", "bitbucket", "gitlab"}
 MATCH_RULE_ALIASES = {
     "artifact_tokens": "artifact_tokens",
     "artifact_titles": "artifact_titles",
@@ -59,7 +59,7 @@ CUSTOM_WORKFLOW_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{2,63}$")
 
 
 def list_design_trace_sync_templates() -> list[dict[str, Any]]:
-    return [dict(item) for item in TRACE_SYNC_TEMPLATE_DEFINITIONS]
+    return [{**item, "providers": default_providers()} for item in TRACE_SYNC_TEMPLATE_DEFINITIONS]
 
 
 def normalize_match_rules(raw_rules: Any, fallback_rules: list[str]) -> list[str]:
@@ -81,7 +81,7 @@ def _serialize_custom_template_row(row: DesignTraceSyncTemplate) -> dict[str, An
         "target_type": str(row.target_type),
         "mode": str(row.mode or "auto_link"),
         "is_active": bool(row.is_active),
-        "providers": [provider for provider in row.providers if provider in ALLOWED_PROVIDERS],
+        **visible_selection(row.providers),
         "match_rules": normalize_match_rules(row.match_rules, ["artifact_tokens", "task_titles"]),
         "limit_per_repository": max(1, min(int(str(row.limit_per_repository or "30") or "30"), 100)),
         "template_id": "",
@@ -127,6 +127,8 @@ async def upsert_project_design_trace_sync_template(
             )
         )
     ).scalar_one_or_none()
+    # Before the row is added or changed, so a refused selection leaves nothing pending.
+    providers = saved_selection(payload, row.providers if row is not None else None)
     if row is None:
         row = DesignTraceSyncTemplate(id=template_id, project_id=project_id)
         db.add(row)
@@ -135,11 +137,7 @@ async def upsert_project_design_trace_sync_template(
     row.source_kind, row.target_type = source_kind, target_type
     row.mode = str(payload.get("mode") or "auto_link").strip().lower()
     row.is_active = bool(payload.get("is_active", True))
-    row.providers = [
-        provider
-        for provider in [str(value).strip().lower() for value in (payload.get("providers") or [])]
-        if provider in ALLOWED_PROVIDERS
-    ] or ["github", "bitbucket"]
+    row.providers = providers
     row.match_rules = normalize_match_rules(payload.get("match_rules"), ["artifact_tokens", "task_titles"])
     row.limit_per_repository = str(max(1, min(int(payload.get("limit_per_repository") or 30), 100)))
     await db.commit()
@@ -167,13 +165,6 @@ async def delete_project_design_trace_sync_template(
 
 def _normalize_trace_sync_workflow(raw: Any, template: dict[str, Any], *, is_template: bool) -> dict[str, Any]:
     item = dict(raw or {}) if isinstance(raw, dict) else {}
-    providers = [
-        str(value).strip().lower()
-        for value in (
-            item.get("providers") if isinstance(item.get("providers"), list) else template.get("providers") or []
-        )
-        if str(value).strip().lower() in ALLOWED_PROVIDERS
-    ]
     match_rules = normalize_match_rules(item.get("match_rules"), list(template.get("match_rules") or []))
     mode = str(item.get("mode") or template.get("mode") or "auto_link").strip().lower()
     if mode not in SYNC_MODES:
@@ -197,7 +188,7 @@ def _normalize_trace_sync_workflow(raw: Any, template: dict[str, Any], *, is_tem
         "target_type": target_type,
         "mode": mode,
         "is_active": bool(item.get("is_active", template.get("is_active", True))),
-        "providers": providers or list(template.get("providers") or []),
+        **visible_selection(item.get("providers")),
         "match_rules": match_rules,
         "limit_per_repository": limit_per_repository,
         "template_id": str(template["id"]) if is_template else str(template.get("template_id") or ""),
@@ -205,15 +196,14 @@ def _normalize_trace_sync_workflow(raw: Any, template: dict[str, Any], *, is_tem
     }
 
 
+def _by_id(raw: Any) -> dict[str, dict[str, Any]]:
+    items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    keyed = {str(item.get("id") or "").strip(): item for item in items}
+    return {item_id: item for item_id, item in keyed.items() if item_id}
+
+
 def normalize_design_trace_sync_workflows(raw: Any) -> list[dict[str, Any]]:
-    raw_by_id = {}
-    if isinstance(raw, list):
-        for item in raw:
-            if not isinstance(item, dict):
-                continue
-            item_id = str(item.get("id") or "").strip()
-            if item_id:
-                raw_by_id[item_id] = item
+    raw_by_id = _by_id(raw)
     normalized = []
     for template in TRACE_SYNC_TEMPLATE_DEFINITIONS:
         normalized.append(
@@ -234,7 +224,6 @@ def normalize_design_trace_sync_workflows(raw: Any) -> list[dict[str, Any]]:
             "target_type": target_type,
             "mode": "auto_link",
             "is_active": True,
-            "providers": ["github", "bitbucket"],
             "match_rules": ["artifact_tokens", "task_titles"],
             "limit_per_repository": 30,
             "template_id": "",
@@ -261,6 +250,19 @@ def get_project_design_trace_sync_workflows(
     return normalized
 
 
+def _stored_workflows(workflows: Any, recorded: Any) -> list[dict[str, Any]]:
+    previous = _by_id(recorded)
+    selections = {
+        item_id: saved_selection(item, previous.get(item_id, {}).get("providers"))
+        for item_id, item in _by_id(workflows).items()
+    }
+    stored = []
+    for item in normalize_design_trace_sync_workflows(workflows):
+        item.pop(NEEDS_CONFIGURATION, None)
+        stored.append({**item, "providers": selections.get(item["id"], item["providers"])})
+    return stored
+
+
 async def update_project_design_trace_sync_workflows(
     db: AsyncSession,
     *,
@@ -271,8 +273,7 @@ async def update_project_design_trace_sync_workflows(
     if not project:
         raise ValueError("Project not found")
     config = dict(project.config or {}) if isinstance(project.config, dict) else {}
-    normalized = normalize_design_trace_sync_workflows(workflows)
-    config["design_trace_sync_workflows"] = normalized
+    config["design_trace_sync_workflows"] = _stored_workflows(workflows, config.get("design_trace_sync_workflows"))
     project.config = config
     await db.commit()
     await db.refresh(project)

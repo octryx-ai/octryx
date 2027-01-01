@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ...agent.providers import get_driver_spec, list_supported_driver_names
+from ...agent.contracts.provider_drivers import get_driver_spec, list_supported_driver_names
 
 PROVIDER_DRIVER_UNSUPPORTED_CODE = "provider_driver_unsupported"
 

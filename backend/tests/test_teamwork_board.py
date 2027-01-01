@@ -10,9 +10,9 @@ from sqlalchemy import select
 from app.models import DeviceJob
 from app.services.agent_board.messages import Author, post_message
 from app.services.agent_gateway.presence import session_key_hash
-from app.services.agent_gateway.sessions import SESSION_KEY_METADATA
 from app.services.devices.hub import device_hub
 from app.services.devices.job_events import apply_event
+from app.services.gateway_actions.sessions import SESSION_KEY_METADATA
 from app.services.workflow_runs.octryx.continuation_marker import CONTEXT_KEY
 from app.services.workflow_runs.records import new_chat_session
 from app.services.workflow_runs.teamwork import coordinator

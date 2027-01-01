@@ -1,5 +1,8 @@
+import type { Locale } from "../../i18n/index";
+import { codeText } from "./engineeringKnowledgeCodeText";
+
 // Status pill shared by the Engineering Knowledge Pack admin views.
-export function statusBadge(status: string) {
+export function statusBadge(status: string, locale: Locale = "en") {
   const activeMap: Record<string, string> = {
     published: "var(--status-active)",
     passed: "var(--status-active)",
@@ -28,7 +31,7 @@ export function statusBadge(status: string) {
         fontWeight: 600,
       }}
     >
-      {status}
+      {codeText(locale, status)}
     </span>
   );
 }

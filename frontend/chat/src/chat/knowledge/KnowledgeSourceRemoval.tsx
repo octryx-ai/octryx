@@ -1,5 +1,6 @@
+import { text, useLocale } from "../../i18n/index";
 import { useEffect, useId, useRef, useState } from "react";
-import { workspaceKnowledgeApi } from "../../admin/components/workspaceKnowledge/workspaceKnowledgeApi";
+import { workspaceKnowledgeApi } from "../../features/workspaceKnowledge/workspaceKnowledgeApi";
 import { REMOVE_SOURCE_CONSEQUENCES } from "./sourceInventoryModel";
 
 function message(failure: unknown): string {
@@ -17,7 +18,10 @@ export function KnowledgeSourceRemoval({ workspaceId, sourceId, title, onRemoved
   consequences?: readonly string[];
 }) {
   const id = useId();
+  const locale = useLocale();
   const [confirming, setConfirming] = useState(false);
+  const reasons = ["Das Dokument ist in diesem Workspace nicht mehr durchsuchbar.",
+    "Der Verlauf bleibt im Belegarchiv erhalten.", "Ein erneuter Upload derselben Datei stellt es wieder her."];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
@@ -46,21 +50,21 @@ export function KnowledgeSourceRemoval({ workspaceId, sourceId, title, onRemoved
     }
   };
   return <section className="knowledge-sources__remove" aria-labelledby={`${id}-label`}>
-    <p id={`${id}-label`} className="user-edit-panel__section-label">Remove from this workspace</p>
+    <p id={`${id}-label`} className="user-edit-panel__section-label">{text(locale, "Remove from this workspace", "Aus diesem Workspace entfernen")}</p>
     {confirming ? <div className="knowledge-sources__confirm" role="group"
       aria-labelledby={`${id}-question`} aria-busy={busy}>
-      <p id={`${id}-question`} className="knowledge-sources__confirm-question">Remove “{title}”?</p>
+      <p id={`${id}-question`} className="knowledge-sources__confirm-question">{text(locale, `Remove “${title}”?`, `„${title}“ entfernen?`)}</p>
       <ul className="knowledge-sources__confirm-list">
-        {consequences.map((line) => <li key={line}>{line}</li>)}
+        {consequences.map((line) => <li key={line}>{text(locale, line, reasons[REMOVE_SOURCE_CONSEQUENCES.indexOf(line)] ?? line)}</li>)}
       </ul>
       {error ? <p role="alert">{error}</p> : null}
       <div className="knowledge-sources__confirm-actions">
         <button ref={cancelButton} type="button" className="admin-panel__action-btn" disabled={busy} onClick={cancel}>
-          Cancel</button>
+          {text(locale, "Cancel", "Abbrechen")}</button>
         <button type="button" className="admin-panel__action-btn admin-panel__action-btn--danger" disabled={busy}
-          onClick={() => void remove()}>{busy ? "Removing…" : "Remove document"}</button>
+          onClick={() => void remove()}>{busy ? text(locale, "Removing…", "Wird entfernt…") : text(locale, "Remove document", "Dokument entfernen")}</button>
       </div>
     </div> : <button ref={opener} type="button" className="admin-panel__action-btn admin-panel__action-btn--danger"
-      onClick={() => setConfirming(true)}>Remove document…</button>}
+      onClick={() => setConfirming(true)}>{text(locale, "Remove document…", "Dokument entfernen…")}</button>}
   </section>;
 }

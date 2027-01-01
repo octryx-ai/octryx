@@ -15,7 +15,7 @@ from ...budget.project_cost_limits import (
     project_cost_limit_updates,
     set_project_cost_limit_overrides,
 )
-from ...security_analyzer import list_security_analyzer_options
+from ...command_analysis.contract import list_security_analyzer_options
 from ...system_config import get_agent_runtime_settings
 from ._admin_runtime_payload import build_runtime_settings_payload, unknown_runtime_settings
 from ._admin_runtime_update_core import apply_core_runtime_settings

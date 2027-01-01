@@ -6,12 +6,12 @@ import httpx
 from sqlalchemy import select
 
 from app.models import PolicyDecisionLog
-from app.services.content_security.record_types import GatewayObligation, GatewayRecordContent
-from app.services.model_gateway.inbound import governed_dispatch
+from app.services.content_routing.record_types import GatewayObligation, GatewayRecordContent
+from app.services.gateway_requests import governed_dispatch
 from app.services.model_gateway.inbound.refusals import refusal
 from app.services.model_gateway.inbound.upstream import REASON_MODEL_GATEWAY_DOWN
 from app.services.model_gateway.upstream_retry import INBOUND_RETRIES
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from tests.content_security.gateway_route_support import ANTHROPIC_ROUTE, configure, open_anthropic
 from tests.model_gateway.inbound_gateway_support import gateway_setup  # noqa: F401 - fixture
 from tests.typed_dict_support import shape_problems
@@ -177,7 +177,7 @@ async def test_a_failure_before_the_send_still_records_the_reported_request(clie
     async def broken(*_args, **_kwargs):
         raise RuntimeError("the upstream client failed")
 
-    monkeypatch.setattr(governed_dispatch, "send_upstream", broken)
+    monkeypatch.setattr(governed_dispatch, "dispatch_model_call", broken)
     try:
         await client.post(route.path, json=route.body(newest=f"deploy {SECRET}"), headers=route.headers)
     except RuntimeError:

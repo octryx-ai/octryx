@@ -10,7 +10,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.models import AuditLog, WorkItemChangeUnit, WorkItemWorkflowDefinition, WorkRepositoryProfile
 from app.models.runtime.code_intelligence import CodeRepository
-from app.services import mcp_secure_work_tools, mcp_work_targets
+from app.services.secure_work.agent_actions import handlers as work_actions
+from app.services.secure_work.agent_actions import targets as work_targets
 from tests.mcp_native_support import mcp_call, native_token
 from tests.support.mcp_work_grant_scope_support import (  # noqa: F401
     WORK_SCOPES,
@@ -68,7 +69,7 @@ def _coding_start_recorder(monkeypatch) -> list[dict]:
         started.append({"work_item_id": work_item_id, "change_unit_ids": list(payload.get("change_unit_ids") or [])})
         return {"status": "started"}
 
-    monkeypatch.setattr(mcp_secure_work_tools, "start_work_item_coding_agent_execution", _start)
+    monkeypatch.setattr(work_actions, "start_work_item_coding_agent_execution", _start)
     return started
 
 
@@ -177,12 +178,12 @@ async def test_audit_keeps_unrestricted_empty_bound_and_unresolved_grants_apart(
 async def test_coding_start_refuses_a_foreign_default_lifecycle_workflow(world, spies, monkeypatch):  # noqa: F811
     db, member = world.db, world.member
     await _only_active_workflow(db, world.workflows["b"])
-    assert await mcp_work_targets.default_workflow_for_item(db, world.items["a"]) is None
+    assert await work_targets.default_workflow_for_item(db, world.items["a"]) is None
 
     async def _foreign_default(_db, _item):  # noqa: F811
         return await _db.get(WorkItemWorkflowDefinition, world.workflows["b"])
 
-    monkeypatch.setattr(mcp_work_targets, "default_workflow_for_item", _foreign_default)
+    monkeypatch.setattr(work_targets, "default_workflow_for_item", _foreign_default)
     token = await native_token(db, user_id=member.id, scopes=WORK_SCOPES, project_ids=[world.a])
     before = await _snapshot(db)
     text = _error_text(await mcp_call(token, "coding_agent_start", {"work_item": world.items["a"].id}))

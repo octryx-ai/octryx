@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._governance import IdentityProviderUpsertRequest
+from app.schemas.admin.admin_panel import IdentityProviderUpsertRequest
 from app.services.admin.panel.admin_panel_service import (
     create_exec_policy_payload,
     delete_exec_policy_payload,
@@ -24,8 +24,8 @@ from app.services.oidc import (
 from app.services.oidc import (
     upsert_identity_provider as admin_upsert_identity_provider,
 )
-from app.web._helpers._serialization_ext import _serialize_exec_policy_config
-from app.web._helpers.api_guards import _require_admin_api, _require_admin_permission_api
+from app.web.policy_payloads import serialize_exec_policy_config
+from app.web.route_security import require_admin_api, require_admin_permission_api
 
 router = APIRouter()
 
@@ -35,7 +35,7 @@ async def admin_panel_list_identity_providers(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_permission_api(request, db, resource="identity_providers", action="read")
+    await require_admin_permission_api(request, db, resource="identity_providers", action="read")
     providers = await admin_list_identity_providers(db)
     return JSONResponse([serialize_identity_provider(provider) for provider in providers])
 
@@ -46,7 +46,7 @@ async def admin_panel_upsert_identity_provider(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="identity_providers", action="write")
+    admin = await require_admin_permission_api(request, db, resource="identity_providers", action="write")
     return JSONResponse(
         await admin_upsert_identity_provider(
             db,
@@ -64,7 +64,7 @@ async def admin_panel_update_identity_provider(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="identity_providers", action="write")
+    admin = await require_admin_permission_api(request, db, resource="identity_providers", action="write")
     data = payload.model_dump(exclude_none=True)
     data["id"] = provider_id
     return JSONResponse(
@@ -82,7 +82,7 @@ async def admin_panel_get_exec_policy(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await get_exec_policy_payload(db))
 
 
@@ -92,7 +92,7 @@ async def admin_panel_update_exec_policy(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(await update_global_exec_policy_payload(db, payload, actor_user_id=admin.id))
 
 
@@ -101,8 +101,8 @@ async def admin_panel_list_exec_policies(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
-    return JSONResponse(await list_exec_policy_payloads(db, serialize_exec_policy_config=_serialize_exec_policy_config))
+    await require_admin_api(request, db)
+    return JSONResponse(await list_exec_policy_payloads(db, serialize_exec_policy_config=serialize_exec_policy_config))
 
 
 @router.post("/chat/api/panel/exec-policies")
@@ -111,12 +111,12 @@ async def admin_panel_create_exec_policy(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await create_exec_policy_payload(
             db,
             payload=payload,
-            serialize_exec_policy_config=_serialize_exec_policy_config,
+            serialize_exec_policy_config=serialize_exec_policy_config,
             actor_user_id=admin.id,
         )
     )
@@ -129,13 +129,13 @@ async def admin_panel_update_exec_policy_config(
     payload: dict = Body(...),
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(
         await update_exec_policy_payload(
             db,
             config_id=config_id,
             payload=payload,
-            serialize_exec_policy_config=_serialize_exec_policy_config,
+            serialize_exec_policy_config=serialize_exec_policy_config,
             actor_user_id=admin.id,
         )
     )
@@ -147,5 +147,5 @@ async def admin_panel_delete_exec_policy_config(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_api(request, db)
+    admin = await require_admin_api(request, db)
     return JSONResponse(await delete_exec_policy_payload(db, config_id=config_id, actor_user_id=admin.id))

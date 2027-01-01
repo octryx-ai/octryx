@@ -52,7 +52,8 @@ async def start_sub_workflow(db: AsyncSession, run: WorkflowRun, node: PhasedNod
     run.status, run.waiting_kind = STATUS_WAITING, WAITING_SUB_WORKFLOW
     record_event(db, run, EVENT_WAITING, node_id=node.id, detail={"waiting_kind": WAITING_SUB_WORKFLOW})
     entry = dict(run.node_state or {}).get("entry")
-    from .runtime_target.target import stored_target
+    from .octryx.model_provenance import inherited_target
+    from .platform.availability import inherited_run_context
 
     user = await db.get(User, run.requested_by)
     session_id = await main_session_id(db, run)
@@ -62,9 +63,8 @@ async def start_sub_workflow(db: AsyncSession, run: WorkflowRun, node: PhasedNod
             db, user=user, workflow_key=key, project_id=run.project_id,
             work_item_id=run.work_item_id, repository=run.repository, branch=run.branch, session=session,
             parent=run, parent_node_id=node.id, ticket_key=run.ticket_key,
-            context={**{key: value for key, value in dict(run.context or {}).items() if key == "jira_project_key"},
-                     **_handoff(run, node)},
-            runtime_target=stored_target(run),  # the child runs where its parent runs
+            context={**inherited_run_context(run.context), **_handoff(run, node)},
+            runtime_target=inherited_target(run),  # the child runs where its parent runs
         )
     except WorkflowRunError as error:
         await fail_run(db, run, f"Sub-workflow '{key}' could not start: {error}")

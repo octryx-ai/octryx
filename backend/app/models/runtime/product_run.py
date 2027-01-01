@@ -7,8 +7,8 @@ import uuid
 from sqlalchemy import CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 RUN_STATE_REQUESTED = "requested"
@@ -42,6 +42,8 @@ RUN_STATES: tuple[str, ...] = (
     RUN_STATE_WAITING_APPROVAL,
     RUN_STATE_INCOMPLETE,
 )
+# Storable, but no live turn reaches them: a reader never shows one as a success.
+RESERVED_STATES = frozenset({RUN_STATE_VERIFYING, RUN_STATE_COMPLETED})
 
 RUN_END_REASONS: tuple[str, ...] = (
     "gate_denied",

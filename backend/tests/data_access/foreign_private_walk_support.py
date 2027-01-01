@@ -23,6 +23,7 @@ from tests.workspace_id_route_support import _TIMESTAMP, answer_text, refusal_co
 WORKSPACE_PARAMS = frozenset({"workspace_id", "project_id"})
 # The tables a path parameter can name; the walker tries the seeded row of each.
 ID_PARAMS: dict[str, tuple[str, ...]] = {
+    "case_id": ("knowledge_answer_corrections",),
     "session_id": ("sessions",),
     "work_item_id": ("work_items",),
     "run_id": ("workflow_runs", "agent_chain_runs", "product_runs"),

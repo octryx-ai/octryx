@@ -8,14 +8,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..litellm.alias_catalog import AliasEntry
-from ..litellm.errors import (
+from ...gateway_contract.alias_entry import AliasEntry
+from ...gateway_contract.errors import (
     GATEWAY_STATE_FALLBACK_VIOLATION,
     GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
     GATEWAY_STATE_UNAVAILABLE,
 )
-from .refusals import ANTHROPIC_ERROR_TYPES, ERROR_TYPE_API
-from .sse_framing import split_sse_event, sse_event_fields
+from ...gateway_contract.refusals import ANTHROPIC_ERROR_TYPES, ERROR_TYPE_API
+from .sse_framing import last_sse_event, split_sse_event, sse_event_fields
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +109,10 @@ def gateway_error_event(error_type: str) -> bytes:
     return _encode_event("error", {"type": "error", "error": {"type": kind, "message": message}})
 
 
+def interrupted_message(kind: str) -> str:
+    return f"Octryx gateway: upstream_stream_interrupted ({kind}). The model stream broke off; the answer is partial."
+
+
 class SseRelay:
     _PARSED = frozenset({"message_start", "message_delta", "message_stop", "content_block_start",
                          "content_block_delta", "error"})
@@ -137,8 +141,13 @@ class SseRelay:
         return out
 
     def finish(self) -> list[bytes]:
-        raw, self._buffer = self._buffer, b""
-        return self._handle(raw) if raw.strip() else []
+        raw, self._buffer = last_sse_event(self._buffer), b""
+        return self._handle(raw) if raw else []
+
+    def interrupted(self) -> list[bytes]:
+        self.observation.upstream_error_type = ERROR_TYPE_API
+        return [_encode_event("error", {"type": "error", "error": {
+            "type": ERROR_TYPE_API, "message": interrupted_message(ERROR_TYPE_API)}})]
 
     def _handle(self, raw: bytes) -> list[bytes]:
         name, data = sse_event_fields(raw)
@@ -167,6 +176,10 @@ class SseRelay:
                 raise RelayRefused(GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION, REASON_MISSING_MESSAGE_START)
             pending, self._pending = self._pending, []
             return [*pending, self._message_start(payload)]
+        if self.observation.upstream_error_type:
+            # The error ended the answer for the client; what still arrives only counts as usage.
+            self.observation.add_usage(payload.get("usage"))
+            return []
         return [self._observe(name, payload, raw)]
 
     def _message_start(self, payload: Mapping[str, Any]) -> bytes:
@@ -202,7 +215,8 @@ class SseRelay:
             observation.stream_completed = True
         elif name == "error":
             error = payload.get("error")
-            observation.upstream_error_type = str(error.get("type") or "") if isinstance(error, Mapping) else ""
+            kind = str(error.get("type") or "") if isinstance(error, Mapping) else ""
+            observation.upstream_error_type = kind or ERROR_TYPE_API
             return gateway_error_event(observation.upstream_error_type)
         return raw
 
@@ -235,6 +249,7 @@ __all__ = [
     "RelayRefused",
     "SseRelay",
     "gateway_error_event",
+    "interrupted_message",
     "model_match",
     "relay_json_message",
 ]

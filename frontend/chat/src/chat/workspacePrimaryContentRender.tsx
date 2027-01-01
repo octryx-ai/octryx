@@ -1,4 +1,5 @@
 // The transcript, composer and controls of the workspace's primary section, rendered from its props.
+import { TimelineJumpScope } from "./messageTimelineJump";
 import { WorkspacePrimaryContent } from "./WorkspacePrimaryContent";
 
 type WorkspacePrimaryContentProps = any;
@@ -31,5 +32,9 @@ export function renderWorkspacePrimaryContent(props: WorkspacePrimaryContentProp
   const forwarded = Object.fromEntries(
     FORWARDED_PROPS.map((name) => [name, name === "setSelectedAgentId" ? props.handleAgentSelection : props[name]]),
   );
-  return <WorkspacePrimaryContent {...forwarded} />;
+  return (
+    <TimelineJumpScope>
+      <WorkspacePrimaryContent {...forwarded} />
+    </TimelineJumpScope>
+  );
 }

@@ -11,7 +11,8 @@ from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.ingestion.text_ingest import ingest_text_source
 from app.services.knowledge.ledger.errors import EvidenceLedgerState
 from app.services.knowledge.projection.projector import EvidenceProjector
-from app.services.mcp_governed_knowledge import McpCaller, run_governed_mcp_tool
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import run_governed_mcp_tool
 from app.tools.knowledge_evidence._scope import STATE_MESSAGES
 from app.tools.knowledge_evidence.search import KnowledgeSearchTool
 from tests.knowledge_evidence_runtime_support import build_runtime

@@ -1,9 +1,4 @@
-// Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/workItemPilot.test.mjs
-//
-// Review "Nachprüfung" W1–W3 (Work items) and D1/D2 (Documents): cards and tables show our state, never the raw Jira
-// status; the Work Item detail is the design system's side panel (Overview | Activity | Jira, Open as page) with Open
-// in Jira, Close item and Start workflow in its header and the Jira fields only on the Jira tab; the four KPI tiles are
-// gone; a document title never leaves the app and the Documents page has one title.
+// Work items and documents use the product state, with source details on their own tab.
 process.env.TZ = "Europe/Zurich";
 
 import assert from "node:assert/strict";
@@ -102,7 +97,8 @@ test("rendered table: a State column with our state, never the raw Jira status (
 });
 
 test("rendered table: newest first, Done hidden until asked, 50 rows per page, the row opens the panel", () => {
-  const { WorkTable, workTableRows } = load("chat/work/WorkAreaViews.tsx");
+  const { WorkTable } = load("chat/work/WorkAreaViews.tsx");
+  const { workTableRows } = load("chat/work/workTableRows.ts");
   const day = (n) => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000).toISOString();
   const items = [];
   for (let index = 0; index < 120; index += 1) {
@@ -232,6 +228,8 @@ test("rendered detail: Start workflow opens the start form on Overview, Cancel p
     const start = byTestId(view.root, "work-run-start-button")[0];
     assert.equal(start.props.disabled, false);
     await act(async () => { start.props.onClick(); });
+    assert.equal(srv.calls.some((call) => call.method === "POST"), false);
+    await act(async () => { byTestId(view.root, "work-run-confirm-start")[0].props.onClick(); });
     await flush();
     const post = srv.calls.find((call) => call.method === "POST" && call.url === "/api/v1/workflow-runs");
     assert.ok(post, "the run is started");

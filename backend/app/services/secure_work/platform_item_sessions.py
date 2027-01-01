@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, User, WorkItem
 from ...time_utils import utc_now
+from ..gateway_contract.agent import EXTERNAL_AGENT_TYPE
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ async def link_session_to_work_item(
         await db.execute(
             select(Session)
             .where(
-                Session.agent_type == "external_agent",
+                Session.agent_type == EXTERNAL_AGENT_TYPE,
                 Session.metadata_["client_session_id"].as_string() == normalized,
             )
             .limit(1)
@@ -71,7 +72,7 @@ async def resolve_linkable_session(
         await db.execute(
             select(Session)
             .where(
-                Session.agent_type == "external_agent",
+                Session.agent_type == EXTERNAL_AGENT_TYPE,
                 Session.user_id == current_user.id,
                 Session.project_id == item.project_id,
                 Session.metadata_["client_session_id"].as_string() == normalized,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -12,7 +13,8 @@ from app.services.design_artifact.crud import create_design_trace_link, list_des
 
 from ...models import CodeRepository, DesignArtifact
 from .fetch import fetch_delivery_source_items_with_status
-from .workflows import ALLOWED_PROVIDERS
+from .provider_selection import installed_selection
+from .sources import FetchFn, delivery_sources
 
 TEXT_RULES = ["artifact_titles", "artifact_summaries", "task_titles"]
 
@@ -23,13 +25,15 @@ async def load_sync_base(
     project_id: str,
     providers: list[str] | None,
 ) -> tuple[list[CodeRepository], list[dict[str, Any]], set[tuple[str, str, str, str]]]:
+    # Refused before anything is read when a named provider is not installed.
+    selected = installed_selection(providers)
     repositories = (
         (
             await db.execute(
                 select(CodeRepository).where(
                     CodeRepository.project_id == project_id,
                     CodeRepository.is_active.is_(True),
-                    CodeRepository.provider.in_(providers or ["github", "bitbucket"]),
+                    CodeRepository.provider.in_(selected),
                 )
             )
         )
@@ -69,6 +73,7 @@ class SyncRun:
     mode: str
     limit_per_repository: int
     existing_keys: set[tuple[str, str, str, str]]
+    fetchers: Mapping[str, FetchFn] | None = None
     created_links: list[dict[str, Any]] = field(default_factory=list)
     scanned_repositories: list[str] = field(default_factory=list)
     fetch_failures: list[dict[str, Any]] = field(default_factory=list)
@@ -81,7 +86,8 @@ class SyncRun:
             repo=repo,
             source_kind=source_kind,
             limit_per_repository=self.limit_per_repository,
-            allowed_providers=ALLOWED_PROVIDERS,
+            allowed_providers=set(delivery_sources()),
+            fetchers=self.fetchers,
         )
         items = fetch_outcome.items
         if fetch_outcome.failure:

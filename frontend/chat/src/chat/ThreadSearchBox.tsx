@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
 
+import { text, useLocale } from "../i18n/index";
 import { SearchIcon } from "./ChatShellIcons";
 
 /** Always visible; `/` focuses it from anywhere outside a text field, Esc clears it. */
 export function ThreadSearchBox({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const label = text(useLocale(), "Search all chats", "Alle Chats durchsuchen");
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -26,8 +28,8 @@ export function ThreadSearchBox({ value, onChange }: { value: string; onChange: 
         ref={inputRef}
         type="search"
         value={value}
-        placeholder="Search all chats"
-        aria-label="Search all chats"
+        placeholder={label}
+        aria-label={label}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Escape" && value) {

@@ -28,7 +28,6 @@ import {
 import {
   analysisSettingsError,
   analysisSettingsPayload,
-  intakeErrorText,
   readAnalysisSettings,
 } from "../../src/chat/work/incident/incidentSettingsModel.ts";
 import {
@@ -237,9 +236,13 @@ function makeLoader(extra = {}, stubs = {}) {
   return (relative) => load(path.join(SRC, relative));
 }
 
+// Both work connectors are installed; the list itself is not one of the calls these tests count.
+const INSTALLED = { native: ["jira", "servicenow"].map((key) => ({ key, label: key, knowledge: true, tools: 1 })) };
+
 function server(answer) {
   const calls = [];
   const fetch = async (url, init = {}) => {
+    if (String(url).endsWith("/installed-connectors")) return { ok: true, status: 200, json: async () => INSTALLED };
     const call = { url: String(url), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null };
     calls.push(call);
     const { status, body } = answer(call);

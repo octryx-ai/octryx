@@ -2,23 +2,11 @@
 import type { UseAdminAgentFormsArgs } from "./useAdminAgentForms.types";
 import type { useAdminAgentState } from "./useAdminAgentState";
 
-export function adminAgentFormsArgs(
-  readJson: UseAdminAgentFormsArgs["readJson"],
-  agentModes: UseAdminAgentFormsArgs["agentModes"],
-  agentState: ReturnType<typeof useAdminAgentState>,
-): UseAdminAgentFormsArgs {
+type AdminAgentState = ReturnType<typeof useAdminAgentState>;
+
+/** The fields of the agent itself. */
+function agentFormFields(agentState: AdminAgentState) {
   return {
-    readJson,
-    agentModes,
-    panelAgents: agentState.panelAgents,
-    setPanelAgents: agentState.setPanelAgents,
-    selectedAgentPanelId: agentState.selectedAgentPanelId,
-    setSelectedAgentPanelId: agentState.setSelectedAgentPanelId,
-    agentBuilderMeta: agentState.agentBuilderMeta,
-    setAgentBuilderMeta: agentState.setAgentBuilderMeta,
-    setShowAgentForm: agentState.setShowAgentForm,
-    editingAgent: agentState.editingAgent,
-    setEditingAgent: agentState.setEditingAgent,
     agentFormName: agentState.agentFormName,
     setAgentFormName: agentState.setAgentFormName,
     agentFormDescription: agentState.agentFormDescription,
@@ -55,6 +43,12 @@ export function adminAgentFormsArgs(
     setAgentFormActive: agentState.setAgentFormActive,
     setAgentFormLoading: agentState.setAgentFormLoading,
     setAgentFormError: agentState.setAgentFormError,
+  };
+}
+
+/** The fields of one step of the agent. */
+function agentStepFormFields(agentState: AdminAgentState) {
+  return {
     agentStepFormFor: agentState.agentStepFormFor,
     setAgentStepFormFor: agentState.setAgentStepFormFor,
     editingAgentStep: agentState.editingAgentStep,
@@ -75,5 +69,27 @@ export function adminAgentFormsArgs(
     setAgentStepFormEnabled: agentState.setAgentStepFormEnabled,
     setAgentStepFormLoading: agentState.setAgentStepFormLoading,
     setAgentStepFormError: agentState.setAgentStepFormError,
+  };
+}
+
+export function adminAgentFormsArgs(
+  readJson: UseAdminAgentFormsArgs["readJson"],
+  agentModes: UseAdminAgentFormsArgs["agentModes"],
+  agentState: AdminAgentState,
+): UseAdminAgentFormsArgs {
+  return {
+    readJson,
+    agentModes,
+    panelAgents: agentState.panelAgents,
+    setPanelAgents: agentState.setPanelAgents,
+    selectedAgentPanelId: agentState.selectedAgentPanelId,
+    setSelectedAgentPanelId: agentState.setSelectedAgentPanelId,
+    agentBuilderMeta: agentState.agentBuilderMeta,
+    setAgentBuilderMeta: agentState.setAgentBuilderMeta,
+    setShowAgentForm: agentState.setShowAgentForm,
+    editingAgent: agentState.editingAgent,
+    setEditingAgent: agentState.setEditingAgent,
+    ...agentFormFields(agentState),
+    ...agentStepFormFields(agentState),
   };
 }

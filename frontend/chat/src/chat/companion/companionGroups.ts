@@ -1,4 +1,4 @@
-import type { AttentionGroups, AttentionItem, AttentionKind, RunningAgent } from "./companionTypes";
+import type { AttentionGroups, AttentionItem, AttentionKind, RunningAgent } from "../../features/companion/companionTypes";
 
 export const NEEDS_YOU: AttentionKind[] = ["question", "gate", "device_approval", "handover", "pool"];
 
@@ -28,7 +28,7 @@ export function groupAttention(items: AttentionItem[], running: RunningAgent[]):
   return { needs, problems, running: runs, done };
 }
 
-/** The one count rule: the badge and the header count what needs you plus the problems, each run once. */
+/** Cards that need you plus problem cards, each run once; the badge adds runs without a card (attentionCount). */
 export const badgeCount = (items: AttentionItem[]) => {
   const groups = groupAttention(items, []);
   return groups.needs.length + groups.problems.length;

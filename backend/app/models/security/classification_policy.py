@@ -6,7 +6,7 @@ import uuid
 
 from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 from ..runtime.governed_revision import (
     REVISION_STATES,

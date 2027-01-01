@@ -1,4 +1,4 @@
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import { hasOpenConflicts } from "./skillCatalogModel";
 import { SkillReviewerSection } from "./SkillReviewerSection";
 import { ReviewChanges, ReviewSummary, ReviewTimeline } from "./SkillReviewParts";

@@ -29,9 +29,9 @@ from ...models import (
 )
 from ...time_utils import ensure_utc, utc_now, utc_now_aware
 from ..api_key.route_scopes import route_named_scopes
-from ..api_key.service import _hash_api_key, future_expiry, generate_api_key_value, serialize_api_key
-from ..project.private_workspace import is_private
+from ..api_key.service import future_expiry, new_api_key, serialize_api_key
 from ..secret import encrypt_secret
+from ..workspace_access.private_workspace import is_private
 from ..workspace_authorization import authorize_workspace
 from .principal import create_principal, principal_display_name
 
@@ -219,11 +219,9 @@ async def new_callback_secret(db: AsyncSession, user: User, workspace_id: str, i
 
 async def _issue(db: AsyncSession, integration: WorkspaceIntegration, name: str,
                  expires_at: datetime | None) -> tuple[APIKey, str]:
-    raw_key, key_prefix = generate_api_key_value()
-    key = APIKey(user_id=integration.principal_user_id, project_id=integration.project_id,
-                 integration_id=integration.id, key_hash=_hash_api_key(raw_key), key_prefix=key_prefix,
-                 name=name, scopes=list(integration.scopes or []),
-                 expires_at=ensure_utc(expires_at) if expires_at else None)
+    key, raw_key = new_api_key(user_id=integration.principal_user_id, project_id=integration.project_id,
+                               integration_id=integration.id, name=name, scopes=list(integration.scopes or []),
+                               expires_at=expires_at)
     db.add(key)
     await db.flush()
     return key, raw_key

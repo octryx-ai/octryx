@@ -79,7 +79,7 @@ async def test_call_agent_run_keeps_the_typed_denial_instead_of_a_generic_apolog
 
 
 async def test_the_pre_turn_denial_is_not_lost_behind_a_later_provider_failure():
-    from app.web._helpers.chat_turn_start import _pre_turn_dispatch_failure
+    from app.web.chat.task_generation import _pre_turn_dispatch_failure
 
     denial = {"status": "denied", "dispatch_owner": "chat_turn_task_extraction", "dispatched": False}
 
@@ -105,6 +105,7 @@ async def test_knowledge_retrieval_keeps_the_graph_denial_as_a_typed_payload(
     from app.services import control_plane_service
     from app.tools.context import ToolContext
     from app.tools.knowledge_impl._knowledge_retrieve import KnowledgeRetrieveTool
+    from tests.knowledge_evidence_seed_support import seed_member
 
     project = await _project(db, policy={})
     monkeypatch.setattr(
@@ -112,7 +113,7 @@ async def test_knowledge_retrieval_keeps_the_graph_denial_as_a_typed_payload(
     )
     monkeypatch.setattr("app.agent.providers.get_provider", _ForbiddenProviderFactory())
     context = ToolContext(
-        user_id="u1",
+        user_id=await seed_member(db, workspace_id=project.id),
         project_ids=[project.id],
         roles=[],
         session_id="s1",

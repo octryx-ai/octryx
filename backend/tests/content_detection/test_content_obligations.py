@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.models import PolicyDecisionLog
 from app.services.model_gateway.inbound import upstream as inbound_upstream
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from tests.agent_gateway.seat_presence_support import (
     SEAT,
     _found_anywhere,

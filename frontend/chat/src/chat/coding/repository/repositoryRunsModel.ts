@@ -1,10 +1,11 @@
 // Read only when the panel opens: a Runs column would cost one request per row on page load.
 
+import { text, type Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
-import type { SeatFigures } from "../../cost/seatEquivalent";
+import type { SeatFigures } from "../../../features/cost/seatEquivalent";
 import { costText, runName, runSeat, runTone, statusWord, type WorkRunRow } from "../../work/workRunsModel";
-import { chatSessionHref } from "../../workflowRun/workflowRunModel";
-import { WORKFLOW_RUNS_PATH } from "../../workflowRun/workflowRunRequests";
+import { chatSessionHref } from "../../../features/workflowRun/workflowRunModel";
+import { WORKFLOW_RUNS_PATH } from "../../../features/workflowRun/workflowRunRequests";
 
 export const RECENT_RUNS = 10;
 
@@ -36,8 +37,8 @@ export function recentRepositoryRuns(runs: RepositoryRun[], limit = RECENT_RUNS)
     }));
 }
 
-export function runsCountText(total: number, shown: number): string {
-  return total > shown ? `The latest ${shown} of ${total} runs.` : "";
+export function runsCountText(total: number, shown: number, locale: Locale = "en"): string {
+  return total > shown ? text(locale, `The latest ${shown} of ${total} runs.`, `Die neusten ${shown} von ${total} Läufen.`) : "";
 }
 
 export function runsErrorText(message: string): string {

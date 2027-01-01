@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { SchemaField, type WidgetProps } from "./SchemaField";
+import type { NestedField, WidgetProps } from "./schemaFieldTypes";
 import { newEntryValue } from "./schemaDefaults";
 import { useSchemaFormContext } from "./schemaFormContext";
 import type { JsonSchema } from "./schemaFormTypes";
@@ -14,6 +14,33 @@ function itemSchema(model: WidgetProps["model"]): JsonSchema {
 
 function listValue(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function TagChips({ items, label, disabled, onRemove }: {
+  items: unknown[];
+  label: string;
+  disabled: boolean | undefined;
+  onRemove: (index: number) => void;
+}) {
+  return (
+    <ul className="schema-form__chips" aria-label={label}>
+      {items.map((item, index) => (
+        <li key={`${index}-${String(item)}`} className="schema-form__chip">
+          <span>{typeof item === "string" ? item : JSON.stringify(item)}</span>
+          {!disabled ? (
+            <button
+              type="button"
+              className="schema-form__chip-remove"
+              aria-label={`Remove ${typeof item === "string" ? item : JSON.stringify(item)}`}
+              onClick={() => onRemove(index)}
+            >
+              ×
+            </button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function SchemaTagsWidget(props: WidgetProps) {
@@ -31,23 +58,8 @@ export function SchemaTagsWidget(props: WidgetProps) {
   return (
     <div className="schema-form__tags" id={disabled ? id : undefined} aria-describedby={disabled ? props.describedBy : undefined}>
       {items.length ? (
-        <ul className="schema-form__chips" aria-label={model.label}>
-          {items.map((item, index) => (
-            <li key={`${index}-${String(item)}`} className="schema-form__chip">
-              <span>{typeof item === "string" ? item : JSON.stringify(item)}</span>
-              {!disabled ? (
-                <button
-                  type="button"
-                  className="schema-form__chip-remove"
-                  aria-label={`Remove ${typeof item === "string" ? item : JSON.stringify(item)}`}
-                  onClick={() => onChange(emptyCollectionValue(items.filter((_, other) => other !== index), model.required))}
-                >
-                  ×
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <TagChips items={items} label={model.label} disabled={disabled}
+          onRemove={(index) => onChange(emptyCollectionValue(items.filter((_, other) => other !== index), model.required))} />
       ) : disabled ? (
         <p className="schema-form__help">None.</p>
       ) : null}
@@ -107,7 +119,7 @@ export function SchemaChecklistWidget(props: WidgetProps) {
   );
 }
 
-export function SchemaItemsWidget({ model, value, onChange }: WidgetProps) {
+export function SchemaItemsWidget({ Field, model, value, onChange }: WidgetProps & NestedField) {
   const { root, disabled } = useSchemaFormContext();
   const items = listValue(value);
   const schema = itemSchema(model);
@@ -115,7 +127,7 @@ export function SchemaItemsWidget({ model, value, onChange }: WidgetProps) {
     <div className="schema-form__items">
       {items.map((item, index) => (
         <div key={index} className="schema-form__item">
-          <SchemaField
+          <Field
             pointer={joinPointer(model.pointer, index)}
             name={`${model.label} ${index + 1}`}
             label={`${model.label} ${index + 1}`}
@@ -148,9 +160,49 @@ export function SchemaItemsWidget({ model, value, onChange }: WidgetProps) {
   );
 }
 
-export function SchemaMapWidget(props: WidgetProps) {
+function NewMapEntry({ id, model, describedBy, draftKey, problem, onDraftKey, onAdd }: Pick<WidgetProps, "id" | "model" | "describedBy"> & {
+  draftKey: string;
+  problem: string | undefined;
+  onDraftKey: (key: string) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="schema-form__field">
+      <div className="schema-form__row">
+        <input
+          id={id}
+          type="text"
+          className={controlClass({ model: { ...model, mono: true }, invalid: Boolean(problem) })}
+          aria-label={`New ${inlineLabel(model.label)} key`}
+          aria-describedby={problem ? `${id}-key-problem` : describedBy}
+          aria-invalid={Boolean(problem) || undefined}
+          value={draftKey}
+          placeholder="New key"
+          spellCheck={false}
+          onChange={(event) => onDraftKey(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onAdd();
+            }
+          }}
+        />
+        <button type="button" className="admin-panel__action-btn" disabled={!draftKey || Boolean(problem)} onClick={onAdd}>
+          Add entry
+        </button>
+      </div>
+      {problem ? (
+        <p id={`${id}-key-problem`} className="schema-form__error">
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function SchemaMapWidget(props: WidgetProps & NestedField) {
   const { root, disabled } = useSchemaFormContext();
-  const { model, value, onChange, id } = props;
+  const { Field, model, value, onChange, id } = props;
   const [draftKey, setDraftKey] = useState("");
   const entries = isRecord(value) ? value : {};
   const valueSchema = mapValueSchema(model.schema) ?? {};
@@ -164,7 +216,7 @@ export function SchemaMapWidget(props: WidgetProps) {
     <div className="schema-form__map">
       {Object.keys(entries).map((key) => (
         <div key={key} className="schema-form__item">
-          <SchemaField
+          <Field
             pointer={joinPointer(model.pointer, key)}
             name={key}
             label={key}
@@ -187,36 +239,8 @@ export function SchemaMapWidget(props: WidgetProps) {
         </div>
       ))}
       {!disabled ? (
-        <div className="schema-form__field">
-          <div className="schema-form__row">
-            <input
-              id={id}
-              type="text"
-              className={controlClass({ model: { ...model, mono: true }, invalid: Boolean(problem) })}
-              aria-label={`New ${inlineLabel(model.label)} key`}
-              aria-describedby={problem ? `${id}-key-problem` : props.describedBy}
-              aria-invalid={Boolean(problem) || undefined}
-              value={draftKey}
-              placeholder="New key"
-              spellCheck={false}
-              onChange={(event) => setDraftKey(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  add();
-                }
-              }}
-            />
-            <button type="button" className="admin-panel__action-btn" disabled={!draftKey || Boolean(problem)} onClick={add}>
-              Add entry
-            </button>
-          </div>
-          {problem ? (
-            <p id={`${id}-key-problem`} className="schema-form__error">
-              {problem}
-            </p>
-          ) : null}
-        </div>
+        <NewMapEntry id={id} model={model} describedBy={props.describedBy} draftKey={draftKey} problem={problem}
+          onDraftKey={setDraftKey} onAdd={add} />
       ) : Object.keys(entries).length ? null : (
         <p className="schema-form__help">None.</p>
       )}

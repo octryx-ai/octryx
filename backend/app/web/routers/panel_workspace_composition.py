@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._projects import (
+from app.schemas.admin.admin_panel import (
     WorkspaceAssignmentControlsUpdateRequest,
     WorkspaceCompositionBindingUpdateRequest,
     WorkspacePolicyUpdateRequest,
@@ -21,7 +21,7 @@ from app.services.workspace_composition.admin_api import (
 )
 from app.services.workspace_composition.admin_api import update_workspace_binding as admin_update_workspace_binding
 from app.services.workspace_composition.admin_api import update_workspace_policy as admin_update_workspace_policy
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -32,7 +32,7 @@ async def panel_get_workspace_composition(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_get_workspace_composition_payload(db, workspace_id=project_id))
 
 
@@ -42,7 +42,7 @@ async def panel_get_workspace_composition_diagnostics(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_get_workspace_composition_diagnostics(db, workspace_id=project_id))
 
 
@@ -54,7 +54,7 @@ async def panel_update_workspace_binding(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_workspace_binding(
             db,
@@ -72,7 +72,7 @@ async def panel_update_workspace_policy(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_workspace_policy(
             db,
@@ -89,7 +89,7 @@ async def panel_update_workspace_assignment_controls(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_workspace_assignment_controls(
             db,

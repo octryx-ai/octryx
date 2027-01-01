@@ -7,7 +7,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from .agent_reply_contract_model import NamedSchema
+from .agent_reply_contract_model import NamedSchema, matches_named
 from .agent_reply_contract_types import ArrayField, PrimitiveField, ReplyContract, TextContract
 
 REPLY_CONTRACT_FIELD = "reply_contract"
@@ -101,6 +101,11 @@ def normalize_reply_contract(value: Any) -> ReplyContract:
     }
     _named_schema(canonical)
     return canonical
+
+
+def matches_reply_contract(value: Any, contract: Mapping[str, Any]) -> bool:
+    # ``contract`` is a normalized ``json_object`` contract.
+    return matches_named(value, _SCHEMA_NAME, {_SCHEMA_NAME: _named_schema(contract)})
 
 
 def _named_schema(contract: Mapping[str, Any]) -> NamedSchema:

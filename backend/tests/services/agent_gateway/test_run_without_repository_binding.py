@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.agent_gateway.repository_root import run_repository_refusal
-from app.services.knowledge.sources.sync.git_hosts import RepositoryLocation
+from app.services.repository_hosts import RepositoryLocation
+from app.services.workflow_runs.repository_root import run_repository_refusal
 
 
 @pytest.mark.asyncio

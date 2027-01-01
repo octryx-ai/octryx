@@ -1,76 +1,78 @@
 // Engineering knowledge packs: evidence lists, the source evidence table and the review of a retrievable item.
+import { text as t, useLocale } from "../../i18n/index";
+import { codeText } from "./engineeringKnowledgeCodeText";
 import type { EngineeringKnowledgeItem, EngineeringKnowledgeSource } from "../types/engineeringKnowledgeTypes";
 
+type EvidenceRecord = {
+  source_key?: string;
+  title?: string;
+  source_uri?: string;
+  source_type?: string;
+  trust_tier?: string;
+  checksum?: string;
+  raw_archive_path?: string;
+  parsed_archive_path?: string;
+  evidence_archive_path?: string;
+  fetch_status?: string;
+  freshness_status?: string;
+};
+
+function EvidenceEntry({ evidence }: { evidence: EvidenceRecord }) {
+  const locale = useLocale();
+  return (
+    <div
+      style={{
+        borderLeft: "2px solid var(--border-soft)",
+        paddingLeft: "0.5rem",
+      }}
+    >
+      <div>
+        <span style={{ fontFamily: "monospace" }}>
+          {evidence.source_key ?? t(locale, "source", "Quelle")}
+        </span>
+        {" · "}
+        {evidence.trust_tier ? codeText(locale, evidence.trust_tier) : t(locale, "unknown", "unbekannt")}
+        {evidence.source_type ? ` · ${evidence.source_type}` : ""}
+        {evidence.fetch_status ? ` · ${evidence.fetch_status}` : ""}
+        {evidence.freshness_status
+          ? ` · ${evidence.freshness_status}`
+          : ""}
+      </div>
+      {evidence.title && <div>{evidence.title}</div>}
+      {evidence.source_uri && (
+        <div style={{ wordBreak: "break-all", color: "var(--text-muted)" }}>
+          URI: {evidence.source_uri}
+        </div>
+      )}
+      {(evidence.evidence_archive_path ||
+        evidence.raw_archive_path ||
+        evidence.parsed_archive_path) && (
+        <div style={{ wordBreak: "break-all", color: "var(--text-muted)" }}>
+          {t(locale, "Archive:", "Archiv:")}{" "}
+          {evidence.evidence_archive_path ??
+            evidence.parsed_archive_path ??
+            evidence.raw_archive_path}
+        </div>
+      )}
+      {evidence.checksum && (
+        <div style={{ wordBreak: "break-all", color: "var(--text-muted)" }}>
+          {t(locale, "Checksum: ", "Prüfsumme: ")}{evidence.checksum}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EvidenceList({ value }: { value: unknown }) {
+  const locale = useLocale();
   if (!Array.isArray(value) || value.length === 0) {
-    return <span style={{ color: "var(--status-error)" }}>missing</span>;
+    return <span style={{ color: "var(--status-error)" }}>{t(locale, "missing", "fehlt")}</span>;
   }
   return (
     <div style={{ display: "grid", gap: "0.35rem" }}>
-      {value.map((item, index) => {
-        const evidence = item as {
-          source_key?: string;
-          title?: string;
-          source_uri?: string;
-          source_type?: string;
-          trust_tier?: string;
-          checksum?: string;
-          raw_archive_path?: string;
-          parsed_archive_path?: string;
-          evidence_archive_path?: string;
-          fetch_status?: string;
-          freshness_status?: string;
-        };
-        return (
-          <div
-            key={index}
-            style={{
-              borderLeft: "2px solid var(--border-soft)",
-              paddingLeft: "0.5rem",
-            }}
-          >
-            <div>
-              <span style={{ fontFamily: "monospace" }}>
-                {evidence.source_key ?? "source"}
-              </span>
-              {" · "}
-              {evidence.trust_tier ?? "unknown"}
-              {evidence.source_type ? ` · ${evidence.source_type}` : ""}
-              {evidence.fetch_status ? ` · ${evidence.fetch_status}` : ""}
-              {evidence.freshness_status
-                ? ` · ${evidence.freshness_status}`
-                : ""}
-            </div>
-            {evidence.title && <div>{evidence.title}</div>}
-            {evidence.source_uri && (
-              <div
-                style={{ wordBreak: "break-all", color: "var(--text-muted)" }}
-              >
-                URI: {evidence.source_uri}
-              </div>
-            )}
-            {(evidence.evidence_archive_path ||
-              evidence.raw_archive_path ||
-              evidence.parsed_archive_path) && (
-              <div
-                style={{ wordBreak: "break-all", color: "var(--text-muted)" }}
-              >
-                Archive:{" "}
-                {evidence.evidence_archive_path ??
-                  evidence.parsed_archive_path ??
-                  evidence.raw_archive_path}
-              </div>
-            )}
-            {evidence.checksum && (
-              <div
-                style={{ wordBreak: "break-all", color: "var(--text-muted)" }}
-              >
-                Checksum: {evidence.checksum}
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {value.map((item, index) => (
+        <EvidenceEntry key={index} evidence={item as EvidenceRecord} />
+      ))}
     </div>
   );
 }
@@ -80,10 +82,11 @@ export function SourceEvidenceTable({
 }: {
   sources: EngineeringKnowledgeSource[];
 }) {
+  const locale = useLocale();
   if (sources.length === 0) {
     return (
       <div style={{ fontSize: "var(--ds-text-xs)", color: "var(--status-error)" }}>
-        No pack-level source evidence is attached to this version.
+        {t(locale, "No pack-level source evidence is attached to this version.", "Dieser Version sind keine Quellennachweise auf Paketebene beigefügt.")}
       </div>
     );
   }
@@ -113,16 +116,16 @@ export function SourceEvidenceTable({
               URI: {source.source_uri}
             </div>
             <div style={{ wordBreak: "break-all" }}>
-              Evidence archive: {source.evidence_archive_path ?? "—"}
+              {t(locale, "Evidence archive: ", "Nachweisarchiv: ")}{source.evidence_archive_path ?? "—"}
             </div>
             <div style={{ wordBreak: "break-all" }}>
-              Raw archive: {source.raw_archive_path ?? "—"}
+              {t(locale, "Raw archive: ", "Rohdatenarchiv: ")}{source.raw_archive_path ?? "—"}
             </div>
             <div style={{ wordBreak: "break-all" }}>
-              Parsed archive: {source.parsed_archive_path ?? "—"}
+              {t(locale, "Parsed archive: ", "Archiv der ausgewerteten Daten: ")}{source.parsed_archive_path ?? "—"}
             </div>
             <div style={{ wordBreak: "break-all" }}>
-              Checksum: {source.checksum ?? "—"}
+              {t(locale, "Checksum: ", "Prüfsumme: ")}{source.checksum ?? "—"}
             </div>
           </div>
         </details>
@@ -132,6 +135,7 @@ export function SourceEvidenceTable({
 }
 
 export function RetrievableItemReview({ item }: { item: EngineeringKnowledgeItem }) {
+  const locale = useLocale();
   return (
     <details
       style={{
@@ -146,8 +150,8 @@ export function RetrievableItemReview({ item }: { item: EngineeringKnowledgeItem
         <strong>{item.title}</strong>
         <span style={{ color: "var(--text-muted)" }}>
           {" "}
-          · rank {item.retrieval_rank} ·{" "}
-          {item.evidence_status ?? "unknown evidence"}
+          {t(locale, "· rank ", "· Rang ")}{item.retrieval_rank} ·{" "}
+          {item.evidence_status ?? t(locale, "unknown evidence", "Nachweis unbekannt")}
         </span>
       </summary>
       {item.summary && (
@@ -156,11 +160,11 @@ export function RetrievableItemReview({ item }: { item: EngineeringKnowledgeItem
         </div>
       )}
       <div style={{ marginTop: "0.45rem" }}>
-        <p className="user-edit-panel__section-label">Evidence</p>
+        <p className="user-edit-panel__section-label">{t(locale, "Evidence", "Nachweise")}</p>
         <EvidenceList value={item.evidence ?? item.metadata?.evidence} />
       </div>
       <div style={{ marginTop: "0.45rem" }}>
-        <p className="user-edit-panel__section-label">Content Preview</p>
+        <p className="user-edit-panel__section-label">{t(locale, "Content Preview", "Inhaltsvorschau")}</p>
         <pre
           style={{
             whiteSpace: "pre-wrap",
@@ -174,7 +178,7 @@ export function RetrievableItemReview({ item }: { item: EngineeringKnowledgeItem
       </div>
       {Object.keys(item.metadata || {}).length > 0 && (
         <details style={{ marginTop: "0.45rem" }}>
-          <summary>Metadata JSON</summary>
+          <summary>{t(locale, "Metadata JSON", "Metadaten (JSON)")}</summary>
           <pre
             style={{
               whiteSpace: "pre-wrap",

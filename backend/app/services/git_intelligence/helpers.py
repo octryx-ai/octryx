@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-JIRA_TICKET_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
+TICKET_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 
 
 def find_repo_root(cwd: Path) -> Path:

@@ -14,7 +14,7 @@ from ....models import ConnectorNamedConnection, Project
 from ...named_connections.contract import DEFAULT_CONNECTION_NAME, NamedConnectionError, require_connector
 from ...named_connections.descriptors import DESCRIPTORS, descriptor_of
 from ...named_connections.store import list_rows, to_value
-from ...named_connections.usage import connection_usage
+from ...named_connections.usage import KnowledgeUsage, connection_usage
 from ...tool_config import get_tool_config
 from .named_connection_unit import public_fields, secret_status
 from .named_connection_workspaces import workspace_connections
@@ -69,8 +69,10 @@ def serialize(row: ConnectorNamedConnection, usage: dict[str, list] | None = Non
     return view
 
 
-async def usage_of_row(db: AsyncSession, row: ConnectorNamedConnection) -> dict[str, list]:
-    usage = await connection_usage(db, str(row.tool_name), row.project_id, [row.id])
+async def usage_of_row(
+    db: AsyncSession, row: ConnectorNamedConnection, *, knowledge_usage: KnowledgeUsage
+) -> dict[str, list]:
+    usage = await connection_usage(db, str(row.tool_name), row.project_id, [row.id], knowledge_usage=knowledge_usage)
     return usage[row.id]
 
 
@@ -89,12 +91,16 @@ async def _inherited(db: AsyncSession, tool: str, project_id: str, own: list) ->
     return inherited
 
 
-async def list_named(db: AsyncSession, *, connector: str, project_id: str | None) -> dict[str, Any]:
+async def list_named(
+    db: AsyncSession, *, connector: str, project_id: str | None, knowledge_usage: KnowledgeUsage
+) -> dict[str, Any]:
     tool = await require_scope(db, connector, project_id)
     entry = await get_tool_config(db, tool, project_id)
     default_config = dict(entry.config or {}) if entry else {}
     rows = await list_rows(db, tool, project_id)
-    usage = await connection_usage(db, tool, project_id, [row.id for row in rows])
+    usage = await connection_usage(
+        db, tool, project_id, [row.id for row in rows], knowledge_usage=knowledge_usage
+    )
     listed: dict[str, Any] = {
         "connector_name": tool,
         "descriptor": descriptor_of(tool).public(),

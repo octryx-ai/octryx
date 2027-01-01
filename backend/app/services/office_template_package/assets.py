@@ -125,6 +125,21 @@ def _asset_index_entry(path: Path, *, category: str) -> dict[str, Any]:
     }
 
 
+def refresh_asset_entry(asset: dict[str, Any], package_root: Path) -> dict[str, Any]:
+    entry = dict(asset)
+    path = Path(str(entry.get("path") or "")).expanduser()
+    if not path.exists():
+        # The package may have moved; an asset whose file is gone keeps its stored metadata.
+        packaged = package_root / "assets" / "media" / path.name
+        if not packaged.exists():
+            return entry
+        path = packaged
+        entry["path"] = str(path)
+    category = str(entry.get("category") or "").strip() or "binary"
+    entry.update(_asset_index_entry(path, category=category))
+    return entry
+
+
 def _extract_media(zip_file: zipfile.ZipFile, package_root: Path) -> dict[str, Any]:
     media_dir = package_root / "assets" / "media"
     media_dir.mkdir(parents=True, exist_ok=True)

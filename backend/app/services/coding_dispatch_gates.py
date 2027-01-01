@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..tools.results import annotate_tool_result_payload
+from app.tool_contracts.results import annotate_tool_result_payload
+
 from .coding_delivery_gate import enforce_coding_delivery_validation
 
 

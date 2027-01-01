@@ -50,34 +50,3 @@
 }
 /* A long line wraps inside the box on a narrow screen instead of running out of it. */
 .run-history__entry > span { min-width: 0; overflow-wrap: anywhere; }
-
-/* The review findings a run went on with, under its "Open findings" line: severity, where, what, the fix muted. */
-.open-findings {
-  flex-basis: 100%;
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.run-history__time ~ .open-findings { margin-left: calc(5ch + 0.75rem); }
-@media (max-width: 640px) {
-  .run-history__time ~ .open-findings { margin-left: 0; }
-}
-.open-findings__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.open-findings__item {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border, currentColor);
-  border-radius: var(--ds-radius-md);
-}
-.open-findings__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.open-findings__place {
-  min-width: 0;
-  font-family: var(--font-mono, monospace);
-  font-size: var(--ds-text-xs);
-  overflow-wrap: anywhere;
-}
-.open-findings__summary { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-.open-findings__fix { margin: 0; font-size: var(--ds-text-xs); color: var(--muted, inherit); overflow-wrap: anywhere; }
-.open-findings > .decision-card__link { justify-self: start; }

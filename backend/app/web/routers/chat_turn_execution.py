@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...agent.runtime_defaults import DEFAULT_AGENT_MODE_KEY
 from ...db import async_session_factory, get_db
 from ...models import Session as AgentSession
+from ...services.session.approval_decision import decide_session_approval
 from ...services.session.turn_execution_summary_service import load_user_turn_execution_summary
 from ...services.workflow_routing.phased_start import (
     ANSWER_OTHER,
@@ -29,9 +30,9 @@ from ...services.workflow_routing.proposal_decision import (
     RESULT_NOT_PENDING,
     pending_workflow_proposal,
 )
-from .._helpers._chat_state_builder import _build_chat_state
-from .._helpers.api_guards import _require_api_user
-from .._helpers.chat_turn_ack_state import _build_chat_turn_ack_state
+from ..chat.state import build_chat_state
+from ..chat.turn_ack import build_chat_turn_ack_state
+from ..route_security import require_active_api_principal
 
 router = APIRouter()
 
@@ -58,7 +59,7 @@ async def chat_turn_execution_summary_api(
     trace_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     summary = await load_user_turn_execution_summary(db, user_id=user.id, trace_id=trace_id)
     if summary is None:
         # Same non-disclosing response as the turn-trace route for unknown and foreign traces.
@@ -142,14 +143,15 @@ async def chat_workflow_proposal_decision_api(
     db: AsyncSession = Depends(get_db),
 ):
     """Answer the pending workflow proposal by deciding its one approval record; idempotent."""
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     if payload.decision != "skip":
         await _prepare_answer(db, session_id=session_id, user_id=user.id, payload=payload)
         if payload.decision == ANSWER_OTHER:
-            return JSONResponse(await _build_chat_state(request, db, user=user, session_id=session_id))
+            return JSONResponse(await build_chat_state(db, user=user, session_id=session_id))
     session_factory = getattr(request.app.state, "async_session_factory", async_session_factory)
     result = await decide_workflow_proposal_approval(
         db,
+        decide_session_approval=decide_session_approval,
         session_id=session_id,
         user_id=user.id,
         proposal_id=payload.proposal_id,
@@ -163,13 +165,12 @@ async def chat_workflow_proposal_decision_api(
     if result.outcome == RESULT_NOT_PENDING:
         raise HTTPException(status_code=409, detail="This workflow proposal is no longer pending")
     if result.outcome == RESULT_ALREADY_DECIDED:
-        state = await _build_chat_state(request, db, user=user, session_id=session_id)
+        state = await build_chat_state(db, user=user, session_id=session_id)
         return JSONResponse({**state, "workflowProposalDecision": RESULT_ALREADY_DECIDED})
     session = await db.get(AgentSession, session_id)
     await db.refresh(session)
     metadata = dict(session.metadata_ or {})
-    state = await _build_chat_turn_ack_state(
-        request,
+    state = await build_chat_turn_ack_state(
         db,
         user=user,
         session=session,

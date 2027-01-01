@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.models import Approval, Role, User, UserRole
 from app.services.auth import create_access_token
 from app.services.policy_engine.custom_policies import check_custom_policies
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 
 BASE = "/api/v1/admin/policy-engine"
 

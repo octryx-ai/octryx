@@ -5,14 +5,30 @@ import {
 } from "./policyEngineApi";
 import { readDraftImpact } from "./policyLifecycleModel";
 import type { DraftImpact } from "./policyLifecycleModel";
-import { readStatus } from "./policyEngineStatus";
-import { readVersion, readVersions, refusalText } from "./policyEngineVersions";
-import type { EngineStatus } from "./policyEngineStatus";
-import type { PolicyVersion } from "./policyEngineVersions";
-import { EMPTY_ENTITIES, readCatalog, readPickerEntities, readPolicyView } from "./policyCatalogModel";
-import type { Catalog, PickerEntities, PolicyView } from "./policyCatalogModel";
+import { readStatus } from "../../../features/policyEngine/policyEngineStatus";
+import { readVersion, readVersions, refusalText } from "../../../features/policyEngine/policyEngineVersions";
+import type { EngineStatus } from "../../../features/policyEngine/policyEngineStatus";
+import type { PolicyVersion } from "../../../features/policyEngine/policyEngineVersions";
+import { EMPTY_ENTITIES, readCatalog, readPickerEntities, readPolicyView } from "../../../features/policyEngine/policyCatalogModel";
+import type { Catalog, PickerEntities, PolicyView } from "../../../features/policyEngine/policyCatalogModel";
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
+
+// One consistent read: status, policy view and version list, then the full published and working versions they name.
+async function loadPolicyVersions() {
+  const [rawStatus, rawPolicies, rawVersions] = await Promise.all([loadEngineStatus(), loadPolicies(false), loadVersions()]);
+  const view = readPolicyView(rawPolicies);
+  const listed = readVersions(rawVersions);
+  const current = listed.find((item) => item.state === "published") ?? null;
+  const open = view.version && view.version.state !== "published" ? view.version : null;
+  const [full, edited, impact] = await Promise.all([
+    current ? loadVersion(current.version).then(readVersion) : Promise.resolve(null),
+    open ? loadVersion(open.version).then(readVersion) : Promise.resolve(null),
+    // The draft shadow's numbers (informational; a refusal just shows none).
+    open ? loadDraftImpact(open.version).then(readDraftImpact).catch(() => null) : Promise.resolve(null),
+  ]);
+  return { rawStatus, rawVersions, view, listed, full, edited, impact };
+}
 
 // Everything the Policies page reads: engine status, the per-policy view of the working version
 // (plus the generated baseline on demand), the versions with the full working and published texts, the picker
@@ -34,17 +50,7 @@ export function usePoliciesData(showGenerated: boolean) {
 
   const load = useCallback(async () => {
     try {
-      const [rawStatus, rawPolicies, rawVersions] = await Promise.all([loadEngineStatus(), loadPolicies(false), loadVersions()]);
-      const view = readPolicyView(rawPolicies);
-      const listed = readVersions(rawVersions);
-      const current = listed.find((item) => item.state === "published") ?? null;
-      const open = view.version && view.version.state !== "published" ? view.version : null;
-      const [full, edited, impact] = await Promise.all([
-        current ? loadVersion(current.version).then(readVersion) : Promise.resolve(null),
-        open ? loadVersion(open.version).then(readVersion) : Promise.resolve(null),
-        // The draft shadow's numbers (informational; a refusal just shows none).
-        open ? loadDraftImpact(open.version).then(readDraftImpact).catch(() => null) : Promise.resolve(null),
-      ]);
+      const { rawStatus, rawVersions, view, listed, full, edited, impact } = await loadPolicyVersions();
       setStatus(readStatus(rawStatus));
       setPolicies((previous) => ({ ...view, generated: previous?.generated && previous.version?.digest === view.version?.digest ? previous.generated : null }));
       setVersions(listed);

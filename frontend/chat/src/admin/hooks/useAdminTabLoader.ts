@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import { adminTabLoadsShellData, loadAdminTabData } from "./useAdminTabLoader.dispatch";
 import type { UseAdminTabLoaderArgs } from "./useAdminTabLoader.types";
 

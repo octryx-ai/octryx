@@ -21,8 +21,20 @@ export type CedarEditorProps = {
 
 type MonacoApi = Parameters<NonNullable<Parameters<typeof Editor>[0]["beforeMount"]>>[0];
 type EditorInstance = Parameters<NonNullable<Parameters<typeof Editor>[0]["onMount"]>>[0];
+type EditorModel = NonNullable<ReturnType<EditorInstance["getModel"]>>;
 
 const OPTIONS = { minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, wordWrap: "on" as const, tabSize: 2 };
+
+/** A live issue as an editor marker; an empty range still marks one character. */
+function issueMarker(monaco: MonacoApi, model: EditorModel, item: LiveIssue) {
+  const start = model.getPositionAt(item.start);
+  const end = model.getPositionAt(Math.max(item.end, item.start + 1));
+  return {
+    message: item.message,
+    severity: item.severity === "error" ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+    startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: end.lineNumber, endColumn: end.column,
+  };
+}
 
 // The Monaco editor for custom Cedar policies: highlighting and schema-aware completion (cedarLanguage), live
 // validation in the browser (cedarValidation, debounced) shown as markers, and a diff against the published version.
@@ -53,15 +65,7 @@ export default function CedarPolicyEditor({ value, onChange, readOnly, schema, o
         const monaco = monacoRef.current;
         const model = editorRef.current?.getModel();
         if (!monaco || !model) return;
-        monaco.editor.setModelMarkers(model, "cedar", result.issues.map((item) => {
-          const start = model.getPositionAt(item.start);
-          const end = model.getPositionAt(Math.max(item.end, item.start + 1));
-          return {
-            message: item.message,
-            severity: item.severity === "error" ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
-            startLineNumber: start.lineNumber, startColumn: start.column, endLineNumber: end.lineNumber, endColumn: end.column,
-          };
-        }));
+        monaco.editor.setModelMarkers(model, "cedar", result.issues.map((item) => issueMarker(monaco, model, item)));
       });
     }, 400);
     return () => { alive = false; clearTimeout(timer); };

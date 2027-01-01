@@ -13,15 +13,18 @@ from .cicd.cicd_findings import list_work_item_cicd_findings
 from .cicd.cicd_pipeline_traces import list_work_item_cicd_pipeline_traces
 from .coding_serializers import serialize_coding_review_event
 from .external_activity_context import build_external_activity_context
-from .jira_values import blank_to_none, object_value, optional_int
 from .review_decision_record import (
     DECISION_RECORD_KEY,
     validated_decision_record,
     without_reserved_metadata,
 )
+from .work_item_values import blank_to_none, object_value, optional_int
 
 EVENT_TYPES = {"inline_comment", "manual_edit", "diagnostic", "review_decision"}
 SEVERITIES = {"info", "low", "medium", "high", "critical"}
+CHANGE_ORIGIN_KEYS = ("repository_id", "repository", "change_run_id", "change_revision", "change_checkout_revision",
+                      "change_base", "change_head")
+MAX_ORIGIN_CHARS = 500
 
 
 async def list_coding_review_events(db: AsyncSession, work_item_id: str) -> dict[str, Any]:
@@ -188,9 +191,21 @@ def _optional_text(value: Any, *, limit: int) -> str | None:
     return text[:limit]
 
 
+def _change_origin(metadata: Any) -> dict[str, str | None]:
+    # Metadata is the client's: only these names, only text, and bounded. None says it was not recorded.
+    recorded = object_value(metadata)
+    return {
+        key: value[:MAX_ORIGIN_CHARS] if isinstance(value := recorded.get(key), str) and value else None
+        for key in CHANGE_ORIGIN_KEYS
+    }
+
+
 def _compact_event(event: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": event.get("id"),
+        "change_unit_id": event.get("change_unit_id"),
+        # The same path can exist in several repositories, runs and revisions.
+        **_change_origin(event.get("metadata")),
         "type": event.get("event_type"),
         "file_path": event.get("file_path"),
         "line_number": event.get("line_number"),

@@ -13,10 +13,10 @@ import {
   syncModeOfSelect,
   syncSelectValue,
   workflowModeOf,
-} from "../../src/chat/work/intake/intakeSyncModel.ts";
-import { draftPayload, newDraft } from "../../src/chat/work/intake/workIntakeDraft.ts";
-import { refusalOf, stepOfField } from "../../src/chat/work/intake/restIntakeRefusals.ts";
-import { restFormOf } from "../../src/chat/work/intake/restIntakeForm.ts";
+} from "../../src/features/work/intake/intakeSyncModel.ts";
+import { draftPayload, newDraft } from "../../src/features/work/intake/workIntakeDraft.ts";
+import { refusalOf, stepOfField } from "../../src/features/work/intake/restIntakeRefusals.ts";
+import { restFormOf } from "../../src/features/work/intake/restIntakeForm.ts";
 
 test("the choices name the workflow's mode now; follow maps to null and back", () => {
   assert.deepEqual(syncChoices("dry_run_only").map((choice) => choice.value), [FOLLOW_WORKFLOW, "dry_run_only", "execute"]);

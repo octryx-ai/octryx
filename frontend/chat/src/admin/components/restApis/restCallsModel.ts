@@ -1,25 +1,27 @@
-import { approvalDetailHref } from "../../../chat/approval/approvalDetailModel";
+import { approvalDetailHref } from "../../../features/approval/approvalDetailModel";
 import type { RefusedCallScope, RestCall } from "./restApisApi";
 import type { OperationState } from "./restOperationsModel";
-import { TEST_CODE_WORDS } from "./restTestCallModel";
+import { currentText } from "../observability/opsText";
+import { callCodeText } from "./restCallText";
 
 export function callStatus(call: Pick<RestCall, "status" | "failure_category">): OperationState {
-  if (call.status === "succeeded") return { label: "Succeeded", tone: "neutral" };
-  if (call.status === "refused") return { label: "Refused", tone: "attention", hint: TEST_CODE_WORDS[call.failure_category] };
-  if (call.status === "running") return { label: "Running", tone: "info" };
-  return { label: "Failed", tone: "problem", hint: TEST_CODE_WORDS[call.failure_category] };
+  if (call.status === "succeeded") return { label: currentText("Succeeded", "Erfolgreich"), tone: "neutral" };
+  if (call.status === "refused") return { label: currentText("Refused", "Abgelehnt"), tone: "attention", hint: callCodeText(call.failure_category) };
+  if (call.status === "running") return { label: currentText("Running", "Läuft"), tone: "info" };
+  return { label: currentText("Failed", "Fehlgeschlagen"), tone: "problem", hint: callCodeText(call.failure_category) };
 }
 
 const valueText = (params: Record<string, unknown>) =>
   Object.entries(params).map(([name, value]) => `${name} = ${String(value)}`).join(", ");
 
 export function refusedScopeText(scope: RefusedCallScope): string {
-  const asked = valueText(scope.requested ?? {}) || "no scoped value";
+  const asked = valueText(scope.requested ?? {}) || currentText("no scoped value", "kein eingeschränkter Wert");
   const allowed = (scope.allowed ?? []).map((grant) => {
-    const filter = grant.result_filter ? ` (filter ${grant.result_filter.field} = ${String(grant.result_filter.value)})` : "";
-    return `${grant.role} → ${valueText(grant.params ?? {}) || "no fixed value"}${filter}`;
+    const filter = grant.result_filter ? ` (${currentText("filter", "Filter")} ${grant.result_filter.field} = ${String(grant.result_filter.value)})` : "";
+    return `${grant.role} → ${valueText(grant.params ?? {}) || currentText("no fixed value", "kein fester Wert")}${filter}`;
   });
-  return `Asked for ${asked}; allowed: ${allowed.length ? allowed.join("; ") : "no scoped grant"}`;
+  const grants = allowed.join("; ") || currentText("no scoped grant", "keine eingeschränkte Freigabe");
+  return currentText(`Asked for ${asked}; allowed: ${grants}`, `Angefragt: ${asked}; erlaubt: ${grants}`);
 }
 
 export const isRefusedScope = (scope: RestCall["scope"]): scope is RefusedCallScope => scope?.refused === true;
@@ -73,4 +75,4 @@ export function callsFilterFromSearch(search: string): Pick<CallsFilter, "defini
 }
 
 export const callsHref = (definitionId: string, opId = "") =>
-  `/chat?area=admin&tab=restApiCalls&rest_api=${encodeURIComponent(definitionId)}${opId ? `&rest_op=${encodeURIComponent(opId)}` : ""}`;
+  `/chat?area=operations&tab=restApiCalls&rest_api=${encodeURIComponent(definitionId)}${opId ? `&rest_op=${encodeURIComponent(opId)}` : ""}`;

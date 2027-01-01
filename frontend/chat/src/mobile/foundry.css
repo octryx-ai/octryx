@@ -1,0 +1,52 @@
+@import "../foundry/palette.css";
+
+:root {
+  --cs-page: var(--fdy-dark-page);
+  --cs-line: var(--cs-border);
+  --cs-on-accent: #0b1120;
+  --cs-surface: var(--fdy-dark-surface);
+  --cs-surface-raised: var(--fdy-dark-surface-raised);
+  --cs-surface-sunken: var(--fdy-dark-surface-sunken);
+  --cs-border: var(--fdy-dark-border);
+  --cs-border-strong: var(--fdy-dark-border-strong);
+  --cs-ink: var(--fdy-dark-ink);
+  --cs-ink-muted: var(--fdy-dark-ink-muted);
+  --cs-accent: var(--fdy-dark-accent);
+  --cs-accent-hover: var(--fdy-dark-accent-hover);
+  --cs-accent-soft: var(--fdy-dark-accent-soft);
+  --cs-ok: var(--fdy-dark-ok);
+  --cs-ok-soft: var(--fdy-dark-ok-soft);
+  --cs-ok-ink: var(--fdy-dark-ok-ink);
+  --cs-warn: var(--fdy-dark-warn);
+  --cs-warn-soft: var(--fdy-dark-warn-soft);
+  --cs-warn-ink: var(--fdy-dark-warn-ink);
+  --cs-danger: var(--fdy-dark-danger);
+  --cs-danger-soft: var(--fdy-dark-danger-soft);
+  --cs-danger-ink: var(--fdy-dark-danger-ink);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --cs-page: var(--fdy-light-page);
+    --cs-line: var(--cs-border);
+    --cs-on-accent: #ffffff;
+    --cs-surface: var(--fdy-light-surface);
+    --cs-surface-raised: var(--fdy-light-surface-raised);
+    --cs-surface-sunken: var(--fdy-light-surface-sunken);
+    --cs-border: var(--fdy-light-border);
+    --cs-border-strong: var(--fdy-light-border-strong);
+    --cs-ink: var(--fdy-light-ink);
+    --cs-ink-muted: var(--fdy-light-ink-muted);
+    --cs-accent: var(--fdy-light-accent);
+    --cs-accent-hover: var(--fdy-light-accent-hover);
+    --cs-accent-soft: var(--fdy-light-accent-soft);
+    --cs-ok: var(--fdy-light-ok);
+    --cs-ok-soft: var(--fdy-light-ok-soft);
+    --cs-ok-ink: var(--fdy-light-ok-ink);
+    --cs-warn: var(--fdy-light-warn);
+    --cs-warn-soft: var(--fdy-light-warn-soft);
+    --cs-warn-ink: var(--fdy-light-warn-ink);
+    --cs-danger: var(--fdy-light-danger);
+    --cs-danger-soft: var(--fdy-light-danger-soft);
+    --cs-danger-ink: var(--fdy-light-danger-ink);
+  }
+}

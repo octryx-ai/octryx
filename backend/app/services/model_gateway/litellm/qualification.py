@@ -7,13 +7,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from ...content_security.model_call_outbound import bound_constant
-from .alias_catalog import (
-    CAPABILITY_REASONING,
-    CAPABILITY_TOOLS,
-)
+from ...gateway_contract.alias_entry import CAPABILITY_REASONING, CAPABILITY_TOOLS
+from ...gateway_contract.errors import LiteLLMGatewayError
 from .client import LiteLLMGatewayHttpClient
 from .config import LiteLLMGatewayConfig
-from .errors import LiteLLMGatewayError
 from .network_path import build_network_path_contract
 from .qualification_alias_checks import _alias_dispatch_failure, _capability_parity_check, _usage_checks
 from .qualification_codes import (

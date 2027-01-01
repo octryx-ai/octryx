@@ -79,6 +79,7 @@ _PYTEST_MAIN = "import runpy, sys\nsys.argv[0] = 'pytest'\nrunpy.run_module('pyt
 
 def run_pytest_probe(cwd: str | Path, *targets: str) -> subprocess.CompletedProcess[str]:
     environment = {**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"}
+    environment.pop("PYTEST_ADDOPTS", None)
     return run_python_probe(_PYTEST_MAIN, "-rA", "-p", "no:cacheprovider", "-o", "addopts=", *targets, cwd=cwd,
                             env=environment)
 

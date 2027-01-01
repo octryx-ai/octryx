@@ -118,7 +118,7 @@ async def test_a_failing_default_never_fails_the_enablement(db, ready):
     async def broken(*_args, **_kwargs):
         raise RuntimeError("config write failed")
 
-    ready.setattr(classification_default, "apply_project_config_patch", broken)
+    ready.setattr(classification_default, "write_default_level", broken)
     authorized, user_id = await _author(db)
 
     result = await enablement.enable_workspace_knowledge(db, authorized=authorized, actor_id=user_id)

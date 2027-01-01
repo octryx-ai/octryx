@@ -1,25 +1,18 @@
-"""The Workspace's Confluence, Jira or ServiceNow connection, read from its existing tool configuration. Source Sync
-stores no credential."""
+"""The Workspace connection a source kind reads with, from its existing tool configuration. The installed provider reads
+its own configuration keys; Source Sync stores no credential."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.connector_auth.atlassian_modes import SCHEME_BASIC
-from app.services.connector_auth.atlassian_validation import confluence_cloud_url_problem
 from app.services.named_connections.workspace_routes import workspace_routes
 
-from .....models.project.knowledge_source_sync import (
-    CONNECTOR_KIND_CONFLUENCE,
-    CONNECTOR_KIND_GIT_REPOSITORY,
-    CONNECTOR_KIND_JIRA,
-    CONNECTOR_KIND_KUBERNETES,
-    CONNECTOR_KIND_SERVICENOW,
-)
-from ....confluence_pages.rules import PAGES_FIELD, PageRule, normalize_page_rules
+from .....models.project.knowledge_source_sync import CONNECTOR_KIND_GIT_REPOSITORY
 from ....connector_auth.atlassian import AtlassianCredential, resolve_credential
 from ....connector_auth.oidc_client_credentials import OidcClientCredentials
 from ....connector_auth.oidc_token_cache import OidcBearerAuth
@@ -29,18 +22,8 @@ from ....tool_config import get_tool_config
 from ....tool_config.connection_fields import global_config_for_scope, sets_connection_identity
 from ...ledger.errors import InvalidEvidenceRequestError
 from ..source_url import normalize_source_url
-from .contract import (
-    REASON_CONFLUENCE_CLOUD_URL_WITHOUT_WIKI,
-    REASON_CONNECTION_NOT_CONFIGURED,
-    REASON_OWN_CONNECTION_INCOMPLETE,
-    ConnectorError,
-)
-from .kubernetes_connection import KubernetesConnection, kubernetes_connection
-from .servicenow_connection import ServiceNowConnection, servicenow_connection
+from .contract import REASON_CONNECTION_NOT_CONFIGURED, REASON_OWN_CONNECTION_INCOMPLETE, ConnectorError
 
-# The URL key per connector kind; the credential follows the connector's auth mode
-# (``services/connector_auth/atlassian.py``), exactly as the Confluence and Jira tools resolve it.
-_URL_KEYS = {CONNECTOR_KIND_CONFLUENCE: "confluence_url", CONNECTOR_KIND_JIRA: "jira_url"}
 _SOURCE_SYNC = "knowledge.source_sync"
 
 
@@ -53,7 +36,8 @@ class SourceConnection:
     allowed_scopes: frozenset[str] | None = None
     scheme: str = SCHEME_BASIC
     oidc: OidcClientCredentials | None = None
-    page_rules: tuple[PageRule, ...] = ()
+    # The provider's own page allow and exclude rules, when it has any.
+    page_rules: tuple[Any, ...] = ()
 
     def auth_headers(self) -> dict[str, str]:
         credential = AtlassianCredential(self.kind, None, self.scheme, self.principal, self.secret)
@@ -68,25 +52,26 @@ class PublicGitConnection:
     kind: str = CONNECTOR_KIND_GIT_REPOSITORY
 
 
-def _allowed_scopes(kind: str, config: dict) -> frozenset[str] | None:
-    if kind == CONNECTOR_KIND_CONFLUENCE:
-        # The Confluence tools read nothing outside the enabled spaces; an empty list allows nothing.
-        keys: set[str] = set()
-        for entry in config.get("confluence_allowed_spaces") or []:
-            if isinstance(entry, str):
-                keys.add(entry.strip().upper())
-            elif isinstance(entry, dict) and entry.get("enabled", True):
-                keys.add(str(entry.get("space_key") or entry.get("key") or "").strip().upper())
-        default_space = str(config.get("confluence_space_key") or "").strip().upper()
-        if not keys and default_space:
-            keys.add(default_space)
-        return frozenset(key for key in keys if key)
-    raw = config.get("jira_allowed_projects")
-    if raw is None:
+def source_connection(kind: str, config: dict, *, url_key: str) -> SourceConnection | None:
+    # The URL and the credential of the connector's auth mode, exactly as its tools resolve them
+    # (``services/connector_auth/atlassian.py``). The provider adds its allowlist.
+    credential = resolve_credential(kind, config)
+    try:
+        base_url = normalize_source_url(str(config.get(url_key) or "").strip().rstrip("/"))
+    except InvalidEvidenceRequestError:
+        base_url = None
+    if base_url is None or credential is None:
         return None
-    items = raw if isinstance(raw, list) else str(raw).replace(",", " ").split()
-    keys = {str(item).strip().upper() for item in items if str(item).strip()}
-    return frozenset(keys) or None
+    return SourceConnection(
+        kind=kind,
+        base_url=base_url,
+        principal=credential.principal,
+        secret=credential.secret,
+        # Nothing is allowed until the provider reads its allowlist.
+        allowed_scopes=frozenset(),
+        scheme=credential.scheme,
+        oidc=credential.oidc,
+    )
 
 
 async def merged_tool_config(db: AsyncSession, kind: str, project_id: str) -> dict | None:
@@ -114,66 +99,34 @@ async def _unusable_reason(db: AsyncSession, kind: str, project_id: str) -> str:
     return REASON_OWN_CONNECTION_INCOMPLETE if own else REASON_CONNECTION_NOT_CONFIGURED
 
 
-async def resolve_connection(
-    db: AsyncSession, *, kind: str, project_id: str, scope: dict | None = None
-) -> SourceConnection | ServiceNowConnection | PublicGitConnection | KubernetesConnection:
-    if kind == CONNECTOR_KIND_GIT_REPOSITORY:
-        from app.services.knowledge.sources.sync.git_cloud import git_repository_connection
+async def resolve_connection(db: AsyncSession, *, kind: str, project_id: str, scope: dict | None = None) -> Any:
+    from .kinds import connector_kind  # the registry imports the connectors, which import this module
 
-        return await git_repository_connection(db, project_id, scope)
-    from .kinds import KINDS  # the registry imports the connectors, which import this module
-
-    own = KINDS[kind].resolve if kind in KINDS else None
-    if own is not None:
-        # A kind with a connection of its own (``custom_rest``: its REST definition), never a tool configuration.
-        return await own(db, project_id, dict(scope or {}))
-    if kind not in (CONNECTOR_KIND_SERVICENOW, CONNECTOR_KIND_KUBERNETES, *_URL_KEYS):
+    entry = connector_kind(kind)  # a kind whose provider is not installed is refused by name
+    if entry.resolve is not None:
+        # A kind with a connection of its own (a REST definition, a public host), never only a tool configuration.
+        return await entry.resolve(db, project_id, dict(scope or {}))
+    config = await merged_tool_config(db, kind, project_id) if entry.connect is not None else None
+    if entry.connect is None or config is None:
         raise ConnectorError(REASON_CONNECTION_NOT_CONFIGURED)
-    config = await merged_tool_config(db, kind, project_id)
-    if config is None:
-        raise ConnectorError(REASON_CONNECTION_NOT_CONFIGURED)
-    if kind == CONNECTOR_KIND_SERVICENOW:
-        return servicenow_connection(config)
-    connection = connection_from_config(kind, config)
+    connection = entry.connect(config)
     if connection is None:
         raise ConnectorError(await _unusable_reason(db, kind, project_id))
     return connection
 
 
-def connection_from_config(
-    kind: str, config: dict
-) -> SourceConnection | ServiceNowConnection | KubernetesConnection | None:
-    # Never a kubeconfig or the pod's own service account.
-    if kind == CONNECTOR_KIND_KUBERNETES:
-        return kubernetes_connection(config)
-    if kind == CONNECTOR_KIND_SERVICENOW:
-        try:
-            return servicenow_connection(config)
-        except ConnectorError as error:
-            if error.reason == REASON_CONNECTION_NOT_CONFIGURED:
-                return None
-            raise
-    url_key = _URL_KEYS[kind]
-    credential = resolve_credential(kind, config)
-    try:
-        base_url = normalize_source_url(str(config.get(url_key) or "").strip().rstrip("/"))
-    except InvalidEvidenceRequestError:
-        base_url = None
-    if base_url is None or credential is None:
+def connection_from_config(kind: str, config: dict) -> Any | None:
+    from .kinds import connector_kind
+
+    entry = connector_kind(kind)
+    if entry.connect is None:
         return None
-    if kind == CONNECTOR_KIND_CONFLUENCE and confluence_cloud_url_problem(base_url):
-        # Refused at configure and run alike, never rewritten (same rule as the connection test).
-        raise ConnectorError(REASON_CONFLUENCE_CLOUD_URL_WITHOUT_WIKI)
-    return SourceConnection(
-        kind=kind,
-        base_url=base_url,
-        principal=credential.principal,
-        secret=credential.secret,
-        allowed_scopes=_allowed_scopes(kind, config),
-        scheme=credential.scheme,
-        oidc=credential.oidc,
-        page_rules=normalize_page_rules(config.get(PAGES_FIELD)) if kind == CONNECTOR_KIND_CONFLUENCE else (),
-    )
+    try:
+        return entry.connect(config)
+    except ConnectorError as error:
+        if error.reason == REASON_CONNECTION_NOT_CONFIGURED:
+            return None
+        raise
 
 
 __all__ = [
@@ -182,4 +135,5 @@ __all__ = [
     "connection_from_config",
     "merged_tool_config",
     "resolve_connection",
+    "source_connection",
 ]

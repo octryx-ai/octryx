@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import WorkflowRunEvent
-from app.services.devices.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
+from app.services.device_contracts.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
 from app.services.mcp_workflow_run_tools import PHASE_OUTPUT_MCP_HANDLERS
 from app.services.workflow_runs.actions import available_actions, perform_action
 from app.services.workflow_runs.phase_outputs import OUTPUT_BY_TOOL, OUTPUTS_KEY
@@ -18,7 +18,7 @@ from app.services.workflow_runs.plan_scope import (
     refusal,
     validate_change_plan,
 )
-from app.tools.definitions.workflow_outputs import WORKFLOW_OUTPUT_DEFINITIONS
+from app.tool_definitions.workflow_outputs import WORKFLOW_OUTPUT_DEFINITIONS
 from tests.phased_workflow_fixtures import admin_user
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.workflow_run_octryx_support import ROOT, _bound_run, _decide, _fix_definition, _hook

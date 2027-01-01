@@ -1,0 +1,19 @@
+/* Research policies: the profile table comes from src/layout. On a phone each profile reads as a card with the column
+   names beside the values, so what it allows, its versions and its status are all visible. Tokens only. */
+@media (max-width: 40rem) {
+  .research-profiles .ds-table-wrap .ds-table { position: relative; display: block; min-width: 0; }
+  .research-profiles .ds-table tbody { display: block; }
+  /* Kept for assistive technology; the visible labels come from the cells. */
+  .research-profiles .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .research-profiles .ds-table .ds-table__row { display: block; padding: var(--ds-space-3); border-bottom: 1px solid var(--ds-line); }
+  .research-profiles .ds-table .ds-table__row:last-child { border-bottom: 0; }
+  .research-profiles .ds-table .ds-table__row .ds-table__td {
+    display: block; width: auto; min-width: 0; height: auto; padding: var(--ds-space-1) 0; border: 0;
+    overflow: visible; overflow-wrap: anywhere; white-space: normal; text-align: left;
+  }
+  .research-profiles__cell { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--ds-space-2); align-items: baseline; }
+  .research-profiles__cell::before {
+    content: attr(data-label); color: var(--cs-ink-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-strong);
+  }
+  .research-profiles__cell > .ds-status { justify-self: start; }
+}

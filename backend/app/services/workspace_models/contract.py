@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ControlPlaneRuntimeTarget, LLMModel, LLMProvider
 from ..data_classification.levels import level_registry
+from ..gateway_contract.alias_catalog import admitted_alias_entries
+from ..gateway_contract.driver import LITELLM_GATEWAY_DRIVER
 from ..model_gateway.data_policy.classification import MODEL_DATA_POLICY_CLASSES
-from ..model_gateway.litellm.alias_catalog import admitted_alias_entries
-from ..model_gateway.litellm.runtime_admission import LITELLM_GATEWAY_DRIVER
 
 MODE_ALL = "all_cleared"
 MODE_SELECTED = "selected"

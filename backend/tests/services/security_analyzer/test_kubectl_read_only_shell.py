@@ -6,8 +6,8 @@ import pytest
 
 from app.services.exec_policy import DEFAULT_EXEC_POLICY_CONFIG
 from app.services.security_analyzer.builtins import read_only_command_finding
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only
 from app.tools.context import ToolContext
-from app.tools.kubernetes_kubectl_argv import kubectl_is_read_only
 
 # A kubectl read followed by a shell operator or a redirect is no plain kubectl read: the operator check comes
 # before the kubectl branch. The helper's contract is one simple command: operators, redirects and substitutions are checked first,

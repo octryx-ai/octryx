@@ -3,9 +3,8 @@ only the answers are combined."""
 
 from __future__ import annotations
 
-import hashlib
-import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -17,8 +16,9 @@ from ..ledger.errors import EvidenceLedgerError, EvidenceLedgerState, EvidenceRe
 from ..ledger.reading import SpanWindow, read_span_window
 from ..runtime import EvidenceRuntime
 from ..sources.scope import normalize_products
-from .evidence import DEFAULT_RESULT_LIMIT
-from .hybrid import RRF_K, HybridEvidence, hybrid_workspace_evidence
+from .evidence import DEFAULT_RESULT_LIMIT, CitedEvidence
+from .hybrid import RRF_K, HybridEvidence, _passage_identity, hybrid_workspace_evidence
+from .ranking_status import RankingPath, ranking_status
 from .stage_timing import measuring
 
 STATE_OUTSIDE_BINDING = "outside_binding_products"
@@ -46,24 +46,6 @@ def _requested(products: object) -> tuple[str, ...]:
     return tuple(normalize_products(products)) if products else ()
 
 
-_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
-
-
-def _passage_identity(workspace_id: str, hit: HybridEvidence) -> tuple[str, ...]:
-    # ``content_sha256`` covers the whole revision, so a passage is digest, window and text; an invalid one merges with
-    # nothing.
-    evidence = hit.evidence
-    digest = evidence.content_sha256 if isinstance(evidence.content_sha256, str) else ""
-    start, end = evidence.char_start, evidence.char_end
-    window_valid = (
-        type(start) is int and type(end) is int and 0 <= start < end and isinstance(evidence.text, str)
-    )
-    if _SHA256_HEX.fullmatch(digest) and window_valid:
-        text_digest = hashlib.sha256(evidence.text.encode("utf-8")).hexdigest()
-        return ("passage", digest, str(start), str(end), text_digest)
-    return ("evidence", workspace_id, str(evidence.evidence_key))
-
-
 def _fused(lists: list[tuple[str, str, tuple[HybridEvidence, ...]]], *, by_relevance: bool) -> list[ScopedHit]:
     scored: list[tuple[float, int, ScopedHit]] = []
     order = 0
@@ -83,6 +65,8 @@ def _fused(lists: list[tuple[str, str, tuple[HybridEvidence, ...]]], *, by_relev
     return fused
 
 
+# ``rerank_candidate`` tells which hits the caller can use: with none in the pool, a lone Workspace may skip its local
+# reranker.
 async def scoped_evidence(
     db: AsyncSession,
     *,
@@ -92,7 +76,11 @@ async def scoped_evidence(
     limit: int | None = None,
     products: object = None,
     version: object = None,
+    rerank_candidate: Callable[[CitedEvidence], bool] | None = None,
 ) -> ScopedRetrieval:
+    # Several Workspaces are merged by relevance, so there every one of them is reranked.
+    alone = rerank_candidate is not None and not scope.sources and not scope.skipped
+    rerank_options = {"rerank_candidate": rerank_candidate} if alone else {}
     requested = _requested(products)
     limit = DEFAULT_RESULT_LIMIT if limit is None else limit
     states: dict[str, dict[str, str]] = {project_id: {"state": reason} for project_id, reason in scope.skipped.items()}
@@ -119,6 +107,7 @@ async def scoped_evidence(
                     limit=limit,
                     products=product_filter,
                     version=version,
+                    **rerank_options,
                 )
         except EvidenceLedgerError as error:
             if error.state is EvidenceLedgerState.INVALID_REQUEST:
@@ -135,7 +124,8 @@ async def scoped_evidence(
         answered.append((authorized.project_id, name, result.evidence))
     if not answered and primary_error is not None:
         raise primary_error
-    by_relevance = bool(answered) and all(states[workspace].get("rerank") == "ok" for workspace, _, _ in answered)
+    # The same rule the clients report: relevance orders the answer only when every Workspace was reranked.
+    by_relevance = ranking_status(states).path is RankingPath.RERANKED
     return ScopedRetrieval(query, limit, tuple(_fused(answered, by_relevance=by_relevance)[:limit]), states, timings)
 
 

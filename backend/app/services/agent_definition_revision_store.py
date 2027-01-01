@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,6 +71,17 @@ async def get_published_revision(
         .limit(1)
     )
     return result.scalars().first()
+
+
+async def next_revision_number(db: AsyncSession, definition_id: str) -> int:
+    current_max = (
+        await db.execute(
+            select(func.max(AgentDefinitionRevision.revision_number)).where(
+                AgentDefinitionRevision.definition_id == definition_id
+            )
+        )
+    ).scalar_one()
+    return int(current_max or 0) + 1
 
 
 async def insert_revision(db: AsyncSession, revision: AgentDefinitionRevision) -> None:

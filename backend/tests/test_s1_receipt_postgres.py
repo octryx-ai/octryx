@@ -10,12 +10,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.models import DocumentationAudienceReceipt, WorkflowRun, WorkflowRunEvent
 from app.services.workflow_runs.documentation import audience_receipt as receipts
 from app.services.workflow_runs.documentation import receipt_record
-from tests.alembic_model_parity_support import migrated_database
+from tests.alembic_model_parity_support import migrated_database, requires_postgres
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user
 from tests.knowledge_retention_postgres_support import (
     UNGRANTED_ROW_WAIT,
-    requires_postgres,
     until,
 )
 from tests.s1_receipt_flow_support import bind_publication

@@ -52,7 +52,7 @@ async def runtime_of(db: AsyncSession, run: WorkflowRun) -> str:
 
 
 async def requirement(db: AsyncSession, run: WorkflowRun) -> dict[str, Any]:
-    from ...agent_gateway.git_upload import git_path, working_copy
+    from ..git_upload import git_path, working_copy
     from .spec import environment_for_run, expected_repository, runtime_environment
 
     context = dict(run.context or {})
@@ -203,8 +203,8 @@ async def record_report(db: AsyncSession, run: WorkflowRun, report: dict[str, An
 
 
 async def _foreign_repository(db: AsyncSession, run: WorkflowRun, report: dict[str, Any]) -> ToolOutcome | None:
-    from ...agent_gateway.repository_root import REASON_NOT_RUN_REPOSITORY, run_repository_refusal
     from ...knowledge.sources.repository_snapshot.remote import RemoteRefusedError, parse_remote
+    from ..repository_root import REASON_NOT_RUN_REPOSITORY, run_repository_refusal
 
     branch = dict(report.get("branch") or {})
     if branch.get("state") == "foreign":

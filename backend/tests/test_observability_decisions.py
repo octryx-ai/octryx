@@ -8,16 +8,17 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.agent.runtime.trace_runtime import persist_turn_trace
 from app.models import PolicyDecisionCounter
 from app.services.approval.request_service import ensure_approval_request
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.content_security.model_call_scope import model_call_scope, workspace_call
 from app.services.decisions.devices import record_device_dispatch
 from app.services.decisions.flusher import flush_allow_counts
 from app.services.decisions.timeline import decisions_today, get_decision, list_decisions
 from app.services.decisions.tool_dispatch import record_tool_dispatch
-from app.services.policy_engine.decision_log import clear_decision_buffer, flush_decision_log
+from app.services.policy_evaluation.decision_log import clear_decision_buffer, flush_decision_log
+from app.services.request_context.service import reset_current_request_id, set_current_request_id
+from app.services.session.held_turn_trace import record_held_turn
 from app.services.trace_gate_outcome import gate_outcome_marker
 from tests.content_security_support import RecordingProvider
 from tests.observability_support import admin_user, call_as, session_for, user_with_role, workspace
@@ -96,12 +97,12 @@ async def test_a_gate_stopped_turn_and_a_content_policy_mask_are_records(db):
     admin = await admin_user(db)
     project = await workspace(db)
     session = await session_for(db, admin, project=project)
-    await persist_turn_trace(
-        db=db, session_id=session.id, message_id=None, provider="execution-gate", model="", input_messages=[],
-        context_snapshot={"request_id": "req-gate-o2"}, tool_trace=[], usage={},
-        raw_output=gate_outcome_marker(gate="execution_gate", label="execution gate", status="denied",
-                                       reason="Workflow is not published."),
-    )
+    request = set_current_request_id("req-gate-o2")
+    try:
+        await record_held_turn(db, session_id=session.id, message_id=None, gate_output=gate_outcome_marker(
+            gate="execution_gate", label="execution gate", status="denied", reason="Workflow is not published."))
+    finally:
+        reset_current_request_id(request)
     with model_call_scope(workspace_call(project.id, session_id=session.id, user_id=admin.id)):
         await RecordingProvider().chat([{"role": "user", "content": "mail jane.doe@example.org"}], "m")
     await _flush(db)

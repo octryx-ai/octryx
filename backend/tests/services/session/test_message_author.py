@@ -6,11 +6,12 @@ import pytest
 from sqlalchemy import update
 
 from app.models import Message, User
+from app.services.chat_history.rewind import prompt_from
 from app.services.devices.chat_turn import store_prompt
 from app.services.session.handovers import _move_session
 from app.time_utils import utc_now
-from app.web._helpers.workspace import _serialize_chat_message_page_bundle
-from app.web._helpers.workspace_message_page import load_workspace_message_page_bundle
+from app.web.chat._message_page import load_message_page_bundle
+from app.web.chat.messages import serialize_message_page
 from tests.devices.device_support import chat_session
 from tests.policy_engine_support import make_user
 
@@ -22,9 +23,8 @@ async def _person(db, name: str) -> User:
 
 
 async def _authors(db, thread, viewer) -> list[tuple[str, str | None]]:
-    bundle = await load_workspace_message_page_bundle(db, session=thread, user=viewer, limit=20)
-    rows, _more = _serialize_chat_message_page_bundle(bundle, session=thread, workspace_root=None,
-                                                      selected_runtime_label="")
+    bundle = await load_message_page_bundle(db, session=thread, user=viewer, limit=20)
+    rows, _more = serialize_message_page(bundle, session=thread, workspace_root=None, selected_runtime_label="")
     return [(row["content"], row["authorName"]) for row in rows if row["role"] == "user"]
 
 
@@ -58,9 +58,8 @@ async def test_a_message_older_than_its_recorded_author_shows_under_the_session_
     await db.flush()
     await db.execute(update(Message).where(Message.session_id == thread.id).values(author_user_id=None))
     assert await _authors(db, thread, owner) == [("before the author column", "Owner")]
-    bundle = await load_workspace_message_page_bundle(db, session=thread, user=owner, limit=20)
-    rows, _more = _serialize_chat_message_page_bundle(bundle, session=thread, workspace_root=None,
-                                                      selected_runtime_label="")
+    bundle = await load_message_page_bundle(db, session=thread, user=owner, limit=20)
+    rows, _more = serialize_message_page(bundle, session=thread, workspace_root=None, selected_runtime_label="")
     assert [row["authorName"] for row in rows if row["role"] == "assistant"] == [None]
 
 
@@ -74,7 +73,7 @@ async def test_a_rerun_with_new_words_is_the_rerunners_and_an_unchanged_one_stay
     db.add(Message(session_id=thread.id, role="assistant", content="an answer"))
     await db.flush()
     await _move_session(db, thread, taker, None)
-    await store_prompt(db, thread, None, prompt, rerun_message=first, message_on_accept=False, idempotency_key=None,
+    await store_prompt(db, thread, None, prompt, rerun=prompt_from(first), message_on_accept=False, idempotency_key=None,
                        author_user_id=taker.id)
     await db.flush()
     assert await _authors(db, thread, taker) == [(prompt, expected)]

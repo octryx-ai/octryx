@@ -20,6 +20,10 @@ REFUSALS: dict[str, tuple[str, str]] = {
         "denied",
         "Only the user-facing agent may record what the user stated; sub-agents cannot.",
     ),
+    "person_rating_exists": (
+        "denied",
+        "A person already rated this answer; an agent never replaces that rating. Change it with the chat's thumbs.",
+    ),
     "workspace_required": (
         "needs_configuration",
         "Answer feedback is kept in a Workspace's memory; this chat belongs to no Workspace.",

@@ -16,7 +16,7 @@ images:
   postgres:
     repository: pgvector/pgvector
     tag: "pg16"
-    digest: ""
+    digest: "sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30"
   # Required with runners.enabled: the runner image you built and pushed (docker/runner/Dockerfile).
   runner:
     repository: ""
@@ -25,17 +25,17 @@ images:
     pullPolicy: IfNotPresent
   runnerGateway:
     repository: nginx
-    tag: "1.27-alpine"
-    digest: "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10"
+    tag: "1.30.9-alpine"
+    digest: "sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
   litellm:
     repository: ghcr.io/berriai/litellm
-    tag: "v1.82.0-stable"
-    digest: "sha256:7acd2fdca2ab3b39024baff171fc7c743d63d9ff04ff6f9f01cf574f25f3a963"
+    tag: "v1.116.0"
+    digest: "sha256:3da50b8ad7c69c7188b1da1bde3c42f0b60d87abdf4d931a374e916dfc041c31"
     pullPolicy: IfNotPresent
   parser:
     repository: quay.io/docling-project/docling-serve-cpu
-    tag: "v1.35.0"
-    digest: "sha256:79e5fcd19ab227ed36323fa5fa31820d14d53efc4f073417ba37be7931c7af0a"
+    tag: "v1.43.0"
+    digest: "sha256:1e16b2a58b0c54aece1b2fbed1f6fa6c9934d6b35222fd4678dd4f92aaecb731"
 
 imagePullSecrets: []
 
@@ -75,6 +75,7 @@ database:
   name: octryx
 
 model:
+  bundledGateway: true
   # The one model access of the first start: bedrock, anthropic or openai.
   provider: bedrock
   defaultModel: eu.anthropic.claude-sonnet-5
@@ -106,12 +107,24 @@ persistence:
 
 # Docling parser sidecar for PDF, HTML and Office uploads (Markdown and text work without it).
 parser:
+  onDemand:
+    enabled: false
+    scalerSecret: ""
+    podAnnotations: {}
+    nodeSelector: {}
+    tolerations: []
+    workerResources:
+      requests: {cpu: 200m, memory: 768Mi}
+      limits: {cpu: "2", memory: 3Gi}
   enabled: false
-  version: "1.35.0"
+  version: "1.43.0"
 
 # Server runners: Codex sessions in pods of their own (docker/runner/README.md), reaching the platform only through
 # their gateway. Needs RUNNER_JOIN_SECRET in existingSecret (any long random value; the api and the runners share it).
 runners:
+  splitNonRoot: false
+  # Optional dedicated claim for the single split launcher. Never share across installations.
+  identityClaim: ""
   enabled: false
   replicas: 1
   # The RuntimeClass the runner pods run on; empty: the cluster's default. gVisor is the hardened option (README.md,

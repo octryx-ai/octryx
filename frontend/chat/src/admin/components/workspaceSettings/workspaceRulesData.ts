@@ -1,14 +1,14 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import type { CommandSafety } from "../commandSafety/commandSafetyModel";
 import { readCommandSafety } from "../commandSafety/commandSafetyModel";
 import type { ClassifiedWorkspace } from "../dataClassification/ClassificationWorkspacesTab";
-import type { ClassificationPolicy } from "../dataClassification/classificationPolicyModel";
-import { readClassificationPolicy } from "../dataClassification/classificationPolicyModel";
-import { loadClassificationPolicy, loadClassificationWorkspaces } from "../dataClassification/dataClassificationApi";
+import type { ClassificationPolicy } from "../../../features/dataClassification/classificationPolicyModel";
+import { readClassificationPolicy } from "../../../features/dataClassification/classificationPolicyModel";
+import { loadClassificationPolicy, loadClassificationWorkspaces } from "../../../features/dataClassification/dataClassificationApi";
 import type { ToolApprovals } from "../toolApprovals/toolApprovalsModel";
 import { readToolApprovals } from "../toolApprovals/toolApprovalsModel";
-import type { Coding, McpServer, ToolVisibility } from "./workspaceSettingsModel";
-import { readCoding, readMcpServers, readToolVisibility } from "./workspaceSettingsModel";
+import type { Coding, McpServer, ToolVisibility } from "../../../features/workspaceSettings/workspaceSettingsModel";
+import { readCoding, readMcpServers, readToolVisibility } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 // Everything Workspace → Rules shows, each read from the page that declares it. A part the caller may not read
 // (platform-admin pages for a Workspace admin) is null; the row then only links to its page.

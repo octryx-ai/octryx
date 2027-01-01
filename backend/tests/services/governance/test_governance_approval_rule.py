@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog
+from app.services.approval_resolution.self_approval import self_approve_review
 from app.services.governance import four_eyes
 from app.services.governance.approval_rule import AUDIT_APPROVAL_RULE_UPDATED, set_approval_rule
 from app.services.governance.four_eyes import SELF_APPROVAL_AUDIT_ACTION
@@ -74,12 +75,12 @@ async def test_prompt_templates_self_approve_only_under_the_single_admin_rule(db
     )
     await prompt_lifecycle.submit_for_review(db, version_id=version.id, user=auth_user)
     with pytest.raises(prompt_lifecycle.PromptCatalogRefusal) as refused:
-        await prompt_lifecycle.publish(db, version_id=version.id, user=auth_user, approval_id=None, self_approve=True)
+        await prompt_lifecycle.publish(db, version_id=version.id, user=auth_user, approval_id=None, self_approve=self_approve_review)
     assert refused.value.code == "self_approval_not_allowed"
 
     await set_approval_rule(db, rule="single_admin", actor_id=auth_user.id)
     published, gate = await prompt_lifecycle.publish(
-        db, version_id=version.id, user=auth_user, approval_id=None, self_approve=True
+        db, version_id=version.id, user=auth_user, approval_id=None, self_approve=self_approve_review
     )
     assert (published.state, gate["approval_mode"]) == ("published", "self")
     assert [row.resource_type for row in await _self_audits(db)] == ["prompt_template_version"]

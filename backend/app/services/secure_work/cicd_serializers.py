@@ -9,7 +9,7 @@ from ...models import (
     WorkCicdFinding,
     WorkCicdPipelineTrace,
 )
-from .jira_values import iso
+from .work_item_values import iso
 
 
 def serialize_cicd_build(row: WorkCicdBuild) -> dict[str, Any]:

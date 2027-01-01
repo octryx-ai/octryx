@@ -1,5 +1,5 @@
-import { missingSecretReentries, reentryErrorText } from "./secretRebindModel";
-import type { SecretRebindRefusal } from "./secretRebindModel";
+import { missingSecretReentries, reentryErrorText } from "../../features/navigation/secretRebind/secretRebindModel";
+import type { SecretRebindRefusal } from "../../features/navigation/secretRebind/secretRebindModel";
 
 // `body` is the refused submission, resent unchanged (plus the confirmation) by the confirm step.
 export type SecretRebindStep = "choose" | "reenter" | "confirm";

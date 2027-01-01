@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import LLMModel, Project
-from ..system_config import get_system_config_value, set_system_config_value
+from ..config_store.values import get_system_config_value, set_system_config_value
 
 TASK_MODELS_KEY = "runtime.task_models"
 WORKSPACE_OVERRIDES_KEY = "model_task_overrides"

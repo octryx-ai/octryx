@@ -10,20 +10,25 @@ import { useAdminPanelContainerSlices } from "./useAdminPanelContainerSlices";
 import {
   readJson,
   sanitizeOfficeTemplateKey,
-} from "../utils/adminPanelHelpers";
-import { resolveAdminAreaTab, type AdminAreaKey } from "../config/adminPanelAreas";
-import { writeAreaTabToUrl } from "../../chat/areaNavigation";
-import type { AdminProvider, AdminUser } from "../types/adminPanelTypes.usersProviders";
-import type { AdminTab } from "../types/adminPanelTypes.governance";
+} from "../../features/format/adminPanelHelpers";
+import { adminTabForRole, resolveAdminAreaTab, type AdminAreaKey } from "../../features/navigation/adminPanelAreas";
+import { writeAreaTabToUrl } from "../../features/navigation/areaNavigation";
+import type { AdminProvider, AdminUser } from "../../features/governance/adminPanelTypes.usersProviders";
+import type { AdminTab } from "../../features/governance/adminPanelTypes.governance";
 import type { ProjectOption } from "../../chatOptionTypes";
 
-export function useAdminPanelCore(area: AdminAreaKey, initialTab: AdminTab, isAdmin: boolean) {
-  const [tab, setTabState] = useState<AdminTab>(() =>
+export function useAdminPanelCore(area: AdminAreaKey, initialTab: AdminTab, isAdmin: boolean, visit = 0) {
+  const [requestedTab, setTabState] = useState<AdminTab>(() =>
     resolveAdminAreaTab(area, initialTab, isAdmin),
   );
+  // The visit the tab belongs to: it changes together with the tab, so the page being left never sees the new visit.
+  const [openedVisit, setOpenedVisit] = useState(visit);
+  // Decided on every render, so a page closes with the role that opened it.
+  const tab = adminTabForRole(area, requestedTab, isAdmin);
   const setTab = (next: AdminTab) => {
-    setTabState(next);
-    writeAreaTabToUrl(next);
+    const allowed = adminTabForRole(area, next, isAdmin);
+    setTabState(allowed);
+    if (allowed !== "knowledge") writeAreaTabToUrl(allowed);
   };
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [providers, setProviders] = useState<AdminProvider[]>([]);
@@ -36,15 +41,16 @@ export function useAdminPanelCore(area: AdminAreaKey, initialTab: AdminTab, isAd
   useEffect(() => {
     const resolved = resolveAdminAreaTab(area, initialTab, isAdmin);
     setTabState(resolved);
-    writeAreaTabToUrl(resolved);
-  }, [area, initialTab, isAdmin]);
+    setOpenedVisit(visit);
+    if (resolved !== "knowledge") writeAreaTabToUrl(resolved);
+  }, [area, initialTab, isAdmin, visit]);
 
   const agentForms = useAdminAgentForms(
     adminAgentFormsArgs(readJson, connectorCoreState.agentModes, agentState),
   );
 
   return {
-    tab, setTab, users, setUsers, providers, setProviders, loadingTab, setLoadingTab, tabError, setTabError,
+    tab, setTab, openedVisit, users, setUsers, providers, setProviders, loadingTab, setLoadingTab, tabError, setTabError,
     slices, agentForms,
   };
 }

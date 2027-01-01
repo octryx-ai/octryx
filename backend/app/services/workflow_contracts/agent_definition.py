@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from app.connector_registry import provider_modules, providers
+
 # Unknown providers resolve to NO delivery step (deny-by-default), never to a guessed toolset.
 SOURCE_CONTROL_DELIVERY_TOOLS: dict[str, tuple[str, ...]] = {
-    "bitbucket": ("commit_and_push_repository_branch", "create_bitbucket_pull_request"),
+    key: policy.DELIVERY_TOOLS for key, policy in provider_modules(point="tools.policy").items()
+    if getattr(policy, "DELIVERY_TOOLS", ()) and providers()[key].extension("workflow.scm")
 }
 TICKET_DELIVERY_TOOLS: dict[str, tuple[str, ...]] = {
-    "jira": ("add_jira_comment",),
+    key: policy.DELIVERY_TOOLS for key, policy in provider_modules(point="tools.policy").items()
+    if getattr(policy, "DELIVERY_TOOLS", ()) and providers()[key].extension("workflow.tickets")
 }
 # The phase toolset and step allowedTools intersect, so this union must cover every resolvable delivery tool.
 ALL_CODING_DELIVERY_TOOLS: tuple[str, ...] = tuple(

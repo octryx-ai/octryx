@@ -58,7 +58,7 @@ function loader() {
 async function mount(readJson) {
   const load = loader();
   const { WorkspaceMcpServers } = load("admin/components/namedConnections/WorkspaceMcpServers.tsx");
-  const { AdminNavigationContext } = load("admin/adminNavigation.ts");
+  const { AdminNavigationContext } = load("features/navigation/adminNavigation.ts");
   const opened = [];
   let view;
   await act(async () => {

@@ -18,8 +18,8 @@ from ....models import (
 )
 from ....services.access_control import require_existing_workspace
 from ....services.auth import get_current_user
-from ....services.project.private_workspace import refuse_foreign_private
 from ....services.secure_work.access import get_scoped_work_item, work_item_in_scope, work_scope_project_ids
+from ....services.workspace_access.private_workspace import refuse_foreign_private
 
 _OUT_OF_SCOPE = "The requested Workspace data is outside your access"
 _PREFIX = "/api/v1/secure-work"

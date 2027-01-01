@@ -6,46 +6,45 @@ from typing import Any
 
 import httpx
 
-from ...services.content_security.model_call import GovernedContentRoute
-from ...services.model_gateway.cost_contract import (
-    COST_CONTRACT_PAYLOAD_KEY,
-    GOVERNED_COST_SOURCE_DRIVER,
-)
-from ...services.model_gateway.data_policy import DataPolicyDecision
-from ...services.model_gateway.litellm import (
-    AliasEntry,
-    LiteLLMGatewayError,
-    LiteLLMGatewayHttpClient,
-    build_gateway_config,
-)
-from ...services.model_gateway.litellm.alias_catalog import (
+from app.agent.contracts.runtime_errors import ModelCatalogSyncError
+from app.agent.contracts.sampling import gateway_temperature
+
+from ...services.content_contract.governed_route import GovernedContentRoute
+from ...services.gateway_contract.alias_entry import (
     CAPABILITY_TOOLS,
     CAPABILITY_VISION,
+    AliasEntry,
 )
-from ...services.model_gateway.litellm.capability_evidence import ProbeEvidenceCache
-from ...services.model_gateway.litellm.entry_admission import admitted_alias_entry
-from ...services.model_gateway.litellm.errors import (
+from ...services.gateway_contract.errors import (
     GATEWAY_STATE_ALIAS_DENIED,
     GATEWAY_STATE_RATE_LIMITED,
     GATEWAY_STATE_TIMEOUT,
     GATEWAY_STATE_UNAUTHORIZED,
     GATEWAY_STATE_UNAVAILABLE,
     GATEWAY_STATE_UNREACHABLE,
+    LiteLLMGatewayError,
 )
+from ...services.model_cost.contract import (
+    COST_CONTRACT_PAYLOAD_KEY,
+    GOVERNED_COST_SOURCE_DRIVER,
+)
+from ...services.model_gateway.data_policy import DataPolicyDecision
+from ...services.model_gateway.litellm import LiteLLMGatewayHttpClient, build_gateway_config
+from ...services.model_gateway.litellm.capability_evidence import ProbeEvidenceCache
+from ...services.model_gateway.litellm.entry_admission import admitted_alias_entry
 from ...services.model_gateway.litellm.evidence import close_evidence
 from ...services.model_gateway.litellm.project_admission import (
     ProjectModelAdmission,
     resolved_project_admission,
 )
 from .base import BaseLLMProvider
-from .sampling_capabilities import gateway_temperature
 
 # Taken from the cost contract so the dispatch and accounting boundaries cannot name two different drivers.
 PROVIDER_NAME = GOVERNED_COST_SOURCE_DRIVER
 
 ADMISSION_DENIAL_CONTEXT_MISSING = "project_policy_context_missing"
 
-# Resolved lazily in ``list_models``: ``services.provider`` imports back into ``agent.providers``.
+# The catalog sync state (``services.provider.model_sync``) that names each gateway state.
 _SYNC_STATE_BY_GATEWAY_STATE = {
     GATEWAY_STATE_UNAUTHORIZED: "auth_denied",
     GATEWAY_STATE_RATE_LIMITED: "provider_unavailable",
@@ -163,8 +162,6 @@ class LiteLLMGatewayClient(BaseLLMProvider):
             gateway_state = exc.gateway_state
             denial_reason = exc.denial_reason
         if evidence is None:
-            from ...services.provider.model_sync import ModelCatalogSyncError
-
             # Typed failure keeps the catalog state explicit instead of an empty "no models" result.
             raise ModelCatalogSyncError(
                 _SYNC_STATE_BY_GATEWAY_STATE.get(gateway_state, "validation_failed"),

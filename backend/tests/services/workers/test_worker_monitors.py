@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 
 import app.services.worker_monitor_service as worker_monitor_service_module
 from app.models import AgentWorker, Project, User, WorkerMonitor, WorkerOnboarding, WorkerRuntimeState
+from app.services.worker_monitor import actions as worker_monitor_actions
 from app.time_utils import utc_now
 
 
@@ -84,10 +85,12 @@ async def test_worker_monitor_crud_and_due_processing_creates_events_and_session
     db.add(worker)
     await db.commit()
 
-    async def _fake_run_monitor_agent_session(*args, **kwargs):
-        return None
+    started: list[str] = []
 
-    monkeypatch.setattr(worker_monitor_service_module, "_run_monitor_agent_session", _fake_run_monitor_agent_session)
+    async def _fake_run_monitor_agent_session(_session_factory, *, session_id, **_kwargs):
+        started.append(session_id)
+
+    monkeypatch.setattr(worker_monitor_actions, "_run_monitor_agent_session", _fake_run_monitor_agent_session)
 
     create_resp = await client.post(
         f"/api/v1/workers/{worker.id}/monitors",
@@ -127,6 +130,7 @@ async def test_worker_monitor_crud_and_due_processing_creates_events_and_session
     assert len(events) >= 1
     assert events[0]["severity"] == "critical"
     assert events[0]["session_id"] is not None
+    assert started == [events[0]["session_id"]]
 
 
 @pytest.mark.asyncio

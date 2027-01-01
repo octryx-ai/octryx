@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.observability import hands_on_metrics
+from app.metrics import hands_on_metrics
 from app.services.workflow_runs.hands_on import step
 from app.services.workflow_runs.hands_on.scenarios import COVERS, ScenarioError, validate
 from tests.hands_on_support import _answer, _at_hands_on, _Model

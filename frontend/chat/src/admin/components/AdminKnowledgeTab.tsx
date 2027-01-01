@@ -1,3 +1,4 @@
+import { text as t, useLocale } from "../../i18n/index";
 import { useState } from "react";
 import type { AdminKnowledgeTabProps } from "./knowledgeTypes";
 import { AdminEngineeringKnowledgePacksPanel } from "./AdminEngineeringKnowledgePacksPanel";
@@ -21,6 +22,8 @@ const SUB_TABS: Array<{ id: KnowledgeTab; label: string }> = [
 // ─── Main Knowledge Tab ──────────────────────────────────────────────────────
 
 export function AdminKnowledgeTab({ ctx }: { ctx: Record<string, unknown> }) {
+  const locale = useLocale();
+  const names = { packs: "Wissenspakete", review: "Technische Prüfung", quality: "Qualität", federation: "Föderation" };
   const p = ctx as AdminKnowledgeTabProps;
   const [activeSubTab, setActiveSubTab] = useState<KnowledgeTab>("packs");
 
@@ -30,6 +33,7 @@ export function AdminKnowledgeTab({ ctx }: { ctx: Record<string, unknown> }) {
       <div
         style={{
           display: "flex",
+          flexWrap: "wrap",
           gap: "0",
           borderBottom: "1px solid var(--border-soft)",
           marginBottom: "0.8rem",
@@ -55,7 +59,7 @@ export function AdminKnowledgeTab({ ctx }: { ctx: Record<string, unknown> }) {
               transition: "all 0.15s",
             }}
           >
-            {tab.label}
+            {t(locale, tab.label, names[tab.id])}
           </button>
         ))}
       </div>

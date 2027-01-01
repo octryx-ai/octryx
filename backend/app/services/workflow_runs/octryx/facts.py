@@ -105,7 +105,7 @@ def record_facts(run: WorkflowRun, facts: Any, *, session: Any = None) -> bool:
         return False
     run.context = applied
     if isinstance(facts, dict) and isinstance(facts.get("change"), dict):
-        from ...observability.device_report_metrics import device_change_reported
+        from ....metrics.device_report_metrics import device_change_reported
 
         device_change_reported({**dict(applied.get("device_change") or {}),
                                 **{key: facts["change"][key] for key in ("attempts",) if key in facts["change"]}})

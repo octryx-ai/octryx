@@ -1,11 +1,13 @@
 // One level of a Confluence space's page tree (delivery 5): GET .../connectors/confluence/page-tree, global or
 // a Workspace's (.../projects/{id}/connectors/...). Read-only, read with the saved connection that serves the space
 // in that scope; failures carry a fixed code.
+import { text as t, type Locale } from "../../../i18n/index";
 import type { PageNode } from "./confluencePagePickerModel";
 
 export type ReadJson = <T>(url: string, init?: RequestInit) => Promise<T>;
 
-export type Level = { pages: PageNode[]; nextStart: number | null; loading: boolean; error: string | null };
+// `error` is what the read threw (null: no error); levelError words it when it is shown, in the language of then.
+export type Level = { pages: PageNode[]; nextStart: number | null; loading: boolean; error: unknown };
 
 export const PAGE_TREE_URL = "/admin/chat/api/panel/connectors/confluence/page-tree";
 
@@ -35,12 +37,23 @@ const MESSAGES: Record<string, string> = {
   confluence_unavailable: "Confluence could not be read right now.",
 };
 
+const GERMAN_MESSAGES: Record<string, string> = {
+  connection_not_configured_for_scope: "Keine gespeicherte Verbindung bedient diesen Bereich. Fügen Sie ihn den erlaubten Bereichen hinzu, speichern Sie und öffnen Sie ihn erneut.",
+  connector_not_configured: "Speichern und testen Sie zuerst den Confluence-Connector.",
+  connector_not_enabled_in_workspace: "Aktivieren Sie zuerst Confluence für diesen Workspace und speichern Sie den Zugriff.",
+  confluence_unauthorized: "Confluence verweigert diesem Konto den Zugriff auf den Bereich oder die Seite.",
+  confluence_page_not_found: "Confluence kennt diesen Bereich oder diese Seite nicht, oder dieses Konto kann sie nicht sehen.",
+  confluence_unavailable: "Confluence ist derzeit nicht lesbar.",
+};
+
 /** The message of a failed level read, from its fixed code when the server sent one. */
-export function levelError(error: unknown): string {
+export function levelError(error: unknown, locale: Locale = "en"): string {
   // readJson (adminPanelHelpers) carries the server's fixed refusal code and its message.
   const code = typeof (error as { code?: unknown } | null)?.code === "string" ? (error as { code: string }).code : "";
-  if (MESSAGES[code]) return MESSAGES[code];
-  return error instanceof Error && error.message ? error.message : "The pages could not be loaded.";
+  const known = (locale === "de" ? GERMAN_MESSAGES : MESSAGES)[code];
+  if (known) return known;
+  return error instanceof Error && error.message ? error.message
+    : t(locale, "The pages could not be loaded.", "Die Seiten konnten nicht geladen werden.");
 }
 
 export async function readLevel(

@@ -7,15 +7,15 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import Project, User
 from ...models import Session as AgentSession
 from ..access_control import WORKSPACE_NOT_FOUND_MESSAGE
-from ..admin.governance.admin_access_service import is_global_admin
-from ..project import get_user_project_ids
-from ..secure_work.coding.verification_contract import is_governed_coding_contract
-from .turn_refusals import TurnRefusalState, TurnRefusedError
-
-VALID_THINKING_LEVELS = frozenset({"off", "light", "deep"})
+from ..session_contracts.thinking_levels import VALID_THINKING_LEVELS, resolve_thinking_level
+from ..session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
+from ..workflow_contracts.governed_coding import is_governed_coding_contract
+from ..workspace_access.memberships import get_user_project_ids
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +51,6 @@ def resolve_initial_runtime_selection(
         runtime_label=automatic_label,
         reason="implicit_unknown_runtime_fallback",
     )
-
-
-def resolve_thinking_level(thinking_level: str) -> str:
-    clean_level = str(thinking_level or "").strip()
-    return clean_level if clean_level in VALID_THINKING_LEVELS else "light"
 
 
 async def resolve_required_project_scope(
@@ -153,6 +148,7 @@ def clear_stale_workflow_metadata(metadata: dict, *, expected_workflow_id: str) 
 
 
 __all__ = [
+    "VALID_THINKING_LEVELS",
     "RuntimeSelection",
     "clear_stale_workflow_metadata",
     "preserve_waiting_session_contract",

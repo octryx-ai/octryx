@@ -7,19 +7,13 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import LLMProvider
-
-CONTROL_PLANE_PROVIDER_TOOL_PREFIX = "control_plane_provider"
-DEFAULT_PROVIDER_SECRET_KEY = "default"
-PROVIDER_CREDENTIAL = "provider.credential"
-
-
-def provider_secret_tool_name(provider: LLMProvider | None) -> str:
-    provider_key = provider.id if provider else DEFAULT_PROVIDER_SECRET_KEY
-    return f"{CONTROL_PLANE_PROVIDER_TOOL_PREFIX}:{provider_key}"
-
-
-def provider_secret_scope(provider: LLMProvider | None, field_name: str = "api_key") -> tuple[str, str]:
-    return (provider_secret_tool_name(provider), field_name)
+from ..provider_credentials import (
+    CONTROL_PLANE_PROVIDER_TOOL_PREFIX,
+    DEFAULT_PROVIDER_SECRET_KEY,
+    PROVIDER_CREDENTIAL,
+    provider_secret_scope,
+    provider_secret_tool_name,
+)
 
 
 async def resolve_provider_api_key(
@@ -42,3 +36,15 @@ async def resolve_provider_api_key(
 
 def get_provider_auth_mode(provider: LLMProvider | None) -> str:
     return str(getattr(provider, "auth_mode", "") or "").strip().lower() or "api_key"
+
+
+# The secret names are owned by ``provider_credentials``; admin and the tests still read them from here.
+__all__ = [
+    "CONTROL_PLANE_PROVIDER_TOOL_PREFIX",
+    "DEFAULT_PROVIDER_SECRET_KEY",
+    "PROVIDER_CREDENTIAL",
+    "get_provider_auth_mode",
+    "provider_secret_scope",
+    "provider_secret_tool_name",
+    "resolve_provider_api_key",
+]

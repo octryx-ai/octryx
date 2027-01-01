@@ -24,9 +24,10 @@ from ....services.pr_review_bot.settings import (
     store_settings,
     workspace_repositories,
 )
+from ....services.review_bot_contracts import SETTINGS_CHANGED_ACTION
 
 router = APIRouter(tags=["pr-review-bot"])
-AUDIT_ACTION = "pr_review_bot.settings_changed"
+AUDIT_ACTION = SETTINGS_CHANGED_ACTION
 
 
 def _refusal(reason: str, status: int, path: str = "") -> JSONResponse:

@@ -10,7 +10,7 @@ from app.services.content_detection import scanner
 from app.services.content_detection.builtin import CandidateLimitError
 from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_routing import gateway_outcome
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 from tests.model_gateway.inbound_gateway_support import gateway_setup  # noqa: F401 - fixture
 from tests.model_gateway.model_gateway_openai_responses_support import responses_setup  # noqa: F401 - fixture
 
@@ -74,8 +74,8 @@ async def test_the_responses_route_refuses_an_unfinished_re_sent_structure(clien
 
 @pytest.mark.asyncio
 async def test_a_part_the_mask_obligation_withholds_is_in_the_obligation_record(client, monkeypatch):
+    from app.services.content_detection import transport
     from app.services.content_detection.request_examination import RequestExaminer
-    from app.services.content_security import transport
     from tests.content_detection.content_obligations_support import DATA_TEXT, EMAIL, ROUTED
     from tests.content_detection.test_examination_boundaries import _chat
     from tests.model_gateway.conftest import ALIAS

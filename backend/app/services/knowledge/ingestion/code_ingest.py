@@ -3,13 +3,14 @@ byte is written; stored bytes are redacted."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..access.authorization import AuthorizedWorkspace
-from ..code.chunking import derive_code_spans
+from ..code.chunking import SYMBOL_INPUT_LIMIT, code_chunks
 from ..code.redaction import redact_repository_text
 from ..ledger.revisions import register_revision
 from ..runtime import EvidenceRuntime
@@ -25,6 +26,12 @@ logger = logging.getLogger(__name__)
 CODE_PARSER_NAME = "code_chunker"
 CODE_PARSER_VERSION = "2"
 CODE_MEDIA_TYPE = "text/plain"
+
+
+def _prepare(data, path, language):
+    redacted = redact_repository_text(decode_text(data), path)
+    spans, windowed = code_chunks(redacted.text, language, len(data))
+    return redacted, spans, windowed
 
 
 async def ingest_code_source(
@@ -50,8 +57,10 @@ async def ingest_code_source(
     scope_products = normalize_products(products)
     scope_version = normalize_version(version)
     media_type = resolve_text_native_media_type(CODE_MEDIA_TYPE, data)
-    redacted = redact_repository_text(decode_text(data), path)
-    spans = derive_code_spans(redacted.text, language)
+    if len(data) > SYMBOL_INPUT_LIMIT:
+        redacted, spans, windowed = await asyncio.to_thread(_prepare, data, path, language)
+    else:
+        redacted, spans, windowed = _prepare(data, path, language)
 
     stored = await publish_object(db, runtime=runtime, authorized=authorized, data=redacted.text.encode("utf-8"))
     revision = await register_revision(
@@ -63,7 +72,7 @@ async def ingest_code_source(
         stored=stored,
         spans=spans,
         parser_name=CODE_PARSER_NAME,
-        parser_version=CODE_PARSER_VERSION,
+        parser_version="3" if windowed else CODE_PARSER_VERSION,
         parser_sandbox=PARSER_SANDBOX,
         created_by=created_by,
         source_url=origin,

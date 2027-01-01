@@ -12,12 +12,12 @@ from sqlalchemy import select
 import app.services.content_security.model_call_outcome as model_call_module
 import app.services.content_security.model_call_scope as model_call_scope_module
 from app.models import AuditLog, UserProject
+from app.services.content_contract.refusal import ContentPolicyRefusedError
 from app.services.content_detection import ner
+from app.services.content_handling.plan import SURFACE_GATEWAY, SURFACE_PLATFORM, plan_for
 from app.services.content_security import ner_settings
-from app.services.content_security.handling import SURFACE_GATEWAY, SURFACE_PLATFORM, plan_for
 from app.services.content_security.handling_points import POINTS
 from app.services.content_security.model_call_scope import ContentHandlingConflictError, ModelCallScope, scope_plan
-from app.services.content_security.refusal import ContentPolicyRefusedError
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.factories import make_project
 from tests.policy_engine_support import bearer, make_user

@@ -1,3 +1,4 @@
+import { useLocale } from "../../../i18n/index";
 import type { ConnectorSecretRebind } from "../../secretRebind/useConnectorSecretRebind";
 import { AtlassianAuthFields } from "./AtlassianAuthFields";
 import type { AtlassianAuthView } from "./atlassianAuthView";
@@ -5,7 +6,7 @@ import { authOwnedFields } from "./atlassianAuthModes";
 import { ConfiguredConnectorFieldsPanel } from "./ConfiguredConnectorFieldsPanel";
 import { ConfluenceScopeFields } from "./ConfluenceScopeFields";
 import { ConnectorFieldGroup } from "./ConnectorFieldGroup";
-import { GROUP_TITLES } from "./connectorFieldGroupsModel";
+import { groupTitle } from "./connectorFieldGroupsModel";
 import { missingFlags, scopeCheckOf } from "../connectorTest/scopeCheckModel";
 import { CONFLUENCE_SCOPE_FIELDS, connectionTested } from "./confluenceScopeModel";
 
@@ -28,6 +29,7 @@ export function ConfluenceConnectorSetupFields({
   rebind,
   showAllErrors,
 }: ConfluenceConnectorSetupFieldsProps) {
+  const locale = useLocale();
   const { setConnectorField, readJson, connectorTestResult } = ctx as Record<string, any>;
   const set = (field: string, value: string) => {
     setConnectorField(connector.tool_name, field, value);
@@ -43,7 +45,7 @@ export function ConfluenceConnectorSetupFields({
   return (
     <>
       {(["connection", "authentication"] as const).map((part) => (
-        <ConnectorFieldGroup key={part} group={part} title={GROUP_TITLES[part]}>
+        <ConnectorFieldGroup key={part} group={part} title={groupTitle(part, locale)}>
           <div className="connector-card__fields">
             <AtlassianAuthFields product="confluence" connector={connector} draft={draft} view={view} set={set}
               rebind={rebind} showAllErrors={showAllErrors} part={part} />
@@ -52,7 +54,7 @@ export function ConfluenceConnectorSetupFields({
       ))}
       <ConfluenceScopeFields toolName={connector.tool_name} draft={draft} set={set}
         browse={readJson ? { readJson, ready: connectionTested(connector, connectorTestResult) } : null}
-        flagged={missingFlags(scopeCheckOf(connectorTestResult?.[connector.tool_name]))} />
+        flagged={missingFlags(scopeCheckOf(connectorTestResult?.[connector.tool_name]), locale)} />
       {rest.fields.length ? (
         <ConfiguredConnectorFieldsPanel
           connector={rest}

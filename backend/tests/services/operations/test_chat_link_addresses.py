@@ -25,19 +25,19 @@ def _read(relative: str) -> str:
 
 
 def _known_areas() -> set[str]:
-    block = re.search(r"const AREAS[^=]*=\s*new Set<WorkspaceArea>\(\[(.*?)\]\)", _read("chat/areaNavigation.ts"),
+    block = re.search(r"const AREAS[^=]*=\s*new Set<WorkspaceArea>\(\[(.*?)\]\)", _read("features/navigation/areaNavigation.ts"),
                       re.S)
     assert block, "areaNavigation.ts no longer declares its AREAS set"
     return set(re.findall(r'"(\w+)"', block.group(1)))
 
 
 def _admin_shell_tabs() -> dict[str, set[str]]:
-    source = _read("admin/config/adminPanelAreas.ts")
+    source = _read("features/navigation/adminPanelAreas.ts")
     configs = source[source.index("export const ADMIN_AREA_CONFIGS"):source.index("export const ADMIN_AREA_KEYS")]
     tabs: dict[str, set[str]] = {}
     for area, body in re.findall(r"^  (\w+): \{\n(.*?)^  \},", configs, re.S | re.M):
         tabs[area] = set(re.findall(r'\bid: "(\w+)"', body))
-    entries = _read("admin/config/adminEntries.ts")
+    entries = _read("features/navigation/adminEntries.ts")
     tabs["admin"] = tabs.get("admin", set()) | set(re.findall(r'\b(?:tab: |page\()"(\w+)"', entries)) | {
         tab for also in re.findall(r"\[(\"\w+\"(?:, \"\w+\")*)\]\)", entries) for tab in re.findall(r'"(\w+)"', also)}
     assert {"knowledge", "workflows", "operations", "admin"} <= set(tabs), tabs.keys()

@@ -6,26 +6,25 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.agent_board.claim_values import KIND_GATEWAY_SESSION, RELEASE_SESSION_STOPPED
-
 from ....db import async_session_factory, get_db
-from ....services.agent_board.claims import release_holder_claims
-from ....services.agent_board.handoff_trigger import safe_handoff_now
 from ....services.agent_board.reading import unread_for_agent
 from ....services.agent_board.session_hints import session_handoff_hints
 from ....services.agent_gateway.codex_exec_evidence import codex_exec_evidence, with_literal_hint
-from ....services.agent_gateway.contract import STATE_DENIED, STATE_NEEDS_CONFIGURATION
-from ....services.agent_gateway.finalize import finalize_gateway_session
 from ....services.agent_gateway.identity import GatewayRefusal
 from ....services.agent_gateway.policy import load_workspace_policy
-from ....services.agent_gateway.presence import session_key_hash, stop_presence
+from ....services.agent_gateway.presence import session_key_hash
 from ....services.agent_gateway.session_activity import ACTIVITY_WAITING, ACTIVITY_WORKING, note_activity
+from ....services.agent_gateway.session_lease import release_session
 from ....services.agent_gateway.tool_execution import STATE_RECORDED
 from ....services.agent_gateway.turn_capture import CAPTURE_SCHEDULED, turn_capture_state
 from ....services.agent_gateway.verification import evaluate_verification, session_tool_calls
-from ....services.content_routing.client_conversation import note_conversation, route_answer
+from ....services.client_handoff import safe_handoff_now
+from ....services.content_conversation.client import note_conversation, route_answer
 from ....services.data_access import Viewer, run_as
+from ....services.gateway_actions.finalize import finalize_gateway_session
+from ....services.gateway_contract.agent import STATE_DENIED, STATE_NEEDS_CONFIGURATION
 from ....services.knowledge.memory.auto_capture import run_turn_memory_capture
+from ....services.mcp_external_session import persist_session_knowledge
 from ....services.prompt_catalog import prompt_set_scope
 from ....services.prompt_catalog.out_of_turn import prompt_set_for
 from ....services.workflow_runs.gateway_tests import record_gateway_tests
@@ -93,9 +92,9 @@ MAX_TOOL_AUDIT_BODY_BYTES = 4 * 1024 * 1024
 
 @router.post("/sessions/tool-audit")
 async def tool_audit(request: Request, db: AsyncSession = Depends(get_db)):
-    """The launcher's batch of local tool decisions and execution evidence (``agent_gateway.tool_audit``). Answers the
+    """The launcher's batch of local tool decisions and execution evidence. Answers the
     counts and the session's run contract, so a paused or waiting run reaches the next local decision."""
-    from ....services.agent_gateway.tool_audit import record_tool_audit  # noqa: PLC0415
+    from ....services.gateway_actions.tool_audit import record_tool_audit  # noqa: PLC0415
 
     resolved = await _identity_and_session(request, db)
     if isinstance(resolved, GatewayRefusal):
@@ -185,9 +184,6 @@ async def finalize(request: Request, db: AsyncSession = Depends(get_db)):
         # session is not marked ended. The launcher does not finalize on clear; this guards any caller that does.
         return {"state": "kept_alive", "reason": END_REASON_CLEAR}
     # The session ends: presence ``stopped`` and the seat credential revoked, committed with finalize.
-    await stop_presence(db, identity.session_key)
-    # Its work-item claims end with it; a /clear above keeps them.
-    await release_holder_claims(
-        db, kind=KIND_GATEWAY_SESSION, ref_hash=session_key_hash(identity.session_key), reason=RELEASE_SESSION_STOPPED
-    )
-    return await finalize_gateway_session(db, session=session, identity=identity, body=body)
+    await release_session(db, identity.session_key)
+    return await finalize_gateway_session(db, session=session, identity=identity, body=body,
+                                          persist_knowledge=persist_session_knowledge)

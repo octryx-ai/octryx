@@ -12,6 +12,10 @@ def _export_module(module):
 
 __all__ = []
 
+from . import catalog as _impl_catalog
+
+_export_module(_impl_catalog)
+
 from . import channel_config as _impl_channel_config
 
 _export_module(_impl_channel_config)

@@ -136,7 +136,7 @@ MAX_GLOSSARY_CHARS = 2000
 
 
 def _glossary_lines(run: Any, contract: dict[str, Any]) -> list[str]:
-    from ...workspace_settings.glossary import lookup, run_glossary
+    from ...workspace_glossary import lookup, run_glossary
     from ..run_texts import run_text
 
     item = dict(contract.get("work_item") or {})

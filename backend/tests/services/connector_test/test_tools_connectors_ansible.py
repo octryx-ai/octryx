@@ -1,6 +1,7 @@
 """Ansible tools and playbook approvals and the execution runtime health adapters for Terraform and Ansible."""
 
 import json
+import sys
 import uuid
 from pathlib import Path
 from typing import Any
@@ -23,8 +24,8 @@ def _write_fake_ansible_binaries(tmp_path: Path) -> tuple[Path, Path, Path, Path
 
     inventory_binary = tmp_path / "ansible-inventory"
     inventory_binary.write_text(
-        """#!/usr/bin/env python3
-import json
+        f"#!{sys.executable}\n"
+        """import json
 print(json.dumps({"web": {"hosts": ["web01"]}, "_meta": {"hostvars": {"web01": {"ansible_host": "10.0.0.1"}}}}))
 """,
         encoding="utf-8",
@@ -33,8 +34,8 @@ print(json.dumps({"web": {"hosts": ["web01"]}, "_meta": {"hostvars": {"web01": {
 
     ansible_binary = tmp_path / "ansible"
     ansible_binary.write_text(
-        """#!/usr/bin/env python3
-import json
+        f"#!{sys.executable}\n"
+        """import json
 import pathlib
 import sys
 
@@ -50,8 +51,8 @@ print("web01 | SUCCESS => gathered")
 
     playbook_binary = tmp_path / "ansible-playbook"
     playbook_binary.write_text(
-        """#!/usr/bin/env python3
-import sys
+        f"#!{sys.executable}\n"
+        """import sys
 args = sys.argv[1:]
 if "--check" in args:
     print("PLAY RECAP: web01 changed=0 unreachable=0 failed=0")
@@ -69,8 +70,7 @@ else:
 
 
 @pytest.mark.asyncio
-@pytest.mark.asyncio
-async def test_ansible_tools_cover_inventory_facts_run_check_and_job_output(tmp_path: Path, db, auth_user):
+async def test_ansible_tools_cover_inventory_facts_run_check_and_job_output(tmp_path: Path, db, auth_user, monkeypatch):
     inventory_path, inventory_binary, ansible_binary, playbook_binary = _write_fake_ansible_binaries(tmp_path)
     session = Session(id=str(uuid.uuid4()), user_id=auth_user.id, agent_type="diagnosis", status="active")
     db.add(session)
@@ -79,7 +79,6 @@ async def test_ansible_tools_cover_inventory_facts_run_check_and_job_output(tmp_
     async def allow_grant(*args, **kwargs):
         return True
 
-    monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr("app.tools.connectors.ansible_runtime.consume_change_preview_grant", allow_grant)
 
     context = ToolContext(
@@ -102,6 +101,7 @@ async def test_ansible_tools_cover_inventory_facts_run_check_and_job_output(tmp_
     )
 
     inventory = await execute_tool("list_inventory", {}, context)
+    assert "error" not in inventory, inventory.get("error")
     assert inventory["host_count"] == 1
     assert "web01" in inventory["hosts"]
 
@@ -124,10 +124,8 @@ async def test_ansible_tools_cover_inventory_facts_run_check_and_job_output(tmp_
     job = await db.get(AnsibleJobRun, run["job_id"])
     assert job is not None
     assert job.status == "completed"
-    monkeypatch.undo()
 
 
-@pytest.mark.asyncio
 @pytest.mark.asyncio
 async def test_ansible_run_playbook_blocks_with_approval_and_connector_health_supports_native_test(
     tmp_path: Path, db, monkeypatch, auth_user
@@ -173,7 +171,6 @@ async def test_ansible_run_playbook_blocks_with_approval_and_connector_health_su
     assert health["execution_runtime"]["provider"] == "host"
 
 
-@pytest.mark.asyncio
 @pytest.mark.asyncio
 async def test_connector_health_terraform_uses_execution_runtime_adapter(monkeypatch, tmp_path: Path):
     observed: dict[str, Any] = {}
@@ -230,7 +227,6 @@ async def test_connector_health_terraform_uses_execution_runtime_adapter(monkeyp
     assert observed["cwd"] == root.resolve()
 
 
-@pytest.mark.asyncio
 @pytest.mark.asyncio
 async def test_connector_health_ansible_uses_execution_runtime_adapter(monkeypatch, tmp_path: Path):
     inventory = tmp_path / "inventory.ini"

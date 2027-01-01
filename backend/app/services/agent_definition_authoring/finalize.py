@@ -9,7 +9,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.agent_definition_revision_store import insert_revision, load_definition_steps
+from app.services.agent_definition_revision_store import (
+    insert_revision,
+    load_definition_steps,
+    next_revision_number,
+)
 
 from ...models import AgentDefinition, AgentDefinitionRevision, AuditLog
 from ...models.agent.agent_definition_revision import (
@@ -18,7 +22,6 @@ from ...models.agent.agent_definition_revision import (
     REVISION_STATUS_PUBLISHED,
 )
 from ...time_utils import utc_now
-from ..agent_definition_revisions import next_revision_number
 from ..agent_definition_snapshot import build_definition_snapshot, compute_snapshot_checksum
 from ..agent_definition_validation import validate_definition_snapshot
 from ..agent_definition_writers import writer_spec

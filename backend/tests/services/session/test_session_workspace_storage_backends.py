@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.session.workspace_storage import (
+from app.services.session_workspace.workspace_storage import (
     SessionWorkspaceStorageConfig,
     delete_workspace_storage_object,
     get_workspace_manifest,

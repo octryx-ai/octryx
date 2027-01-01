@@ -1,4 +1,4 @@
-import { readJson } from "../chatApiClient";
+import { readJson } from "../../features/api/chatApiClient";
 import { readChildren, type ChildSession } from "./childSessionsModel";
 
 const base = (sessionId: string) => `/api/v1/sessions/${encodeURIComponent(sessionId)}/children`;

@@ -6,17 +6,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from ...model_access.policy import (
+    POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED,
+    POLICY_REASON_CONTEXT_UNVERIFIABLE,
+    ModelAliasAccessDecision,
+    effective_model_policy,
+    model_alias_access_decision,
+)
 from ..data_policy import (
     UNRESOLVED_DATA_CLASSIFICATION,
     DataPolicyDecision,
     WorkspaceDataClassification,
     data_policy_decision,
-)
-from .policy import (
-    POLICY_REASON_CLASSIFICATION_ALIAS_NOT_ALLOWED,
-    POLICY_REASON_CONTEXT_UNVERIFIABLE,
-    ModelAliasAccessDecision,
-    model_alias_access_decision,
 )
 
 # Keyword the provider factory and the runtime client kwargs use to carry the
@@ -54,8 +55,8 @@ class ProjectModelAdmission:
         denial of an admitted alias is ``cedar_policy_denied``."""
 
         decision = self.builtin_decision(alias)
-        from ...policy_engine.points import POINT_MODEL_ADMISSION, model_query
-        from ...policy_engine.shadow import (
+        from ...policy_evaluation.model_admission import POINT_MODEL_ADMISSION, model_query
+        from ...policy_evaluation.shadow import (
             REASON_CEDAR_POLICY_DENIED,
             LegacyDecision,
             enforced_denial,
@@ -122,15 +123,13 @@ def build_project_model_admission(
     if not normalized_project_id or not normalized_source:
         return UNVERIFIED_PROJECT_ADMISSION
     config = project_config if isinstance(project_config, Mapping) else {}
-    from .policy import effective_model_policy
-
     policy = effective_model_policy(config)
     classification = (
         data_classification
         if isinstance(data_classification, WorkspaceDataClassification)
         else UNRESOLVED_DATA_CLASSIFICATION
     )
-    from ...policy_engine.request_principal import current_principal
+    from ...policy_evaluation.request_principal import current_principal
 
     return ProjectModelAdmission(
         project_id=normalized_project_id,

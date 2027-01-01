@@ -1,3 +1,4 @@
+import { text, type Locale } from "../../../i18n/index";
 import type { AdminProjectQuality } from "../../types/projectQualityTypes";
 
 export const WORKSPACE_LIST_COLUMN_LABELS = {
@@ -16,6 +17,22 @@ export const CLASS_LABELS: Record<string, string> = {
   restricted: "Restricted",
   secret: "Secret",
 };
+
+const CLASS_LABELS_DE: Record<string, string> = {
+  public: "Öffentlich",
+  internal: "Intern",
+  confidential: "Vertraulich",
+  restricted: "Eingeschränkt",
+  secret: "Geheim",
+};
+
+const BADGE_LABELS_DE: Record<string, string> = { default: "Standard", system: "System", template: "Vorlage" };
+
+/** A row badge ("default", "system", "template") as a label. */
+export function workspaceBadgeLabel(badge: string, locale: Locale = "en"): string {
+  const label = badge.charAt(0).toUpperCase() + badge.slice(1);
+  return text(locale, label, BADGE_LABELS_DE[badge] ?? label);
+}
 
 export type WorkspaceListRow = {
   id: string;
@@ -39,13 +56,14 @@ type WorkspaceRowSource = Pick<AdminProjectQuality, "id" | "name" | "description
     updated_at?: unknown;
   };
 
-export function classLabelOf(level: string): string {
-  return CLASS_LABELS[level] ?? level.replace(/^./, (char) => char.toUpperCase());
+export function classLabelOf(level: string, locale: Locale = "en"): string {
+  const label = CLASS_LABELS[level] ?? level.replace(/^./, (char) => char.toUpperCase());
+  return text(locale, label, CLASS_LABELS_DE[level] ?? label);
 }
 
-function classOf(project: WorkspaceRowSource): string {
+function classOf(project: WorkspaceRowSource, locale: Locale): string {
   const raw = typeof project.class === "string" ? project.class : typeof project.workspace_class === "string" ? project.workspace_class : "";
-  return raw ? classLabelOf(raw) : "—";
+  return raw ? classLabelOf(raw, locale) : "—";
 }
 
 export type WorkspaceClasses = Record<string, { level: string | null; source: string }>;
@@ -64,14 +82,17 @@ export function readWorkspaceClasses(payload: unknown): WorkspaceClasses {
 export type WorkspaceClassCell = { label: string; title: string; action: "set" | "show" | null };
 
 export function workspaceClassCell(row: Pick<WorkspaceListRow, "id" | "classLabel" | "isActive">,
-  classes: WorkspaceClasses | null): WorkspaceClassCell {
+  classes: WorkspaceClasses | null, locale: Locale = "en"): WorkspaceClassCell {
   const known = classes?.[row.id];
   if (known?.level) {
-    return { label: classLabelOf(known.level), action: null,
-      title: known.source === "instance_default" ? "From the instance default" : "" };
+    return { label: classLabelOf(known.level, locale), action: null,
+      title: known.source === "instance_default" ? text(locale, "From the instance default", "Aus der Vorgabe der Installation") : "" };
   }
   if (row.classLabel !== "—") return { label: row.classLabel, title: "", action: null };
-  if (known || (classes && row.isActive)) return { label: "Not set", title: "This Workspace has no data classification yet.", action: "set" };
+  if (known || (classes && row.isActive)) {
+    return { label: text(locale, "Not set", "Nicht festgelegt"), action: "set",
+      title: text(locale, "This Workspace has no data classification yet.", "Dieser Arbeitsbereich hat noch keine Datenklassifizierung.") };
+  }
   return { label: "", title: "", action: "show" };
 }
 
@@ -79,7 +100,7 @@ function countOf(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-export function workspaceListRow(project: WorkspaceRowSource): WorkspaceListRow {
+export function workspaceListRow(project: WorkspaceRowSource, locale: Locale = "en"): WorkspaceListRow {
   const rawDescription = String(project.description || "");
   const badges: string[] = [];
   if (project.is_default) badges.push("default");
@@ -93,7 +114,7 @@ export function workspaceListRow(project: WorkspaceRowSource): WorkspaceListRow 
     descriptionTitle: rawDescription.trim(),
     isActive: Boolean(project.is_active),
     statusLabel: project.is_active ? "Active" : "Inactive",
-    classLabel: classOf(project),
+    classLabel: classOf(project, locale),
     members: countOf(project.member_count) ?? countOf(project.members_count),
     updatedAt: typeof project.updated_at === "string" && project.updated_at ? project.updated_at : null,
   };

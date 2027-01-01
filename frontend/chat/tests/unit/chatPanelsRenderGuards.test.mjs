@@ -40,7 +40,7 @@ function load(relative, stubs = {}, globals = {}) {
         if (name.startsWith(".")) {
           const base = path.resolve(path.dirname(file), name);
           if (stubs[path.basename(base)]) return stubs[path.basename(base)];
-          for (const ext of [".tsx", ".ts"]) if (fs.existsSync(base + ext)) return loadFile(base + ext);
+          for (const ext of [".tsx", ".ts", "/index.ts"]) if (fs.existsSync(base + ext)) return loadFile(base + ext);
         }
         return require(name);
       },
@@ -105,18 +105,19 @@ test("the area rail lists destinations, setup progress, help, theme and the open
   });
   const root = view.root;
   const labels = root.findAllByType("button").map((button) => button.props["aria-label"] ?? text(button));
-  assert.ok(labels.includes("Chat"));
-  assert.ok(labels.includes("Setup 2 of 5 done · Open the setup guide"));
+  for (const label of ["Chat", "Knowledge", "Work", "Coding", "All areas"]) assert.ok(labels.includes(label), label);
+  assert.equal(labels.includes("Operations"), false, "the other areas are in All areas");
+  assert.ok(labels.includes("Setup 2/5 · Setup 2 of 5 done · Open the setup guide"));
   assert.ok(labels.includes("Open page help"));
   assert.ok(labels.includes("Switch to light theme"));
-  assert.equal(text(root.findByProps({ "data-testid": "rail-setup-progress" })), "Setup2/5");
+  assert.equal(text(root.findByProps({ "data-testid": "rail-setup-progress" })), "Setup 2/5");
   assert.equal(root.findByProps({ "aria-current": "page" }).props["aria-label"], "Chat");
   assert.equal(text(root.findByProps({ className: "area-rail__btn area-rail__account area-rail__account--open" })), "D");
   const items = root.findAllByProps({ className: "profile-dropdown__item" }).map((item) => text(item));
   assert.deepEqual(items, ["Profile", "My settings", "Platform settings", "Usage & costs", "Setup guide", "Help for this page"]);
   assert.equal(text(root.findByProps({ className: "profile-dropdown__email" })), "dana@example.org");
   act(() => root.findAllByProps({ className: "profile-dropdown__item" })[2].props.onClick());
-  assert.deepEqual(opened, [["adminProblems", "admin"]]);
+  assert.deepEqual(opened, [["projects", "admin"]]);
   act(() => view.unmount());
 });
 
@@ -172,7 +173,7 @@ test("a thread group shows its title, count, sections, rows and load more", asyn
 });
 
 test("linked accounts list each platform with its account, badge and actions", async () => {
-  const { LinkedAccountsPanel } = load("chat/profile/LinkedAccountsPanel.tsx", {
+  const { LinkedAccountsPanel } = load("features/profile/LinkedAccountsPanel.tsx", {
     linkedAccountsApi: {
       loadLinkedAccounts: async () => ({
         workspaces: [{ id: "w1", name: "Petclinic" }],
@@ -184,6 +185,8 @@ test("linked accounts list each platform with its account, badge and actions", a
       }),
       removeLinkedAccount: noop, saveLinkedAccount: noop, verifyLinkedAccount: noop,
     },
+    installedConnectors: { useInstalledConnectors: () => ({ status: "ready", retry: noop, native: ["jira", "github"]
+      .map((key) => ({ key, label: key, knowledge: false, tools: 1 })) }) },
   });
   const view = await render(LinkedAccountsPanel, { userId: "me", ownAccounts: true });
   const root = view.root;

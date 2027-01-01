@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { InstalledConnectorsNotice } from "../../../../features/connectors/InstalledConnectorsNotice";
+import { useInstalledConnectors } from "../../../../features/connectors/installedConnectors";
+import { anyInstalled, REVIEW_BOT_HOSTS } from "../../../config/installedProviders";
 import { BOT_INTRO } from "./prReviewBotTexts";
 import { botLoadProblem, readBotPayload, type BotPayload, type BotRepository } from "./prReviewBotModel";
 import { PrReviewBotCard } from "./PrReviewBotCard";
@@ -7,8 +10,15 @@ import { ReviewSeatToggle } from "./ReviewSeatToggle";
 import { call, workspacePath } from "./reviewBotApi";
 import "./prReviewBot.css";
 
-// Workspace settings › Repositories › "PR review bot": one card per GitHub/GitLab/Bitbucket repository, all from one read.
+// The section exists only where a host it can review is installed; stored settings stay untouched without one.
 export function PrReviewBotSection({ workspaceId }: { workspaceId: string }) {
+  const installed = useInstalledConnectors();
+  if (installed.status === "unavailable") return <InstalledConnectorsNotice installed={installed} />;
+  return anyInstalled(installed, REVIEW_BOT_HOSTS) ? <ReviewBotSettings workspaceId={workspaceId} /> : null;
+}
+
+// Workspace settings › Repositories › "PR review bot": one card per reviewable repository, all from one read.
+function ReviewBotSettings({ workspaceId }: { workspaceId: string }) {
   const [payload, setPayload] = useState<BotPayload | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -44,7 +54,7 @@ export function PrReviewBotSection({ workspaceId }: { workspaceId: string }) {
       {!payload && !problem ? <div className="admin-panel__empty-state">Loading the review bot settings…</div> : null}
       {payload && !payload.repositories.length ? (
         <div className="admin-panel__empty-state" data-testid="review-bot-empty">
-          No GitHub, GitLab or Bitbucket repository in this Workspace yet. The review bot works on those only.
+          No repository the review bot can review in this Workspace yet.
         </div>
       ) : null}
       {payload?.repositories.map((row) => (

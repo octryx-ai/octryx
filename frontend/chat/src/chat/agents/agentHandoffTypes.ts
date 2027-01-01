@@ -1,5 +1,5 @@
 // Handoff and takeover types of the "Agents" area, shared by the payload readers and the view helpers.
-import type { BoardUser, BoardWorkItem } from "./agentBoardTypes";
+import type { BoardUser, BoardWorkItem } from "../../features/agents/agentBoardTypes";
 
 export type HandoffSections = {
   goal: string;

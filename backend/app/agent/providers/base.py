@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from contextvars import ContextVar
 from typing import Any
 
-from ...services.observability import agent_metrics
+from ...metrics import usage
 
 # A provider's chat that calls another provider's chat (a fallback, a wrapper) is one request, counted once.
 _IN_CHAT: ContextVar[bool] = ContextVar("octryx_llm_in_chat", default=False)
@@ -37,7 +37,7 @@ def _measured(chat: Any, provider: str) -> Any:
             raise
         finally:
             _IN_CHAT.reset(token)
-            agent_metrics.record_llm_request(getattr(self, "name", provider) or provider, str(model or "unknown"),
+            usage.record_llm_request(getattr(self, "name", provider) or provider, str(model or "unknown"),
                                              outcome, time.perf_counter() - started)
 
     return measured

@@ -13,8 +13,8 @@ import app.services.session.turn_prepare as turn_prepare_module
 from app.models import AgentDefinition, ControlPlaneRuntimeTarget, Project, User, WorkspacePolicy
 from app.models import Session as AgentSession
 from app.services.runtime_options import list_chat_runtime_options
-from app.services.session.turn_request import TurnRequest
 from app.services.session.turn_start import prepare_turn
+from app.services.session_contracts.turn_request import TurnRequest
 from app.services.workspace_composition import seed_workspace_bundle_foundation
 from tests.turn_preparation_support import prepare_chat_turn
 

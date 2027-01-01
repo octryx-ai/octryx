@@ -3,6 +3,7 @@
 import logging
 
 from ...services.person_log_ref import person_log_ref
+from ...services.teams_call_state.call_audio import publish_temp_audio
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,6 @@ class TeamsCallMedia:
             logger.exception("playPrompt failed for call %s", call_id)
     async def _play_greeting_then_record(self, call_id: str) -> None:
         import sys as _sys
-        import uuid as _uuid
 
         call_info = self._active_calls.get(call_id, {})
         https_base = call_info.get("https_base", "")
@@ -92,11 +92,7 @@ class TeamsCallMedia:
             greeting_audio = self._generate_greeting_wav()
 
         # Store as temp audio and build a publicly accessible URL
-        from ...services.teams_calling.call_session_state import _temp_audio
-
-        file_id = str(_uuid.uuid4())
-        _temp_audio[file_id] = greeting_audio
-        audio_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{file_id}"
+        audio_url = publish_temp_audio(https_base, call_id, greeting_audio)
 
         logger.info("Call %s: playing greeting at %s", call_id, audio_url)
         await self._play_prompt(call_id, audio_url)

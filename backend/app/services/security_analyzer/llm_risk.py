@@ -10,11 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.prompt_catalog.out_of_turn import prompt_set_for
+from app.tool_contracts.context import ToolContext
 
 from ...agent.providers import get_provider
 from ...models import LLMModel, LLMProvider
-from ...services.content_security.model_call_scope import model_call_scope, session_call
-from ...services.content_security.untrusted_fence import untrusted_section
 from ...services.control_plane_service import (
     build_provider_client_kwargs_async,
     ensure_control_plane_defaults,
@@ -25,18 +24,15 @@ from ...services.model_gateway.dispatch_admission import (
     admit_client_kwargs_for_dispatch,
 )
 from ...services.system_config import get_agent_runtime_settings
-from ...tools.context import ToolContext
+from ..command_analysis.command_text import command_text_and_tokens
+from ..command_analysis.contract import SecurityAnalyzerFinding
+from ..content_contract.model_call_scope import model_call_scope, session_call
+from ..content_fencing.untrusted import untrusted_section
 from ..error_facts import error_facts
+from ..gateway_contract.driver import runtime_uses_gateway_driver
 from ..model_gateway.litellm.project_admission import PROJECT_ADMISSION_KWARG
-from ..model_gateway.litellm.runtime_admission import runtime_uses_gateway_driver
-from .contract import SecurityAnalyzerFinding, _action_rank
-from .helpers import (
-    _capability_type,
-    _command_text_and_tokens,
-    _extract_json_object,
-    _score_to_action,
-    _score_to_risk_level,
-)
+from .helpers import _capability_type, _extract_json_object
+from .risk_verdict import risk_finding
 
 _DEFAULT_LLM_RISK_TIMEOUT_SECONDS = 8
 _DEFAULT_LLM_RISK_REVIEW_THRESHOLD = 40
@@ -226,7 +222,7 @@ async def _llm_risk_analyzer(
                                 _DEFAULT_LLM_RISK_DENY_THRESHOLD)
     if deny_threshold < review_threshold:
         deny_threshold = review_threshold
-    command_text, _ = _command_text_and_tokens(command)
+    command_text, _ = command_text_and_tokens(command)
     try:
         payload = await _run_llm_risk_model(
             tool_name,
@@ -256,46 +252,7 @@ async def _llm_risk_analyzer(
             details=error_facts("llm_risk_analysis_failed", exc),
         )
 
-    try:
-        score = int(float(payload.get("score")))
-    except (TypeError, ValueError):
-        score = review_threshold
-    score = max(0, min(score, 100))
-    threshold_action = _score_to_action(
-        score=score,
-        review_threshold=review_threshold,
-        deny_threshold=deny_threshold,
-    )
-    suggested_action = str(payload.get("recommended_action") or "").strip().lower()
-    suggested_action = suggested_action if suggested_action in {"allow", "review", "deny"} else "allow"
-    final_action = threshold_action
-    if _action_rank(suggested_action) > _action_rank(final_action):
-        final_action = suggested_action
-    risk_level = str(payload.get("risk_level") or "").strip().lower()
-    if risk_level not in {"low", "medium", "high", "critical"}:
-        risk_level = _score_to_risk_level(score)
-    reason = str(payload.get("reason") or "").strip() or "LLM risk analyzer provided no reason."
-    signals = payload.get("signals")
-    if not isinstance(signals, list):
-        signals = []
-    return SecurityAnalyzerFinding(
-        analyzer="llm_risk",
-        action=final_action,
-        risk_level=risk_level,
-        reason=reason,
-        details={
-            "score": score,
-            "threshold_action": threshold_action,
-            "review_threshold": review_threshold,
-            "deny_threshold": deny_threshold,
-            "recommended_action": suggested_action,
-            "confidence": payload.get("confidence"),
-            "signals": [str(item).strip() for item in signals if str(item).strip()],
-            "provider_name": payload.get("provider_name"),
-            "provider_display_name": payload.get("provider_display_name"),
-            "model": payload.get("model"),
-        },
-    )
+    return risk_finding(payload, review_threshold=review_threshold, deny_threshold=deny_threshold)
 
 
 __all__ = [

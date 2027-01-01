@@ -1,16 +1,23 @@
-"""What Allow on a chat's phased start does: the Jira issue, the Work item, the run (``phased_start``)."""
+"""What Allow on a chat's phased start does: the ticket, the Work item, the run (``phased_start``)."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import uuid
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Message, User, WorkItem
+from app.compatibility.work import ticket_field
+
+from ...finish_write import finish_write
 from ...models import Session as AgentSession
+from ...models import User, WorkItem
+from ..work_item_lookup import items_by_key
+from . import ticket_start
 from .phased_start import _PLATFORM_TYPE, _text, build_start_draft, update_proposal
+from .phased_start_attempt import ATTEMPT, REFUSAL_KEYS, STEP_RUN, claim_retry, interrupted, new_attempt
+from .phased_start_messages import _retry_hint, post_answer, refusal_text, started_message
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +27,7 @@ STARTS_METADATA_KEY = "workflow_proposal_starts"
 MAX_RECORDED_STARTS = 20
 DECISION_APPLY = "apply"
 DECISION_SKIP = "skip"
-HELD_MESSAGE_FIELD = "held_message_id"  # the held request's user message: the Jira write plan is bound to it
+HELD_MESSAGE_FIELD = "held_message_id"  # the held request's user message: the ticket write plan is bound to it
 
 
 async def _chosen_target(db: AsyncSession, user: User, start: dict[str, Any]) -> dict[str, Any] | None:
@@ -36,9 +43,9 @@ async def _chosen_target(db: AsyncSession, user: User, start: dict[str, Any]) ->
     return target
 
 
-async def _new_item(db: AsyncSession, user: User, start: dict[str, Any], jira: dict[str, Any] | None) -> WorkItem:
+async def _new_item(db: AsyncSession, user: User, start: dict[str, Any], ticket: dict[str, Any] | None) -> WorkItem:
     from ..secure_work.platform_items import create_platform_work_item
-    from .phased_start_jira import chat_workspace_item, jira_work_item
+    from .ticket_start import chat_workspace_item
 
     item = start["work_item"]
     if item["mode"] == "existing" and item.get("id"):
@@ -47,31 +54,24 @@ async def _new_item(db: AsyncSession, user: User, start: dict[str, Any], jira: d
             return found
     if item["mode"] == "existing" and item.get("key"):
         return await _linked_item(db, user, start)
-    if jira and jira.get("key"):
-        return await jira_work_item(db, user=user, project_id=_text(start.get("project_id")), item=item, jira=jira)
+    if ticket and ticket.get("key"):
+        return await ticket_start.required(start).link(
+            db, user=user, project_id=_text(start.get("project_id")), item=item, ticket=ticket
+        )
     return await create_platform_work_item(
         db, current_user=user, project_id=_text(start.get("project_id")), title=item["title"] or start["summary"],
         description=item["description"], issue_type=_PLATFORM_TYPE.get(item["type"], item["type"]))
 
 
 async def _linked_item(db: AsyncSession, user: User, start: dict[str, Any]) -> WorkItem:
-    from ..work_item_analysis.seat_session import items_by_key
-    from .phased_start_jira import jira_work_item
 
     item, project_id = start["work_item"], _text(start.get("project_id"))
     synced = await items_by_key(db, project_id, item["key"])
     if len(synced) == 1:
         return synced[0]
-    jira = {"key": item["key"], "id": None, "project_key": item["key"].rsplit("-", 1)[0],
+    ticket = {"key": item["key"], "id": None, "project_key": item["key"].rsplit("-", 1)[0],
             "issue_type": item["type_label"]}
-    return await jira_work_item(db, user=user, project_id=project_id, item=item, jira=jira)
-
-
-def _refusal_text(error: Exception) -> str:
-    detail = getattr(error, "detail", None)
-    if isinstance(detail, dict):
-        detail = detail.get("message") or detail.get("code")
-    return _text(detail) or _text(error) or type(error).__name__
+    return await ticket_start.required(start).link(db, user=user, project_id=project_id, item=item, ticket=ticket)
 
 
 async def _session(db: AsyncSession, session_id: str) -> AgentSession:
@@ -87,17 +87,17 @@ async def _keep(db: AsyncSession, session_id: str, progress: dict[str, Any]) -> 
     return session
 
 
-async def _jira_step(db: AsyncSession, session_id: str, owner_id: str, start: dict[str, Any],
+async def _ticket_step(db: AsyncSession, session_id: str, owner_id: str, start: dict[str, Any],
                      progress: dict[str, Any], approval_id: str | None) -> None:
-    from .phased_start_jira import create_jira_issue
 
-    done = progress.get("jira") or {}
-    if not start.get("jira") or done.get("key") or progress.get("work_item_id"):
-        return  # no issue in scope, or it (or the platform item after a failed Jira call) exists already
+    field = ticket_field(start)
+    done = progress.get(field) or {}
+    if not start.get(field) or done.get("key") or done.get("state") or progress.get("work_item_id"):
+        return  # no issue in scope, or it exists, may exist, or the platform item took its place
     session = await _session(db, session_id)
-    progress["jira"] = await create_jira_issue(
-        db, session=session, owner_id=owner_id, jira=start["jira"], description=start["work_item"]["description"],
-        approval_id=approval_id, user_message_id=_held_message_id(session))
+    progress[field] = await ticket_start.required(start).create(
+        db, session=session, owner_id=owner_id, ticket=start[field], description=start["work_item"]["description"],
+        approval_id=approval_id, user_message_id=_held_message_id(session), progress=progress)
     await _keep(db, session_id, progress)
 
 
@@ -116,12 +116,11 @@ async def _item_step(db: AsyncSession, session_id: str, user: User, start: dict[
         return found
     try:
         async with db.begin_nested():  # a savepoint: the caller's objects (the decided approval) stay loaded
-            item = await _new_item(db, user, start, progress.get("jira"))
+            item = await _new_item(db, user, start, progress.get(ticket_field(start)))
     except HTTPException as error:
-        raise _StepFailedError(_refusal_text(error)) from error
+        raise _StepFailedError(refusal_text(error)) from error
     progress.update(work_item_id=item.id, work_item_key=item.source_key)
-    await db.commit()
-    await _keep(db, session_id, progress)
+    await _keep(db, session_id, progress)  # one commit: the item is never stored without its record
     return await db.get(WorkItem, progress["work_item_id"])
 
 
@@ -161,10 +160,10 @@ async def _run_step(db: AsyncSession, user: User, start: dict[str, Any], item: W
     except (records.WorkflowRunError, HTTPException) as error:
         await _discard_session(db, run_session)
         state = getattr(error, "state", None)  # a typed run refusal keeps its state and reason
-        raise _StepFailedError(_refusal_text(error), state=state,
+        raise _StepFailedError(refusal_text(error), state=state,
                                reason=getattr(error, "code", None) if state else None) from error
-    progress.update(run_id=run.id, session_id=run_session.id, href=f"/chat?session_id={run_session.id}")
     await db.commit()
+    progress.update(run_id=run.id, session_id=run_session.id, href=f"/chat?session_id={run_session.id}")
 
 
 async def _discard_session(db: AsyncSession, run_session: AgentSession) -> None:
@@ -186,9 +185,6 @@ class _StepFailedError(Exception):
         self.reason = reason
 
 
-_REFUSAL_KEYS = ("error", "state", "reason")
-
-
 def _record_start(session: AgentSession, proposal_id: str, run_id: str) -> None:
     metadata = dict(session.metadata_ or {})
     starts = {**dict(metadata.get(STARTS_METADATA_KEY) or {}), proposal_id: run_id}
@@ -202,58 +198,37 @@ def started_run_of(metadata: Any, proposal_id: str) -> str | None:
     return run_id if isinstance(run_id, str) and run_id else None
 
 
-def _jira_line(start: dict[str, Any], jira: dict[str, Any] | None) -> str:
-    if not jira or not start.get("jira"):
-        return ""
-    scope = start["jira"]
-    if jira.get("key"):
-        return f"Created Jira {scope['issue_type']} {jira['key']} in {scope['project_key']}. "
-    return (f"Jira {scope['project_key']}: the {scope['issue_type']} could not be created ({jira['error']}); the Work "
-            "item exists on the platform only. ")
-
-
-_RETRY_HINT = "Press Start again to retry."
-
-
-def _retry_hint(error: str) -> str:
-    error = error.strip()
-    return error if error.endswith(_RETRY_HINT) else f"{error} {_RETRY_HINT}"
-
-
-def _started_message(start: dict[str, Any], started: dict[str, Any]) -> str:
-    jira = _jira_line(start, started.get("jira"))
-    if "error" in started:
-        error = str(started["error"]) if started.get("state") else _retry_hint(str(started["error"]))
-        return f"{jira}{start['workflow_title']} did not start: {error}"
-    item = start["work_item"]
-    return (f"{jira}Started {start['workflow_title']} for {item['type_label']} {started['work_item_key']} "
-            f"'{item['title']}'. Follow the run: [{start['workflow_title']} run]({started['href']})")
-
-
-async def _post(db: AsyncSession, session: AgentSession, content: str | None,
-                completion_reason: str = "workflow_start_answered") -> None:
-    from ..session.run_state import RUN_STATUS_COMPLETED, set_session_run_state
-    from ..session.stream import session_stream_manager
-    from ..session.turn_approval_state import end_chat_turn
-
-    if content:
-        db.add(Message(id=str(uuid.uuid4()), session_id=session.id, role="assistant", content=content,
-                       model="workflow-start"))
-    metadata = dict(session.metadata_ or {})
-    end_chat_turn(metadata)
-    session.metadata_ = metadata
-    set_session_run_state(session, RUN_STATUS_COMPLETED, completion_reason)
-    await db.commit()
-    if content:
-        await session_stream_manager.publish(session.id, "agent_message",
-                                             {"role": "assistant", "content": content, "model": "workflow-start"})
-
-
 async def _run_start(db: AsyncSession, *, session_id: str, owner_id: str, proposal_id: str, start: dict[str, Any],
-                     approval_id: str | None, previous: dict[str, Any] | None) -> None:
+                     approval_id: str | None, previous: dict[str, Any]) -> None:
+    progress = {key: value for key, value in previous.items() if key not in REFUSAL_KEYS}
+    try:
+        await _steps(db, session_id=session_id, owner_id=owner_id, start=start, approval_id=approval_id,
+                     progress=progress)
+        progress.pop(ATTEMPT, None)
+        session = await _keep(db, session_id, progress)
+    except (asyncio.CancelledError, Exception):  # Boundary: the record says what a retry may repeat
+        await finish_write(_keep_interrupted(db, session_id, progress))
+        raise
+    if "run_id" in progress:
+        _record_start(session, proposal_id, progress["run_id"])
+    logger.info("workflow_start.answered", extra={"session_id": session_id, "proposal_id": proposal_id,
+                                                  "outcome": "error" if "error" in progress else "started"})
+    await post_answer(db, session, started_message(start, progress),
+                **({"completion_reason": progress["reason"]} if progress.get("state") else {}))
+
+
+async def _keep_interrupted(db: AsyncSession, session_id: str, progress: dict[str, Any]) -> None:
+    try:
+        await db.rollback()
+        await _keep(db, session_id, interrupted(progress))
+    except Exception:  # Boundary: the interruption itself must reach the caller, whatever the bookkeeping does
+        logger.exception("workflow_start.interruption_not_recorded", extra={"session_id": session_id})
+
+
+async def _steps(db: AsyncSession, *, session_id: str, owner_id: str, start: dict[str, Any], approval_id: str | None,
+                 progress: dict[str, Any]) -> None:
     from .phased_start_repository import missing_text
 
-    progress = {key: value for key, value in dict(previous or {}).items() if key not in _REFUSAL_KEYS}
     user = await db.get(User, owner_id)
     try:
         if not _text(start.get("project_id")):  # a run needs a Workspace: nothing is created
@@ -264,22 +239,17 @@ async def _run_start(db: AsyncSession, *, session_id: str, owner_id: str, propos
         missing = missing_text(start.get("repository"))
         if missing:  # a run without its repository would stop at its first step: nothing is created
             raise _StepFailedError(missing)
-        await _jira_step(db, session_id, owner_id, start, progress, approval_id)
+        await _ticket_step(db, session_id, owner_id, start, progress, approval_id)
         item = await _item_step(db, session_id, user, start, progress)
         await _budget_step(db, user, start, item)
+        progress[ATTEMPT] = new_attempt(STEP_RUN)
+        await _keep(db, session_id, progress)
         await _run_step(db, user, start, item, progress)
     except _StepFailedError as failed:
         # A typed refusal says what to configure; any other refusal is tried again by the next Start.
         progress["error"] = str(failed) if failed.state else _retry_hint(str(failed))
         if failed.state:
             progress.update(state=failed.state, reason=failed.reason)
-    session = await _keep(db, session_id, progress)
-    if "run_id" in progress:
-        _record_start(session, proposal_id, progress["run_id"])
-    logger.info("workflow_start.answered", extra={"session_id": session_id, "proposal_id": proposal_id,
-                                                  "outcome": "error" if "error" in progress else "started"})
-    await _post(db, session, _started_message(start, progress),
-                **({"completion_reason": progress["reason"]} if progress.get("state") else {}))
 
 
 async def answer_phased_start(db: AsyncSession, *, session: AgentSession, owner_id: str, proposal_id: str,
@@ -298,28 +268,24 @@ async def answer_phased_start(db: AsyncSession, *, session: AgentSession, owner_
     metadata[DECISIONS_METADATA_KEY] = dict(list(decisions.items())[-MAX_RECORDED_DECISIONS:])
     session.metadata_ = metadata
     if not approved:
-        await _post(db, session, None)  # Deny: nothing starts, nothing is sent again
+        await post_answer(db, session, None)  # Deny: nothing starts, nothing is sent again
         return True
     start = pending.get("start") if isinstance(pending.get("start"), dict) else await build_start_draft(
         db, session=session, workflow_key=_text(pending.get("workflow_key")), message=message)
-    update_proposal(session, start=start, **{HELD_MESSAGE_FIELD: user_message_id})
+    started = {ATTEMPT: new_attempt()}
+    update_proposal(session, start=start, started=started, **{HELD_MESSAGE_FIELD: user_message_id})
     await db.commit()  # the answer is recorded before anything starts: a repeated resume finds it
     await _run_start(db, session_id=session.id, owner_id=owner_id, proposal_id=proposal_id, start=start,
-                     approval_id=approval_id, previous=None)
+                     approval_id=approval_id, previous=started)
     return True
 
 
 async def retry_phased_start(db: AsyncSession, *, session: AgentSession, owner_id: str, proposal_id: str) -> bool:
-    from .proposal_decision import pending_workflow_proposal
-
-    pending = pending_workflow_proposal(session.metadata_)
-    if pending is None or not pending.get("phased") or pending.get("proposal_id") != proposal_id:
-        return False
-    started = pending.get("started")
-    if not isinstance(started, dict) or "error" not in started or not isinstance(pending.get("start"), dict):
+    pending = await claim_retry(db, session_id=session.id, proposal_id=proposal_id)
+    if pending is None:
         return False
     await _run_start(db, session_id=session.id, owner_id=owner_id, proposal_id=proposal_id, start=pending["start"],
-                     approval_id=None, previous=started)
+                     approval_id=None, previous=pending["started"])
     return True
 
 

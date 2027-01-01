@@ -5,11 +5,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._projects import (
+from app.schemas.admin.admin_panel import (
+    ProjectAccessUpdateRequest,
     ProjectRepoQualityUpdateRequest,
     ProjectRepositoryBootstrapUpdateRequest,
 )
-from app.schemas.admin.admin_panel._users import ProjectAccessUpdateRequest
 from app.services.admin.project.admin_project_access_service import (
     get_project_access as admin_get_project_access,
 )
@@ -26,7 +26,7 @@ from app.services.admin.project.admin_project_quality_config import (
 from app.services.admin.project.admin_project_quality_overview import (
     list_projects_for_quality_config as admin_list_projects_for_quality_config,
 )
-from app.web._helpers.api_guards import _require_admin_api, _require_admin_permission_api
+from app.web.route_security import require_admin_api, require_admin_permission_api
 
 from .panel_project_design_trace import router as panel_project_design_trace_router
 
@@ -35,7 +35,7 @@ router = APIRouter()
 
 @router.get("/chat/api/panel/projects")
 async def panel_list_projects(request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     from app.services.project.default_workspace import default_workspace_id
 
     default_id = await default_workspace_id(db)
@@ -51,7 +51,7 @@ async def panel_list_projects(request: Request, db: AsyncSession = Depends(get_d
 
 @router.get("/chat/api/panel/projects/{project_id}/access")
 async def panel_get_project_access(project_id: str, request: Request, db: AsyncSession = Depends(get_db)):
-    viewer = await _require_admin_permission_api(request, db, resource="projects", action="read")
+    viewer = await require_admin_permission_api(request, db, resource="projects", action="read")
     await require_administrable_project(db, project_id, str(viewer.id))
     return JSONResponse(await admin_get_project_access(db, project_id=project_id))
 
@@ -63,7 +63,7 @@ async def panel_update_project_access(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    admin = await _require_admin_permission_api(request, db, resource="projects", action="write")
+    admin = await require_admin_permission_api(request, db, resource="projects", action="write")
     await require_administrable_project(db, project_id, str(admin.id))
     return JSONResponse(
         await admin_replace_project_access(
@@ -73,6 +73,7 @@ async def panel_update_project_access(
             group_assignments=[item.model_dump() for item in payload.group_assignments],
             role_assignments=[item.model_dump() for item in payload.role_assignments],
             granted_by_user_id=str(admin.id),
+            if_match=request.headers.get("if-match"),
         )
     )
 
@@ -84,7 +85,7 @@ async def panel_update_project_repo_quality(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_project_repo_quality_config(
             db,
@@ -101,7 +102,7 @@ async def panel_update_project_repository_bootstrap(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_project_repository_bootstrap(
             db,

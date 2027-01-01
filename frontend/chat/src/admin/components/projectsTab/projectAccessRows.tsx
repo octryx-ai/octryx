@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { AdminProjectAccessPayload, AdminProjectAccessUser } from "../../types/projectQualityTypes.access";
 import { ProjectRoleChips } from "./ProjectRoleChips";
 import type {
@@ -5,6 +7,7 @@ import type {
   GroupAccessDraft,
   RoleAccessDraft,
 } from "./projectAccessDrafts";
+import { grantedGroup, grantedRole } from "./projectAccessGrants";
 import { RemoveButton, type RowsProps } from "./projectAccessTableParts";
 
 // One row of each Workspace access table: who or what is granted (a picker while the row is new), the facts the
@@ -12,24 +15,24 @@ import { RemoveButton, type RowsProps } from "./projectAccessTableParts";
 
 type RowProps<T> = Pick<RowsProps<T>, "onUpdate" | "onRemove"> & { row: T; single: boolean };
 
+// A row that starts empty stays a picker after a choice: arrow keys on a closed select choose every entry they pass.
+// Saving gives the row a new key, so it starts again as a fixed one.
+function useIsNewRow(id: string): boolean {
+  const [isNew] = useState(!id);
+  return isNew;
+}
+
 export function UserAccessRow({ row, single, userById, availableUsersForRow, onUpdate, onRemove }: RowProps<AccessDraft> & {
   userById: Record<string, AdminProjectAccessUser>;
   availableUsersForRow: (rowKey: string) => AdminProjectAccessUser[];
 }) {
   const user = row.user_id ? userById[row.user_id] : null;
   const name = user ? user.display_name || user.username : "";
+  const isNew = useIsNewRow(row.user_id);
   return (
     <tr>
       <td>
-        {user ? (
-          <>
-            <strong>{name}</strong>
-            <small className="project-access__muted">
-              {user.username} · {user.email}
-              {!user.is_active ? " · inactive" : ""}
-            </small>
-          </>
-        ) : (
+        {user && !isNew ? <strong>{name}</strong> : (
           <select
             className="admin-panel__input"
             value={row.user_id}
@@ -44,6 +47,12 @@ export function UserAccessRow({ row, single, userById, availableUsersForRow, onU
             ))}
           </select>
         )}
+        {user ? (
+          <small className="project-access__muted">
+            {user.username} · {user.email}
+            {!user.is_active ? " · inactive" : ""}
+          </small>
+        ) : null}
       </td>
       <td className="project-access__muted">{user?.roles.join(", ") || "—"}</td>
       <td className="project-access__muted">{user?.groups.join(", ") || "—"}</td>
@@ -70,11 +79,12 @@ export function RoleAccessRow({ row, single, payload, availableRolesForRow, onUp
   payload: AdminProjectAccessPayload;
   availableRolesForRow: (rowKey: string) => AdminProjectAccessPayload["available_roles"];
 }) {
-  const role = row.role_id ? payload.available_roles.find((item) => item.id === row.role_id) : null;
+  const role = row.role_id ? grantedRole(payload, row.role_id) : null;
+  const isNew = useIsNewRow(row.role_id);
   return (
     <tr>
       <td>
-        {role ? (
+        {role && !isNew ? (
           <strong>{role.name}</strong>
         ) : (
           <select
@@ -116,16 +126,12 @@ export function GroupAccessRow({ row, single, payload, availableGroupsForRow, on
   payload: AdminProjectAccessPayload;
   availableGroupsForRow: (rowKey: string) => AdminProjectAccessPayload["available_groups"];
 }) {
-  const group = row.group_id ? payload.available_groups.find((item) => item.id === row.group_id) : null;
+  const group = row.group_id ? grantedGroup(payload, row.group_id) : null;
+  const isNew = useIsNewRow(row.group_id);
   return (
     <tr>
       <td>
-        {group ? (
-          <>
-            <strong>{group.name}</strong>
-            <small className="project-access__muted">{group.description || "No description"}</small>
-          </>
-        ) : (
+        {group && !isNew ? <strong>{group.name}</strong> : (
           <select
             className="admin-panel__input"
             value={row.group_id}
@@ -140,6 +146,7 @@ export function GroupAccessRow({ row, single, payload, availableGroupsForRow, on
             ))}
           </select>
         )}
+        {group ? <small className="project-access__muted">{group.description || "No description"}</small> : null}
       </td>
       <td className="project-access__muted">
         {group ? (group.is_active ? "Active" : "Inactive") : "—"}

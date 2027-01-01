@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.session import workspace as session_workspace
+from app.services.session_workspace import workspace as session_workspace
 
 
 @pytest.mark.asyncio

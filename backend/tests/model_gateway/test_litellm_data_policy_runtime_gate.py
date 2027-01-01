@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from app.agent.runtime.runtime_admission_contract import (
+from app.agent.contracts.runtime_admission import (
     RUNTIME_ADMISSION_DENIAL_KEY,
     RUNTIME_ADMISSION_DENIED_STATUS,
     build_admission_denied_attempt,
 )
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.runtime_errors import (
     NON_FALLBACKABLE_RUNTIME_ERROR_CLASSES,
     RUNTIME_ERROR_ALIAS_DENIED,
     RUNTIME_ERROR_DATA_POLICY_DENIED,
 )
 from app.models import Project
+from app.services.gateway_contract.errors import GATEWAY_STATE_ALIAS_DENIED, GATEWAY_STATE_DATA_POLICY_DENIED
 from app.services.model_gateway.data_policy import (
     CLASSIFICATION_SOURCE_UNRESOLVED,
     DENIAL_CLASS_INSUFFICIENT,
@@ -21,7 +22,6 @@ from app.services.model_gateway.data_policy import (
     resolve_data_classification,
 )
 from app.services.model_gateway.litellm import admit_gateway_runtimes, apply_model_policy_to_runtimes
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_ALIAS_DENIED, GATEWAY_STATE_DATA_POLICY_DENIED
 from tests.model_gateway.conftest import (
     PROJECT_ID,
     backup_runtime,

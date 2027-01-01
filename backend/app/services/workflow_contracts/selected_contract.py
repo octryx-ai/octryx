@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from ..workflow_routing.workflow_selection import selected_workflow_analysis
+from ..workflow_selection.selection import selected_workflow_analysis
 from .registry import build_task_workflow_contract
 
 DB_ROUTING_CONTRACT_SOURCE = "db_routing_policy"

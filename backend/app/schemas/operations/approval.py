@@ -56,7 +56,7 @@ class ApprovalMetadataResponse(BaseModel):
     # The approval detail page: what was asked (the change preview, stored masked), which
     # decisions the card offers, who decided, and where it belongs (Workspace, chat session, workflow run).
     payload: dict[str, Any] | None = None
-    # The approval in words (``services/approval/presentation``): what runs, why the person is asked, the details.
+    # The approval in words (``change_preview/presentation``): what runs, why the person is asked, the details.
     title: str = ""
     subtitle: str = ""
     details: list[str] = []

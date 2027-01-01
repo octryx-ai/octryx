@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING, Any
 from ..content_detection.findings import Finding
 from ..content_detection.platform_detectors import credential_field
 from ..content_detection.request_examination import strict_json
+from ..content_detection.transport import TransportRun
 from ..content_detection.vocabulary import (
     CATEGORY_SECRETS,
     CONFIDENCE_MEDIUM,
     DETECTOR_CREDENTIAL_ASSIGNMENT,
 )
-from .transport import TransportRun
 
 if TYPE_CHECKING:
     pass

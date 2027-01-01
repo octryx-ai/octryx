@@ -14,15 +14,12 @@ from .atlassian_modes import (
     BITBUCKET,
     BITBUCKET_CLOUD_MODES,
     CODE_AUTH_INVALID,
-    CODE_CLOUD_URL_WITHOUT_WIKI,
-    CODE_JIRA_CLOUD_URL_WITH_PATH,
-    CONFLUENCE,
-    JIRA,
     MODE_BASIC,
     MODE_BEARER_PAT,
     MODE_CLOUD_API_TOKEN,
     MODE_FIELDS,
     MODE_OIDC_CLIENT_CREDENTIALS,
+    SIGNINS,
     AtlassianAuthConfigError,
     _text,
     declared_mode,
@@ -47,22 +44,20 @@ def missing_fields(connector: str, mode: str, config: Mapping[str, Any]) -> list
 
 
 def validate_auth_config(connector: str, config: Mapping[str, Any]) -> None:
-    if connector == "servicenow":  # the same writers validate ServiceNow's explicit mode
-        from .servicenow import validate_servicenow_auth_config
+    from app.connector_registry import providers, resolve
 
-        validate_servicenow_auth_config(config)
+    spec = providers().get(connector)
+    if spec and spec.validate_auth:
+        resolve(spec.validate_auth)(config)
         return
     if connector not in MODE_FIELDS:
         return
-    if connector == CONFLUENCE and isinstance(config.get("confluence_url"), str):
-        # Refused at save for both scopes, never rewritten (same rule as the connection test).
-        problem = confluence_cloud_url_problem(config["confluence_url"])
+    product = SIGNINS[connector]
+    url = config.get(f"{connector}_url")
+    if isinstance(url, str) and hasattr(product, "url_problem"):
+        problem = product.url_problem(url)
         if problem:
-            raise AtlassianAuthConfigError(problem, code=CODE_CLOUD_URL_WITHOUT_WIKI)
-    if connector == JIRA and isinstance(config.get("jira_url"), str):
-        problem = jira_cloud_url_problem(config["jira_url"])
-        if problem:
-            raise AtlassianAuthConfigError(problem, code=CODE_JIRA_CLOUD_URL_WITH_PATH)
+            raise AtlassianAuthConfigError(problem, code=product.URL_ERROR)
     mode = declared_mode(connector, config)
     if mode is None:
         _refuse_credentials_without_mode(connector, config)
@@ -113,25 +108,3 @@ def _mode_label(mode: str) -> str:
 def auth_failure_hint(connector: str, config: Mapping[str, Any]) -> str:
     mode = declared_mode(connector, config)
     return AUTH_FAILURE_HINTS.get(mode if isinstance(mode, str) else None, AUTH_FAILURE_HINTS[None])
-
-
-def jira_cloud_url_problem(url: str) -> str | None:
-    # The browser address ``.../jira`` is refused, never rewritten: it can test ok while every search answers 404.
-    from urllib.parse import urlsplit
-
-    parts = urlsplit(str(url or "").strip())
-    host = (parts.hostname or "").lower()
-    if host.endswith(".atlassian.net") and parts.path.strip("/"):
-        return "Atlassian Cloud Jira URLs are the site root, for example https://your-site.atlassian.net (no /jira)."
-    return None
-
-
-def confluence_cloud_url_problem(url: str) -> str | None:
-    # A bare ``*.atlassian.net`` URL is refused, never rewritten.
-    from urllib.parse import urlsplit
-
-    parts = urlsplit(str(url or "").strip())
-    host = (parts.hostname or "").lower()
-    if host.endswith(".atlassian.net") and not parts.path.rstrip("/").endswith("/wiki"):
-        return "Atlassian Cloud Confluence URLs end with /wiki, for example https://your-site.atlassian.net/wiki."
-    return None

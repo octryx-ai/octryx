@@ -87,7 +87,9 @@ async def _compatibility(db: AsyncSession, *, reader: str, source: str) -> str |
 async def _names(db: AsyncSession, project_ids: list[str]) -> dict[str, str]:
     if not project_ids:
         return {}
-    rows = await db.execute(select(Project.id, Project.name).where(Project.id.in_(project_ids)))
+    rows = await db.execute(
+        select(Project.id, Project.name).where(Project.id.in_(project_ids), Project.is_active.is_(True))
+    )
     return {row[0]: row[1] for row in rows.all()}
 
 
@@ -124,6 +126,7 @@ async def resolve_scope(db: AsyncSession, primary: AuthorizedWorkspace) -> Knowl
             role=BOUND_READER_ROLE,
             on_behalf_of=primary.project_id,
             # The source's ACL facets apply to the calling user in the bound Workspace too.
+            actor_id=primary.actor_id,
             principal_keys=primary.principal_keys,
         )
         sources.append(BoundSource(authorized, names[binding.source_project_id], tuple(binding.products or ())))

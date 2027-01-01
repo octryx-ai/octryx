@@ -8,6 +8,8 @@
 //   POST /admin/chat/api/panel/budget-policies {id?, name, project_id | user_id, reset_period, <period>_cost_limit,
 //       warn_at_percent, block_at_percent, is_active}
 
+import { text as t, type Locale } from "../../../i18n/index";
+
 export type LimitUnit = "usd" | "tokens" | "seconds" | "chars" | "items";
 export type LimitRow = {
   key: string; label: string; unit: LimitUnit; appliesTo: string; costCap?: boolean; technical?: boolean;
@@ -34,7 +36,37 @@ export const LIMIT_ROWS: readonly LimitRow[] = [
   { key: "trace_max_dict_items", label: "Trace object fields", unit: "items", technical: true, appliesTo: "Run traces" },
 ];
 
-export const UNIT_SUFFIX: Record<LimitUnit, string> = { usd: "USD", tokens: "tokens", seconds: "s", chars: "characters", items: "items" };
+const GERMAN_LIMITS: Record<string, { label: string; appliesTo: string }> = {
+  [SESSION_CAP]: { label: "Kosten pro Sitzung", appliesTo: "Chat, Workflows, Claude Code (Firmenmodelle)" },
+  [REQUEST_CAP]: { label: "Kosten pro Anfrage", appliesTo: "Chat, Workflows, Claude Code (Firmenmodelle)" },
+  max_output_tokens_default: { label: "Längste Antwort (Modelle ohne eigenen Wert)", appliesTo: "Jeder Modellaufruf" },
+  runtime_request_timeout_seconds: { label: "Zeitlimit für Modellanfragen", appliesTo: "Jeder Modellaufruf" },
+  approx_chars_per_token: { label: "Zeichen pro Token (Schätzung)", appliesTo: "Budgetschätzungen vor einem Aufruf" },
+  saved_script_max_output_chars: { label: "Ausgabe gespeicherter Skripte", appliesTo: "Gespeicherte Skripte" },
+  trace_max_string: { label: "Textlänge im Trace", appliesTo: "Traces von Ausführungen" },
+  trace_max_list_items: { label: "Listeneinträge im Trace", appliesTo: "Traces von Ausführungen" },
+  trace_max_dict_items: { label: "Objektfelder im Trace", appliesTo: "Traces von Ausführungen" },
+};
+
+// The server labels its fixed environment limits in English (backend services/limits/overview.py RATE_LIMITS).
+const GERMAN_ENVIRONMENT: Record<string, string> = {
+  rate_limit_user_read_per_min: "Lesezugriffe pro Person und Minute",
+  rate_limit_user_write_per_min: "Schreibzugriffe pro Person und Minute",
+  rate_limit_ip_general_per_min: "Anfragen pro Adresse und Minute",
+  rate_limit_auth_per_min: "Anmeldeversuche pro Minute",
+};
+
+export const limitLabel = (row: LimitRow, locale: Locale = "en"): string =>
+  t(locale, row.label, GERMAN_LIMITS[row.key]?.label ?? row.label);
+export const limitScope = (row: LimitRow, locale: Locale = "en"): string =>
+  t(locale, row.appliesTo, GERMAN_LIMITS[row.key]?.appliesTo ?? row.appliesTo);
+export const environmentLabel = (limit: { key: string; label: string }, locale: Locale = "en"): string =>
+  t(locale, limit.label, GERMAN_ENVIRONMENT[limit.key] ?? limit.label);
+
+const UNIT_SUFFIX: Record<LimitUnit, [string, string]> = {
+  usd: ["USD", "USD"], tokens: ["tokens", "Token"], seconds: ["s", "s"], chars: ["characters", "Zeichen"], items: ["items", "Einträge"],
+};
+export const unitSuffix = (unit: LimitUnit, locale: Locale = "en"): string => t(locale, ...UNIT_SUFFIX[unit]);
 
 export type Overrides = Record<string, { workspaceId: string; name: string; value: string }[]>;
 export type Budget = {
@@ -85,16 +117,21 @@ export const isNoLimit = (row: LimitRow, draft: string) => Boolean(row.costCap) 
 
 /** Only the changed limits, or the first problem. An empty field is never sent (it would mean "no limit"). */
 export function limitsPayload(
-  drafts: Record<string, string>, stored: Record<string, string>,
+  drafts: Record<string, string>, stored: Record<string, string>, locale: Locale = "en",
 ): { payload: Record<string, number> } | { error: string } {
   const payload: Record<string, number> = {};
   for (const row of LIMIT_ROWS) {
     const text = (drafts[row.key] ?? "").trim();
     if (text === (stored[row.key] ?? "").trim()) continue;
-    if (!text) return { error: `${row.label}: enter a value${row.costCap ? " or choose No limit" : ""}.` };
+    const label = limitLabel(row, locale);
+    if (!text) {
+      return { error: t(locale, `${label}: enter a value${row.costCap ? " or choose No limit" : ""}.`,
+        `${label}: Geben Sie einen Wert ein${row.costCap ? " oder wählen Sie „Kein Limit“" : ""}.`) };
+    }
     const value = Number(text);
     if (!Number.isFinite(value) || value < 0 || (row.unit !== "usd" && !Number.isInteger(value))) {
-      return { error: `${row.label}: enter ${row.unit === "usd" ? "an amount" : "a whole number"}.` };
+      return { error: t(locale, `${label}: enter ${row.unit === "usd" ? "an amount" : "a whole number"}.`,
+        `${label}: Geben Sie ${row.unit === "usd" ? "einen Betrag" : "eine ganze Zahl"} ein.`) };
     }
     payload[row.key] = value;
   }
@@ -105,19 +142,31 @@ export const overrideCount = (overview: Overview | null, key: string) => overvie
 
 export const usd = (value: string) => (value === "" ? "—" : `$${Number(value).toFixed(2)}`);
 
-export function usedText(budget: Budget): string {
-  if (!budget.amount || budget.used === "") return "—";
+/** The used share of the amount in percent, or null when either is not known. */
+export function usedPercent(budget: Budget): number | null {
+  if (!budget.amount || budget.used === "") return null;
   const amount = Number(budget.amount);
-  const percent = amount > 0 ? Math.round((Number(budget.used) / amount) * 100) : 0;
-  return `${usd(budget.used)} (${percent}%)`;
+  return amount > 0 ? (Number(budget.used) / amount) * 100 : 0;
 }
 
-export const PERIODS: readonly { value: string; label: string; field: string }[] = [
-  { value: "daily", label: "Day", field: "daily_cost_limit" },
-  { value: "weekly", label: "Week", field: "weekly_cost_limit" },
-  { value: "monthly", label: "Month", field: "monthly_cost_limit" },
+export function usedText(budget: Budget): string {
+  const percent = usedPercent(budget);
+  return percent === null ? "—" : `${usd(budget.used)} (${Math.round(percent)}%)`;
+}
+
+/** Active budgets by used share, highest first; switched-off ones last. */
+export const budgetsByUse = (budgets: Budget[]): Budget[] =>
+  [...budgets].sort((a, b) => Number(b.active) - Number(a.active) || (usedPercent(b) ?? -1) - (usedPercent(a) ?? -1));
+
+export const PERIODS: readonly { value: string; label: string; labelDe: string; field: string }[] = [
+  { value: "daily", label: "Day", labelDe: "Tag", field: "daily_cost_limit" },
+  { value: "weekly", label: "Week", labelDe: "Woche", field: "weekly_cost_limit" },
+  { value: "monthly", label: "Month", labelDe: "Monat", field: "monthly_cost_limit" },
 ];
-export const periodLabel = (period: string) => PERIODS.find((item) => item.value === period)?.label ?? period;
+export function periodLabel(period: string, locale: Locale = "en"): string {
+  const known = PERIODS.find((item) => item.value === period);
+  return known ? t(locale, known.label, known.labelDe) : period;
+}
 
 export type BudgetDraft = {
   id: string; scope: "workspace" | "person"; targetId: string; period: string; amount: string; warnAt: string; stopAt: string;
@@ -136,15 +185,21 @@ export const draftFromBudget = (budget: Budget): BudgetDraft => ({
 
 /** The budget policy body, or the problem. Only a cost amount is offered here (requests/tokens stay API-only). */
 export function budgetPayload(
-  draft: BudgetDraft, names: { workspaces: Overview["workspaces"]; users: Overview["users"] },
+  draft: BudgetDraft, names: { workspaces: Overview["workspaces"]; users: Overview["users"] }, locale: Locale = "en",
 ): { payload: Record<string, unknown> } | { error: string } {
-  if (!draft.targetId) return { error: `Choose the ${draft.scope === "person" ? "person" : "Workspace"}.` };
+  if (!draft.targetId) {
+    return { error: draft.scope === "person" ? t(locale, "Choose the person.", "Wählen Sie die Person.")
+      : t(locale, "Choose the Workspace.", "Wählen Sie den Workspace.") };
+  }
   const amount = Number(draft.amount.trim());
-  if (!draft.amount.trim() || !Number.isFinite(amount) || amount <= 0) return { error: "Enter an amount above zero." };
+  if (!draft.amount.trim() || !Number.isFinite(amount) || amount <= 0) {
+    return { error: t(locale, "Enter an amount above zero.", "Geben Sie einen Betrag über null ein.") };
+  }
   const warnAt = Number(draft.warnAt);
   const stopAt = Number(draft.stopAt);
   if (!Number.isInteger(warnAt) || warnAt < 1 || !Number.isInteger(stopAt) || stopAt < warnAt || stopAt > 1000) {
-    return { error: "Warn at and stop at are whole percentages; stop at is at least warn at and at most 1000." };
+    return { error: t(locale, "Warn at and stop at are whole percentages; stop at is at least warn at and at most 1000.",
+      "Warnung und Stopp sind ganze Prozentwerte; der Stopp liegt mindestens beim Wert der Warnung und höchstens bei 1000.") };
   }
   const period = PERIODS.find((item) => item.value === draft.period) ?? PERIODS[2];
   const scopeName = (draft.scope === "person" ? names.users : names.workspaces).find((item) => item.id === draft.targetId)?.name
@@ -152,6 +207,7 @@ export function budgetPayload(
   return {
     payload: {
       ...(draft.id ? { id: draft.id } : {}),
+      // Stored data, not display text: the same name in every language.
       name: `${scopeName} · ${period.label}`,
       ...(draft.scope === "person" ? { user_id: draft.targetId } : { project_id: draft.targetId }),
       reset_period: period.value,
@@ -163,4 +219,5 @@ export function budgetPayload(
   };
 }
 
-export const atLimitText = (budget: Budget) => (budget.stopAt <= 100 ? "Stop" : `Warn (stops at ${budget.stopAt}%)`);
+export const atLimitText = (budget: Budget, locale: Locale = "en"): string => (budget.stopAt <= 100 ? t(locale, "Stop", "Stopp")
+  : t(locale, `Warn (stops at ${budget.stopAt}%)`, `Warnung (stoppt bei ${budget.stopAt}%)`));

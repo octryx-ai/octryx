@@ -16,8 +16,8 @@ Custom policies that block actions everywhere, on top of the generated baseline.
 
 ### Rules on other pages
 These rules are configured where they are used:
-- [Instructions](/chat?area=workflows&tab=instructions)
-- [Effective setup](/chat?area=workflows&tab=effectiveSetup)
+- [Instructions](/chat?area=agents&tab=instructions)
+- [Effective setup](/chat?area=agents&tab=effectiveSetup)
 - [Coding rules](/chat?area=coding&coding_view=rules)
 - [Workspace data classification](/chat?area=agents&agents_view=classification)
 - [Workspace policy](/chat?area=agents&agents_view=policy)

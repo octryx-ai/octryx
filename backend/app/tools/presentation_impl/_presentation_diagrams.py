@@ -23,24 +23,17 @@ def _slug(value: str, fallback: str) -> str:
     return slug[:48] or fallback
 
 
-def _full_aws_shape_library() -> dict[str, Any]:
-    from .._diagram_shape_library import _SHAPE_LIBRARY_DIR, _extract_shape_library_metadata, load_shape_library
-
-    content = (_SHAPE_LIBRARY_DIR / "aws4.md").read_text(encoding="utf-8")
-    _prefix, _usage, available = _extract_shape_library_metadata(content)
-    return load_shape_library("aws4", list(available))
-
-
 def _evidence_diagram_calls(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     from ...services.diagrams.aws_topology_diagram import (
         build_aws_topology_detail_diagram_tool_calls,
         build_aws_topology_diagram_tool_call,
     )
+    from ..diagram import load_shape_library
 
     brief = snapshot.get("diagram_brief") if isinstance(snapshot, dict) else None
     if not isinstance(brief, dict) or not brief.get("selected_nodes"):
         return []
-    shape_library = _full_aws_shape_library()
+    shape_library = load_shape_library("aws4", None)
     calls = list(build_aws_topology_diagram_tool_call(dict(_CONTRACT), snapshot, shape_library, None) or [])
     calls += list(
         build_aws_topology_detail_diagram_tool_calls(dict(_CONTRACT), snapshot, shape_library, None) or []
@@ -79,9 +72,9 @@ async def evidence_diagram_images(
         # The builders emit bare mxCell elements — the same shape create_diagram
         # receives and wraps before it stores a diagram. Wrap them into a full
         # mxGraphModel document so the renderer accepts them.
-        from ..diagram import _wrap_cells
+        from ..diagram import wrap_cells
 
-        xml = _wrap_cells(xml)
+        xml = wrap_cells(xml)
         if len(images) >= max_images:
             warnings.append(
                 f"diagram '{title}' omitted: only {max_images} diagram slides are composed"

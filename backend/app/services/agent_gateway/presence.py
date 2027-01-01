@@ -1,38 +1,32 @@
-"""Presence of governed coding-client sessions: registration, liveness, allowance, listing."""
+"""Presence of governed coding-client sessions: registration, liveness, allowance. ``agent_presence`` lists them."""
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import re
 import uuid
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import AgentPresence, AuditLog, Session, User, WorkItem
+from ...models import AgentPresence, AuditLog, Session
 from ...time_utils import utc_now
-from ..agent_board.automation import request_handoffs_for_presence
-from ..agent_board.claims import renew_gateway_claims
-from ..content_routing.client_conversation import presence_sensitivity
+from ..agent_presence.entries import STATE_ACTIVE, STATE_STOPPED
+from ..work_claims.agent_session import STATE_LIMIT_REACHED, session_key_hash
+from ..work_claims.handoff_offers import request_handoffs_for_presence
+from ..work_claims.session_claims import renew_gateway_claims
 from .allowance import Allowance
 from .identity import GatewayIdentity
-from .presence_devices import collapse_entries, device_key_for, device_names, entry_id, registered_device_id, retained
+from .presence_devices import device_key_for, registered_device_id
 from .seat_credential import PROFILE_SEAT, PROFILES, credential_lifetime, mint_credential
+from .session_lapse import resume
 
 logger = logging.getLogger(__name__)
 
-STATE_ACTIVE = "active"
-STATE_IDLE = "idle"
-STATE_STOPPED = "stopped"
-STATE_LIMIT_REACHED = "limit_reached"
-IDLE_AFTER = timedelta(minutes=10)
 TOUCH_EVERY = timedelta(seconds=15)
-LIST_LIMIT = 200
-LIST_SCAN_LIMIT = 2000  # session rows read to build the entries (retention already bounds them to seven days)
 REGISTER_AUDIT_ACTION = "agent_gateway.session.registered"
 
 REASON_PROFILE_INVALID = "profile_invalid"
@@ -41,10 +35,6 @@ REASON_ALREADY_REGISTERED = "session_already_registered"
 
 _NARROW = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@+-]{0,199}$")
 _LIMITS = {"branch": 200, "client": 40, "client_version": 40}
-
-
-def session_key_hash(session_key: str) -> str:
-    return hashlib.sha256(session_key.encode("utf-8")).hexdigest()[:24]
 
 
 def _optional_field(body: Mapping[str, Any], name: str) -> str | None | bool:
@@ -121,7 +111,7 @@ async def register_session(
 
 async def touch_presence(db: AsyncSession, session_key: str, *, model: str | None = None) -> None:
     row = await _find(db, session_key)
-    if row is None or row.stopped_at is not None:
+    if row is None or not await resume(db, row):
         return
     now = utc_now()
     changed_model = bool(model) and row.model != model[:100]
@@ -150,7 +140,7 @@ async def record_allowance(db: AsyncSession, session_key: str, allowance: Allowa
                        row.allowance_status)
     row.state = STATE_LIMIT_REACHED if stored.limit_reached else STATE_ACTIVE
     row.allowance_updated_at = row.last_seen_at = utc_now()
-    from ..observability.seat_allowance_metrics import observe  # noqa: PLC0415
+    from ...metrics.seat_allowance_metrics import observe  # noqa: PLC0415
 
     observe(engine, stored, at=row.allowance_updated_at)
     await db.flush()
@@ -175,97 +165,11 @@ async def stop_presence(db: AsyncSession, session_key: str) -> None:
     await db.flush()
 
 
-def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() + "Z" if value is not None else None
-
-
-def displayed_state(row: AgentPresence, now: datetime) -> str:
-    if row.state == STATE_ACTIVE and row.last_seen_at is not None and now - row.last_seen_at >= IDLE_AFTER:
-        return STATE_IDLE
-    return row.state
-
-
-async def _work_items(db: AsyncSession, project_id: str, keys: set[str]) -> dict[str, dict[str, str]]:
-    if not keys:
-        return {}
-    rows = (
-        await db.execute(
-            select(WorkItem.id, WorkItem.source_key, WorkItem.title).where(
-                WorkItem.project_id == project_id,
-                or_(WorkItem.source_key.in_(sorted(keys)), WorkItem.id.in_(sorted(keys))),
-            )
-        )
-    ).all()
-    found: dict[str, dict[str, str]] = {}
-    for item_id, key, title in rows:
-        entry = {"id": item_id, "key": key, "title": title}
-        found.setdefault(key, entry)
-        found.setdefault(item_id, entry)
-    return found
-
-
-async def list_presence(db: AsyncSession, *, project_id: str, include_allowance: bool) -> dict[str, Any]:
-    now = utc_now()
-    entries = collapse_entries(
-        (
-            await db.execute(
-                select(AgentPresence, User.display_name, User.username)
-                .join(User, User.id == AgentPresence.user_id)
-                .where(AgentPresence.project_id == project_id, retained(now))
-                .order_by(AgentPresence.last_seen_at.desc())
-                .limit(LIST_SCAN_LIMIT)
-            )
-        ).all()
-    )[:LIST_LIMIT]
-    rows = [result for result, _ in entries]
-    running = {entry_id(result[0]): count for result, count in entries}
-    items_by_key = await _work_items(db, project_id, {row.work_item_key for row, _, _ in rows if row.work_item_key})
-    # The current conversation's sensitive categories and counts (never content), for the badge.
-    sensitive = await presence_sensitivity(db, [row.session_id for row, _, _ in rows])
-    names = await device_names(db, (row.device_id for row, _, _ in rows))
-    items = []
-    for row, display_name, username in rows:
-        allowance = None
-        if include_allowance and row.profile == PROFILE_SEAT:
-            allowance = {
-                "five_hour_pct": row.five_hour_pct,
-                "five_hour_resets_at": _iso(row.five_hour_resets_at),
-                "seven_day_pct": row.seven_day_pct,
-                "seven_day_resets_at": _iso(row.seven_day_resets_at),
-                "status": row.allowance_status,
-            }
-        items.append(
-            {
-                "id": entry_id(row),
-                "session_key_hash": session_key_hash(row.session_key),
-                "sessions": running[entry_id(row)],
-                "user": {"id": row.user_id, "display_name": display_name or username},
-                "client": row.client,
-                "device": {"id": row.device_id, "name": names.get(row.device_id)} if row.device_id else None,
-                "profile": row.profile,
-                "state": displayed_state(row, now),
-                "work_item": items_by_key.get(row.work_item_key) if row.work_item_key else None,
-                "branch": row.branch,
-                "model": row.model,
-                "last_seen_at": _iso(row.last_seen_at),
-                "allowance": allowance,
-                "sensitive": sensitive.get(row.session_id) if row.session_id else None,
-            }
-        )
-    return {"items": items}
-
-
 __all__ = [
-    "IDLE_AFTER",
     "REASON_ALREADY_REGISTERED",
     "REASON_PROFILE_INVALID",
     "REASON_REGISTRATION_INVALID",
-    "STATE_ACTIVE",
-    "STATE_IDLE",
     "STATE_LIMIT_REACHED",
-    "STATE_STOPPED",
-    "displayed_state",
-    "list_presence",
     "record_allowance",
     "register_session",
     "session_key_hash",

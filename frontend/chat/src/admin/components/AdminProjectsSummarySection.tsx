@@ -1,20 +1,23 @@
 import { useMemo, useState } from "react";
 
+import { text as t, useLocale, type Locale } from "../../i18n/index";
 import type { AdminProjectQuality } from "../types/projectQualityTypes";
 import { DataTable, type DataTableColumn } from "../../layout/DataTable";
 import { StatusLabel } from "../../layout/StatusLabel";
-import { TimeText } from "../utils/TimeText";
-import { ActionMenu } from "./workflowSurfaces/ActionMenu";
+import { TimeText } from "../../features/format/TimeText";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
 import {
   DEFAULT_WORKSPACE_STATUS_FILTER,
   WORKSPACE_STATUS_FILTER_OPTIONS,
   asWorkspaceStatusFilter,
   countWorkspacesByStatus,
   filterWorkspaces,
+  workspaceStatusFilterLabel,
   type WorkspaceStatusFilter,
 } from "./projectsTab/workspaceListModel";
 import {
   WORKSPACE_LIST_COLUMN_LABELS as COLUMNS,
+  workspaceBadgeLabel,
   workspaceClassCell,
   workspaceListRow,
   type WorkspaceClasses,
@@ -54,28 +57,28 @@ export function AdminProjectsSummarySection({
   handleOpenProjectQualityForm,
   projectActionLoading,
   onCreateWorkspace,
-  onArchiveProject,
-  onRestoreProject,
-  onMakeDefaultProject,
-  onDeleteProject,
+  onArchiveProject, onRestoreProject, onMakeDefaultProject, onDeleteProject,
   highlightedProjectId = null,
   problemCounts = null,
   workspaceClasses = null,
   onOpenClassification,
 }: AdminProjectsSummarySectionProps) {
+  const locale = useLocale();
+  const createLabel = t(locale, "Create workspace", "Arbeitsbereich erstellen");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<WorkspaceStatusFilter>(DEFAULT_WORKSPACE_STATUS_FILTER);
-  const counts = useMemo(() => countWorkspacesByStatus(adminProjects), [adminProjects]);
+  // The status counts follow the search, so they match what choosing that status shows.
+  const counts = useMemo(() => countWorkspacesByStatus(filterWorkspaces(adminProjects, query, "all")), [adminProjects, query]);
   const rows: Row[] = useMemo(
-    () => filterWorkspaces(adminProjects, query, statusFilter).map((project) => ({ project, row: workspaceListRow(project) })),
-    [adminProjects, query, statusFilter],
+    () => filterWorkspaces(adminProjects, query, statusFilter, problemCounts).map((project) => ({ project, row: workspaceListRow(project, locale) })),
+    [adminProjects, query, statusFilter, problemCounts, locale],
   );
   const hasMembers = rows.some((item) => item.row.members !== null);
   const hasUpdated = rows.some((item) => item.row.updatedAt !== null);
 
-  const columns = workspaceColumns({ hasMembers, hasUpdated, problemCounts, workspaceClasses, onOpenClassification });
+  const columns = workspaceColumns({ hasMembers, hasUpdated, problemCounts, workspaceClasses, onOpenClassification, locale });
   const menu = (item: Row) =>
-    workspaceRowMenu(item, { projectActionLoading, onMakeDefaultProject, onArchiveProject, onRestoreProject, onDeleteProject });
+    workspaceRowMenu(item, locale, { projectActionLoading, onMakeDefaultProject, onArchiveProject, onRestoreProject, onDeleteProject });
 
   return (
     <div className="admin-projects__list" data-testid="workspace-list">
@@ -85,12 +88,12 @@ export function AdminProjectsSummarySection({
         {onCreateWorkspace ? (
           <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" onClick={onCreateWorkspace}
             data-testid="workspace-create">
-            Create workspace
+            {createLabel}
           </button>
         ) : null}
       </div>
       <DataTable<Row>
-        label="Workspaces"
+        label={t(locale, "Workspaces", "Arbeitsbereiche")}
         columns={columns}
         rows={rows}
         rowKey={({ row }) => row.id}
@@ -99,9 +102,10 @@ export function AdminProjectsSummarySection({
         rowMenu={menu}
         testId="workspace-table"
         empty={
-          counts.all === 0
-            ? { text: "No workspaces yet.", action: onCreateWorkspace ? { label: "Create workspace", onClick: onCreateWorkspace } : undefined }
-            : { text: "No workspace matches this search or filter." }
+          !adminProjects?.length
+            ? { text: t(locale, "No workspaces yet.", "Noch keine Arbeitsbereiche."),
+                action: onCreateWorkspace ? { label: createLabel, onClick: onCreateWorkspace } : undefined }
+            : { text: t(locale, "No workspace matches this search or filter.", "Kein Arbeitsbereich entspricht der Suche oder dem Filter.") }
         }
       />
     </div>
@@ -113,9 +117,10 @@ type ColumnOptions = Pick<AdminProjectsSummarySectionProps, "onOpenClassificatio
   hasUpdated: boolean;
   problemCounts: WorkspaceProblemCounts | null;
   workspaceClasses: WorkspaceClasses | null;
+  locale: Locale;
 };
 
-const NAME_COLUMN: DataTableColumn<Row> = {
+const nameColumn = (locale: Locale): DataTableColumn<Row> => ({
   key: "name",
   header: COLUMNS.workspace,
   grow: true,
@@ -123,50 +128,51 @@ const NAME_COLUMN: DataTableColumn<Row> = {
     <span className="admin-projects__name-cell" title={row.descriptionTitle || undefined}>
       <strong>{row.name}</strong>
       {row.badges.map((badge) => (
-        <StatusLabel key={badge} label={badge.charAt(0).toUpperCase() + badge.slice(1)} tone="neutral" />
+        <StatusLabel key={badge} label={workspaceBadgeLabel(badge, locale)} tone="neutral" />
       ))}
-      {row.isActive ? null : <StatusLabel label="Archived" />}
+      {row.isActive ? null : <StatusLabel label={t(locale, "Archived", "Archiviert")} />}
     </span>
   ),
-};
+});
 
 function workspaceColumns(options: ColumnOptions): DataTableColumn<Row>[] {
-  const { hasMembers, hasUpdated, problemCounts } = options;
+  const { hasMembers, hasUpdated, problemCounts, locale } = options;
   return [
-    NAME_COLUMN,
+    nameColumn(locale),
     classColumn(options),
     ...(hasMembers
-      ? [{ key: "members", header: COLUMNS.members, align: "end" as const, nowrap: true,
+      ? [{ key: "members", header: t(locale, COLUMNS.members, "Mitglieder"), align: "end" as const, nowrap: true,
           render: ({ row }: Row) => (row.members === null ? "—" : String(row.members)) }]
       : []),
     ...(problemCounts
       ? [{
           key: "problems",
-          header: COLUMNS.problems,
+          header: t(locale, COLUMNS.problems, "Probleme"),
           nowrap: true,
           render: ({ row }: Row) => {
             const entry = problemCounts[row.id];
-            if (!entry || entry.total === 0) return "None";
+            if (!entry || entry.total === 0) return t(locale, "None", "Keine");
             return <StatusLabel label={`${entry.total}`} tone={entry.problem > 0 ? "problem" : "attention"}
-              title={`${entry.total} open: ${entry.problem} problems, ${entry.total - entry.problem} to look at`} />;
+              title={t(locale, `${entry.total} open: ${entry.problem} problems, ${entry.total - entry.problem} to look at`,
+                `${entry.total} offen: ${entry.problem} Probleme, ${entry.total - entry.problem} zu prüfen`)} />;
           },
         }]
       : []),
     ...(hasUpdated
-      ? [{ key: "updated", header: COLUMNS.updated, nowrap: true,
+      ? [{ key: "updated", header: t(locale, COLUMNS.updated, "Aktualisiert"), nowrap: true,
           render: ({ row }: Row) => <TimeText value={row.updatedAt} mode="recent" /> }]
       : []),
   ];
 }
 
-function classColumn({ workspaceClasses, onOpenClassification }: ColumnOptions): DataTableColumn<Row> {
-  return { key: "class", header: COLUMNS.class, nowrap: true, render: ({ project, row }) => {
+function classColumn({ workspaceClasses, onOpenClassification, locale }: ColumnOptions): DataTableColumn<Row> {
+  return { key: "class", header: t(locale, COLUMNS.class, "Klasse"), nowrap: true, render: ({ project, row }) => {
     // A level in words, or "Not set" with the way to set it; never a bare dash.
-    const cell = workspaceClassCell(row, workspaceClasses);
+    const cell = workspaceClassCell(row, workspaceClasses, locale);
     const open = cell.action && onOpenClassification ? (
       <button type="button" className="ds-link-button" data-testid={`workspace-class-${cell.action}-${row.id}`}
         onClick={(event) => { event.stopPropagation(); onOpenClassification(project); }}>
-        {cell.action === "set" ? "Set class" : "Show class"}
+        {cell.action === "set" ? t(locale, "Set class", "Klasse festlegen") : t(locale, "Show class", "Klasse anzeigen")}
       </button>
     ) : null;
     return (
@@ -183,7 +189,7 @@ type MenuHandlers = Pick<
   "projectActionLoading" | "onMakeDefaultProject" | "onArchiveProject" | "onRestoreProject" | "onDeleteProject"
 >;
 
-function workspaceRowMenu({ project, row }: Row, handlers: MenuHandlers) {
+function workspaceRowMenu({ project, row }: Row, locale: Locale, handlers: MenuHandlers) {
   const { projectActionLoading, onMakeDefaultProject, onArchiveProject, onRestoreProject, onDeleteProject } = handlers;
   const archiving = projectActionLoading === `archive:${project.id}`;
   const restoring = projectActionLoading === `restore:${project.id}`;
@@ -194,20 +200,22 @@ function workspaceRowMenu({ project, row }: Row, handlers: MenuHandlers) {
       row={{ objectName: row.name }}
       items={[
         {
-          label: project.is_default ? "Default workspace" : makingDefault ? "Saving…" : "Make default",
+          label: project.is_default ? t(locale, "Default workspace", "Standard-Arbeitsbereich")
+            : makingDefault ? t(locale, "Saving…", "Wird gespeichert…") : t(locale, "Make default", "Als Standard festlegen"),
           disabled: Boolean(project.is_default) || !project.is_active || makingDefault,
           onSelect: () => onMakeDefaultProject?.(project),
         },
         project.is_active
           ? {
-              label: archiving ? "Archiving…" : "Archive…",
+              label: archiving ? t(locale, "Archiving…", "Wird archiviert…") : t(locale, "Archive…", "Archivieren…"),
               danger: false,
               disabled: Boolean(project.is_system || project.is_default) || archiving,
               onSelect: () => onArchiveProject?.(project),
             }
-          : { label: restoring ? "Restoring…" : "Restore", disabled: restoring, onSelect: () => onRestoreProject?.(project) },
+          : { label: restoring ? t(locale, "Restoring…", "Wird wiederhergestellt…") : t(locale, "Restore", "Wiederherstellen"),
+              disabled: restoring, onSelect: () => onRestoreProject?.(project) },
         {
-          label: deleting ? "Deleting…" : "Delete…",
+          label: deleting ? t(locale, "Deleting…", "Wird gelöscht…") : t(locale, "Delete…", "Löschen…"),
           danger: true,
           disabled: Boolean(project.is_system || project.is_default) || deleting,
           onSelect: () => onDeleteProject?.(project),
@@ -230,25 +238,26 @@ function WorkspaceFilters({
   setStatusFilter: (value: WorkspaceStatusFilter) => void;
   counts: ReturnType<typeof countWorkspacesByStatus>;
 }) {
+  const locale = useLocale();
   return (
-    <section className="admin-users__toolbar" aria-label="Filter workspaces">
+    <section className="admin-users__toolbar" aria-label={t(locale, "Filter workspaces", "Arbeitsbereiche filtern")}>
       <input
         className="admin-users__toolbar-input"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search workspaces..."
-        aria-label="Search workspaces"
+        placeholder={t(locale, "Search workspaces...", "Arbeitsbereiche suchen …")}
+        aria-label={t(locale, "Search workspaces", "Arbeitsbereiche suchen")}
       />
       <select
         className="admin-users__toolbar-select"
         value={statusFilter}
         onChange={(event) => setStatusFilter(asWorkspaceStatusFilter(event.target.value))}
-        aria-label="Filter workspace status"
+        aria-label={t(locale, "Filter workspace status", "Nach Status filtern")}
       >
         {WORKSPACE_STATUS_FILTER_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label} ({counts[option.value]})
+            {workspaceStatusFilterLabel(option, locale)} ({counts[option.value]})
           </option>
         ))}
       </select>

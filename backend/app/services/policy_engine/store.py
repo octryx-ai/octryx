@@ -19,8 +19,9 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_RETIRED,
 )
 from ...time_utils import utc_now
+from ..policy_evaluation.published_set import published
+from ..policy_evaluation.schema import SCHEMA_VERSION
 from .custom_policies import ERROR_INVALID, CustomPolicyError, check_custom_policies, set_digest
-from .schema import SCHEMA_VERSION
 from .test_bench import CustomText
 from .test_cases import run_cases
 
@@ -81,19 +82,14 @@ async def get_version(db: AsyncSession, version: int) -> PolicySetVersion:
     return row
 
 
-async def published(db: AsyncSession) -> PolicySetVersion | None:
-    stmt = select(PolicySetVersion).where(PolicySetVersion.state == REVISION_STATE_PUBLISHED)
-    return (await db.execute(stmt)).scalar_one_or_none()
-
-
 def detector_definitions(row: PolicySetVersion | None) -> DetectorDefinitions:
     return check_detector_set(row.content_detectors if row is not None else None)
 
 
 async def check_targets(db: AsyncSession, text: str, definitions: DetectorDefinitions) -> None:
+    from ..policy_evaluation.policy_text import index_statements, split_statements
+    from ..policy_evaluation.runtime import alias_approvals
     from .obligation_checks import check_obligation_targets
-    from .policy_text import index_statements, split_statements
-    from .runtime import alias_approvals
 
     if "@obligation" not in text or not split_statements(text).statements:
         return

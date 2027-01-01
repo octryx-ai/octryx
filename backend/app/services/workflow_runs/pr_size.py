@@ -8,6 +8,8 @@ from typing import Any
 
 from ...models import User, WorkflowRun
 from ...time_utils import utc_now
+from ..workflow_run_contracts.size_limit import MAX_LIMIT as MAX_LIMIT
+from ..workflow_run_contracts.size_limit import valid_limit
 from . import safe_git
 from .platform.dispatch import CLASS_TOO_LARGE, FAILED, ToolOutcome
 
@@ -15,14 +17,10 @@ SETTING = "pr_size_limit_lines"
 LIMIT_KEY = SETTING  # in ``run.limits``: the limit the run started with, 0 = none
 OVERRIDE_KEY = "pr_size_override"
 EVENT_OPENED_ANYWAY = "pr_size_opened_anyway"
-MAX_LIMIT = 100_000
+
 # Plan phases: the one that splits an epic into stories and the one that plans a story's work.
 PLANNING_OUTPUTS = frozenset({"story_plan", "work_plan"})
 CHANGE_PLAN_KEY = "change_plan_reason"  # read by ``octryx.continuation_prompts`` when a phase is entered again
-
-
-def valid_limit(value: Any) -> bool:
-    return type(value) is int and 0 <= value <= MAX_LIMIT
 
 
 def effective_limit(definition_limit: Any, section: dict[str, Any] | None) -> int:
@@ -35,7 +33,7 @@ def effective_limit(definition_limit: Any, section: dict[str, Any] | None) -> in
 
 async def limit_for_start(db: Any, run: WorkflowRun, definition_limit: Any) -> int:
     from ..agent_gateway.policy import load_workspace_policy
-    from ..devices.device_runs_keys import device_runs_section
+    from ..device_contracts.device_runs_keys import device_runs_section
 
     loaded = await load_workspace_policy(db, run.project_id)
     return effective_limit(definition_limit, device_runs_section(loaded.policy.raw)

@@ -14,7 +14,7 @@ import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
 
 import { workspaceInitials, workspaceSwitchLabel } from "../../src/chat/workspace/globalWorkspaceModel.ts";
-import { runName, runStatePhrase } from "../../src/chat/companion/companionLabels.ts";
+import { runName, runStatePhrase } from "../../src/features/companion/companionLabels.ts";
 import { readRunningAgent } from "../../src/chat/companion/companionRead.ts";
 import { jobStateLabel, jobTitle, readJob } from "../../src/chat/companion/companionJobModel.ts";
 
@@ -90,10 +90,10 @@ test("The switch names the Workspace and its initials", () => {
 test("One switch drives every area that reads the shared choice, and the address follows", async () => {
   const win = browser("?area=knowledge");
   const load = loader({ window: win, document: { documentElement: {} } });
-  const { setActiveWorkspaceUser } = load("chat/activeWorkspace.ts");
+  const { setActiveWorkspaceUser } = load("features/workspace/activeWorkspace.ts");
   setActiveWorkspaceUser("u-alex");
   const { GlobalWorkspaceSwitch } = load("chat/workspace/GlobalWorkspaceSwitch.tsx");
-  const { useActiveWorkspace } = load("chat/useActiveWorkspace.ts");
+  const { useActiveWorkspace } = load("features/workspace/useActiveWorkspace.ts");
   const seen = [];
   function Area() {
     const [workspaceId] = useActiveWorkspace(PROJECTS);
@@ -105,7 +105,7 @@ test("One switch drives every area that reads the shared choice, and the address
     view = TestRenderer.create(createElement("div", null,
       createElement(GlobalWorkspaceSwitch, { projects: PROJECTS, fallbackWorkspaceId: "ws-test" }), createElement(Area)));
   });
-  assert.match(byTestId(view, "global-workspace-switch")[0].findByType("button").props["aria-label"], /Workspace: Test/);
+  assert.match(byTestId(view, "global-workspace-switch")[0].findByType("button").props["aria-label"], /Workspace: TE Test/);
   await act(async () => { byTestId(view, "global-workspace-switch")[0].findByType("button").props.onClick(); });
   await act(async () => { byTestId(view, "global-workspace-item-ws-rs")[0].props.onClick(); });
   assert.equal(text(byTestId(view, "area")[0]), "ws-rs", "the area follows the one switch");
@@ -116,7 +116,7 @@ test("One switch drives every area that reads the shared choice, and the address
 test("An address workspace_id is the context on load", async () => {
   const win = browser("?area=work&workspace_id=ws-rs");
   const load = loader({ window: win, document: { documentElement: {} } });
-  load("chat/activeWorkspace.ts").setActiveWorkspaceUser("u-alex");
+  load("features/workspace/activeWorkspace.ts").setActiveWorkspaceUser("u-alex");
   const { GlobalWorkspaceSwitch } = load("chat/workspace/GlobalWorkspaceSwitch.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(GlobalWorkspaceSwitch, { projects: PROJECTS, fallbackWorkspaceId: "ws-test" })); });
@@ -126,15 +126,15 @@ test("An address workspace_id is the context on load", async () => {
 test("Opening an existing chat makes its Workspace the context; choosing another one there starts a new chat", async () => {
   const win = browser("?session_id=s1");
   const load = loader({ window: win, document: { documentElement: {} } });
-  const { storeWorkspacePreference, readStoredWorkspacePreference } = load("chat/activeWorkspace.ts");
-  const { useChatWorkspaceSync } = load("chat/useActiveWorkspace.ts");
+  const { storeWorkspacePreference, readStoredWorkspacePreference } = load("features/workspace/activeWorkspace.ts");
+  const { useChatWorkspaceSync } = load("features/workspace/useActiveWorkspace.ts");
   const left = [];
   function Chat({ selected }) {
     useChatWorkspaceSync("u-alex", selected, () => {}, PROJECTS, true, false, true, (next) => left.push(next));
     return null;
   }
   // The person chose Acme Orders elsewhere before; the chat on screen is in Test.
-  load("chat/activeWorkspace.ts").setActiveWorkspaceUser("u-alex");
+  load("features/workspace/activeWorkspace.ts").setActiveWorkspaceUser("u-alex");
   storeWorkspacePreference("ws-rs");
   await act(async () => { TestRenderer.create(createElement(Chat, { selected: "ws-test" })); });
   assert.equal(readStoredWorkspacePreference(), "ws-test", "the open chat is the context");

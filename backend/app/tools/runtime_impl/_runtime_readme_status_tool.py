@@ -8,9 +8,9 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ._runtime_cli_helpers import _workspace_root
-from ._runtime_cwd_resolution import _resolve_cwd
 from ._runtime_readme_helpers import _parse_build_file_metadata
 from ._runtime_repo_analysis_overview import _relative_to, _reporting_root
+from .cwd_resolution import resolve_cwd
 
 # Directories that hold build output or vendored code, never modules to document.
 _SKIPPED_DIR_NAMES = {".git", "target", "node_modules", "dist", "build"}
@@ -91,7 +91,7 @@ class ListRepositoryReadmeStatusTool:
         top_level_limit = max(1, min(int(params.get("top_level_limit") or 50), 100))
         module_limit = max(1, min(int(params.get("module_limit") or 200), 500))
         try:
-            repo_path = _resolve_cwd(
+            repo_path = resolve_cwd(
                 context.workspace_root,
                 path_value,
                 context=context,

@@ -10,9 +10,10 @@ from ...models import (
     WorkItem,
     WorkItemStateEvent,
 )
+from ...models.runtime.work_persistence_compat import stored_preview
 from ...time_utils import utc_now
 from .external_activity_values import EVENT_REVIEW_STATES, MAX_EXTERNAL_ACTIVITY, TERMINAL_WORK_STATES, _list
-from .jira_values import object_value
+from .work_item_values import object_value
 
 
 def _append_external_activity(item: WorkItem, activity: dict[str, Any]) -> None:
@@ -88,7 +89,7 @@ def _state_event(
         reason=transition["reason"],
         source=f"{event.provider_type}_watcher",
         dry_run=False,
-        jira_sync_preview_json={"mode": "local_only", "will_mutate_jira": False},
+        source_sync_preview_json=stored_preview("local_only"),
         conflict_json={
             "external_event_id": event.id,
             "source_evidence_stale": bool(activity.get("source_evidence_stale")),
@@ -112,7 +113,7 @@ def _transition_reason(activity: dict[str, Any]) -> str:
     )
 
 
-def _apply_jira_update(item: WorkItem, source_payload: dict[str, Any]) -> None:
+def _apply_issue_update(item: WorkItem, source_payload: dict[str, Any]) -> None:
     issue = object_value(source_payload.get("issue"))
     changed_fields = {str(field).lower() for field in _list(source_payload.get("changed_fields"))}
     update_all = not changed_fields

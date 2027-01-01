@@ -1,8 +1,8 @@
 // The phone has no turn snapshot, so it reads the session's own proposal.
 
 import type { WorkflowProposalView } from "../chatDecisionTypes";
-import { PROPOSAL_ANSWERS, proposalReasonText, type ProposalAnswer } from "../chat/composer/automaticWorkflow";
-import { workflowStartView, type WorkflowStartView } from "../chat/run/workflowStartModel";
+import { PROPOSAL_ANSWERS, proposalReasonText, type ProposalAnswer } from "../chat/composer/api";
+import { workflowStartView, type WorkflowStartView } from "../chat/run/api";
 
 export type PhoneProposal =
   | { kind: "start"; proposalId: string; workflowKey: string; reason: string | null; decided: "apply" | "skip" | null; view: WorkflowStartView }

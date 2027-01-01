@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from app.services.secure_work.coding.verification_contract import (
+from app.services.prompt_catalog import render_prompt
+from app.services.workflow_contracts.governed_coding import (
     apply_verification_contract_to_workflow_contract,
     resolve_verification_contract,
     verification_contract_prompt_lines,
@@ -48,10 +49,10 @@ def test_resolution_highest_trust_source_wins():
 
 
 def test_prompt_lines_name_the_gate_and_fallback():
-    lines = verification_contract_prompt_lines({"commands": [{"command": "pytest -q", "source": "change_unit"}]})
+    lines = verification_contract_prompt_lines({"commands": [{"command": "pytest -q", "source": "change_unit"}]}, render_prompt=render_prompt)
     assert any("run_validation_commands" in line for line in lines)
     assert any("pytest -q" in line for line in lines)
-    fallback = verification_contract_prompt_lines({"commands": []})
+    fallback = verification_contract_prompt_lines({"commands": []}, render_prompt=render_prompt)
     assert any("run_test_suite" in line for line in fallback)
 
 
@@ -94,7 +95,7 @@ def test_workflow_contract_application_from_session_metadata():
 
 
 def test_governed_coding_contract_signal():
-    from app.services.secure_work.coding.verification_contract import is_governed_coding_contract
+    from app.services.workflow_contracts.governed_coding import is_governed_coding_contract
 
     governed = {"workflow_id": "coding_change_tdd", "verification_contract": {"commands": [{"command": "x"}]}}
     assert is_governed_coding_contract(governed)

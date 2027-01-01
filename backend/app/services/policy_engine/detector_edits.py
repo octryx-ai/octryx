@@ -12,9 +12,9 @@ from app.services.content_detection.custom_validation import check_detector_set
 
 from ...models import AuditLog, PolicySetVersion, Project
 from ..content_detection.vocabulary import BUILTIN_DETECTORS, CUSTOM_PREFIX
+from ..policy_evaluation.policy_text import index_statements, split_statements
 from . import store
 from .policy_edits import edit_base, save_edit
-from .policy_text import index_statements, split_statements
 
 AUDIT_DETECTORS_SAVED = "policy_engine.content_detectors_saved"
 ISSUE_WORKSPACE_UNKNOWN = "workspace_unknown"

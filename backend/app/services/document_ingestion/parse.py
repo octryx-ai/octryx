@@ -4,8 +4,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...tools.markup import html_to_markdown
 from ..error_facts import error_text
+from ..html_markdown import html_to_markdown
 
 LIT_SUFFIXES = {
     ".pdf",

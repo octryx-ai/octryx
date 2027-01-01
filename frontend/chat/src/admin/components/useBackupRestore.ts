@@ -93,6 +93,7 @@ export function useBackupRestore(projects: ProjectOption[], readJson: ReadJsonFn
   const [overwriteExisting, setOverwriteExisting] = useState(defaults.overwriteExisting);
   const [overwriteSkills, setOverwriteSkills] = useState(defaults.overwriteSkills);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [restoreSections, setRestoreSections] = useState<RestoreSectionId[]>(defaults.restoreSections);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,8 +111,9 @@ export function useBackupRestore(projects: ProjectOption[], readJson: ReadJsonFn
   const loadHistory = useCallback(async () => {
     try {
       setHistory(readHistory(await readJson<unknown>(`${DATA}/backups/history`)));
+      setHistoryFailed(false);
     } catch {
-      setHistory([]);
+      setHistoryFailed(true);
     }
   }, [readJson]);
   useEffect(() => { void loadHistory(); }, [loadHistory]);
@@ -119,14 +121,17 @@ export function useBackupRestore(projects: ProjectOption[], readJson: ReadJsonFn
   const restoringSkills = restoreSections.includes("skills");
   const steps = { readJson, setBusy, setError, loadHistory };
 
-  const createBackup = () => startBackup(steps, backupProjectId, setExportJob);
+  const createBackup = () => {
+    setExportJob(null);
+    return startBackup(steps, backupProjectId, setExportJob);
+  };
   const restoreBackup = () => startRestore(steps, {
     restoreProjectId, restorePayload, overwriteExisting, overwriteSkills, restoringSkills, restoreSections,
   }, setImportJob);
   return {
-    backupProjectId, setBackupProjectId, restoreProjectId, setRestoreProjectId, restorePayload, setRestorePayload,
+    backupProjectId, setBackupProjectId: (value: string) => { setExportJob(null); setBackupProjectId(value); }, restoreProjectId, setRestoreProjectId, restorePayload, setRestorePayload,
     restoreFileName, setRestoreFileName, overwriteExisting, setOverwriteExisting, overwriteSkills, setOverwriteSkills,
-    history, restoreSections, setRestoreSections, busy, error, setError, exportJob, importJob, setImportJob,
+    history, historyFailed, loadHistory, restoreSections, setRestoreSections, busy, error, setError, exportJob, importJob, setImportJob,
     selectedBackupProjectName, preview, workspaceSections, restoringSkills, createBackup, restoreBackup,
   };
 }

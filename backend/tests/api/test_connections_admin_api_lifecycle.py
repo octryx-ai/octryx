@@ -108,11 +108,9 @@ async def test_workspace_admins_see_their_connections_and_create_only_their_own(
 
 
 async def test_servicenow_api_style_and_paths_are_set_kept_and_used_by_the_test(client, db, monkeypatch) -> None:
-    import app.services.connector_test.visible_scopes as visible_scopes
     from tests.servicenow_stub_support import CHANGES_PATH, INCIDENTS_PATH, StubInstance, config, stub_instance
 
     instance = next(stub_instance(monkeypatch, StubInstance(incidents=2, changes=1)))
-    monkeypatch.setattr(visible_scopes, "egress_transport", lambda *_a, inner=None, **_k: inner or instance.transport())
     admin = await make_user(db, admin=True)
     workspace_id = await _workspace(db)
     unit = {key: value for key, value in config().items() if not key.startswith(("servicenow_api_style",

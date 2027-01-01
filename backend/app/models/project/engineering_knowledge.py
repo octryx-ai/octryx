@@ -3,8 +3,8 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 
@@ -37,9 +37,7 @@ class EngineeringKnowledgePack(Base):
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, index=True)
 
     versions = relationship(
-        "EngineeringKnowledgePackVersion",
-        back_populates="pack",
-        cascade="all, delete-orphan",
+        "EngineeringKnowledgePackVersion", back_populates="pack", cascade="all, delete-orphan",
         order_by="EngineeringKnowledgePackVersion.version.desc()",
     )
     build_runs = relationship("EngineeringKnowledgePackBuildRun", back_populates="pack", cascade="all, delete-orphan")
@@ -67,6 +65,8 @@ class EngineeringKnowledgePackVersion(Base):
     quality_report = Column(JSON, default=dict)
     notes = Column(Text, default="")
     created_by_user_id = Column(String(36), ForeignKey("users.id"), nullable=True, index=True)
+    # No foreign key: a draft of a deleted Workspace stays bound to it instead of becoming one of no Workspace.
+    origin_workspace_id = Column(String(36), nullable=True, index=True)
     published_by_user_id = Column(String(36), ForeignKey("users.id"), nullable=True, index=True)
     published_at = Column(DateTime, nullable=True, index=True)
     created_at = Column(DateTime, default=utc_now, index=True)

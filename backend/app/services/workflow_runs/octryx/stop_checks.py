@@ -41,7 +41,7 @@ def expects_red(graph: Any, node_id: str) -> bool:
 
 
 def _record_knowledge_usage(db: AsyncSession, run: WorkflowRun, tool_calls: Sequence[ToolCall]) -> None:
-    from ...observability.knowledge_metrics import phase_usage
+    from ....metrics.knowledge_metrics import phase_usage
     from ..records import record_event
 
     usage = phase_usage(tool_calls, _since(run))

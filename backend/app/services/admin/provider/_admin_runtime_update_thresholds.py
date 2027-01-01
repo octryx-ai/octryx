@@ -7,13 +7,13 @@ from typing import Any, NamedTuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...config_store.values import set_system_config_value
 from ...system_config import (
     AGENT_EXECUTION_RUNTIME_DOCKER_MEMORY_MB_KEY,
     AGENT_EXECUTION_RUNTIME_DOCKER_PIDS_LIMIT_KEY,
     AGENT_LLM_SECURITY_ANALYZER_DENY_THRESHOLD_KEY,
     AGENT_LLM_SECURITY_ANALYZER_REVIEW_THRESHOLD_KEY,
     AGENT_LLM_SECURITY_ANALYZER_TIMEOUT_SECONDS_KEY,
-    set_system_config_value,
 )
 
 

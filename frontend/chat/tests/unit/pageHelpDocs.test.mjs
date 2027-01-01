@@ -1,3 +1,4 @@
+import "./officeInstalled.mjs";
 // Page help from Markdown: every area has help/<area>/index.md, a page file wins over its area index,
 // every in-app link targets a page that exists, and the panel opens only when asked for (never by itself).
 import assert from "node:assert/strict";
@@ -5,10 +6,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { isAdminAreaKey, listAdminAreaTabRefs, resolveAdminAreaForTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { isAdminAreaKey, listAdminAreaTabRefs, resolveAdminAreaForTab } from "../../src/features/navigation/adminPanelAreas.ts";
 import { helpLinkTarget, helpPageFromSearch, parseHelpDoc, readHelpDocs, resolveHelpDoc } from "../../src/help/helpDocs.ts";
 import { findGuidePage, guideLink, readGuidePages } from "../../src/help/helpGuides.ts";
-import { AREA_TAB_EVENT, writeAreaTabToUrl } from "../../src/chat/areaNavigation.ts";
+import { AREA_TAB_EVENT, writeAreaTabToUrl } from "../../src/features/navigation/areaNavigation.ts";
 
 const HELP = new URL("../../help/", import.meta.url).pathname;
 const files = {};
@@ -29,7 +30,7 @@ const NAV = {
   setup: ["workspace", "connectors", "sources", "models", "sso", "roles", "agents"],
   work: ["board", "changePlans", "intake", "writeback", "flows"],
   agents: ["clients", "install", "board", "claims", "classification", "policy"],
-  coding: ["sessions", "repositories", "pipelines", "rules"],
+  coding: ["sessions", "map", "repositories", "pipelines", "delivery_pipeline", "rules", "knowledge"],
   personal: ["notifications"],
 };
 
@@ -52,11 +53,9 @@ test("a page's own file wins; an unknown page falls back to the area index", () 
 test("every page file belongs to a real page of its area", () => {
   for (const doc of docs) {
     if (doc.page === "index") continue;
-    if (isAdminAreaKey(doc.area)) {
-      assert.ok(listAdminAreaTabRefs(doc.area).some((ref) => ref.id === doc.page), `${doc.area}/${doc.page}.md`);
-    } else {
-      assert.ok(NAV[doc.area]?.includes(doc.page), `${doc.area}/${doc.page}.md`);
-    }
+    // Agents has both: its member pages (NAV) and its builder pages in the admin panel.
+    const panelPage = isAdminAreaKey(doc.area) && listAdminAreaTabRefs(doc.area).some((ref) => ref.id === doc.page);
+    assert.ok(panelPage || NAV[doc.area]?.includes(doc.page), `${doc.area}/${doc.page}.md`);
   }
 });
 
@@ -173,5 +172,13 @@ test("next steps outside the Setup guide never offer connecting a system: static
     if (doc.area === "setup") continue;
     const next = doc.body.split(/\n### /).find((section) => section.startsWith("Next steps")) ?? "";
     assert.doesNotMatch(next, /- \[(Connect|Upload)\b/, `${doc.area}/${doc.page}`);
+  }
+});
+
+test("Work help presents Work without a vendor and external systems as optional", () => {
+  for (const page of ["index", "board"]) {
+    const body = files[`/help/work/${page}.md`];
+    assert.match(body, /optional/, page);
+    assert.doesNotMatch(body, /work items? from Jira|view of a Jira issue|choose once who you are in Jira/i, page);
   }
 });

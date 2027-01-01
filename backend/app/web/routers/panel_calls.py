@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
 from app.services.error_facts import error_facts, error_text
-from app.web._helpers.api_guards import _require_admin_api
-from app.web._helpers.call_history import load_call_history, read_call_log_lines
-from app.web._helpers.call_monitor import build_call_events_payload, build_live_calls_payload
+from app.web.call_history import load_call_history, read_call_log_lines
+from app.web.call_monitor import build_call_events_payload, build_live_calls_payload
+from app.web.route_security import require_admin_api
 
 router = APIRouter()
 
@@ -18,14 +18,14 @@ router = APIRouter()
 @router.get("/chat/api/panel/calls/live")
 async def panel_live_calls(request: Request, db: AsyncSession = Depends(get_db)):
     """Return live in-memory state of all active Teams calls."""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(build_live_calls_payload())
 
 
 @router.get("/chat/api/panel/calls/{call_id}/events")
 async def panel_call_events(call_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     """Return the message history from the DB session for a specific call."""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await build_call_events_payload(db, call_id))
 
 
@@ -37,7 +37,7 @@ async def panel_call_log(
     limit: int = 150,
 ):
     """Return call-debug lines from the uvicorn log, optionally filtered by call_id."""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     bounded_limit = max(1, min(int(limit or 150), 500))
     lines = read_call_log_lines(call_id, bounded_limit)
     return JSONResponse({"lines": lines, "total": len(lines), "call_id": call_id})
@@ -51,10 +51,10 @@ async def panel_call_history(
     search: str | None = None,
 ):
     """Return recent calls from the DB (both active and completed)."""
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
 
     from ...models import Session as OctryxSession
-    from ...services.teams_calling.call_session_state import _call_states
+    from ...services.teams_calling.live_calls import live_calls
 
     bounded_limit = max(1, min(limit, 200))
     search_term = (search or "").strip().lower()
@@ -62,7 +62,7 @@ async def panel_call_history(
         calls_info = await load_call_history(
             db,
             session_model=OctryxSession,
-            call_states=_call_states,
+            call_states=live_calls(),
             search_term=search_term,
             bounded_limit=bounded_limit,
         )

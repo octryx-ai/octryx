@@ -15,7 +15,7 @@ from app.services.agent_gateway.seat_settings import (
     stored_seat_mode,
     stored_seat_setting,
 )
-from app.services.knowledge.projection.workspace_classification_values import (
+from app.services.data_classification.instance_default import (
     DEFAULT_SOURCE_ENV,
     DEFAULT_SOURCE_PRESET,
     ClassificationValueError,
@@ -26,7 +26,7 @@ from app.services.knowledge.projection.workspace_classification_values import (
 
 from ....db import get_db
 from ....models import Project, User
-from ....services.access_control import _user_is_admin, get_project_role_for_user
+from ....services.access_control import get_project_role_for_user, user_is_admin
 from ....services.agent_gateway.seat_policy import workspace_seat_decision
 from ....services.agent_gateway.seat_policy_keys import (
     BASELINE_SEAT_MODELS,
@@ -41,17 +41,18 @@ from ....services.agent_gateway.seat_policy_keys import (
     SeatPolicyError,
 )
 from ....services.auth import get_current_user
-from ....services.knowledge.projection.workspace_classification_default import (
+from ....services.classification_policy.effects import classification_effects
+from ....services.data_classification.levels import level_registry
+from ....services.data_classification.workspace_level import (
     eligible_workspace_ids,
     set_instance_default,
     set_workspace_classification,
     workspace_classification_view,
 )
-from ....services.model_gateway.data_policy.classification import (
+from ....services.data_policy_contract import (
     DATA_POLICY_CLASSIFICATION_CLEARED_FIELD,
     DATA_POLICY_CONFIG_KEY,
 )
-from ....services.model_gateway.data_policy.effects import classification_effects
 from ....services.workspace_settings.bounds import LooseningRefusedError
 
 router = APIRouter(tags=["data-classification"])
@@ -143,7 +144,7 @@ async def _seat_payload(db: AsyncSession, project: Project, can_edit: bool, user
         "can_edit": can_edit,
         # Only a platform admin may loosen (allow a seat, add a seat model, company models in a seat, switch off
         # governed routing); a Workspace admin or owner may only tighten (``workspace_settings.bounds``).
-        "can_loosen": can_edit and await _user_is_admin(db, user.id),
+        "can_loosen": can_edit and await user_is_admin(db, user.id),
     }
 
 
@@ -188,7 +189,7 @@ async def put_seat_mode(
     key = named[0] if named else SEAT_MODE_KEY
     try:
         await set_workspace_seat_setting(db, project=project, key=key, value=body.get(key), actor_id=current_user.id,
-                                         platform_admin=await _user_is_admin(db, current_user.id))
+                                         platform_admin=await user_is_admin(db, current_user.id))
     except SeatPolicyError as error:
         raise _invalid(error.reason) from None
     except LooseningRefusedError as error:
@@ -200,13 +201,11 @@ async def put_seat_mode(
 
 
 async def _require_platform_admin(db: AsyncSession, user: User) -> None:
-    if not await _user_is_admin(db, user.id):
+    if not await user_is_admin(db, user.id):
         raise HTTPException(status_code=403, detail=ADMIN_FORBIDDEN)
 
 
 async def _default_payload(db: AsyncSession, **extra: Any) -> dict[str, Any]:
-    from ....services.model_gateway.data_policy.classification import DATA_CLASSIFICATION_ORDER
-
     value, state, source = await instance_default_for(db)
     env_value = instance_default_classification()[0] if environment_names_default() else None
     return {
@@ -216,7 +215,7 @@ async def _default_payload(db: AsyncSession, **extra: Any) -> dict[str, Any]:
         "env_value": env_value,
         "env_in_effect": source == DEFAULT_SOURCE_ENV and env_value is not None,
         "preset_in_effect": source == DEFAULT_SOURCE_PRESET,
-        "levels": list(DATA_CLASSIFICATION_ORDER),
+        "levels": list(level_registry().order),
         "unclassified_count": len(await eligible_workspace_ids(db)),
         **extra,
     }

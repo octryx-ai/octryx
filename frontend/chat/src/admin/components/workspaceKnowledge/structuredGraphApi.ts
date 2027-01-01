@@ -1,5 +1,5 @@
 // The Workspace's deterministic structured graph: build requests, status, Handbook vs. reality.
-import { knowledgeBase, request } from "./workspaceKnowledgeRequest";
+import { knowledgeBase, request } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
 
 export const STRUCTURED_LAYERS = ["manual", "configuration", "operations"] as const;
 export type StructuredLayer = (typeof STRUCTURED_LAYERS)[number];

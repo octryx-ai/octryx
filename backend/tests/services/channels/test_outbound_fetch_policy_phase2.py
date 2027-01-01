@@ -100,7 +100,7 @@ async def test_fetch_github_releases_blocks_redirect_to_private_target(monkeypat
     from app.services.outbound_egress import egress_transport
 
     monkeypatch.setattr(
-        "app.services.design_delivery_sync.github_fetch._resolved_github_config",
+        "app.services.github_connector.service._resolved_github_config",
         _resolved_github_config,
     )
     monkeypatch.setattr("app.services.outbound_url_policy._resolve_hostname_ips", _resolve_hostname_ips)

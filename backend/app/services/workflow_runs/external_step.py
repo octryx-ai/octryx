@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from octryx_workflow import Checkpoint as HeldStep
+from octryx_workflow import lease_active
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
@@ -18,17 +19,6 @@ IN_FLIGHT_KEY = "action_in_flight"
 LEASE_SECONDS = 30 * 60
 
 
-@dataclass(frozen=True, slots=True)
-class HeldStep:
-    run_id: str
-    key: str
-    token: str
-    state_version: int
-    node_id: str | None
-    entry: Any
-    facts: dict[str, Any] = field(default_factory=dict)
-
-
 def pass_key(run: WorkflowRun, node_id: str | None = None) -> str:
     return f"{node_id or run.current_node_id}#{dict(run.node_state or {}).get('entry') or 0}"
 
@@ -37,12 +27,18 @@ def _leases(run: WorkflowRun) -> dict[str, Any]:
     return dict(dict(run.context or {}).get(IN_FLIGHT_KEY) or {})
 
 
+def retire_claim(run: WorkflowRun, key: str) -> None:
+    leases = _leases(run)
+    leases.pop(key, None)
+    run.context = {**dict(run.context or {}), IN_FLIGHT_KEY: leases}
+
+
 def _live(lease: Any, now: datetime) -> bool:
     try:
-        since = datetime.fromisoformat(str(dict(lease).get("since"))).replace(tzinfo=None)
+        since = datetime.fromisoformat(str(dict(lease).get("since")))
     except (TypeError, ValueError):
         return False
-    return now.replace(tzinfo=None) - since < timedelta(seconds=LEASE_SECONDS)
+    return lease_active(since, now, timedelta(seconds=LEASE_SECONDS))
 
 
 async def release_for_external_work(db: AsyncSession, run: WorkflowRun, *, key: str,
@@ -63,15 +59,9 @@ async def release_for_external_work(db: AsyncSession, run: WorkflowRun, *, key: 
 
 def _moved(run: WorkflowRun, held: HeldStep, facts: dict[str, Any]) -> list[str]:
     lease = dict(_leases(run).get(held.key) or {})
-    checks = (
-        ("state_version", int(run.state_version or 0), held.state_version),
-        ("status", run.status, STATUS_RUNNING),
-        ("node", run.current_node_id, held.node_id),
-        ("entry", dict(run.node_state or {}).get("entry"), held.entry),
-        ("lease", lease.get("token"), held.token),
-        *((f"fact:{name}", facts.get(name), value) for name, value in held.facts.items()),
-    )
-    return [name for name, now, then in checks if now != then]
+    return held.changes(run_id=run.id, state_version=int(run.state_version or 0), active=run.status == STATUS_RUNNING,
+                        node_id=run.current_node_id, entry=(run.node_state or {}).get("entry"),
+                        token=lease.get("token"), facts=facts)
 
 
 async def resume_after_external_work(db: AsyncSession, run: WorkflowRun, held: HeldStep,
@@ -82,6 +72,4 @@ async def resume_after_external_work(db: AsyncSession, run: WorkflowRun, held: H
         raise WorkflowRunError("run_moved_on", "The run changed while this step ran outside it "
                                                f"({', '.join(moved) or 'state_version'}); nothing more is recorded "
                                                "for this step.", 409)
-    leases = _leases(run)
-    leases.pop(held.key, None)
-    run.context = {**dict(run.context or {}), IN_FLIGHT_KEY: leases}
+    retire_claim(run, held.key)

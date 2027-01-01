@@ -1,10 +1,11 @@
+import { useLocale } from "../../../i18n/index";
 // The parts of the Atlassian URL and sign-in fields: the URL, where the product runs, how an own instance signs in,
 // and the chosen method's credentials.
 import { SecretRebindFieldHint } from "../../secretRebind/SecretRebindFieldHint";
 import { CredentialInput, FieldError, Option } from "./ConnectorCredentialInput";
 import { rebindFieldClass } from "../../secretRebind/secretRebindFlow";
 import type { ConnectorSecretRebind } from "../../secretRebind/useConnectorSecretRebind";
-import { OWN_INSTANCE_MODES, authModeFields } from "./atlassianAuthModes";
+import { OWN_INSTANCE_MODES, authModeFields, usesWikiPath } from "./atlassianAuthModes";
 import { storedAuthSummary } from "./atlassianAuthModel";
 import { OidcOptionalFields, OidcTokenUrlField } from "./OidcClientCredentialsFields";
 import type { AtlassianAuthMode, AtlassianLocation, AtlassianProduct } from "./atlassianAuthModes";
@@ -27,6 +28,7 @@ function errorClass(error: AuthFieldError | null): string {
 }
 
 export function AtlassianUrlField({ fc, urlField }: { fc: AtlassianFieldContext; urlField: string }) {
+  const locale = useLocale();
   const { product, name, draft, view, set, rebind, id, shown } = fc;
   return (
       <div className="connector-field">
@@ -40,7 +42,7 @@ export function AtlassianUrlField({ fc, urlField }: { fc: AtlassianFieldContext;
           value={draft[urlField] ?? ""}
           onChange={(event) => set(urlField, event.target.value)}
           placeholder={
-            product === "confluence"
+            usesWikiPath(product)
               ? "https://your-site.atlassian.net/wiki"
               : "https://your-site.atlassian.net"
           }
@@ -49,7 +51,7 @@ export function AtlassianUrlField({ fc, urlField }: { fc: AtlassianFieldContext;
           autoComplete="off"
         />
         <span id={`${id(urlField)}-help`} className="ds-sr-only">
-          {product === "confluence"
+          {usesWikiPath(product)
             ? "Cloud: https://your-site.atlassian.net/wiki. Server or Data Center: the base URL including any context path."
             : "Cloud: https://your-site.atlassian.net. Server or Data Center: the base URL including any context path."}
         </span>
@@ -63,7 +65,7 @@ export function AtlassianUrlField({ fc, urlField }: { fc: AtlassianFieldContext;
             className="security-field-hint security-field-hint--attention"
             data-testid={`${product}-cloud-suggestion`}
           >
-            This address is Atlassian Cloud: choose Atlassian Cloud below.
+            {locale === "de" ? "Diese Adresse gehört zur Atlassian Cloud. Unten Atlassian Cloud auswählen." : "This address is Atlassian Cloud: choose Atlassian Cloud below."}
           </span>
         ) : null}
         <FieldError error={shown(urlField)} />
@@ -78,21 +80,22 @@ export function AtlassianLocationGroup({ fc, connector, modeField, chooseLocatio
   modeField: string;
   chooseLocation: (location: AtlassianLocation) => void;
 }) {
+  const locale = useLocale();
   const { product, name, view, id, shown } = fc;
   const locationValue = view.location;
   return (
       <div
-        className="connector-field jira-setup__group"
+        className="connector-field connector-setup__group"
         role="radiogroup"
         aria-labelledby={`${id(modeField)}-label`}
       >
         <span id={`${id(modeField)}-label`} className="connector-field__label">
-          Where {name} runs
+          {locale === "de" ? "Wo läuft " : "Where "}{name}{locale === "de" ? " ?" : " runs"}
         </span>
         <span className="admin-panel__hint">
           {storedAuthSummary(product, connector)}
         </span>
-        <div className="jira-setup__options">
+        <div className="connector-setup__options">
           <Option
             name={id(modeField)}
             value="cloud"
@@ -106,7 +109,7 @@ export function AtlassianLocationGroup({ fc, connector, modeField, chooseLocatio
             value="own"
             checked={locationValue === "own"}
             onChoose={() => chooseLocation("own")}
-            title="Own instance (Server / Data Center)"
+            title={locale === "de" ? "Eigene Instanz (Server / Data Center)" : "Own instance (Server / Data Center)"}
             help={`A ${name} your organisation hosts, signed in with a username and password, a personal access token or OpenID Connect client credentials.`}
           />
         </div>
@@ -123,10 +126,11 @@ export function AtlassianOwnMethodGroup({ fc, modeField, locationKey, chooseMeth
   locationKey: string;
   chooseMethod: (mode: AtlassianAuthMode) => void;
 }) {
+  const locale = useLocale();
   const { product, view, id, shown } = fc;
   return (
         <div
-          className="connector-field jira-setup__group"
+          className="connector-field connector-setup__group"
           role="radiogroup"
           aria-labelledby={`${id(locationKey)}-label`}
         >
@@ -134,9 +138,9 @@ export function AtlassianOwnMethodGroup({ fc, modeField, locationKey, chooseMeth
             id={`${id(locationKey)}-label`}
             className="connector-field__label"
           >
-            How your own instance signs in
+            {locale === "de" ? "Anmeldung an der eigenen Instanz" : "How your own instance signs in"}
           </span>
-          <div className="jira-setup__options">
+          <div className="connector-setup__options">
             {OWN_INSTANCE_MODES.map((mode) => (
               <Option
                 key={mode}
@@ -155,14 +159,14 @@ export function AtlassianOwnMethodGroup({ fc, modeField, locationKey, chooseMeth
 }
 
 function MethodSwitchNote({ secretLabel }: { secretLabel: string }) {
+  const locale = useLocale();
   return (
             <span
               className="security-field-hint security-field-hint--attention"
               role="note"
             >
-              The sign-in method changes: enter a new{" "}
-              {secretLabel.toLowerCase()}. Only the chosen method&apos;s
-              secret is used after saving.
+              {locale === "de" ? "Die Anmeldemethode ändert sich. Neu eingeben:" : "The sign-in method changes: enter a new"}{" "}
+              {secretLabel.toLowerCase()}{locale === "de" ? ". Nach dem Speichern gelten nur die Zugangsdaten der gewählten Methode." : ". Only the chosen method's secret is used after saving."}
             </span>
   );
 }

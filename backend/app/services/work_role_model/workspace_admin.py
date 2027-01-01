@@ -32,7 +32,7 @@ async def _project(db: AsyncSession, workspace_id: str) -> Project:
 
 
 async def _members(db: AsyncSession, workspace_id: str) -> dict[str, User]:
-    from ..workflow_runs.work_roles import workspace_humans
+    from ..workspace_humans import workspace_humans
 
     return await workspace_humans(db, workspace_id)
 
@@ -83,7 +83,7 @@ async def workspace_page(db: AsyncSession, user: User, workspace_id: str) -> dic
                              .order_by(WorkRoleAssignment.created_at))).scalars().all()
     roles = {row.id: row for row in (await db.execute(select(WorkRole))).scalars().all()}
     held = await held_roles_by_user(db, workspace_id, members)
-    from ..admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     without = [{"user_id": uid, "label": _label(member)} for uid, member in sorted(members.items())
                if not held.get(uid) and not await is_global_admin(db, uid)]

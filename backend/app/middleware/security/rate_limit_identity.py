@@ -6,9 +6,9 @@ import jwt
 from fastapi import HTTPException, Request
 
 from ...config import get_settings
-from ...services.agent_gateway.contract import SEAT_MODEL_ROUTE_PREFIXES
 from ...services.auth import decode_token
 from ...services.auth.service import cookie_access_token
+from ...services.gateway_contract.agent import SEAT_MODEL_ROUTE_PREFIXES
 from ...services.oauth_provider.tokens import OAUTH_TOKEN_ISSUER
 
 _MAX_TOKEN_CHARS = 8192

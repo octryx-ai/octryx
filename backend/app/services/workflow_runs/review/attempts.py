@@ -59,11 +59,12 @@ async def _claim_attempt(db: AsyncSession, run: WorkflowRun) -> str | None:
     return attempt
 
 
-async def _record_usage(db: AsyncSession, run: WorkflowRun, usage: Any, attempt: str) -> None:
+async def record_review_usage(db: AsyncSession, run: WorkflowRun, usage: Any, attempt: str | None = None) -> None:
+    # Without a claimed attempt (an answer outside the review node) the call is recorded under its own id.
     from ..model_usage import record_run_model_usage
 
-    await record_run_model_usage(db, run, usage, request_id=f"{DISPATCH_OWNER}:{attempt}", owner=DISPATCH_OWNER,
-                                 role="review")
+    await record_run_model_usage(db, run, usage, request_id=f"{DISPATCH_OWNER}:{attempt or uuid.uuid4().hex}",
+                                 owner=DISPATCH_OWNER, role="review")
 
 
 # Every verdict's findings stay with its event, bounded, so earlier rounds can still be judged.

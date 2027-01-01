@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from octryx_knowledge import EvidenceRef, Resolution
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_evidence import (
-    REVISION_STATE_PROJECTED,
     KnowledgeEvidenceSource,
     KnowledgeEvidenceSpan,
     KnowledgeRevisionScope,
@@ -17,8 +17,9 @@ from ....models.project.knowledge_evidence import (
     KnowledgeSourceRevisionOrigin,
 )
 from ....models.project.knowledge_parsing import KnowledgeSpanLocator
-from ..access.source_acl import visible_source
 from ..sources.source_url import line_link, page_link
+from .code_origin import CodeOrigin, origin_of, with_code_origin
+from .current_reads import readable_spans
 from .errors import EvidenceLedgerContractError
 
 
@@ -49,8 +50,13 @@ class ResolvedCitation:
     # Code spans: the 1-based, inclusive line range the link opens at.
     line_start: int | None = None
     line_end: int | None = None
+    repository: CodeOrigin | None = None
     # The span's own text, the one a hit quotes: the projection may index more than it.
     text: str = ""
+
+    @property
+    def reference(self) -> EvidenceRef:
+        return EvidenceRef(self.source_id, self.revision_id, self.span_ordinal, self.char_start, self.char_end)
 
 
 async def load_spans(
@@ -80,8 +86,8 @@ async def load_spans(
 
 
 def _citation_statement(project_id: str, evidence_keys: tuple[str, ...], principal_keys: tuple[str, ...]):
-    return (
-        select(
+    statement = (
+        readable_spans(project_id, principal_keys).with_only_columns(
             KnowledgeEvidenceSpan.evidence_key,
             KnowledgeEvidenceSpan.citation,
             KnowledgeEvidenceSpan.revision_id,
@@ -106,8 +112,6 @@ def _citation_statement(project_id: str, evidence_keys: tuple[str, ...], princip
             KnowledgeSpanLocator.line_end,
             KnowledgeEvidenceSpan.text,
         )
-        .join(KnowledgeSourceRevision, KnowledgeSourceRevision.id == KnowledgeEvidenceSpan.revision_id)
-        .join(KnowledgeEvidenceSource, KnowledgeEvidenceSource.id == KnowledgeSourceRevision.source_id)
         .outerjoin(
             KnowledgeSourceRevisionOrigin,
             (KnowledgeSourceRevisionOrigin.revision_id == KnowledgeSourceRevision.id)
@@ -124,18 +128,9 @@ def _citation_statement(project_id: str, evidence_keys: tuple[str, ...], princip
             & (KnowledgeSpanLocator.span_ordinal == KnowledgeEvidenceSpan.span_ordinal)
             & (KnowledgeSpanLocator.project_id == project_id),
         )
-        .where(
-            KnowledgeEvidenceSpan.project_id == project_id,
-            KnowledgeSourceRevision.project_id == project_id,
-            KnowledgeEvidenceSpan.evidence_key.in_(evidence_keys),
-            # Only the source's current revision is served; a superseded or
-            # tombstoned revision's spans are history, even while their retirement from
-            # the Workspace database is still pending.
-            KnowledgeSourceRevision.state == REVISION_STATE_PROJECTED,
-            KnowledgeEvidenceSource.project_id == project_id,
-            visible_source(project_id, KnowledgeEvidenceSource.source_key, principal_keys),
-        )
+        .where(KnowledgeEvidenceSpan.evidence_key.in_(evidence_keys))
     )
+    return with_code_origin(statement, project_id)
 
 
 def _resolved_citation(row) -> ResolvedCitation:
@@ -163,6 +158,7 @@ def _resolved_citation(row) -> ResolvedCitation:
         line_start=row[20],
         line_end=row[21],
         text=row[22],
+        repository=origin_of(row),
     )
 
 
@@ -176,8 +172,19 @@ async def resolve_citations(
     statement = _citation_statement(project_id, evidence_keys, principal_keys)
     resolved: dict[str, ResolvedCitation] = {}
     for row in (await db.execute(statement)).all():
-        resolved[row[0]] = _resolved_citation(row)
+        citation = _resolved_citation(row)
+        if citation.reference.key != citation.evidence_key:
+            raise EvidenceLedgerContractError()
+        resolved[row[0]] = citation
     return resolved
+
+
+async def resolve_reference(db: AsyncSession, *, authorized, reference: EvidenceRef) -> Resolution:
+    rows = await resolve_citations(
+        db, authorized.project_id, (reference.key,), principal_keys=authorized.principal_keys
+    )
+    citation = rows.get(reference.key)
+    return reference.resolve_against(citation.reference if citation else None)
 
 
 async def load_revision_scope(db: AsyncSession, project_id: str, revision_id: str) -> tuple[tuple[str, ...], str]:
@@ -194,4 +201,4 @@ async def load_revision_scope(db: AsyncSession, project_id: str, revision_id: st
     return tuple(row[0] or ()), row[1] or ""
 
 
-__all__ = ["ResolvedCitation", "load_revision_scope", "load_spans", "resolve_citations"]
+__all__ = ["ResolvedCitation", "load_revision_scope", "load_spans", "resolve_citations", "resolve_reference"]

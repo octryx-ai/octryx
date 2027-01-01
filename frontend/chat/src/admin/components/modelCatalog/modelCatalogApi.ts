@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 
 // The Model catalog routes (backend api/routes/model_catalog.py); answers are parsed by modelCatalogContract.
 

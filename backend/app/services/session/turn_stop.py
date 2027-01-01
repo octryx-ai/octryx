@@ -9,6 +9,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session as AgentSession
+from ..session_contracts.turn_end import UnfinishedTurnHandler
 from .remote_stop import record_remote_stop_request
 from .stop import finalize_user_stopped_session
 from .turn_tasks import CHAT_RUN_TASKS
@@ -32,7 +33,9 @@ async def cancel_running_turn(session_id: str) -> bool:
     return True
 
 
-async def stop_session_turn(db: AsyncSession, session: AgentSession) -> None:
+async def stop_session_turn(
+    db: AsyncSession, session: AgentSession, *, on_turn_unfinished: UnfinishedTurnHandler
+) -> None:
     # A turn another live process runs is cancelled there: the stop records a request its ``RemoteTurnStopWatcher`` acts
     # on within about a second.
     from ..devices.agent_runtime import stop_session_jobs
@@ -43,7 +46,7 @@ async def stop_session_turn(db: AsyncSession, session: AgentSession) -> None:
     await db.refresh(session)
     if not cancelled_here:
         record_remote_stop_request(db, session)
-    await finalize_user_stopped_session(db, session=session)
+    await finalize_user_stopped_session(db, session=session, on_turn_unfinished=on_turn_unfinished)
     await db.commit()
 
 

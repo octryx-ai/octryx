@@ -3,6 +3,7 @@
 import type { Edge, Node, ReactFlowInstance, Viewport } from "@xyflow/react";
 import type { KeyboardEvent } from "react";
 
+import { text, type Locale } from "../../../i18n/index";
 import type { EntityGraphEdge, EntityGraphNode } from "./entityGraphTypes";
 import type { ClusterBox, Placed } from "./kgLayout";
 import {
@@ -10,6 +11,7 @@ import {
   type PlacedEdgeLabel,
 } from "./kgView";
 import { placeLabels } from "./entityGraphLabels";
+import { entityTitle } from "./entityGraphNames";
 import { humanizeRelation } from "./entityGraphDetailModel";
 
 export type NodeState = "selected" | "linked" | "dim" | "idle";
@@ -46,9 +48,12 @@ export function entityObstacles(nodes: EntityGraphNode[], positions: Map<string,
 }
 
 // Cluster names that fit at this zoom (the largest first; never over another name or an entity).
-export function shownClusterNames(clusters: ClusterBox[] | undefined, zoomStep: number, obstacles: LabelObstacle[]) {
-  const spots = (clusters ?? []).filter((cluster) => cluster.size > 1)
-    .map((cluster) => ({ ...cluster, text: `${cluster.type} ${cluster.size}` }));
+export function shownClusterNames(clusters: ClusterBox[] | undefined, zoomStep: number, obstacles: LabelObstacle[],
+  typeNames?: Map<string, string>) {
+  const spots = (clusters ?? []).filter((cluster) => cluster.size > 1).map((cluster) => {
+    const name = typeNames?.get(cluster.type) ?? cluster.type;
+    return { ...cluster, name, text: `${name} ${cluster.size}` };
+  });
   const fits = placeClusterLabels(spots, zoomStep, obstacles);
   return { spots: spots.filter((spot) => fits.has(spot.type)), boxes: Array.from(fits.values()) };
 }
@@ -57,6 +62,7 @@ export type ShownClusters = ReturnType<typeof shownClusterNames>;
 
 type LabelInput = {
   nodes: EntityGraphNode[];
+  hints: Map<string, string>;
   positions: Map<string, Placed>;
   labelPool: Set<string> | undefined;
   selectedId: string;
@@ -71,12 +77,12 @@ type LabelInput = {
 
 // Labels: by priority, skipping any that would collide at the current zoom or lie outside the visible part.
 export function entityLabels(input: LabelInput) {
-  const { nodes, positions, labelPool, selectedId, hoverId, focus, matches, zoomStep, size, view } = input;
+  const { nodes, hints, positions, labelPool, selectedId, hoverId, focus, matches, zoomStep, size, view } = input;
   const candidates = nodes.flatMap((node) => {
     const at = positions.get(node.id);
     if (labelPool && !labelPool.has(node.id) && node.id !== selectedId && node.id !== hoverId && !focus.has(node.id)
       && !matches.has(node.id)) return [];
-    return at ? [{ id: node.id, x: at.x, y: at.y, radius: at.r, display_name: node.display_name, degree: node.degree, hub: at.hub, name: node.display_name }] : [];
+    return at ? [{ id: node.id, x: at.x, y: at.y, radius: at.r, display_name: node.display_name, hint: hints.get(node.id), degree: node.degree, hub: at.hub, name: node.display_name }] : [];
   });
   const order = labelOrder(candidates, { selectedId, hoverId, neighbours: focus, matches });
   const zoom = zoomStep || 1;
@@ -89,12 +95,13 @@ export function clusterFlowNodes(shownClusters: ShownClusters): Node<KgClusterDa
   return shownClusters.spots.map((cluster) => ({
     id: `cluster:${cluster.type}`, type: "kgCluster", position: { x: cluster.x, y: cluster.y - cluster.r - 18 },
     width: 1, height: 1, selectable: false, focusable: false, draggable: false, connectable: false, zIndex: -1,
-    className: "kg-cluster-node", data: { text: cluster.type, count: cluster.size },
+    className: "kg-cluster-node", data: { text: cluster.name, count: cluster.size },
   }));
 }
 
 type FlowNodeInput = {
   nodes: EntityGraphNode[];
+  hints: Map<string, string>;
   positions: Map<string, Placed>;
   slots: Map<string, number>;
   selectedId: string;
@@ -102,19 +109,25 @@ type FlowNodeInput = {
   matches: Set<string>;
   fresh: Set<string> | undefined;
   labels: ReturnType<typeof entityLabels>;
+  typeNames?: Map<string, string>;
+  locale?: Locale;
 };
 
-export function entityFlowNodes({ nodes, positions, slots, selectedId, focus, matches, fresh, labels }: FlowNodeInput): Node<KgNodeData>[] {
+export function entityFlowNodes({ nodes, hints, positions, slots, selectedId, focus, matches, fresh, labels, typeNames,
+  locale = "en" }: FlowNodeInput): Node<KgNodeData>[] {
   return nodes.flatMap((node) => {
     const at = positions.get(node.id);
     if (!at) return [];
+    const name = entityTitle(node.display_name, hints.get(node.id));
+    const type = typeNames?.get(node.node_type) ?? node.node_type;
+    const one = node.degree === 1;
     const size = Math.max(MIN_HIT, at.r * 2);
     const state: NodeState = !selectedId ? "idle" : node.id === selectedId ? "selected" : focus.has(node.id) ? "linked" : "dim";
     return [{
       id: node.id, type: "kg", position: { x: at.x - size / 2, y: at.y - size / 2 }, width: size, height: size,
       selected: node.id === selectedId, draggable: false, connectable: false,
-      ariaLabel: `${node.display_name}, ${node.node_type}, ${node.degree} ${node.degree === 1 ? "relationship" : "relationships"}`,
-      data: { name: node.display_name, type: node.node_type, slot: slots.get(node.node_type) ?? 0, r: at.r, size, state,
+      ariaLabel: `${name}, ${type}, ${node.degree} ${text(locale, one ? "relationship" : "relationships", one ? "Beziehung" : "Beziehungen")}`,
+      data: { name, type, slot: slots.get(node.node_type) ?? 0, r: at.r, size, state,
         matched: matches.has(node.id), fresh: Boolean(fresh?.has(node.id)), label: labels.get(node.id)?.text ?? "" },
     }];
   });
@@ -139,11 +152,11 @@ export function relationLabels({ edges, positions, selectedId, hoverEdgeId, fain
   // The hovered relationship claims its spot first.
   const ordered = [...edges].sort((a, b) => Number(b.id === hoverEdgeId) - Number(a.id === hoverEdgeId));
   return placeEdgeLabels(ordered.flatMap((edge) => {
-    const text = texts.get(edge.id);
+    const label = texts.get(edge.id);
     const source = positions.get(edge.source);
     const target = positions.get(edge.target);
-    if (!text || !source || !target) return [];
-    return [{ id: edge.id, text, ...trimmed(source.x, source.y, target.x, target.y, source.r, target.r) }];
+    if (!label || !source || !target) return [];
+    return [{ id: edge.id, text: label, ...trimmed(source.x, source.y, target.x, target.y, source.r, target.r) }];
   }), zoomStep, obstacles);
 }
 
@@ -180,15 +193,17 @@ type KeyContext = {
 const PAN: Record<string, [number, number]> = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] };
 
 export function handleCanvasKey(event: KeyboardEvent<HTMLDivElement>, { flow, onSelect, onExpand, onClear, selectedId, fit }: KeyContext) {
+  // Page zoom and other browser shortcuts share these keys.
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target as HTMLElement;
   const nodeId = target.closest?.(".react-flow__node")?.getAttribute("data-id") ?? "";
-  if (event.key === "Enter" && nodeId) { event.preventDefault(); onSelect(nodeId); return; }
+  if ((event.key === "Enter" || event.key === " ") && nodeId) { event.preventDefault(); onSelect(nodeId); return; }
   if ((event.key === "e" || event.key === "E") && (nodeId || selectedId)) { event.preventDefault(); onExpand(nodeId || selectedId); return; }
   if (event.key === "Escape" && selectedId) { event.preventDefault(); onClear(); return; }
   if (event.key === "+" || event.key === "=") { event.preventDefault(); void flow.zoomIn({ duration: 150 }); return; }
   if (event.key === "-") { event.preventDefault(); void flow.zoomOut({ duration: 150 }); return; }
   if (event.key === "0") { event.preventDefault(); void flow.fitView({ ...fit, duration: 200 }); return; }
-  if (PAN[event.key] && !nodeId) {
+  if (PAN[event.key]) {
     event.preventDefault();
     const current = flow.getViewport();
     void flow.setViewport({ ...current, x: current.x + PAN[event.key][0], y: current.y + PAN[event.key][1] }, { duration: 120 });

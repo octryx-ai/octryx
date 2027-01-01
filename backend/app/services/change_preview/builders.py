@@ -1,4 +1,4 @@
-"""Building the change preview a person sees for a command or a tool call."""
+"""Building the change preview a person sees for a command (a tool call's own: ``app.tools.tool_previews``)."""
 
 from __future__ import annotations
 
@@ -41,22 +41,3 @@ def build_command_change_preview(tool_name: str, command: str | list[str], *, cw
         "argv": [str(item) for item in argv],
         "details": details,
     }
-
-
-async def build_tool_change_preview(tool_name: str, params: dict[str, Any], context: Any) -> dict[str, Any] | None:
-    from ...tools.registry import TOOL_REGISTRY
-
-    if str(tool_name or "").startswith("rest__"):
-        # A custom REST operation is a database row, not a registry tool: its preview is the request it would send.
-        from ..rest_connector.preview import rest_change_preview
-
-        return await rest_change_preview(tool_name, params, context)
-    tool = TOOL_REGISTRY.get(tool_name)
-    preview = getattr(tool, "preview", None)
-    if preview is None:
-        return None
-    payload = await preview(params, context)
-    if not isinstance(payload, dict):
-        return None
-    payload.setdefault("toolName", tool_name)
-    return payload

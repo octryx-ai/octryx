@@ -5,11 +5,12 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import and_, select
 from sqlalchemy import delete as sa_delete
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import KnowledgeClaim
+from ....models import KnowledgeClaim, KnowledgeGraphNode
+from ..row_access import RowFilter, claim_filter
 
 
 async def add_claim(
@@ -81,18 +82,20 @@ async def replace_claims_of_type(
     return created
 
 
-async def get_claims_for_node(db: AsyncSession, *, node_id: str) -> list[KnowledgeClaim]:
-    return list(
-        (
-            await db.execute(
-                select(KnowledgeClaim).where(
-                    and_(
-                        KnowledgeClaim.subject_node_id == node_id,
-                        KnowledgeClaim.status == "active",
-                    )
-                )
-            )
+async def get_claims_for_node(
+    db: AsyncSession, *, node_id: str, visible: RowFilter | None = None
+) -> list[KnowledgeClaim]:
+    active = select(KnowledgeGraphNode.id).where(KnowledgeGraphNode.status == "active")
+    stmt = (
+        select(KnowledgeClaim)
+        .where(
+            KnowledgeClaim.subject_node_id == node_id,
+            KnowledgeClaim.status == "active",
+            KnowledgeClaim.subject_node_id.in_(active),
+            or_(KnowledgeClaim.object_node_id.is_(None), KnowledgeClaim.object_node_id.in_(active)),
         )
-        .scalars()
-        .all()
+        .order_by(KnowledgeClaim.created_at, KnowledgeClaim.id)
     )
+    claims = list((await db.execute(stmt)).scalars().all())
+    readable = claim_filter(db, visible)
+    return await readable(claims) if readable else claims

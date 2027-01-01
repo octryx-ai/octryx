@@ -16,7 +16,8 @@ from ...time_utils import utc_isoformat
 from ..agent_mode import resolve_agent_mode
 from ..auth import create_session_stream_token, decode_session_stream_token
 from ..data_access import bind_request_viewer
-from .collaboration import get_session_access_role, list_accessible_sessions, require_session_access
+from ..session_contracts.access import get_session_access_role, list_accessible_sessions, require_session_access
+from ..session_contracts.turn_end import UnfinishedTurnHandler
 from .resource_access import require_session_resource_access
 from .turn_stop import stop_session_turn
 
@@ -143,10 +144,12 @@ async def create_stream_token_response(
     )
 
 
-async def stop_session_turn_response(*, db: AsyncSession, session_id: str, user_id: str) -> SessionResponse:
+async def stop_session_turn_response(
+    *, db: AsyncSession, session_id: str, user_id: str, on_turn_unfinished: UnfinishedTurnHandler
+) -> SessionResponse:
     session = await require_session_resource_access(db, session_id=session_id, user_id=user_id, require_write=True)
     if str(session.status or "").strip().lower() == "running":
-        await stop_session_turn(db, session)
+        await stop_session_turn(db, session, on_turn_unfinished=on_turn_unfinished)
     access_role = await get_session_access_role(db, session_id=session.id, user_id=user_id)
     message_count = await _count_session_messages(db, session_id=session.id)
     return _build_session_response(session, message_count=message_count, access_role=access_role or "admin")

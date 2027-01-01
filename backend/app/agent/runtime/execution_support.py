@@ -17,7 +17,7 @@ from app.models import UsageEvent
 from app.services.budget import UsageCostAttribution, compute_usage_event_cost_attribution
 from app.services.budget.prompt_cache_charge import converse_prompt_split
 from app.services.db_concurrency_observability import record_db_concurrency_event
-from app.services.model_gateway.dispatch_owners import dispatch_owner as registered_dispatch_owner
+from app.services.model_dispatch.owners import dispatch_owner as registered_dispatch_owner
 from app.services.request_context import get_current_request_id
 
 logger = logging.getLogger(__name__)
@@ -147,6 +147,7 @@ async def _persist_in_own_session(draft: _UsageEventDraft, usage_event: UsageEve
             async with async_session_factory() as usage_db:
                 attribution = await draft.attribute(usage_db)
                 retried_event = usage_event if attempt == 0 else draft.new_event()
+                retried_event.id = usage_event.id
                 _apply_attribution(retried_event, attribution)
                 usage_db.add(retried_event)
                 await usage_db.commit()
@@ -184,6 +185,7 @@ async def record_usage_event(
     flow_definition_id: str | None = None,
     driver: str | None = None,
     dispatch_owner: str | None = None,
+    model_attempt_id: str | None = None,
 ) -> None:
     owner_key = registered_dispatch_owner(dispatch_owner).key if dispatch_owner else None
     usage_payload = usage or {}
@@ -208,6 +210,20 @@ async def record_usage_event(
         flow_definition_id=flow_definition_id, driver=driver,
     )
     usage_event = draft.new_event()
+    if model_attempt_id:
+        usage_event.id = model_attempt_id
+        if db is not None:
+            if await db.get(UsageEvent, model_attempt_id) is not None:
+                return
+            _apply_attribution(usage_event, await draft.attribute(db))
+            try:
+                async with db.begin_nested():
+                    db.add(usage_event)
+                    await db.flush()
+            except IntegrityError:
+                if await db.get(UsageEvent, model_attempt_id) is None:
+                    raise
+            return
     if db is not None:
         await _persist_in_session(db, draft, usage_event)
         return

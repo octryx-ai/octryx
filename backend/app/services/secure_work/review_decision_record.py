@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User, WorkChangePlan, WorkItem, WorkItemChangeUnit
 from ...time_utils import utc_now
-from .jira_values import iso
 from .plans.redeclare import SUPERSEDED_UNIT_STATUS
+from .work_item_values import iso
 
 DECISION_RECORD_KEY = "review_decision_record"
 DECISION_RECORD_SCHEMA = "coding_review_decision.v1"

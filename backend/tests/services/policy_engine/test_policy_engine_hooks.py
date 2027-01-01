@@ -11,8 +11,8 @@ from app.models import PolicyDecisionLog, Project, Session
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
 from app.services.agent_gateway.seat_policy import workspace_seat_decision
-from app.services.agent_gateway.tool_decision import decide_tool_check
 from app.services.classification_tool_policy import CLASSIFICATION_TOOL_POLICY_KEY, classification_tool_decision
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.knowledge.embedding.port import EmbeddingError
 from app.services.knowledge.embedding.selection import admit_space, embedding_config_from_environment
 from app.services.model_gateway.data_policy.classification import (
@@ -20,16 +20,16 @@ from app.services.model_gateway.data_policy.classification import (
     WorkspaceDataClassification,
 )
 from app.services.model_gateway.litellm.project_admission import build_project_model_admission
-from app.services.policy_engine import engine as engine_module
-from app.services.policy_engine import runtime as runtime_module
-from app.services.policy_engine.decision_log import pending_records
-from app.services.policy_engine.runtime import (
+from app.services.policy_evaluation import engine as engine_module
+from app.services.policy_evaluation import runtime as runtime_module
+from app.services.policy_evaluation.decision_log import pending_records
+from app.services.policy_evaluation.runtime import (
     PolicyRuntime,
     current_runtime,
     maintain_policy_runtime,
     set_policy_runtime,
 )
-from app.services.policy_engine.shadow import custom_fallback_counters, decision_counters, reset_shadow_state
+from app.services.policy_evaluation.shadow import custom_fallback_counters, decision_counters, reset_shadow_state
 from app.services.project import get_project_config
 from tests.policy_engine_support import make_user, use_custom_policies
 
@@ -145,7 +145,7 @@ async def test_an_engine_failure_never_changes_the_live_decision(db, monkeypatch
     def broken(*_args, **_kwargs):
         raise RuntimeError("engine down")
 
-    monkeypatch.setattr("app.services.policy_engine.shadow.evaluate", broken)
+    monkeypatch.setattr("app.services.policy_evaluation.shadow.evaluate", broken)
     assert classification_tool_decision("run_kubectl", config, {"args": "get pods"}).allowed
     session = await _session(db, workspace_id)
     answer = await decide_tool_check(db, session=session, session_key="k",
@@ -230,9 +230,9 @@ def test_forbid_wins_over_every_permit_and_names_itself():
 
 
 def test_a_custom_forbid_does_not_hide_a_baseline_disagreement():
-    from app.services.policy_engine.entities import principal_entities, tool_entity, workspace_entity
     from app.services.policy_engine.points import PointQuery
-    from app.services.policy_engine.shadow import LegacyDecision, shadow_decision
+    from app.services.policy_evaluation.entities import principal_entities, tool_entity, workspace_entity
+    from app.services.policy_evaluation.shadow import LegacyDecision, shadow_decision
 
     use_custom_policies('@id("no-t")\nforbid (principal, action == Action::"call_tool", resource == Tool::"t");\n')
     principal, records = principal_entities("u")

@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.bootstrap import seed_database
 from app.models import AgentDefinition, FlowDefinition, Instruction
-from app.services.platform_agents.catalog import PLATFORM_AGENT_KEYS
+from app.services.platform_agent_contracts.identity import PLATFORM_AGENT_KEYS
 
 pytestmark = pytest.mark.asyncio
 PHASED = {"jira-intake-triage", "feature-delivery-tdd", "bug-fix-reproduction", "incident-analysis"}

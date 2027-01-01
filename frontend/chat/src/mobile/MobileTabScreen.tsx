@@ -1,8 +1,9 @@
 // The phone's tab pages (Home, Chats, Runs, Work, More) with the start-run sheet and the bottom tab bar.
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import type { AttentionItem } from "../chat/companion/companionTypes";
-import type { MyDevice } from "../chat/devices/devicesModel";
-import type { PluginSlotEntry } from "../admin/components/plugins/pluginUiModel";
+import type { AttentionItem } from "../features/companion/companionTypes";
+import type { MyDevice } from "../features/devices/devicesModel";
+import type { PluginSlotEntry } from "../features/plugins/pluginUiModel";
+import { text, useLocale } from "../i18n/index";
 import { ChatsPage } from "./ChatsPage";
 import { HomePage } from "./HomePage";
 import { homeTiles } from "./mobileHomeTiles";
@@ -15,7 +16,9 @@ import type { Usage } from "./mobileUsageModel";
 import type { Detail } from "./mobileDetailPages";
 import { MorePage } from "./MorePage";
 import type { RunListRow } from "./mobileRuns";
+import { forgetTaskView } from "./pageViewMemory";
 import type { PhoneApproval } from "./phoneApprovals";
+import { readCases } from "./mobileTasksModel";
 import { RunsPage } from "./RunsPage";
 import { StartRunSheet } from "./StartRunSheet";
 import { TabBar, type TabItem, type TabKey } from "./TabBar";
@@ -57,12 +60,50 @@ export type MobileTabScreenProps = {
   openLocal: (local: LocalSession) => void;
 };
 
+function chatsTab(props: MobileTabScreenProps, newChat: () => void) {
+  const { switcher, sessions, loading, openThread, openPage } = props;
+  return (
+    <ChatsPage
+      switcher={switcher}
+      threads={props.shownThreads}
+      sessions={sessions}
+      liveSessions={props.liveSessions}
+      localSessions={props.localSessions}
+      loading={loading}
+      onOpenThread={openThread}
+      onOpenSession={(entry) => openPage({ kind: "terminal", session: entry })}
+      onOpenLive={(entry) => openPage({ kind: "live", session: entry })}
+      onOpenLocal={props.openLocal}
+      onNewChat={newChat}
+    />
+  );
+}
+
 function HomeAndChatsTabs({ props, tiles, newChat }: { props: MobileTabScreenProps; tiles: ReturnType<typeof homeTiles>; newChat: () => void }) {
   const { tab, setTab, switcher, openPage, openThread, loading, sessions, workspaceNames } = props;
   return (
     <>
       {tab === "home" && (
-        <HomePage
+        <HomePage key={props.session?.user?.id}
+          onBrowsePriorities={(view) => {
+            if (view === "runs") return setTab("runs");
+            forgetTaskView();
+            props.setWorkMine(false);
+            setTab("work");
+          }}
+          onPriority={(row) => {
+            const session = new URLSearchParams(row.href.slice(6)).get("session_id");
+            const id = row.id.slice(row.id.indexOf(":") + 1);
+            if (row.id.startsWith("run:")) openPage({ kind: "run", runId: id, title: row.title });
+            else if (session) openPage({ kind: "chat", id: session, title: row.title, projectId: props.workspace, onServer: true });
+            else if (row.kind === "task") {
+              const item = props.shownCases.find((entry) => entry.id === id) ?? readCases({ items: [
+                { id, source_key: row.ticket, title: row.title, project_id: props.workspace },
+              ] }, null)[0];
+              openPage({ kind: "case", item });
+            } else openPage({ kind: "operations" });
+          }}
+          workspace={props.workspace}
           switcher={switcher}
           needs={props.needs}
           approvals={props.shownApprovals}
@@ -84,21 +125,7 @@ function HomeAndChatsTabs({ props, tiles, newChat }: { props: MobileTabScreenPro
           onNewChat={newChat}
         />
       )}
-      {tab === "chats" && (
-        <ChatsPage
-          switcher={switcher}
-          threads={props.shownThreads}
-          sessions={sessions}
-          liveSessions={props.liveSessions}
-          localSessions={props.localSessions}
-          loading={loading}
-          onOpenThread={openThread}
-          onOpenSession={(entry) => openPage({ kind: "terminal", session: entry })}
-          onOpenLive={(entry) => openPage({ kind: "live", session: entry })}
-          onOpenLocal={props.openLocal}
-          onNewChat={newChat}
-        />
-      )}
+      {tab === "chats" && chatsTab(props, newChat)}
     </>
   );
 }
@@ -147,9 +174,11 @@ function RunsWorkMoreTabs({ props, onlineMacs }: { props: MobileTabScreenProps; 
 }
 
 export function MobileTabScreen(props: MobileTabScreenProps) {
+  const locale = useLocale();
   const { tab, setTab, devices, openPage, setWorkMine, needs, shownApprovals } = props;
   const onlineMacs = devices?.filter((device) => device.connected).length ?? 0;
   const openWork = (mine: boolean) => {
+    forgetTaskView();
     setWorkMine(mine);
     setTab("work");
   };
@@ -165,13 +194,13 @@ export function MobileTabScreen(props: MobileTabScreenProps) {
     onOpenDevices: () => openPage({ kind: "devices" }),
     poolWaiting: needs.filter((item) => item.kind === "pool").length,
     onOpenPool: () => openPage({ kind: "pool" }),
-  });
+  }, locale);
   const tabs: TabItem[] = [
-    { key: "home", label: "Home", icon: "home", badge: needs.length + shownApprovals.length },
+    { key: "home", label: text(locale, "Home", "Start"), icon: "home", badge: needs.length + shownApprovals.length },
     { key: "chats", label: "Chats", icon: "chats" },
     { key: "runs", label: "Runs", icon: "runs" },
-    { key: "work", label: "Work", icon: "work" },
-    { key: "more", label: "More", icon: "more" },
+    { key: "work", label: text(locale, "Work", "Arbeit"), icon: "work" },
+    { key: "more", label: text(locale, "More", "Mehr"),icon: "more" },
   ];
   const newChat = () => openPage({ kind: "new" });
 

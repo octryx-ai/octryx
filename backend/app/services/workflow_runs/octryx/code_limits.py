@@ -16,7 +16,8 @@ async def phase_style(db: Any, run: Any, capability_class: str) -> dict[str, Any
     from ....models import Project
     from ...code_style.resolve import effective, flat
     from ...code_style.store import levels
-    from ..platform.repo_ref import _record, parse_repository
+    from ...repository_identity import parse_repository
+    from ..platform.repo_ref import _record
 
     ref = parse_repository(run.repository)
     record = await _record(db, run, ref) if ref is not None else None

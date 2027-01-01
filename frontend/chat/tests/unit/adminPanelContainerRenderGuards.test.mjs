@@ -42,13 +42,14 @@ test("the admin panel container wires the slices, controllers and tab contexts i
   });
   const view = await render(AdminPanelContainer, {
     area: "admin", projects: [{ id: "p1" }], currentUserId: "u1", branding: { enabled: true }, onClose: noop,
+    onOpenAdminTab: (tab) => { seen.external = tab; },
   });
   assert.equal(seen.shell.area, "admin");
-  assert.equal(seen.shell.tab, "adminProblems");
-  assert.equal(seen.shell.currentTabLabel, "Problems");
+  assert.equal(seen.shell.tab, "projects");
+  assert.equal(seen.shell.currentTabLabel, "Workspaces");
   assert.equal(json(seen.shell.features), json({ branding: true }));
   assert.equal(seen.shell.isAdmin, true);
-  assert.equal(seen.content.tab, "adminProblems");
+  assert.equal(seen.content.tab, "projects");
   assert.equal(seen.content.brandingEnabled, true);
   assert.equal(seen.content.currentUserId, "u1");
   assert.equal(seen.content.loadingTab, false);
@@ -61,11 +62,14 @@ test("the admin panel container wires the slices, controllers and tab contexts i
   assert.equal(Object.keys(seen.derivedArgs).length, 25);
   assert.equal(seen.derivedArgs.controllers.loadTab, seen.effectArgs.loadTab);
   assert.equal(seen.effectArgs.mcpWorkspaceId, "ws-1");
-  assert.equal(seen.effectArgs.tab, "adminProblems");
-  assert.equal(json(seen.urls), json(["adminProblems"]));
+  assert.equal(seen.effectArgs.tab, "projects");
+  assert.equal(json(seen.urls), json(["projects"]));
+  act(() => seen.shell.setTab("schedulers"));
+  assert.equal(seen.external, "schedulers");
+  assert.equal(seen.shell.tab, "projects");
   act(() => seen.shell.setTab("users"));
   assert.equal(seen.shell.tab, "users");
-  assert.equal(json(seen.urls), json(["adminProblems", "users"]));
+  assert.equal(json(seen.urls), json(["projects", "users"]));
   act(() => seen.content.onRetry());
   assert.equal(json(seen.loads), json(["users"]));
   act(() => view.unmount());

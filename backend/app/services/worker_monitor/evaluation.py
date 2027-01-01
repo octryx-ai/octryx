@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -20,8 +19,7 @@ from ...models import (
 )
 from ...time_utils import utc_now, utc_now_aware
 from ..decisions.recorder import GATE_CONTENT_SECURITY
-
-MonitorActionApplier = Callable[..., Awaitable[tuple[str | None, str | None]]]
+from .actions import _apply_monitor_action
 
 
 def _numeric_thresholds(threshold_config: dict[str, Any]) -> tuple[float | None, float | None]:
@@ -146,7 +144,6 @@ async def evaluate_worker_monitor(
     *,
     worker: AgentWorker,
     monitor: WorkerMonitor,
-    apply_monitor_action: MonitorActionApplier,
 ) -> dict[str, Any]:
     severity, detected_value, threshold_value, new_baseline = await _evaluate_monitor_value(db, worker, monitor)
     previous_status = str(monitor.last_status or "unknown").lower()
@@ -166,7 +163,7 @@ async def evaluate_worker_monitor(
         return {"status": "unchanged", "severity": severity, "event": None}
 
     action = monitor.action_on_critical if severity == "critical" else monitor.action_on_warning
-    session_id, resolved_action = await apply_monitor_action(
+    session_id, resolved_action = await _apply_monitor_action(
         db,
         session_factory,
         worker=worker,

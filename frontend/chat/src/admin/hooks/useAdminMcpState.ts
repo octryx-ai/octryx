@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { MCPCatalogEntry, MCPServer } from "../components/mcpTypes";
 import { MCP_DEFAULT_CUSTOM_TRANSPORT } from "../components/mcpWorkspaceContract";
 
-export function useAdminMcpState() {
+// The registered servers of the Workspace and the preset catalog.
+function useMcpRegistryState() {
   // The Workspace every MCP registry call is scoped to; resolved by the loader.
   const [mcpWorkspaceId, setMcpWorkspaceId] = useState("");
   const [mcpServers, setMcpServers] = useState<MCPServer[]>([]);
@@ -11,6 +12,25 @@ export function useAdminMcpState() {
   const [mcpCatalogSearch, setMcpCatalogSearch] = useState("");
   const [selectedMcpCatalog, setSelectedMcpCatalog] =
     useState<MCPCatalogEntry | null>(null);
+
+  return {
+    mcpCatalog,
+    setMcpCatalog,
+    mcpCatalogSearch,
+    setMcpCatalogSearch,
+    mcpServers,
+    setMcpServers,
+    mcpWorkspaceId,
+    setMcpWorkspaceId,
+    selectedMcpCatalog,
+    setSelectedMcpCatalog,
+    showMcpCatalog,
+    setShowMcpCatalog,
+  };
+}
+
+// The form that installs a catalog preset or edits an installed one.
+function useMcpInstallState() {
   const [mcpEditingServerName, setMcpEditingServerName] = useState<
     string | null
   >(null);
@@ -21,6 +41,25 @@ export function useAdminMcpState() {
   const [mcpInstallAutoStart, setMcpInstallAutoStart] = useState(true);
   const [mcpInstallLoading, setMcpInstallLoading] = useState(false);
   const [mcpInstallError, setMcpInstallError] = useState<string | null>(null);
+
+  return {
+    mcpInstallAutoStart,
+    setMcpInstallAutoStart,
+    mcpInstallError,
+    setMcpInstallError,
+    mcpInstallLoading,
+    setMcpInstallLoading,
+    mcpInstallName,
+    setMcpInstallName,
+    mcpInstallValues,
+    setMcpInstallValues,
+    mcpEditingServerName,
+    setMcpEditingServerName,
+  };
+}
+
+// The "Add custom MCP" form.
+function useCustomMcpState() {
   const [showAddCustomMcp, setShowAddCustomMcp] = useState(false);
   const [customMcpName, setCustomMcpName] = useState("");
   const [customMcpTransport, setCustomMcpTransport] = useState<string>(
@@ -47,31 +86,15 @@ export function useAdminMcpState() {
     setCustomMcpTransport,
     customMcpUrl,
     setCustomMcpUrl,
-    mcpCatalog,
-    setMcpCatalog,
-    mcpCatalogSearch,
-    setMcpCatalogSearch,
-    mcpInstallAutoStart,
-    setMcpInstallAutoStart,
-    mcpInstallError,
-    setMcpInstallError,
-    mcpInstallLoading,
-    setMcpInstallLoading,
-    mcpInstallName,
-    setMcpInstallName,
-    mcpInstallValues,
-    setMcpInstallValues,
-    mcpEditingServerName,
-    setMcpEditingServerName,
-    mcpServers,
-    setMcpServers,
-    mcpWorkspaceId,
-    setMcpWorkspaceId,
-    selectedMcpCatalog,
-    setSelectedMcpCatalog,
     showAddCustomMcp,
     setShowAddCustomMcp,
-    showMcpCatalog,
-    setShowMcpCatalog,
   };
+}
+
+export function useAdminMcpState() {
+  const registryState = useMcpRegistryState();
+  const installState = useMcpInstallState();
+  const customState = useCustomMcpState();
+
+  return { ...registryState, ...installState, ...customState };
 }

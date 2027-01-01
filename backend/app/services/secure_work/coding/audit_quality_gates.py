@@ -11,8 +11,8 @@ from ....models import (
 from ..coding_serializers import (
     serialize_coding_pipeline_stage,
 )
-from ..jira_values import object_value
 from ..plan_serializers import serialize_change_plan, serialize_change_unit
+from ..work_item_values import object_value
 from .coding_gate_evidence import (
     RECORDED_GATE_KEYS,
     evaluate_recorded_gate,
@@ -88,7 +88,7 @@ def _stale_change_plan_reason(item: WorkItem, plan: WorkChangePlan | None) -> di
         return {
             "plan_id": plan.id,
             "code": "source_changed_after_plan",
-            "message": "Approved Change Plan is stale because the Jira source changed after plan approval.",
+            "message": "Approved Change Plan is stale because the work item's source changed after plan approval.",
             "source_evidence": {
                 "last_source_updated_at": source_updated.isoformat(),
                 "plan_cutoff_at": plan_cutoff.isoformat(),

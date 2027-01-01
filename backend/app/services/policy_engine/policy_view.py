@@ -13,6 +13,8 @@ from ...models.runtime.governed_revision import (
     REVISION_STATE_IN_REVIEW,
     REVISION_STATE_PUBLISHED,
 )
+from ..policy_evaluation.policy_text import Statement, index_statements
+from ..policy_evaluation.schema import ID_CLASSIFICATION, ID_PLATFORM, ID_WORKSPACE
 from .baseline import load_baseline
 from .builder_parse import parse_est
 from .builder_sentence import scope as builder_scope
@@ -20,8 +22,6 @@ from .builder_sentence import sentence as builder_sentence
 from .catalog import action_ids, action_info, point_of
 from .entity_listing import NameIndex, load_name_index
 from .policy_sentence import outline, scope_label, warnings
-from .policy_text import Statement, index_statements
-from .schema import ID_CLASSIFICATION, ID_PLATFORM, ID_WORKSPACE
 
 SOURCE_BUILDER = "builder"
 SOURCE_HAND_WRITTEN = "hand_written"

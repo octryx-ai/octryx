@@ -12,7 +12,7 @@ const install = { id: "inst 1", plugin: "acme.mail", workspace_id: "w1",
   triggers: [{ type: "mail.received", title: "A mail arrives", subject_kind: "mail", fields: [] }] };
 
 function load(issueEventSecret, confirm = () => true) {
-  return loadStubbed("admin/components/plugins/PluginEventSecret.tsx", [], { window: { confirm } }, { "./pluginsApi": {
+  return loadStubbed("admin/components/plugins/PluginEventSecret.tsx", [], { window: { confirm } }, { "/pluginsApi": {
     issueEventSecret, pluginEventsPath: (id) => `/api/v1/plugin-events/${encodeURIComponent(id)}` } }).PluginEventSecret;
 }
 

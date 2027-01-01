@@ -5,8 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import AgentWorker, User
-from ..admin.governance.admin_access_service import is_global_admin
 
 
 async def require_admin(db: AsyncSession, current_user: User) -> None:

@@ -16,7 +16,7 @@ from .profile_patterns import ProfilePattern
 from .profile_types import ConfigFileRule
 from .sources import Candidate, current_revisions, load_span_inputs
 from .texts import SpanIndex, read_revision_text
-from .tickets import find_tickets, jira_pattern, jira_project_keys, ticket_key
+from .tickets import find_tickets, scoped_patterns, ticket_key
 
 EXTRACTOR = "config-rules"
 MEMO_FILES = "config_files"
@@ -80,8 +80,7 @@ async def extract_config_file(context, candidate: Candidate) -> tuple[str, Extra
     info = context.memo[MEMO_FILES][candidate.revision_id]
     rule: ConfigFileRule = info["rule"]
     profile = context.profile
-    if "jira" not in context.memo:
-        context.memo["jira"] = jira_pattern(await jira_project_keys(context.db, context.project_id))
+    patterns = await scoped_patterns(context)
     index = SpanIndex.of(await load_span_inputs(context.db, context.project_id, candidate.revision_id))
     cite = index.at_line
     parsed = parse_config(
@@ -120,14 +119,14 @@ async def extract_config_file(context, candidate: Candidate) -> tuple[str, Extra
         extraction.edge("defines", file_ref, setting, cite(entry.line))
         for line, text in entry.comments:
             attached.add(line)
-            for node_type, number in find_tickets(text, context.profile, context.memo["jira"]):
+            for node_type, number in find_tickets(text, context.profile, patterns):
                 ticket = extraction.node(node_type, ticket_key(node_type, number), number, cite(line), number=number,
                                          stub=True)
                 extraction.edge("mentions", setting, ticket, cite(line))
     for line, text in parsed.comments:
         if line in attached:
             continue
-        for node_type, number in find_tickets(text, context.profile, context.memo["jira"]):
+        for node_type, number in find_tickets(text, context.profile, patterns):
             ticket = extraction.node(node_type, ticket_key(node_type, number), number, cite(line), number=number,
                                      stub=True)
             extraction.edge("mentions", file_ref, ticket, cite(line))

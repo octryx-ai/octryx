@@ -67,6 +67,10 @@ AdminPanelShell = load("admin/components/AdminPanelShell.tsx", shellMocks).Admin
 
 // The address the app reads (the way back to Admin); an area switch writes the target's fields into it.
 const fakeWindow = { location: { search: "" } };
+// The connectors installed on the server, as the Admin area reads them; null: the list cannot be loaded.
+const JIRA = { key: "jira", label: "Jira", knowledge: true, tools: 1 };
+let installedConnectors = [JIRA];
+const shellFetch = async () => ({ ok: installedConnectors !== null, json: async () => ({ native: installedConnectors }) });
 const { AppContainerView } = load("chat/AppContainerView.tsx", {
   ...shellMocks,
   AdminPanelContainer: { AdminPanelContainer: AdminPanelOnConnections },
@@ -84,7 +88,7 @@ const { AppContainerView } = load("chat/AppContainerView.tsx", {
   SetupGuidePage: { SetupGuidePage: () => null },
   CompanionHost: { CompanionHost: passThrough },
   ChatErrorBoundary: { ChatErrorBoundary: passThrough },
-}, { window: fakeWindow, URLSearchParams });
+}, { window: fakeWindow, URLSearchParams, fetch: shellFetch });
 
 // The app as AppContainer runs it: one active area; an area switch carries the page fields of the target.
 async function renderAdminConnections() {
@@ -153,6 +157,20 @@ test("Admin › Connections › Jira write-back opens Work's write-back page the
   act(() => back[0].props.onClick());
   assert.deepEqual(returns, ["adminConnections"]);
   act(() => view.unmount());
+});
+
+test("without the installed connector, or without the list, there is no write-back segment", async () => {
+  try {
+    for (const native of [[], [{ ...JIRA, key: "gitlab", label: "GitLab" }], null]) {
+      installedConnectors = native;
+      const { view } = await renderAdminConnections();
+      assert.equal(segment(view, "Jira write-back"), undefined);
+      assert.ok(segment(view, "Repositories"), "the other segments stay");
+      act(() => view.unmount());
+    }
+  } finally {
+    installedConnectors = [JIRA];
+  }
 });
 
 // The page the segment opens, empty: one line, its one action leads to Knowledge › Sources with Add source open.

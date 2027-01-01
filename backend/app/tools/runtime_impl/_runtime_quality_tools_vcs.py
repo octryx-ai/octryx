@@ -14,8 +14,8 @@ from app.tools.context import ToolContext
 from ...services.execution_runtime.server_env import with_git_hardening
 from ...services.process_output_redaction import redact_process_output
 from ...services.request_analysis import effective_limit_from_request_analysis
-from ._runtime_cwd_resolution import _resolve_cwd
-from ._runtime_execution_events import build_execution_event, execution_status_from_exit_code
+from .cwd_resolution import resolve_cwd
+from .execution_events import build_execution_event, execution_status_from_exit_code
 
 
 async def _start_git(command: list[str]) -> asyncio.subprocess.Process:
@@ -62,7 +62,7 @@ class ListWorkspaceGitCommitsTool:
             hard_max=500,
         )
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
 
@@ -142,7 +142,7 @@ class GetGitDiffTool:
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
         try:
-            cwd = _resolve_cwd(context.workspace_root, params.get("cwd"))
+            cwd = resolve_cwd(context.workspace_root, params.get("cwd"))
         except ValueError as exc:
             return {"error": str(exc)}
 

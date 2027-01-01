@@ -9,7 +9,7 @@ import { test } from "node:test";
 import {
   addRepositoryFromConnectionHref,
   requestedAddSource,
-} from "../../src/admin/components/workspaceKnowledge/sourceLinks.ts";
+} from "../../src/features/workspaceKnowledge/sourceLinks.ts";
 
 test("the link opens Add source on a git repository from that connection", () => {
   const href = addRepositoryFromConnectionHref("ws-1", "b954");

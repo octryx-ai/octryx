@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 
 import app.services.content_security.model_call_outcome as model_call_module
+from app.services.content_contract.refusal import ContentPolicyRefusedError
 from app.services.content_detection.platform_detectors import find_prompt_injection
-from app.services.content_security.refusal import ContentPolicyRefusedError
 from app.tools import registry
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.model_gateway.codex_seat_support import chatgpt  # noqa: F401 - fixture

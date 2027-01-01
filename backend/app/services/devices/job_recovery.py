@@ -9,8 +9,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, DeviceJob, DeviceJobApproval
+from ...runtime_lifecycle import get_platform_runtime
 from ...time_utils import ensure_utc, utc_now
-from .device_runs_keys import DEFAULTS
+from ..device_contracts.device_runs_keys import DEFAULTS
 
 REASON_TURN_STALLED = "turn_stalled"
 DELIVERED_TURN_STATES = ("sent", "accepted")
@@ -18,22 +19,6 @@ DELIVERED_TURN_STATES = ("sent", "accepted")
 # setup) sends no event until that step ends: setup up to 15 minutes, then the tests and their re-runs. Without
 # this, a pipeline longer than the 10-minute default was ended as stalled and its run paused.
 LAUNCHER_STEP_MINUTES = 45
-LAUNCHER_STEP_ACTIONS = ("pipeline.run", "workspace.prepare")
-
-
-async def _launcher_step(db: AsyncSession, job: DeviceJob) -> bool:
-    if job.turn_state != "sent" or not job.session_id:
-        return False
-    from ..workflow_runs.graph import graph_for_run
-    from ..workflow_runs.records import active_run_for_session
-
-    run = await active_run_for_session(db, job.session_id)
-    if run is None or not run.current_node_id:
-        return False
-    node = (await graph_for_run(db, run)).nodes.get(run.current_node_id)
-    return node is not None and str(dict(node.config or {}).get("action") or "") in LAUNCHER_STEP_ACTIONS
-
-
 async def _stale_minutes(db: AsyncSession, workspace_id: str | None, cache: dict[str | None, int]) -> int:
     if workspace_id not in cache:
         from .workspace_policy import workspace_device_setting
@@ -41,6 +26,30 @@ async def _stale_minutes(db: AsyncSession, workspace_id: str | None, cache: dict
         value = await workspace_device_setting(db, workspace_id, "stale_turn_minutes")
         cache[workspace_id] = value if type(value) is int and value > 0 else DEFAULTS["stale_turn_minutes"]
     return cache[workspace_id]
+
+
+async def _silent_turns(db: AsyncSession, query: Any, current: Any) -> list[tuple[DeviceJob, int]]:
+    cache: dict[str | None, int] = {}
+    silent: list[tuple[DeviceJob, int]] = []
+    for job in (await db.execute(query.execution_options(populate_existing=True))).scalars().all():
+        minutes = await _stale_minutes(db, job.workspace_id, cache)
+        updated = ensure_utc(job.updated_at)
+        if updated > current - timedelta(minutes=minutes):
+            continue
+        in_grace = minutes < LAUNCHER_STEP_MINUTES and updated > current - timedelta(minutes=LAUNCHER_STEP_MINUTES)
+        if in_grace and await get_platform_runtime().device_workflows.launcher_step(db, job):
+            continue
+        silent.append((job, minutes))
+    return silent
+
+
+async def _locked_silent_turns(db: AsyncSession, query: Any, current: Any) -> list[tuple[DeviceJob, int]]:
+    ids = [job.id for job, _ in await _silent_turns(db, query, current)]
+    if not ids:
+        return []
+    await db.execute(select(DeviceJob.id).where(DeviceJob.id.in_(ids)).order_by(DeviceJob.id).with_for_update())
+    # A statement of its own: the locking one does not see an approval committed while it waited.
+    return await _silent_turns(db, query.where(DeviceJob.id.in_(ids)), current)
 
 
 async def fail_stalled_turns(db: AsyncSession, *, device_id: str | None = None,
@@ -55,15 +64,8 @@ async def fail_stalled_turns(db: AsyncSession, *, device_id: str | None = None,
     )
     if device_id is not None:
         query = query.where(DeviceJob.device_id == device_id)
-    cache: dict[str | None, int] = {}
     stalled: list[DeviceJob] = []
-    for job in (await db.execute(query)).scalars().all():
-        minutes = await _stale_minutes(db, job.workspace_id, cache)
-        if ensure_utc(job.updated_at) > current - timedelta(minutes=minutes):
-            continue
-        if minutes < LAUNCHER_STEP_MINUTES and await _launcher_step(db, job) and \
-                ensure_utc(job.updated_at) > current - timedelta(minutes=LAUNCHER_STEP_MINUTES):
-            continue
+    for job, minutes in await _locked_silent_turns(db, query, current):
         job.status, job.turn_state, job.status_reason = "idle", "failed", REASON_TURN_STALLED
         job.stop_state = "pending"  # the device stops the turn should it still run
         db.add(AuditLog(user_id=job.owner_user_id, session_id=job.session_id, action="device.job.turn_stalled",
@@ -72,13 +74,11 @@ async def fail_stalled_turns(db: AsyncSession, *, device_id: str | None = None,
                         details={"device_id": job.device_id, "turn_id": job.turn_id, "stale_turn_minutes": minutes}))
         stalled.append(job)
     await db.flush()
-    from ..session.children.ended import child_turn_ended
-    from ..workflow_runs.octryx.continuation import continue_after_device_turn
 
     for job in stalled:
         # A pending next phase starts after a stalled turn; a stalled phase turn pauses its run.
-        await continue_after_device_turn(db, job.session_id, failure=REASON_TURN_STALLED)
-        await child_turn_ended(db, job.session_id, failed=True)
+        await get_platform_runtime().device_workflows.turn_ended(db, job, failure=REASON_TURN_STALLED, stalled=True)
+        await get_platform_runtime().sessions.children.child_turn_ended(db, job.session_id, failed=True)
     return stalled
 
 

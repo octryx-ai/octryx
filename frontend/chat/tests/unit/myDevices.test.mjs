@@ -8,7 +8,7 @@ import {
   deviceStatus,
   readMyDevices,
   relativeTime,
-} from "../../src/chat/devices/devicesModel.ts";
+} from "../../src/features/devices/devicesModel.ts";
 
 const device = (overrides = {}) => ({
   id: "dev_a", name: "Laptop", os: "macos", paused: false, connected: true, running_jobs: 0, max_parallel_jobs: 4,

@@ -2,41 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import User, WorkflowRun
-from ....models.runtime.agent_presence import AgentPresence
 from ....models.security.device import DEVICE_STATUS_ACTIVE, UserDevice
+from ...devices.seat_availability import seat_exhausted
 
 KIND_AUTO = "auto"
-SEAT_EXHAUSTED_PCT = 99.0
 PROFILE_SEAT, PROFILE_GOVERNED = "seat", "governed"
 _RECENT_RUNS = 50
-
-
-def _aware(value: datetime | None) -> datetime | None:
-    return value.replace(tzinfo=UTC) if value is not None and value.tzinfo is None else value
-
-
-async def seat_exhausted(db: AsyncSession, user_id: str) -> bool:
-    row = (await db.execute(select(AgentPresence).where(
-        AgentPresence.user_id == user_id, AgentPresence.profile == PROFILE_SEAT,
-        AgentPresence.allowance_updated_at.is_not(None),
-    ).order_by(AgentPresence.allowance_updated_at.desc()).limit(1))).scalar_one_or_none()
-    if row is None:
-        return False
-    now = datetime.now(UTC)
-    if row.allowance_status == "rejected":
-        return True
-    for pct, resets_at in ((row.five_hour_pct, row.five_hour_resets_at), (row.seven_day_pct, row.seven_day_resets_at)):
-        reset = _aware(resets_at)
-        if pct is not None and pct >= SEAT_EXHAUSTED_PCT and (reset is None or reset > now):
-            return True
-    return False
 
 
 async def _known_folders(db: AsyncSession, user_id: str, repository: str | None) -> dict[str, str]:
@@ -91,11 +68,9 @@ def _device_target(device: UserDevice, folder: str, profile: str, reason: str) -
 
 async def resolve_auto(db: AsyncSession, *, user: User, project_id: str | None,
                        repository: str | None) -> dict[str, Any]:
-    from ...agent_gateway.seat_policy import workspace_seat_decision
-    from ...devices.device_policy import _codex_engine
+    from ...devices.device_policy import person_seat_decision
 
-    seat = await workspace_seat_decision(db, project_id, codex=await _codex_engine(db, user.id, project_id)) \
-        if project_id else None
+    seat = await person_seat_decision(db, user_id=user.id, workspace_id=project_id) if project_id else None
     usable = await _usable_devices(db, user, await _known_folders(db, user.id, repository))
     if seat is not None and seat.allowed:
         if await seat_exhausted(db, user.id):

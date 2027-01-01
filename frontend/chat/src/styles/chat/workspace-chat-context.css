@@ -1,0 +1,23 @@
+/* The open chat belongs to another context than the active workspace: one quiet row under the chat header. */
+.chat-workspace-context {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  padding: var(--ds-space-2) 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--status-attention-soft);
+  color: var(--text);
+  font-size: var(--ds-text-xs);
+  line-height: 1.45;
+}
+
+.chat-workspace-context > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-workspace-context__hint {
+  color: var(--muted-strong);
+}

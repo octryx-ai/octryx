@@ -8,57 +8,14 @@ import {
   WRITE_PLAN_NOTE,
   countLabel,
   writePlanResult,
-  writePlanView,
-  type WritePlanDecider,
   type WritePlanView,
   type WritePlanWrite,
-} from "../chat/approval/writePlanView";
-import { RedactedText } from "../chat/redaction/RedactedText";
+} from "../features/approval/writePlanView";
+import { RedactedText } from "../features/redaction/RedactedText";
 import { decideChatApproval } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
+import type { PendingPlan } from "./pendingWriteApprovals";
 import { decisionErrorText } from "./phoneApprovals";
-
-export type PendingPlan = {
-  id: string;
-  status: string;
-  decided: boolean;
-  view: WritePlanView;
-  decider: WritePlanDecider;
-};
-
-const record = (value: unknown) =>
-  value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-
-/** The chat's write plans that wait for the person, plus the ones decided on this page (shown as their result line). */
-export function pendingWritePlans(
-  approvals: unknown,
-  decidedHere: ReadonlySet<string> = new Set(),
-  currentUserId: string | null = null,
-): PendingPlan[] {
-  return (Array.isArray(approvals) ? approvals : []).flatMap((raw) => {
-    const approval = record(raw);
-    const view = writePlanView(
-      record(record(approval?.changePreview)?.preview),
-    );
-    const status = String(approval?.status ?? "pending").toLowerCase();
-    if (!approval || typeof approval.id !== "string" || !view) return [];
-    const decided = Boolean(writePlanResult(status, view));
-    const decider: WritePlanDecider = {
-      approvedBy:
-        typeof approval.approvedBy === "string" ? approval.approvedBy : null,
-      approvedByName:
-        typeof approval.approvedByName === "string"
-          ? approval.approvedByName
-          : null,
-      currentUserId,
-    };
-    return !decided || decidedHere.has(approval.id)
-      ? [{ id: approval.id, status, decided, view, decider }]
-      : [];
-  });
-}
 
 function Fields({ write }: { write: WritePlanWrite }) {
   return (
@@ -93,6 +50,45 @@ function Fields({ write }: { write: WritePlanWrite }) {
   );
 }
 
+function WriteRow({ write, number, open, onToggle }: {
+  write: WritePlanWrite;
+  number: number;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+}) {
+  return (
+    <li>
+      <details
+        open={open}
+        onToggle={(event) => onToggle((event.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary>
+          <span className="m-plan-number" aria-hidden="true">
+            {number}
+          </span>
+          <span className="m-plan-write-text">
+            <b>
+              {write.action}
+              {write.subject && (
+                <span className="m-plan-subject"> · {write.subject}</span>
+              )}
+            </b>
+            <span className="m-muted">
+              {[
+                write.connection ? `via ${write.connection}` : "",
+                write.why,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </span>
+        </summary>
+        <Fields write={write} />
+      </details>
+    </li>
+  );
+}
+
 export function Writes({
   writes,
   startOpen = false,
@@ -120,42 +116,19 @@ export function Writes({
       )}
       <ol className="m-plan-writes">
         {writes.map((write, index) => (
-          <li key={write.key}>
-            <details
-              open={isOpen(write)}
-              onToggle={(event) => {
-                const next = (event.currentTarget as HTMLDetailsElement).open;
-                setOpen((current) =>
-                  current[write.key] === next
-                    ? current
-                    : { ...current, [write.key]: next },
-                );
-              }}
-            >
-              <summary>
-                <span className="m-plan-number" aria-hidden="true">
-                  {index + 1}
-                </span>
-                <span className="m-plan-write-text">
-                  <b>
-                    {write.action}
-                    {write.subject && (
-                      <span className="m-plan-subject"> · {write.subject}</span>
-                    )}
-                  </b>
-                  <span className="m-muted">
-                    {[
-                      write.connection ? `via ${write.connection}` : "",
-                      write.why,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </span>
-              </summary>
-              <Fields write={write} />
-            </details>
-          </li>
+          <WriteRow
+            key={write.key}
+            write={write}
+            number={index + 1}
+            open={isOpen(write)}
+            onToggle={(next) =>
+              setOpen((current) =>
+                current[write.key] === next
+                  ? current
+                  : { ...current, [write.key]: next },
+              )
+            }
+          />
         ))}
       </ol>
     </>
@@ -183,6 +156,57 @@ export function PlanScope({ scope }: { scope: WritePlanView["scope"] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function PlanContents({ view }: { view: WritePlanView }) {
+  return (
+    <>
+      <header className="m-write-head">
+        <span className="m-eyebrow">
+          {view.amendment ? "Change to the plan" : "Write plan"}
+        </span>
+        <StatusLabel label={view.countLabel} tone="attention" />
+      </header>
+      <h2>{view.heading}</h2>
+      {view.request && <p className="m-plan-request">{view.request}</p>}
+      <PlanScope scope={view.scope} />
+      <Writes writes={view.writes} startOpen={!view.many} />
+      {view.confirmed.length > 0 && (
+        <details className="m-plan-confirmed">
+          <summary>
+            Already confirmed · {countLabel(view.confirmed.length)}
+          </summary>
+          <Writes writes={view.confirmed} />
+        </details>
+      )}
+    </>
+  );
+}
+
+function PlanDecision({ busy, decide }: {
+  busy: boolean;
+  decide: (decision: "approve" | "reject") => Promise<void>;
+}) {
+  return (
+    <div className="m-buttons">
+      <button
+        type="button"
+        className="m-secondary"
+        disabled={busy}
+        onClick={() => void decide("reject")}
+      >
+        Reject
+      </button>
+      <button
+        type="button"
+        className="m-primary"
+        disabled={busy}
+        onClick={() => void decide("approve")}
+      >
+        Approve
+      </button>
+    </div>
   );
 }
 
@@ -223,43 +247,9 @@ export function WritePlanApprovalCard({
       aria-label={view.heading}
       data-testid="m-write-plan"
     >
-      <header className="m-write-head">
-        <span className="m-eyebrow">
-          {view.amendment ? "Change to the plan" : "Write plan"}
-        </span>
-        <StatusLabel label={view.countLabel} tone="attention" />
-      </header>
-      <h2>{view.heading}</h2>
-      {view.request && <p className="m-plan-request">{view.request}</p>}
-      <PlanScope scope={view.scope} />
-      <Writes writes={view.writes} startOpen={!view.many} />
-      {view.confirmed.length > 0 && (
-        <details className="m-plan-confirmed">
-          <summary>
-            Already confirmed · {countLabel(view.confirmed.length)}
-          </summary>
-          <Writes writes={view.confirmed} />
-        </details>
-      )}
+      <PlanContents view={view} />
       <p className="m-muted">{WRITE_PLAN_NOTE}</p>
-      <div className="m-buttons">
-        <button
-          type="button"
-          className="m-secondary"
-          disabled={busy}
-          onClick={() => void decide("reject")}
-        >
-          Reject
-        </button>
-        <button
-          type="button"
-          className="m-primary"
-          disabled={busy}
-          onClick={() => void decide("approve")}
-        >
-          Approve
-        </button>
-      </div>
+      <PlanDecision busy={busy} decide={decide} />
       {error && (
         <p className="m-error" role="alert">
           {error}

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { otherWorkflowChoices, proposalAnswerBody, proposalAnswerProblem } from "../../src/chat/run/workflowProposalAnswer.ts";
-import { jiraProblemText, needsConfiguration, repositoryBlockedReason, runOnHelp, startBlockedReason, startButtonLabel, startedLinkLabel, workflowStartView } from "../../src/chat/run/workflowStartModel.ts";
+import { issueProblemText, needsConfiguration, repositoryBlockedReason, runOnHelp, startBlockedReason, startButtonLabel, startedLinkLabel, workflowStartView } from "../../src/chat/run/workflowStartModel.ts";
 import { buildWorkflowProposalDecision } from "../../src/chat/run/workflowDecisionSend.ts";
 import { answerDetailText } from "../../src/chat/run/workflowProposalAnswer.ts";
 
@@ -56,7 +56,7 @@ test("a new Epic: summary, draft, Jira project, notes and steps without empty en
     { mode: view.item.mode, type: view.item.typeLabel, title: view.item.title, href: view.item.href, long: view.item.longDescription },
     { mode: "new", type: "Epic", title: "Hello Kitchen", href: null, long: false },
   );
-  assert.equal(view.jiraProject, "CHEF");
+  assert.equal(view.issueProject, "CHEF");
   assert.deepEqual(view.notes, ["The request names Jira project CHEF."]);
   assert.deepEqual(view.steps, ["Read the request", "Write the stories"]);
   assert.deepEqual(view.outcome, { kind: "none" });
@@ -94,12 +94,12 @@ test("started: a link to the run with the item key; an error keeps its reason", 
     started: { run_id: "r-1", session_id: "s-2", href: "/chat?session_id=s-2", work_item_id: "i-1", work_item_key: "CHEF-14" },
   })).outcome;
   assert.deepEqual(started, { kind: "started", href: "/chat?session_id=s-2", runId: "r-1", itemId: "i-1", itemKey: "CHEF-14",
-    itemHref: "/chat?area=work&workspace_id=ws-1&work_item_id=i-1", jiraKey: null, jiraProblem: null });
+    itemHref: "/chat?area=work&workspace_id=ws-1&work_item_id=i-1", issueKey: null, issueProblem: null });
   assert.equal(startedLinkLabel(started), "Open the run · CHEF-14");
   assert.equal(startedLinkLabel({ ...started, itemKey: null }), "Open the run");
   assert.deepEqual(workflowStartView(proposal(NEW_EPIC, { started: { error: "No seat is free." } })).outcome,
     { kind: "error", reason: "No seat is free.", state: null, code: null, itemId: null, itemKey: null, itemHref: null,
-      jiraKey: null, jiraProblem: null });
+      issueKey: null, issueProblem: null });
 });
 
 test("a chat without a Workspace: Start is blocked, and the typed refusal says what to configure", () => {
@@ -190,7 +190,7 @@ test("Start sends the chosen repository with apply; a partial start shows what e
   assert.deepEqual(proposalAnswerBody({ proposalId: "p-1", decision: "skip", repository: "r2" }), { proposal_id: "p-1", decision: "skip" });
   const partial = workflowStartView(proposal(NEW_EPIC, { decision: "apply", started: { jira: { key: "CHEF-9" }, work_item_id: "i-7",
     work_item_key: "OCX-40", error: "The run could not start: no seat. Press Start again to retry." } })).outcome;
-  assert.deepEqual([partial.kind, partial.itemKey, partial.itemHref, partial.jiraKey],
+  assert.deepEqual([partial.kind, partial.itemKey, partial.itemHref, partial.issueKey],
     ["error", "OCX-40", "/chat?area=work&workspace_id=ws-1&work_item_id=i-7", "CHEF-9"]);
   assert.equal(startButtonLabel(partial), "Start again");
   assert.equal(startButtonLabel({ kind: "none" }), "Start");
@@ -219,17 +219,17 @@ test("the composer chip of a held phased start says it waits for Start, not 'Sug
 
 test("Jira: the planned issue is its own line; after the start its key, or a calm note when it was refused", () => {
   const start = { ...NEW_EPIC, jira: { project_key: "CHEF", issue_type: "Epic", summary: "Hello Kitchen", source: "request", label: "+ Jira MM: Epic 'Hello Kitchen'" } };
-  assert.equal(workflowStartView(proposal(start)).jiraLabel, "+ Jira MM: Epic 'Hello Kitchen'");
-  assert.equal(workflowStartView(proposal(NEW_EPIC)).jiraLabel, null);
+  assert.equal(workflowStartView(proposal(start)).issueLabel, "+ Jira MM: Epic 'Hello Kitchen'");
+  assert.equal(workflowStartView(proposal(NEW_EPIC)).issueLabel, null);
   const href = "/chat?session_id=s-2";
   const ok = workflowStartView(proposal(start, { started: { href, work_item_key: "OCX-31", jira: { key: "CHEF-7", id: "1", project_key: "CHEF", issue_type: "Epic" } } })).outcome;
-  assert.deepEqual([ok.jiraKey, ok.jiraProblem], ["CHEF-7", null]);
+  assert.deepEqual([ok.issueKey, ok.issueProblem], ["CHEF-7", null]);
   // Preview: the item made from the Jira issue carries its key, so the card said "New Epic ".
   const same = workflowStartView(proposal(start, { started: { href, work_item_key: "CHEF-17", jira: { key: "CHEF-17", id: "2", project_key: "CHEF", issue_type: "Epic" } } })).outcome;
-  assert.deepEqual([same.itemKey, same.jiraKey], ["CHEF-17", null]);
+  assert.deepEqual([same.itemKey, same.issueKey], ["CHEF-17", null]);
   const refused = workflowStartView(proposal(start, { started: { href, work_item_key: "OCX-31", jira: { error: "No Jira connection" } } })).outcome;
-  assert.deepEqual([refused.kind, refused.jiraKey, refused.jiraProblem], ["started", null, "No Jira connection"]);
-  assert.equal(jiraProblemText("No Jira connection"), "Jira issue could not be created: No Jira connection – the run started with a platform item.");
+  assert.deepEqual([refused.kind, refused.issueKey, refused.issueProblem], ["started", null, "No Jira connection"]);
+  assert.equal(issueProblemText("No Jira connection"), "Jira issue could not be created: No Jira connection – the run started with a platform item.");
 });
 
 test("the held turn's 'started' state reads calmly as 'Workflow run started'", async () => {
@@ -240,4 +240,10 @@ test("the held turn's 'started' state reads calmly as 'Workflow run started'", a
     { ...presentTurnExecutionState("started") },
     { tone: "neutral", label: "Workflow run started", description: "The workflow run started for its Work item; it continues in its own chat." },
   );
+});
+
+test("workflow starts accept neutral ticket fields as well as existing proposals", () => {
+  const start = { ...NEW_EPIC, ticket_project: "DOC", ticket: { label: "Create task" } };
+  const view = workflowStartView(proposal(start, { started: { href: "/chat?session_id=s", ticket: { key: "DOC-2" } } }));
+  assert.deepEqual([view.issueProject, view.issueLabel, view.outcome.issueKey], ["DOC", "Create task", "DOC-2"]);
 });

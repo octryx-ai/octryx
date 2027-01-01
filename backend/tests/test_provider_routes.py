@@ -3,7 +3,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.agent.runtime.runtime_errors import ProviderRuntimeError
+from app.agent.contracts.runtime_errors import ProviderRuntimeError
 from app.models import LLMModel, LLMProvider
 from app.services import provider as provider_service
 from app.services.secret import get_secret_value

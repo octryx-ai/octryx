@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-PLATFORM_WORKFLOW_SELECTION_SOURCE = "platform_service"
-PLATFORM_WORKFLOW_SELECTION_STATUS = "selected"
+from ..workflow_selection.resolution_states import (
+    PLATFORM_WORKFLOW_SELECTION_SOURCE,
+    PLATFORM_WORKFLOW_SELECTION_STATUS,
+)
 
 SECURE_WORK_CODING_EXECUTION = "secure_work_coding_execution"
 # Service -> the one workflow it may select for its own turns.

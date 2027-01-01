@@ -5,13 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from app.tools.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_READ_ONLY
+from app.tool_contracts.capability_requirements import CAPABILITY_CHANGE, CAPABILITY_READ_ONLY
 
-from ...agent.runtime_defaults import get_system_agent_mode_definition
-from ..workflow_contracts.decisions import (
-    CAPABILITY_ESCALATION_DECISION,
-    recorded_workflow_decisions,
-)
+from ...agent.mode_keys import normalize_agent_mode_key
+from ...agent.runtime_defaults import DEFAULT_AGENT_MODE_KEY, get_system_agent_mode_definition
+from ..platform_agent_contracts.identity import is_platform_agent_key
+from ..workflow_selection.decisions import CAPABILITY_ESCALATION_DECISION, recorded_workflow_decisions
 from .chat_writes import CHAT_CONNECTOR_WRITES_KEY
 from .classes import RUN_CAPABILITY_CLASS_KEY, capability_covers, normalize_capability_class, run_agent_mode
 from .declared import (
@@ -23,7 +22,7 @@ from .declared import (
     DeclaredRunCapability,
     declared_from_metadata,
 )
-from .definition_contract import declared_workflow_capability
+from .definition_contract import DeclaredCapability, declared_workflow_capability
 
 RUN_CAPABILITY_STATUS_ALLOWED = "allowed"
 RUN_CAPABILITY_STATUS_NEEDS_CONFIGURATION = "needs_configuration"
@@ -113,6 +112,46 @@ def _mode_capability_class(mode_capability: str) -> str | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class _BaseClass:
+    capability_class: str
+    source: str
+    status: str = RUN_CAPABILITY_STATUS_ALLOWED
+    reason: str = ""
+
+
+def _declared_base(declared: DeclaredCapability | DeclaredRunCapability) -> _BaseClass:
+    if declared.capability_class is None:
+        return _BaseClass(CAPABILITY_READ_ONLY, declared.source, RUN_CAPABILITY_STATUS_NEEDS_CONFIGURATION,
+                          declared.error)
+    return _BaseClass(declared.capability_class, declared.source)
+
+
+def _base_class(
+    *,
+    matched_workflow: dict[str, Any] | None,
+    parent_class: str | None,
+    declared_capability: DeclaredRunCapability | None,
+    definition_class: str | None,
+    routed: bool,
+) -> _BaseClass:
+    # The class of the run's origin, before any cap; the first origin that applies decides.
+    if matched_workflow is not None:
+        return _declared_base(declared_workflow_capability(matched_workflow))
+    if parent_class is not None:
+        return _BaseClass(parent_class, SOURCE_SUB_AGENT_PARENT)
+    if declared_capability is not None and declared_capability.source != SOURCE_UNDECLARED_READ_ONLY:
+        return _declared_base(declared_capability)
+    if definition_class is not None:
+        return _BaseClass(definition_class, SOURCE_AGENT_DEFINITION)
+    if routed:
+        return _BaseClass(CAPABILITY_READ_ONLY, SOURCE_CHAT_DEFAULT)
+    if declared_capability is not None:
+        return _BaseClass(CAPABILITY_READ_ONLY, SOURCE_UNDECLARED_READ_ONLY)
+    return _BaseClass(CAPABILITY_READ_ONLY, SOURCE_MISSING_DECLARATION, RUN_CAPABILITY_STATUS_NEEDS_CONFIGURATION,
+                      _MISSING_DECLARATION_REASON)
+
+
 def decide_run_capability(
     *,
     routing_resolution: Any,
@@ -127,35 +166,12 @@ def decide_run_capability(
     """Pure decision over already-loaded inputs (see the module docstring)."""
     requested = str(requested_agent_type or "").strip().lower()
     resolution = routing_resolution if isinstance(routing_resolution, dict) else None
-    escalation_decision = (recorded_decisions or {}).get(CAPABILITY_ESCALATION_DECISION, "")
     workflow_run = bool(resolution and resolution.get("source") == "db" and resolution.get("status") == "matched")
     parent_class = normalize_capability_class(parent_capability_class)
-    status, reason = RUN_CAPABILITY_STATUS_ALLOWED, ""
-    if workflow_run:
-        declared = declared_workflow_capability(resolution)
-        base_class = declared.capability_class or CAPABILITY_READ_ONLY
-        source = declared.source
-        if declared.capability_class is None:
-            status, reason = RUN_CAPABILITY_STATUS_NEEDS_CONFIGURATION, declared.error
-    elif parent_class is not None:
-        base_class, source = parent_class, SOURCE_SUB_AGENT_PARENT
-    elif declared_capability is not None and declared_capability.source != SOURCE_UNDECLARED_READ_ONLY:
-        base_class = declared_capability.capability_class or CAPABILITY_READ_ONLY
-        source = declared_capability.source
-        if declared_capability.capability_class is None:
-            status, reason = RUN_CAPABILITY_STATUS_NEEDS_CONFIGURATION, declared_capability.error
-    elif _mode_capability_class(agent_definition_mode_capability) is not None:
-        base_class = str(_mode_capability_class(agent_definition_mode_capability))
-        source = SOURCE_AGENT_DEFINITION
-    elif resolution is not None:
-        base_class, source = CAPABILITY_READ_ONLY, SOURCE_CHAT_DEFAULT
-    elif declared_capability is not None:
-        base_class, source = CAPABILITY_READ_ONLY, SOURCE_UNDECLARED_READ_ONLY
-    else:
-        base_class, source = CAPABILITY_READ_ONLY, SOURCE_MISSING_DECLARATION
-        status, reason = RUN_CAPABILITY_STATUS_NEEDS_CONFIGURATION, _MISSING_DECLARATION_REASON
-    escalated = False  # no escalation in chat
-    capability_class = base_class
+    base = _base_class(matched_workflow=resolution if workflow_run else None, parent_class=parent_class,
+                       declared_capability=declared_capability, routed=resolution is not None,
+                       definition_class=_mode_capability_class(agent_definition_mode_capability))
+    capability_class, source = base.capability_class, base.source
     in_run_phase = workflow_run and str((resolution or {}).get("selection_source") or "") == RUN_PHASE_SELECTION
     capped_outside_run = (
         not in_run_phase and parent_class is None and source not in DECLARATION_SOURCES
@@ -164,7 +180,7 @@ def decide_run_capability(
     if capped_outside_run:
         capability_class = CAPABILITY_READ_ONLY
     chat_connector_writes = (
-        status == RUN_CAPABILITY_STATUS_ALLOWED and not in_run_phase and parent_class is None
+        base.status == RUN_CAPABILITY_STATUS_ALLOWED and not in_run_phase and parent_class is None
         and source not in DECLARATION_SOURCES and source not in _PROGRAMMATIC_SOURCES
     )
     # Tightening only: a child run never exceeds the run that started it.
@@ -176,22 +192,17 @@ def decide_run_capability(
     capped_by_agent = ceiling is not None and not capability_covers(ceiling, capability_class)
     if capped_by_agent:
         capability_class = str(ceiling)
-    effective_mode = run_agent_mode(
-        capability_class,
-        workflow_run=workflow_run,
-        requested_mode_key=requested,
-        requested_mode_capability=requested_mode_capability,
-    )
     return RunCapabilityResolution(
         capability_class=capability_class,
         source=source,
         enforced=True,
-        status=status,
-        reason=reason,
+        status=base.status,
+        reason=base.reason,
         requested_agent_type=requested,
-        effective_agent_type=effective_mode,
-        escalation_decision=escalation_decision,
-        escalated=escalated and not capped and not capped_by_agent,
+        effective_agent_type=run_agent_mode(capability_class, workflow_run=workflow_run, requested_mode_key=requested,
+                                            requested_mode_capability=requested_mode_capability),
+        escalation_decision=(recorded_decisions or {}).get(CAPABILITY_ESCALATION_DECISION, ""),
+        escalated=False,  # no escalation in chat: a recorded decision is reported, it raises nothing
         workflow_run=workflow_run,
         parent_capability_class=parent_class,
         capped_by_parent=capped,
@@ -202,16 +213,13 @@ def decide_run_capability(
     )
 
 
-async def _mode_capability(db: Any, mode_key: str) -> str:
-    key = str(mode_key or "").strip().lower()
-    if not key:
+def mode_capability_type(mode_key: str) -> str:
+    # The capability type of a named run mode; an unknown name has the shipped default's, no name has none.
+    if not str(mode_key or "").strip():
         return ""
-    system_mode = get_system_agent_mode_definition(key)
-    if system_mode is not None:
-        return system_mode.capability_type
-    from ..agent_mode import resolve_agent_mode
-
-    return (await resolve_agent_mode(db, key)).capability_type
+    mode = (get_system_agent_mode_definition(normalize_agent_mode_key(mode_key))
+            or get_system_agent_mode_definition(DEFAULT_AGENT_MODE_KEY))
+    return mode.capability_type if mode is not None else ""
 
 
 async def _parent_capability_class(db: Any, parent_session_id: str | None) -> str | None:
@@ -238,17 +246,14 @@ async def resolve_run_capability(
 ) -> RunCapabilityResolution:
     """Load the inputs of :func:`decide_run_capability` and decide."""
     definition = agent_definition if isinstance(agent_definition, dict) else {}
-    from ..platform_agents.catalog import is_platform_agent_key
-
     # A platform agent has no mode of its own: it never decides the class.
     mode_key = "" if is_platform_agent_key(definition.get("builtinKey")) else str(definition.get("agent_type") or "")
-    definition_mode_capability = str(definition.get("capability_type") or "").strip().lower() or (
-        await _mode_capability(db, mode_key)
-    )
+    definition_mode_capability = (str(definition.get("capability_type") or "").strip().lower()
+                                  or mode_capability_type(mode_key))
     return decide_run_capability(
         routing_resolution=routing_resolution,
         requested_agent_type=requested_agent_type,
-        requested_mode_capability=await _mode_capability(db, requested_agent_type),
+        requested_mode_capability=mode_capability_type(requested_agent_type),
         agent_definition_mode_capability=definition_mode_capability,
         parent_capability_class=await _parent_capability_class(db, parent_session_id),
         recorded_decisions=recorded_workflow_decisions(session_metadata),
@@ -264,5 +269,6 @@ __all__ = [
     "SOURCE_CHAT_DEFAULT",
     "RunCapabilityResolution",
     "decide_run_capability",
+    "mode_capability_type",
     "resolve_run_capability",
 ]

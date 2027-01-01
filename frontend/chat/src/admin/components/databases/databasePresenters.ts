@@ -1,4 +1,5 @@
 // Databases page: table states and recent queries in words. Pure: no React.
+import { text as t, type Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
 import { healthPhrase, healthTone, type StoredHealth } from "../../utils/healthPhrase";
 
@@ -35,17 +36,17 @@ export function databaseNeedsAttention(connector: DatabaseCard): boolean {
   return connector.is_active && (healthTone(connector.health) === "error" || connector.tool_count === 0);
 }
 
-export function databaseStatus(connector: DatabaseCard): { text: string; tone: "ok" | "error" | "muted" | "warn" } {
+export function databaseStatus(connector: DatabaseCard, locale: Locale = "en"): { text: string; tone: "ok" | "error" | "muted" | "warn" } {
   if (connector.is_active && connector.tool_count === 0) {
-    return { text: "Needs a query tool · agents can't use it yet", tone: "warn" };
+    return { text: t(locale, "Needs a query tool · agents can't use it yet", "Benötigt ein Abfragewerkzeug · Agenten können sie noch nicht nutzen"), tone: "warn" };
   }
-  return { text: healthPhrase(connector.health, connector.is_active), tone: connector.is_active ? healthTone(connector.health) : "muted" };
+  return { text: healthPhrase(connector.health, connector.is_active, locale), tone: connector.is_active ? healthTone(connector.health) : "muted" };
 }
 
 /** The table's state label: the first words of the status line, the whole line as its reason. A paused database
  * is a normal state (neutral); a failing check is a problem; a database without a query tool needs an admin. */
-export function databaseState(connector: DatabaseCard): { label: string; tone: StatusTone; title: string } {
-  const status = databaseStatus(connector);
+export function databaseState(connector: DatabaseCard, locale: Locale = "en"): { label: string; tone: StatusTone; title: string } {
+  const status = databaseStatus(connector, locale);
   const label = status.text.split(" · ")[0];
   const tone: StatusTone = status.tone === "error" ? "problem" : status.tone === "warn" ? "attention" : "neutral";
   return { label, tone, title: status.text === label ? "" : status.text };
@@ -81,7 +82,9 @@ export function queryBy(query: RecentQuery): string {
 }
 
 /** The result cell of a recent query: rows (and a cut answer) or the failure in words. */
-export function queryResult(query: RecentQuery): { failed: boolean; text: string } {
+export function queryResult(query: RecentQuery, locale: Locale = "en"): { failed: boolean; text: string } {
   if (failed(query)) return { failed: true, text: query.failure_category ? query.failure_category.replace(/_/g, " ") : "" };
-  return { failed: false, text: `${query.rows} row${query.rows === 1 ? "" : "s"}${query.limit_reached ? " (limit reached, answer cut)" : ""}` };
+  const rows = query.rows === 1 ? t(locale, "row", "Zeile") : t(locale, "rows", "Zeilen");
+  const cut = query.limit_reached ? t(locale, " (limit reached, answer cut)", " (Limit erreicht, Antwort gekürzt)") : "";
+  return { failed: false, text: `${query.rows} ${rows}${cut}` };
 }

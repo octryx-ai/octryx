@@ -1,5 +1,6 @@
+import { currentText, statusText } from "./opsText";
 // Observability → Decisions: every non-allow outcome of every gate plus the approval lifecycle.
-import type { AdminTab } from "../../types/adminPanelTypes.governance";
+import type { AdminTab } from "../../../features/governance/adminPanelTypes.governance";
 import type { BadgeTone } from "./obUi";
 
 export type DecisionItem = {
@@ -50,12 +51,12 @@ export const GATE_LABELS: Record<string, string> = {
 // Where each gate's rules are declared; Decisions never edits a rule itself.
 export type EditTarget = { label: string; tab?: AdminTab; href?: string };
 export const EDIT_TARGETS: Record<string, EditTarget> = {
-  // Today's navigation (wiki check): Admin › <entry> › <view>, Agents › <view>.
+  // Today's navigation (wiki check): Admin › <entry> › <view>, Agents › <view>, Workflows.
   cedar: { label: "Admin › Rules › Policies", tab: "cedarPolicies" },
   tool_policy: { label: "Admin › Rules › Tool & approval policies", tab: "policies" },
   tool_approval: { label: "Admin › Rules › Tool & approval policies", tab: "policies" },
   mcp_access: { label: "Admin › Connections › MCP servers", tab: "mcp" },
-  execution_gate: { label: "Agents › Workflows", tab: "workflowList" },
+  execution_gate: { label: "Workflows", tab: "workflowList" },
   runtime_readiness: { label: "Admin › Models › Providers", tab: "providers" },
   content_routing: { label: "Admin › Rules › Classification", tab: "classificationPolicy" },
   // The shipped platform content policies are listed in Content security.
@@ -65,7 +66,7 @@ export const EDIT_TARGETS: Record<string, EditTarget> = {
 };
 
 export function decisionOutcomeLabel(outcome: string): string {
-  const words = outcome.replace(/_/g, " ");
+  const words = statusText(outcome, outcome.replace(/_/g, " "));
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -77,8 +78,15 @@ export function decisionTone(outcome: string): BadgeTone {
   return "neutral";
 }
 
+const GATES_DE: Record<string, string> = {
+  cedar: "Richtlinie (Cedar)", tool_policy: "Werkzeugrichtlinie", tool_approval: "Werkzeugfreigabe",
+  mcp_access: "MCP-Zugriff", execution_gate: "Ausführungsprüfung", runtime_readiness: "Laufzeitbereitschaft",
+  content_routing: "Inhaltsweiterleitung", content_security: "Inhaltssicherheit", device_job: "Geräteauftrag",
+  governance_review: "Governance-Prüfung",
+};
+
 export function gateLabel(gate: string): string {
-  return GATE_LABELS[gate] ?? gate;
+  return currentText(GATE_LABELS[gate] ?? gate, GATES_DE[gate] ?? gate);
 }
 
 export function decisionsQuery(params: {

@@ -4,11 +4,11 @@ Workspace, and its skills, workflows, roles, MCP servers and pages reach only th
 from __future__ import annotations
 
 import pytest
+from octryx_plugins import ManifestError
 from sqlalchemy import select
 
 from app.models import AuditLog, FlowDefinition, McpServerRegistration, Project, User, UserProject
 from app.models.runtime.work_role_model import WorkRole
-from app.services.plugins.manifest import ManifestError
 from app.services.plugins.manifest_parse import parse_manifest
 from app.services.plugins.package import PackageError, files_from_folder, read_package
 from tests.policy_engine_support import bearer

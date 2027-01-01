@@ -1,0 +1,83 @@
+/* Composer context row (agent and files) and routing controls. */
+.composer__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.composer__context--empty {
+  display: contents;
+}
+
+.composer__context .composer-attachments {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.composer__context .composer-attachments__list {
+  max-height: 6rem;
+  min-width: 0;
+  padding: var(--ds-space-1);
+  overflow-y: auto;
+}
+
+.composer__context .composer-attachment-chip {
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border-color: var(--cs-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--cs-surface-raised);
+}
+
+.composer__context .composer-attachment-chip__icon {
+  display: none;
+}
+
+.composer__context .composer-attachment-chip__label {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--ds-space-2);
+}
+
+.composer__context .composer-attachment-chip__remove {
+  width: auto;
+  height: auto;
+  min-height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-2);
+}
+
+.composer-switch__caption,
+.composer-route-note {
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
+}
+
+.composer-switch__caption {
+  align-self: center;
+  padding: 0 var(--ds-space-2);
+  font-weight: var(--ds-weight-medium);
+}
+
+.composer-route-note {
+  flex: 1 0 100%;
+  padding: 0 var(--ds-space-2);
+  line-height: var(--ds-leading);
+  overflow-wrap: anywhere;
+}
+
+.composer .composer-pill:has(select:disabled) {
+  opacity: 0.6;
+}
+
+.composer .composer-action-button:focus-visible,
+.composer .composer-agent-chip__remove:focus-visible,
+.composer .composer-attachment-chip__remove:focus-visible,
+.composer .send-button:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 2px;
+}

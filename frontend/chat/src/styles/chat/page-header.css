@@ -1,6 +1,7 @@
 /* The one page header: title and purpose on the left; Workspace switch, neutral actions, the one
    primary action and "?" on the right, always in this order. */
 .page-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -63,6 +64,13 @@
 @media (max-width: 760px) {
   .page-header {
     flex-wrap: wrap;
+  }
+}
+
+/* From this width the area rail is on screen with the same page help; below it this "?" is the way to the help. */
+@media (min-width: 981px) {
+  .app-shell .page-header > .page-help-button {
+    display: none;
   }
 }
 

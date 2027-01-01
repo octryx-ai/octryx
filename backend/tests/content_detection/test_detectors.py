@@ -261,7 +261,7 @@ def test_only_the_act_as_form_is_role_phrasing(text, exempt):
 def test_authored_text_exempts_only_the_act_as_form(text, refused):
     from app.services.content_detection.examination import examine_text
     from app.services.content_security.message_trust import without_role_phrasing
-    from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+    from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 
     set_policy_runtime(PolicyRuntime())
     examination = without_role_phrasing(examine_text(text, "system", DetectorSet()), [Segment(text, "system")])

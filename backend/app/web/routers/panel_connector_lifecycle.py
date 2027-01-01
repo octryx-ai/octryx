@@ -10,7 +10,7 @@ from ...services.admin.connector.connector_lifecycle import (
     connector_usage,
     set_connector_active,
 )
-from .._helpers.api_guards import _require_admin_api
+from ..route_security import require_admin_api
 
 router = APIRouter()
 
@@ -21,7 +21,7 @@ class ConnectorActiveRequest(BaseModel):
 
 @router.get("/chat/api/panel/connectors/{tool_name}/usage")
 async def panel_connector_usage(tool_name: str, request: Request, db: AsyncSession = Depends(get_db)):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await connector_usage(db, tool_name))
 
 
@@ -29,7 +29,7 @@ async def panel_connector_usage(tool_name: str, request: Request, db: AsyncSessi
 async def panel_connector_active(
     tool_name: str, payload: ConnectorActiveRequest, request: Request, db: AsyncSession = Depends(get_db)
 ):
-    user = await _require_admin_api(request, db)
+    user = await require_admin_api(request, db)
     return JSONResponse(
         await set_connector_active(db, tool_name=tool_name, is_active=payload.is_active, actor_user_id=user.id)
     )

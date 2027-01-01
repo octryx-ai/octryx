@@ -3,9 +3,9 @@ import logging
 from typing import Any
 
 import httpx
+from octryx_plugins import ChannelPlugin
 
 from ...services.error_facts import error_text
-from ..core.base import ChannelPlugin
 
 logger = logging.getLogger(__name__)
 

@@ -63,8 +63,8 @@ function makeLoader(stubs) {
   return (relative) => load(path.join(ADMIN, relative));
 }
 
-const loadModule = makeLoader({ "/utils/adminPanelHelpers": { readJson: stubRead } });
-const { AdminNavigationContext } = loadModule("adminNavigation.ts");
+const loadModule = makeLoader({ "/adminPanelHelpers": { readJson: stubRead } });
+const { AdminNavigationContext } = loadModule("../features/navigation/adminNavigation.ts");
 const { AdminTasksTabHeader } = loadModule("components/AdminTasksTabHeader.tsx");
 const { AdminTaskForm } = loadModule("components/AdminTaskForm.tsx");
 const { AdminTaskCard } = loadModule("components/AdminTaskCard.tsx");

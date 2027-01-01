@@ -1,15 +1,13 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
-import { applyDeviceRunsRemedy, loadDeviceRunsPolicy } from "./devicesApi";
+import { applyDeviceRunsRemedy, loadDeviceRunsPolicy } from "../../features/devices/devicesApi";
 import { REMEDY_BUTTON, remedyBody, remedyChangeText, remedyDoneText, remedyErrorText, type Remedy } from "./remedyModel";
-import "./devices.css";
+import { RemedyWorkspaceContext } from "./remedyWorkspace";
+import "../../features/devices/devices.css";
 
 // "Allow in this Workspace" under a refused tool call that names its one-click fix (`remedy`, allow
 // by default, blocking is an admin option). Only for people who can edit the Workspace's device-run settings
 // (`can_edit` of GET device-runs); the change is confirmed in place first, naming the setting and the value.
-
-/** The Workspace of the chat or run on screen; the remedy applies there. */
-export const RemedyWorkspaceContext = createContext<string | null>(null);
 
 // One `can_edit` lookup per Workspace and page load: refusals are rare, and several may stand in one thread.
 const canEditCache = new Map<string, Promise<boolean>>();

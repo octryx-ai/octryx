@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session
-from .shared import set_session_metadata_value
+from ..session_contracts.metadata import set_session_metadata_value
 
 
 async def collect_owned_session_tree(db: AsyncSession, *, root_session_id: str, user_id: str) -> list[Session]:

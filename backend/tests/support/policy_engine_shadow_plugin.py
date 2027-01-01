@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.policy_engine.decision_log import clear_decision_buffer
-from app.services.policy_engine.draft_shadow import reset_draft_impact
-from app.services.policy_engine.engine import clear_caches
-from app.services.policy_engine.principals import clear_principal_cache
-from app.services.policy_engine.runtime import reset_policy_runtime
-from app.services.policy_engine.shadow import OUTCOME_ERROR, OUTCOME_MISMATCH, decision_counters, reset_shadow_state
-from app.services.policy_engine.workspace_facts import clear_workspace_facts_cache
+from app.services.policy_evaluation.decision_log import clear_decision_buffer
+from app.services.policy_evaluation.draft_shadow import reset_draft_impact
+from app.services.policy_evaluation.engine import clear_caches
+from app.services.policy_evaluation.principals import clear_principal_cache
+from app.services.policy_evaluation.runtime import reset_policy_runtime
+from app.services.policy_evaluation.shadow import OUTCOME_ERROR, OUTCOME_MISMATCH, decision_counters, reset_shadow_state
+from app.services.workspace_classification import clear_workspace_facts_cache
 
 STRICT_MODULES = frozenset({
     "test_classification_policy_defaults",

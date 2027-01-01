@@ -17,8 +17,8 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { addresseeLabel, authorLabel, decidedLabel, leaseText, mayDecide } from "../../src/chat/agents/agentBoardLabels.ts";
-import { boardActionErrorText, boardLoadErrorText, mergeNewest, readBoardMessage, readBoardPage, readBoardThread, readBoardUser, readClaims, readViewer, workItemHref } from "../../src/chat/agents/agentBoardModel.ts";
+import { addresseeLabel, authorLabel, decidedLabel, leaseText, mayDecide } from "../../src/features/agents/agentBoardLabels.ts";
+import { boardActionErrorText, boardLoadErrorText, mergeNewest, readBoardMessage, readBoardPage, readBoardThread, readBoardUser, readClaims, readViewer, workItemHref } from "../../src/features/agents/agentBoardModel.ts";
 import { actionFocus, actionTitle, newActionItems, readActionNeeded } from "../../src/chat/agents/actionNeededModel.ts";
 import { showBrowserNotification } from "../../src/chat/agents/browserNotifications.ts";
 import * as loadingState from "../../src/layout/LoadingState.ts";
@@ -555,7 +555,7 @@ test("rendered area: a bell focus opens the board's thread on the item in its Wo
   const srv = server();
   const win = windowStub();
   const load = loader({ fetch: srv.fetch, window: win, document: documentStub() });
-  const { requestAgentsFocus } = load("chat/agents/agentsFocus.ts");
+  const { requestAgentsFocus } = load("features/agents/agentsFocus.ts");
   const { AgentsAreaWorkspace } = load("chat/agents/AgentsAreaWorkspace.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AgentsAreaWorkspace, {

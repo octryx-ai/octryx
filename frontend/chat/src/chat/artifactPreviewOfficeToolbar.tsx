@@ -1,3 +1,4 @@
+import { officeRenderAvailable } from "../officeCapability";
 // The toolbar of the Office preview: mode title and description, inspector tabs, Open PDF and the details toggle.
 import type { Dispatch, SetStateAction } from "react";
 import type { ToolArtifact } from "../chatThreadTypes";
@@ -43,14 +44,14 @@ export function OfficeToolbar({
           onChange={setMode}
           fileType={detectedFileType}
         />
-        <a
+        {officeRenderAvailable && <a
           className="admin-panel__action-btn"
           href={officeRenderedPdfUrl(artifact)}
           target="_blank"
           rel="noopener noreferrer"
         >
           Open PDF
-        </a>
+        </a>}
         <button
           type="button"
           className="admin-panel__action-btn"

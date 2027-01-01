@@ -13,13 +13,13 @@ async def test_settings_page_redirects_to_login_when_unauthenticated(monkeypatch
     async def unauthenticated_user(_request, _db):
         raise HTTPException(status_code=307, headers={"Location": "/admin/login"})
 
-    monkeypatch.setattr(ui_pages_router, "_require_user", unauthenticated_user)
+    monkeypatch.setattr(ui_pages_router, "require_active_page_principal", unauthenticated_user)
 
-    request = Request({"type": "http", "method": "GET", "path": "/admin", "headers": []})
+    request = Request({"type": "http", "method": "GET", "path": "/admin/settings", "headers": []})
 
     response = await ui_pages_router.settings_page(request, db=None)
     assert response.status_code == 303
-    assert response.headers["location"] == "/chat/login"
+    assert response.headers["location"] == "/chat/login?next=%2Fadmin%2Fsettings"
 
 
 @pytest.mark.asyncio

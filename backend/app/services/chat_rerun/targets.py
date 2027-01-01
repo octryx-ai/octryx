@@ -1,4 +1,4 @@
-"""Which user message a chat rerun starts from, for a message, tool call, approval or change preview."""
+"""Which user message a chat rerun starts from, for a tool call, approval or change preview."""
 
 from __future__ import annotations
 
@@ -6,41 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Approval, ChangePreview, Message, Session, ToolCall
-
-
-async def resolve_chat_rerun_target_message(
-    db: AsyncSession,
-    *,
-    session: Session,
-    message: Message,
-) -> Message:
-    if str(message.session_id or "") != str(session.id or ""):
-        raise ValueError("Target message does not belong to the selected session")
-    role = str(message.role or "").strip()
-    if role == "user":
-        return message
-    if role != "assistant":
-        raise ValueError("Only user or assistant messages can be retried from this point")
-
-    ordered_messages = (
-        (
-            await db.execute(
-                select(Message)
-                .where(Message.session_id == session.id)
-                .order_by(Message.created_at.asc(), Message.id.asc())
-            )
-        )
-        .scalars()
-        .all()
-    )
-    assistant_index = next((index for index, row in enumerate(ordered_messages) if row.id == message.id), -1)
-    if assistant_index < 0:
-        raise ValueError("Target message is not part of the selected session")
-    for index in range(assistant_index - 1, -1, -1):
-        candidate = ordered_messages[index]
-        if str(candidate.role or "").strip() == "user":
-            return candidate
-    raise ValueError("No preceding user message exists for this assistant response")
+from ..chat_history.targets import resolve_chat_rerun_target_message
 
 
 async def resolve_chat_rerun_target_message_for_tool_call(

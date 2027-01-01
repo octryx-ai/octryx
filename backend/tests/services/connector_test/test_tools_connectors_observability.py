@@ -93,7 +93,7 @@ def _fake_newrelic_json(url: str, headers: dict, json_body: dict | None):
 
 
 async def _fake_observability_http_json(
-    method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None
+    method, url, *, headers=None, params=None, json_body=None, timeout=30, connection=None, reads=False
 ):
     if "datadoghq" in url:
         payload = _fake_datadog_json(url, headers)

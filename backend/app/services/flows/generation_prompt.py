@@ -34,7 +34,7 @@ description's words) and missing (what Octryx would need for it). When nothing l
 08:00. timezone only when the description names a place or zone (as an IANA name). Otherwise schedule is null.
 - when: the changes that start the flow, when the description says "when X happens", "whenever", "as soon as" or \
 "each time". Use only a type listed in when_types, the one whose title says that change. When the description \
-names where the change comes from (a service desk, ServiceNow, Jira, a system), set source to the key in sources of \
+names where the change comes from (a service desk, a tracker, a system), set source to the key in sources of \
 that very system: without it, a change in any source starts the flow. Leave source out only when no place is named. \
 A type with a non-empty sources list takes only those keys. The items of the sources (a ticket, an issue, a \
 customer or service request, an incident) are Work items in Octryx: a new one, or a change to one, is a \

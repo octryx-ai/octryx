@@ -97,7 +97,7 @@ async def attach(db: AsyncSession, *, gateway_session: Session, user: User, work
     current = await active_run_for_session(db, gateway_session.id)
     if current is not None and current.id == run.id:
         return run
-    from ...agent_gateway.repository_root import MESSAGES, bound_repository_refusal
+    from ..repository_root import MESSAGES, bound_repository_refusal
 
     if (refused := await bound_repository_refusal(db, run, gateway_session)) is not None:
         raise WorkflowRunError(refused.reason, MESSAGES[refused.reason], 409)
@@ -124,13 +124,13 @@ async def attach(db: AsyncSession, *, gateway_session: Session, user: User, work
 
 
 async def _remember_agent(db: AsyncSession, run: WorkflowRun, key: str, gateway_session: Session) -> None:
-    from ...agent_gateway.contract import SESSION_KEY_METADATA
-    from ...agent_gateway.presence import session_key_hash
+    from ...session_contracts.gateway_session import GATEWAY_SESSION_KEY_METADATA
+    from ...work_claims.agent_session import session_key_hash
     from ..teamwork import WORK_KEY, work_of
 
     work = work_of(run)
     items = dict(work.get("items") or {})
-    session_key = str(dict(gateway_session.metadata_ or {}).get(SESSION_KEY_METADATA) or "")
+    session_key = str(dict(gateway_session.metadata_ or {}).get(GATEWAY_SESSION_KEY_METADATA) or "")
     if key not in items or not session_key:
         return
     items[key] = {**dict(items[key]), "agent_hash": session_key_hash(session_key)}
@@ -139,8 +139,6 @@ async def _remember_agent(db: AsyncSession, run: WorkflowRun, key: str, gateway_
 
 async def session_runtime_target(db: AsyncSession, *, gateway_session: Session, grant_id: str | None,
                                  requested: Any) -> Any:
-    from app.services.devices.job_state import ACTIVE_STATUSES as JOB_ACTIVE
-
     from ....models.security.oauth_provider import OAuthGrant
     from ..runtime_target.target import KIND_DEVICE, KIND_TERMINAL
 
@@ -155,7 +153,7 @@ async def session_runtime_target(db: AsyncSession, *, gateway_session: Session, 
 
     job = (await db.execute(select(DeviceJob).where(
         DeviceJob.device_id == device_id, DeviceJob.owner_user_id == gateway_session.user_id,
-        DeviceJob.workspace_id == gateway_session.project_id, DeviceJob.status.in_(JOB_ACTIVE),
+        DeviceJob.workspace_id == gateway_session.project_id, DeviceJob.status.in_(DeviceJob.ACTIVE_STATUSES),
     ).order_by(DeviceJob.updated_at.desc()).limit(1))).scalars().first()
     if job is None:
         return {"kind": KIND_DEVICE}  # refused by validation: no job names the folder

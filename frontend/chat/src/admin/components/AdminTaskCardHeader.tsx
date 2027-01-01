@@ -1,11 +1,11 @@
 // The clickable header row of an Action card: status, badges, last run and the row actions.
 import { startedByLine } from "./automation/actionStartedBy";
 import type { Dispatch, SetStateAction } from "react";
-import { getAgentModeLabel } from "../utils/formatters";
+import { getAgentModeLabel } from "../../features/format/formatters";
 import { bindingBadge } from "./automation/actionDispatchBinding";
 import type { PanelTaskRow } from "./taskTypes";
-import { formatDate } from "../utils/dateTime";
-import { ActionMenu } from "./workflowSurfaces/ActionMenu";
+import { formatDate } from "../../features/format/dateTime";
+import { ActionMenu } from "../../features/workflowSurfaces/ActionMenu";
 
 type AdminTaskCardHeaderProps = {
   task: PanelTaskRow;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { KIND_LABEL } from "../../src/admin/components/workspaceKnowledge/connectorDisplay.ts";
-import { configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
+import { KIND_LABEL } from "../../src/features/workspaceKnowledge/connectorDisplay.ts";
+import { configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
 import { CONNECTOR_KINDS, initialForm, pinnable, resetScope, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
 import { scopeHint } from "../../src/admin/components/workspaceKnowledge/connectorScopeText.ts";
 

@@ -61,7 +61,7 @@ function plan(id, version, status, extra = {}) {
     id, work_item_id: "item-1", workflow_id: null, supersedes_plan_id: null, version, status, title: `Plan ${id}`,
     understood_request: `Request of ${id}`, assumptions: [], open_questions: [], affected_repositories: [], change_units: [],
     proposed_branches: [], planned_files: [], validation_plan: [], security_risks: [], reviewer_recommendations: [],
-    required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, jira_sync_preview: {},
+    required_approvals: [], expected_prs: [], rollback_plan: "", trace_refs: [], evidence: {}, source_sync_preview: {},
     created_by: "u1", created_at: "2026-10-04T10:00:00", updated_at: `2026-10-04T10:0${version}:00`, ...extra,
   };
 }

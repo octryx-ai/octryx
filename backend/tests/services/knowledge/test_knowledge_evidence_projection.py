@@ -86,8 +86,8 @@ async def test_a_failure_token_outside_the_fixed_set_is_refused(db):
 
 async def test_vector_and_graph_are_explicitly_unavailable(db):
     _, runtime, _, _, _ = await _prepared(db)
-    from app.services.knowledge.identity.workspace import WorkspaceId
     from app.services.knowledge.retrieval.contracts import RetrievalMode, RetrievalRequest
+    from app.services.knowledge_contracts.workspace import WorkspaceId
 
     request = RetrievalRequest(
         workspace=WorkspaceId.parse(await seed_workspace(db)),

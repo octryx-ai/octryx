@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
-import "../settingsKit/settingsKit.css";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import "../../../features/settingsKit/settingsKit.css";
 import "./securityControls.css";
 import {
   MCP_RISKS,
@@ -11,10 +11,32 @@ import {
   riskSavedText,
   type McpRisk,
   type McpToolBinding,
-} from "./securityControlsModel";
+} from "../../../features/securityControls/securityControlsModel";
 
 const composition = (workspaceId: string) =>
   `/admin/chat/api/panel/projects/${encodeURIComponent(workspaceId)}/workspace-composition`;
+
+function ToolRiskList({ rows, disabled, onChange }: {
+  rows: McpToolBinding[];
+  disabled: boolean;
+  onChange: (row: McpToolBinding, risk: McpRisk) => void;
+}) {
+  return (
+    <ul className="admin-mcp-risks__list">
+      {rows.map((row) => (
+        <li key={row.id} className="admin-mcp-risks__row">
+          <span className="admin-mcp-risks__tool">{row.tool}</span>
+          <span className="admin-mcp-risks__state">{row.enabled ? "On" : "Off in this Workspace"}</span>
+          <select className="admin-users__toolbar-select" value={row.risk} disabled={disabled}
+            aria-label={`Risk of ${row.tool}`} data-testid={`mcp-risk-${row.tool}`}
+            onChange={(event) => onChange(row, event.target.value as McpRisk)}>
+            {MCP_RISKS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 // The risk class of each mirrored tool of one remote MCP server in this Workspace: a select per tool writes
 // `policy_config.risk` on the tool's Workspace capability binding (the server keeps every mirror-owned key). The class
@@ -66,19 +88,7 @@ export function McpToolRisks({ workspaceId, serverName }: { workspaceId: string;
         <p className="sk-hint">No tool of this server is mirrored into this Workspace yet; connect it to list its tools.</p>
       ) : null}
       {rows && rows.length ? (
-        <ul className="admin-mcp-risks__list">
-          {rows.map((row) => (
-            <li key={row.id} className="admin-mcp-risks__row">
-              <span className="admin-mcp-risks__tool">{row.tool}</span>
-              <span className="admin-mcp-risks__state">{row.enabled ? "On" : "Off in this Workspace"}</span>
-              <select className="admin-users__toolbar-select" value={row.risk} disabled={saving !== null}
-                aria-label={`Risk of ${row.tool}`} data-testid={`mcp-risk-${row.tool}`}
-                onChange={(event) => void change(row, event.target.value as McpRisk)}>
-                {MCP_RISKS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-            </li>
-          ))}
-        </ul>
+        <ToolRiskList rows={rows} disabled={saving !== null} onChange={(row, risk) => void change(row, risk)} />
       ) : null}
       {saved ? <p className="sk-hint" role="status" data-testid="mcp-risk-saved">{saved}</p> : null}
       {problem ? <p className="sk-err" role="alert">{problem}</p> : null}

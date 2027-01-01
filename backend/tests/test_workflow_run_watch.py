@@ -16,8 +16,9 @@ from app.services.inbound_alerts.signature import sign_body
 from app.services.secure_work.pull_requests.record_identity import pull_request_identity
 from app.services.webhook_secret import issue_webhook_secret
 from app.services.workflow_runs import watch_events as events
+from app.services.workflow_runs.platform.jira_status import deliver_jira_change
 from app.services.workflow_runs.sweep import sweep_waiting_runs
-from app.services.workflow_runs.watch import deliver_event, deliver_jira_change, poll_watching_runs
+from app.services.workflow_runs.watch import deliver_event, poll_watching_runs
 from app.time_utils import utc_now
 from tests.agent_definition_revision_fixtures import make_project
 from tests.phased_workflow_fixtures import admin_user
@@ -194,8 +195,8 @@ async def test_the_poll_fallback_jira_changes_approvals_and_the_timeout(db, monk
 @pytest.mark.asyncio
 async def test_succession_adoption_reads_only_the_stored_identity_on_the_repositorys_host(db, monkeypatch):
     from app.models import WorkflowRun
+    from app.services.repository_identity import parse_repository
     from app.services.workflow_runs.platform.pr_adoption import earlier_pull_request
-    from app.services.workflow_runs.platform.repo_ref import parse_repository
 
     run, tools, project = await _pr_run(db, monkeypatch, _watching(["pr.merged"], open_pr=False))
     admin = await admin_user(db)
@@ -220,3 +221,41 @@ async def test_succession_adoption_reads_only_the_stored_identity_on_the_reposit
     assert run.pull_request["identity"] == own.pull_request["identity"]
     assert [call[:2] for call in tools.calls if call[0] == "get_github_pull_request"] == [
         ("get_github_pull_request", {"repository": "acme/pay", "pr_number": "4"})]
+
+
+def test_native_ci_matches_only_its_provider_and_exact_branch():
+    from app.services.workflow_runs.watch import matches
+
+    target = {"repository": "github:group/repo", "branch": "changes/A", "workflow": "build", "head_sha": "abc"}
+    for provider, branch, accepted in [("github", "changes/A", True), ("github", "changes/a", False),
+                                      ("gitlab", "changes/A", False), ("bitbucket", "changes/A", False)]:
+        event = events.WatchEvent("ci.failed", provider, "group/repo", branch=branch, workflow="build", sha="abc")
+        assert matches(event, target) is accepted
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("changed", ["entry", "head", "target"])
+async def test_a_poll_result_cannot_advance_a_replaced_watch(db, monkeypatch, changed):
+    from app.services.workflow_runs import watch
+    from app.services.workflow_runs.platform.ci import CiResult
+
+    run, _, _ = await _pr_run(db, monkeypatch, _watching(["ci.succeeded"], advance="auto", open_pr=False))
+    await db.commit()
+
+    async def pending_read(_db, current):
+        return "ci.succeeded", CiResult("github", "succeeded", sha="old")
+
+    async def after_another_writer(_db, current):
+        if changed == "entry":
+            current.node_state = {**current.node_state, "entry": 99}
+        elif changed == "head":
+            current.context = {**current.context, "head_sha": "new"}
+        else:
+            current.node_state = {**current.node_state, "waiting": {"target": {"workflow": "replacement"}}}
+        return current
+
+    monkeypatch.setattr(watch, "_poll_run", pending_read)
+    monkeypatch.setattr(watch, "_claimed", after_another_writer)
+    assert await poll_watching_runs(db) == 0
+    await db.refresh(run)
+    assert run.status == "waiting" and "ci" not in run.context

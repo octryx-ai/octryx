@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import Project
 from ...models import Session as AgentSession
 from ...time_utils import utc_now_aware
+from ..workspace_config.store import write_config_section
 from .argument_class import StandingRuleScope, valid_argument_class, valid_tool_name
 from .permission import require_standing_grant_permission
 
@@ -82,6 +83,16 @@ def normalize_standing_tool_approvals(value: Any) -> dict[str, Any]:
     return {RULES_FIELD: list(by_scope.values())} if by_scope else {}
 
 
+def normalize_standing_section(value: Any) -> dict[str, Any]:
+    # The section as every config write stores it, refused with the coded 400.
+    try:
+        return normalize_standing_tool_approvals(value)
+    except StandingToolApprovalError as error:
+        raise HTTPException(
+            status_code=400, detail={"errors": [{"code": error.code, "message": str(error)}]}
+        ) from None
+
+
 def standing_tool_rules_in(config: Any) -> frozenset[StandingRuleScope]:
     section = config.get(STANDING_TOOL_APPROVALS_CONFIG_KEY) if isinstance(config, dict) else None
     rules = section.get(RULES_FIELD) if isinstance(section, dict) else None
@@ -145,8 +156,6 @@ async def check_standing_rule(
 async def grant_standing_tool_rule(
     db: AsyncSession, *, project_id: str | None, scope: StandingRuleScope, decider_id: str
 ) -> None:
-    from ..admin.project.admin_project_config_service import apply_project_config_patch
-
     workspace_id = await require_standing_grant_permission(db, user_id=decider_id, project_id=project_id)
     project = await db.get(Project, workspace_id)
     if project is None:
@@ -164,11 +173,13 @@ async def grant_standing_tool_rule(
         )
     ]
     rules.append({**scope.to_payload(), "granted_by": decider_id, "granted_at": utc_now_aware().isoformat()})
-    await apply_project_config_patch(
+    await write_config_section(
         db,
         project=project,
-        patch={STANDING_TOOL_APPROVALS_CONFIG_KEY: {RULES_FIELD: rules}},
+        key=STANDING_TOOL_APPROVALS_CONFIG_KEY,
+        value={RULES_FIELD: rules},
         actor_user_id=decider_id,
+        normalize=normalize_standing_section,
     )
 
 
@@ -181,6 +192,7 @@ __all__ = [
     "StandingToolApprovalError",
     "check_standing_rule",
     "grant_standing_tool_rule",
+    "normalize_standing_section",
     "normalize_standing_tool_approvals",
     "standing_rule_covers",
     "standing_tool_rules_in",

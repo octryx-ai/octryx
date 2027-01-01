@@ -1,6 +1,6 @@
 // Provider requests: delete a provider, add a model to it.
 import type { FormEvent } from "react";
-import type { AdminModel } from "../types/adminPanelTypes.usersProviders";
+import type { AdminModel } from "../../features/governance/adminPanelTypes.usersProviders";
 import type { CreateProviderRuntimeActionsArgs } from "./useAdminProviderRuntimeActions.types";
 
 type Args = CreateProviderRuntimeActionsArgs;

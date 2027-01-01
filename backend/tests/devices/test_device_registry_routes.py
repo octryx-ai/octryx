@@ -10,8 +10,7 @@ from sqlalchemy import select
 
 from app.models import AuditLog, UserDevice
 from app.models.security.oauth_provider import OAuthGrant
-from app.services.agent_gateway.contract import GATEWAY_AUDIENCE
-from app.services.devices.contract import DEVICE_AUDIENCE
+from app.services.oauth_provider.audiences import DEVICE_AUDIENCE, GATEWAY_AUDIENCE
 from tests.devices.device_support import (
     gateway_login_token,
     member_with_headers,

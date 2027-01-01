@@ -17,23 +17,24 @@ from ....models import (
 )
 from ....services.control_plane_service import resolve_control_plane_runtimes
 from ....services.model_gateway.dispatch_admission import admit_runtimes_for_dispatch
-from ...content_security.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
-from ...content_security.model_call_scope import call_scope, model_call_scope
+from ...content_contract.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
+from ...content_contract.model_call_scope import call_scope, model_call_scope
 from ...prompt_catalog import prompt_set_scope
 from ...prompt_catalog.out_of_turn import prompt_set_for
-from ..jira_values import blank_to_none
 from ..plan_serializers import serialize_change_plan
 from ..related_rows import WORKFLOW, load_optional_related
 from ..reviewers import recommend_reviewers_for_work_item
+from ..work_item_values import blank_to_none
 from .llm_work_plan_evidence import (
     _llm_evidence,
-    _llm_jira_sync_preview,
+    _llm_source_sync_preview,
     _llm_usage_summary,
     _merge_required_approvals,
 )
 from .llm_work_plan_prompt import _llm_work_plan_messages, _parse_llm_work_plan
 from .plan_records import _audit_log, _next_version, _supersede_open_plans
 from .plan_write_lock import lock_work_item_for_plan_write
+from .refused_answer import record_refused_answer
 
 ChatFunc = Callable[..., Awaitable[tuple[dict, dict, list[dict[str, Any]]]]]
 RuntimeResolverFunc = Callable[..., Awaitable[list[dict]]]
@@ -67,6 +68,7 @@ async def generate_llm_work_plan(
         db,
         item=item,
         workflow=workflow,
+        current_user=current_user,
         payload=payload,
         chat_func=chat_func,
         runtime_resolver_func=runtime_resolver_func,
@@ -98,15 +100,16 @@ async def dispatch_llm_work_plan(
     *,
     item: WorkItem,
     workflow: WorkItemWorkflowDefinition | None,
+    current_user: User,
     payload: dict[str, Any],
     chat_func: ChatFunc | None = None,
     runtime_resolver_func: RuntimeResolverFunc = resolve_control_plane_runtimes,
     clarification_section: str | None = None,
 ) -> LlmPlanDraft:
     if chat_func is None:
-        from ....agent.runtime.runtime_fallback import _chat_with_runtime_fallback
+        from ....agent.runtime.runtime_chat import chat_with_runtime_fallback
 
-        chat_func = _chat_with_runtime_fallback
+        chat_func = chat_with_runtime_fallback
     runtime_target_id = blank_to_none(payload.get("runtime_target_id"))
     # The Workspace is the Work Item's own project, never a request field; a
     # gateway target its ``model_policy`` has not granted is annotated so the
@@ -129,17 +132,27 @@ async def dispatch_llm_work_plan(
         )
     # The Work Item's Workspace (the one the runtimes were admitted for), or an item stored without one.
     scope = call_scope(getattr(item, "project_id", None), without_workspace=PLATFORM_RECORD_WITHOUT_WORKSPACE)
-    with model_call_scope(scope):
-        response, runtime, attempts = await chat_func(
-            runtimes,
-            messages=messages,
-            tools=None,
-            max_tokens=int(payload.get("max_tokens") or 2500),
-            reasoning_effort=blank_to_none(payload.get("reasoning_effort")) or "low",
-            request_timeout_seconds=float(payload.get("request_timeout_seconds") or 120.0),
-        )
+    try:
+        with model_call_scope(scope):
+            response, runtime, attempts = await chat_func(
+                runtimes,
+                messages=messages,
+                tools=None,
+                max_tokens=int(payload.get("max_tokens") or 2500),
+                reasoning_effort=blank_to_none(payload.get("reasoning_effort")) or "low",
+                request_timeout_seconds=float(payload.get("request_timeout_seconds") or 120.0),
+            )
+    except RuntimeError as exc:
+        billed = getattr(exc, "billed_answer", None)  # ``RuntimeFallbackError``: an empty answer that reported usage
+        if billed:
+            await record_refused_answer(db, item=item, current_user=current_user, response=billed, runtime=billed)
+        raise
     content = str(response.get("content") or "").strip()
-    plan_data = _parse_llm_work_plan(content, item=item)
+    try:
+        plan_data = _parse_llm_work_plan(content, item=item)
+    except HTTPException:
+        await record_refused_answer(db, item=item, current_user=current_user, response=response, runtime=runtime)
+        raise
     return LlmPlanDraft(content=content, plan_data=plan_data, response=response, runtime=runtime, attempts=attempts)
 
 
@@ -183,7 +196,7 @@ async def store_llm_work_plan(
     )
     db.add(row)
     await db.flush()
-    row.jira_sync_preview_json = _llm_jira_sync_preview(
+    row.source_sync_preview_json = _llm_source_sync_preview(
         item=item,
         plan=row,
         workflow=workflow,
@@ -240,7 +253,7 @@ def _llm_plan_row(
         rollback_plan=plan_data["rollback_plan"],
         trace_refs_json=plan_data["trace_refs"],
         evidence_json=evidence_json,
-        jira_sync_preview_json={},
+        source_sync_preview_json={},
         created_by=current_user.id,
         updated_by=current_user.id,
     )

@@ -7,6 +7,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .review_bot_contracts import (
+    ACCOUNT_TYPE_REVIEW_BOT,
+    CONTEXT_KEY,
+    SETTINGS_CHANGED_ACTION,
+    TRIGGER_OFF,
+    repository_record,
+)
+
 HUMAN = "human"
 
 
@@ -27,7 +35,6 @@ def display_name(user: Any) -> str:
 
 async def _bot_enabler(db: AsyncSession, run: Any) -> str | None:
     from ..models import AuditLog
-    from .pr_review_bot.settings import TRIGGER_OFF, repository_record
 
     record = await repository_record(db, run.project_id, str(run.repository or ""))
     if record is None:
@@ -35,7 +42,7 @@ async def _bot_enabler(db: AsyncSession, run: Any) -> str | None:
     rows = (await db.execute(
         select(AuditLog.user_id, AuditLog.details)
         .where(AuditLog.resource_type == "code_repository", AuditLog.resource_id == record.id,
-               AuditLog.action == "pr_review_bot.settings_changed")
+               AuditLog.action == SETTINGS_CHANGED_ACTION)
         .order_by(AuditLog.created_at.desc())
     )).all()
     for user_id, details in rows:
@@ -46,15 +53,15 @@ async def _bot_enabler(db: AsyncSession, run: Any) -> str | None:
 
 
 async def _workspace_admin(db: AsyncSession, project_id: str | None) -> str | None:
-    from .problems.alerts import _workspace_admins
+    from .authorization.authority import responsible_admin_ids
 
-    admins = await _workspace_admins(db, project_id)
+    admins = await responsible_admin_ids(db, project_id)
     return admins[0] if admins else None
 
 
 async def _own_workspace_admin(db: AsyncSession, project_id: str | None) -> str | None:
     from ..models import User, UserProject
-    from .admin.governance.admin_access_service import PROJECT_ADMIN_ROLES
+    from .authorization.authority import PROJECT_ADMIN_ROLES
 
     # Only the Workspace's own owners and admins: a platform admin may not even see a private Workspace.
     return (await db.execute(select(UserProject.user_id).join(User, User.id == UserProject.user_id).where(
@@ -63,8 +70,6 @@ async def _own_workspace_admin(db: AsyncSession, project_id: str | None) -> str 
 
 
 async def _review_bot_responsible(db: AsyncSession, run: Any) -> Any:
-    from .pr_review_bot.starter import CONTEXT_KEY
-
     # An @octryx command names its commenter; an automatic review names who switched the bot on.
     commenter = dict(dict(run.context or {}).get(CONTEXT_KEY) or {}).get("requested_by")
     for candidate in (commenter, await _bot_enabler(db, run), await _workspace_admin(db, run.project_id)):
@@ -76,7 +81,6 @@ async def _review_bot_responsible(db: AsyncSession, run: Any) -> Any:
 
 async def run_responsible(db: AsyncSession, run: Any, *, own_admins_only: bool = False) -> Any:
     from ..models import User
-    from .pr_review_bot.bot_user import ACCOUNT_TYPE_REVIEW_BOT
 
     requester = await db.get(User, run.requested_by)
     if getattr(requester, "account_type", None) == ACCOUNT_TYPE_REVIEW_BOT:
@@ -91,7 +95,7 @@ async def run_responsible(db: AsyncSession, run: Any, *, own_admins_only: bool =
 
 async def responsible_name(db: AsyncSession, *, run: Any = None, user_id: str | None = None,
                            session_id: str | None = None, own_admins_only: bool = False) -> str | None:
-    from .workflow_runs.records import active_run_for_session
+    from app.services.workflow_run_contracts.session_runs import active_run_for_session
 
     run = run if run is not None else await active_run_for_session(db, session_id)
     user = await run_responsible(db, run, own_admins_only=own_admins_only) if run is not None else await _human(

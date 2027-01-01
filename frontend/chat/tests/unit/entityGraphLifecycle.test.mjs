@@ -1,101 +1,9 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import vm from "node:vm";
-import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import * as presentation from "../../src/admin/components/entityGraph/entityGraphPresentation.ts";
-import * as matches from "../../src/admin/components/entityGraph/entityGraphMatches.ts";
-import * as types from "../../src/admin/components/entityGraph/entityGraphTypes.ts";
-import * as trail from "../../src/admin/components/entityGraph/entityGraphFocusTrail.ts";
-import * as noise from "../../src/admin/components/entityGraph/entityGraphNoise.ts";
-import * as kgView from "../../src/admin/components/entityGraph/kgView.ts";
-import * as kgExpand from "../../src/admin/components/entityGraph/kgExpand.ts";
-import * as kgCommunities from "../../src/admin/components/entityGraph/kgCommunities.ts";
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
+import { graph, harness, searchInput } from "./entityGraphHarness.mjs";
 const { act } = TestRenderer;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-function transpile(file, exports, context) {
-  const source=fs.readFileSync(new URL(`../../src/admin/components/entityGraph/${file}`,import.meta.url),"utf8");
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText, {exports, ...context});
-  return exports;
-}
-const toolbar = transpile("EntityGraphToolbar.tsx", {}, {require});
-const legend = transpile("EntityGraphLegend.tsx", {}, {require(name) {
-  if(name.endsWith("kgView")) return kgView;
-  return require(name);
-}});
-
-const layerFilter = transpile("EntityGraphLayerFilter.tsx", {}, {require(name) {
-  if(name.endsWith("entityGraphPresentation")) return presentation;
-  return require(name);
-}});
-
-const focusBar = transpile("EntityGraphFocusBar.tsx", {}, {require(name) {
-  if(name.endsWith("entityGraphFocusTrail")) return trail;
-  return require(name);
-}});
-
-// The graph's own search field (Advanced also holds a checkbox).
-const searchInput=(view)=>view.root.find((node)=>node.type==="input"&&node.props.type==="search");
-
-function harness() {
-  const requests=[];
-  const exports={};
-  const source=fs.readFileSync(new URL("../../src/admin/components/entityGraph/AdminEntityGraphPanel.tsx",import.meta.url),"utf8");
-  // The panel's hooks live in their own modules; they get the same stubs as the panel.
-  const hooks={};
-  const context={URLSearchParams, Error, Set, Map, window:{setTimeout:()=>0,clearTimeout(){}}, require:resolve};
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText, {
-    exports, ...context});
-  function resolve(name) {
-    if(name.endsWith("useEntityGraphView")) return hooks.view ??= transpile("useEntityGraphView.ts", {}, context);
-    if(name.endsWith("useEntityGraphExpand")) return hooks.expand ??= transpile("useEntityGraphExpand.ts", {}, context);
-    if(name.endsWith("useEntityGraphPanelState")) return hooks.panel ??= transpile("useEntityGraphPanelState.ts", {}, context);
-    if(name.endsWith("adminPanelHelpers")) return {readJson:url=>new Promise((resolve,reject)=>requests.push({url,resolve,reject}))};
-    if(name.endsWith("entityGraphPresentation")) return presentation;
-    if(name.endsWith("entityGraphMatches")) return matches;
-    if(name.endsWith("entityGraphTypes")) return types;
-    if(name.endsWith("kgLayout")) return {layoutGraph:nodes=>({nodes:new Map(nodes.map(node=>[node.id,{x:10,y:10,r:10}])),clusters:[]}),
-      egoLayout:(centre,others)=>new Map([centre,...others].map(node=>[node.id,{x:10,y:10,r:10}]))};
-    if(name.endsWith("kgView")) return kgView;
-    if(name.endsWith("kgExpand")) return kgExpand;
-    if(name.endsWith("kgCommunities")) return kgCommunities;
-    if(name.endsWith("EntityGraphKindFilter")) return {EntityGraphKindFilter:()=>null};
-    if(name.endsWith("EntityGraphLegend")) return legend;
-    if(name.endsWith("EntityGraphCanvas")) return {EntityGraphCanvas:({nodes,onFocus,onExpand,freshIds,legend})=>createElement("div",{id:"canvas"},
-      nodes.map(node=>node.display_name).join(","),
-      createElement("button",{id:"focus-first",onClick:()=>onFocus(nodes[nodes.length-1].id)},"focus"),
-      createElement("button",{id:"expand-first",onClick:()=>onExpand(nodes[0].id)},"expand"),
-      createElement("span",{id:"fresh"},[...(freshIds||[])].join(",")),legend)};
-    if(name.endsWith("EntityGraphFocusBar")) return focusBar;
-    if(name.endsWith("entityGraphFocusTrail")) return trail;
-    if(name.endsWith("EntityGraphRelationships")) return {EntityGraphRelationships:()=>null};
-    if(name.endsWith("EntityGraphToolbar")) return toolbar;
-    if(name.endsWith("EntityGraphLayerFilter")) return layerFilter;
-    if(name.endsWith("entityGraphNoise")) return noise;
-    if(name.endsWith(".css")) return {};
-    return require(name);
-  }
-  const viewsExports = {};
-  const viewsSource = fs.readFileSync(new URL("../../src/admin/components/entityGraph/AdminEntityGraphViews.tsx",import.meta.url),"utf8");
-  vm.runInNewContext(ts.transpileModule(viewsSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText, {
-    exports:viewsExports, require(name) {
-      if(name.endsWith("AdminEntityGraphPanel")) return exports;
-      if(name.endsWith("KnowledgeSearchPanel")) throw new Error("The graph page must not embed a second search surface.");
-      return require(name);
-    },
-  });
-  return {Panel:exports.AdminEntityGraphPanel,Views:viewsExports.AdminEntityGraphViews,requests};
-}
-function graph(workspace,name) {
-  return {store:"extracted_graph",workspace_id:workspace,state:"ok",truncated:false,
-    nodes:[{id:name,display_name:name,node_type:"entity",description:"",degree:0,trust_level:"extracted"}],edges:[],
-    stats:{shown_nodes:1,shown_edges:0,node_types:{entity:1},scope:"project",total_nodes:null,total_edges:null,total_claims:null,total_communities:null}};
-}
 
 test("late graph response from another workspace cannot replace the selected workspace", async()=>{
   const {Panel,requests}=harness(); let view;
@@ -155,7 +63,7 @@ test("the graph page is the graph only: no view switch and no second search surf
   // The canvas mock's own "focus" button is not part of the page chrome.
   const labels=view.root.findAllByType("button").filter((button)=>!["focus-first","expand-first"].includes(button.props.id)).map(textOf);
   // Besides Search: the entity list switch and the graph-layer filter (under Advanced); no second view.
-  assert.deepEqual(labels,["Search","Entity list","Manual","Configuration","Operations","Extracted"]);
+  assert.deepEqual(labels,["Taxonomy","Ontology","Search","Entity list","Manual","Configuration","Operations","Extracted"]);
   assert.equal(view.root.findAllByType("input").filter((input)=>input.props.type==="search").length,1);
   act(()=>view.unmount());
 });
@@ -170,7 +78,7 @@ test("one count line says how much is drawn; a bounded view says so; reading hel
   await act(async()=>requests[0].resolve(payload));
   const count=()=>textOf(view.root.findAll((node)=>node.props.className==="kg-bar__count")[0]);
   assert.equal(count(),"2 entities · 1 relationship");
-  assert.match(JSON.stringify(view.toJSON()),/Bounded view/);
+  assert.match(JSON.stringify(view.toJSON()),/Partial view/);
   const advanced=view.root.findAll((node)=>node.type==="details"&&String(node.props.className).includes("kg-advanced"))[0];
   assert.equal(advanced.props.open,undefined);
   assert.match(textOf(advanced),/double-click or Expand loads its neighbourhood/);
@@ -179,7 +87,7 @@ test("one count line says how much is drawn; a bounded view says so; reading hel
   act(()=>view.root.findByType("form").props.onSubmit({preventDefault(){}}));
   await act(async()=>requests[1].resolve({...payload,truncated:false,match_ids:["Jackson 2","cbor"],stats:{...payload.stats,matched_nodes:2,match_limit:150}}));
   assert.equal(count(),"2 entities · 1 relationship · 2 matches for “jackson”");
-  assert.doesNotMatch(JSON.stringify(view.toJSON()),/Bounded view/);
+  assert.doesNotMatch(JSON.stringify(view.toJSON()),/Partial view/);
   act(()=>view.unmount());
 });
 
@@ -209,15 +117,16 @@ test("a neighbourhood is named and Back restores the previous search exactly", a
   act(()=>view.unmount());
 });
 
-test("Expand adds what is new around an entity to the view; totals give the count line; nothing new is said", async()=>{
+test("Expand adds what is new around an entity to the view; the count line stays with what is visible; nothing new is said", async()=>{
   const {Panel,requests}=harness(); let view;
   act(()=>{view=TestRenderer.create(createElement(Panel,{projectId:"ws"}));});
   const base={...graph("ws","Hub"),truncated:true};
   base.stats={...base.stats,total_nodes:409,total_edges:915};
   await act(async()=>requests[0].resolve(base));
   const count=()=>textOf(view.root.findAll((node)=>node.props.className==="kg-bar__count")[0]);
-  assert.equal(count(),"1 of 409 entities · 0 of 915 relationships");
-  assert.doesNotMatch(JSON.stringify(view.toJSON()),/Bounded view/,"totals known: no bounded note");
+  assert.equal(count(),"1 entity · 0 relationships");
+  assert.doesNotMatch(JSON.stringify(view.toJSON()),/409|915/,"an older server's Workspace totals are not shown");
+  assert.match(JSON.stringify(view.toJSON()),/Partial view/,"a cut view says so, whatever totals the server sends");
   await act(async()=>view.root.findByProps({id:"expand-first"}).props.onClick());
   const ask=new URL(requests.at(-1).url,"https://local.test").searchParams;
   assert.equal(ask.get("expand_node_id"),"Hub");
@@ -229,6 +138,7 @@ test("Expand adds what is new around an entity to the view; totals give the coun
   assert.equal(view.root.findByProps({id:"canvas"}).children[0],"Hub,New one","added, the view not replaced");
   assert.equal(view.root.findByProps({id:"fresh"}).children[0],"New one","the new entity is highlighted");
   assert.match(JSON.stringify(view.toJSON()),/1 new around Hub/);
+  assert.equal(count(),"2 entities · 1 relationship","the count follows Expand");
   await act(async()=>view.root.findByProps({id:"expand-first"}).props.onClick());
   assert.equal(new URL(requests.at(-1).url,"https://local.test").searchParams.get("current_node_ids"),"Hub,New one");
   await act(async()=>requests.at(-1).resolve({...graph("ws","x"),nodes:[],state:"no_matches",mode:"expand",additive:true}));
@@ -274,6 +184,7 @@ test("Reset search and filters really resets: hidden types come back", async()=>
   await act(async()=>requests[0].resolve(payload));
   const chip=(type)=>view.root.findAll((node)=>node.type==="button"&&node.props["data-type"]===type)[0];
   act(()=>chip("Software").props.onClick({altKey:false}));
+  assert.equal(textOf(view.root.findByProps({className:"kg-bar__count"})),"1 entity · 0 relationships","hidden types are not counted");
   act(()=>chip("Database").props.onClick({altKey:false}));
   assert.match(JSON.stringify(view.toJSON()),/All entities are hidden/);
   const reset=view.root.findAll((node)=>node.type==="button"&&textOf(node)==="Reset search and filters")[0];

@@ -70,8 +70,7 @@ def test_a_bot_run_reviews_on_a_seat_first(db):
 
 @pytest.fixture
 def reachable(monkeypatch):
-    from app.services.devices import hub, seat_quota
-    from app.services.workflow_runs.runtime_target import auto
+    from app.services.devices import hub, seat_availability, seat_quota
 
     monkeypatch.setattr(hub.device_hub, "reachable", lambda device: True)
 
@@ -82,7 +81,7 @@ def reachable(monkeypatch):
         return False
 
     monkeypatch.setattr(seat_quota, "seat_limited_until", no_limit)
-    monkeypatch.setattr(auto, "seat_exhausted", not_exhausted)
+    monkeypatch.setattr(seat_availability, "seat_exhausted", not_exhausted)
 
 
 async def test_a_seat_review_takes_any_seat_device_of_the_person_without_a_known_folder(db, reachable):

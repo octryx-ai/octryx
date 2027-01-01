@@ -6,6 +6,10 @@ from typing import Any
 
 import httpx
 
+from app.services.gateway_contract.errors import (
+    GATEWAY_STATE_CONFIGURATION_INVALID,
+    GATEWAY_STATE_ENDPOINT_DENIED,
+)
 from app.services.model_gateway.litellm import build_gateway_config
 from app.services.model_gateway.litellm.client import LiteLLMGatewayHttpClient
 from app.services.model_gateway.litellm.endpoint import (
@@ -13,10 +17,6 @@ from app.services.model_gateway.litellm.endpoint import (
     ENDPOINT_DENIAL_INSECURE_OFF_LOOPBACK,
     GatewayEndpoint,
     is_cluster_internal_service_host,
-)
-from app.services.model_gateway.litellm.errors import (
-    GATEWAY_STATE_CONFIGURATION_INVALID,
-    GATEWAY_STATE_ENDPOINT_DENIED,
 )
 from app.services.model_gateway.litellm.network_path import HOP_ROLE_DIRECT_EGRESS, build_network_path_contract
 from app.services.model_gateway.litellm.readiness import gateway_configuration_reason

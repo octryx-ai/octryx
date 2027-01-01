@@ -18,9 +18,9 @@ import { autoRevisedText, type RunEvent } from "./runHistoryModel";
 import { TaskList } from "./TaskList";
 import { taskProgress } from "./taskListModel";
 import { useRunResource } from "./useRunResource";
-import { type RunAction, type RunActionValue, type WorkflowRun } from "./workflowRunTypes";
+import { type RunAction, type RunActionValue, type WorkflowRun } from "../../features/workflowRun/workflowRunTypes";
 
-const MarkdownRenderer = lazy(async () => ({ default: (await import("../MarkdownRenderer")).MarkdownRenderer }));
+const MarkdownRenderer = lazy(async () => ({ default: (await import("../../features/markdown/MarkdownRenderer")).MarkdownRenderer }));
 
 const pageTheme = (): "dark" | "light" =>
   typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";

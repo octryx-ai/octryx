@@ -59,7 +59,7 @@ test("the skill import drawer switches modes and offers upload, inspect and impo
     importFromGit: async (body) => { calls.push(["git", body]); return { imported: [] }; },
   };
   const { SkillImportDrawer } = loadStubbed("admin/components/skillCatalog/SkillImportDrawer.tsx",
-    ["../projectsTab/SettingsDrawer", "./SkillImportGit", "./SkillImportResults", "./SkillImportUpload"], {}, { "./skillCatalogApi": api });
+    ["/SettingsDrawer", "./SkillImportGit", "./SkillImportResults", "./SkillImportUpload"], {}, { "./skillCatalogApi": api });
   const imported = [];
   const view = create(createElement(SkillImportDrawer, { categories: { categories: [] }, onClose: noop, onImported: (ids) => imported.push(ids) }));
   const drawer = stubs(view, "SettingsDrawer")[0];

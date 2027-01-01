@@ -7,11 +7,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import Approval, ClarificationQuestion, DeviceJob, DeviceJobApproval, Project, Session, User
 from ...time_utils import ensure_utc
-from ..admin.governance.admin_access_service import is_global_admin
 from ..governance.approval_rule import APPROVAL_RULE_SINGLE_ADMIN, load_approval_rule
-from ..project.private_workspace import outside_foreign_private
+from ..workspace_access.private_workspace import outside_foreign_private
 
 MAX_ITEMS = 50
 # Governance review action prefix → the admin page that publishes it.

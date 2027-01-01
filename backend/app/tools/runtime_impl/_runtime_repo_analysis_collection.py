@@ -8,9 +8,9 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ._runtime_cli_helpers import _workspace_root
-from ._runtime_cwd_resolution import _resolve_cwd
 from ._runtime_readme_helpers import _build_module_descriptor, _module_summarizer
 from ._runtime_readme_rendering import _render_module_readme, _render_root_readme, _render_top_level_readme
+from .cwd_resolution import resolve_cwd
 
 # Directories that hold build output or vendored code, never modules to document.
 _SKIPPED_DIR_NAMES = {".git", "target", "node_modules", "dist", "build"}
@@ -82,7 +82,7 @@ class GenerateRepositoryReadmesTool:
             return {"error": "path is required"}
 
         try:
-            repo_path = _resolve_cwd(context.workspace_root, path_value)
+            repo_path = resolve_cwd(context.workspace_root, path_value)
         except ValueError as exc:
             return {"error": str(exc)}
 

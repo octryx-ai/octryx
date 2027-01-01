@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.models import AuditLog, Project, SystemConfig
-from app.services.knowledge.projection.workspace_classification_default import set_instance_default
-from app.services.knowledge.projection.workspace_classification_values import ClassificationValueError
+from app.services.data_classification.instance_default import ClassificationValueError, instance_default_for
+from app.services.data_classification.workspace_level import set_instance_default
 from tests.knowledge_evidence_seed_support import seed_member
 from tests.support.data_classification_settings_support import (  # noqa: F401
     _actions,
@@ -97,7 +97,6 @@ async def test_with_no_env_and_no_admin_value_the_view_names_the_built_in_preset
 @pytest.mark.asyncio
 async def test_an_invalid_stored_default_fails_closed_and_never_falls_back_to_env(client, db, env):  # noqa: F811
     from app.services.knowledge.projection.workspace_classification_default import apply_instance_default_classification
-    from app.services.knowledge.projection.workspace_classification_values import instance_default_for
 
     env.setattr(get_settings(), "knowledge_default_data_classification", "public")
     db.add(SystemConfig(key="knowledge.default_data_classification", value="classified"))

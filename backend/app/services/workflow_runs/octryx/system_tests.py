@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 
+from octryx_code_intelligence import read_diff
+
 from ....models import ToolCall
-from ...agent_gateway.tool_check import runs_shell
+from ...gateway_contract.shell_tools import runs_shell
 from ...workflow_checks.library import FAILED, PASSED, CheckResult
 from .declared_commands import UNKNOWN, full_suite_run, run_outcome
 
@@ -140,24 +142,28 @@ def _excerpt(row: ToolCall) -> str:
     return " ".join(_text(row).split())[-MAX_EXCERPT:]
 
 
-_DIFF_FILE = re.compile(r"^diff --git a/(\S+) b/(\S+)$", re.MULTILINE)
-
-
-def changed_files(change: Any) -> list[str] | None:
+def _readable_diff(change: Any) -> Any | None:
     if not isinstance(change, dict) or change.get("base_unavailable") or change.get("truncated"):
         return None
     patch = change.get("patch")
     if not isinstance(patch, str):
         return None
-    return sorted({match.group(2) for match in _DIFF_FILE.finditer(patch)})
+    diff = read_diff(patch)
+    return diff if diff.complete else None
+
+
+def changed_files(change: Any) -> list[str] | None:
+    diff = _readable_diff(change)
+    return None if diff is None else sorted({file.path for file in diff.files})
 
 
 DOC_SUFFIXES = (".md", ".txt", ".rst", ".adoc")
 
 
 def docs_only(change: Any) -> bool:
-    files = changed_files(change)
-    return bool(files) and all(name.lower().endswith(DOC_SUFFIXES) for name in files)
+    diff = _readable_diff(change)
+    # Both sides of a rename count: code moved to a document's name is a code change.
+    return bool(diff and diff.paths) and all(name.lower().endswith(DOC_SUFFIXES) for name in diff.paths)
 
 
 def system_folder(command: str) -> str:
@@ -189,46 +195,39 @@ def uncovered_change(command: str, change: Any, app_folder: str = "") -> str:
             "a user or client can observe on the running app there")
 
 
-_DEF_TEST = re.compile(r"^\+(\s*)def (test_\w+)\(")
+_DEF_TEST = re.compile(r"^(\s*)def (test_\w+)\(")
 _CHECKS = re.compile(r"\bassert\b|\bexpect\(|pytest\.raises|\.to_(be|have)_")
 _NO_OP = re.compile(r"^\s*(pass|\.\.\.|#.*|\"\"\".*\"\"\"|\'\'\'.*\'\'\'|)\s*$")
+
+
+def _empty_tests_of(added: Iterable[str]) -> list[str]:
+    found: list[str] = []
+    name, indent, body = "", 0, []
+
+    def close() -> None:
+        if name and (all(_NO_OP.match(line) for line in body) or not any(_CHECKS.search(line) for line in body)):
+            found.append(name)
+
+    for line in added:
+        if test := _DEF_TEST.match(line):
+            close()
+            name, indent, body = test.group(2), len(test.group(1)), []
+        elif name and line.strip() and len(line) - len(line.lstrip()) <= indent:
+            close()
+            name, body = "", []
+        elif name:
+            body.append(line)
+    close()
+    return found
 
 
 def empty_tests(command: str, change: Any) -> list[str]:
     folder = system_folder(command)
     if not folder or not isinstance(change, dict) or not isinstance(change.get("patch"), str):
         return []
-    found: list[str] = []
-    current_file = ""
-    name, indent, body = "", 0, []
-
-    def close() -> None:
-        if name and (all(_NO_OP.match(line) for line in body) or not any(_CHECKS.search(line) for line in body)):
-            found.append(f"{current_file}::{name}")
-
-    for raw in change["patch"].splitlines():
-        header = _DIFF_FILE.match(raw)
-        if header:
-            close()
-            current_file, name, body = header.group(2), "", []
-            continue
-        if not current_file.startswith(folder + "/"):
-            continue
-        test = _DEF_TEST.match(raw)
-        if test:
-            close()
-            name, indent, body = test.group(2), len(test.group(1)), []
-            continue
-        if not name or not raw.startswith("+"):
-            continue
-        line = raw[1:]
-        if line.strip() and len(line) - len(line.lstrip()) <= indent:
-            close()
-            name, body = "", []
-            continue
-        body.append(line)
-    close()
-    return found
+    return [f"{file.new_path}::{name}" for file in read_diff(change["patch"]).files
+            if (file.new_path or "").startswith(folder + "/")
+            for name in _empty_tests_of(line.text for line in file.lines if line.kind == "added")]
 
 
 def system_tests_result(system: Any, rows: Sequence[ToolCall], since: datetime | None, *,

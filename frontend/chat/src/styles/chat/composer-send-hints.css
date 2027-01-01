@@ -97,16 +97,8 @@
     align-items: stretch;
   }
 
-  .composer__toolbar--primary {
-    align-items: flex-start;
-  }
-
   .composer__submit {
     margin-left: auto;
-  }
-
-  .composer__toolbar-spacer {
-    display: none;
   }
 
   .composer-pill {

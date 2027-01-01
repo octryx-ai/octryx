@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.agent.providers.sampling_capabilities import model_accepts_temperature, sampling_temperature
+from app.agent.contracts.sampling import model_accepts_temperature, sampling_temperature
 
 REJECTING = (
     "claude-sonnet-5",

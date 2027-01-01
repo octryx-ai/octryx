@@ -7,15 +7,15 @@ from typing import Any
 
 import httpx
 
+from app.services.gateway_contract.errors import (
+    GATEWAY_STATE_FALLBACK_VIOLATION,
+    GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
+)
 from app.services.model_gateway.litellm import build_gateway_config
 from app.services.model_gateway.litellm.client import LiteLLMGatewayHttpClient
 from app.services.model_gateway.litellm.content_logging import (
     KEY_METADATA_RETAINED_BY_INTERNAL_PLATFORM_GATEWAY,
     VERIFIED_AGAINST_LIVE,
-)
-from app.services.model_gateway.litellm.errors import (
-    GATEWAY_STATE_FALLBACK_VIOLATION,
-    GATEWAY_STATE_RESPONSE_CONTRACT_VIOLATION,
 )
 from app.services.model_gateway.litellm.qualification import (
     FailClosedExpectation,

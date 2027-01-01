@@ -27,7 +27,7 @@ from app.services.content_detection.examination import (
 )
 from app.services.content_detection.masking import WITHHELD_TEXT
 from app.services.content_detection.scanner import DetectorSet, ScanReport, Segment
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 from tests.content_security.examination_boundary_cases import BOUNDARY_CASES
 from tests.content_security.examination_edge_cases import EDGE_CASES
 from tests.content_security.examination_final_cases import FINAL_CASES
@@ -161,7 +161,7 @@ def test_clean_entries_are_kept_apart_by_domain():
 
 def test_a_memoized_examination_is_recorded_under_the_callers_source(monkeypatch):
     from app.services.content_detection.request_examination import RequestExaminer
-    from app.services.content_security.transport import TransportRun
+    from app.services.content_detection.transport import TransportRun
 
     set_policy_runtime(PolicyRuntime())
     calls = {"count": 0}
@@ -200,7 +200,7 @@ TEXT = "deploy notes for 10.11.0.1"
 
 async def _transport(fx):
     from app.services.content_detection.request_examination import RequestExaminer
-    from app.services.content_security.transport import TransportRun
+    from app.services.content_detection.transport import TransportRun
 
     run = TransportRun(RequestExaminer(DetectorSet(builtin=frozenset({"internal_ip"})), RequestBudget()), frozenset())
     assert run.text(TEXT, "tool_result") == WITHHELD_TEXT and run.withheld == 1
@@ -219,8 +219,8 @@ async def _request_examination(fx):
 
 async def _model_call_fields(fx):
     from app.services.content_detection.request_examination import RequestExaminer
+    from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
     from app.services.content_security.format_chat_messages import provider_messages
-    from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
     from app.services.content_security.model_call_fields import RecordedRun, Reports, refusing, reports
 
     run = RecordedRun(RequestExaminer(DetectorSet(), RequestBudget()), frozenset())
@@ -234,7 +234,7 @@ async def _model_call_fields(fx):
 
 
 async def _model_call(fx):
-    from app.services.content_security.refusal import ContentPolicyRefusedError
+    from app.services.content_contract.refusal import ContentPolicyRefusedError
     from tests.content_security.test_model_call_drivers import _AnyDriver
 
     driver = _AnyDriver({"content": TEXT, "thinking": TEXT})
@@ -245,7 +245,7 @@ async def _model_call(fx):
 
 async def _decision(fx):
     from app.services.content_routing.decision import decide_model_content, scan_for
-    from app.services.policy_engine.shadow import LegacyDecision
+    from app.services.policy_evaluation.shadow import LegacyDecision
 
     scans = scan_for([Segment(TEXT, "prompt")], "ws-1")
     decision = decide_model_content(route="seat", alias="m", scans=scans, workspace_id="ws-1",
@@ -254,7 +254,7 @@ async def _decision(fx):
 
 
 async def _chat(fx):
-    from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
+    from app.services.gateway_contract.errors import LiteLLMGatewayError
     from tests.content_detection.test_examination_boundaries import _chat as governed_chat
 
     with pytest.raises(LiteLLMGatewayError) as refused:
@@ -358,7 +358,7 @@ async def _seat(fx):
 
 
 async def _chat_messages(fx):
-    from app.services.content_security.format_chat_messages import mask_chat_messages
+    from app.services.content_detection.chat_masking import mask_chat_messages
 
     masked = mask_chat_messages([{"role": "user", "content": TEXT}], DetectorSet(), frozenset({"email"}), None)
     assert masked.body[0]["content"] == WITHHELD_TEXT and masked.withheld == 1
@@ -393,7 +393,7 @@ async def _invocation_input(fx):
 
 #: consumer module → its property case (each asserts its own boundary).
 CASES = {
-    "app.services.content_security.transport": _transport,
+    "app.services.content_detection.transport": _transport,
     "app.services.content_security.model_call": _model_call,
     "app.services.content_security.enforcement_call": _model_call,
     "app.services.content_security.model_call_fields": _model_call_fields,
@@ -403,10 +403,10 @@ CASES = {
     "app.services.content_routing.tool_results": _tool_results,
     "app.services.content_routing.client_tool_results": _client_tool_results,
     "app.services.content_security.enforcement_inbound": _enforcement_inbound,
-    "app.services.model_gateway.inbound.openai_service": _openai_service,
-    "app.services.model_gateway.inbound.codex_seat": _codex_seat,
-    "app.services.model_gateway.inbound.seat": _seat,
-    "app.services.content_security.format_chat_messages": _chat_messages,
+    "app.services.gateway_requests.openai_service": _openai_service,
+    "app.services.gateway_requests.codex_seat": _codex_seat,
+    "app.services.gateway_requests.seat": _seat,
+    "app.services.content_detection.chat_masking": _chat_messages,
     "app.services.content_security.format_request_body": _request_body,
     "app.services.content_security.message_trust": _message_trust,
     "app.services.security_analyzer.content_command": _command,
@@ -424,7 +424,7 @@ CASES = {
 #: (``test_examination_guard.EDGES``).
 ALL_CASES = {**CASES, **EDGE_CASES}
 #: The cases that read the forwarded ``/openai`` Responses request (its upstream replaces the Anthropic one).
-RESPONSES_CASES = frozenset({"app.services.model_gateway.inbound.openai_service"})
+RESPONSES_CASES = frozenset({"app.services.gateway_requests.openai_service"})
 
 
 @pytest.mark.parametrize("consumer", sorted(set(ALL_CASES) - RESPONSES_CASES))

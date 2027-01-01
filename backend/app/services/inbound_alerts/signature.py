@@ -8,12 +8,16 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-# ``x-hub-signature``: Bitbucket Data Center and Bitbucket Cloud sign ``sha256=<hmac of the body>`` there (S4b SCM
-# webhooks); Bitbucket Cloud names each delivery in ``x-request-uuid``.
+from ..inbound_alert_sources.registry import PROVIDER_ALERTS
+
+# ``x-hub-signature`` carries ``sha256=<hmac of the body>`` like its ``-256`` form (S4b SCM webhooks).
 SIGNATURE_HEADERS = ("x-webhook-signature", "x-hub-signature-256", "x-hub-signature")
 TIMESTAMP_HEADER = "x-webhook-timestamp"
-DELIVERY_ID_HEADERS = ("x-webhook-delivery", "x-delivery-id", "x-request-id", "x-github-delivery",
-                       "x-gitlab-event-uuid", "x-request-uuid")
+DELIVERY_ID_HEADERS = ("x-webhook-delivery", "x-delivery-id", "x-request-id",
+                       *(name for alerts in PROVIDER_ALERTS.values() for name in alerts.delivery_headers))
+# Headers that carry the shared secret itself; a provider's own counts only while it is installed.
+TOKEN_HEADERS = ("x-webhook-secret",
+                 *(name for alerts in PROVIDER_ALERTS.values() for name in alerts.token_headers))
 TIMESTAMP_TOLERANCE_SECONDS = 300
 
 REJECT_BAD_SIGNATURE = "bad_signature"
@@ -88,8 +92,7 @@ def verify_call(
         method = "hmac" if _same(signature.lower(), sign_body(secret, body)) else None
     else:
         authorization = _header(headers, "authorization")
-        # ``X-Gitlab-Token`` is GitLab's shared secret header (S4b SCM and CI webhooks).
-        shared = _header(headers, "x-webhook-secret") or _header(headers, "x-gitlab-token")
+        shared = next((_header(headers, name) for name in TOKEN_HEADERS if _header(headers, name)), "")
         if authorization.lower().startswith("bearer "):
             method = "bearer" if _same(authorization[7:].strip(), secret) else None
         elif shared:

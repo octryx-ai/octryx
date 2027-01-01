@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { POOL_DEVICE_ID, runOnLabel, runsOnOwnDevice } from "../../src/chat/devices/executionTarget.ts";
+import { POOL_DEVICE_ID, runOnLabel, runsOnOwnDevice } from "../../src/features/devices/executionTarget.ts";
 
 const device = (deviceId) => ({ kind: "device", deviceId, folder: "/workspace", profile: "governed" });
 

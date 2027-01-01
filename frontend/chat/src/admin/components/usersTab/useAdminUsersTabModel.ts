@@ -11,8 +11,8 @@ import {
 import { useAdminEffectiveAccess } from "./useAdminEffectiveAccess";
 import { useAdminIdentityProviders } from "./useAdminIdentityProviders";
 import { useAdminUserApiKeys } from "./useAdminUserApiKeys";
-import type { useConfirmAction } from "../confirm/useConfirmAction";
-import type { AdminUsersTabCtx } from "./identityTypes";
+import type { useConfirmAction } from "../../../features/confirm/useConfirmAction";
+import type { AdminUserRow, AdminUsersTabCtx } from "./identityTypes";
 
 export type AdminUsersSection = "users" | "roles" | "groups" | "providers" | "access";
 
@@ -40,9 +40,23 @@ function publicCatalogState(c: ReturnType<typeof useIdentityCatalogState>) {
 function publicAccountsState(a: ReturnType<typeof useUserAccountsState>) {
   return {
     userQuery: a.userQuery, setUserQuery: a.setUserQuery, userStatusFilter: a.userStatusFilter,
-    setUserStatusFilter: a.setUserStatusFilter, editingUser: a.editingUser, setEditingUser: a.setEditingUser,
+    setUserStatusFilter: a.setUserStatusFilter, editingUser: a.editingUser,
     userActionLoading: a.userActionLoading, userActionError: a.userActionError, oidcIdentities: a.oidcIdentities,
     oidcIdentityLoading: a.oidcIdentityLoading, oidcIdentityError: a.oidcIdentityError,
+  };
+}
+
+/** Closing the editor (no user) also closes the API key dialog and drops the loaded identities. */
+function editingUserSetter(accounts: ReturnType<typeof useUserAccountsState>, closeApiKeyDialog: () => void) {
+  return (user: AdminUserRow | null) => {
+    if (!user) {
+      accounts.editGeneration.current += 1;
+      closeApiKeyDialog();
+      accounts.setOidcIdentities([]);
+      accounts.setOidcIdentityLoading(false);
+      accounts.setOidcIdentityError(null);
+    }
+    accounts.setEditingUser(user);
   };
 }
 
@@ -92,6 +106,7 @@ export function useAdminUsersTabModel({
 
   return {
     ...publicCatalogState(catalog), ...publicAccountsState(accounts),
+    setEditingUser: editingUserSetter(accounts, userApiKeys.closeApiKeyDialog),
     accessRows, accessLoading, accessError, loadAccessDiagnostics, userApiKeys, identityProviders,
     loadIdentityProviders, roleNames, filteredUsers, loadRoles, loadGroups,
     ...roleActions, ...groupActions, ...userActions,

@@ -7,12 +7,13 @@ import json
 import uuid
 
 from app.models import Project
-from app.services.approval.resolution_service import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.mcp_session_surface import BASIC_TOOLS
 from app.tools.registry import TOOL_REGISTRY
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 from tests.mcp_claude_code_parity_support import SCOPES, _gateway_session, _native
 from tests.mcp_native_support import mcp_request, native_token
+from tests.services.governance.test_session_mcp_change_tools import _world as _checked_world
 
 
 async def _world(db, monkeypatch, *, denied: tuple[str, ...] = ()):
@@ -94,7 +95,8 @@ async def test_a_moved_tool_the_workspace_policy_hides_stays_unreachable_with_kn
 
 
 async def test_a_write_waits_for_a_persons_approval_in_octryx_then_the_repeat_runs(db, monkeypatch):
-    token, headers, member = await _world(db, monkeypatch)
+    world = await _checked_world(db, monkeypatch)  # its launcher's tool check ran: an unchecked session only reads
+    token, headers, member = world.token, world.headers, world.member
     ran: list[dict] = []
 
     async def execute(params, context):

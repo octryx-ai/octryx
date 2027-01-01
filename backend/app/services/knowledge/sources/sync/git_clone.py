@@ -23,6 +23,7 @@ from ....git_http_auth import basic_askpass_env, bearer_header_env
 from ....outbound_egress import CONNECTION_BITBUCKET, connection_rule
 from ....outbound_egress.target_check import check_connection_target
 from ....outbound_url_policy import OutboundURLPolicyError
+from ....repository_hosts import SHA
 from .contract import (
     REASON_EGRESS_REFUSED,
     REASON_REPOSITORY_EMPTY,
@@ -33,7 +34,6 @@ from .contract import (
     REASON_SOURCE_UNAVAILABLE,
     ConnectorError,
 )
-from .git_hosts import SHA
 
 DEFAULT_TIMEOUT_SECONDS = 300.0
 _CHUNK = 64 * 1024

@@ -1,19 +1,22 @@
 import { createPortal } from "react-dom";
 
+import { text, useLocale } from "../i18n/index";
 import { ThreadDeviceBadge, ThreadMarker } from "./ThreadRowParts";
-import { getThreadSignalKind, threadMarkerKind, threadSignalLabel } from "./threadSignalKind";
+import { threadSignalLabel } from "./threadSignalKind";
+import { threadStatusKind } from "./threadStatus";
+import { threadStatusLabel } from "./threadStatusText";
 import { ThreadFolderIcon } from "./threadSidebarIcons";
 import { threadTimeLabel } from "./threadTime";
 import type { ThreadHoverState } from "./useThreadHoverCard";
 
 export function ThreadHoverCard({ hover }: { hover: ThreadHoverState | null }) {
+  const locale = useLocale();
   if (!hover) {
     return null;
   }
   const { thread } = hover;
-  const kind = getThreadSignalKind(thread);
-  const marker = threadMarkerKind(kind);
-  const time = threadTimeLabel(thread.lastActivityAt ?? thread.startedAt);
+  const kind = threadStatusKind(thread);
+  const time = threadTimeLabel(thread.lastActivityAt ?? thread.startedAt, new Date(), locale);
   return createPortal(
     <div className="thread-hovercard" role="tooltip" style={{ top: hover.top, left: hover.left }}>
       <strong>{thread.title}</strong>
@@ -24,15 +27,22 @@ export function ThreadHoverCard({ hover }: { hover: ThreadHoverState | null }) {
           {time ? ` · ${time}` : ""}
         </span>
       </div>
-      {marker ? (
-        <div>
-          <ThreadMarker kind={kind} stopReason={thread.latestTurnStopReason} />
-          <span>{threadSignalLabel(kind, thread.latestTurnStopReason)}</span>
-        </div>
-      ) : null}
+      <div>
+        <ThreadMarker kind={kind} stopReason={thread.latestTurnStopReason} />
+        <span>{threadSignalLabel(kind, thread.latestTurnStopReason, locale) ?? threadStatusLabel(kind, locale)}</span>
+      </div>
       {thread.executionTarget?.kind === "device" ? (
         <div>
-          <ThreadDeviceBadge deviceName={`Run on: ${thread.executionTarget.deviceName}`} full />
+          <ThreadDeviceBadge full
+            deviceName={`${text(locale, "Run on", "Ausführen auf")}: ${thread.executionTarget.deviceName}`} />
+        </div>
+      ) : null}
+      {thread.executionTarget?.modelRequested ? (
+        <div>
+          <span>
+            {text(locale, `Runs on ${thread.executionTarget.model} instead of ${thread.executionTarget.modelRequested}`,
+              `Läuft mit ${thread.executionTarget.model} statt ${thread.executionTarget.modelRequested}`)}
+          </span>
         </div>
       ) : null}
     </div>,

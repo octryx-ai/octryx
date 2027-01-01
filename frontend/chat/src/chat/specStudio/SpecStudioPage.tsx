@@ -11,7 +11,8 @@ import { StudioDesign } from "./StudioDesign";
 import { StudioOverview } from "./StudioOverview";
 import { StudioQuestions } from "./StudioQuestions";
 import { StudioRules } from "./StudioRules";
-import { useSpecStudio } from "./useSpecStudio";
+import type { StudioPayload } from "./specStudioModel";
+import { useSpecStudio, type SpecStudioHandle } from "./useSpecStudio";
 import "./spec-studio.css";
 
 // The Spec Studio (16./): the product owner sees the spec instead of reading it — a live mock of the
@@ -41,27 +42,34 @@ function Section({ id, number, title, purpose, children }: { id: string; number:
   );
 }
 
-export function SpecStudioPage({ runId, onBack }: { runId: string; onBack: () => void }) {
-  const studio = useSpecStudio(runId);
+// The section on screen: it follows the scrolling, and `go` scrolls to a chosen one.
+function useActiveSection(payload: StudioPayload | null) {
   const [active, setActive] = useState("overview");
   const page = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!studio.payload || typeof IntersectionObserver === "undefined") return undefined;
+    if (!payload || typeof IntersectionObserver === "undefined") return undefined;
     const observer = new IntersectionObserver((entries) => {
       const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
       if (visible) setActive(visible.target.id.replace("studio-", ""));
     }, { rootMargin: "-120px 0px -60% 0px" });
     page.current?.querySelectorAll(".studio-section").forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [studio.payload]);
+  }, [payload]);
 
   const go = (key: string) => {
     setActive(key);
     document.getElementById(`studio-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  return { active, page, go };
+}
+
+export function SpecStudioPage({ runId, onBack }: { runId: string; onBack: () => void }) {
+  const studio = useSpecStudio(runId);
   const { payload } = studio;
+  const { active, page, go } = useActiveSection(payload);
+
   if (!payload) {
     return (
       <main className="studio-page" data-testid="spec-studio">
@@ -88,26 +96,32 @@ export function SpecStudioPage({ runId, onBack }: { runId: string; onBack: () =>
         <SegmentedTabs label="Spec Studio sections" idPrefix="studio" size="small" value={active} onChange={go}
           tabs={SECTIONS.map((s) => ({ ...s, count: s.key === "approve" && open ? open : undefined }))} />
       </div>
-      <div className="studio-sections">
-        <Section id="overview" number={1} title="Overview" purpose="What is built, in which stories, and what is left out.">
-          <StudioOverview payload={payload} />
-        </Section>
-        <Section id="design" number={2} title="Design: change it and see it" purpose="Pick a direction, adjust colours and corners, click through the real screens. Comment mode pins a note on any element.">
-          <StudioDesign payload={payload} studio={studio} />
-        </Section>
-        <Section id="questions" number={3} title="Questions for you" purpose="The proposal is preselected. What you choose lands in SPEC.md as a decision.">
-          <StudioQuestions payload={payload} studio={studio} />
-        </Section>
-        <Section id="rules" number={4} title="Rules with examples" purpose="Each worked example becomes a test. Change a value and the spec phase recomputes it.">
-          <StudioRules payload={payload} studio={studio} />
-        </Section>
-        <Section id="acceptance" number={5} title="Acceptance criteria" purpose="Every story is measured against these. Mark one Change and it goes back to the spec phase.">
-          <StudioAcceptance payload={payload} studio={studio} />
-        </Section>
-        <Section id="approve" number={6} title="Approve" purpose="Approval freezes this version and its mock as the review baseline and starts the stories.">
-          <StudioApprove payload={payload} studio={studio} onShowPoint={(section) => go(POINT_SECTION[section] ?? "overview")} />
-        </Section>
-      </div>
+      <StudioSections payload={payload} studio={studio} go={go} />
     </main>
+  );
+}
+
+function StudioSections({ payload, studio, go }: { payload: StudioPayload; studio: SpecStudioHandle; go: (key: string) => void }) {
+  return (
+    <div className="studio-sections">
+      <Section id="overview" number={1} title="Overview" purpose="What is built, in which stories, and what is left out.">
+        <StudioOverview payload={payload} />
+      </Section>
+      <Section id="design" number={2} title="Design: change it and see it" purpose="Pick a direction, adjust colours and corners, click through the real screens. Comment mode pins a note on any element.">
+        <StudioDesign payload={payload} studio={studio} />
+      </Section>
+      <Section id="questions" number={3} title="Questions for you" purpose="The proposal is preselected. What you choose lands in SPEC.md as a decision.">
+        <StudioQuestions payload={payload} studio={studio} />
+      </Section>
+      <Section id="rules" number={4} title="Rules with examples" purpose="Each worked example becomes a test. Change a value and the spec phase recomputes it.">
+        <StudioRules payload={payload} studio={studio} />
+      </Section>
+      <Section id="acceptance" number={5} title="Acceptance criteria" purpose="Every story is measured against these. Mark one Change and it goes back to the spec phase.">
+        <StudioAcceptance payload={payload} studio={studio} />
+      </Section>
+      <Section id="approve" number={6} title="Approve" purpose="Approval freezes this version and its mock as the review baseline and starts the stories.">
+        <StudioApprove payload={payload} studio={studio} onShowPoint={(section) => go(POINT_SECTION[section] ?? "overview")} />
+      </Section>
+    </div>
   );
 }

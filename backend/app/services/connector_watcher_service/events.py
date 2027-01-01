@@ -5,17 +5,18 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import normalize_event
+
 from ...models import ConnectorWatcher, ConnectorWatcherEvent
 from ...time_utils import utc_now
-from ..connector_watcher_bitbucket import normalize_bitbucket_event
 from ..connector_watcher_rules import evaluate_connector_watcher_rules_for_event
-from ..connector_watcher_source_events import normalize_source_event
 from ..engineering_knowledge import invalidate_engineering_knowledge_for_watcher_event
 from ..secure_work.external_activity import link_connector_watcher_event_to_secure_work
-from ..secure_work.jira_values import blank_to_none, object_value, parse_datetime
+from ..secure_work.work_item_values import blank_to_none, object_value, parse_datetime
 from .common import _bounded_int, _health, _increment_health, _payload_hash, _redact, _retry_policy
 
 
@@ -109,13 +110,14 @@ def _normalize_event(watcher: ConnectorWatcher, payload: dict[str, Any], *, sour
     actor = blank_to_none(payload.get("actor") or payload.get("user") or payload.get("author"))
     occurred_at = parse_datetime(payload.get("occurred_at") or payload.get("timestamp") or payload.get("created_at"))
     payload_hash = _payload_hash(payload)
-    scope = object_value(payload.get("scope")) or dict(watcher.scope_json or {})
+    scope = dict(watcher.scope_json or {})
+    if not watcher.provider_type.startswith("sdk."):
+        scope = object_value(payload.get("scope")) or scope
     raw_payload_ref = blank_to_none(payload.get("raw_payload_ref"))
-    provider_normalized: dict[str, Any] = {}
-    if watcher.provider_type == "bitbucket":
-        provider_normalized = normalize_bitbucket_event(payload, watcher_scope=scope)
-    elif watcher.provider_type in {"jira", "confluence", "knowledge"}:
-        provider_normalized = normalize_source_event(payload, provider_type=watcher.provider_type, watcher_scope=scope)
+    try:
+        provider_normalized = normalize_event(watcher.provider_type, payload, scope)
+    except ValueError:
+        raise HTTPException(422, "Invalid connector event envelope") from None
     if provider_normalized:
         event_type = str(provider_normalized.get("event_type") or event_type).strip()[:160]
         external_id = blank_to_none(provider_normalized.get("external_id") or external_id)
@@ -123,8 +125,6 @@ def _normalize_event(watcher: ConnectorWatcher, payload: dict[str, Any], *, sour
         occurred_at = provider_normalized.get("occurred_at") or occurred_at
         scope = object_value(provider_normalized.get("scope")) or scope
     normalized_provider_payload = dict(provider_normalized.get("normalized") or {})
-    if watcher.provider_type == "bitbucket" and normalized_provider_payload:
-        normalized_provider_payload = {"bitbucket": normalized_provider_payload}
     return {
         "event_type": event_type or "generic.event",
         "external_id": external_id,

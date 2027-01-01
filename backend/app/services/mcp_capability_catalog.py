@@ -17,17 +17,17 @@ from .mcp_capability_contract import (
     mcp_capability_contract,
     server_identifier_error,
 )
+from .mcp_capability_identity import (
+    MCP_CAPABILITY_REVIEW_STATE_NEEDS_REVIEW,
+    mcp_capability_binding_key,
+    normalized_mcp_server_name,
+)
 from .mcp_capability_mirror_rows import (
     load_existing_bindings,
     load_existing_types,
     new_capability_binding,
     refresh_capability_binding,
     upsert_capability_type,
-)
-from .mcp_governance.capability_policy import (
-    MCP_CAPABILITY_REVIEW_STATE_NEEDS_REVIEW,
-    mcp_capability_binding_key,
-    normalized_mcp_server_name,
 )
 
 

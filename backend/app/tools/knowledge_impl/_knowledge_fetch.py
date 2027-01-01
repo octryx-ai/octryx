@@ -6,11 +6,12 @@ from typing import Any
 
 import httpx
 
+from app.services.mcp_server_catalog import server_catalog
 from app.tools.context import ToolContext
 
+from ...services.html_markdown import html_to_markdown, strip_html
 from ...services.outbound_egress.public_web import public_web_client
 from ...time_utils import utc_now_aware
-from ..markup import html_to_markdown, strip_html
 
 _MAX_FETCH_CONTENT_CHARS = 24_000
 _MAX_EXCERPT_CHARS = 1_200
@@ -27,8 +28,6 @@ class _FetchAbortedError(Exception):
 
 
 async def _connect_mcp_server(context: ToolContext, server_name: str) -> None:
-    from app.web._helpers.context_runtime import _MCP_CATALOG
-
     from ...plugins.mcp.client import mcp_client_manager
     from ...services.mcp_server_registry_connections import connect_mcp_server, mcp_server_is_connected
     from ...services.mcp_workspace_context import resolve_workspace_context
@@ -51,7 +50,7 @@ async def _connect_mcp_server(context: ToolContext, server_name: str) -> None:
             context.db,
             name=server_name,
             workspace_id=workspace.workspace_id,
-            catalog=_MCP_CATALOG,
+            catalog=server_catalog(),
             actor_user_id=context.user_id,
             mcp_client_manager=mcp_client_manager,
         )

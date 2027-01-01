@@ -1,0 +1,56 @@
+PRESET = {
+    "label": "Jira",
+    "description": (
+        "Jira Cloud or Server/Data Center: base URL and authentication (Atlassian Cloud email and API "
+        "token, username and password, personal access token, or OpenID Connect client credentials)."
+    ),
+    "fields": [
+        "jira_url",
+        "jira_auth_mode",
+        "jira_email",
+        "jira_token",
+        "jira_username",
+        "jira_password",
+        "jira_oidc_token_url",
+        "jira_oidc_client_id",
+        "jira_oidc_client_secret",
+        "jira_oidc_scope",
+        "jira_oidc_audience",
+        "jira_oidc_client_auth",
+        "jira_allowed_projects",
+    ],
+    "secret_fields": ["jira_token", "jira_password", "jira_oidc_client_secret"],
+    "tools": [
+        {"name": "search_jira_tickets", "description": "Search tickets via JQL"},
+        {"name": "get_jira_ticket", "description": "Get ticket details by key"},
+        {"name": "search_jira_users", "description": "Search valid Jira users for assignment"},
+        {"name": "list_jira_issue_types", "description": "List the issue types allowed in a project"},
+        {"name": "list_jira_priorities", "description": "List available Jira priorities"},
+        {"name": "list_jira_transitions", "description": "List available status transitions"},
+        {"name": "transition_jira_ticket", "description": "Move ticket to a new status"},
+        {"name": "add_jira_comment", "description": "Add a comment to a ticket"},
+        {"name": "create_jira_ticket", "description": "Create a new issue"},
+        {"name": "update_jira_ticket", "description": "Update fields (fixVersion, assignee, story points …)"},
+        {"name": "list_jira_versions", "description": "List project versions/releases"},
+        {"name": "create_jira_version", "description": "Create a new release/version"},
+        {"name": "release_jira_version", "description": "Mark a version as released"},
+        {
+            "name": "create_jira_release_bundle",
+            "description": "Create a release and coordinate related tickets in one operation",
+        },
+        {
+            "name": "create_jira_sprint_bundle",
+            "description": "Create a release, sprint, tickets, and sprint assignment in one operation",
+        },
+        {"name": "list_jira_boards", "description": "List Scrum/Kanban boards"},
+        {"name": "list_jira_sprints", "description": "List sprints of a board"},
+        {"name": "create_jira_sprint", "description": "Create or update a sprint on a board"},
+        {"name": "get_sprint_issues", "description": "List issues in a sprint"},
+        {"name": "add_issues_to_sprint", "description": "Assign issues to a sprint"},
+    ],
+    "example": {
+        "jira_auth_mode": "oidc_client_credentials",
+        "jira_oidc_client_auth": "client_secret_post",
+        "jira_allowed_projects": ["PROJ1", "PROJ2"],
+    },
+}

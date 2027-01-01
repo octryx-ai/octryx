@@ -6,16 +6,14 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from app.agent.runtime.runtime_errors import (
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.runtime_errors import (
     CLASSIFICATION_SOURCE_EXPLICIT,
     NON_FALLBACKABLE_RUNTIME_ERROR_CLASSES,
     RUNTIME_ERROR_FALLBACK_VIOLATION,
     RUNTIME_ERROR_PROVIDER_INIT,
-    classify_runtime_error,
 )
-from app.services.model_gateway.litellm import LiteLLMGatewayError
-from app.services.model_gateway.litellm.client import ENDPOINT_DENIAL_REDIRECTED
-from app.services.model_gateway.litellm.errors import (
+from app.services.gateway_contract.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_FALLBACK_VIOLATION,
     GATEWAY_STATE_RATE_LIMITED,
@@ -23,6 +21,8 @@ from app.services.model_gateway.litellm.errors import (
     GATEWAY_STATE_UNAUTHORIZED,
     GATEWAY_STATE_UNAVAILABLE,
 )
+from app.services.model_gateway.litellm import LiteLLMGatewayError
+from app.services.model_gateway.litellm.client import ENDPOINT_DENIAL_REDIRECTED
 from tests.model_gateway.conftest import (
     ALIAS,
     BASE_URL,

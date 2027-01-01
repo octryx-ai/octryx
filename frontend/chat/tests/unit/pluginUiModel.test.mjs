@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bridgeContext, bridgeRequestError, clampHeight, collectSlots, confirmationOf, frameLoadError, frameSrc, methodAllowed, pagesOfArea, parseSlotKey, readBridgeOutcome, readFrameMessage, slotsOf, themeTokens, toolWords } from "../../src/admin/components/plugins/pluginUiModel.ts";
-import { settingsDraft, settingsErrorText, settingsFields, settingsPayload } from "../../src/admin/components/plugins/pluginSettingsModel.ts";
+import { bridgeContext, bridgeRequestError, clampHeight, collectSlots, confirmationOf, frameLoadError, frameSrc, methodAllowed, pagesOfArea, parseSlotKey, readBridgeOutcome, readFrameMessage, slotsOf, themeTokens, toolWords } from "../../src/features/plugins/pluginUiModel.ts";
+import { settingsDraft, settingsErrorText, settingsFields, settingsPayload } from "../../src/features/plugins/pluginSettingsModel.ts";
 
 const refusal = (status, code, message) => Object.assign(new Error(message || code), { status, code });
 

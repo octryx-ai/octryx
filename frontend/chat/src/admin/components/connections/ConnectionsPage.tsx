@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { TimeText } from "../../utils/TimeText";
-import { useAdminNavigation } from "../../adminNavigation";
-import { AdminHeaderActions } from "../AdminHeaderSlot";
+import { text as t, useLocale, type Locale } from "../../../i18n/index";
+import { TimeText } from "../../../features/format/TimeText";
+import { useInstalledConnectors } from "../../../features/connectors/installedConnectors";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { providerModels } from "../../providers/installedModels";
+import { isInstalled } from "../../config/installedProviders";
+import { AdminHeaderActions } from "../../../features/navigation/AdminHeaderSlot";
 import { DataTable, type DataTableColumn } from "../../../layout/DataTable";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { SegmentedTabs } from "../../../layout/SegmentedTabs";
@@ -32,10 +36,7 @@ import "./connections.css";
 
 export const CONNECTIONS_PENDING = "Connections arrive with the central configuration.";
 
-const STATE_FILTERS: Array<{ key: "all" | ConnectionState; label: string }> = [
-  { key: "all", label: "All" }, { key: "failing", label: "Failing" }, { key: "untested", label: "Not tested" },
-  { key: "ok", label: "Working" }, { key: "disabled", label: "Off" },
-];
+const STATE_FILTERS: Array<"all" | ConnectionState> = ["all", "failing", "untested", "ok", "disabled"];
 
 function readAddress() {
   return typeof window === "undefined" ? { id: "", page: false } : readConnectionAddress(window.location.search);
@@ -77,32 +78,55 @@ function useConnectionsState() {
   return { result, stateFilter, setStateFilter, typeFilter, setTypeFilter, open, setOpen, adding, setAdding, connectionTypes, load };
 }
 
-function connectionColumns(connectionTypes: ConnectionType[]): DataTableColumn<ConnectionRow>[] {
+// The loaded connections, their types, and what the filters show and count.
+function useConnectionRows(result: ListResult | null, typeFilter: string, stateFilter: "all" | ConnectionState) {
+  const rows = useMemo(() => (result?.kind === "ok" ? result.connections : []), [result]);
+  const types = useMemo(() => Array.from(new Set(rows.map((row) => row.type))).sort(), [rows]);
+  // The state counts follow the type filter, so each one is what choosing that state shows.
+  const ofType = rows.filter((row) => !typeFilter || row.type === typeFilter);
+  const inState = (key: "all" | ConnectionState) => ofType.filter((row) => key === "all" || row.state === key);
+  const shown = inState(stateFilter);
+  const counts = (key: "all" | ConnectionState) => inState(key).length;
+  return { rows, types, shown, counts };
+}
+
+function connectionColumns(connectionTypes: ConnectionType[], locale: Locale): DataTableColumn<ConnectionRow>[] {
   return [
     { key: "name", header: "Name", grow: true, render: (row) => (
-      <>{row.name}{row.canEdit ? null : <span className="connections__readonly" title="Managed by the platform"> · read only</span>}</>
+      <>{row.name}{row.canEdit ? null : (
+        <span className="connections__readonly" title={t(locale, "Managed by the platform", "Von der Plattform verwaltet")}>
+          {t(locale, " · read only", " · schreibgeschützt")}
+        </span>
+      )}</>
     ) },
-    { key: "type", header: "Type", nowrap: true, render: (row) => typeLabel(row.type, connectionTypes) },
-    { key: "state", header: "State", nowrap: true, render: (row) => {
-      const word = stateWord(row.state);
+    { key: "type", header: t(locale, "Type", "Typ"), nowrap: true, render: (row) => typeLabel(row.type, connectionTypes) },
+    { key: "state", header: t(locale, "State", "Status"), nowrap: true, render: (row) => {
+      const word = stateWord(row.state, locale);
       return <StatusLabel label={word.label} tone={word.tone} title={row.stateReason || undefined} />;
     } },
-    { key: "available", header: "Available in", nowrap: true, render: (row) => availableInText(row.availableIn, row.workspaces) },
-    { key: "uses", header: "Uses", nowrap: true, render: (row) => usesText(row.uses) },
-    { key: "deviations", header: "Deviations", nowrap: true, align: "end", render: (row) => (row.deviationCount ? String(row.deviationCount) : "—") },
-    { key: "tested", header: "Last tested", nowrap: true, render: (row) => <TimeText value={row.lastTestedAt} mode="recent" fallback="Never" /> },
+    { key: "available", header: t(locale, "Available in", "Verfügbar in"), nowrap: true,
+      render: (row) => availableInText(row.availableIn, row.workspaces, locale) },
+    { key: "uses", header: t(locale, "Uses", "Verwendung"), nowrap: true, render: (row) => usesText(row.uses, locale) },
+    { key: "deviations", header: t(locale, "Deviations", "Abweichungen"), nowrap: true, align: "end",
+      render: (row) => (row.deviationCount ? String(row.deviationCount) : "—") },
+    { key: "tested", header: t(locale, "Last tested", "Zuletzt getestet"), nowrap: true,
+      render: (row) => <TimeText value={row.lastTestedAt} mode="recent" fallback={t(locale, "Never", "Nie")} /> },
   ];
 }
 
 function ConnectionsPending({ onOpenConnectors }: { onOpenConnectors: () => void }) {
+  const locale = useLocale();
+  const installed = useInstalledConnectors();
   return (
     <section className="connections" data-testid="connections-pending">
-      <EmptyLine text={CONNECTIONS_PENDING} testId="connections-pending-line" />
+      <EmptyLine text={t(locale, CONNECTIONS_PENDING, "Verbindungen kommen mit der zentralen Konfiguration.")} testId="connections-pending-line" />
       <p className="connections__links">
-        <span>Today in:</span>
+        <span>{t(locale, "Today in:", "Derzeit unter:")}</span>
         <button type="button" className="ds-link-button" onClick={onOpenConnectors}>Connectors</button>
         <a href="/chat?area=coding&coding_view=repositories&return_to=admin-connections">Repositories</a>
-        <a href="/chat?area=work&work_view=writeback&return_to=admin-connections">Jira write-back</a>
+        {providerModels.map(({ key, connectionLink }) => connectionLink && isInstalled(installed, key) ? (
+          <a key={key} href={connectionLink.href}>{connectionLink.label(locale)}</a>
+        ) : null)}
       </p>
     </section>
   );
@@ -119,15 +143,16 @@ type ConnectionsFiltersProps = {
 };
 
 function ConnectionsFilters({ stateFilter, setStateFilter, typeFilter, setTypeFilter, types, connectionTypes, counts }: ConnectionsFiltersProps) {
+  const locale = useLocale();
   return (
     <div className="connections__filters">
-      <SegmentedTabs label="State" size="small" idPrefix="connections-state" value={stateFilter} testId="connections-state-filter"
-        tabs={STATE_FILTERS.map((filter) => ({ key: filter.key, label: filter.label, count: counts(filter.key) }))}
+      <SegmentedTabs label={t(locale, "State", "Status")} size="small" idPrefix="connections-state" value={stateFilter} testId="connections-state-filter"
+        tabs={STATE_FILTERS.map((key) => ({ key, label: key === "all" ? t(locale, "All", "Alle") : stateWord(key, locale).label, count: counts(key) }))}
         onChange={(key) => setStateFilter(key as "all" | ConnectionState)} />
       {types.length > 1 ? (
-        <select className="admin-panel__input connections__type-filter" aria-label="Type" value={typeFilter}
+        <select className="admin-panel__input connections__type-filter" aria-label={t(locale, "Type", "Typ")} value={typeFilter}
           onChange={(event) => setTypeFilter(event.target.value)} data-testid="connections-type-filter">
-          <option value="">All types</option>
+          <option value="">{t(locale, "All types", "Alle Typen")}</option>
           {types.map((type) => <option key={type} value={type}>{typeLabel(type, connectionTypes)}</option>)}
         </select>
       ) : null}
@@ -136,17 +161,19 @@ function ConnectionsFilters({ stateFilter, setStateFilter, typeFilter, setTypeFi
 }
 
 function ConnectionsHeaderActions({ onConnectorSettings, onAdd }: { onConnectorSettings: () => void; onAdd: () => void }) {
+  const locale = useLocale();
   return (
     <AdminHeaderActions>
       <button type="button" className="admin-panel__action-btn" onClick={onConnectorSettings}
-        data-testid="connections-connector-settings">Connector settings</button>
+        data-testid="connections-connector-settings">{t(locale, "Connector settings", "Connector-Einstellungen")}</button>
       <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary" onClick={onAdd}
-        data-testid="connections-add">Add connection</button>
+        data-testid="connections-add">{t(locale, "Add connection", "Verbindung hinzufügen")}</button>
     </AdminHeaderActions>
   );
 }
 
 export function ConnectionsPage({ projects, isAdmin = false }: { projects: WorkspaceRef[]; isAdmin?: boolean }) {
+  const locale = useLocale();
   const { openAdminTab } = useAdminNavigation();
   const {
     result, stateFilter, setStateFilter, typeFilter, setTypeFilter, open, setOpen, adding, setAdding, connectionTypes, load,
@@ -161,10 +188,7 @@ export function ConnectionsPage({ projects, isAdmin = false }: { projects: Works
     openAdminTab("connectors");
   };
 
-  const rows = useMemo(() => (result?.kind === "ok" ? result.connections : []), [result]);
-  const types = useMemo(() => Array.from(new Set(rows.map((row) => row.type))).sort(), [rows]);
-  const shown = rows.filter((row) => (stateFilter === "all" || row.state === stateFilter) && (!typeFilter || row.type === typeFilter));
-  const counts = (key: "all" | ConnectionState) => rows.filter((row) => key === "all" || row.state === key).length;
+  const { rows, types, shown, counts } = useConnectionRows(result, typeFilter, stateFilter);
 
   if (result?.kind === "needs_configuration") return <ConnectionsPending onOpenConnectors={() => openAdminTab("connectors")} />;
 
@@ -179,17 +203,19 @@ export function ConnectionsPage({ projects, isAdmin = false }: { projects: Works
     <section className="connections" data-testid="connections-page">
       <ConnectionsHeaderActions onConnectorSettings={() => openConnectorSettings()} onAdd={() => setAdding(true)} />
       {result?.kind === "error" ? (
-        <EmptyLine text={result.message} action={{ label: "Try again", onClick: () => void load() }} testId="connections-error" />
+        <EmptyLine text={result.message} action={{ label: t(locale, "Try again", "Erneut versuchen"), onClick: () => void load() }} testId="connections-error" />
       ) : (
         <>
           <ConnectionsFilters stateFilter={stateFilter} setStateFilter={setStateFilter} typeFilter={typeFilter} setTypeFilter={setTypeFilter}
             types={types} connectionTypes={connectionTypes} counts={counts} />
           <DataTable<ConnectionRow>
-            label="Connections" testId="connections-table" loading={result === null}
+            label={t(locale, "Connections", "Verbindungen")} testId="connections-table" loading={result === null}
+            loadingLabel={t(locale, "connections", "Verbindungen")}
             rows={shown} rowKey={(row) => row.id} selectedKey={open.id || null} onOpen={(row) => select(row.id)}
-            empty={rows.length ? { text: "No connection matches this filter." }
-              : { text: "No connection yet.", action: { label: "Add connection", onClick: () => setAdding(true) } }}
-            columns={connectionColumns(connectionTypes)}
+            empty={rows.length ? { text: t(locale, "No connection matches this filter.", "Keine Verbindung entspricht diesem Filter.") }
+              : { text: t(locale, "No connection yet.", "Noch keine Verbindung."),
+                  action: { label: t(locale, "Add connection", "Verbindung hinzufügen"), onClick: () => setAdding(true) } }}
+            columns={connectionColumns(connectionTypes, locale)}
           />
         </>
       )}

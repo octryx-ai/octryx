@@ -23,7 +23,7 @@ import {
   resumeResultText,
   riskPatch,
   unattendedToolProblem,
-} from "../../src/admin/components/securityControls/securityControlsModel.ts";
+} from "../../src/features/securityControls/securityControlsModel.ts";
 import { readPolicy, workspaceApprovalBody } from "../../src/admin/components/toolApprovals/toolApprovalsModel.ts";
 
 const refusal = (status, code, message = "") => Object.assign(new Error(message), { status, code });
@@ -143,7 +143,7 @@ test("rendered reporter questions: a person confirms, the route is posted once, 
     { status: 403, body: { detail: "Work management requires admin or operation role" } },
   ];
   const srv = server(() => answers.shift());
-  const props = { workItemId: "wi 1", analysisId: "an-1", questions: ["Q1?", "Q2?"], initial: { state: "proposed", questions: 2 } };
+  const props = { workItemId: "wi 1", analysisId: "an-1", questions: ["Q1?", "Q2?"], initial: { state: "proposed", questions: 2 }, installed: true };
   const view = await render("chat/work/incident/ReporterQuestions.tsx", "ReporterQuestions", srv, props);
   try {
     assert.match(text(byTestId(view, "analysis-questions-state")[0]), /nothing was posted/);

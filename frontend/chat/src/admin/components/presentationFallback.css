@@ -5,7 +5,7 @@
   margin-bottom: 1rem;
 }
 
-.presentation-fallback h3 {
+.presentation-fallback h2 {
   margin: 0;
   color: var(--text);
   font-size: var(--ds-text-md);

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.compatibility.knowledge import stored_page_label
+
 from .diff_lines import FileChange
 
 
@@ -80,7 +82,8 @@ def footer(facts: dict[str, Any]) -> str:
     spec = dict(facts.get("spec") or {})
     if spec.get("path") or spec.get("pages"):
         named = [f"`{spec['path']}`"] if spec.get("path") else []
-        named += [f"Confluence '{cell(page.get('title'))[:60]}'" for page in spec.get("pages") or []]
+        named += [f"{cell(stored_page_label(page))[:60]} '{cell(page.get('title'))[:60]}'"
+                  for page in spec.get("pages") or []]
         parts.append("spec " + ", ".join(named))
     graph = dict(facts.get("graph") or {})
     if graph.get("callers"):

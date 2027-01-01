@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ....models import Session, WorkflowRun
+from ...devices.model_origin import without_phase_model
 from ..states import STATUS_RUNNING
 
 CONTEXT_KEY = "device_continuation"
@@ -32,8 +33,9 @@ def _device_target(thread: Session | None) -> dict[str, Any] | None:
     if not isinstance(target, dict) or target.get("kind") != "device":
         return None
     # A platform-driven continuation never inherits the person's per-turn mode (bypass): it runs in
-    # the device's default mode, where Claude Code asks and the approvals reach the person.
-    return {**target, "permission_mode": ""}
+    # the device's default mode, where Claude Code asks and the approvals reach the person. Nor does it inherit an
+    # earlier phase's model.
+    return {**without_phase_model(target), "permission_mode": ""}
 
 
 def _parse_time(value: str):

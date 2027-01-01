@@ -1,6 +1,6 @@
 // Code graph health of one code repository: backend, counts, languages, recent runs, stale files and parse errors.
 import type { AdminCodeRepository } from "../../types/projectQualityTypes.code";
-import { formatDateTime } from "../../utils/dateTime";
+import { formatDateTime } from "../../../features/format/dateTime";
 
 type CodeGraphStatus = NonNullable<AdminCodeRepository["code_graph_status"]>;
 

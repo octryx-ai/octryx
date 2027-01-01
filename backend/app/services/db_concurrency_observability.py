@@ -15,3 +15,12 @@ def record_db_concurrency_event(component: str, event: str) -> None:
 
 def reset_db_concurrency_events() -> None:
     _DB_CONCURRENCY_COUNTER.clear()
+
+
+def render_db_concurrency_metrics() -> list[str]:
+    return [
+        "# HELP octryx_db_concurrency_events_total Database concurrency events by component and event",
+        "# TYPE octryx_db_concurrency_events_total counter",
+        *(f'octryx_db_concurrency_events_total{{component="{component}",event="{event}"}} {count}'
+          for (component, event), count in sorted(_DB_CONCURRENCY_COUNTER.items())),
+    ]

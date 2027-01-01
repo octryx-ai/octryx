@@ -17,11 +17,10 @@ from app.runtime_limits import (
     DEFAULT_TRACE_MAX_STRING,
 )
 from app.services.answer_evidence.record import ANSWER_EVIDENCE_KEY, read_answer_evidence
-from app.services.decisions.gates import record_gate_outcome
 from app.services.execution_profile_trace import TRACE_EXECUTION_PROFILE_KEY
-from app.services.observability.run_capture import capture_mode, captured, remember_capture_mode
-from app.services.observability.run_summary import agent_label, in_app_run_key, run_summary_fields, summary_row
 from app.services.request_context import get_current_request_id, get_request_started_at
+from app.services.run_records.capture import capture_mode, captured, remember_capture_mode
+from app.services.run_records.summary import agent_label, in_app_run_key, run_summary_fields, summary_row
 from app.time_utils import utc_now
 
 
@@ -78,7 +77,7 @@ def _pop_frozen_entries(enriched_context_snapshot: dict[str, Any]) -> dict[str, 
     return frozen_profile
 
 
-async def _record_run_summary(
+def _add_run_summary(
     db: AsyncSession,
     trace: TurnTrace,
     *,
@@ -87,14 +86,11 @@ async def _record_run_summary(
     usage: Any,
     context_snapshot: dict[str, Any],
 ) -> None:
-    run_key = in_app_run_key(request_id, trace.id)
     # Runs (observability) reads the summary row; the trace payload is never aggregated.
     db.add(summary_row(trace, run_summary_fields(
-        run_key=run_key, raw_output=raw_output, usage=usage,
+        run_key=in_app_run_key(request_id, trace.id), raw_output=raw_output, usage=usage,
         started_at=get_request_started_at(request_id), label=agent_label(context_snapshot),
     )))
-    # A gate that stopped the turn left its marker in the output: that is the run's decision record.
-    await record_gate_outcome(db, session_id=trace.session_id, run_key=run_key, raw_output=raw_output)
 
 
 async def persist_turn_trace(
@@ -151,7 +147,7 @@ async def persist_turn_trace(
     )
     remember_capture_mode(trace, mode)
     db.add(trace)
-    await _record_run_summary(
+    _add_run_summary(
         db, trace, request_id=request_id, raw_output=compact_raw_output, usage=compact_usage,
         context_snapshot=compact_context_snapshot,
     )

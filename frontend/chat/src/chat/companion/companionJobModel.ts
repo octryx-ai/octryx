@@ -1,6 +1,6 @@
 import { readAttentionAction } from "./companionRead";
-import { type AttentionAction, type AttentionItem, type RunState } from "./companionTypes";
-import { runName, runStatePhrase, targetPhrase } from "./companionLabels";
+import { type AttentionAction, type AttentionItem, type RunState } from "../../features/companion/companionTypes";
+import { runName, runStatePhrase, targetPhrase } from "../../features/companion/companionLabels";
 
 export type JobScope = "mine" | "team";
 export type JobPhaseState = "done" | "active" | "problem" | "pending";
@@ -114,6 +114,14 @@ const STOPPED_STATUSES = ["stopped", "aborted", "cancelled", "canceled", "emerge
 
 export function isStopped(job: Pick<Job, "status">): boolean {
   return STOPPED_STATUSES.includes(job.status.toLowerCase());
+}
+
+const JOB_RANK: Record<RunState, number> = { needs_you: 0, problem: 1, working: 2, done: 3 };
+
+/** Open decisions, problems, running, then ended runs; the server's order within each. */
+export function orderJobs(jobs: Job[]): Job[] {
+  const rank = (job: Job) => (isStopped(job) ? JOB_RANK.done : JOB_RANK[job.state]);
+  return [...jobs].sort((a, b) => rank(a) - rank(b));
 }
 
 export function jobStateLabel(

@@ -9,10 +9,10 @@ import threading
 import time
 from typing import Any
 
+from ..content_contract.detectors import NER_MODELS
 from .findings import Finding
 from .vocabulary import CATEGORY_PII, CONFIDENCE_MEDIUM, DETECTOR_LOCATION, DETECTOR_PERSON_NAME
 
-MODELS = {"en": "en_core_web_md", "de": "de_core_news_md"}
 # The instance's opt-in: the languages whose model it loads (``de,en``); unset, no model is loaded and none is offered.
 LANGUAGES_ENV = "OCTRYX_NER_LANGUAGES"
 ENTITIES = {"PERSON": DETECTOR_PERSON_NAME, "LOCATION": DETECTOR_LOCATION}
@@ -38,7 +38,7 @@ def installed_languages() -> tuple[str, ...]:
     enabled = [code.strip() for code in os.environ.get(LANGUAGES_ENV, "").split(",")]
     if not any(enabled) or importlib.util.find_spec("presidio_analyzer") is None:
         return ()
-    return tuple(lang for lang, model in MODELS.items()
+    return tuple(lang for lang, model in NER_MODELS.items()
                  if lang in enabled and lang not in _failed and importlib.util.find_spec(model) is not None)
 
 
@@ -53,7 +53,7 @@ def _build(lang: str) -> Any:
     from presidio_analyzer.nlp_engine import NlpEngineProvider
     from presidio_analyzer.predefined_recognizers import SpacyRecognizer
 
-    config = {"nlp_engine_name": "spacy", "models": [{"lang_code": lang, "model_name": MODELS[lang]}],
+    config = {"nlp_engine_name": "spacy", "models": [{"lang_code": lang, "model_name": NER_MODELS[lang]}],
               "ner_model_configuration": {"model_to_presidio_entity_mapping": _LABELS, "labels_to_ignore": _IGNORED}}
     nlp = NlpEngineProvider(nlp_configuration=config).create_engine()
     # Only the model's own entities: the pattern recognisers would duplicate the platform's regex detectors.
@@ -100,4 +100,4 @@ def find_ner(text: str, languages: tuple[str, ...], enabled: frozenset[str]) -> 
     return found
 
 
-__all__ = ["ENTITIES", "LANGUAGES_ENV", "MODELS", "NerUnfinishedError", "find_ner", "installed_languages", "warm"]
+__all__ = ["ENTITIES", "LANGUAGES_ENV","NerUnfinishedError", "find_ner", "installed_languages", "warm"]

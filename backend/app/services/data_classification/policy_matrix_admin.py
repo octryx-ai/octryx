@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog
-from ..model_gateway.data_policy.classification import DATA_CLASSIFICATION_ORDER, classification_rank
-from ..model_gateway.data_policy.effects import gateway_aliases
-from ..system_config.values import set_system_config_value
+from ..config_store.values import set_system_config_value
 from .levels import level_registry
-from .policy_matrix import encoded_overrides, load_classification_policy
+from .policy_matrix import encoded_overrides
 from .policy_rules import (
     CONNECTOR_ACCESS,
     CONNECTOR_FAMILIES,
@@ -39,10 +38,10 @@ def policy_payload(policy: ClassificationPolicy, *, can_edit: bool, model_aliase
     return {
         "state": policy.state,
         "levels": [
-            {"level": level, "rank": classification_rank(level), "rules": rules.to_dict(), **_level_info(level)}
+            {"level": level, "rank": level_registry().rank(level), "rules": rules.to_dict(), **_level_info(level)}
             for level, rules in policy.levels().items()
         ],
-        "defaults": {level: default_rules(level).to_dict() for level in DATA_CLASSIFICATION_ORDER},
+        "defaults": {level: default_rules(level).to_dict() for level in level_registry().order},
         "rule_keys": list(RULE_KEYS),
         "connector_families": list(CONNECTOR_FAMILIES),
         "connector_access_values": list(CONNECTOR_ACCESS),
@@ -55,14 +54,9 @@ def policy_payload(policy: ClassificationPolicy, *, can_edit: bool, model_aliase
     }
 
 
-async def policy_view(db: AsyncSession, policy: ClassificationPolicy, *, can_edit: bool) -> dict[str, Any]:
-    aliases = sorted({alias for alias, _allowance in await gateway_aliases(db)})
-    return policy_payload(policy, can_edit=can_edit, model_aliases=aliases)
-
-
 def _changes(before: ClassificationPolicy, after: ClassificationPolicy) -> list[dict[str, Any]]:
     changes: list[dict[str, Any]] = []
-    for level in DATA_CLASSIFICATION_ORDER:
+    for level in level_registry().order:
         old, new = before.rules_for(level).to_dict(), after.rules_for(level).to_dict()
         changes.extend(
             {"level": level, "rule": key, "before": old[key], "after": new[key]}
@@ -72,16 +66,22 @@ def _changes(before: ClassificationPolicy, after: ClassificationPolicy) -> list[
     return changes
 
 
-async def set_classification_policy(db: AsyncSession, *, levels: Any, actor_id: str) -> ClassificationPolicy:
+async def set_classification_policy(
+    db: AsyncSession,
+    *,
+    levels: Any,
+    actor_id: str,
+    read_policy: Callable[[AsyncSession], Awaitable[ClassificationPolicy]],
+) -> ClassificationPolicy:
     overrides = normalize_policy_levels(levels)
-    before = await load_classification_policy(db)
+    before = await read_policy(db)
     await set_system_config_value(
         db,
         key=POLICY_MATRIX_CONFIG_KEY,
         value=encoded_overrides(overrides, updated_by=actor_id) if overrides else None,
         description=_DESCRIPTION,
     )
-    after = await load_classification_policy(db)
+    after = await read_policy(db)
     db.add(
         AuditLog(
             user_id=actor_id,
@@ -95,4 +95,4 @@ async def set_classification_policy(db: AsyncSession, *, levels: Any, actor_id: 
     return after
 
 
-__all__ = ["POLICY_MATRIX_AUDIT_ACTION", "policy_payload", "policy_view", "set_classification_policy"]
+__all__ = ["POLICY_MATRIX_AUDIT_ACTION", "policy_payload","set_classification_policy"]

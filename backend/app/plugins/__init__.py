@@ -1,8 +1,10 @@
 """Plugin package exports."""
 
 import hashlib
+import inspect
 import json
 import logging
+import re
 
 from app.services.error_facts import error_text
 
@@ -27,6 +29,8 @@ from .core import (
 )
 
 logger = logging.getLogger(__name__)
+
+_CHANNEL_PLUGIN_ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 
 
 class _PluginManager:
@@ -68,14 +72,28 @@ class _PluginManager:
             ("matrix", ".channels.matrix_plugin", "MatrixPlugin"),
             ("slack", ".channels.slack_plugin", "SlackPlugin"),
         ]
+        self._bundled_ids: frozenset[str] = frozenset()
         for plugin_id, module_path, class_name in _to_register:
             try:
                 import importlib
 
                 mod = importlib.import_module(module_path, package=__name__)
-                self._plugin_classes[plugin_id] = getattr(mod, class_name)
+                self.register_channel_class(plugin_id, getattr(mod, class_name))
             except Exception as e:
                 logger.warning("Could not register plugin '%s': %s", plugin_id, error_text("plugin_register_failed", e))
+        # Reserved even when a module below cannot load: a host class never takes a bundled channel's place.
+        self._bundled_ids = frozenset(row[0] for row in _to_register)
+
+    def register_channel_class(self, plugin_id: str, channel_class: type[ChannelPlugin]) -> None:
+        if not isinstance(plugin_id, str) or not _CHANNEL_PLUGIN_ID.fullmatch(plugin_id):
+            raise ValueError("A channel plugin ID is 1-64 lowercase letters, digits, '_' or '-', starting with a letter")
+        if plugin_id in self._bundled_ids or plugin_id in self._plugin_classes:
+            raise ValueError(f"Channel plugin ID '{plugin_id}' is already registered")
+        if not isinstance(channel_class, type) or not issubclass(channel_class, ChannelPlugin):
+            raise TypeError("A channel class must be a ChannelPlugin subclass")
+        if inspect.isabstract(channel_class):
+            raise TypeError(f"Channel class '{channel_class.__name__}' is abstract")
+        self._plugin_classes[plugin_id] = channel_class
 
     # ------------------------------------------------------------------ info
     def get_known_plugin_ids(self) -> list:

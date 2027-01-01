@@ -8,20 +8,21 @@ from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import Project, User, UserDevice
 from ....services.access_control import get_project_role_for_user
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.agent_gateway.seat_policy import workspace_seat_decision
 from ....services.auth import get_current_user
 from ....services.data_classification.workspace_overrides import workspace_level_rules
+from ....services.device_contracts.device_runs_keys import TOOL_DEFAULT_CHOICES, DeviceRunsPolicyError, tool_defaults
 from ....services.devices.contract import PROFILES
 from ....services.devices.device_models import device_model_options
-from ....services.devices.device_runs_keys import TOOL_DEFAULT_CHOICES, DeviceRunsPolicyError, tool_defaults
+from ....services.devices.device_translator import device_level_policies, workspace_device_policies
 from ....services.devices.platform_switch import device_runs_platform_enabled, set_device_runs_platform_enabled
 from ....services.devices.workspace_policy import set_workspace_device_runs, workspace_device_runs
 from ....services.model_gateway.data_policy.source import resolve_workspace_data_classification
-from ....services.policy_engine.device_translator import device_level_policies, workspace_device_policies
 
 router = APIRouter(tags=["devices"])
 

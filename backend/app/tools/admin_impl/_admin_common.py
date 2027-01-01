@@ -31,7 +31,7 @@ async def _resolve_project_id(context: ToolContext, project_ref: Any | None) -> 
     ref = str(project_ref).strip()
     result = await context.db.execute(select(Project).where((Project.id == ref) | (Project.name == ref)))
     project = result.scalar_one_or_none()
-    from ...services.project.private_workspace import private_role  # noqa: PLC0415
+    from ...services.workspace_access.private_workspace import private_role  # noqa: PLC0415
 
     # Review: somebody else's private Workspace does not exist for the admin tools.
     if not project or (project.access_mode == "private" and private_role(project, str(context.user_id)) is None):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,17 @@ def _github_headers(config: dict[str, Any]) -> dict[str, str]:
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
+
+
+@dataclass(frozen=True, slots=True)
+class GithubApiAccess:
+    base_url: str
+    headers: dict[str, str] = field(repr=False)  # carries the connector's token
+
+
+async def github_api_access(db: AsyncSession) -> GithubApiAccess:
+    config = await _resolved_github_config(db)
+    return GithubApiAccess(_normalize_github_base_url(config), _github_headers(config))
 
 
 async def list_github_connector_repositories(db: AsyncSession, *, limit: int = 50) -> dict[str, Any]:

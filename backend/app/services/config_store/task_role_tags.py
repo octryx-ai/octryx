@@ -1,0 +1,34 @@
+"""Task models as the role tags the background consumers read."""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ...models import LLMModel
+from ..config_contracts.task_models import TASK_KNOWLEDGE_GRAPH, TASK_MEMORY, TASK_SUMMARIZE
+from .task_models import load_task_models
+
+TASK_ROLE_TAGS = {TASK_SUMMARIZE: "summarize", TASK_MEMORY: "memory", TASK_KNOWLEDGE_GRAPH: "extract"}
+
+
+async def role_tags_by_ref(db: AsyncSession) -> dict[tuple[str, str], list[str]]:
+    chosen = {task: key for task, key in (await load_task_models(db)).items() if task in TASK_ROLE_TAGS}
+    if not chosen:
+        return {}
+    rows = (
+        await db.execute(
+            select(LLMModel.catalog_key, LLMModel.provider_id, LLMModel.model_id).where(
+                LLMModel.catalog_key.in_(set(chosen.values()))
+            )
+        )
+    ).all()
+    refs = {key: (provider_id, model_id) for key, provider_id, model_id in rows}
+    tags: dict[tuple[str, str], list[str]] = {}
+    for task, key in sorted(chosen.items()):
+        if key in refs:
+            tags.setdefault(refs[key], []).append(TASK_ROLE_TAGS[task])
+    return tags
+
+
+__all__ = ["TASK_ROLE_TAGS", "role_tags_by_ref"]

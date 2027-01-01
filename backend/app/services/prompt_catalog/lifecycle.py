@@ -20,7 +20,7 @@ from ...models.runtime.prompt_template import (
     PromptTemplateVersion,
 )
 from ...time_utils import utc_now
-from ..governance.four_eyes import SelfApprovalRefusedError, self_approve_review
+from ..governance.four_eyes import SelfApproval, SelfApprovalRefusedError
 from .contract import REASON_UNKNOWN_KEY, PromptTemplateUnavailableError, prompt_digest, validate_body
 from .governance import check_publish_approval, create_review_approval
 from .registry import is_known_prompt_key, prompt_key_spec
@@ -131,7 +131,7 @@ async def submit_for_review(db: AsyncSession, *, version_id: str, user: User) ->
 
 
 async def publish(
-    db: AsyncSession, *, version_id: str, user: User, approval_id: str | None, self_approve: bool = False
+    db: AsyncSession, *, version_id: str, user: User, approval_id: str | None, self_approve: SelfApproval | None = None
 ) -> tuple[PromptTemplateVersion, dict[str, object] | None]:
     template, version = await load_version(db, version_id)
     await require_rights(db, user, template.scope_type, template.scope_id)
@@ -141,7 +141,7 @@ async def publish(
         raise PromptCatalogRefusal("prompt_review_required", state=version.state)
     if self_approve and not approval_id:
         try:
-            approval_id = await self_approve_review(db, version.approval_id, actor_id=user.id)
+            approval_id = await self_approve(db, version.approval_id, actor_id=user.id)
         except SelfApprovalRefusedError as error:
             raise PromptCatalogRefusal(error.code) from None
     gate = await check_publish_approval(

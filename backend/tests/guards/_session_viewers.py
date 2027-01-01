@@ -76,6 +76,8 @@ def _modules() -> list[tuple[str, ast.AST]]:
 
 def _files() -> list[tuple[str, Path]]:
     files = [(str(path.relative_to(BACKEND)), path) for path in sorted(APP.rglob("*.py"))]
+    for sdk in sorted(BACKEND.glob("*-sdk/src")):
+        files.extend((str(path.relative_to(BACKEND)), path) for path in sorted(sdk.rglob("*.py")))
     for root, base in SCRIPT_ROOTS:
         files += [(str(path.relative_to(base)), path) for path in sorted(root.glob("*.py"))]
     return files

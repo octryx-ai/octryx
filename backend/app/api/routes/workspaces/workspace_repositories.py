@@ -28,8 +28,10 @@ from app.services.secure_work.repositories.record import (
 )
 
 from ..knowledge._knowledge_evidence_http import evidence_http_error
+from .workspace_code_graph import router as code_graph_router
 
 router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/repositories", tags=["workspace-repositories"])
+router.include_router(code_graph_router)
 
 
 async def _authorize(db: AsyncSession, user: User, workspace_id: str, *, author: bool = False) -> AuthorizedWorkspace:

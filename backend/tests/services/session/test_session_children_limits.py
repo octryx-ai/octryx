@@ -7,12 +7,15 @@ import pytest
 from sqlalchemy import select
 
 from app.models import DeviceJob, Project, Session, UsageEvent
-from app.services.agent_gateway.contract import EXTERNAL_AGENT_TYPE
 from app.services.devices.run_trace import GATEWAY_JOB_KEY
+from app.services.gateway_contract.agent import EXTERNAL_AGENT_TYPE
 from app.services.run_capability.worker_profiles import worker_tool_context_state
 from app.services.session.children.budget import child_budget_exhausted
 from app.services.session.children.cancel import cancel_children
-from app.services.session.children.limits import (
+from app.services.session.children.slots import children_of
+from app.services.session.children.spawn import start_children
+from app.services.session.children.tasks import ChildTask, TaskError, parse_tasks
+from app.services.session_contracts.child_limits import (
     CANCEL_TOOL,
     CHILD_TASK_KEY,
     READ_ONLY_MODE,
@@ -20,9 +23,6 @@ from app.services.session.children.limits import (
     STATE_QUEUED,
     STATE_RUNNING,
 )
-from app.services.session.children.slots import children_of
-from app.services.session.children.spawn import start_children
-from app.services.session.children.tasks import ChildTask, TaskError, parse_tasks
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.tools.context import ToolContext
 from tests.devices.test_agent_runtime_pool import _runner

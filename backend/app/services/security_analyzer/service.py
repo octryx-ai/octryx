@@ -6,17 +6,17 @@ from collections.abc import Awaitable, Callable, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...tools.context import ToolContext
-from .builtins import _exec_policy_analyzer, _secret_access_analyzer
-from .content_command import content_command_analyzer
-from .contract import (
+from app.tool_contracts.context import ToolContext
+
+from ..command_analysis.contract import (
     DEFAULT_SECURITY_ANALYZER_CHAIN,
     SecurityAnalysisReport,
     SecurityAnalyzerFinding,
-    _action_rank,
-    _risk_rank,
     normalize_security_analyzer_chain,
 )
+from ..command_analysis.decision import report_from_findings
+from .builtins import _exec_policy_analyzer, _secret_access_analyzer
+from .content_command import content_command_analyzer
 from .llm_risk import _llm_risk_analyzer
 
 AnalyzerCallable = Callable[[str, str | list[str], ToolContext], Awaitable[SecurityAnalyzerFinding]]
@@ -67,39 +67,7 @@ async def analyze_security_risk(
         if analyzer is None:
             continue
         findings.append(await analyzer(tool_name, command, context))
-
-    non_allow = [finding for finding in findings if finding.action != "allow"]
-    if non_allow:
-        decisive = sorted(
-            non_allow,
-            key=lambda finding: (_action_rank(finding.action), _risk_rank(finding.risk_level)),
-            reverse=True,
-        )[0]
-        return SecurityAnalysisReport(
-            action=decisive.action,
-            risk_level=decisive.risk_level,
-            reason=decisive.reason,
-            findings=findings,
-            analyzer_chain=analyzer_chain,
-        )
-
-    if findings:
-        decisive = sorted(findings, key=lambda finding: _risk_rank(finding.risk_level), reverse=True)[0]
-        return SecurityAnalysisReport(
-            action="allow",
-            risk_level=decisive.risk_level,
-            reason=decisive.reason,
-            findings=findings,
-            analyzer_chain=analyzer_chain,
-        )
-
-    return SecurityAnalysisReport(
-        action="allow",
-        risk_level="low",
-        reason="No security analyzers were active for this request.",
-        findings=[],
-        analyzer_chain=analyzer_chain,
-    )
+    return report_from_findings(findings, analyzer_chain)
 
 
 __all__ = [

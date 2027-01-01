@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { connectorsApi } from "./connectorsApi";
-import type { SourceConnector, SyncRun } from "./connectorTypes";
-import { useConfirmAction } from "../confirm/useConfirmAction";
-import { useAdminNavigation } from "../../adminNavigation";
-import { ADD_SOURCE_KEY } from "./sourceLinks";
+import { connectorsApi } from "../../../features/workspaceKnowledge/connectorsApi";
+import type { SourceConnector, SyncRun } from "../../../features/workspaceKnowledge/connectorTypes";
+import { useConfirmAction } from "../../../features/confirm/useConfirmAction";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { ADD_SOURCE_KEY } from "../../../features/workspaceKnowledge/sourceLinks";
 
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -26,7 +26,7 @@ function useConnectorFormState() {
   // The form for a new source opens only on "Add source", or from a link that asks for it
   // (?source=new, sourceLinks.ts); editing opens it for that connector.
   const [adding, setAdding] = useState(() => requestedSource()?.key === ADD_SOURCE_KEY);
-  // The Jira connector whose releases block is open in the drawer.
+  // The source connector whose releases block is open in the drawer.
   const [releasesKey, setReleasesKey] = useState<string | null>(null);
   const [runningKey, setRunningKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

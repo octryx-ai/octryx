@@ -18,6 +18,7 @@ from ....models.integration import Invocation
 from ....time_utils import ensure_utc, utc_now
 from ...access_control import get_project_role_for_user, workspace_not_found
 from ...api_key.key_scopes import key_grants
+from ...session_contracts.turn_end import CompletedTurnHandler
 from .callback_target import checked_callback_url
 from .inputs import InputError, bounded_input, content_refusal
 from .starts import STARTERS
@@ -98,6 +99,7 @@ async def _cost_refusal(db: AsyncSession, user: User) -> dict[str, Any] | None:
 async def create_invocation(db: AsyncSession, user: User, workspace_id: str, *, kind: str, key: str,
                             raw_input: Any, idempotency_key: str | None, callback_url: str | None,
                             key_scopes: list[str] | None, api_key_id: str | None,
+                            on_turn_completed: CompletedTurnHandler,
                             thread_id: str | None = None) -> tuple[Invocation, bool]:
     if await get_project_role_for_user(db, user.id, workspace_id) is None:
         raise workspace_not_found()
@@ -136,7 +138,8 @@ async def create_invocation(db: AsyncSession, user: User, workspace_id: str, *, 
         _settle(invocation, DENIED, refused, None)
     else:
         try:
-            started = await STARTERS[kind](db, user, invocation)
+            ports = {"on_turn_completed": on_turn_completed} if kind == "agent" else {}
+            started = await STARTERS[kind](db, user, invocation, **ports)
         except InputError as error:
             started = None
             _settle(invocation, DENIED, error.detail(), None)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.connector_registry import providers
+
 from ...connector_auth.oidc_client_credentials import CLIENT_AUTH_METHODS
 from ...tool_config.connection_fields import (
     auth_mode_fields,
@@ -12,10 +14,7 @@ from ...tool_config.connection_fields import (
 )
 from ..descriptor import Field
 
-_PRODUCTS = {"jira": "Jira", "confluence": "Confluence", "servicenow": "ServiceNow"}
-# A token of the product itself: Atlassian's API token (Cloud) or personal access token (Server/Data Center),
-# ServiceNow's bearer token.
-_TOKENS = {"servicenow": "Bearer token"}
+# The usual label of a product's own token; a pack whose product calls it otherwise passes its own.
 _TOKEN = "API token or personal access token"
 
 # By the key without its product prefix: (position in the form, label).
@@ -45,13 +44,18 @@ def _suffix(tool_name: str, name: str) -> str:
     return name[len(prefix):] if name.startswith(prefix) else name
 
 
-def _label(tool_name: str, name: str) -> str:
+def _product(tool_name: str) -> str:
+    provider = providers().get(tool_name)
+    return provider.label if provider is not None else tool_name.capitalize()
+
+
+def _label(tool_name: str, name: str, token_label: str) -> str:
     suffix = _suffix(tool_name, name)
     if suffix == "token":
-        return _TOKENS.get(tool_name, _TOKEN)
+        return token_label
     plain = _PLAIN.get(suffix)
     if plain is not None:
-        return plain[1].format(product=_PRODUCTS.get(tool_name, tool_name.capitalize()))
+        return plain[1].format(product=_product(tool_name))
     return suffix.replace("_", " ").strip().capitalize()
 
 
@@ -59,19 +63,18 @@ def _position(tool_name: str, field: Field) -> int:
     return _PLAIN.get(_suffix(tool_name, field.name), (_LAST, ""))[0]
 
 
-def _field(tool_name: str, name: str, kind: str) -> Field:
-    if _suffix(tool_name, name) == "oidc_client_auth":
-        # A closed choice (connector_auth.oidc_client_credentials.CLIENT_AUTH_METHODS); empty means client_secret_post.
-        return Field(name, _label(tool_name, name), kind="select", options=CLIENT_AUTH_METHODS)
-    return Field(name, _label(tool_name, name), kind=kind)
+def preset_unit(tool_name: str, *, token_label: str = _TOKEN) -> tuple[Field, ...]:
+    def unit_field(name: str, kind: str) -> Field:
+        label = _label(tool_name, name, token_label)
+        if _suffix(tool_name, name) == "oidc_client_auth":
+            # A closed choice (oidc_client_credentials.CLIENT_AUTH_METHODS); empty means client_secret_post.
+            return Field(name, label, kind="select", options=CLIENT_AUTH_METHODS)
+        return Field(name, label, kind=kind)
 
-
-def preset_unit(tool_name: str) -> tuple[Field, ...]:
-    fields = [_field(tool_name, name, "url" if name.endswith("_url") else "text") for name in target_fields(tool_name)]
-    fields += [_field(tool_name, name, "select") for name in auth_mode_fields(tool_name)]
-    fields += [_field(tool_name, name, "text")
-               for name in (*principal_fields(tool_name), *oidc_option_fields(tool_name))]
-    fields += [_field(tool_name, name, "secret") for name in secret_fields(tool_name)]
+    fields = [unit_field(name, "url" if name.endswith("_url") else "text") for name in target_fields(tool_name)]
+    fields += [unit_field(name, "select") for name in auth_mode_fields(tool_name)]
+    fields += [unit_field(name, "text") for name in (*principal_fields(tool_name), *oidc_option_fields(tool_name))]
+    fields += [unit_field(name, "secret") for name in secret_fields(tool_name)]
     return tuple(sorted(fields, key=lambda field: _position(tool_name, field)))
 
 

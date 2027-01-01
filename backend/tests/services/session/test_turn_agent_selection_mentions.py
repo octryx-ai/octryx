@@ -10,7 +10,7 @@ from app.services.execution_strategy_intent import ROUTING_INTENT_SOURCE_POLICY
 from app.services.session.agent_selection_sources import AGENT_SELECTION_SOURCES
 from app.services.session.turn_agent_mention import NamedAgent, mentioned_agent_id
 from app.services.session.turn_agent_selection import workflow_excludes_agent_type
-from app.services.session.turn_refusals import TurnRefusalState, TurnRefusedError
+from app.services.session_contracts.turn_refusals import TurnRefusalState, TurnRefusedError
 from app.services.workspace_composition import seed_workspace_bundle_foundation
 from tests.support.turn_agent_selection_support import _admin, _agent
 from tests.turn_preparation_support import prepare_chat_turn

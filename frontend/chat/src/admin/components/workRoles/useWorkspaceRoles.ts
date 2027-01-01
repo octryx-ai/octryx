@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { getLocale, text as t } from "../../../i18n/index";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import type { AdminProjectAccessPayload } from "../../types/projectQualityTypes.access";
 import type { AssignMode, PickOption } from "./AssignPanel";
 import { listSsoProviders, loadWorkspaceRoles, revokeAssignment, saveRoleBasedTools } from "./workRolesApi";
-import { errorView, subjectLabel, type AssignmentRow, type ErrorView } from "./workRolesModel";
+import { errorView, refusalLine, subjectLabel, type AssignmentRow, type ErrorView } from "./workRolesModel";
 import type { SsoProvider, WorkspaceRoles } from "./workRolesTypes";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -41,8 +42,9 @@ export function useWorkspaceRoles(workspaceId: string) {
     try {
       setData(await loadWorkspaceRoles(workspaceId));
     } catch (failure) {
+      const spoken = getLocale();
       setData(null);
-      setLoadError(errorView(failure, "The Workspace's roles could not be loaded."));
+      setLoadError(errorView(failure, t(spoken, "The Workspace's roles could not be loaded.", "Die Rollen des Arbeitsbereichs konnten nicht geladen werden."), spoken));
     }
   }, [workspaceId]);
 
@@ -74,13 +76,9 @@ export function useWorkspaceRoles(workspaceId: string) {
 
 export type WorkspaceRolesModel = ReturnType<typeof useWorkspaceRoles>;
 
-/** A refusal in one line: the server's message, the setting it names and who can change it. */
-const refusalLine = (view: ErrorView) =>
-  [view.message, view.setting && `Setting: ${view.setting}`, view.whoCanChange && `Who can change it: ${view.whoCanChange}`].filter(Boolean).join(" ");
-
 // A failed write: a version conflict closes the dialog and reloads; anything else stays in the dialog.
 async function refused(m: WorkspaceRolesModel, failure: unknown, close: () => void, show: Setter<string | null>, line: (view: ErrorView) => string) {
-  const view = errorView(failure);
+  const view = errorView(failure, undefined, getLocale());
   if (view.conflict) {
     close();
     m.setError(view);
@@ -97,7 +95,7 @@ export async function applySwitch(m: WorkspaceRolesModel, workspaceId: string, d
     m.setData({ ...data, settings });
     m.setSwitchStep(null);
   } catch (failure) {
-    await refused(m, failure, () => m.setSwitchStep(null), m.setSwitchError, refusalLine);
+    await refused(m, failure, () => m.setSwitchStep(null), m.setSwitchError, (view) => refusalLine(view, getLocale()));
   } finally {
     m.setBusy(false);
   }

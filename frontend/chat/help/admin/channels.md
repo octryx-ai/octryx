@@ -13,7 +13,7 @@ Channels such as Microsoft Teams or Slack, where people reach agents and where e
 
 ### Next steps
 - [Open webhooks](/chat?area=admin&tab=webhooks)
-- [Open schedulers](/chat?area=admin&tab=schedulers)
+- [Open schedulers](/chat?area=workflows&tab=schedulers)
 
 ### Overview
 Delivery channels carry inbound and outbound agent communication. Each channel can be enabled independently and reloaded after configuration changes.

@@ -1,5 +1,7 @@
 import type { FormEvent } from "react";
 
+import { InstalledConnectorsNotice } from "../../../../features/connectors/InstalledConnectorsNotice";
+import { installedOptions, isOffered, useInstalledConnectors, withStoredOption, type InstalledConnectorsState } from "../../../../features/connectors/installedConnectors";
 import {
   FormSelectField,
   FormTextField,
@@ -39,8 +41,9 @@ type ProjectRepositoryBootstrapFormProps = {
 
 type Props = ProjectRepositoryBootstrapFormProps;
 
-const PROVIDER_OPTIONS: FieldOption[] = [
-  ["local", "Local repository"],
+const LOCAL_OPTION: FieldOption = ["local", "Local repository"];
+// The remote providers this form supports; each is offered only when its connector is installed.
+const REMOTE_OPTIONS: FieldOption[] = [
   ["github", "GitHub repository"],
   ["bitbucket", "Bitbucket repository"],
 ];
@@ -70,11 +73,15 @@ function BootstrapProviderFields(props: Props) {
   return null;
 }
 
-function BootstrapFieldGrid(props: Props) {
+type ProviderChoice = { installed: InstalledConnectorsState; offered: FieldOption[]; blocked: boolean };
+
+function BootstrapFieldGrid({ installed, offered, blocked, ...props }: Props & ProviderChoice) {
+  const providers = withStoredOption(offered, props.projectRepoBootstrapProvider, installed.status);
   return (
     <div className="admin-form-grid">
       <FormSelectField id="project-repo-bootstrap-provider" label="Provider" value={props.projectRepoBootstrapProvider}
-        onChange={props.setProjectRepoBootstrapProvider} options={PROVIDER_OPTIONS} />
+        onChange={props.setProjectRepoBootstrapProvider} options={providers} />
+      <InstalledConnectorsNotice installed={installed} blocked={blocked} none={offered.length === 1} />
       <FormTextField id="project-repo-bootstrap-branch" label="Default branch"
         value={props.projectRepoBootstrapDefaultBranch} onChange={props.setProjectRepoBootstrapDefaultBranch}
         placeholder="main" />
@@ -87,28 +94,19 @@ function BootstrapFieldGrid(props: Props) {
       <FormSelectField id="project-repo-bootstrap-visibility" label="Remote visibility"
         value={props.projectRepoBootstrapRemoteVisibility} onChange={props.setProjectRepoBootstrapRemoteVisibility}
         options={VISIBILITY_OPTIONS} />
-      <BootstrapProviderFields {...props} />
+      {blocked ? null : <BootstrapProviderFields {...props} />}
     </div>
   );
 }
 
-export function ProjectRepositoryBootstrapForm(props: Props) {
-  const {
-    projectRepoBootstrapEnabled,
-    setProjectRepoBootstrapEnabled,
-    projectRepoBootstrapAutoOnSessionStart,
-    setProjectRepoBootstrapAutoOnSessionStart,
-    projectQualityLoading,
-    onSubmit,
-    onUseImplicitLocalFallback,
-  } = props;
+function BootstrapToggles({
+  projectRepoBootstrapEnabled,
+  setProjectRepoBootstrapEnabled,
+  projectRepoBootstrapAutoOnSessionStart,
+  setProjectRepoBootstrapAutoOnSessionStart,
+}: Props) {
   return (
-    <form
-      className="admin-modal__stack"
-      style={{ marginTop: 20 }}
-      onSubmit={(event) => void onSubmit(event)}
-    >
-      <BootstrapFieldGrid {...props} />
+    <>
       <FormToggleRow
         on={projectRepoBootstrapEnabled}
         title={projectRepoBootstrapEnabled ? "Bootstrap enabled" : "Bootstrap disabled"}
@@ -123,16 +121,41 @@ export function ProjectRepositoryBootstrapForm(props: Props) {
         ariaLabel="Toggle auto bootstrap on session start"
         onToggle={() => setProjectRepoBootstrapAutoOnSessionStart((value: boolean) => !value)}
       />
+    </>
+  );
+}
+
+export function ProjectRepositoryBootstrapForm(props: Props) {
+  const {
+    projectQualityLoading,
+    onSubmit,
+    onUseImplicitLocalFallback,
+  } = props;
+  const installed = useInstalledConnectors();
+  const offered = [LOCAL_OPTION, ...installedOptions(REMOTE_OPTIONS, installed.native)];
+  const blocked = !isOffered(offered, props.projectRepoBootstrapProvider);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    if (blocked) event.preventDefault();
+    else void onSubmit(event);
+  };
+  return (
+    <form
+      className="admin-modal__stack"
+      style={{ marginTop: 20 }}
+      onSubmit={submit}
+    >
+      <BootstrapFieldGrid {...props} installed={installed} offered={offered} blocked={blocked} />
+      <BootstrapToggles {...props} />
       <div className="admin-form-help">
         Coding tools bootstrap a git repository before writing. Leaving this
         empty keeps the implicit local fallback; use this section to enforce a
-        stored GitHub or Bitbucket strategy.
+        stored repository strategy.
       </div>
       <div className="admin-panel__form-actions">
         <button
           type="submit"
           className="admin-panel__action-btn admin-panel__action-btn--primary"
-          disabled={projectQualityLoading}
+          disabled={projectQualityLoading || blocked}
         >
           {projectQualityLoading ? "Saving…" : "Save Repository Bootstrap"}
         </button>

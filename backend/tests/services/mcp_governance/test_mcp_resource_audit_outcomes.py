@@ -165,12 +165,12 @@ async def test_a_policy_change_after_the_gate_yields_one_truthful_denial(db, mon
 
     original = approval_gate.enforce_tool_approval
 
-    async def disable_then_approve(tool_name, params, context, *, subject=None):
+    async def disable_then_approve(tool_name, params, context, *, subject=None, tool_preview=None):
         # The admin disables the binding in the window between the registry's
         # decision and the tool's own pre-transport check.
         binding.is_enabled = False
         await db.flush()
-        return await original(tool_name, params, context, subject=subject)
+        return await original(tool_name, params, context, subject=subject, tool_preview=tool_preview)
 
     monkeypatch.setattr(approval_gate, "enforce_tool_approval", disable_then_approve)
 

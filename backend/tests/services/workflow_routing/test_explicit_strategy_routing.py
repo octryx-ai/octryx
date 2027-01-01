@@ -8,10 +8,14 @@ from app.services.execution_profile_service import build_execution_profile
 from app.services.execution_strategy_intent import support_request_signature_applies
 from app.services.execution_strategy_service import resolve_execution_strategy
 from app.services.session.execution_gate import evaluate_execution_gate
+from app.services.support_signature import (
+    SUPPORT_REQUEST_SIGNATURE_CONFIG_KEY,
+    SUPPORT_REQUEST_SIGNATURE_DISABLED,
+)
 from app.services.system_config.values import set_system_config_value
 from app.services.workflow_contracts.registry import build_task_workflow_contract
 from app.services.workflow_contracts.selected_contract import build_selected_workflow_contract
-from app.services.workflow_routing import explicit_selection, proposal, workflow_selection
+from app.services.workflow_routing import explicit_selection, proposal
 from app.services.workflow_routing.explicit_selection import (
     explicit_mode_no_selection_resolution,
     resolve_workflow_selection_for_turn,
@@ -22,11 +26,8 @@ from app.services.workflow_routing.platform_selection import (
     platform_workflow_selection_resolution,
 )
 from app.services.workflow_routing.proposal_states import STATUS_NEEDS_CONFIRMATION
-from app.services.workflow_routing.support_signature import (
-    SUPPORT_REQUEST_SIGNATURE_CONFIG_KEY,
-    SUPPORT_REQUEST_SIGNATURE_DISABLED,
-)
-from app.services.workflow_routing.workflow_selection import selected_workflow_analysis
+from app.services.workflow_selection import selection as workflow_selection
+from app.services.workflow_selection.selection import selected_workflow_analysis
 
 # Prompts that select no workflow family without an explicit strategy: a literal typed-diagram request, a weekly
 # Jira/Bitbucket/Confluence summary, and an implement-with-tests request in coding mode (coding_change_tdd).

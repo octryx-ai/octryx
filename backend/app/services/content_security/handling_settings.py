@@ -11,8 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AuditLog, WorkspaceContentGovernance, WorkspaceContentHandling
 from ...time_utils import utc_now
-from ..policy_engine.runtime import alias_approvals
-from .handling import (
+from ..content_handling.plan import (
     ACTIONS,
     AUDIT_ACTION,
     AUDIT_RESOURCE,
@@ -23,8 +22,9 @@ from .handling import (
     SURFACE_PLATFORM,
     ContentKind,
 )
+from ..content_handling.store import governance_alias, workspace_settings
+from ..policy_evaluation.runtime import alias_approvals
 from .handling_preview import fixed_outcomes, reroute_masked_at, reroute_unavailable, surface_actions
-from .handling_store import governance_alias, workspace_settings
 from .ner_settings import ner_view, require_languages
 
 ACTION_DEFAULT = "default"

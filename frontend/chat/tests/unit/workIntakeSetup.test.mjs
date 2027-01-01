@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { draftPayload, intakeName, jqlPreview, newDraft, previewFacts, stepProblem, withDiscovery } from "../../src/chat/work/intake/workIntakeDraft.ts";
+import { jqlPreview } from "../../src/providers/jira/intakeRules.ts";
+import { draftPayload, intakeName, newDraft, previewFacts, stepProblem, withDiscovery } from "../../src/features/work/intake/workIntakeDraft.ts";
 import { button, byTestId, load, server, text } from "./workCodingSupport.mjs";
 
 const { act } = TestRenderer;
@@ -87,6 +88,50 @@ test("rendered: the four steps, preview saves inactive then dry-runs, Enable aft
   assert.match(text(view.root), /CLM-214.*Duplicate claim.*To Do.*Intake/);
   assert.match(text(view.root), /Enable starts the first run now and then hourly\./);
   await act(async () => { button(view, "Enable intake").props.onClick(); });
-  assert.deepEqual(done, ["Intake enabled. The first run started."]);
+  assert.deepEqual(done.map(({ en, de }) => ({ en, de })), [{
+    en: "Intake enabled. The first run started.", de: "Eingang aktiviert. Der erste Lauf wurde gestartet.",
+  }]);
+  act(() => view.unmount());
+});
+
+test("a packaged feed starts manual and never inherits an unrelated source's fields", () => {
+  const draft = newDraft("external_feed", "requests");
+  assert.equal(draft.schedule.preset, "manual");
+  assert.equal(stepProblem(1, draft), null);
+  assert.equal(intakeName(draft), "requests");
+  assert.deepEqual(draftPayload(draft).what, {});
+  assert.deepEqual(draft.how.automation_labels, []);
+});
+
+test("packaged source can be previewed and enabled without a built-in project or table", async () => {
+  const kind = "issue_feed";
+  const srv = server((url, method, body) => {
+    if (url.includes("/fields?")) return { status: 200, body: { source_type: kind, operation: "list_items", work_states: [] } };
+    if (url.endsWith("/intake") && method === "POST") return { status: 200, body: { ...body, id: "intake", is_active: false } };
+    if (url.endsWith("/preview")) return { status: 200, body: { sync_run: { summary: { open: 1, skipped_closed: 0 } },
+      items: [{ source_key: "A", title: "Request", source_status: "New", work_state: "intake" }] } };
+    if (url.endsWith("/enable")) return { status: 200, body: { first_run: {} } };
+    return { status: 404, body: {} };
+  });
+  const { WorkIntakeSetupDrawer } = load("chat/work/intake/WorkIntakeSetupDrawer.tsx", { fetch: srv.fetch });
+  const sources = [{ ...SOURCES[0], kind, label: "Issue Feed", connections: [{ id: kind, name: "Requests", scope: "workspace" }] }];
+  let view;
+  const done = [];
+  await act(async () => {
+    view = TestRenderer.create(createElement(WorkIntakeSetupDrawer, { workspaceId: "ws", workspaceName: "Team", sources,
+      target: { sourceKind: kind }, onClose: () => {}, onDone: (msg) => done.push(msg), onOpenConnectors: () => {} }));
+  });
+  const click = (name) => act(async () => { button(view, name).props.onClick(); });
+  await click("Next");
+  assert.match(text(view.root), /list_items/);
+  assert.doesNotMatch(text(view.root), /Jira|ServiceNow/);
+  await click("Next");
+  await click("Next");
+  assert.match(text(view.root), /Changes stay in Octryx/);
+  await click("Run preview");
+  assert.deepEqual(Object.keys(srv.calls.find((call) => call.url.endsWith("/intake")).body.what), []);
+  assert.match(text(view.root), /Request/);
+  await click("Enable intake");
+  assert.equal(done.length, 1);
   act(() => view.unmount());
 });

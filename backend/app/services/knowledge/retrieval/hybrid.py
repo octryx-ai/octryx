@@ -3,6 +3,9 @@ space's ``min_similarity``."""
 
 from __future__ import annotations
 
+import hashlib
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,12 +27,15 @@ from .evidence import (
     CitedEvidence,
     retrieve_workspace_evidence,
 )
+from .issue_keys import issue_keys, issue_rank
+from .ranking_status import RERANK_SKIPPED
 from .stage_timing import timed_stage
 
 RRF_K = 60
 # Each mode fetches more than the answer needs, so fusion has candidates to choose from.
 CANDIDATE_FACTOR = 3
 MODE_OK = "ok"
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +73,7 @@ async def hybrid_workspace_evidence(
     limit: object = None,
     products: object = None,
     version: object = None,
+    rerank_candidate: Callable[[CitedEvidence], bool] | None = None,
 ) -> HybridRetrieval:
     bounded = _limit(limit)
     candidates = min(bounded * CANDIDATE_FACTOR, MAX_LIMIT_PER_MODE)
@@ -94,7 +101,12 @@ async def hybrid_workspace_evidence(
     )
     floor = runtime.embedding.space.min_similarity if runtime.embedding is not None else 1.0
     ranked = _fused(lexical.evidence, vector_hits, floor)
-    ranked = await _reranked(db, runtime, authorized, lexical.query_text, ranked, states)
+    ranked = await _reranked(
+        db, runtime, authorized, lexical.query_text, ranked, states, limit=bounded, rerank_candidate=rerank_candidate
+    )
+    keys = issue_keys(lexical.query_text)
+    if keys:
+        ranked = sorted(ranked, key=lambda item: issue_rank(item, keys))
     return HybridRetrieval(
         workspace_id=lexical.workspace_id,
         query_text=lexical.query_text,
@@ -158,6 +170,33 @@ def _fused(
     return sorted(fused.values(), key=lambda hit: (-hit.fused_score, hit.evidence.evidence_key))
 
 
+def _passage_identity(workspace_id: str, hit: HybridEvidence) -> tuple[str, ...]:
+    # ``content_sha256`` covers the whole revision, so a passage is digest, window and text; an invalid one merges with
+    # nothing.
+    evidence = hit.evidence
+    # Identical bytes at distinct repository paths still cite different code.
+    if evidence.repository:
+        return ("repository", workspace_id, evidence.revision_id, str(evidence.evidence_key))
+    digest = evidence.content_sha256 if isinstance(evidence.content_sha256, str) else ""
+    start, end = evidence.char_start, evidence.char_end
+    window_valid = (
+        type(start) is int and type(end) is int and 0 <= start < end and isinstance(evidence.text, str)
+    )
+    if _SHA256_HEX.fullmatch(digest) and window_valid:
+        text_digest = hashlib.sha256(evidence.text.encode("utf-8")).hexdigest()
+        return ("passage", digest, str(start), str(end), text_digest)
+    return ("evidence", workspace_id, str(evidence.evidence_key))
+
+
+def _order_irrelevant(
+    workspace_id: str, ranked: list[HybridEvidence], limit: int, candidate: Callable[[CitedEvidence], bool]
+) -> bool:
+    if any(candidate(hit.evidence) for hit in ranked):
+        return False
+    # Duplicates in a pool cut at ``limit`` would make the number of merged hits depend on the order.
+    return len(ranked) <= limit or len({_passage_identity(workspace_id, hit) for hit in ranked}) == len(ranked)
+
+
 async def _reranked(
     db: AsyncSession,
     runtime: EvidenceRuntime,
@@ -165,6 +204,9 @@ async def _reranked(
     query_text: str,
     ranked: list[HybridEvidence],
     states: dict[str, str],
+    *,
+    limit: int = 0,
+    rerank_candidate: Callable[[CitedEvidence], bool] | None = None,
 ) -> list[HybridEvidence]:
     if runtime.reranker is None:
         states["rerank"] = "needs_configuration"
@@ -177,12 +219,24 @@ async def _reranked(
         # It failed moments ago (rerank/availability.py): the same visible state, without waiting for it again.
         states["rerank"] = EmbeddingState.UNAVAILABLE.value
         return ranked
-    candidates = ranked[: spec.max_documents]
+    exact = set()
+    pool = ranked
+    if spec.provider == "local":
+        exact = {hit.evidence.evidence_key for hit in ranked if _exact_code(query_text, hit.evidence)}
+        pool = sorted(ranked, key=lambda hit: hit.evidence.evidence_key not in exact)
+    candidates = pool[: spec.max_documents]
     try:
         await admit_remote(
             db, project_id=authorized.admission_project_id, data_policy_class=spec.data_policy_class,
             model_kind=REMOTE_KIND_RERANKER,
         )
+        if (
+            rerank_candidate is not None
+            and spec.provider == "local"
+            and _order_irrelevant(authorized.project_id, ranked, limit, rerank_candidate)
+        ):
+            states["rerank"] = RERANK_SKIPPED
+            return ranked
         with timed_stage("rerank"):
             scores = await runtime.reranker.reranker.rerank(
                 query_text, [_rerank_document(hit.evidence) for hit in candidates]
@@ -194,11 +248,37 @@ async def _reranked(
         return ranked
     record_rerank_ok(spec.key)
     states["rerank"] = MODE_OK
+    if spec.provider == "local":
+        return _exact_first(pool, exact, {score.index: min(0.999999, score.relevance) for score in scores})
     return [
         replace(candidates[score.index], relevance=score.relevance)
         for score in scores
         if score.relevance >= spec.min_relevance
     ]
+
+
+def _exact_first(pool: list[HybridEvidence], exact: set[str], relevance: dict[int, float]) -> list[HybridEvidence]:
+    # Keep exact locators ahead of prose even when combining multiple workspaces by relevance.
+    scored = [
+        replace(hit, relevance=1.0 if hit.evidence.evidence_key in exact else relevance.get(i, 0.0))
+        for i, hit in enumerate(pool)
+    ]
+    return sorted(scored, key=lambda item: -(item.relevance or 0.0))
+
+
+def _exact_code(query: str, evidence: CitedEvidence) -> bool:
+    if evidence.kind != SPAN_KIND_CODE:
+        return False
+    origin = getattr(evidence, "repository", None) or {}
+    path = (origin.get("path") or evidence.source_title.split(":", 1)[-1]).strip().replace("\\", "/")
+    query = query.replace("\\", "/")
+    for part in (path, path.rsplit("/", 1)[-1]):
+        if part and re.search(r"(?<![\w./-])" + re.escape(part) + r"(?![\w/-]|\.\w)", query, re.I):
+            return True
+    return any(
+        len(name) >= 3 and re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", query)
+        for name in evidence.section_path
+    )
 
 
 def _rerank_document(evidence: CitedEvidence) -> str:

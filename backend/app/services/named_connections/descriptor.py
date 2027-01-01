@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
+
+from app.tool_contracts.connector_labels import CONNECTOR_LABELS
 
 UNSCOPED_DEFAULT = "default"
 UNSCOPED_SINGLE = "single"
@@ -108,7 +110,6 @@ class ConnectorDescriptor:
     """Everything one connector type contributes to named connections (see the module doc)."""
 
     connector: str
-    label: str
     binding: Binding
     fields: tuple[Field, ...]
     usable_field: str
@@ -128,8 +129,12 @@ class ConnectorDescriptor:
     request_guard: Callable[[str, dict, dict], str | None] | None = None
     form: str = FORM_FIELDS
     testable: bool = True
-    # ``async (config, configured keys | None, *, httpx_module) -> VisibleScopes | None``
-    visible_scopes: Callable[..., Awaitable[Any]] | None = None
+    # Whether a connection test can report which binding keys the account sees; the connection test owns the probe.
+    lists_visible_scopes: bool = False
+
+    @property
+    def label(self) -> str:
+        return CONNECTOR_LABELS[self.connector]
 
     @property
     def secret_fields(self) -> tuple[str, ...]:
@@ -181,7 +186,7 @@ class ConnectorDescriptor:
             "url_field": self.usable_field,
             "form": self.form,
             "testable": self.testable,
-            "lists_visible_scopes": self.visible_scopes is not None,
+            "lists_visible_scopes": self.lists_visible_scopes,
             "unscoped": self.unscoped,
         }
 

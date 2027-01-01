@@ -18,7 +18,7 @@ from app.services.provider.oauth_config_bridge import (
     read_oauth_metadata,
     write_oauth_metadata,
 )
-from app.web._helpers.panel_serializers import _serialize_provider
+from app.web.panel_payloads import serialize_provider
 
 # --------------------------------------------------------------------------- #
 # Dual-read / dual-write bridge
@@ -127,7 +127,7 @@ async def test_read_oauth_metadata_empty_when_no_row(db) -> None:
 
 @pytest.mark.asyncio
 async def test_sync_read_sites_resolve_from_config_row(db) -> None:
-    # Serializer path (panel_serializers._serialize_provider).
+    # Serializer path (panel_payloads.serialize_provider).
     google = await _make_provider(db, name="google", driver="gemini_api")
     await write_oauth_metadata(
         db,
@@ -135,7 +135,7 @@ async def test_sync_read_sites_resolve_from_config_row(db) -> None:
         {"oauth_client_id": "cid", "google_cloud_project": "proj", "login": "a@example.com"},
     )
     await db.commit()
-    payload = _serialize_provider(google)
+    payload = serialize_provider(google)
     assert payload["auth_login"] == "a@example.com"
     assert payload["google_oauth_client_id"] == "cid"
     assert payload["google_cloud_project"] == "proj"
@@ -160,7 +160,7 @@ async def test_serializer_contract_identical_reading_config_row(db) -> None:
     provider = await _make_provider(db, name="google", driver="gemini_api")
     await write_oauth_metadata(db, provider, dict(meta))
     await db.commit()
-    from_config = json.dumps(_serialize_provider(provider), sort_keys=True)
+    from_config = json.dumps(serialize_provider(provider), sort_keys=True)
 
     # A transient provider with an equivalent detached config row serializes
     # identically (proves the sync reader is the single source of truth).
@@ -175,6 +175,6 @@ async def test_serializer_contract_identical_reading_config_row(db) -> None:
         created_at=provider.created_at,
         oauth_config=ProviderOAuthConfig(**oauth_config_columns_from_metadata(meta)),
     )
-    from_detached = json.dumps(_serialize_provider(transient), sort_keys=True)
+    from_detached = json.dumps(serialize_provider(transient), sort_keys=True)
 
     assert from_config == from_detached

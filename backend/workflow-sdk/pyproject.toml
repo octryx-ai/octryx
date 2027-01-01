@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "octryx-workflow"
+version = "0.1.0a1"
+description = "Graph traversal and routing for phased workflows"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+octryx_workflow = ["py.typed"]

@@ -1,6 +1,7 @@
 // Tool event value readers: visible tool names, durations, dates, provenance, execution events and evidence badges.
 import type { ToolEvent } from "../chatThreadTypes";
-import { formatChatDateTime } from "./chatTimestamp";
+import type { Locale } from "../i18n/index";
+import { chatExactTimeText } from "./chatTimeText";
 
 const INTERNAL_TOOL_NAMES = new Set([
   "batch",
@@ -42,8 +43,8 @@ export function formatDurationMs(value: number | null | undefined) {
     : `${Math.round(duration)} ms`;
 }
 
-export function formatDateTime(value: string | null | undefined) {
-  return formatChatDateTime(value, value || "—");
+export function formatDateTime(value: string | null | undefined, locale: Locale = "en") {
+  return chatExactTimeText(locale, value, value || "—");
 }
 
 export function formatTokenCount(value: number) {

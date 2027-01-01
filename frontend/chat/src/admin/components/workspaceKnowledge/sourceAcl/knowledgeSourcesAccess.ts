@@ -1,4 +1,5 @@
 // Presentation only, every call keeps the server's check: the source-permissions switch GET is platform-admin only, so the switch is hidden for everyone else.
+import { text, type Locale } from "../../../../i18n/index";
 
 export type KnowledgeSourcesAccess = {
   workspaceVisibility: boolean;
@@ -10,5 +11,5 @@ export function knowledgeSourcesAccess(isPlatformAdmin: boolean): KnowledgeSourc
   return { workspaceVisibility: isPlatformAdmin, aclSwitch: isPlatformAdmin, aclNotice: isPlatformAdmin ? "link" : "ask" };
 }
 
-export const ACL_NOTICE_LINK = "Enforce source permissions in this Workspace";
-export const ACL_NOTICE_ASK = "Ask a platform admin to enforce source permissions in this Workspace.";
+export const aclNoticeAsk = (locale: Locale) => text(locale, "Ask a platform admin to enforce source permissions in this Workspace.",
+  "Bitten Sie einen Plattform-Admin, Quellberechtigungen in diesem Workspace durchzusetzen.");

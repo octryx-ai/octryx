@@ -14,13 +14,14 @@ import {
   buildWorkflowProposalDecision,
   RUN_OFFERED_WORKFLOW,
 } from "../../src/chat/run/workflowDecisionSend.ts";
-import { buildChatSendBody } from "../../src/chat/chatSendPayload.ts";
+import { buildChatSendBody } from "../../src/features/composer/chatSendPayload.ts";
 import { buildSummaryFixture, profileSection } from "../e2e/turnExecutionSummaryFixtures.mjs";
 
-const STATES_SOURCE = readFileSync(
-  new URL("../../../../backend/app/services/workflow_routing/proposal_states.py", import.meta.url),
-  "utf8",
-).replace(/\r\n/g, "\n");
+// The proposal vocabulary imports the statuses it shares with workflow selection, so both owners are read.
+const STATES_SOURCE = ["workflow_routing/proposal_states.py", "workflow_selection/resolution_states.py"]
+  .map((path) => readFileSync(new URL(`../../../../backend/app/services/${path}`, import.meta.url), "utf8"))
+  .join("\n")
+  .replace(/\r\n/g, "\n");
 
 function pendingSummary(workflowProposal) {
   return parseTurnExecutionSummary(

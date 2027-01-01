@@ -104,7 +104,9 @@
 ├── __init__.py      # Contains the plugin class
 
 # In __init__.py:
-from app.plugins.core.base import BasePlugin, PluginMetadata, PluginToolDefinition
+from typing import Any
+
+from octryx_plugins import BasePlugin, PluginMetadata, PluginToolDefinition
 
 class MyPlugin(BasePlugin):
     metadata = PluginMetadata(
@@ -121,6 +123,7 @@ class MyPlugin(BasePlugin):
             PluginToolDefinition(
                 name="my_tool",
                 description="Does something useful",
+                risk="read",
                 parameters={
                     "type": "object",
                     "properties": {

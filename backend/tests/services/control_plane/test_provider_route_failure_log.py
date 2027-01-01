@@ -10,7 +10,7 @@ from app.services.control_plane import config as control_plane_config
 
 @pytest.mark.asyncio
 async def test_a_failing_environment_route_logs_its_traceback_once(monkeypatch, caplog):
-    from app.services.model_gateway import bundled_litellm, bundled_routes
+    from app.services.provider_setup import bundled_litellm, bundled_routes
 
     async def provider(_db):
         return SimpleNamespace(default_model_id=None)

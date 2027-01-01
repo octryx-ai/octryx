@@ -21,6 +21,7 @@ from .cursor import SyncCursor
 from .git_autolink import auto_link_connection, link_fields, record_auto_link
 from .git_bitbucket import bind_repository_scope
 from .git_config import ACCESS_MODE, carry_run_state, configuration_of, validate_access_mode
+from .kinds import connector_kind
 from .owner_rules import enforce_source_rules
 from .scope_connections import require_known_pin, resolve_scope_connections, scope_allowed
 
@@ -173,6 +174,7 @@ async def set_access_mode(
 ) -> KnowledgeSourceConnector:
     if type(authorized) is not AuthorizedWorkspace or not authorized.may_author:
         raise EvidenceLedgerContractError()
+    connector_kind(row.kind)  # refused while the provider is not installed; the stored record stays as it is
     mode = validate_access_mode(access_mode)
     scope = dict(row.scope or {})
     if row.kind != CONNECTOR_KIND_GIT_REPOSITORY or not row.connection_id or ACCESS_MODE not in scope:

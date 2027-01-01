@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from octryx_workflow import EDGE_LOOP, EDGE_NEXT, topological_order
+from octryx_workflow import Edge as PhasedEdge
+from octryx_workflow import Node as PhasedNode
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
@@ -34,9 +37,6 @@ NODE_KINDS = frozenset({
 })
 HITL_KINDS = frozenset({NODE_CONVERSATION, NODE_CONFIRMATION, NODE_WATCH, NODE_APPROVAL})
 
-EDGE_NEXT = "next"
-EDGE_LOOP = "loop"
-
 PASSED, FAILED = "passed", "failed"
 CONFIRMED, CHANGED, STOPPED = "confirmed", "changed", "stopped"
 APPROVED, REJECTED = "approved", "rejected"
@@ -62,8 +62,9 @@ CONFIRMATION_SUBJECTS = frozenset({"test_contract", "ticket_draft", "reproductio
 SUBJECT_ROUTES: dict[str, frozenset[str]] = {
     SUBJECT_FUNCTIONAL_ACCEPTANCE: frozenset({ACCEPTED, NOT_TESTABLE_YET, REJECTED}),
 }
+# An installed provider adds its own conditions (``platform.availability.provider_conditions``).
 WATCH_CONDITIONS = frozenset({
-    "pr.approved", "pr.merged", "pr.declined", "ci.succeeded", "ci.failed", "jira.status", "approval.decided",
+    "pr.approved", "pr.merged", "pr.declined", "ci.succeeded", "ci.failed", "ci.absent", "approval.decided",
 })
 GATE_CHECK_TYPES = frozenset({
     "tool_called", "tool_not_called", "evidence_count", "artifact_created", "citations_present", "test_command_passed",
@@ -84,25 +85,6 @@ _FIXED_ROUTES: dict[str, frozenset[str] | None] = {
     NODE_SUB_WORKFLOW: frozenset(OUTCOMES),
     NODE_PARALLEL: frozenset({"done", "replan"}),
 }
-
-
-@dataclass(frozen=True, slots=True)
-class PhasedNode:
-    id: str
-    kind: str
-    title: str
-    config: dict[str, Any]
-
-
-@dataclass(frozen=True, slots=True)
-class PhasedEdge:
-    id: str
-    source: str
-    target: str
-    kind: str
-    when: str | None
-    max_iterations: int | None
-    title: str
 
 
 @dataclass(slots=True)
@@ -201,21 +183,7 @@ def parse_phased_definition(definition: dict[str, Any]) -> PhasedGraph:
 
 
 def _topological_order(graph: PhasedGraph) -> list[str] | None:
-    incoming = {node_id: 0 for node_id in graph.nodes}
-    for edge in graph.edges:
-        if edge.kind == EDGE_NEXT and edge.target in incoming and edge.source in graph.nodes:
-            incoming[edge.target] += 1
-    ready = [node_id for node_id in graph.nodes if incoming[node_id] == 0]
-    order: list[str] = []
-    while ready:
-        node_id = ready.pop(0)
-        order.append(node_id)
-        for edge in graph.edges:
-            if edge.kind == EDGE_NEXT and edge.source == node_id and edge.target in incoming:
-                incoming[edge.target] -= 1
-                if incoming[edge.target] == 0:
-                    ready.append(edge.target)
-    return order if len(order) == len(graph.nodes) else None
+    return topological_order(graph.nodes, graph.edges)
 
 
 async def graph_for_run(db: AsyncSession, run: WorkflowRun) -> PhasedGraph:

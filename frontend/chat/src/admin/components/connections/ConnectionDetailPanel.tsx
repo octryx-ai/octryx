@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useLocale } from "../../../i18n/index";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { LoadingState } from "../../../layout/LoadingState";
 import { SidePanel } from "../../../layout/SidePanel";
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { useConfirmAction } from "../confirm/useConfirmAction";
-import { ActionMenu, type ActionMenuItem } from "../workflowSurfaces/ActionMenu";
+import { useConfirmAction } from "../../../features/confirm/useConfirmAction";
+import { ActionMenu, type ActionMenuItem } from "../../../features/workflowSurfaces/ActionMenu";
 import type { FieldErrors } from "./ConnectionFields";
 import { boundKeysProblem, parseBoundKeys, type UnboundToday } from "./boundScopes";
 import { DeviationsTab, ErrorsTab } from "./ConnectionDeviationsTab";
@@ -99,7 +100,8 @@ function connectionTabs(detail: ConnectionDetail, types: ConnectionType[]) {
 function PanelHeaderActions({ detail, types, state, readOnly, menu, onTest }: {
   detail: ConnectionDetail; types: ConnectionType[]; state: PanelState; readOnly: boolean; menu: ActionMenuItem[]; onTest: () => void;
 }) {
-  const shownState = state.testResult ? stateWord(state.testResult.state) : stateWord(detail.state);
+  const locale = useLocale();
+  const shownState = stateWord(state.testResult ? state.testResult.state : detail.state, locale);
   const reason = state.testResult ? state.testResult.stateReason : detail.stateReason;
   return (
     <>

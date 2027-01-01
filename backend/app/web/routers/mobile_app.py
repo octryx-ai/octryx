@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from .._helpers.api_guards import _chat_app_dir
+from ..route_security import chat_app_dir
 
 router = APIRouter()
 
@@ -74,7 +74,7 @@ self.addEventListener("notificationclick", (event) => {
 
 
 def _index_path():
-    return _chat_app_dir() / "m" / "index.html"
+    return chat_app_dir() / "m" / "index.html"
 
 
 @router.api_route("/m", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
@@ -85,7 +85,9 @@ async def mobile_page():
     index = _index_path()
     if not index.exists():
         return HTMLResponse("Octryx Mobile is not built on this platform.", status_code=503, headers=NO_STORE)
-    return FileResponse(index, headers=NO_STORE)
+    from ..route_security import chat_shell
+
+    return HTMLResponse(chat_shell(index), headers=NO_STORE)
 
 
 @router.get("/m/manifest.webmanifest", include_in_schema=False)

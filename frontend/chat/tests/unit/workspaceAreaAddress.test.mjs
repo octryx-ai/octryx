@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { areaSwitchHref, workspaceAreaFromKey } from "../../src/chat/areaNavigation.ts";
+import { areaSwitchHref, workspaceAreaFromKey } from "../../src/features/navigation/areaNavigation.ts";
 import { load } from "./workCodingSupport.mjs";
 
 const BASE = "https://octryx.test/chat";
@@ -31,7 +31,7 @@ test("an area switch drops foreign fields and keeps what the target needs", () =
 });
 
 test("a Coding page opens by its own address; the Delivery pipeline only by delivery_pipeline", () => {
-  const { codingNavFromSearch, codingViewParam } = load("chat/coding/CodingAreaNav.tsx");
+  const { codingNavFromSearch, codingViewParam } = load("chat/coding/codingNav.ts");
   assert.equal(codingViewParam("pipelines"), "delivery_pipeline");
   assert.equal(codingNavFromSearch("?area=coding&coding_view=delivery_pipeline"), "pipelines");
   assert.equal(codingNavFromSearch("?area=coding&coding_view=rules"), "rules");

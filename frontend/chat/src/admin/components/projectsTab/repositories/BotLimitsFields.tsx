@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { ChipListEditor } from "../../settingsKit/SettingsKit";
+import { ChipListEditor } from "../../../../features/settingsKit/SettingsKit";
 import {
   FIX_RUNS_HINT, HOTSPOT_HINT, LIMIT_MAX, LIMIT_MIN, SIZE_HINT, parseLimit, type BotLimits, type LimitErrors,
 } from "./prReviewBotLimits";

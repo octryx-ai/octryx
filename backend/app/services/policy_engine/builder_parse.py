@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..data_classification.levels import level_registry
+from ..policy_evaluation.engine import cedar_module
 from . import catalog
 from .builder import ENTITY_OF_MODE, render
 from .builder_content import ANNOTATIONS as CONTENT_ANNOTATIONS
@@ -20,7 +21,6 @@ from .builder_est import path as _path
 from .builder_est import strings as _strings
 from .builder_est import value as _value
 from .builder_model import BUILDER_VERSION, Conditions, PolicyModel, What, Where, Who
-from .engine import cedar_module
 
 MODE_OF_ENTITY = {value: key for key, value in ENTITY_OF_MODE.items()}
 

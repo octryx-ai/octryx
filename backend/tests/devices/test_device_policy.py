@@ -12,19 +12,19 @@ from sqlalchemy import select
 from app.models import AuditLog, ContentConversationState, DeviceJob, Project
 from app.services.content_routing.conversation_state import CHAT_CONVERSATION
 from app.services.data_classification.policy_rules import LOCKED_RULES, LevelRules, default_rules
+from app.services.device_contracts.device_runs_keys import DEFAULTS
 from app.services.devices import device_policy
+from app.services.devices.device_point import device_query
 from app.services.devices.device_policy import builtin_device_decision
-from app.services.devices.device_runs_keys import DEFAULTS
 from app.services.devices.hub import device_hub
 from app.services.model_gateway.data_policy.classification import (
     CLASSIFICATION_SOURCE_PROJECT_CONFIG,
     DATA_CLASSIFICATION_ORDER,
     WorkspaceDataClassification,
 )
-from app.services.policy_engine.device_point import device_query
-from app.services.policy_engine.entities import principal_entities
 from app.services.policy_engine.points import POINT_DEVICE_DISPATCH
-from app.services.policy_engine.shadow import OUTCOME_MATCH, decision_counters, shadow_decision
+from app.services.policy_evaluation.entities import principal_entities
+from app.services.policy_evaluation.shadow import OUTCOME_MATCH, decision_counters, shadow_decision
 from tests.devices.device_support import (
     RecordingConnection,
     chat_session,

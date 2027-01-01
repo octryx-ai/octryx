@@ -7,13 +7,13 @@ import { test } from "node:test";
 
 import {
   NER_COST_NOTE, NER_LANGUAGES_FIRST, languagesProblem, nerChoiceProblem, offeredKind, readNer, sameLanguages,
-} from "../../src/admin/components/contentSecurity/nerLanguagesModel.ts";
+} from "../../src/features/contentSecurity/nerLanguagesModel.ts";
 import {
   contentHandlingSaveErrorText, readContentHandling,
-} from "../../src/admin/components/contentSecurity/workspaceContentHandlingModel.ts";
+} from "../../src/features/contentSecurity/workspaceContentHandlingModel.ts";
 import { act, byTestId, change, click, render, server, text, tick } from "./settingsRenderHarness.mjs";
 
-const COMPONENT = "admin/components/contentSecurity/WorkspaceContentHandling.tsx";
+const COMPONENT = "features/contentSecurity/WorkspaceContentHandling.tsx";
 const entry = (kind, label, action = "none", isDefault = true) => ({
   kind, label, action, default_action: "none", is_default: isDefault,
   default_actions: [{ surface: "platform", label: "Platform calls", action: "none" }],

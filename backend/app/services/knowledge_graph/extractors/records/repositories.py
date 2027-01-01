@@ -6,8 +6,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...store import upsert_edge, upsert_node
-from ..common import slugify
+from ...identity import propose_identity_review
+from ...store import resolve_node_by_alias, upsert_edge
+from ..named_identity import upsert_repository_node
 from .people import ingest_person_from_source
 
 _SERVICE_ACCOUNT_MARKERS = ("jenkins", "pipeline", "bot", "svc-", "service account")
@@ -43,6 +44,19 @@ async def _link_commit_authors(
         )
 
 
+async def _relate_same_named_nodes(
+    db: AsyncSession, *, project_id: str | None, repository: Any, label: str
+) -> None:
+    for alias in dict.fromkeys((label, label.split("/")[-1])):
+        node = await resolve_node_by_alias(db, project_id=project_id, alias=alias)
+        if node is None or node.node_type in ("repository", "person") or node.status != "active":
+            continue
+        await propose_identity_review(
+            db, keep=repository, merge=node, signal="repository_name", confidence=0.5,
+            reason=f"A {node.node_type} node and the repository '{label}' share the name '{alias}'.",
+        )
+
+
 async def ingest_repository_record(
     db: AsyncSession,
     *,
@@ -57,27 +71,11 @@ async def ingest_repository_record(
     source_ref = f"repo:{label}"
     summary = str(record.get("summary") or "").strip()
 
-    # Deterministic cross-type consolidation: a prose-extracted node (e.g. a
-    # "product" named after the repo slug) holding one of our aliases IS this
-    # repository — the structured record is authoritative. Merge it in so the
-    # alias resolves to the repository node.
-    from ...identity import merge_nodes
-    from ...store import resolve_node_by_alias
-
-    slug = label.split("/")[-1]
-    colliders = []
-    for alias in (label, slug):
-        node = await resolve_node_by_alias(db, project_id=project_id, alias=alias)
-        if node is not None and node.node_type not in ("repository", "person") and node.status == "active":
-            colliders.append(node)
-    repository = await upsert_node(
+    repository = await upsert_repository_node(
         db,
         project_id=project_id,
-        node_type="repository",
-        node_key=slugify(f"repo-{label}"),
-        display_name=label,
+        repository=label,
         description=summary or f"Repository {label}",
-        aliases=[label, label.split("/")[-1]],
         properties={
             "branch": record.get("branch_name"),
             "head_commit": record.get("current_head_commit"),
@@ -85,9 +83,7 @@ async def ingest_repository_record(
         },
         source_refs=[source_ref],
     )
-    for collider in colliders:
-        if collider.id != repository.id:
-            await merge_nodes(db, keep_node_id=repository.id, merge_node_id=collider.id)
+    await _relate_same_named_nodes(db, project_id=project_id, repository=repository, label=label)
     await _link_commit_authors(
         db, project_id=project_id, record=record, repository=repository, label=label, source_ref=source_ref
     )

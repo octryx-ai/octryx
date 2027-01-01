@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
+from app.metrics import attribution
 from app.services.agent_gateway.identity import GatewayIdentity
-from app.services.agent_gateway.sessions import find_gateway_session
-from app.services.observability import attribution
+from app.services.gateway_actions.sessions import find_gateway_session
 from app.services.workflow_runs.octryx.attribution import moved_to
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.workflow_run_octryx_support import _bound_run, _fix_definition

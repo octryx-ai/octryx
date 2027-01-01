@@ -1,6 +1,6 @@
 from app.tools.context import ToolContext
 from app.tools.runtime_impl import _runtime_cli_helpers as helpers
-from app.tools.runtime_impl._runtime_cwd_resolution import _resolve_cwd
+from app.tools.runtime_impl.cwd_resolution import resolve_cwd
 
 
 def test_select_repository_readme_candidates_prefers_root_then_top_level_then_modules(tmp_path):
@@ -77,7 +77,7 @@ def test_resolve_cwd_prefers_project_git_root_for_bare_workspace_requests(tmp_pa
         workspace_root=str(session_workspace),
     )
 
-    resolved = _resolve_cwd(
+    resolved = resolve_cwd(
         str(session_workspace),
         ".",
         context=context,
@@ -103,7 +103,7 @@ def test_resolve_cwd_allows_missing_relative_paths_inside_single_repo_root(tmp_p
         workspace_root=str(session_workspace),
     )
 
-    resolved = _resolve_cwd(
+    resolved = resolve_cwd(
         str(session_workspace),
         "frontend/chat/src/banner.tsx",
         context=context,
@@ -132,7 +132,7 @@ def test_resolve_cwd_maps_stale_managed_bitbucket_path_to_session_workspace(tmp_
         workspace_root=str(session_workspace),
     )
 
-    resolved = _resolve_cwd(
+    resolved = resolve_cwd(
         str(session_workspace),
         str(stale_absolute_path),
         context=context,
@@ -160,7 +160,7 @@ def test_resolve_cwd_maps_missing_stale_managed_bitbucket_path_to_session_worksp
         workspace_root=str(session_workspace),
     )
 
-    resolved = _resolve_cwd(
+    resolved = resolve_cwd(
         str(session_workspace),
         str(stale_absolute_path),
         context=context,

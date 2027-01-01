@@ -6,12 +6,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mappingProblems, pathProblem, restBodyParts, roleRule, statusRowProblems, writeBackSync } from "../../src/chat/work/intake/restIntakeModel.ts";
-import { refusalOf, stepOfField } from "../../src/chat/work/intake/restIntakeRefusals.ts";
-import { restFormOf } from "../../src/chat/work/intake/restIntakeForm.ts";
-import { sampleView } from "../../src/chat/work/intake/restIntakeSample.ts";
-import { draftPayload, editableDraft, newDraft, stepProblem, withDiscovery } from "../../src/chat/work/intake/workIntakeDraft.ts";
-import { neutralLabel, policyWithSyncMode, sourceStatusOf, sourceTransitionOf, syncModeOf } from "../../src/chat/work/syncNames.ts";
+import { mappingProblems, pathProblem, restBodyParts, roleRule, statusRowProblems, writeBackSync } from "../../src/features/work/intake/restIntakeModel.ts";
+import { refusalOf, stepOfField } from "../../src/features/work/intake/restIntakeRefusals.ts";
+import { restFormOf } from "../../src/features/work/intake/restIntakeForm.ts";
+import { sampleView } from "../../src/features/work/intake/restIntakeSample.ts";
+import { draftPayload, editableDraft, newDraft, stepProblem, withDiscovery } from "../../src/features/work/intake/workIntakeDraft.ts";
+import { neutralLabel, policyWithSyncMode, sourceStatusOf, sourceTransitionOf, syncModeOf } from "../../src/features/work/syncNames.ts";
 
 const LIST = { op_key: "list_tickets", name: "list_tickets", method: "GET", path: "/tickets", roles: ["agent", "admin"],
   scoped_roles: ["agent"], role_required: true };

@@ -10,16 +10,17 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ....metrics.knowledge_result import search_count
 from ....models import ToolCall
 from ....time_utils import utc_now
-from ...agent_gateway.contract import (
+from ...gateway_contract.agent import (
     TOOL_CALL_SOURCE_GATEWAY,
     TOOL_CALL_STATUS_ERROR,
     TOOL_CALL_STATUS_REQUESTED,
     TOOL_CALL_STATUS_SUCCESS,
 )
-from ...agent_gateway.stored_types import GatewayToolCallParameters
-from ...agent_gateway.tool_check import shell_command
+from ...gateway_contract.shell_tools import shell_command
+from ...gateway_contract.stored_types import GatewayToolCallParameters, GatewayToolCallResult
 from ...redaction_policy import redact_secret_payload, redact_secret_text
 from .turn_delta import ToolUseBlock, TurnDelta
 
@@ -121,10 +122,13 @@ async def _upsert_tool_calls(db: AsyncSession, session_id: str, delta: TurnDelta
         row = existing.get(result.tool_use_id[:64])
         if row is None:
             continue
-        row.result = {
+        stored: GatewayToolCallResult = {
             "is_error": result.is_error,
             "excerpt": result_excerpt(result.text),
         }
+        if row.tool_name in ("mcp__octryx-knowledge__knowledge_search", "mcp__octryx_knowledge__knowledge_search"):
+            stored["knowledge_result_count"] = None if result.is_error else search_count(result.text)
+        row.result = stored
         row.status = TOOL_CALL_STATUS_ERROR if result.is_error else TOOL_CALL_STATUS_SUCCESS
 
 

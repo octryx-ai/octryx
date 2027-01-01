@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import User, WorkflowRun, WorkflowRunEvent
 from ...time_utils import ensure_utc, utc_now
+from ..work_item_scope import work_scope_project_ids
 from .event_text import event_text
 from .running import run_state
 
@@ -84,8 +85,7 @@ async def job_row(db: AsyncSession, run: WorkflowRun, viewer: User) -> dict[str,
 
 
 async def job_list(db: AsyncSession, viewer: User, *, scope: str, workspace_id: str | None) -> list[dict[str, Any]]:
-    from ..project.private_workspace import outside_foreign_private
-    from ..secure_work.access import work_scope_project_ids
+    from ..workspace_access.private_workspace import outside_foreign_private
 
     since = (utc_now() - RECENT).replace(tzinfo=None)
     query = select(WorkflowRun).where(or_(WorkflowRun.status.in_(("running", "waiting", "paused")),

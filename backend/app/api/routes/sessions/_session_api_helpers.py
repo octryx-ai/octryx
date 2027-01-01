@@ -3,13 +3,14 @@ from __future__ import annotations
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas.admin.admin_panel._chat import MessageFeedbackRequest
+from app.schemas.admin.admin_panel import MessageFeedbackRequest
 
-from ....services.session.feedback import (
+from ....services.knowledge.memory.answer_feedback import (
     SessionFeedbackRecord,
-    get_session_message_feedback,
+    own_message_feedback,
     submit_session_message_feedback,
 )
+from ....services.session.feedback import load_feedback_target, require_own_session
 
 # One request contract for both transports (``/api/v1`` and ``/chat/api``).
 FeedbackCreate = MessageFeedbackRequest
@@ -36,6 +37,7 @@ async def submit_message_feedback(
 ) -> FeedbackResponse:
     feedback = await submit_session_message_feedback(
         db,
+        load_target=load_feedback_target,
         session_id=session_id,
         message_id=message_id,
         rating=body.rating,
@@ -54,12 +56,8 @@ async def get_message_feedback(
     message_id: str,
     user_id: str,
 ) -> FeedbackResponse | None:
-    feedback = await get_session_message_feedback(
-        db,
-        session_id=session_id,
-        message_id=message_id,
-        user_id=user_id,
-    )
+    await require_own_session(db, session_id=session_id, user_id=user_id)
+    feedback = await own_message_feedback(db, message_id=message_id, user_id=user_id)
     return _build_feedback_response(feedback) if feedback else None
 
 

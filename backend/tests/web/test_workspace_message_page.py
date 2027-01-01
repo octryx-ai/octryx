@@ -7,7 +7,7 @@ import pytest
 
 from app.models import KnowledgeAnswerFeedback, Message, Project, Session, ToolCall, TurnTrace
 from app.time_utils import utc_now
-from app.web._helpers.workspace_message_page import load_workspace_message_page_bundle
+from app.web.chat._message_page import load_message_page_bundle
 
 
 @pytest.mark.asyncio
@@ -72,7 +72,7 @@ async def test_load_workspace_message_page_bundle_loads_related_rows_in_message_
     )
     await db.commit()
 
-    bundle = await load_workspace_message_page_bundle(
+    bundle = await load_message_page_bundle(
         db,
         session=session,
         user=auth_user,
@@ -100,7 +100,7 @@ async def test_load_workspace_message_page_bundle_returns_empty_page_for_unknown
     db.add(session)
     await db.commit()
 
-    bundle = await load_workspace_message_page_bundle(
+    bundle = await load_message_page_bundle(
         db,
         session=session,
         user=auth_user,

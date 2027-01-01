@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 from ..prompt_catalog import render_prompt
-from .jira_values import object_value
+from .work_item_values import object_value
 
 MAX_CONTEXT_BYTES = 6500
 MAX_EVENTS = 16
@@ -48,6 +48,7 @@ def _compact_activity(activity: dict[str, Any]) -> dict[str, Any]:
             "occurred_at": activity.get("occurred_at"),
             "received_at": activity.get("received_at"),
             "affected_object": _affected_object(
+                source=_string(activity.get("source")) or "external",
                 issue=issue,
                 page=page,
                 document=document,
@@ -67,6 +68,7 @@ def _compact_activity(activity: dict[str, Any]) -> dict[str, Any]:
 
 def _affected_object(
     *,
+    source: str,
     issue: dict[str, Any],
     page: dict[str, Any],
     document: dict[str, Any],
@@ -75,9 +77,9 @@ def _affected_object(
     pull_request: dict[str, Any],
 ) -> dict[str, Any]:
     if issue:
-        return _drop_empty({"type": "jira_issue", "key": issue.get("key"), "title": issue.get("summary")})
+        return _drop_empty({"type": f"{source}_issue", "key": issue.get("key"), "title": issue.get("summary")})
     if page:
-        return _drop_empty({"type": "confluence_page", "id": page.get("id"), "title": page.get("title")})
+        return _drop_empty({"type": f"{source}_page", "id": page.get("id"), "title": page.get("title")})
     if document:
         return _drop_empty({"type": "knowledge_document", "key": document.get("key"), "title": document.get("title")})
     if repository or branch or pull_request:

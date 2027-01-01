@@ -4,8 +4,8 @@ import httpx
 import pytest
 
 from app.services.content_routing.gateway_outcome import GatewayOutcome
-from app.services.model_gateway.inbound.codex_seat_relay import send_codex_seat
-from app.services.model_gateway.inbound.seat import _send
+from app.services.gateway_requests.codex_seat_relay import send_codex_seat
+from app.services.gateway_requests.seat import _send
 from app.services.model_gateway.inbound.upstream import REASON_SEAT_UPSTREAM_UNREACHABLE
 
 ANTHROPIC = "https://api.anthropic.com"

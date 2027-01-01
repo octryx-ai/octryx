@@ -1,15 +1,15 @@
 import { useState } from "react";
 
 import { StatusLabel } from "../../../layout/StatusLabel";
-import { AdminDetailFacts } from "../AdminDetailFacts";
+import { AdminDetailFacts } from "../../../features/navigation/AdminDetailFacts";
 import { testOperation, type RestDefinition, type RestOperation } from "./restApisApi";
 import { TEST_NOTE, TEST_WRITE_NOTE } from "./restOperationsModel";
 import { durationText } from "./restCallsModel";
 import { restErrorView } from "./restErrorsModel";
 import { testBody, testParameters, testView, type TestDraft, type TestView } from "./restTestCallModel";
 import { wireNameOf } from "./restOdataModel";
-import { Field, FormError } from "./restApisParts";
-import type { Workspace } from "./RestApisPage";
+import { Field, FormError } from "../../../features/restApis/restApisParts";
+import type { Workspace } from "./restWorkspace";
 
 // A test call of one operation as the signed-in admin: the same executor, grants, scope and audit as an agent's call.
 // The answer shows the result, the applied scope, records kept and dropped, the status and the duration (the run's

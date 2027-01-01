@@ -14,6 +14,7 @@ import app.services.runtime_ownership.process_identity as process_identity
 from app.models import AuditLog, Project, Task, TaskQueueEntry, TaskRun, User
 from app.models import Session as AgentSession
 from app.scheduler import TaskScheduler
+from app.services.secure_work.coding.coding_pipeline_session_sync import fail_pipeline_runs_for_session
 from app.services.session.remote_stop import STOP_REQUEST_ACTION, RemoteTurnStopWatcher
 from app.services.session.turn_stop import stop_session_turn
 from app.services.session.turn_tasks import CHAT_RUN_TASKS, effective_session_status, register_turn_task
@@ -74,7 +75,7 @@ async def test_a_stop_in_one_process_cancels_the_turn_running_in_another(db: Asy
     # Process "api-1" serves the stop: it has no task, so it records a request for the owner.
     _as_process(monkeypatch, "api-1")
     CHAT_RUN_TASKS.pop(session.id)  # one interpreter plays both processes: hide worker-1's registry entry
-    await stop_session_turn(db, session)
+    await stop_session_turn(db, session, on_turn_unfinished=fail_pipeline_runs_for_session)
     register_turn_task(session.id, turn)
     requests = (await db.execute(select(AuditLog).where(AuditLog.action == STOP_REQUEST_ACTION))).scalars().all()
     assert [(r.resource_id, r.details["owner_process_id"]) for r in requests] == [(session.id, "worker-1")]
@@ -94,7 +95,7 @@ async def test_a_stop_in_one_process_cancels_the_turn_running_in_another(db: Asy
 async def test_a_stop_request_for_an_earlier_turn_never_cancels_the_next(db: AsyncSession, monkeypatch) -> None:
     session = await _running_session(db, owner="worker-1")
     _as_process(monkeypatch, "api-1")
-    await stop_session_turn(db, session)
+    await stop_session_turn(db, session, on_turn_unfinished=fail_pipeline_runs_for_session)
 
     # The next turn of the session started in "worker-1" before its watcher saw the old request.
     _as_process(monkeypatch, "worker-1")
@@ -118,7 +119,7 @@ async def test_a_local_stop_records_no_request(db: AsyncSession, monkeypatch) ->
     turn = asyncio.create_task(asyncio.sleep(60))
     register_turn_task(session.id, turn)
 
-    await stop_session_turn(db, session)
+    await stop_session_turn(db, session, on_turn_unfinished=fail_pipeline_runs_for_session)
 
     assert turn.cancelled() is True
     assert (await db.execute(select(AuditLog).where(AuditLog.action == STOP_REQUEST_ACTION))).first() is None
@@ -148,8 +149,9 @@ async def test_run_now_claims_the_queued_run_so_the_dispatcher_never_starts_it_t
     task, run, entry = await _queued_run(db)
     api = TaskScheduler(session_factory=_SharedSessions(db))
 
-    assert await api.claim_queued_run(run.id) is True
-    assert await api.claim_queued_run(run.id) is False  # a second claimant (the dispatcher) loses
+    claim = await api.claim_queued_run(run.id)
+    assert (claim.run_id, claim.entry_id, claim.generation, claim.worker_id) == (run.id, entry.id, 1, None)
+    assert await api.claim_queued_run(run.id) is None  # a second claimant (the dispatcher) loses
 
     await db.refresh(run)
     await db.refresh(entry)

@@ -1,44 +1,73 @@
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useLocale } from "../../../i18n/index";
+import { EmptyLine } from "../../../layout/EmptyLine";
+import { KnowledgeNotice, LoadProblem } from "./KnowledgeNotice";
+import { packagesCopy } from "./KnowledgePackagesCopy";
+import { packageNotes, useLocalizedPackages } from "./KnowledgePackagesNotes";
 import { PackageDetail, PackageResearchForm } from "./KnowledgePackagesParts";
+import { packageButtonId } from "./packageListModel";
+import { KnowledgePackagesTable } from "./KnowledgePackagesTable";
 import { useKnowledgePackages } from "./useKnowledgePackages";
-import { splitProducts } from "./workspaceKnowledgeRequest";
-import { workspaceKnowledgeApi } from "./workspaceKnowledgeApi";
+import { splitProducts } from "../../../features/workspaceKnowledge/workspaceKnowledgeRequest";
+import { workspaceKnowledgeApi } from "../../../features/workspaceKnowledge/workspaceKnowledgeApi";
 import "./knowledge-packages.css";
 
 // Knowledge packages as a virtual worker builds them: an agent researches the sources, the author curates
 // the catalog, commissions further research, and approves what is ingested.
 export function KnowledgePackagesPanel({ workspaceId }: { workspaceId: string }) {
-  const state = useKnowledgePackages(workspaceId);
-  const { packages, selectedId, setSelectedId, topic, product, versions, message, run } = state;
+  const locale = useLocale();
+  const copy = packagesCopy(locale);
+  const state = useLocalizedPackages(useKnowledgePackages(workspaceId), locale);
+  const { packages, loaded, load, selectedId, setSelectedId, topic, product, versions, busy, message, setMessage, run } = state;
+  const detail = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState(0);
 
-  const research = (event: FormEvent) => {
+  useEffect(() => {
+    if (opened) detail.current?.focus?.();
+  }, [opened]);
+
+  const open = (id: string) => {
+    if (id !== selectedId) setMessage(null);
+    setSelectedId(id);
+    setOpened((count) => count + 1);
+  };
+  const back = () => {
+    const id = selectedId;
+    setMessage(null);
+    setSelectedId(null);
+    if (id && typeof document !== "undefined") document.getElementById(packageButtonId(id))?.focus();
+  };
+
+  const research = async (event: FormEvent) => {
     event.preventDefault();
     if (!topic.trim()) return;
     const hint = splitProducts(product)[0] ?? null;
     const hintVersions = versions.split(",").map((item) => item.trim()).filter(Boolean);
-    void run("research", () => workspaceKnowledgeApi.researchPackage(workspaceId, {
+    const found = await run("research", () => workspaceKnowledgeApi.researchPackage(workspaceId, {
       topic: topic.trim(), product: hint, versions: hintVersions.length ? hintVersions : null,
-    }), (pkg) => `The agent proposed ${pkg.documents.length} sources. Review the catalog, then approve.`);
+    }), packageNotes.researched);
+    if (found) setOpened((count) => count + 1);
   };
 
   const selected = packages.find((item) => item.id === selectedId) ?? null;
+  const loadFailed = message?.label === "load";
 
   return (
-    <div>
-      <PackageResearchForm state={state} onSubmit={research} />
+    <div className="admin-panel__stack knowledge-page">
+      <PackageResearchForm state={state} onSubmit={(event) => void research(event)} />
+      {message?.label === "research" ? <KnowledgeNotice notice={message} /> : null}
 
-      {message ? <div className="admin-panel__hint" role="status">{message}</div> : null}
+      {packages.length ? <KnowledgePackagesTable packages={packages} selectedId={selectedId} onOpen={open} /> : null}
+      {message && loadFailed ? <LoadProblem notice={message} busy={busy !== null} onRetry={() => void load()} /> : null}
+      {!loaded && !loadFailed ? <p className="admin-panel__hint" role="status">{copy.loading}</p> : null}
+      {loaded && !packages.length ? <EmptyLine text={copy.empty} testId="packages-empty" /> : null}
 
-      <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", margin: "0.5rem 0" }}>
-        {packages.map((item) => (
-          <button key={item.id} type="button" onClick={() => setSelectedId(item.id)}
-            className={`admin-panel__action-btn${item.id === selectedId ? " admin-panel__action-btn--primary" : ""}`}>
-            {item.title} · {item.state}
-          </button>
-        ))}
-      </div>
-
-      {selected ? <PackageDetail state={state} workspaceId={workspaceId} selected={selected} /> : null}
+      {selected ? (
+        <div ref={detail} tabIndex={-1} role="region" aria-label={selected.title} className="phase20-sources__detail">
+          <PackageDetail key={selected.id} state={state} workspaceId={workspaceId} selected={selected} onBack={back} />
+        </div>
+      ) : null}
     </div>
   );
 }

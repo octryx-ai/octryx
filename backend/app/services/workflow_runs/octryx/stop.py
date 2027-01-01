@@ -138,7 +138,7 @@ async def _phase_checks(db: AsyncSession, run: WorkflowRun, session: Session, no
 async def _report_turn(db: AsyncSession, run: WorkflowRun, session: Session, node: Any, item: Any,
                        evidence: TurnEvidence, results: list[Any], answer: Any, *, facts: dict[str, Any],
                        failed: list[Any], piped: bool) -> None:
-    from ...workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+    from ...workflow_selection.selection import ROUTING_RESOLUTION_KEY
     from ..binding import record_phase_turn
     from ..states import RUN_RESOLUTION_KEY
 
@@ -195,8 +195,8 @@ async def _stop_answer(db: AsyncSession, run: WorkflowRun, session: Session, nod
 async def _blocked(db: AsyncSession, run: WorkflowRun, session: Session, node: Any, item: Any,
                    tool_calls: Sequence[ToolCall], checks: list[Any], failed: list[Any], contract: dict[str, Any], *,
                    principal: Any) -> dict[str, Any]:
-    from ...observability.agent_metrics import on_commit
-    from ...observability.run_quality_metrics import stop_not_done
+    from ....metrics.hook import on_commit
+    from ....metrics.run_friction_metrics import stop_not_done
     from .check_remedies import missing as with_remedies
 
     missing = with_remedies(failed, checks, contract)

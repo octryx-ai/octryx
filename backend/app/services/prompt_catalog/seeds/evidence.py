@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ....tool_contracts.citation_rule import CITATION_RULE
 from ..contract import RISK_HIGH, PromptKeySpec
 
 AREA = "evidence"
@@ -46,10 +47,7 @@ SPECS: tuple[PromptKeySpec, ...] = (
         key="evidence.citation_rule",
         area=AREA,
         title="Citation rule of the Knowledge tools",
-        seed=(
-            "State only what a returned passage or fact says: add no comparison with earlier versions, no background "
-            "knowledge and no number that no cited source states."
-        ),
+        seed=CITATION_RULE,
         risk=RISK_HIGH,
         description="Last sentence of the knowledge_search and knowledge_changes tool descriptions (A1 depends on it).",
     ),

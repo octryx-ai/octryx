@@ -3,13 +3,11 @@ and product owner close it. The seed's config keys asserted here are the interfa
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
 from app.models.runtime.secure_work import WorkItem
 from app.services.flow_definitions import validate_flow_definition
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.workflow_runs.graph import parse_phased_definition
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from tests.agent_definition_revision_fixtures import make_project
@@ -19,12 +17,11 @@ from tests.teamwork_engine_support import fake, finish_item, item, items_of  # n
 
 pytestmark = pytest.mark.usefixtures("scripted_pool")
 
-SEEDS = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
 ROLES = ("backend", "frontend", "test")
 
 
 def _seed(key: str = "team-delivery") -> dict:
-    return next(item for item in json.loads(SEEDS.read_text(encoding="utf-8")) if item["key"] == key)
+    return next(item for item in phased_seeds() if item["key"] == key)
 
 
 def _forward_reachable(definition: dict) -> set[str]:
@@ -147,8 +144,6 @@ def actions(monkeypatch):
     return entered
 
 
-
-
 async def _story_at_work(db, fake):  # noqa: F811
     from app.services.workflow_runs.binding import run_turn_resolution
     from app.services.workflow_runs.phase_outputs import submit_output
@@ -211,8 +206,6 @@ async def test_the_epic_story_answer_is_recorded_once_per_run(db, fake, actions)
     ready = (await graph_for_run(db, run)).nodes["ready"]
     assert await accept_on_entry(db, run, ready) and await accept_on_entry(db, run, ready)
     assert len(run.context["po_answers"]) == 1
-
-
 
 
 def test_the_spec_is_written_on_sonnet_where_the_work_item_names_it():

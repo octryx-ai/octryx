@@ -1,8 +1,6 @@
-import { Suspense, lazy, useState } from "react";
-import {
-  AdminChannelCardList,
-  channelKey,
-} from "./AdminChannelCardList";
+import { Suspense, lazy, useState, useRef, useEffect } from "react";
+import { text, useLocale } from "../../i18n/index";
+import { AdminChannelCardList } from "./AdminChannelCardList";
 import { AdminChannelCatalogModal } from "./AdminChannelCatalogModal";
 import {
   AdminChannelSectionTabs,
@@ -14,11 +12,13 @@ import { AdminChannelDeliveryTargetsPanel } from "./AdminChannelDeliveryTargetsP
 import { AdminCallSessionsSection } from "./AdminCallSessionsSection";
 import { AdminProblemAlertsSection } from "./AdminProblemAlertsSection";
 import { AdminChannelSessionsTable } from "./AdminChannelSessionsTable";
-import type { AdminChannelsTabProps } from "./channelTypes";
+import { channelKey, type AdminChannelsTabProps } from "./channelTypes";
 import { LoadingState } from "../../layout/LoadingState";
-import { AdminHeaderActions } from "./AdminHeaderSlot";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
 import { adminChannelActions } from "./adminChannelActions";
 import { AdminChannelSidePanel } from "./AdminChannelSidePanel";
+import { failedDeliveries } from "./failedDeliveries";
+import { ChannelFailuresNote } from "./AdminChannelFailures";
 
 
 const AdminCallAgentsTab = lazy(async () => {
@@ -31,11 +31,11 @@ type AdminChannelsTabWrapperProps = {
 };
 
 export function AdminChannelsTab({ ctx }: AdminChannelsTabWrapperProps) {
+  const locale = useLocale();
   const props = ctx as AdminChannelsTabProps;
-  const { channels, channelSessions, channelDeliveryLogs, projects, availableLoading, formatRelativeTime } = props;
+  const { channels, channelSessions, channelDeliveryLogs, projects, availableLoading } = props;
   const actions = adminChannelActions(props);
-  const { openAddChannel } = actions;
-
+  const addButton = useAddChannelFocus(props);
   const [channelSection, setChannelSection] = useState<AdminChannelSection>("overview");
   // The channel whose side panel is open; it follows the reloaded list by key.
   const [openChannelKey, setOpenChannelKey] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function AdminChannelsTab({ ctx }: AdminChannelsTabWrapperProps) {
   const teamsConfigured = channels.some((channel) => channel.plugin_id === "msteams" && channel.id != null);
   const setUpChannel = () => {
     setChannelSection("overview");
-    void openAddChannel();
+    void actions.openAddChannel();
   };
 
   return (
@@ -53,17 +53,17 @@ export function AdminChannelsTab({ ctx }: AdminChannelsTabWrapperProps) {
         <button
           type="button"
           className="admin-panel__action-btn admin-panel__action-btn--primary"
-          onClick={openAddChannel}
+          ref={addButton} onClick={actions.openAddChannel}
           disabled={availableLoading}
           data-testid="channel-add"
         >
-          {availableLoading ? "Loading…" : "Add channel"}
+          {availableLoading ? text(locale, "Loading…", "Wird geladen…") : text(locale, "Add channel", "Kanal hinzufügen")}
         </button>
       </AdminHeaderActions>
       <AdminChannelSectionTabs value={channelSection} onChange={setChannelSection} />
 
       {channelSection === "voice" ? (
-        <Suspense fallback={<LoadingState label="voice settings" variant="page" />}>
+        <Suspense fallback={<LoadingState label={text(locale, "voice settings", "Einstellungen für Sprachanrufe")} variant="page" />}>
           <AdminCallAgentsTab projects={projects} />
         </Suspense>
       ) : null}
@@ -77,11 +77,11 @@ export function AdminChannelsTab({ ctx }: AdminChannelsTabWrapperProps) {
 
       {channelSection === "outbound" ? (
         <AdminChannelDeliveryLogPanel logs={channelDeliveryLogs} channels={channels} projects={projects}
-          formatRelativeTime={formatRelativeTime} onSetUpChannel={setUpChannel} />
+          onSetUpChannel={setUpChannel} />
       ) : null}
 
       {channelSection === "sessions" ? (
-        <ChannelSessions sessions={channelSessions} formatRelativeTime={formatRelativeTime} hasChannels={channels.length > 0}
+        <ChannelSessions sessions={channelSessions} hasChannels={channels.length > 0}
           teamsConfigured={teamsConfigured} setUpChannel={setUpChannel} />
       ) : null}
 
@@ -109,15 +109,15 @@ function ChannelsOverview({
   closeChannelPanel: () => void;
   setUpChannel: () => void;
 }) {
-  const { channels, getChannelIconColor, renderChannelIcon, formatRelativeTime } = props;
+  const { channels, channelDeliveryLogs, getChannelIconColor, renderChannelIcon } = props;
   const { openAddChannel, openChannelConfig, updateChannelEnabled, reloadChannel, removeChannel } = actions;
   return (
     <>
+      <ChannelFailuresNote channels={channels} logs={channelDeliveryLogs} onOpen={setOpenChannelKey} />
       <AdminChannelCardList
         channels={channels}
         getChannelIconColor={getChannelIconColor}
         renderChannelIcon={renderChannelIcon}
-        formatRelativeTime={formatRelativeTime}
         onToggleEnabled={updateChannelEnabled}
         onConfigure={openChannelConfig}
         onReload={reloadChannel}
@@ -132,7 +132,7 @@ function ChannelsOverview({
       {openChannel ? (
         <AdminChannelSidePanel openChannel={openChannel} closeChannelPanel={closeChannelPanel} removeChannel={removeChannel}
           reloadChannel={reloadChannel} updateChannelEnabled={updateChannelEnabled} openChannelConfig={openChannelConfig}
-          formatRelativeTime={formatRelativeTime} />
+          failed={failedDeliveries(channelDeliveryLogs, openChannel)} />
       ) : null}
     </>
   );
@@ -140,25 +140,23 @@ function ChannelsOverview({
 
 function ChannelSessions({
   sessions,
-  formatRelativeTime,
   hasChannels,
   teamsConfigured,
   setUpChannel,
 }: {
   sessions: AdminChannelsTabProps["channelSessions"];
-  formatRelativeTime: AdminChannelsTabProps["formatRelativeTime"];
   hasChannels: boolean;
   teamsConfigured: boolean;
   setUpChannel: () => void;
 }) {
+  const locale = useLocale();
   return (
     <>
       <div className="admin-panel__section-header">
-        <span>Channel sessions ({sessions.length})</span>
+        <span>{text(locale, "Channel sessions (", "Kanalsitzungen (")}{sessions.length})</span>
       </div>
       <AdminChannelSessionsTable
         sessions={sessions}
-        formatRelativeTime={formatRelativeTime}
         hasChannels={hasChannels}
         onSetUpChannel={setUpChannel}
       />
@@ -175,7 +173,7 @@ function ChannelModals({ props, actions }: { props: AdminChannelsTabProps; actio
     projects, showAddChannel, availableChannels, channelCatalogSearch, setChannelCatalogSearch, filteredAvailableChannels,
     configuringChannel, channelFormName, setChannelFormName, channelFormProjectId, setChannelFormProjectId, channelFormEnabled,
     setChannelFormEnabled, channelConfigJson, setChannelConfigJson, channelFormValues, setChannelFormValues, channelShowRawJson,
-    setChannelShowRawJson, channelFormLoading, channelFormError, getChannelIconColor, renderChannelIcon,
+    setChannelShowRawJson, channelFormLoading, channelFormError, setChannelFormError, getChannelIconColor, renderChannelIcon,
   } = props;
   const { closeAddChannel, closeChannelConfig, selectChannelTemplate, saveChannel } = actions;
   return (
@@ -209,6 +207,7 @@ function ChannelModals({ props, actions }: { props: AdminChannelsTabProps; actio
         channelFormValues={channelFormValues}
         setChannelFormValues={setChannelFormValues}
         channelFormError={channelFormError}
+        setChannelFormError={setChannelFormError}
         channelFormLoading={channelFormLoading}
         onSave={saveChannel}
       />
@@ -243,4 +242,18 @@ function DeliveryTargets({ props, actions, setUpChannel }: { props: AdminChannel
       onSetUpChannel={setUpChannel}
     />
   );
+}
+
+// The picker unmounts when a template opens. Its selected button cannot receive focus on close.
+function useAddChannelFocus({ showAddChannel, configuringChannel }: AdminChannelsTabProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const adding = showAddChannel || Boolean(configuringChannel && configuringChannel.id == null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding && button.current && document.activeElement === document.body) {
+      button.current.focus();
+    }
+    wasAdding.current = adding;
+  }, [adding]);
+  return button;
 }

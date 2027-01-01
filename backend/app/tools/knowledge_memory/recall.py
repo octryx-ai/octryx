@@ -9,7 +9,7 @@ from ...services.knowledge.memory.presentation import MEMORY_KIND
 from ...services.knowledge.memory.recall import parse_recall_request, recall
 from ...services.prompt_catalog.out_of_turn import prompt_set_for
 from ..context import ToolContext
-from ..knowledge_evidence._scope import authorized_workspace
+from ..knowledge_evidence import authorized_workspace
 from . import refused
 
 
@@ -25,12 +25,22 @@ class MemoryRecallTool:
         if type(authorized) is dict:
             return authorized
         try:
-            request = parse_recall_request(params.get("query"), params.get("classes"), params.get("limit"))
+            request = parse_recall_request(
+                params.get("query"), params.get("classes"), params.get("limit"), params.get("purpose")
+            )
             items = await recall(context.db, authorized=authorized, user_id=str(context.user_id), request=request)
         except MemoryRefusedError as error:
             return refused(error)
+        # Nothing was looked up: said explicitly, so an empty search never reads as "there are no memories".
+        empty_search = (
+            {"reason": "query_required", "message": "Name words to search for, or use purpose 'list'."}
+            if request.lacks_terms
+            else {}
+        )
         return {
             "state": "ok" if items else "no_match",
+            **empty_search,
+            "purpose": request.purpose.value,
             "kind": MEMORY_KIND,
             "not_source_evidence": True,
             "notice": (await prompt_set_for(context.db, workspace_id=authorized.project_id)).render(

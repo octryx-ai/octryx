@@ -4,6 +4,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
+
 from ...models import (
     AuditLog,
     ConnectorWatcher,
@@ -15,14 +17,14 @@ from .external_activity_matching import _matching_work_items
 from .external_activity_state import (
     _append_external_activity,
     _apply_external_activity_state,
-    _apply_jira_update,
+    _apply_issue_update,
     _mark_replan_required,
     _mark_source_stale,
     _state_event,
     _transition_reason,
 )
 from .external_activity_values import _drop_empty, _list, _string, _string_list, _unique
-from .jira_values import object_value
+from .work_item_values import object_value
 
 
 async def link_connector_watcher_event_to_secure_work(
@@ -33,7 +35,8 @@ async def link_connector_watcher_event_to_secure_work(
 ) -> list[dict[str, Any]]:
     normalized = dict(event.normalized_json or {})
     source_payload = object_value(normalized.get(event.provider_type))
-    if event.provider_type not in {"bitbucket", "jira", "confluence", "knowledge"} or not source_payload:
+    spec = providers().get(event.provider_type)
+    if spec is None or not spec.events or not source_payload:
         return []
     matches = await _matching_work_items(db, watcher=watcher, event=event, source_payload=source_payload)
     return [
@@ -53,8 +56,8 @@ async def _link_item(
     matched_by: list[str],
     change_units: list[WorkItemChangeUnit],
 ) -> dict[str, Any]:
-    if event.provider_type == "jira":
-        _apply_jira_update(item, source_payload)
+    if providers()[event.provider_type].work:
+        _apply_issue_update(item, source_payload)
     activity = _activity_summary(
         event=event,
         source_kind=event.provider_type,

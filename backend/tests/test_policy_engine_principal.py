@@ -12,14 +12,14 @@ from app.services.classification_tool_policy import REASON_CEDAR_POLICY_DENIED, 
 from app.services.model_gateway.data_policy.classification import WorkspaceDataClassification
 from app.services.model_gateway.litellm.project_admission import build_project_model_admission
 from app.services.policy_engine.points import remote_query
-from app.services.policy_engine.principals import clear_principal_cache
-from app.services.policy_engine.request_principal import (
+from app.services.policy_evaluation.principals import clear_principal_cache
+from app.services.policy_evaluation.request_principal import (
     current_principal,
     load_seat_principal,
     policy_principal_scope,
     principal_memo_key,
 )
-from app.services.policy_engine.runtime import MODE_OFF, PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.runtime import MODE_OFF, PolicyRuntime, set_policy_runtime
 from tests.policy_engine_support import BASE, bearer, grant_role, make_user, use_custom_policies
 
 ROLE_POLICY = ('@id("ops-no-{action}")\nforbid (principal in Role::"{role}", action == Action::"{action}", resource);\n')

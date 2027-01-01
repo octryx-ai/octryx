@@ -176,7 +176,9 @@ async def test_a_branch_is_ingested_at_its_sha_with_closed_file_outcomes(db, dns
         "skipped_empty": 1,
         "skipped_too_large": 1,
     }
-    assert run.report["repository"] == {"ref": "main", "commit": SHA}
+    assert run.report["repository"] == {"ref": "main", "commit": SHA, "file_limits": {
+        "path_filter": 1, "protected": 0, "over_limit": 1, "max_file_bytes": 4096,
+    }}
     stored = await db.get(KnowledgeSourceSyncRun, run.id, populate_existing=True)
     assert shape_problems(stored.report, PersistedRunReport, "report") == []
     row = await db.get(KnowledgeSourceConnector, setup[3][0].id)
@@ -236,7 +238,9 @@ async def test_a_host_on_a_private_address_is_refused_before_anything_is_sent(db
 
     assert run.state == "failed" and run.reason == "egress_refused"
     assert github.requests == [] and await _revisions(db, setup[0].project_id) == 0
-    assert run.report["repository"] == {"ref": "main", "commit": None}
+    assert run.report["repository"] == {
+        "ref": "main", "commit": None, "partial": True, "last_complete_commit": None,
+    }
     stored = await db.get(KnowledgeSourceSyncRun, run.id, populate_existing=True)
     assert shape_problems(stored.report, PersistedRunReport, "report") == []
 
@@ -304,3 +308,41 @@ def test_a_full_sha_ref_is_pinned_and_other_kinds_refuse_git_fields() -> None:
     assert config.scope["ref"] == SHA and config.scope["remote"] == f"https://github.com/{OWNER}/{REPO}"
     with pytest.raises(InvalidEvidenceRequestError):
         validate_config(connector_key="ops", kind="jira", project_keys=["OPS"], ref="main")
+
+
+async def test_complete_pass_links_current_graph_and_evidence(db, dns, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from app.models import CodeRepository
+    from app.services.code_candidates import code_candidates
+    from app.services.code_intelligence import storage_runtime
+    from app.services.knowledge.sources.sync.git_repository import GitRepositoryConnector
+
+    monkeypatch.setattr(storage_runtime, "_CODE_INTELLIGENCE_DIR", tmp_path)
+    setup = await _setup(db)
+    owner = setup[0].project_id
+    connector = setup[3][0].id
+    repo = CodeRepository(project_id=owner, name="sample", repo_root="/not-indexed", provider="knowledge_snapshot",
+                          graph_backend="code_graph", config_json={"central_source":{"connector_id":connector},
+                          "operation_policy":{"index":True,"read":True}})
+    db.add(repo)
+    await db.commit()
+    github = FakeGitHub()
+    github.trees[SHA] = {"src/sample.py": b"def render(): return 1\n"}
+    async def histories(self, paths):
+        return {p: {"commits":[{"commit":SHA,"date":"2025-03-01","basis":"file_history",
+                                "references":["SAMPLE-42"]}],"warnings":[]} for p in paths}
+    monkeypatch.setattr(GitRepositoryConnector, "graph_histories", histories)
+    await _run(db,setup,github)
+    await db.refresh(repo)
+    assert repo.last_index_status=="ready"
+    assert repo.repo_root.endswith(SHA)
+    hit=SimpleNamespace(repository=None,evidence_key="rev:1",source_title="SAMPLE-42: update",text="")
+    scoped=SimpleNamespace(workspace_id=owner,hit=SimpleNamespace(evidence=hit))
+    found=SimpleNamespace(evidence=[scoped])
+    result=await code_candidates(db,owner,found)
+    assert result[0]["path"]=="src/sample.py" and result[0]["basis"]=="commit_ticket"
+    assert not await code_candidates(db,"other",found)
+    repo.config_json={**repo.config_json,"operation_policy":{"read":False}}
+    await db.flush()
+    assert not await code_candidates(db,owner,found)

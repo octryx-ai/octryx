@@ -19,12 +19,13 @@ from ...services.oauth_provider import (
     issue_authorization_code,
     redirect_uri_registered,
 )
-from ...services.oauth_provider.clients import OAuthClientRegistrationError, _normalize_scopes
+from ...services.oauth_provider.clients import OAuthClientRegistrationError, requested_authorization_scopes
 from ...services.oauth_provider.flows import OAuthFlowError
 from ...services.oauth_provider.resource_indicators import resolve_resource_indicator
 from ...time_utils import utc_now
-from .._context import templates
-from .._helpers.auth import _get_user_from_cookie, validate_browser_origin_headers
+from ..browser_origin import validate_browser_origin_headers
+from ..context import templates
+from ..cookie_principal import principal_id_from_request
 
 router = APIRouter(tags=["oauth-authorize"], route_class=BoundedFormRoute)
 
@@ -38,7 +39,10 @@ def _error_page(request: Request, message: str, status_code: int = 400) -> HTMLR
     )
 
 
-def _redirect_with(redirect_uri: str, params: dict[str, str]) -> RedirectResponse:
+# Only for a redirect_uri validated against its client: every answer sent there returns the ``state`` (RFC 6749).
+def _redirect_with(redirect_uri: str, params: dict[str, str], *, state: str) -> RedirectResponse:
+    if state:
+        params = {**params, "state": state}
     separator = "&" if "?" in redirect_uri else "?"
     return RedirectResponse(url=f"{redirect_uri}{separator}{urlencode(params)}", status_code=302)
 
@@ -71,6 +75,7 @@ async def _validated_request(
     scope: str | None,
     code_challenge: str | None,
     code_challenge_method: str | None,
+    state: str,
 ):
     # Never redirects on client errors.
     if not client_id or not redirect_uri:
@@ -82,22 +87,19 @@ async def _validated_request(
         return None, [], _error_page(request, "redirect_uri is not registered for this client.")
     if response_type != "code":
         return client, [], _redirect_with(
-            redirect_uri, {"error": "unsupported_response_type"}
+            redirect_uri, {"error": "unsupported_response_type"}, state=state
         )
     if not code_challenge or code_challenge_method != "S256":
         return client, [], _redirect_with(
             redirect_uri,
             {"error": "invalid_request", "error_description": "PKCE S256 code_challenge required"},
+            state=state,
         )
     try:
-        scopes = _normalize_scopes(scope or "")
+        scopes = requested_authorization_scopes(scope or "")
     except OAuthClientRegistrationError as exc:
         return client, [], _redirect_with(
-            redirect_uri, {"error": "invalid_scope", "error_description": str(exc)}
-        )
-    if not scopes:
-        return client, [], _redirect_with(
-            redirect_uri, {"error": "invalid_scope", "error_description": "At least one scope is required"}
+            redirect_uri, {"error": "invalid_scope", "error_description": str(exc)}, state=state
         )
     return client, scopes, None
 
@@ -110,16 +112,11 @@ def _resolved_resource(
         return resolve_resource_indicator(raw, issuer=str(request.base_url)), None
     except OAuthFlowError as exc:
         params = {"error": exc.error, "error_description": exc.description}
-        if state:
-            params["state"] = state
-        return None, _redirect_with(redirect_uri, params)
+        return None, _redirect_with(redirect_uri, params, state=state)
 
 
 def _code_redirect(redirect_uri: str, *, code: str, state: str) -> RedirectResponse:
-    response_params = {"code": code}
-    if state:
-        response_params["state"] = state
-    return _redirect_with(redirect_uri, response_params)
+    return _redirect_with(redirect_uri, {"code": code}, state=state)
 
 
 def _login_redirect(request: Request) -> RedirectResponse:
@@ -135,6 +132,7 @@ async def oauth_authorize(
     db: AsyncSession = Depends(get_db),
 ):
     params = request.query_params
+    state = params.get("state") or ""
     client, scopes, error = await _validated_request(
         request,
         db,
@@ -144,16 +142,16 @@ async def oauth_authorize(
         scope=params.get("scope"),
         code_challenge=params.get("code_challenge"),
         code_challenge_method=params.get("code_challenge_method"),
+        state=state,
     )
     if error is not None:
         return error
     redirect_uri = str(params.get("redirect_uri"))
-    state = params.get("state") or ""
     resource, error = _resolved_resource(request, params.get("resource"), redirect_uri=redirect_uri, state=state)
     if error is not None:
         return error
 
-    user_id = _get_user_from_cookie(request)
+    user_id = principal_id_from_request(request)
     if not user_id:
         return _login_redirect(request)
 
@@ -210,6 +208,7 @@ async def oauth_authorize_decision(
         scope=scope,
         code_challenge=code_challenge,
         code_challenge_method="S256",
+        state=state,
     )
     if error is not None:
         return error
@@ -217,15 +216,12 @@ async def oauth_authorize_decision(
     if error is not None:
         return error
 
-    user_id = _get_user_from_cookie(request)
+    user_id = principal_id_from_request(request)
     if not user_id:
         return _login_redirect(request)
 
     if decision != "approve":
-        params = {"error": "access_denied"}
-        if state:
-            params["state"] = state
-        return _redirect_with(redirect_uri, params)
+        return _redirect_with(redirect_uri, {"error": "access_denied"}, state=state)
 
     login_session_id = await _newest_login_session_id(db, user_id)
     grant = await create_grant(

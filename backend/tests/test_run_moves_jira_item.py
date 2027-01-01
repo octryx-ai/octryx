@@ -9,10 +9,11 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app.models import WorkflowRunEvent, WorkItemStateEvent
+from app.models import WorkflowRunEvent, WorkItemStateEvent, WorkItemSyncConfig
 from app.models.runtime.secure_work import WorkItem
 from app.services.secure_work.jira import jira_default_states
 from app.services.secure_work.jira.jira_default_states import move_by_status_category, pick_transition
+from tests.agent_definition_revision_fixtures import make_project
 from tests.phased_workflow_fixtures import admin_user
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.test_run_pr_moves_work_item import PR_FLOW
@@ -47,11 +48,24 @@ def _key() -> str:
     return f"CHEF-{uuid.uuid4().int % 90000 + 100}"
 
 
+async def _executing_intake(db, project_id: str) -> WorkItemSyncConfig:
+    intake = WorkItemSyncConfig(name="Chef intake", project_id=project_id, source_type="jira",
+                                source_instance="chef-cloud", is_active=True,
+                                sync_options_json={"sync_mode": "execute"}, created_by=(await admin_user(db)).id)
+    db.add(intake)
+    await db.flush()
+    return intake
+
+
 async def _jira_item(db, *, key: str = "", project_id: str | None = None, issue_type: str = "story",
-                     epic_key: str | None = None, work_state: str = "intake") -> WorkItem:
+                     epic_key: str | None = None, work_state: str = "intake", bound: bool = True) -> WorkItem:
+    # Bound to an active intake that executes write-back, as an imported item is; ``bound=False`` is a legacy row.
+    project_id = project_id or (await make_project(db)).id
+    intake = await _executing_intake(db, project_id) if bound else None
     item = WorkItem(source_type="jira", source_instance="chef-cloud", source_key=key or _key(),
                     source_project_key="CHEF", title="Hello Kitchen", source_status="To Do", work_state=work_state,
-                    sync_state="unchanged", project_id=project_id, issue_type=issue_type, epic_key=epic_key)
+                    sync_state="unchanged", project_id=project_id, issue_type=issue_type, epic_key=epic_key,
+                    sync_config_id=intake.id if intake else None)
     db.add(item)
     await db.flush()
     return item
@@ -104,8 +118,6 @@ async def test_an_issue_outside_the_allowed_projects_gets_no_request(db, monkeyp
 
 @pytest.mark.asyncio
 async def test_an_opened_pull_request_moves_the_jira_story_to_review_and_its_epic_to_development(db, monkeypatch):
-    from tests.agent_definition_revision_fixtures import make_project
-
     calls = _fake_jira(monkeypatch, SIMPLE)
     FakeTools(monkeypatch, {"prepare_github_repository": [{"local_path": "repos/hello"}],
                             "create_github_pull_request": [{"number": 10, "html_url": "https://scm.test/pr/10",

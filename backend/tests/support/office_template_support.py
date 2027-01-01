@@ -112,8 +112,10 @@ def write_excel_template(path: Path) -> Path:
 
 def isolate_corp_identity_root(monkeypatch, root: Path) -> Path:
     from app.services import corp_identity_service
+    from app.services.corp_identity import storage
 
     store = (root / "corp-identities").resolve()
     store.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(corp_identity_service, "CORP_IDENTITY_ROOT", store)
+    monkeypatch.setattr(storage, "CORP_IDENTITY_ROOT", store)
     return store

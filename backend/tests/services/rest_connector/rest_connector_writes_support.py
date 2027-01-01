@@ -11,8 +11,8 @@ from sqlalchemy import select
 from app.models import ChangePreview, RestApiCallRun, User
 from app.services.rest_connector.connections import create_connection
 from app.services.rest_connector.definitions import create_definition, update_operation
-from app.services.tool_approval.policy import platform_default, set_platform_default
-from app.tools.definitions.rest_tool_classes import forget_rest_tools
+from app.services.tool_approval_policy import platform_default, set_platform_default
+from app.tool_definitions.rest_tool_classes import forget_rest_tools
 from tests.support.rest_connector_support import API, SECRET, recorded_api
 
 CREATE = "rest__desk__create_ticket"

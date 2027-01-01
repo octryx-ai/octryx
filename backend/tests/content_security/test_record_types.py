@@ -10,10 +10,19 @@ import app.services.content_security.model_call_outcome as model_call_module
 import app.services.content_security.model_call_scope as model_call_scope_module
 from app.models import PolicyDecisionLog
 from app.services.content_detection.stored_types import ScanSummary
+from app.services.content_handling import plan as handling
+from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
+from app.services.content_handling.record_types import Action, HandlingSurface
 from app.services.content_routing import tool_result_handling, tool_results
+from app.services.content_routing.record_types import (
+    GatewayObligation,
+    GatewayRecordContent,
+    Released,
+    ToolResultContent,
+    ToolResultObligation,
+    UnfinishedContent,
+)
 from app.services.content_routing.tool_results import check_tool_result
-from app.services.content_security import handling
-from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
 from app.services.content_security.model_call_record import (
     STAGE_CEDAR,
     STAGE_FINAL_BYTES,
@@ -25,20 +34,8 @@ from app.services.content_security.model_call_record import (
     SURFACE_REPLAY_ARGUMENTS,
     SURFACE_REQUEST,
 )
-from app.services.content_security.record_types import (
-    Action,
-    CallStage,
-    CallSurface,
-    GatewayObligation,
-    GatewayRecordContent,
-    HandlingSurface,
-    ModelCallObligation,
-    Released,
-    ToolResultContent,
-    ToolResultObligation,
-    UnfinishedContent,
-)
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.content_security.record_types import CallStage, CallSurface, ModelCallObligation
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from tests.content_security.gateway_route_support import configure, open_anthropic
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.model_gateway.conftest import ALIAS

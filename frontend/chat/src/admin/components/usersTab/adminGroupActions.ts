@@ -1,7 +1,7 @@
 // Identity group actions of the users tab: create, update, toggle and confirmed delete.
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 
-import type { ConfirmRequest } from "../confirm/useConfirmAction";
+import type { ConfirmRequest } from "../../../features/confirm/useConfirmAction";
 import type { AdminIdentityGroupRow, AdminReadJsonFn } from "./identityTypes";
 
 export type AdminGroupActionsDeps = {
@@ -21,6 +21,7 @@ export function createAdminGroupActions(deps: AdminGroupActionsDeps) {
   const { readJson, ask, setGroups, setGroupError } = deps;
   const handleDeleteGroup = (group: AdminIdentityGroupRow) => ask({
     title: `Delete group ${group.name}?`, confirmLabel: `Delete ${group.name}`, done: `Group ${group.name} deleted.`,
+    body: "The group is removed for the whole platform with its data access attributes. It has no members, so nobody loses access.",
     run: async () => {
       await readJson(`/admin/chat/api/panel/identity-groups/${group.id}`, { method: "DELETE" });
       setGroups((current) => current.filter((item) => item.id !== group.id));

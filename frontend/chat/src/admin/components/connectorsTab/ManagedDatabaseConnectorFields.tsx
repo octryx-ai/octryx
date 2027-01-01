@@ -1,3 +1,7 @@
+import { text as t, useLocale } from "../../../i18n/index";
+import { storedSecretPlaceholder } from "./credentialTexts";
+import { databaseFieldText } from "./databaseFieldText";
+
 type ManagedDatabaseConnectorFieldsProps = {
   connector: any;
   draft: Record<string, any>;
@@ -13,13 +17,15 @@ export function ManagedDatabaseConnectorFields({
   draft,
   setDatabaseConnectorDraftField,
 }: ManagedDatabaseConnectorFieldsProps) {
+  const locale = useLocale();
+  const words = databaseFieldText(locale);
   const set = (field: string) => (value: string) => setDatabaseConnectorDraftField(connector.id, field, value);
-  const sqlite = draft.db_type === "sqlite";
+  const fileOrDriver = draft.db_type === "sqlite" ? "file_path" : "driver";
   return (
     <div className="connector-card__fields">
-      <DraftField label="Description" value={draft.description} onChange={set("description")} placeholder="Read-only reporting database" />
+      <DraftField {...words.description} value={draft.description} onChange={set("description")} />
       <div className="connector-field">
-        <label className="connector-field__label">Type</label>
+        <label className="connector-field__label">{t(locale, "Type", "Typ")}</label>
         <select
           className="connector-field__input"
           value={draft.db_type}
@@ -31,29 +37,26 @@ export function ManagedDatabaseConnectorFields({
           <option value="sqlite">SQLite</option>
         </select>
       </div>
-      <DraftField label="Host" value={draft.host} onChange={set("host")} placeholder="db.internal" />
-      <DraftField label="Port" value={draft.port} onChange={set("port")} placeholder="5432" />
-      <DraftField label="Database" value={draft.database} onChange={set("database")} placeholder="app" />
-      <DraftField label="Username" value={draft.username} onChange={set("username")} placeholder="readonly_user" />
+      <DraftField {...words.host} value={draft.host} onChange={set("host")} />
+      <DraftField {...words.port} value={draft.port} onChange={set("port")} />
+      <DraftField {...words.database} value={draft.database} onChange={set("database")} />
+      <DraftField {...words.username} value={draft.username} onChange={set("username")} />
       <DraftField
-        label="Password"
+        label={words.password.label}
         type="password"
         value={draft.password}
         onChange={set("password")}
-        placeholder={connector.secret_status.password ? "••••••• (stored — leave blank to keep)" : "Stored securely"}
+        placeholder={connector.secret_status.password ? storedSecretPlaceholder(locale) : words.password.placeholder}
       />
       <DraftField
-        label="DSN override"
+        label={words.dsn.label}
         value={draft.dsn}
         onChange={set("dsn")}
-        placeholder={connector.secret_status.dsn ? "Stored — leave blank to keep" : "Optional full SQLAlchemy URL"}
+        placeholder={connector.secret_status.dsn
+          ? t(locale, "Stored — leave blank to keep", "Gespeichert – zum Beibehalten leer lassen")
+          : words.dsn.placeholder}
       />
-      <DraftField
-        label={sqlite ? "File path" : "Driver"}
-        value={sqlite ? draft.file_path : draft.driver}
-        onChange={set(sqlite ? "file_path" : "driver")}
-        placeholder={sqlite ? "/tmp/example.db" : "Optional DB driver"}
-      />
+      <DraftField {...words[fileOrDriver]} value={draft[fileOrDriver]} onChange={set(fileOrDriver)} />
     </div>
   );
 }

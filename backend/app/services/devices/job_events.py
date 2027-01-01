@@ -8,7 +8,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import DeviceJob, DeviceJobApproval, DeviceJobEvent, Message
+from ...runtime_lifecycle import get_platform_runtime
 from ...time_utils import utc_now
+from ..device_contracts.workflows import WIP_EVENTS
 from ..secret_masking import masked
 from .job_approvals import _approval_requested
 from .job_state import (
@@ -23,8 +25,10 @@ from .job_state import (
     bounded_body,
     serialize_approval,
 )
+from .late_events import outdated, settle_stop
 from .run_trace import compact_finished_turn_text, device_answer_key, record_device_turn
 from .turn_cost import price_turn
+from .turn_tokens import observe as observe_tokens
 
 
 def _reported_model(job: DeviceJob, body: dict[str, Any]) -> None:
@@ -64,7 +68,7 @@ async def _turn_finished(db: AsyncSession, job: DeviceJob, body: dict[str, Any])
 
 async def _bind_refusals(db: AsyncSession, job: DeviceJob, answer: Message) -> None:
     from ...models import Session, ToolCall  # noqa: PLC0415
-    from ..agent_gateway.contract import TOOL_CALL_STATUS_DENIED  # noqa: PLC0415
+    from ..session_contracts.tool_call_status import TOOL_CALL_STATUS_DENIED  # noqa: PLC0415
 
     if not job.claude_session_id:
         return
@@ -84,18 +88,12 @@ async def _bind_refusals(db: AsyncSession, job: DeviceJob, answer: Message) -> N
 
 async def _continue_run(db: AsyncSession, job: DeviceJob, *, failed: bool = False, said: str = "",
                         rejected: bool = False, seat_rate_limits: Any = None) -> None:
-    from ..workflow_runs.octryx.continuation import continue_after_device_turn
 
     await db.flush()
     failure = (job.status_reason or "failed") if failed else None
-    await continue_after_device_turn(db, job.session_id, failure=failure, said=said, rejected=rejected,
-                                     seat_rate_limits=seat_rate_limits)
-    from ..workflow_runs.teamwork.coordinator import main_turn_ended
-
-    await main_turn_ended(db, job.session_id)  # a board wake of the coordinator that waited for this thread
-    from ..session.children.ended import child_turn_ended
-
-    await child_turn_ended(db, job.session_id, failed=failed, said=said)
+    await get_platform_runtime().device_workflows.turn_ended(
+        db, job, failure=failure, said=said, rejected=rejected, seat_rate_limits=seat_rate_limits)
+    await get_platform_runtime().sessions.children.child_turn_ended(db, job.session_id, failed=failed, said=said)
 
 
 async def _drop_held_prompt(db: AsyncSession, job: DeviceJob) -> None:
@@ -145,12 +143,11 @@ async def _approval_request(db: AsyncSession, job: DeviceJob, body: dict[str, An
     if approval is None:
         return {}
     published = {"approval": serialize_approval(approval)}
-    from ..attention.stream import nudge_after_commit
-    from ..workflow_runs.octryx.approval_loop import approval_requested
+    from ..attention_nudges import nudge_after_commit
 
     nudge_after_commit(db, job.owner_user_id, event="device_approval")
 
-    await approval_requested(db, job)  # a phase turn asking again and again with nobody answering pauses
+    await get_platform_runtime().device_workflows.approval_requested(db, job)
     return published
 
 
@@ -202,13 +199,10 @@ async def _job_event(db: AsyncSession, job: DeviceJob, body: dict[str, Any]) -> 
     if body.get("kind") == "session" and body.get("claude_session_id"):
         job.claude_session_id = str(body["claude_session_id"])[:80]
         _reported_model(job, body)
-    elif body.get("kind") in ("wip_pushed", "wip_failed"):
-        from ..workflow_runs.wip import record_wip
+    elif body.get("kind") in WIP_EVENTS:
 
-        await record_wip(db, job, body)
+        await get_platform_runtime().device_workflows.record_wip(db, job, body)
     elif body.get("kind") == "token_profile":
-        from ..observability.token_profile.metrics import observe as observe_tokens
-
         await observe_tokens(db, job, body)  # where the tokens go, counted at the event (no metric query)
 
 
@@ -221,8 +215,14 @@ async def _job_failed(db: AsyncSession, job: DeviceJob, message_type: str, body:
 
 async def apply_event(db: AsyncSession, job: DeviceJob, message_type: str, body: dict[str, Any], *,
                       limits: dict[str, Any]) -> dict[str, Any]:
-    turn_matches = str(body.get("turn_id") or "") == (job.turn_id or "")
     published: dict[str, Any] = {}
+    await db.flush()
+    await db.refresh(job, with_for_update=True)  # a sweep or a stop may have ended the turn since the caller read it
+    if outdated(job, message_type, body):
+        settle_stop(job, message_type, body)
+        await db.flush()
+        return published  # the stored event is the evidence
+    turn_matches = str(body.get("turn_id") or "") == (job.turn_id or "")
     if message_type == "job_accepted" and turn_matches:
         await _job_accepted(db, job)
     elif message_type == "job_rejected" and turn_matches and body.get("reason") in LAUNCHER_STEPS_DONE:

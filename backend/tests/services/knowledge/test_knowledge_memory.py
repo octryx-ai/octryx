@@ -123,7 +123,7 @@ async def test_correct_supersedes_and_forget_erases_every_version_for_good(db):
     for row in rows:
         assert (row.state, row.text, row.content_hash, row.state_changed_by) == ("forgotten", None, None, user_id)
     assert (await RECALL.execute({"query": "Spring Boot"}, context))["state"] == "no_match"
-    assert (await RECALL.execute({}, context))["state"] == "no_match"
+    assert (await RECALL.execute({"purpose": "list"}, context))["state"] == "no_match"
     assert await list_memory(db, authorized=authorized, user_id=user_id) == []
     history = await list_memory(db, authorized=authorized, user_id=user_id, include_history=True)
     assert {entry["state"] for entry in history} == {"forgotten"} and all(entry["text"] is None for entry in history)

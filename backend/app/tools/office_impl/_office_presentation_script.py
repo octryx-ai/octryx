@@ -6,7 +6,7 @@ from typing import Any
 
 from app.tools.context import ToolContext
 
-from ._office_core_helpers import _resolve_path, _resolve_presentation_template_with_fallback
+from ._office_core_helpers import _resolve_presentation_template_with_fallback
 from ._office_generated_base import office_validation
 from ._office_presentation_script_build import generate_presentation_script
 from ._office_presentation_script_run import DeckTarget, build_deck, deck_result, parse_slides_param, source_potx_for
@@ -15,6 +15,7 @@ from ._office_presentation_script_text import (
     build_presentation_text_ops_code,
     quality_checked_presentation_slides,
 )
+from .workspace_files import resolve_path
 
 
 class BuildPresentationScriptTool:
@@ -70,7 +71,7 @@ class BuildPresentationScriptTool:
         if source_slide_count == 0:
             return {"error": "slides must contain slide objects"}
 
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         resolved.parent.mkdir(parents=True, exist_ok=True)
 
         # The script clones the corporate template's indexed example slides (PRESENTATION_SOURCE_INDEX),

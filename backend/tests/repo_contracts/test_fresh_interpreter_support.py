@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from tests.fresh_interpreter_support import run_python_probe
+from tests.fresh_interpreter_support import run_pytest_probe, run_python_probe
 
 
 def test_a_stuck_probe_fails_with_where_it_stopped():
@@ -25,3 +25,11 @@ def test_a_probe_that_keeps_moving_runs_past_the_stall_allowance_and_returns_its
             "print('done', sys.argv[1])\n")
     result = run_python_probe(slow, "x", stall_seconds=3)
     assert (result.returncode, result.stdout.strip()) == (0, "done x")
+
+
+def test_a_pytest_probe_does_not_inherit_the_outer_runs_plugin_options(monkeypatch, tmp_path):
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--dist=worksteal")
+    (tmp_path / "test_probe.py").write_text("def test_ready():\n    assert True\n", encoding="utf-8")
+    result = run_pytest_probe(tmp_path, "test_probe.py")
+    assert result.returncode == 0, result.stderr
+    assert "1 passed" in result.stdout

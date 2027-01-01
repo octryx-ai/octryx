@@ -5,6 +5,20 @@ from __future__ import annotations
 from app.models import WorkItem
 from tests.services.secure_work.repository_record_support import create_repository_record
 
+#: The repository coding metadata a profile needs before a plan has no open
+#: question: without it the plan asks to complete the profile.
+_COMPLETE_CODING_PROFILE = {
+    "build_commands": ["make build"],
+    "test_commands": ["backend/.venv/bin/python -m pytest backend/tests/services/secure_work/test_secure_work_change_plans.py"],
+    "lint_commands": ["backend/.venv/bin/python -m ruff check backend/app/services/secure_work"],
+    "format_commands": ["make format-check"],
+    "package_commands": ["make package"],
+    "local_run_commands": ["make run"],
+    "protected_paths": ["backend/app/runtime/**"],
+    "artifact_paths": ["dist/**"],
+    "test_report_paths": ["reports/junit.xml"],
+}
+
 
 def _work_item(**overrides) -> WorkItem:
     payload = {

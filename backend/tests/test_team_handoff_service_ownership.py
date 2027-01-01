@@ -1,31 +1,34 @@
 """Ownership on the real DB: pool acceptors, identity groups bound to a workspace, idempotent repeat offers and owner binding."""
 
 import asyncio
-import os
 
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.db import Base
 from app.models import Session, User, WorkflowRun
 from app.models.runtime.workflow_handoff import WorkflowHandoff
 from app.services.workflow_runs.handoff import service
 from app.services.workflow_runs.handoff.authority import candidates
 from app.services.workflow_runs.handoff.contract import canonical_hash
+from tests.alembic_model_parity_support import migrated_database, requires_postgres
 from tests.team_handoff_service_support import own_tables  # noqa: F401
 from tests.team_handoff_support import action, allocate, counts, rights, setup_case
 
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.mark.skipif(not os.environ.get("OCTRYX_HANDOFF_TEST_DATABASE_URL"), reason="root supplies disposable PostgreSQL")
-async def test_real_pg_two_pool_acceptors_one_owner_session_and_factory_call():
-    engine = create_async_engine(os.environ["OCTRYX_HANDOFF_TEST_DATABASE_URL"])
+@pytest.fixture
+def handoff_database(tmp_path):
+    with migrated_database("postgresql", tmp_path) as database:
+        yield database.url
+
+
+@requires_postgres
+async def test_real_pg_two_pool_acceptors_one_owner_session_and_factory_call(handoff_database):
+    engine = create_async_engine(handoff_database)
     factory = async_sessionmaker(engine, expire_on_commit=False)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
     async with factory() as db:
         c = await setup_case(db, pool=True)
         ident, p_id, q_id, value = c.row.id, c.p.id, c.q.id, action(c.row)

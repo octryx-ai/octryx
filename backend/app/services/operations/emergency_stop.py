@@ -21,10 +21,10 @@ from ...models.runtime.incident_response import (
 from ...time_utils import utc_now
 from ..data_access import platform_maintenance
 from ..devices.jobs import stop_active_jobs
-from ..project.private_workspace import outside_foreign_private
 from ..workflow_runs.limits import pause_run
 from ..workflow_runs.records import WorkflowRunError, lock_run
 from ..workflow_runs.states import STATUS_RUNNING, STATUS_WAITING, WAITING_DEVICE
+from ..workspace_access.private_workspace import outside_foreign_private
 
 REASON = "emergency_stop"
 MAINTENANCE_STOP = "emergency stop: stop the device jobs of every Workspace in scope"
@@ -78,7 +78,7 @@ async def stop(db: AsyncSession, user: User, workspace_id: str | None, reason: s
         raise EmergencyStopError(422, "reason_required", "Say why you stop everything; it goes into the audit log.")
     reason = reason[:MAX_REASON_CHARS]
     who = user.display_name or user.username
-    job_ids = await _stop_device_jobs(user, workspace_id)
+    job_ids, checkpoint_id = await _stop_device_jobs(user, workspace_id, reason)
     # The device kill switches stop device turns only; an unpaused run would dispatch its next item right
     # after. A restart-node resume keeps the run's own Continue working, so nothing is lost or aborted.
     paused: list[str] = []
@@ -97,10 +97,10 @@ async def stop(db: AsyncSession, user: User, workspace_id: str | None, reason: s
         paused.append(run.id)
     # Without the hold a webhook Action or a schedule starts new work right after; task_execution skips such
     # a start as emergency_stop until an admin of the scope calls resume_new_starts.
-    await _hold_new_starts(db, user, workspace_id, reason)
     log = KillSwitchLog(action=ACTION_PAUSE, target_type=TARGET_PROJECT if workspace_id else TARGET_GLOBAL,
                         target_id=workspace_id, project_id=workspace_id, user_id=user.id, reason=reason,
-                        details={"kind": REASON, "paused_runs": paused, "stopped_device_jobs": job_ids})
+                        details={"kind": REASON, "paused_runs": paused, "stopped_device_jobs": job_ids,
+                                 "stage": "completed", "checkpoint_id": checkpoint_id})
     db.add(log)
     await db.flush()
     visible_jobs = await _visible_ids(db, DeviceJob, DeviceJob.workspace_id, job_ids, user.id)
@@ -109,14 +109,25 @@ async def stop(db: AsyncSession, user: User, workspace_id: str | None, reason: s
             "new_starts_held": True}
 
 
-async def _stop_device_jobs(user: User, workspace_id: str | None) -> list[str]:
+async def _stop_device_jobs(user: User, workspace_id: str | None, reason: str) -> tuple[list[str], str]:
     # For safety a platform stop also stops the jobs of other people's private Workspaces; answers only count them.
     # In a session of its own, committed first: its rows never reach the request's session.
     async with platform_maintenance(MAINTENANCE_STOP), db_core.async_session_factory() as own:
+        # The hold is committed before any job stops: nothing starts in between, and a failed stop still holds.
+        checkpoint = KillSwitchLog(
+            action=ACTION_PAUSE, target_type=TARGET_PROJECT if workspace_id else TARGET_GLOBAL,
+            target_id=workspace_id, project_id=workspace_id, user_id=user.id, reason=reason,
+            details={"kind": REASON, "stage": "new_starts_held", "stopped_device_jobs": []},
+        )
+        own.add(checkpoint)
+        await _hold_new_starts(own, user, workspace_id, reason)
+        await own.commit()
+        checkpoint_id = checkpoint.id
         jobs = await stop_active_jobs(own, actor_id=user.id, reason=REASON, workspace_id=workspace_id)
         job_ids = [job.id for job in jobs]
+        checkpoint.details = {"kind": REASON, "stage": "devices_stopped", "stopped_device_jobs": job_ids}
         await own.commit()
-    return job_ids
+    return job_ids, checkpoint_id
 
 
 async def _visible_ids(db: AsyncSession, model: Any, workspace: Any, ids: list[str], viewer_id: str) -> set[str]:
@@ -134,7 +145,7 @@ def _shown(ids: list[str], visible: set[str], key: str, hidden_key: str) -> dict
 async def _hold_new_starts(db: AsyncSession, user: User, workspace_id: str | None, reason: str) -> None:
     query = select(SafeModeState).where(SafeModeState.project_id == workspace_id)
     state = (await db.execute(query)).scalar_one_or_none()
-    if state is not None and state.state == SAFE_MODE_ACTIVE:
+    if state is not None and state.state == SAFE_MODE_ACTIVE and state.block_new_runs:
         return
     if state is None:
         state = SafeModeState(project_id=workspace_id)
@@ -147,16 +158,17 @@ async def _hold_new_starts(db: AsyncSession, user: User, workspace_id: str | Non
 
 
 async def held_by(db: AsyncSession, workspace_id: str | None) -> dict[str, Any]:
+    from app.services.incident_response.safe_mode import get_safe_mode_status
+
     scopes = [(None, "platform")] + ([(workspace_id, "workspace")] if workspace_id else [])
     for project_id, scope in scopes:
-        state = (await db.execute(select(SafeModeState).where(SafeModeState.project_id == project_id))
-                 ).scalar_one_or_none()
-        if state is None or state.state != SAFE_MODE_ACTIVE or not state.block_new_runs:
+        state = await get_safe_mode_status(db, project_id=project_id)
+        if state["state"] != SAFE_MODE_ACTIVE or not state["block_new_runs"]:
             continue
-        by = await db.get(User, state.activated_by) if state.activated_by else None
+        by = await db.get(User, state["activated_by"]) if state["activated_by"] else None
         return {"held_by": scope, "hold": {
-            "scope": scope, "workspace_id": project_id, "reason": state.reason,
-            "at": state.activated_at.isoformat() if state.activated_at else None,
+            "scope": scope, "workspace_id": project_id, "reason": state["reason"],
+            "at": state["activated_at"],
             "by": {"id": by.id, "name": by.display_name or by.username} if by else None}}
     return {"held_by": None, "hold": None}
 
@@ -193,13 +205,16 @@ async def history(db: AsyncSession, workspace_id: str | None, *, viewer_id: str,
     if workspace_id:
         query = query.where(KillSwitchLog.project_id == workspace_id)
     rows = (await db.execute(query.order_by(KillSwitchLog.created_at.desc()).limit(limit))).all()
+    completed = {(log.details or {}).get("checkpoint_id") for log, _by in rows}
+    rows = [(log, by) for log, by in rows if log.id not in completed]
     jobs = {log.id: [str(item) for item in (log.details or {}).get("stopped_device_jobs", [])] for log, _by in rows}
     runs = {log.id: [str(item) for item in (log.details or {}).get("paused_runs", [])] for log, _by in rows}
     visible_jobs = await _visible_ids(db, DeviceJob, DeviceJob.workspace_id,
                                       [item for ids in jobs.values() for item in ids], viewer_id)
     visible_runs = await _visible_ids(db, WorkflowRun, WorkflowRun.project_id,
                                       [item for ids in runs.values() for item in ids], viewer_id)
-    return [{"id": log.id, "at": log.created_at.isoformat() if log.created_at else None, "reason": log.reason,
+    return [{"id": log.id, "stage": (log.details or {}).get("stage", "completed"),
+             "at": log.created_at.isoformat() if log.created_at else None, "reason": log.reason,
              "workspace_id": log.project_id,
              "by": {"id": by.id, "name": by.display_name or by.username} if by else None,
              **_shown(runs[log.id], visible_runs, "paused_runs", "hidden_runs_paused"),

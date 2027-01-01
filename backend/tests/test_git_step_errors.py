@@ -91,16 +91,15 @@ async def test_a_real_clone_failure_reaches_the_step_with_its_class(tmp_path):
 
 
 def test_the_askpass_script_is_one_file_per_provider_and_holds_no_secret():
-    from app.tools.connectors.github_source_control_common import _github_git_auth_env_for_token
-    from app.tools.connectors.gitlab_source_control_common import _gitlab_git_auth_env_for_token
+    from app.services.git_credentials.token_hosts import github_git_environment, gitlab_git_environment
 
     root = Path(tempfile.gettempdir())
     before = {path.name for path in root.glob("octryx-*-askpass-*")}
-    first, second = _github_git_auth_env_for_token(TOKEN), _github_git_auth_env_for_token("ghp_" + "B" * 36)
+    first, second = github_git_environment(TOKEN), github_git_environment("ghp_" + "B" * 36)
     assert first["GIT_ASKPASS"] == second["GIT_ASKPASS"] and first["OCTRYX_GITHUB_SECRET"] == TOKEN
     script = Path(first["GIT_ASKPASS"])
     assert TOKEN not in script.read_text(encoding="utf-8") and oct(script.parent.stat().st_mode)[-3:] == "700"
-    gitlab = _gitlab_git_auth_env_for_token("glpat-" + "C" * 20)["GIT_ASKPASS"]
+    gitlab = gitlab_git_environment("glpat-" + "C" * 20)["GIT_ASKPASS"]
     assert gitlab != first["GIT_ASKPASS"] and Path(gitlab).parent == script.parent
     assert {path.name for path in root.glob("octryx-*-askpass-*")} == before  # no folder per call
     answered = subprocess.run([str(script), "Password for 'https://github.com':"], capture_output=True, text=True,

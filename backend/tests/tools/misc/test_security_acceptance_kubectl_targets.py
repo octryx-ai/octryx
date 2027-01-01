@@ -5,12 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.tools import kubernetes
-
 # ``--`` consumed as a flag VALUE must not end flag scanning; a standalone ``--`` is ambiguous here
 # (fail closed). Packed short flags are parsed per character like pflag (``-As…`` hides ``-s``).
 # Leading environment assignments, wrappers and path-qualified binaries on read-only paths.
-from app.tools.kubernetes_kubectl_argv import kubectl_is_read_only  # noqa: E402
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only  # noqa: E402
+from app.tools import kubernetes
 from app.tools.runtime_impl._runtime_kubectl_tool import RunKubectlCommandTool
 from tests.support.security_acceptance_support import _context, _diagnosis_report, _gateway, runtime  # noqa: F401
 

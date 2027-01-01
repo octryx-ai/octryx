@@ -11,7 +11,7 @@ Any REST API can become read tools for agents without code. Octryx decides who m
 - Run a test call to see what a person with your roles would get.
 
 ### Next steps
-- [See the calls](/chat?area=admin&tab=restApiCalls)
+- [See the calls](/chat?area=operations&tab=restApiCalls)
 - [Open MCP servers](/chat?area=admin&tab=mcp)
 
 ### How access works

@@ -53,6 +53,7 @@ def normalize_engine_section(value: Any, path: str) -> dict[str, Any]:
 
 __all__ = [
     "SESSION_ENGINE_KEY",
+    "can_resume_after_silence",
     "ENGINES",
     "ENGINES_KEY",
     "ENGINE_CLAUDE_CODE",
@@ -65,5 +66,13 @@ __all__ = [
     "normalize_engine_section",
 ]
 
-# ``sessions.metadata[SESSION_ENGINE_KEY]``: the engine a gateway session's launcher registered with (``codex``).
+# ``sessions.metadata[SESSION_ENGINE_KEY]``: the engine a gateway session's launcher registered with.
 SESSION_ENGINE_KEY = "engine"
+
+# Only engines with a resumable session can reclaim presence after the laptop sleeps.
+_RESUMABLE = frozenset({ENGINE_CLAUDE_CODE})
+
+
+def can_resume_after_silence(metadata: dict[str, Any]) -> bool:
+    engine = metadata.get(SESSION_ENGINE_KEY, ENGINE_CLAUDE_CODE)
+    return isinstance(engine, str) and engine in _RESUMABLE

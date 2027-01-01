@@ -3,9 +3,9 @@ tool class with one definition."""
 
 from __future__ import annotations
 
-from app.services.mcp_governed_knowledge import GOVERNED_MCP_TOOLS
-from app.tools.definitions import get_all_definitions
-from app.tools.definitions.knowledge_evidence import KNOWLEDGE_SEARCH_DESCRIPTION
+from app.services.mcp_governed_dispatch import GOVERNED_MCP_TOOLS
+from app.tool_definitions import get_all_definitions
+from app.tool_definitions.knowledge_evidence import KNOWLEDGE_SEARCH_DESCRIPTION
 from app.tools.knowledge_evidence.search import KnowledgeSearchTool
 from app.tools.registry import TOOL_REGISTRY
 
@@ -21,7 +21,7 @@ def test_the_registry_and_the_mcp_server_share_one_knowledge_search():
     assert type(GOVERNED_MCP_TOOLS[NEW][0]) is KnowledgeSearchTool
     function = definitions[NEW]["function"]
     assert function["description"] == KNOWLEDGE_SEARCH_DESCRIPTION
-    assert set(function["parameters"]["properties"]) == {"query", "limit", "products", "version"}
+    assert set(function["parameters"]["properties"]) == {"query", "limit", "products", "version", "as_of", "observed_on"}
     assert function["parameters"]["required"] == ["query"]
 
 

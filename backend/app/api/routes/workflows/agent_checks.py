@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
 from app.models import AuditLog, Project, Team, TeamMember, TeamProject, User
+from app.services.agent_checks import store
 from app.services.auth import get_current_user
-from app.services.check_proposals.agent_checks import store
-from app.services.check_proposals.rules import CheckProposalRefusedError
+from app.services.check_proposal_store.rules import CheckProposalRefusedError
 
 router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/agent-checks", tags=["agent-checks"])
 team_router = APIRouter(prefix="/api/v1/teams/{team_id}/agent-checks", tags=["agent-checks"])
@@ -65,7 +65,7 @@ async def workspace_place(workspace_id: str, user: User = Depends(get_current_us
 
 async def team_place(team_id: str, user: User = Depends(get_current_user),
                      db: AsyncSession = Depends(get_db)) -> Place:
-    from app.services.admin.governance.admin_access_service import is_global_admin
+    from app.services.authorization.authority import is_global_admin
 
     member = await db.get(TeamMember, {"team_id": team_id, "user_id": user.id})
     admin = await is_global_admin(db, str(user.id))

@@ -71,8 +71,10 @@ class ChannelMessageRouter(ChannelTurnsMixin, ChannelSessionsMixin):
             if not match:
                 return False
 
-            # Process the reply (comment on Jira, resume agent session)
-            confirmation = await process_proactive_reply(db, match)
+            # Process the reply (comment on the source, resume agent session)
+            from ...tools.registry import TOOL_REGISTRY
+
+            confirmation = await process_proactive_reply(db, match, reply_tool=TOOL_REGISTRY.get)
             if confirmation:
                 target = str(msg.get("target") or sender_id)
                 await plugin.send_message(target, confirmation)

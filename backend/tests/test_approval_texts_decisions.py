@@ -8,14 +8,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent.runtime.trace_runtime import persist_turn_trace
 from app.models import ChangePreview
-from app.services.approval.decision_texts import decision_rule_text
-from app.services.approval.presentation import approval_texts, readable_plan
+from app.services.change_preview.presentation import approval_texts, readable_plan
 from app.services.change_preview.service import serialize_change_preview
+from app.services.decisions.decision_texts import decision_rule_text
 from app.services.decisions.timeline import get_decision, list_decisions
 from app.services.decisions.tool_dispatch import record_tool_dispatch
-from app.services.policy_engine.decision_log import clear_decision_buffer, flush_decision_log
+from app.services.policy_evaluation.decision_log import clear_decision_buffer, flush_decision_log
+from app.services.session.held_turn_trace import record_held_turn
 from app.services.trace_gate_outcome import gate_outcome_marker
 from app.tools import write_plan_tool
 from tests.chat_write_plan_support import chat, writes  # noqa: F401 - fixtures
@@ -53,12 +53,9 @@ async def test_a_stopped_turn_and_a_refused_tool_read_in_words_with_their_codes(
     admin = await admin_user(db)
     project = await workspace(db)
     session = await session_for(db, admin, project=project)
-    await persist_turn_trace(
-        db=db, session_id=session.id, message_id=None, provider="execution-gate", model="", input_messages=[],
-        context_snapshot={"request_id": "req-texts"}, tool_trace=[], usage={},
-        raw_output=gate_outcome_marker(gate="execution_gate", label="execution gate", status="needs_configuration",
-                                       reason="No model is configured."),
-    )
+    await record_held_turn(db, session_id=session.id, message_id=None, gate_output=gate_outcome_marker(
+        gate="execution_gate", label="execution gate", status="needs_configuration",
+        reason="No model is configured."))
     context = SimpleNamespace(user_id=admin.id, project_ids=[project.id], session_id=session.id, request_id="req-t")
     record_tool_dispatch("run_cli_command", context, {"tool_execution": {"category": "denied_by_policy",
                                                                          "policy": "project_tool_policy"}})
@@ -106,7 +103,7 @@ def test_a_preview_drops_the_subtitle_line_and_the_sentence_inside_a_line():
 async def test_a_new_plan_titles_each_write_in_words(db, chat, writes, monkeypatch):  # noqa: F811
     _user, _session, context = chat
 
-    async def untitled_own_preview(tool_name, params, routed_context):
+    async def untitled_own_preview(tool_name, params, routed_context, tool_preview):
         return {}
 
     monkeypatch.setattr("app.services.tool_approval.previews._routed_tool_preview", untitled_own_preview)
@@ -140,7 +137,5 @@ def test_a_stored_plan_is_served_with_readable_write_titles():
 
 
 def test_policy_sentences_name_what_is_missing():
-    from app.services.approval.decision_texts import decision_rule_text
-
     assert "verification checks must pass" in decision_rule_text("coding_delivery_gate")
     assert decision_rule_text("tool_governance_metadata").endswith("blocked until an admin describes it")

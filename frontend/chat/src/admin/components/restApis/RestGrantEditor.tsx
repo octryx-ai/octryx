@@ -3,8 +3,8 @@ import { useEffect, useId, useState } from "react";
 import { loadRoleOptions, type RestOperation } from "./restApisApi";
 import { OFFERED_TO_NOBODY } from "./restOperationsModel";
 import { bodyFieldPaths, grantDraft, grantProblems, grantWarning, hasRequestBody, isReadDraft, unsavedHint, type GrantDraft, type OperationDraft } from "./restOperationEditorModel";
-import { Field, FormError, Warnings } from "./restApisParts";
-import type { Workspace } from "./RestApisPage";
+import { Field, FormError, Warnings } from "../../../features/restApis/restApisParts";
+import type { Workspace } from "./restWorkspace";
 
 type RoleOptions = { platform: string[]; work: Array<{ key: string; name: string }> };
 

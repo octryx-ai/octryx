@@ -17,7 +17,7 @@ from sqlalchemy import (
     text,
 )
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 from ..runtime.governed_revision import (
     REVISION_STATES,

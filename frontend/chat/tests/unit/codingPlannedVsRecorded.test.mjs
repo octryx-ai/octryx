@@ -75,7 +75,7 @@ function opsPlan(overrides = {}) {
     change_units: [], proposed_branches: [{ branch_name: "feature/OPS-2" }], planned_files: [{ path: "a" }, { path: "b" }],
     validation_plan: [{ name: "Manual verification required" }], acceptance_criteria: [], security_risks: [], reviewer_recommendations: [],
     required_approvals: [{ type: "work_plan", required: true }], expected_prs: [{ repository_name: "ops-repo", id: "expected-1", status: "expected" }],
-    rollback_plan: "", trace_refs: [], evidence: { plan_type: "operations", runtime: { model: "x" } }, jira_sync_preview: {}, created_by: "u1",
+    rollback_plan: "", trace_refs: [], evidence: { plan_type: "operations", runtime: { model: "x" } }, source_sync_preview: {}, created_by: "u1",
     ...overrides,
   };
 }

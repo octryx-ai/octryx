@@ -9,10 +9,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import Project, User
 from ....models.project.web_trusted_sources import SCOPE_PLATFORM, WebTrustedSource
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
 from ....services.knowledge.access.authorization import (
     WORKSPACE_WRITE_FORBIDDEN_DETAIL,

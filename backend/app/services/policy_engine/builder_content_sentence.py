@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from ..content_detection.vocabulary import BUILTIN_CATEGORIES, CUSTOM_PREFIX
+from ..policy_evaluation.schema import ACTION_CALL_MODEL
 from .builder_content import routes
 from .policy_sentence import Segment, joined, text, value, verb
-from .schema import ACTION_CALL_MODEL
 
 # How a sentence names what a built-in detector finds (plural nouns).
 DETECTOR_NOUNS = {

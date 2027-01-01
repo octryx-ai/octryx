@@ -24,7 +24,7 @@ test("a connector's access panel shows the switch, the workspace limits and the 
   const { ProjectConnectorAccessPanel } = load("admin/components/projectsTab/ProjectConnectorAccessPanel.tsx");
   const connector = { connector_name: "custom", label: "Custom API", global_configured: false, global_active: false,
     limit_fields: ["jira_allowed_projects", "bitbucket_allowed_repos", "custom_allowed_paths"], global_limits: {}, project_limits: {} };
-  const draft = { enabled: true, jiraProjects: "OPS", confluenceSpaces: "", confluencePages: [], bitbucketRepos: "", genericLimits: { custom_allowed_paths: "/a" } };
+  const draft = { enabled: true, issueProjects: "OPS", confluenceSpaces: "", confluencePages: [], bitbucketRepos: "", genericLimits: { custom_allowed_paths: "/a" } };
   const updates = [];
   const view = create(createElement(ProjectConnectorAccessPanel, { connector, projectId: "p1", readJson: async () => ({}), draft,
     update: (patch) => updates.push(patch), ownReady: false, markOwnReady: noop, named: false, saving: false, saved: true,

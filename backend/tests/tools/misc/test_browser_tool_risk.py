@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from app.tools.capability_requirements import CAPABILITY_DELIVER, CAPABILITY_READ_ONLY, tool_required_capability
-from app.tools.definitions import get_all_definitions, get_tool_definition_metadata
-from app.tools.definitions.write_risk import (
+from app.tool_definitions import get_all_definitions, get_tool_definition_metadata
+from app.tool_definitions.write_risk import (
     BROWSER_READ_DEFINITION_NAMES,
     BROWSER_WRITE_DEFINITION_NAMES,
     BUILT_IN_EXTERNAL_WRITE_DEFINITION_NAMES,
 )
+from app.tools.capability_requirements import CAPABILITY_DELIVER, CAPABILITY_READ_ONLY, tool_required_capability
 from app.tools.registry import TOOL_REGISTRY_ENTRIES
 
 _BROWSER_TOOL_CLASSES = {

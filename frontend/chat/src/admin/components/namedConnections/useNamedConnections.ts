@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { atlassianAuthSaveFields } from "../connectorsTab/atlassianAuthModel";
-import { atlassianAuthView } from "../connectorsTab/atlassianAuthView";
-import { serviceNowAuthSaveFields, serviceNowAuthView } from "../connectorsTab/serviceNowAuthModel";
-import type { AdminConnector } from "../../types/adminPanelTypes.usersProviders";
+import { providerModel } from "../../providers/models";
+import type { AdminConnector } from "../../../features/governance/adminPanelTypes.usersProviders";
 import type { Editing } from "./NamedConnectionEditor";
 import { fieldsSaveFields, fieldsView } from "./namedFieldsModel";
 import { boundElsewhere, nameProblem, namedAsConnector, namedDraft, parseScopes, scopesProblem } from "./namedConnectionsForm";
@@ -51,19 +49,24 @@ export function useNamedConnections(projectId: string | null, connector: string,
 
 export type NamedConnectionsState = ReturnType<typeof useNamedConnections>;
 
-// What the open form shows: the descriptor's form kind (Atlassian or ServiceNow sign-in, or its generic fields) and its problems.
+const GENERIC_FORM = "fields";
+export const FORM_NOT_INSTALLED = "The sign-in form of this connector is not part of this installation.";
+
+// What the open form shows: the generic fields, or the sign-in form the connector's provider pack brings, and its
+// problems. A sign-in form this build does not have is a problem of its own, so nothing is saved without it.
 export function namedFormView(connector: string, list: NamedConnectionList, editing: Editing | null) {
   const descriptor = list.descriptor;
   const asConnector = namedAsConnector(connector, editing?.connection ?? null) as unknown as AdminConnector;
   const draft = editing?.draft ?? {};
-  const authView = descriptor.form === "atlassian_auth"
-    ? atlassianAuthView(connector as "confluence" | "jira", asConnector, draft) : null;
-  const snView = descriptor.form === "servicenow_auth" ? serviceNowAuthView(asConnector, draft) : null;
-  const genericView = !authView && !snView ? fieldsView(descriptor, draft, editing?.connection ?? null) : null;
-  const authErrors = Object.keys((authView ?? snView ?? genericView)?.errors ?? {}).length > 0;
+  const packSignIn = providerModel(connector)?.signIn;
+  const signIn = packSignIn?.form === descriptor.form ? packSignIn : null;
+  const signInView = signIn ? signIn.view(asConnector, draft) : null;
+  const genericView = descriptor.form === GENERIC_FORM ? fieldsView(descriptor, draft, editing?.connection ?? null) : null;
+  const authErrors = Object.keys((signInView ?? genericView)?.errors ?? {}).length > 0;
   const ownId = editing?.connection?.id ?? null;
   const problems = editing
     ? [
+        signInView || genericView ? null : FORM_NOT_INSTALLED,
         nameProblem(editing.name, list.connections, ownId),
         scopesProblem(descriptor, editing.scopes),
         ...boundElsewhere(descriptor, list.connections, ownId, editing.scopes).map(
@@ -71,22 +74,18 @@ export function namedFormView(connector: string, list: NamedConnectionList, edit
         ),
       ].filter((problem): problem is string => problem !== null)
     : [];
-  return { descriptor, asConnector, draft, authView, snView, genericView, authErrors, ownId, problems };
+  return { descriptor, asConnector, draft, signIn, signInView, genericView, authErrors, ownId, problems };
 }
 
 type FormView = ReturnType<typeof namedFormView>;
 type Ctx = { s: NamedConnectionsState; v: FormView; projectId: string | null; connector: string; label: string; readJson: ReadJson };
 
 // The request body of a save or a test of the typed values.
-function requestBody({ s, v, connector }: Ctx) {
+function requestBody({ s, v }: Ctx) {
   return {
     name: s.editing?.name.trim(),
     bound_scopes: parseScopes(v.descriptor, s.editing?.scopes ?? ""),
-    ...(v.snView
-      ? serviceNowAuthSaveFields(v.asConnector, v.draft)
-      : v.authView
-        ? atlassianAuthSaveFields(connector as "confluence" | "jira", v.asConnector, v.draft)
-        : fieldsSaveFields(v.descriptor, v.draft)),
+    ...(v.signIn ? v.signIn.saveFields(v.asConnector, v.draft) : fieldsSaveFields(v.descriptor, v.draft)),
   };
 }
 

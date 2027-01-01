@@ -17,6 +17,8 @@ from pathlib import Path
 import httpx
 
 from . import __version__, device_state, token_broker
+from .runner_identity import IdentityError, hold_identity
+from .runner_startup import RunnerStartup, StartupCancelled, StartupError
 from .state import CREDENTIAL_SET_DEVICE, LocalState
 
 logger = logging.getLogger(__name__)
@@ -30,10 +32,25 @@ HTTP_TIMEOUT = 30.0
 BROKER_SOCKET = "broker/token.sock"
 PARALLEL_JOBS = 1
 AGENT_HOME = "/tmp/agent-home"
-TENANT_FILE = "runner-tenant"
 # What one person's turns leave behind: their files, Codex's threads and homes, the launcher's session folders.
 TENANT_STATE = ("sessions", "codex-homes", "codex-threads", "claude-config")
 WIPE_TIMEOUT = 300
+
+
+def _restricted_launcher() -> bool:
+    # Linux requires CAP_SETPCAP to reduce the bounding set. Never grant it to
+    # the launcher. With irreversible no_new_privs, exec cannot acquire file
+    # capabilities. Only use this path for the restricted launcher identity.
+    if os.getuid() != 10001:
+        return False
+    try:
+        fields = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines())
+        return fields["NoNewPrivs"].strip() == "1" and all(
+            int(fields[name], 16) == 0xC0  # SETUID and SETGID only
+            for name in ("CapEff", "CapPrm", "CapInh", "CapAmb")
+        )
+    except (OSError, KeyError, ValueError):
+        return False
 
 
 def agent_command() -> list[str]:
@@ -41,8 +58,13 @@ def agent_command() -> list[str]:
     uid = agent_uid()
     if uid is None:
         return []
+    if os.environ.get("OCTRYX_SPLIT_RUNNER") == "1":
+        if uid != 10002 or os.getuid() != 10001:
+            raise RunnerError("invalid_split_runner_identity")
+        return ["/opt/octryx/venv/bin/python", "-I", "/opt/split/runner.py", "child"]
+    bounds = [] if _restricted_launcher() else ["--bounding-set=-all"]
     return ["setpriv", f"--reuid={uid}", f"--regid={uid}", "--clear-groups", "--inh-caps=-all",
-            "--ambient-caps=-all", "--bounding-set=-all", "--no-new-privs", "--"]
+            "--ambient-caps=-all", *bounds, "--no-new-privs", "--"]
 
 
 class RunnerError(Exception):
@@ -69,7 +91,7 @@ def agent_git_env(folder: str, base: dict[str, str] | None = None) -> dict[str, 
 
 
 def enroll(state: LocalState, base_url: str, *, http: httpx.Client, secret_file: Path = JOIN_SECRET_FILE) -> str:
-    from .oauth import register_client  # noqa: PLC0415
+    from .oauth import LoginError  # noqa: PLC0415
 
     try:
         secret = secret_file.read_text(encoding="utf-8").strip()
@@ -77,13 +99,25 @@ def enroll(state: LocalState, base_url: str, *, http: httpx.Client, secret_file:
         secret = ""
     if not secret:
         raise RunnerError("runner_join_secret_missing")
-    client_id = register_client(http, base_url, "http://127.0.0.1/runner")
+    try:
+        with RunnerStartup(http, base_url) as startup:  # a stop is held back until the credential is saved
+            return _register(state, base_url, secret, startup)
+    except (StartupError, LoginError) as exc:
+        raise RunnerError(exc.code) from exc
+
+
+def _register(state: LocalState, base_url: str, secret: str, startup: RunnerStartup) -> str:
+    from .oauth import register_client  # noqa: PLC0415
+
+    startup.wait_until_ready()
+    startup.stagger()
+    client_id = register_client(startup, base_url, "http://127.0.0.1/runner")
     name = f"runner-{socket.gethostname()[:24]}-{uuid.uuid4().hex[:6]}"
     body = {"join_secret": secret, "client_id": client_id, "name": name,
             "public_key": device_state.generate_key(state), "client_version": __version__,
             "max_parallel_jobs": PARALLEL_JOBS, "runtime": os.environ.get(RUNTIME_ENV, "")}
     try:
-        response = http.post(f"{base_url}{ENROLL_PATH}", json=body, timeout=HTTP_TIMEOUT)
+        response = startup.post(f"{base_url}{ENROLL_PATH}", json=body, timeout=HTTP_TIMEOUT)
         payload = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         raise RunnerError("platform_unreachable") from exc
@@ -116,21 +150,31 @@ def tenant_roots(state: LocalState) -> list[Path]:
 
 def admit_tenant(state: LocalState, body: dict, *, busy: bool, roots: list[Path] | None = None) -> bool:
     # A runner serves one person in one Workspace at a time; the next one starts on an empty runner.
-    tenant = f"{body.get('owner_user_id') or ''}/{body.get('workspace_id') or ''}"
-    marker = state.root / TENANT_FILE
-    try:
-        if marker.read_text(encoding="utf-8") == tenant:
-            return True
-    except OSError:
-        pass
-    if busy or not _wipe(roots if roots is not None else tenant_roots(state)):
+    tenant = (body.get("owner_user_id") or "", body.get("workspace_id") or "")
+    # Only this launcher knows which tenant owns the scratch data. A restart must clean it again.
+    if state.runner_tenant == tenant:
+        return True
+    if busy:
         return False
+    state.runner_tenant = None
+    if not _wipe(roots if roots is not None else tenant_roots(state)):
+        return False
+    split = os.environ.get("OCTRYX_SPLIT_RUNNER") == "1"
+    if split or agent_uid() is not None:
+        # A single-container launcher keeps its own private home on the same scratch mount.
+        command = agent_command()
+        if not command:
+            return False
+        mode = "clean" if split else "clean-shared"
+        result = _as_agent([*command, "/opt/octryx/venv/bin/python", "-I", "/opt/split/runner.py", mode])
+        if result is None or result.returncode:
+            return False
     carried = body.get("session_state") if isinstance(body.get("session_state"), dict) else {}
     if not body.get("resume_session_id") or carried.get("engine_session_id") != body.get("resume_session_id"):
         # Only a session whose files the platform holds goes on here; the earlier tenant's are gone.
         body.pop("resume_session_id", None)
         body.pop("fork_session", None)
-    marker.write_text(tenant, encoding="utf-8")
+    state.runner_tenant = tenant
     return True
 
 
@@ -179,6 +223,15 @@ def main() -> int:
     state = LocalState().ensure()
     if state.root.stat().st_uid == os.getuid():
         os.chmod(state.root, 0o3770)  # the agent's group may add files here but not replace the launcher's
+    try:
+        with hold_identity(state, base_url):
+            return _serve_runner(state, base_url)
+    except IdentityError as error:
+        logger.error("runner did not start: %s", error)
+        return 2
+
+
+def _serve_runner(state: LocalState, base_url: str) -> int:
     if not device_state.load_device(state):
         try:
             with httpx.Client(follow_redirects=False) as http:
@@ -186,6 +239,9 @@ def main() -> int:
         except RunnerError as error:
             logger.error("runner did not start: %s", error.code)
             return 2
+        except StartupCancelled:
+            logger.info("runner stopped during its start")
+            return 0
 
     async def run() -> None:
         from .device_runtime import serve  # noqa: PLC0415

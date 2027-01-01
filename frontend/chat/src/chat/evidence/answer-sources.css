@@ -1,27 +1,28 @@
-/* Answer evidence: one visible entry per answer and a right-side detail drawer
-   (design guide 9.11 detail-drawer, 38rem; tokens only). */
-/* A quiet outlined control in the answer's footer row, the same height as its icons. */
+/* Answer evidence: one quiet entry per answer and a right-side drawer (38rem). */
 .answer-sources__button {
   display: inline-flex;
   align-items: center;
   min-height: var(--ds-control-sm);
   padding: 0 var(--ds-space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--cs-border);
   border-radius: var(--ds-radius-md);
   background: transparent;
-  color: var(--muted-strong);
+  color: var(--cs-ink-muted);
   font: inherit;
   font-size: var(--ds-text-xs);
   font-weight: var(--ds-weight-medium);
   cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
-.answer-sources__button--has-sources {
-  border-color: var(--border-strong);
-  color: var(--text);
+.answer-sources__button--has-sources { border-color: var(--cs-border-strong); color: var(--cs-ink); }
+.answer-sources__button:hover,
+.answer-sources__close:hover { background: var(--cs-surface-raised); color: var(--cs-ink); }
+.answer-sources__button:focus-visible,
+.answer-sources__close:focus-visible,
+.answer-sources__item a:focus-visible,
+.answer-sources__statement summary:focus-visible {
+  outline: 2px solid var(--cs-accent);
+  outline-offset: 2px;
 }
-.answer-sources__button:hover { background: var(--surface-overlay-hover); color: var(--highlight); }
-.answer-sources__button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .answer-sources__dialog {
   margin: 0 0 0 auto;
@@ -30,73 +31,77 @@
   height: 100dvh;
   max-height: 100dvh;
   box-sizing: border-box;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-8);
   border: 0;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--cs-border);
   border-radius: 0;
-  color: var(--text);
-  background: var(--panel-strong, var(--bg));
-  box-shadow: -16px 0 36px rgba(0, 0, 0, 0.32);
+  color: var(--cs-ink);
+  background: var(--cs-surface);
   overflow-y: auto;
   overflow-x: hidden;
 }
-.answer-sources__dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
-.answer-sources__dialog p { line-height: 1.5; overflow-wrap: anywhere; }
+.answer-sources__dialog::backdrop { background: var(--ds-backdrop); }
+.answer-sources__dialog p { line-height: var(--ds-leading); overflow-wrap: anywhere; }
 .answer-sources__heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--shell-divider, var(--border));
+  gap: var(--ds-space-4);
+  padding-bottom: var(--ds-space-3);
+  border-bottom: 1px solid var(--cs-line);
 }
-.answer-sources__eyebrow {
-  font-size: var(--ds-text-2xs);
-  font-weight: var(--ds-weight-strong);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.answer-sources__heading h2 { margin: 0.25rem 0 0; font-size: var(--ds-text-lg); color: var(--highlight, var(--text)); }
+.answer-sources__heading h2 { margin: 0; font-size: var(--ds-text-lg); color: var(--cs-ink); }
 .answer-sources__close {
   display: inline-grid;
   place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: var(--ds-control-lg);
+  height: var(--ds-control-lg);
   flex: 0 0 auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--cs-border);
   border-radius: var(--ds-radius-md);
-  background: var(--surface-overlay-strong);
-  color: var(--muted-strong);
+  background: transparent;
+  color: var(--cs-ink-muted);
   cursor: pointer;
 }
 .answer-sources__close svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.answer-sources__close:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
-.answer-sources__muted { color: var(--muted); font-size: var(--ds-text-sm); }
-.answer-sources__section { margin-top: 1.25rem; }
-.answer-sources__section h3 {
-  margin: 0 0 0.5rem;
-  font-size: var(--ds-text-2xs);
+.answer-sources__muted { color: var(--cs-ink-muted); font-size: var(--ds-text-sm); }
+.answer-sources__section { margin-top: var(--ds-space-4); font-size: var(--ds-text-sm); }
+
+.answer-sources__item { min-width: 0; }
+.answer-sources__item a {
+  color: var(--cs-accent);
+  font-size: var(--ds-text-md);
   font-weight: var(--ds-weight-strong);
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--muted);
+  overflow-wrap: anywhere;
 }
-.answer-sources__list { margin: 0; padding-left: 1.5rem; }
-.answer-sources__item { padding: 0.5rem 0.1rem; border-top: 1px solid var(--border-soft); min-width: 0; }
-.answer-sources__item:first-child { border-top: 0; }
-.answer-sources__item a { color: var(--accent-strong); font-weight: var(--ds-weight-strong); font-size: var(--ds-text-md); overflow-wrap: anywhere; }
-.answer-sources__location { display: block; margin-top: 0.25rem; font-size: var(--ds-text-xs); color: var(--muted); overflow-wrap: anywhere; }
-.answer-sources__statement { margin: 0.25rem 0 0; font-size: var(--ds-text-sm); color: var(--muted-strong); }
+.answer-sources__location {
+  display: block;
+  margin: var(--ds-space-1) 0;
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+}
+.answer-sources__statement { margin: 0; }
+.answer-sources__statement + .answer-sources__statement { margin-top: var(--ds-space-2); }
 .answer-sources__statement summary { cursor: pointer; }
-.answer-sources__statement p { margin: 0.25rem 0 0; padding-left: 0.75rem; border-left: 2px solid var(--border-soft); }
-@media (max-width: 640px) {
-  .answer-sources__dialog { width: 100vw; padding: 1rem; }
+.answer-sources__statement p {
+  margin: var(--ds-space-1) 0 0;
+  padding-left: var(--ds-space-3);
+  border-left: 2px solid var(--cs-line);
 }
 
+/* The drawer stacks the shared list; a short label column leaves the width to the content. */
+@container fdy-list (max-width: 36rem) {
+  .answer-sources__dialog .fdy-list__cell { grid-template-columns: 5rem minmax(0, 1fr); }
+}
 /* The source a marker [n] in the answer opened. */
-.answer-sources__item--focused {
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  outline-offset: 0.3rem;
-  border-radius: var(--ds-radius-md);
+.answer-sources__dialog .fdy-list__row:has(.answer-sources__item--focused) {
+  background: var(--cs-accent-soft);
+  box-shadow: inset 3px 0 0 var(--cs-accent);
+}
+
+@media (max-width: 640px) {
+  .answer-sources__dialog { width: 100vw; padding: var(--ds-space-4); }
+  .answer-sources__button { min-height: var(--ds-control-touch); }
+  .answer-sources__close { width: var(--ds-control-touch); height: var(--ds-control-touch); }
 }

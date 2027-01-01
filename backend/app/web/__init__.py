@@ -8,15 +8,24 @@ from typing import Any
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse as _RedirectResponse
 
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
+
 _ROUTER: APIRouter | None = None
+
+
+async def _redirect_admin_root():
+    return _RedirectResponse(url="/chat", status_code=303)
+
+
+def _include_office_routes(admin_router: APIRouter) -> None:
+    if OFFICE_AVAILABLE:
+        admin_router.include_router(import_module(".routers.panel_office", __name__).router)
+        admin_router.include_router(import_module(".routers.panel_corp_identity_workspace", __name__).router)
 
 
 def _build_router() -> APIRouter:
     router = APIRouter(tags=["web"])
     admin_router = APIRouter(prefix="/admin", tags=["web"])
-
-    async def _redirect_admin_root():
-        return _RedirectResponse(url="/chat", status_code=303)
 
     auth = import_module(".routers.auth", __name__)
     chat_api_v1 = import_module(".routers.chat_api_v1", __name__)
@@ -41,15 +50,14 @@ def _build_router() -> APIRouter:
     panel_engineering_knowledge = import_module(".routers.panel_engineering_knowledge", __name__)
     panel_mcp_capabilities = import_module(".routers.panel_mcp_capabilities", __name__)
     panel_entity_graph = import_module(".routers.panel_entity_graph", __name__)
-    panel_office = import_module(".routers.panel_office", __name__)
-    panel_corp_identity_workspace = import_module(".routers.panel_corp_identity_workspace", __name__)
+
     panel_policy_lists = import_module(".routers.panel_policy_lists", __name__)
     panel_projects_a = import_module(".routers.panel_projects_a", __name__)
     panel_projects_b = import_module(".routers.panel_projects_b", __name__)
     panel_projects_c = import_module(".routers.panel_projects_c", __name__)
     panel_named_connections = import_module(".routers.panel_named_connections", __name__)
     panel_rest_connectors = import_module(".routers.panel_rest_connectors", __name__)
-    panel_confluence_pages = import_module(".routers.panel_confluence_pages", __name__)
+    from app.connector_registry import providers, resolve
     panel_providers = import_module(".routers.panel_providers", __name__)
     panel_model_routes = import_module(".routers.panel_model_routes", __name__)
     panel_research_policies = import_module(".routers.panel_research_policies", __name__)
@@ -63,7 +71,7 @@ def _build_router() -> APIRouter:
     ui_pages = import_module(".routers.ui_pages", __name__)
 
     admin_router.include_router(auth.router)
-    admin_router.add_api_route("", _redirect_admin_root, methods=["GET", "HEAD"])
+    admin_router.add_api_route("", _redirect_admin_root, methods=["GET", "HEAD"], include_in_schema=False)
     admin_router.include_router(ui_pages.router)
     admin_router.include_router(chat_main.router)
     admin_router.include_router(chat_turn_execution.router)
@@ -81,13 +89,15 @@ def _build_router() -> APIRouter:
     admin_router.include_router(panel_projects_b.router)
     admin_router.include_router(panel_projects_c.router)
     admin_router.include_router(panel_named_connections.router)
-    admin_router.include_router(panel_confluence_pages.router)
+    for provider in providers().values():
+        if provider.admin_router:
+            admin_router.include_router(resolve(provider.admin_router))
     admin_router.include_router(panel_providers.router)
     admin_router.include_router(panel_model_routes.router)
     admin_router.include_router(panel_research_policies.router)
     admin_router.include_router(panel_engineering_knowledge.router)
-    admin_router.include_router(panel_office.router)
-    admin_router.include_router(panel_corp_identity_workspace.router)
+    admin_router.include_router(import_module(".routers.panel_runtimes", __name__).router)
+    _include_office_routes(admin_router)
     admin_router.include_router(panel_connector_lifecycle.router)
     admin_router.include_router(panel_connectors.router)
     admin_router.include_router(panel_rest_connectors.router)

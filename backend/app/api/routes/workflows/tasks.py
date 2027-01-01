@@ -10,7 +10,7 @@ from ....db import get_db
 from ....models import Task, TaskQueueEntry, TaskRun, User
 from ....schemas.operations.task import TaskCreate, TaskResponse, TaskRunResponse
 from ....services.access_control import assert_user_owns_resource, require_project_access
-from ....services.admin.task._dispatch_binding import require_bound_state
+from ....services.admin.task.dispatch_binding import require_dispatch
 from ....services.auth import get_current_user
 from ....services.data_access import background_viewer, run_as
 from ....services.notification_delivery.access import require_admin_user
@@ -83,7 +83,7 @@ async def create_task(
     require_valid_schedule_capability(body.config)
     await require_action_config(db, body.config)  # an agent or a workflow, never both
     await require_task_schedule(body.schedule)
-    await require_bound_state(
+    dispatch_binding = await require_dispatch(
         db, binding=body.dispatch_binding, task_type=body.task_type, config=body.config,
         owner_id=current_user.id, project_id=body.project_id, has_enabled_steps=False,
     )
@@ -97,7 +97,7 @@ async def create_task(
         schedule=body.schedule,
         config=body.config,
         owner_id=current_user.id,
-        dispatch_binding=body.dispatch_binding,
+        dispatch_binding=dispatch_binding,
     )
     db.add(task)
     await db.commit()
@@ -249,8 +249,9 @@ async def trigger_task(
 
     # "Run now" executes in this process; the claim keeps the platform worker's dispatcher
     # (another process) from starting the same queued run too. Lost claim: it runs there.
-    if await task_scheduler.claim_queued_run(payload["task_run_id"]):
-        run = task_scheduler._execute_task(resolved_task_id, trigger_type="manual", task_run_id=payload["task_run_id"])
+    if claim := await task_scheduler.claim_queued_run(payload["task_run_id"]):
+        run = task_scheduler._execute_task(
+            resolved_task_id, trigger_type="manual", task_run_id=payload["task_run_id"], claim=claim)
         # The request's own viewer, and with it a Workspace-bound key's binding.
         asyncio.create_task(run_as(background_viewer(), run))
     return await _queued_run_answer(db, payload, resolved_task_id)

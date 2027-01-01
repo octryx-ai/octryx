@@ -80,7 +80,7 @@ def evaluate_reply_contract_admission(
 def apply_reply_contract_admission_to_profile(
     execution_profile: dict[str, Any] | None, admission: ReplyContractAdmission | None
 ) -> dict[str, Any]:
-    from app.services.execution_profile_status import (
+    from app.services.execution_gate_contract import (
         EXECUTION_PROFILE_STATUS_ALLOWED,
         EXECUTION_PROFILE_STATUS_NEEDS_CONFIGURATION,
     )

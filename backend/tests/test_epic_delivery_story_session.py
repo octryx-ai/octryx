@@ -33,7 +33,7 @@ def test_epic_delivery_is_the_default_for_an_epics_stories():
 
 @pytest.mark.asyncio
 async def test_an_installation_offers_the_story_workflows(db):
-    from app.services.workflow_runs.seeding import seed_phased_workflows
+    from app.services.flow_definitions.seeding import seed_phased_workflows
     from tests.phased_workflow_fixtures import admin_user
 
     await seed_phased_workflows(db, admin_user=await admin_user(db))
@@ -113,7 +113,7 @@ async def test_the_offer_carries_the_browser_flag_of_the_phase_the_turn_works(db
 
 
 def test_the_workspaces_browser_phases_are_validated():
-    from app.services.devices.device_runs_keys import DEFAULTS, DeviceRunsPolicyError, normalize_device_runs
+    from app.services.device_contracts.device_runs_keys import DEFAULTS, DeviceRunsPolicyError, normalize_device_runs
 
     assert DEFAULTS["browser_phases"] == []
     assert normalize_device_runs({"browser_phases": [" epic-delivery.implement ", "epic-delivery.implement",

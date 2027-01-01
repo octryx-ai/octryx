@@ -48,8 +48,8 @@ async def test_llm_risk_reports_the_admission_state_as_a_review_finding(db: Asyn
 
 
 async def test_an_engine_mediated_owner_records_a_zero_dispatch_attempt(db: AsyncSession):
-    from app.agent.runtime.runtime_admission_contract import RUNTIME_ADMISSION_DENIED_STATUS
-    from app.agent.runtime.runtime_fallback import _chat_with_runtime_fallback
+    from app.agent.contracts.runtime_admission import RUNTIME_ADMISSION_DENIED_STATUS
+    from app.agent.runtime.runtime_chat import chat_with_runtime_fallback
     from app.services.model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 
     from .conftest import MESSAGES, RecordingRuntimeFactory, backup_runtime
@@ -63,7 +63,7 @@ async def test_an_engine_mediated_owner_records_a_zero_dispatch_attempt(db: Asyn
     )
     factory = RecordingRuntimeFactory(forbidden=("litellm",))
 
-    response, used_runtime, attempts = await _chat_with_runtime_fallback(
+    response, used_runtime, attempts = await chat_with_runtime_fallback(
         list(admission.runtimes),
         messages=MESSAGES,
         tools=None,

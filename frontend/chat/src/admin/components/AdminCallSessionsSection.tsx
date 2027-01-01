@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { buildChatSearch } from "../../chat/appHelpers";
-import "./adminChannels.css";
+import { text, useLocale, type Locale } from "../../i18n/index";
+import { buildChatSearch } from "../../features/shell/appHelpers";
+import "../../features/settingsKit/adminChannels.css";
 
 type CallSession = {
   id: string;
@@ -18,33 +19,46 @@ type CallSession = {
   last_activity_at: string | null;
 };
 
-function formatRelativeTime(iso: string | null | undefined): string {
+function formatRelativeTime(iso: string | null | undefined, locale: Locale): string {
   if (!iso) return "—";
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return text(locale, "just now", "gerade eben");
+  if (mins < 60) return text(locale, `${mins}m ago`, `vor ${mins} Min.`);
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return text(locale, `${hrs}h ago`, `vor ${hrs} Std.`);
+  const days = Math.floor(hrs / 24);
+  return text(locale, `${days}d ago`, days === 1 ? "vor 1 Tag" : `vor ${days} Tagen`);
 }
 
-function formatDuration(started: string | null, ended: string | null): string {
+function formatDuration(started: string | null, ended: string | null, locale: Locale): string {
   if (!started) return "—";
   const end = ended ? new Date(ended).getTime() : Date.now();
   const secs = Math.floor((end - new Date(started).getTime()) / 1000);
-  if (secs < 60) return `${secs}s`;
-  return `${Math.floor(secs / 60)}m ${secs % 60}s`;
+  if (secs < 60) return text(locale, `${secs}s`, `${secs} Sek.`);
+  const mins = Math.floor(secs / 60);
+  return text(locale, `${mins}m ${secs % 60}s`, `${mins} Min. ${secs % 60} Sek.`);
 }
 
-function statusBadge(status: string, lastError: string | null) {
+const GERMAN_STATUSES: Record<string, string> = {
+  active: "aktiv",
+  completed: "abgeschlossen",
+  failed: "fehlgeschlagen",
+};
+
+// A status without a German entry stays as sent.
+function statusText(status: string, locale: Locale): string {
+  return text(locale, status, Object.hasOwn(GERMAN_STATUSES, status) ? GERMAN_STATUSES[status] : status);
+}
+
+function statusBadge(status: string, lastError: string | null, locale: Locale) {
   if (lastError) {
     return (
       <span
         className="admin-panel__badge admin-panel__badge--inactive"
         title={lastError}
       >
-        failed
+        {statusText("failed", locale)}
       </span>
     );
   }
@@ -54,7 +68,7 @@ function statusBadge(status: string, lastError: string | null) {
       : status === "completed"
         ? "admin-panel__badge--success"
         : "admin-panel__badge--inactive";
-  return <span className={`admin-panel__badge ${cls}`}>{status}</span>;
+  return <span className={`admin-panel__badge ${cls}`}>{statusText(status, locale)}</span>;
 }
 
 type AdminCallSessionsSectionProps = {
@@ -64,6 +78,7 @@ type AdminCallSessionsSectionProps = {
 };
 
 function CallSessionRow({ s }: { s: CallSession }) {
+  const locale = useLocale();
   return (
     <tr>
       <td>
@@ -92,20 +107,20 @@ function CallSessionRow({ s }: { s: CallSession }) {
       <td className="admin-panel__cell--muted">
         {s.project_name || "—"}
       </td>
-      <td>{statusBadge(s.status, s.last_error)}</td>
+      <td>{statusBadge(s.status, s.last_error, locale)}</td>
       <td className="admin-panel__cell--muted">{s.turns}</td>
       <td className="admin-panel__cell--muted">
-        {formatDuration(s.started_at, s.ended_at)}
+        {formatDuration(s.started_at, s.ended_at, locale)}
       </td>
       <td className="admin-panel__cell--muted">
-        {formatRelativeTime(s.started_at)}
+        {formatRelativeTime(s.started_at, locale)}
       </td>
       <td>
         <a
           className="admin-panel__action-btn"
           href={`/chat${buildChatSearch({ sessionId: s.id })}`}
         >
-          Transcript
+          {text(locale, "Transcript", "Transkript")}
         </a>
       </td>
     </tr>
@@ -113,17 +128,18 @@ function CallSessionRow({ s }: { s: CallSession }) {
 }
 
 function CallSessionsTable({ sessions }: { sessions: CallSession[] }) {
+  const locale = useLocale();
   return (
     <table className="admin-panel__table">
       <thead>
         <tr>
-          <th>Call ID</th>
-          <th>Project</th>
+          <th>{text(locale, "Call ID", "Anruf-ID")}</th>
+          <th>{text(locale, "Project", "Arbeitsbereich")}</th>
           <th>Status</th>
-          <th>Turns</th>
-          <th>Duration</th>
-          <th>Started</th>
-          <th>Actions</th>
+          <th>{text(locale, "Turns", "Gesprächsrunden")}</th>
+          <th>{text(locale, "Duration", "Dauer")}</th>
+          <th>{text(locale, "Started", "Begonnen")}</th>
+          <th>{text(locale, "Actions", "Aktionen")}</th>
         </tr>
       </thead>
       <tbody>
@@ -136,15 +152,17 @@ function CallSessionsTable({ sessions }: { sessions: CallSession[] }) {
 }
 
 function CallSessionsEmpty({ teamsConfigured, onSetUpChannel }: AdminCallSessionsSectionProps) {
+  const locale = useLocale();
   return (
     <div className="admin-panel__empty">
       {teamsConfigured
-        ? "No call sessions yet."
-        : "Call sessions need a configured Microsoft Teams channel."}
+        ? text(locale, "No call sessions yet.", "Noch keine Anrufsitzungen.")
+        : text(locale, "Call sessions need a configured Microsoft Teams channel.",
+          "Anrufsitzungen benötigen einen konfigurierten Microsoft-Teams-Kanal.")}
       {teamsConfigured ? null : (
         <div className="admin-channels__empty-action">
           <button type="button" className="admin-panel__action-btn" onClick={onSetUpChannel}>
-            Set up a channel
+            {text(locale, "Set up a channel", "Kanal einrichten")}
           </button>
         </div>
       )}
@@ -156,6 +174,7 @@ export function AdminCallSessionsSection({
   teamsConfigured,
   onSetUpChannel,
 }: AdminCallSessionsSectionProps) {
+  const locale = useLocale();
   const [sessions, setSessions] = useState<CallSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -181,14 +200,14 @@ export function AdminCallSessionsSection({
   return (
     <div style={{ marginTop: "2rem" }}>
       <div className="admin-panel__section-header">
-        <span className="admin-panel__section-title">Teams call sessions</span>
+        <span className="admin-panel__section-title">{text(locale, "Teams call sessions", "Teams-Anrufsitzungen")}</span>
         <button
           type="button"
           className="admin-panel__action-btn"
           onClick={() => void load()}
           disabled={loading}
         >
-          {loading ? "Loading…" : "Refresh"}
+          {loading ? text(locale, "Loading…", "Wird geladen…") : text(locale, "Refresh", "Aktualisieren")}
         </button>
       </div>
 

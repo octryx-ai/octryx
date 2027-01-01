@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .catalog import ASSISTANT, ENGINEER, REVIEWER, RUNTIME_CODING, RUNTIME_GENERAL
+from ..platform_agent_contracts.identity import ASSISTANT, ENGINEER, REVIEWER, RUNTIME_CODING, RUNTIME_GENERAL
 
 
 @dataclass(frozen=True)
@@ -30,8 +30,8 @@ _ASSISTANT_INSTRUCTIONS = (
     "ticket, file, dashboard) for each claim, and say plainly when you found nothing. Never speculate past the "
     "evidence; name what is missing and which source would settle it.\n"
     "You never change code, tickets or systems yourself. Changes happen only inside a workflow run: when the "
-    "user asks for a change, propose the matching workflow (feature delivery or bug fix for a Work item, or Jira "
-    "intake & triage to create one) and let the user start it."
+    "user asks for a change, propose a matching available workflow for that Work item or an available intake "
+    "workflow to create one and let the user start it."
 )
 
 _ENGINEER_INSTRUCTIONS = (

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .code_impl._code_structure_parsers import LANGUAGE_SUFFIXES, language_for_suffix, parse_file_structure
+from .code_impl import LANGUAGE_SUFFIXES, language_for_suffix, parse_file_structure
 from .context import ToolContext
 
 _DEFAULT_MAX_FILES = 500

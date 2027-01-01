@@ -84,7 +84,7 @@ async def test_h3_the_admin_tools_do_not_see_it(db):
 
 @pytest.mark.asyncio
 async def test_h4_session_files_are_not_served_to_an_admin(client, db, auth_headers):
-    from app.services.session.workspace import ensure_session_workspace_root
+    from app.services.session_workspace.workspace import ensure_session_workspace_root
 
     owner, _private, session = await _setup(db)
     root = await ensure_session_workspace_root(db, session, create=True)
@@ -114,7 +114,7 @@ async def test_h5_no_actions_can_exist_in_it(db):
 
 @pytest.mark.asyncio
 async def test_h6_it_is_never_another_workspaces_knowledge_source(client, db, auth_headers):
-    from app.services.knowledge_access_policy import load_knowledge_access_policy
+    from app.services.admin.project.knowledge_access_policy import load_knowledge_access_policy
 
     _owner, private, _session = await _setup(db)
     private_id = private.id
@@ -148,11 +148,13 @@ async def test_h7_the_cross_session_question_list_leaves_it_out(client, db, auth
 
 @pytest.mark.asyncio
 async def test_h8_the_graph_tools_search_only_the_callers_own_workspaces(db):
-    from app.services.mcp_entity_graph_tools import mcp_entity_search
+    from app.services.knowledge.access.linked_rows import LinkedRowReader
+    from app.services.knowledge_retrieval.entity_lookup import entity_tool_handlers
 
     _owner, private, _session = await _setup(db)
     admin = await _admin(db)
-    out = await mcp_entity_search(db, user=admin, arguments={"project_id": private.id, "query": "x"})
+    entity_search = entity_tool_handlers(LinkedRowReader)["entity_search"]
+    out = await entity_search(db, user=admin, arguments={"project_id": private.id, "query": "x"})
     assert out == {"error": "Workspace not found or not accessible"}
 
 

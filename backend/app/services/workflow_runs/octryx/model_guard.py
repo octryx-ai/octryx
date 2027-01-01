@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import UsageEvent, WorkflowRun, WorkflowRunSession
+from ...gateway_contract.codex_models import CODEX_TIERS, codex_tier, is_codex
 
 EVENT_MODEL_MAPPED = "model_guard_mapped"
 EVENT_SEAT_EQUIVALENT = "budget_seat_equivalent"
@@ -20,8 +21,6 @@ DEFAULT_RUN_BUDGET_USD = 4.0
 BUDGET_CEILING_FACTOR = 3
 SPEND_CACHE_SECONDS = 10.0
 _TIERS = (("haiku", 1), ("sonnet", 2), ("opus", 3))
-# Codex's models on the person's ChatGPT seat, ranked on their own and never mixed with Claude's.
-_CODEX_TIERS = (("luna", 1), ("terra", 2), ("sol", 3), ("astra", 4))
 ENGINE_CODEX = "codex"
 # USD per million tokens (input, output), list price; cache read 0.1x and cache write 1.25x the input price.
 # Haiku 5.5 above a 100K-token prompt is charged at the long-context tier.
@@ -34,27 +33,16 @@ _LONG_PROMPT = 100_000
 _spend_cache: dict[str, tuple[float, float]] = {}
 
 
-def _is_codex(model: str) -> bool:
-    return str(model or "").lower().startswith("gpt-")
-
-
 def model_tier(model: str) -> int | None:
     name = str(model or "").lower()
-    if _is_codex(name):
+    if is_codex(name):
         return None
     return next((rank for word, rank in _TIERS if word in name), None)
 
 
-def codex_tier(model: str) -> int | None:
-    name = str(model or "").lower()
-    if not _is_codex(name):
-        return None
-    return next((rank for word, rank in _CODEX_TIERS if word in name), None)
-
-
 def _family(model: str) -> str | None:
     name = str(model or "").lower()
-    tiers = _CODEX_TIERS if _is_codex(name) else _TIERS
+    tiers = CODEX_TIERS if is_codex(name) else _TIERS
     return next((word for word, _ in tiers if word in name), None)
 
 
@@ -93,12 +81,12 @@ class RunModels:
     def replacement(self, requested: str, *, engine: str = "") -> str | None:
         requested = str(requested or "").strip()
         if engine == ENGINE_CODEX:
-            codex = [model for model in self.allowed if codex_tier(model) is not None]
-            tier = codex_tier(requested)
-            if not codex or tier is None:
-                return None
-            ceiling = max(codex, key=lambda model: codex_tier(model) or 0)
-            return ceiling if tier > (codex_tier(ceiling) or 0) else None
+            if (tier := model_tier(requested)) is not None:
+                limit = model_tier(self.ceiling)
+                return self.ceiling if limit is not None and tier > limit else None
+            ceiling = max(self.allowed, key=lambda model: codex_tier(model) or 0, default="")
+            tier, limit = codex_tier(requested), codex_tier(ceiling)
+            return ceiling if tier is not None and limit is not None and tier > limit else None
         if not self.ceiling or not requested or requested in self.allowed:
             return None
         tier, ceiling = model_tier(requested), model_tier(self.ceiling)
@@ -114,14 +102,14 @@ def run_models(nodes: dict[str, Any], current_node_id: str | None, target_model:
     if not named:
         return RunModels(frozenset(), "", "")
     known = [model for model in named if model_tier(model) is not None]
-    claude_named = [model for model in named if not _is_codex(model)]
+    claude_named = [model for model in named if not is_codex(model)]
     if not known and not claude_named:  # only Codex models: the Claude ceiling stays empty
         return RunModels(frozenset(named), "", "")
     ceiling = max(known, key=lambda model: model_tier(model) or 0) if known else claude_named[0]
     current = dict(getattr(nodes.get(str(current_node_id or "")), "config", None) or {})
     # The current phase's own model: its explicit ``model``, the model its turn runs on (``turn_phase_model``).
     phase = str(current.get("model") or "").strip()
-    return RunModels(frozenset(named), ceiling, "" if _is_codex(phase) else phase)
+    return RunModels(frozenset(named), ceiling, "" if is_codex(phase) else phase)
 
 
 async def _models_for(db: AsyncSession, run: WorkflowRun) -> RunModels:
@@ -252,7 +240,7 @@ async def _note_mapping(db: AsyncSession, run: WorkflowRun, requested: str, mode
 
 async def guard_model_call(db: AsyncSession, session_id: str, body: dict[str, Any],
                            field: str = "model", *, engine: str = "") -> GuardResult:
-    # On the Codex path only Codex's own models are compared, so a Claude model never lands on it.
+    # On the Codex path a model is compared only within its own family, so a GPT request never becomes a Claude one.
     from ..records import active_run_for_session
 
     run = await active_run_for_session(db, session_id)

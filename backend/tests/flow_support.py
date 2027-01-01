@@ -47,12 +47,12 @@ def tickets():
 @pytest.fixture
 def gateway_model(monkeypatch):
     import app.agent.providers as providers
-    import app.services.workflow_routing.proposal_model as proposal_model
     from app.services.model_gateway import dispatch_admission
+    from app.services.workspace_composition import runtime_choice
 
     state = SimpleNamespace(answer={"brief": BRIEF, "cited": ["OPS-1", "OPS-2"]}, calls=[], decided=[])
 
-    async def runtimes(_db, _project_id):
+    async def runtimes(_db, _project_id, **_kwargs):
         return [{"model": "company-default", "provider_name": "test", "driver": "litellm_gateway",
                  "use_case_tags": []}]
 
@@ -71,7 +71,7 @@ def gateway_model(monkeypatch):
             state.calls.append({"messages": messages, "model": model, **kwargs})
             return {"content": json.dumps(state.answer), "usage": {"prompt_tokens": 900, "completion_tokens": 120}}
 
-    monkeypatch.setattr(proposal_model, "_workspace_runtimes", runtimes)
+    monkeypatch.setattr(runtime_choice, "configured_runtimes", runtimes)
     monkeypatch.setattr(dispatch_admission, "resolve_workspace_admission", workspace_admission)
     monkeypatch.setattr(providers, "get_provider", lambda **runtime: Client(**runtime))
     return state

@@ -1,3 +1,4 @@
+import "./officeInstalled.mjs";
 // Run: node --import ./tests/unit/register-ts.mjs --test tests/unit/mobileModel.test.mjs
 //
 // Octryx Mobile: the Home Screen app's pure parts: the hand-over address, the typed claim code,

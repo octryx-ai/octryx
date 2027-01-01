@@ -323,8 +323,8 @@ SPECS: tuple[PromptKeySpec, ...] = (
     _spec("block.hard_deny", "Block: a command that never runs in a run",
           "This command never runs during a workflow run: {reason_text}. It can expose secrets or destroy work. "
           "Next: do the step another way, or end your turn and say what you needed.", "reason_text"),
-    _spec("block.scm_client", "Block: an SCM or Jira client on the device",
-          "Jira, pull requests and CI go through the platform during a workflow run, not through a client on this "
+    _spec("block.scm_client", "Block: an SCM or ticket client on the device",
+          "Tickets, pull requests and CI go through the platform during a workflow run, not through a client on this "
           "device. Next: ask for it with workflow_action_request, or leave it to the run's later steps.", ),
     _spec("block.push", "Block: git push on the device",
           "git push never runs here: the platform pushes the reviewed change. Next: commit nothing yourself; finish "

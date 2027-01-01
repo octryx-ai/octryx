@@ -18,7 +18,7 @@ async def intake_user(db, username: str = "admin") -> User:
 
 async def create_jira_intake(db, payload: dict[str, Any], *, user: User | None = None) -> dict[str, Any]:
     created = await create_jira_sync_config(db, current_user=user or await intake_user(db),
-                                            payload={"connection_id": DEFAULT_CONNECTION_NAME, **payload})
+                                            payload={"connection_id": DEFAULT_CONNECTION_NAME, "is_active": True, **payload})
     await db.commit()
     return created
 

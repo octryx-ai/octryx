@@ -25,7 +25,8 @@ ITEMS = [{"id": "T1", "text": "search API", "proof": "tests/a.py::test_search"},
 def _change(*tests):
     lines = []
     for path, name in tests:
-        lines += [f"diff --git a/{path} b/{path}", f"+def {name}(page):", "+    assert True"]
+        lines += [f"diff --git a/{path} b/{path}", "@@ -0,0 +1,2 @@", f"+def {name}(page):",
+                  "+    assert True"]
     return {"base": "a" * 40, "patch": "\n".join(lines) + "\n"}
 
 

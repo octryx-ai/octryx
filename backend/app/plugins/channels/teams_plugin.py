@@ -7,10 +7,10 @@ import time
 from typing import Any
 
 import httpx
+from octryx_plugins import ChannelPlugin
 
 from ...config import get_settings
 from ...services.person_log_ref import person_log_ref
-from ..core.base import ChannelPlugin
 from .teams_call_lifecycle import (
     _CALLING_MODE_CALL_PROXY,
     _CALLING_MODE_GRAPH_RECORDING,

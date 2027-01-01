@@ -46,6 +46,12 @@ class Turn:
         # ``turn_finished`` was sent; only the clean-up (left-over processes, uploads, the signer) is still running.
         self.finished = False
 
+    def settle(self, prepared: Any, status: str | None) -> None:
+        # A device's own local profile has no platform session and so no outcome.
+        outcome = getattr(prepared, "outcome", None)
+        if outcome is not None:
+            outcome.turn_finished(status, cancelled=bool(self.stop_reason))
+
 
 def offer_fields(body: dict[str, Any], folder: str, device: dict[str, Any], job_id: str) -> dict[str, Any]:
     return {"job_id": job_id, "prompt": str(body.get("prompt") or ""), "folder": folder,

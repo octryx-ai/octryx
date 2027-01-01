@@ -28,7 +28,7 @@ printf '#!/bin/sh\necho "$*" >> "%s/launchctl.log"\n' "$T" > "${T}/fakebin/launc
 chmod 755 "${T}/fakebin/launchctl"
 # The served sources: a copy, so a test can change them and get a new version.
 mkdir -p "$CLIENT"
-cp -R "${KIT}/octryx_claude" "${KIT}/installer" "${KIT}/pyproject.toml" "$CLIENT/"
+cp -R "${KIT}/octryx_claude" "${KIT}/installer" "${KIT}/pyproject.toml" "${KIT}/LICENSE" "${KIT}/NOTICE" "$CLIENT/"
 find "$CLIENT" -name __pycache__ -prune -exec rm -rf {} +
 FAILS=0
 

@@ -8,23 +8,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun
 from ...time_utils import utc_now
+from ..workflow_run_contracts.spec_approval import (
+    RULE_PRODUCT_OWNER,
+    RULE_REVIEW_PASSED,
+    SPEC_APPROVAL_CONFIG_KEY,
+    normalize_spec_approval,
+)
 from .records import record_event
 
-RULE_PRODUCT_OWNER = "product_owner"
 REASON_SPEC_APPROVAL = "spec_approval"
 REASON_PRODUCT_OWNER = "product_owner_approval"
 EVENT_WAITING_FOR_PRODUCT_OWNER = "waiting_for_product_owner"
 NOTIFICATION_TYPE = "workflow_run_spec_approval"
-SPEC_APPROVAL_CONFIG_KEY = "spec_approval"
-SPEC_APPROVAL_VALUES = (RULE_PRODUCT_OWNER, "review_passed")
-WORKSPACE_OPT_IN = "Workspace setting spec_approval: review_passed"
-
-
-def normalize_spec_approval(value: Any) -> str:
-    found = str(value or "").strip()
-    if found not in SPEC_APPROVAL_VALUES:
-        raise ValueError(f"spec_approval: one of {', '.join(SPEC_APPROVAL_VALUES)}")
-    return found
+WORKSPACE_OPT_IN = f"Workspace setting {SPEC_APPROVAL_CONFIG_KEY}: {RULE_REVIEW_PASSED}"
 
 
 async def workspace_accepts_review(db: AsyncSession, run: WorkflowRun) -> bool:
@@ -34,7 +30,7 @@ async def workspace_accepts_review(db: AsyncSession, run: WorkflowRun) -> bool:
 
     project = await db.get(Project, run.project_id)
     config = project.config if project is not None and isinstance(project.config, dict) else {}
-    return config.get(SPEC_APPROVAL_CONFIG_KEY) == "review_passed"
+    return config.get(SPEC_APPROVAL_CONFIG_KEY) == RULE_REVIEW_PASSED
 
 
 def studio_address(run_id: str) -> str:
@@ -68,6 +64,12 @@ async def wait_for_product_owner(db: AsyncSession, run: WorkflowRun, node: Any, 
     recipient = run.responsible_user_id or run.requested_by
     title, body = _text(run, studio, why)
     link = studio_address(run.id) if studio else f"/workflow-runs/{run.id}"
+    from .execution_authority import person_may_act, requester_may_act
+
+    if not await requester_may_act(db, run):
+        return False
+    if recipient != run.requested_by and not await person_may_act(db, recipient, run.project_id):
+        return False
     waiting.update(reason=reason, question=body.split("\n\n")[0], product_owner_notified=utc_now().isoformat())
     if studio:
         waiting["title"] = "Waiting for spec approval"

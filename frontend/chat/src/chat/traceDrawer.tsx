@@ -1,54 +1,37 @@
-import { useEffect, useRef } from "react";
-
 import type { ToolArtifact, ToolEvent } from "../chatThreadTypes";
+import { useTraceDialogFocus } from "./traceDialogFocus";
+import { TraceOutcome } from "./traceOutcome";
+import { chronologicalToolEvents, stepTone, toolEventsOutcome } from "./traceOutcomeModel";
 import { ToolEventList } from "./traceToolEventList";
+import { normalizeTurnDiff, turnDiffBadgeTone } from "./traceTurnDiff";
 import { TraceTurnDiffSection } from "./traceTurnDiffUi";
 import { TraceWorkflowChecksPanel } from "./traceWorkflowChecksPanel";
 import { TraceWorkflowRoutingPanel } from "./traceWorkflowRoutingPanel";
 
-// Escape closes the trace like the side panels (SidePanel.ts): the listener is on the document, so it
-// works right after opening and after a click inside. Focus moves into the drawer and back to the opener on close.
-function useDrawerEscape(open: boolean, onClose: () => void) {
-  const drawerRef = useRef<HTMLElement | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!open || typeof document === "undefined") return undefined;
-    const opener = document.activeElement as HTMLElement | null;
-    drawerRef.current?.focus?.();
-    const onKey = (event: KeyboardEvent) => {
-      // A dialog laid over the trace (the turn trace modal, a confirmation) closes first, on its own Escape.
-      const over = document.querySelector?.('.admin-modal[role="dialog"], [role="alertdialog"]');
-      if (event.key === "Escape" && !event.defaultPrevented && !over) {
-        event.preventDefault();
-        closeRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      opener?.focus?.();
-    };
-  }, [open]);
-  return drawerRef;
+// The turn trace modal or a confirmation over the drawer handles its own keys; the artifact preview opened from a
+// tool event must stay reachable with Tab.
+const LAYERS = { over: '.admin-modal[role="dialog"], [role="alertdialog"]', tabOver: ".artifact-preview" };
+
+function hasDiffProblem(turnDiff?: Record<string, unknown> | null) {
+  const { commands, policyEvents } = normalizeTurnDiff(turnDiff);
+  return commands.some((entry) => stepTone(entry.status) === "problem")
+    || policyEvents.some((entry) => turnDiffBadgeTone(String(entry.action || "")) === "danger");
 }
 
 function TurnDiffSection({ turnDiff }: { turnDiff?: Record<string, unknown> | null }) {
   return (
-    <section className="trace-drawer__section trace-drawer__section--diff">
-      <div className="trace-drawer__section-header">
-        <div className="trace-drawer__section-title">
-          Execution diff
-        </div>
-        <div className="trace-drawer__section-copy">
-          Commands, file changes, and policy events from the last run.
-        </div>
+    <details className="trace-drawer__section trace-drawer__section--diff" open={hasDiffProblem(turnDiff)}>
+      <summary className="trace-disclosure__summary">
+        <span className="trace-drawer__section-title">Execution diff</span>
+      </summary>
+      <div className="trace-drawer__section-copy">
+        Commands, file changes, and policy events from the last run.
       </div>
       <TraceTurnDiffSection
         turnDiff={turnDiff}
         keyPrefix="trace-drawer"
       />
-    </section>
+    </details>
   );
 }
 
@@ -131,7 +114,8 @@ export function TraceDrawer({
   canInspectSetup = false,
 }: TraceDrawerProps) {
   const hasTurnDiff = Boolean(turnDiff);
-  const drawerRef = useDrawerEscape(open, onClose);
+  const orderedEvents = chronologicalToolEvents(events);
+  const drawerRef = useTraceDialogFocus<HTMLElement>(open, onClose, LAYERS);
   return (
     <>
       <div
@@ -149,14 +133,15 @@ export function TraceDrawer({
       >
         <DrawerHeader onClose={onClose} />
         <div className="trace-drawer__body">
+          <TraceOutcome outcome={toolEventsOutcome(orderedEvents)} />
+          {canInspectSetup ? <TraceWorkflowChecksPanel sessionId={sessionId} open={open} /> : null}
           {hasTurnDiff ? <TurnDiffSection turnDiff={turnDiff} /> : null}
+          <ToolEventsSection events={orderedEvents} onRetryFromToolEvent={onRetryFromToolEvent}
+            onPreviewArtifact={onPreviewArtifact} actionsDisabled={actionsDisabled} />
           <TraceWorkflowRoutingPanel
             resolution={routingResolution}
             workflowContract={workflowContract}
           />
-          {canInspectSetup ? <TraceWorkflowChecksPanel sessionId={sessionId} open={open} /> : null}
-          <ToolEventsSection events={events} onRetryFromToolEvent={onRetryFromToolEvent}
-            onPreviewArtifact={onPreviewArtifact} actionsDisabled={actionsDisabled} />
         </div>
       </aside>
     </>

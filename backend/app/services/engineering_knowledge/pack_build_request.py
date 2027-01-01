@@ -11,6 +11,7 @@ from ._runtime_types import build_knowledge_build_prompt
 PACK_BUILD_NOT_REQUESTED = "not_requested"
 VERSION_COORDINATES = ("java", "spring_boot", "python")
 STACK_KEYS = ("java", "java-spring", "python")
+DEFAULT_FRESHNESS_POLICY = {"ttl_days": 30, "warning_days": 21}
 _VERSION = re.compile(r"^\d+(?:\.\d+){0,3}(?:\.x)?$")
 _SLUG_INVALID = re.compile(r"[^a-z0-9._-]+")
 _SLUG_REPEAT = re.compile(r"-{2,}")
@@ -138,7 +139,7 @@ def pack_build_request_from_fields(
             "allow_community_sources": False,
             **dict(source_policy or {}),
         },
-        freshness_policy={"ttl_days": 30, "warning_days": 21, **dict(freshness_policy or {})},
+        freshness_policy={**DEFAULT_FRESHNESS_POLICY, **dict(freshness_policy or {})},
         review_policy={
             "approval_required": True,
             "auto_publish": False,
@@ -186,6 +187,7 @@ def _append_field_blockers(
 
 
 __all__ = [
+    "DEFAULT_FRESHNESS_POLICY",
     "PACK_BUILD_NOT_REQUESTED",
     "STACK_KEYS",
     "VERSION_COORDINATES",

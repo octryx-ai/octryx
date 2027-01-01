@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ....models import WorkChangePlan
-from ...content_security.untrusted_fence import untrusted_section
+from ...content_fencing.untrusted import untrusted_section
 
 # Transport guards only, never a cut of real content: no artificial limits. The real bound of the answers is the
 # plan's own question list; every source field goes into the revision prompt.

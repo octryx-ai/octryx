@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import WorkflowRun
 from ....time_utils import utc_now
 from ..records import record_event
+from ..states import STATUS_RUNNING
 from . import work_of
 from .device_work_state import (
     EVENT_COMMIT_GUARDED,
@@ -88,40 +89,78 @@ def _record_change(run: WorkflowRun, change: Any, entry: Any, delta: Any = None)
     run.context = context
 
 
+_OUTCOMES = {"branch": ("branched", "failed"), "merge": ("merged", "conflict", "failed")}
+
+
+def _pending_results(run: WorkflowRun, sent: dict, report: dict) -> list[dict] | None:
+    # Validate the entire batch before recording any change or consuming a pending operation.
+    if run.status != STATUS_RUNNING or not sent:
+        return None
+    if type(report.get("seq")) is not int or report["seq"] != sent.get("seq"):
+        return None
+    if sent.get("node_id") != run.current_node_id or sent.get("entry") != (run.node_state or {}).get("entry"):
+        return None
+    # A sequence-only report still has to match the stored node and pass above.
+    if any(field in report and report[field] != sent.get(field) for field in ("node_id", "entry")):
+        return None
+    ops, results = sent.get("ops") or [], report.get("results")
+    if not ops or not isinstance(results, list) or len(results) != len(ops):
+        return None
+    for op, result in zip(ops, results, strict=True):
+        if not isinstance(result, dict) or any(result.get(k) != op.get(k) for k in ("op", "key")):
+            return None
+        if result.get("state") not in _OUTCOMES.get(op.get("op"), ()):
+            return None
+        if "branch" in result and "branch" in op and result["branch"] != op["branch"]:
+            return None
+        for field in ("kept_files", "conflicts", "files"):
+            names = result.get(field)
+            if names is not None and (not isinstance(names, list) or not all(isinstance(n, str) for n in names)):
+                return None
+    if "change" in report and not any(item["state"] == "merged" for item in results):
+        return None
+    return results
+
+
+def _record_branch(db: AsyncSession, run: WorkflowRun, key: str, result: dict, branched: dict, resync: set) -> None:
+    conflicts = [str(name)[:300] for name in result.get("conflicts") or []]
+    branched[key] = {"folder": str(result.get("folder") or ""), "branch": str(result.get("branch") or ""),
+                     "head": str(result.get("head") or ""), "plan_version": work_of(run).get("plan_version"),
+                     **({"conflicts": conflicts} if conflicts else {})}
+    if key in resync:
+        resync.discard(key)
+        record_event(db, run, "teamwork_item_synced", node_id=run.current_node_id, detail={
+            "item": key, "conflicts": conflicts, "failed": str(result.get("sync_failed") or "")[:500] or None})
+
+
 async def work_git_reported(db: AsyncSession, run: WorkflowRun, report: dict[str, Any]) -> str:
     from .item_results import merge_reported
     from .scheduler import advance
 
     state = _state(run)
     sent = dict(state.get("sent") or {})
-    if not sent or report.get("seq") != sent.get("seq"):
+    results = _pending_results(run, sent, report)
+    if results is None:
         return "stale"
     branched = dict(state.get("branched") or {})
     resync = set(state.get("resync") or [])
     merges: list[tuple[str, bool, list[str] | None, str | None]] = []
     fallback = state.get("fallback")
-    for result in [item for item in report.get("results") or [] if isinstance(item, dict)]:
+    for result in results:
         key, outcome = str(result.get("key") or ""), str(result.get("state") or "")
         if result.get("kept_files"):
             # The launcher refused a work-plan commit's deletion of merged items' files and put them back.
             record_event(db, run, EVENT_COMMIT_GUARDED, node_id=run.current_node_id, detail={
                 "op": str(result.get("op") or ""), "item": key,
                 "files": [str(name)[:300] for name in result.get("kept_files") or []]})
-        if result.get("op") == "branch" and outcome == "branched":
-            conflicts = [str(name)[:300] for name in result.get("conflicts") or []]
-            branched[key] = {"folder": str(result.get("folder") or ""), "branch": str(result.get("branch") or ""),
-                             "head": str(result.get("head") or ""), "plan_version": work_of(run).get("plan_version"),
-                             **({"conflicts": conflicts} if conflicts else {})}
-            if key in resync:
-                resync.discard(key)
-                record_event(db, run, "teamwork_item_synced", node_id=run.current_node_id, detail={
-                    "item": key, "conflicts": conflicts, "failed": str(result.get("sync_failed") or "")[:500] or None})
+        if outcome == "branched":
+            _record_branch(db, run, key, result, branched, resync)
         elif result.get("op") == "branch":
             fallback = fallback or FALLBACK_BRANCH_FAILED
             record_event(db, run, EVENT_SEQUENTIAL, node_id=run.current_node_id,
                          detail={"reason": FALLBACK_BRANCH_FAILED, "item": key,
                                  "detail": str(result.get("detail") or "")[:500]})
-        elif result.get("op") == "merge":
+        else:  # The only other validated operation is a merge.
             merged = outcome == "merged"
             if merged or outcome == "conflict":
                 # A conflicted item is branched again with the story's work merged in, or it conflicts again.

@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..system_config import get_system_config_value
+from ..config_store.values import get_system_config_value
 from .registry import CORP_IDENTITY_DEFAULT_PROFILE_KEY, load_registry, save_registry
 
 WORKSPACE_KEY = "corp_identity_profile_id"

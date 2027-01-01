@@ -1,3 +1,5 @@
+import { text, type Locale } from "../../i18n/index";
+
 /** Punctuation never becomes an initial: "Acme (demo)" → "AD"; "–" without a usable name. */
 export function workspaceInitials(name: string | null | undefined): string {
   const words = String(name ?? "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -6,8 +8,12 @@ export function workspaceInitials(name: string | null | undefined): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-export function workspaceSwitchLabel(name: string | null | undefined): string {
-  return name ? `Workspace: ${name} · change` : "No workspace selected · choose one";
+export function workspaceSwitchLabel(name: string | null | undefined, locale: Locale = "en"): string {
+  return name
+    ? text(locale, `Workspace: ${name} · change`, `Arbeitsbereich: ${name} · wechseln`)
+    : text(locale, "No workspace selected · choose one", "Kein Arbeitsbereich ausgewählt · auswählen");
 }
 
-export const GLOBAL_WORKSPACE_LABEL = "Global · no workspace";
+export function globalWorkspaceLabel(locale: Locale): string {
+  return text(locale, "Global · no workspace", "Global · kein Arbeitsbereich");
+}

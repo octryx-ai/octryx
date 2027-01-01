@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 ENV_GATEWAY_MODEL_DISCOVERY = "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"
@@ -25,7 +25,7 @@ def _text(value: Any, limit: int) -> str:
 
 
 def valid_model_id(value: Any) -> bool:
-    return isinstance(value, str) and bool(_MODEL_ID.match(value))
+    return isinstance(value, str) and bool(_MODEL_ID.fullmatch(value))
 
 
 def picker_rows(policy: Mapping[str, Any], profile: str) -> list[dict[str, str]]:
@@ -39,7 +39,7 @@ def picker_rows(policy: Mapping[str, Any], profile: str) -> list[dict[str, str]]
         if not isinstance(item, Mapping):
             continue
         model = item.get("id")
-        if not isinstance(model, str) or not _MODEL_ID.match(model) or model in seen:
+        if not isinstance(model, str) or not _MODEL_ID.fullmatch(model) or model in seen:
             continue
         source = item.get("source")
         if source not in SOURCES:
@@ -48,6 +48,47 @@ def picker_rows(policy: Mapping[str, Any], profile: str) -> list[dict[str, str]]
         rows.append({"model": model, "label": _text(item.get("display_name"), MAX_LABEL_CHARS) or model,
                      "description": _text(item.get("description"), MAX_DESCRIPTION_CHARS), "source": source})
     return rows
+
+
+def codex_model(policy: Mapping[str, Any], config: Mapping[str, Any], requested: str) -> tuple[str, str]:
+    model = requested or config.get("codex_model")
+    if not model:
+        return "", "codex_model_not_configured"
+    if valid_model_id(model) and any(row["source"] == SOURCE_COMPANY and row["model"] == model
+                                     for row in picker_rows(policy, "governed")):
+        return model, ""
+    return "", "model_not_offered"
+
+
+def requested_model(claude_args: Sequence[str], aliases: Mapping[str, str]) -> str | None:
+    model = None
+    for index, arg in enumerate(claude_args):
+        if arg == "--":
+            break
+        if arg == "--model" or arg.startswith("--model="):
+            if model is not None:
+                return ""
+            if arg == "--model":
+                model = claude_args[index + 1] if index + 1 < len(claude_args) else ""
+            else:
+                model = arg.removeprefix("--model=")
+    # Claude resolves these names through the tier variables in launch.model_env.
+    tiers = {"opus": "opus", "sonnet": "main", "haiku": "small_fast"}
+    return aliases[tiers[model]] if model and model in tiers else model
+
+
+def governed_aliases(policy: Mapping[str, Any], aliases: dict[str, str], requested: str = "") -> dict[str, str] | None:
+    if "models" not in policy:
+        return aliases  # Older platforms enforce admission only at the gateway.
+    offered = {row["model"] for row in picker_rows(policy, "governed") if row["source"] == SOURCE_COMPANY}
+    main = requested or aliases["main"]
+    if main not in offered:
+        if requested or len(offered) != 1:
+            return None
+        main = next(iter(offered))
+    resolved = {key: value if value in offered else main for key, value in aliases.items()}
+    resolved["main"] = main
+    return resolved
 
 
 def model_picker_setting(rows: list[dict[str, str]]) -> dict[str, Any] | None:
@@ -90,8 +131,10 @@ __all__ = [
     "SOURCE_COMPANY",
     "SOURCE_SUBSCRIPTION",
     "discovery_env",
+    "governed_aliases",
     "model_picker_setting",
     "picker_rows",
+    "requested_model",
     "status_label",
     "valid_model_id",
 ]

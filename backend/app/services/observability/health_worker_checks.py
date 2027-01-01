@@ -69,10 +69,11 @@ def scheduler_checks(task_scheduler: Any) -> dict[str, dict[str, Any]]:
     scheduler_started = time.perf_counter()
     scheduler_obj = getattr(task_scheduler, "scheduler", None)
     scheduler_running = bool(getattr(scheduler_obj, "running", False))
+    stopped = "Scheduler is not initialized" if scheduler_obj is None else "Scheduler is not running"
     checks["scheduler"] = {
-        "status": "ok" if scheduler_running or scheduler_obj is not None else "error",
+        "status": "ok" if scheduler_running else "error",
         "response_time_ms": int((time.perf_counter() - scheduler_started) * 1000),
-        "error": None if scheduler_running or scheduler_obj is not None else "Scheduler is not initialized",
+        "error": None if scheduler_running else stopped,
     }
 
     dispatch_started = time.perf_counter()

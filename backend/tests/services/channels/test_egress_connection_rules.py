@@ -59,11 +59,12 @@ async def _github_tool():
 
 async def _github_design_delivery(monkeypatch):
     from app.services.design_delivery_sync import github_fetch
+    from app.services.github_connector import service
 
     async def _config(_db):
         return _github_config()
 
-    monkeypatch.setattr(github_fetch, "_resolved_github_config", _config)
+    monkeypatch.setattr(service, "_resolved_github_config", _config)
     await github_fetch.fetch_github_releases(SimpleNamespace(), owner="acme", repo="platform", limit=5)
 
 

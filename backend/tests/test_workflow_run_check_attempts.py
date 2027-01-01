@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.models import Project
-from app.services.devices.device_runs_keys import DEFAULTS, DeviceRunsPolicyError, normalize_device_runs
+from app.services.device_contracts.device_runs_keys import DEFAULTS, DeviceRunsPolicyError, normalize_device_runs
 from app.services.devices.workspace_policy import set_workspace_device_runs
 from app.services.workflow_runs.actions import perform_action
 from app.services.workflow_runs.check_attempts import attempts_from, failed_checks, leaves_a_check

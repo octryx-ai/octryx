@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from ... import connector_registry
 from ...models import WorkItem
-from .jira_values import object_value, string_list
+from .work_item_values import object_value, string_list
 
 DEFAULT_AUTOMATION_LABEL = "octryx"
 
@@ -95,16 +96,11 @@ def _has_text(value: Any) -> bool:
 
 def _has_acceptance_evidence(item: WorkItem) -> bool:
     source_fields = object_value(item.source_fields_json)
-    raw = object_value(source_fields.get("raw"))
-    fields = object_value(raw.get("fields"))
-    return any(
-        _has_text(value)
-        for value in [
-            source_fields.get("acceptance_criteria"),
-            fields.get("acceptanceCriteria"),
-            fields.get("customfield_acceptance_criteria"),
-        ]
-    )
+    if _has_text(source_fields.get("acceptance_criteria")):
+        return True
+    source = str(item.source_type or "").strip().lower()
+    rules = connector_registry.provider_modules(point="work.eligibility").get(source)
+    return rules is not None and rules.has_acceptance(source_fields)
 
 
 def _has_repository_evidence(item: WorkItem) -> bool:

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { text, type Locale } from "../../../i18n/index";
 
 // The platform approval rule (backend `services/governance/approval_rule.py`, Settings → Governance → "Approval rule").
 // Every four-eyes surface reads it: when an author may approve their own change, it offers the single-step
@@ -66,8 +67,11 @@ export function useApprovalRule(): ApprovalRule {
 }
 
 /** The short mode text for badges and histories. */
-export const approvalModeBadgeText = (rule: ApprovalRule) =>
-  rule.selfApprovalAllowed ? "Single admin: self-approval on" : "Four-eyes approval";
+export const approvalModeBadgeText = (rule: ApprovalRule, locale: Locale = "en") =>
+  rule.selfApprovalAllowed
+    ? text(locale, "Single admin: self-approval on", "Ein Admin: Selbstfreigabe an")
+    : text(locale, "Four-eyes approval", "Vier-Augen-Freigabe");
 
 /** "self-approved" for a version an author approved themselves (`approval_mode: "self"`), else null. */
-export const approvalModeHistoryText = (mode: unknown) => (mode === "self" ? "self-approved" : null);
+export const approvalModeHistoryText = (mode: unknown, locale: Locale = "en") =>
+  mode === "self" ? text(locale, "self-approved", "selbst freigegeben") : null;

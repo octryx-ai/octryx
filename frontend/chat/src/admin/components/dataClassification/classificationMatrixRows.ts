@@ -1,6 +1,7 @@
 // Classification matrix rows, cell values, cell options and cell edits.
-import type { Rules } from "./classificationPolicyModel";
-import { familyLabel } from "./classificationPolicyModel";
+import type { Rules } from "../../../features/dataClassification/classificationPolicyModel";
+import { familyLabel } from "../../../features/dataClassification/classificationPolicyModel";
+import { text as t, type Locale } from "../../../i18n/index";
 import { isRecord } from "./classificationValueReaders";
 
 export type CellTone = "yes" | "part" | "no" | "";
@@ -21,43 +22,59 @@ export type MatrixRow = {
   options: Option[];
 };
 
-const ALLOWED_OFF: Option[] = [
-  { value: true, text: "Allowed", tone: "yes" },
-  { value: false, text: "Off", tone: "no" },
+export const allowedText = (locale: Locale) => t(locale, "Allowed", "Erlaubt");
+export const offText = (locale: Locale) => t(locale, "Off", "Aus");
+
+const allowedOff = (locale: Locale): Option[] => [
+  { value: true, text: allowedText(locale), tone: "yes" },
+  { value: false, text: offText(locale), tone: "no" },
 ];
-const CONNECTOR_OPTIONS: Option[] = [
-  { value: "read_write", text: "Read & write", tone: "yes" },
-  { value: "read", text: "Read only", tone: "part" },
-  { value: "none", text: "None", tone: "no" },
+const connectorOptions = (locale: Locale): Option[] => [
+  { value: "read_write", text: t(locale, "Read & write", "Lesen und schreiben"), tone: "yes" },
+  { value: "read", text: t(locale, "Read only", "Nur lesen"), tone: "part" },
+  { value: "none", text: t(locale, "None", "Kein Zugriff"), tone: "no" },
 ];
+const daysText = (days: number, locale: Locale) => t(locale, `${days} days`, `${days} ${days === 1 ? "Tag" : "Tage"}`);
 export const RETENTION_CHOICES: (number | null)[] = [null, 365, 180, 90, 30];
 
 /** The matrix rows; connector families come from the server (their order), so a new family needs no UI change. */
-export function matrixRows(families: string[]): MatrixRow[] {
+export function matrixRows(families: string[], locale: Locale = "en"): MatrixRow[] {
+  const models = t(locale, "Models", "Modelle");
+  const codingTools = t(locale, "Coding tools", "Coding-Werkzeuge");
+  const knowledge = t(locale, "Knowledge", "Wissen");
+  const connectors = t(locale, "Connectors", "Konnektoren");
   return [
-    { key: "models", family: "Models", label: "Models cleared", sub: "derived from each model's clearance", rule: "allowed_model_aliases",
+    { key: "models", family: models, label: t(locale, "Models cleared", "Freigegebene Modelle"),
+      sub: t(locale, "derived from each model's clearance", "aus der Freigabe jedes Modells abgeleitet"), rule: "allowed_model_aliases",
       derived: true, policySuffix: "model-aliases", options: [] },
-    { key: "gateway", family: "Models", label: "Company gateway required", sub: "every model call governed", rule: "requires_governed_routing",
+    { key: "gateway", family: models, label: t(locale, "Company gateway required", "Unternehmens-Gateway erforderlich"),
+      sub: t(locale, "every model call governed", "jeder Modellaufruf wird gesteuert"), rule: "requires_governed_routing",
       policySuffix: "requires-governed-routing",
-      options: [{ value: false, text: "Not required", tone: "yes" }, { value: true, text: "Required", tone: "no" }] },
-    { key: "seat", family: "Coding tools", label: "Claude Code seat", sub: "members' own seats", rule: "seat_allowed",
-      policySuffix: "seat-not-allowed", options: ALLOWED_OFF },
-    { key: "device", family: "Coding tools", label: "Device runs", sub: "runs on paired devices", rule: "device_runs_allowed",
-      policySuffix: "device-runs-not-allowed", options: ALLOWED_OFF },
-    { key: "reranker", family: "Knowledge", label: "Reranker", sub: "remote reranking", rule: "reranker_allowed",
-      policySuffix: "reranker-forbidden", options: ALLOWED_OFF },
-    { key: "embeddings", family: "Knowledge", label: "Remote embeddings", sub: "", rule: "remote_embeddings_allowed",
-      policySuffix: "remote-embeddings-forbidden", options: ALLOWED_OFF },
+      options: [{ value: false, text: t(locale, "Not required", "Nicht erforderlich"), tone: "yes" },
+        { value: true, text: t(locale, "Required", "Erforderlich"), tone: "no" }] },
+    { key: "seat", family: codingTools, label: t(locale, "Claude Code seat", "Claude-Code-Seat"),
+      sub: t(locale, "members' own seats", "eigene Seats der Mitglieder"), rule: "seat_allowed",
+      policySuffix: "seat-not-allowed", options: allowedOff(locale) },
+    { key: "device", family: codingTools, label: t(locale, "Device runs", "Ausführung auf Geräten"),
+      sub: t(locale, "runs on paired devices", "läuft auf gekoppelten Geräten"), rule: "device_runs_allowed",
+      policySuffix: "device-runs-not-allowed", options: allowedOff(locale) },
+    { key: "reranker", family: knowledge, label: "Reranker", sub: t(locale, "remote reranking", "externes Reranking"), rule: "reranker_allowed",
+      policySuffix: "reranker-forbidden", options: allowedOff(locale) },
+    { key: "embeddings", family: knowledge, label: t(locale, "Remote embeddings", "Externe Embeddings"), sub: "", rule: "remote_embeddings_allowed",
+      policySuffix: "remote-embeddings-forbidden", options: allowedOff(locale) },
     ...families.map((family): MatrixRow => ({
-      key: `connector:${family}`, family: "Connectors", label: familyLabel(family), sub: "", rule: "connectors", connector: family,
-      policySuffix: `connector:${family}:`, options: CONNECTOR_OPTIONS,
+      key: `connector:${family}`, family: connectors, label: familyLabel(family), sub: "", rule: "connectors", connector: family,
+      policySuffix: `connector:${family}:`, options: connectorOptions(locale),
     })),
-    { key: "logs", family: "Connectors", label: "Log tools", sub: "blocked until sensitive data in logs can be masked", rule: "log_masking_required",
-      policySuffix: "log-masking-not-available",
-      options: [{ value: false, text: "Allowed", tone: "yes" }, { value: true, text: "Blocked", tone: "no" }] },
-    { key: "retention", family: "Retention", label: "Transcript retention", sub: "", rule: "transcript_retention_days", notEnforced: true,
-      policySuffix: "transcript-retention",
-      options: RETENTION_CHOICES.map((days) => ({ value: days, text: days === null ? "Unlimited" : `${days} days`, tone: "" as CellTone })) },
+    { key: "logs", family: connectors, label: t(locale, "Log tools", "Log-Werkzeuge"),
+      sub: t(locale, "blocked until sensitive data in logs can be masked", "blockiert, bis sensible Daten in Logs maskiert werden können"),
+      rule: "log_masking_required", policySuffix: "log-masking-not-available",
+      options: [{ value: false, text: allowedText(locale), tone: "yes" }, { value: true, text: t(locale, "Blocked", "Blockiert"), tone: "no" }] },
+    { key: "retention", family: t(locale, "Retention", "Aufbewahrung"), label: t(locale, "Transcript retention", "Aufbewahrung der Transkripte"), sub: "",
+      rule: "transcript_retention_days", notEnforced: true, policySuffix: "transcript-retention",
+      options: RETENTION_CHOICES.map((days) => ({
+        value: days, text: days === null ? t(locale, "Unlimited", "Unbegrenzt") : daysText(days, locale), tone: "" as CellTone,
+      })) },
   ];
 }
 
@@ -67,21 +84,23 @@ export function cellValue(row: MatrixRow, rules: Rules | undefined): unknown {
   return rules[row.rule];
 }
 
-export function cellDisplay(row: MatrixRow, value: unknown): { text: string; tone: CellTone } {
+export function cellDisplay(row: MatrixRow, value: unknown, locale: Locale = "en"): { text: string; tone: CellTone } {
   if (row.derived) {
-    if (!Array.isArray(value)) return { text: "All cleared", tone: "yes" };
-    return value.length ? { text: `${value.length} ${value.length === 1 ? "model" : "models"}`, tone: "part" } : { text: "None", tone: "no" };
+    if (!Array.isArray(value)) return { text: t(locale, "All cleared", "Alle freigegeben"), tone: "yes" };
+    if (!value.length) return { text: t(locale, "None", "Keine"), tone: "no" };
+    const one = value.length === 1;
+    return { text: t(locale, `${value.length} ${one ? "model" : "models"}`, `${value.length} ${one ? "Modell" : "Modelle"}`), tone: "part" };
   }
   const option = row.options.find((item) => item.value === value);
   if (option) return { text: option.text, tone: row.notEnforced ? "" : option.tone };
-  if (row.rule === "transcript_retention_days" && typeof value === "number") return { text: `${value} days`, tone: "" };
+  if (row.rule === "transcript_retention_days" && typeof value === "number") return { text: daysText(value, locale), tone: "" };
   return { text: "–", tone: "" };
 }
 
 /** The options a cell may take: retention keeps a stored custom number of days. */
-export function cellOptions(row: MatrixRow, value: unknown): Option[] {
+export function cellOptions(row: MatrixRow, value: unknown, locale: Locale = "en"): Option[] {
   if (row.rule === "transcript_retention_days" && typeof value === "number" && !RETENTION_CHOICES.includes(value)) {
-    return [...row.options, { value, text: `${value} days`, tone: "" }];
+    return [...row.options, { value, text: daysText(value, locale), tone: "" }];
   }
   return row.options;
 }

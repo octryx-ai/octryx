@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.models import AuditLog, FeatureFlag, User
 from app.panel_csrf_policy import CSRF_REJECTION_DETAIL
-from app.web._helpers.cookie_principal import INACTIVE_PRINCIPAL_DETAIL
+from app.web.cookie_principal import INACTIVE_PRINCIPAL_DETAIL
 from tests.conftest import ADMIN_PASSWORD, HARNESS_ORIGIN, send_without_origin
 from tests.support.panel_cookie_mutation_support import FOREIGN_ORIGIN, PANEL_PATH
 

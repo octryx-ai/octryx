@@ -9,9 +9,10 @@ import secrets
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import Message, Session
-from .limits import ORIGIN_CHILD, STATE_QUEUED, STATE_RUNNING, STATE_STARTING
-from .slots import child_task, children_of, locked_parent, set_task, task_state
+from ....models import DeviceJob, Message, Session
+from ...session_contracts.child_limits import ORIGIN_CHILD, STATE_QUEUED, STATE_RUNNING, STATE_STARTING
+from ...session_contracts.child_tasks import child_task, children_of, set_task, task_state
+from .slots import locked_parent
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,6 @@ async def _deliver(db: AsyncSession, parent: Session, children: list[Session]) -
 
 
 async def report_when_done(db: AsyncSession, parent_id: str) -> None:
-    from ...devices.job_state import BUSY_STATUSES
     from ...devices.jobs import thread_job
     from ...operations.emergency_stop import new_starts_held
 
@@ -98,7 +98,7 @@ async def report_when_done(db: AsyncSession, parent_id: str) -> None:
             set_task(child, reported=True, report_withheld="stopped")
         return
     job = await thread_job(db, parent_id)
-    if job is not None and job.status in BUSY_STATUSES:
+    if job is not None and job.status in DeviceJob.BUSY_STATUSES:
         return  # the parent's own turn ends first; its end delivers
     await _deliver(db, parent, unreported)
 

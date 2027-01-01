@@ -1,6 +1,6 @@
 import { StatusLabel } from "../../layout/StatusLabel";
 import { taskState } from "./taskListModel";
-import type { RunTaskItem } from "./workflowRunTypes";
+import type { RunTaskItem } from "../../features/workflowRun/workflowRunTypes";
 
 // The work item's tasks with their status (decision card and work item detail): ✓ for done/verified, a label where
 // something is going on, the review's finding under a task with requested changes, the proof test on the right.

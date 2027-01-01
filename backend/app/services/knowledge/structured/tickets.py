@@ -1,58 +1,85 @@
-"""Ticket keys in free text, by explicit patterns only."""
+"""Ticket keys from the workspace profile and explicitly scoped record providers."""
 
 from __future__ import annotations
 
 import re
+from collections import defaultdict
+from functools import cache
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.compatibility.knowledge import HISTORICAL_TICKET_TYPES
 
 from ....models.project.knowledge_source_sync import KnowledgeSourceConnector
+from ..adapters.provider_hooks import record_providers
 from .profile_types import StructuredProfile
 
-NODE_JIRA = "JiraIssue"
-_PROJECT_KEY = re.compile(r"^[A-Z][A-Z0-9]{1,30}$")
+Patterns = tuple[tuple[str, re.Pattern[str]], ...]
+
+
+@cache
+def _owners() -> dict[str, str]:
+    owners = {}
+    for kind, provider in record_providers().items():
+        types = tuple(getattr(provider, "TICKET_TYPES", ()))
+        if getattr(provider, "PROFILE_TICKETS", False):
+            types += ("",)
+        for node_type in types:
+            if node_type in owners:
+                raise ValueError("Ambiguous ticket node ownership")
+            owners[node_type] = kind
+    return owners
+
+
+def ticket_types() -> tuple[str, ...]:
+    # Navigation must still recognise stored records after the source is uninstalled.
+    return tuple(sorted(set(HISTORICAL_TICKET_TYPES).union(filter(None, _owners()))))
 
 
 def ticket_key(node_type: str, number: str) -> str:
-    return f"jira:{number}" if node_type == NODE_JIRA else f"servicenow:{number}"
+    owners = _owners()
+    kind = owners.get(node_type, owners.get("", "ticket"))
+    return f"{kind}:{number}"
 
 
-def jira_pattern(project_keys: tuple[str, ...]) -> re.Pattern[str] | None:
-    keys = sorted({key for key in project_keys if _PROJECT_KEY.fullmatch(key)}, key=lambda key: (-len(key), key))
-    if not keys:
-        return None
-    return re.compile(r"\b(?:" + "|".join(map(re.escape, keys)) + r")-[1-9][0-9]{0,6}\b")
+async def _scoped_patterns(context) -> Patterns:
+    builders = {kind: module.scoped_patterns for kind, module in record_providers().items()
+                if kind in context.profile.ops_connector_kinds and hasattr(module, "scoped_patterns")}
+    if not builders:
+        return ()
+    connector = KnowledgeSourceConnector
+    rows = await context.db.execute(
+        select(connector.kind, connector.scope).where(
+            connector.project_id == context.project_id, connector.kind.in_(tuple(builders))
+        )
+    )
+    scopes = defaultdict(list)
+    for kind, scope in rows:
+        if isinstance(scope, dict):
+            scopes[kind].append(scope)
+    patterns = []
+    for kind, build in builders.items():
+        for node_type, pattern in build(scopes[kind]):
+            if _owners().get(node_type) != kind:
+                raise ValueError("Ticket pattern does not belong to this record provider")
+            patterns.append((node_type, pattern))
+    return tuple(patterns)
 
 
-def ticket_mentions(text: str, profile: StructuredProfile, jira: re.Pattern[str] | None) -> list[tuple[str, str, int]]:
+async def scoped_patterns(context) -> Patterns:
+    if "ticket_patterns" not in context.memo:
+        context.memo["ticket_patterns"] = await _scoped_patterns(context)
+    return context.memo["ticket_patterns"]
+
+
+def ticket_mentions(text: str, profile: StructuredProfile, patterns: Patterns | None) -> list[tuple[str, str, int]]:
     found: dict[tuple[str, str], int] = {}
-    for node_type, pattern in profile.ticket_patterns:
+    for node_type, pattern in (*profile.ticket_patterns, *(patterns or ())):
         for match in pattern.finditer(text):
             found.setdefault((node_type, match.group(0)), match.start())
-    if jira is not None:
-        for match in jira.finditer(text):
-            found.setdefault((NODE_JIRA, match.group(0)), match.start())
     items = [(kind, number, offset) for (kind, number), offset in found.items()]
     return sorted(items, key=lambda item: (item[2], item[1]))
 
 
-def find_tickets(text: str, profile: StructuredProfile, jira: re.Pattern[str] | None) -> list[tuple[str, str]]:
-    return [(kind, number) for kind, number, _ in ticket_mentions(text, profile, jira)]
-
-
-async def jira_project_keys(db: AsyncSession, project_id: str) -> tuple[str, ...]:
-    rows = await db.execute(
-        select(KnowledgeSourceConnector.scope).where(
-            KnowledgeSourceConnector.project_id == project_id, KnowledgeSourceConnector.kind == "jira"
-        )
-    )
-    keys: set[str] = set()
-    for (scope,) in rows.all():
-        for key in (scope or {}).get("project_keys") or ():
-            if isinstance(key, str) and _PROJECT_KEY.fullmatch(key):
-                keys.add(key)
-    return tuple(sorted(keys))
-
-
-__all__ = ["NODE_JIRA", "find_tickets", "jira_pattern", "jira_project_keys", "ticket_key", "ticket_mentions"]
+def find_tickets(text: str, profile: StructuredProfile, patterns: Patterns | None) -> list[tuple[str, str]]:
+    return [(kind, number) for kind, number, _ in ticket_mentions(text, profile, patterns)]

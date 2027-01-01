@@ -4,8 +4,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import NotificationPreference, Role, User, UserRole
-from ..admin.governance.admin_access_service import is_global_admin
+from app.services.authorization.authority import is_global_admin
+
+from ...models import Role, User, UserRole
 
 
 def channel_plugin_id(channel_type: str) -> str:
@@ -23,12 +24,3 @@ async def user_role_names(db: AsyncSession, user_id: str) -> set[str]:
         select(Role.name).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user_id)
     )
     return {row[0] for row in rows.all()}
-
-
-async def notification_preferences(db: AsyncSession, user_id: str) -> NotificationPreference:
-    pref = await db.get(NotificationPreference, user_id)
-    if pref is None:
-        pref = NotificationPreference(user_id=user_id)
-        db.add(pref)
-        await db.flush()
-    return pref

@@ -27,8 +27,20 @@ def set_paused(record: CodeRepository, pr_id: str, paused: bool) -> None:
     _store(record, paused=[*current, str(pr_id)] if paused else current)
 
 
+def _handled(record: CodeRepository) -> list[str]:
+    return [str(item) for item in state_of(record).get("handled") or []]
+
+
+def was_handled(record: CodeRepository, comment_id: str) -> bool:
+    return str(comment_id) in _handled(record)
+
+
+def forget(record: CodeRepository, comment_id: str) -> None:
+    _store(record, handled=[item for item in _handled(record) if item != str(comment_id)])
+
+
 def first_time(record: CodeRepository, comment_id: str) -> bool:
-    handled = [str(item) for item in state_of(record).get("handled") or []]
+    handled = _handled(record)
     if str(comment_id) in handled:
         return False
     _store(record, handled=[*handled, str(comment_id)][-MAX_HANDLED:])
@@ -43,4 +55,5 @@ def set_cursor(record: CodeRepository, moment: str) -> None:
     _store(record, comment_cursor=moment)
 
 
-__all__ = ["STATE_KEY", "cursor", "first_time", "is_paused", "set_cursor", "set_paused", "state_of"]
+__all__ = ["STATE_KEY", "cursor", "first_time", "forget", "is_paused", "set_cursor", "set_paused", "state_of",
+           "was_handled"]

@@ -9,15 +9,15 @@ import pytest
 from sqlalchemy import select
 
 from app.models import CheckProposal, Project, UserLinkedAccount, WorkflowRun
-from app.services.check_proposals import store
-from app.services.check_proposals.rules import CheckProposalRefusedError
+from app.services.check_proposal_store import store
+from app.services.check_proposal_store.rules import CheckProposalRefusedError
 from app.services.code_style.resolve import effective, flat
 from app.services.code_style.store import levels
 from app.services.pr_review_bot import comment_poll
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.explain import start_explain
 from app.services.pr_review_bot.ignore import without_ignored
 from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+from app.services.pull_request_events import pull_request_event
 from app.services.workflow_runs.review.runner import run_due_reviews
 from tests.pr_review_bot_flow_support import HEADERS, _origin, _payload, _tools, _workspace
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
@@ -118,6 +118,22 @@ def test_an_ignored_finding_does_not_come_back_on_a_later_pass():
                 {"id": "F5", "file": "totals.py", "line": 20, "severity": "high"},
                 {"id": "CI1", "file": "(CI)", "line": 1, "source": "ci"}]
     assert [item["id"] for item in without_ignored(findings, ignored)] == ["F5", "CI1"]
+
+
+@pytest.mark.parametrize("gone", [
+    {"id": "C0123ABCD", "fix": "[PY-ROUND] Rounds."},  # stored before an ignore named its check
+    {"id": "F1", "fix": "[PY-ROUND] Rounds."},
+    {"id": "F1", "fix": "[PY-ROUND] Rounds.", "check": {"id": "C0123ABCD", "equal": 1}}])
+def test_an_ignored_check_finding_never_closes_a_reviewers_finding_near_it(gone):
+    item = {"id": "F2", "file": "totals.py", "line": 3, "severity": "high", "fix": "Name the currency."}
+    assert without_ignored([item], [{"file": "totals.py", "line": 3, **gone}]) == [item]
+
+
+def test_a_finding_that_was_open_is_never_closed_by_an_ignore():
+    ignored = [{"id": "F1", "file": "totals.py", "line": 3, "fix": "Round half up."}]
+    carried = [{"id": ident, "file": "totals.py", "line": line, "severity": "high", "carried": True}
+               for ident, line in (("F1", 40), ("F2", 5))]
+    assert without_ignored(carried, ignored) == carried
 
 
 async def test_explain_answers_in_the_thread_from_its_own_read_only_run(db, monkeypatch, tmp_path):

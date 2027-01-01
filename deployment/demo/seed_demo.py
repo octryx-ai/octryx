@@ -186,11 +186,11 @@ async def _knowledge(workspace_id: str) -> None:
     from app.db import async_session_factory
     from app.models import Project, User
     from app.services.data_access import platform_maintenance
+    from app.services.data_classification.workspace_level import set_workspace_classification
     from app.services.knowledge.access.authorization import authorize_workspace
     from app.services.knowledge.ingestion.text_ingest import ingest_text_source
-    from app.services.knowledge.projection.workspace_classification_default import set_workspace_classification
-    from app.services.knowledge.projection.workspace_knowledge_state import ensure_knowledge_enabled
     from app.services.knowledge.ledger.errors import EvidenceStoreNotConfiguredError
+    from app.services.knowledge.projection.workspace_knowledge_state import ensure_knowledge_enabled
     from app.services.knowledge.runtime import get_evidence_runtime
 
     try:

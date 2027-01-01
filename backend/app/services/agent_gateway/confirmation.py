@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, ToolCall
 from ...time_utils import utc_now
-from .contract import TOOL_CALL_SOURCE_HOOK
+from ..gateway_contract.agent import TOOL_CALL_SOURCE_HOOK
 from .hook_key import ConfirmationProof, verify_confirmation_proof
 
 WORKFLOW_CONFIRM_HOOK_TOOL = "mcp__octryx-knowledge__workflow_confirm"
@@ -48,7 +48,7 @@ def is_workflow_confirmation(hook_input: dict[str, Any]) -> bool:
     return str(hook_input.get("tool_name") or "") == WORKFLOW_CONFIRM_HOOK_TOOL
 
 
-def _ticket_hash(token: str) -> str:
+def ticket_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
@@ -91,7 +91,7 @@ async def ask_for_confirmation(
                 "approval_id": proof.approval_id,
                 "tool_use_id": proof.tool_use_id,
                 "nonce": proof.nonce,
-                "ticket_sha256": _ticket_hash(token),
+                "ticket_sha256": ticket_hash(token),
                 "expires_at": (utc_now() + timedelta(seconds=TICKET_TTL_SECONDS)).isoformat(),
             },
             result={"decision": DECISION_ASK},
@@ -115,7 +115,7 @@ async def redeem_confirmation_ticket(
     # Single use, and only for exactly this approval and tool_use id.
     if type(ticket) is not str or not 0 < len(ticket) <= 128 or type(tool_use_id) is not str or not tool_use_id:
         return False
-    digest = _ticket_hash(ticket)
+    digest = ticket_hash(ticket)
     now = utc_now().isoformat()
     for row in await _hook_rows(db, session.id):
         parameters = row.parameters if isinstance(row.parameters, dict) else {}

@@ -19,7 +19,7 @@ import {
   toggleAllowed,
   workspaceDefaultOptions,
   workspaceEnginesBody,
-} from "../../src/chat/engines/engineModel.ts";
+} from "../../src/features/engines/engineModel.ts";
 import { readJob } from "../../src/chat/devices/deviceJobsModel.ts";
 import { auditChangeLabel } from "../../src/admin/components/observability/auditModel.ts";
 

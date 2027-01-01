@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ...tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
+
 from ..mcp_access_policy import blocked_mcp_server_result, mcp_access_for_context
 from ..tool_approval.rules import ToolApprovalSubject
 from .resource_audit import DISPATCH_TOOL, OUTCOME_AWAITING_APPROVAL, OUTCOME_DENIED

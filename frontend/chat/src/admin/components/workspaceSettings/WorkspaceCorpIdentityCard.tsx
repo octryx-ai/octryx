@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 
-import { readJson } from "../../../chat/chatApiClient";
-import { companyDefaultLabel, lockLabel, type Profile } from "../corpIdentity/corpStudioLocksModel";
+import { readJson } from "../../../features/api/chatApiClient";
+import { companyDefaultLabel, lockLabel, type Profile } from "../../../features/corpIdentity/corpStudioLocksModel";
 
 // Workspace settings › Rules › "Corporate identity": which of the
 // platform's Corporate Identity profiles this Workspace's products look like in the Spec Studio. Empty is the

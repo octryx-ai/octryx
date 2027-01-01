@@ -34,6 +34,7 @@ from ...models import (
 )
 from ...time_utils import utc_now
 from ..artifact_store import delete_tool_artifacts_for_sessions, delete_tool_artifacts_for_tool_call_ids
+from .message_retention import take_expired_messages
 from .observability_retention import OBSERVABILITY_RETENTION_ENTITIES, apply_observability_retention
 from .personal_records import delete_personal_records
 
@@ -119,8 +120,7 @@ async def create_deletion_request(
     existing = (
         await db.execute(
             select(DeletionRequest).where(
-                DeletionRequest.target_user_id == target_user_id,
-                DeletionRequest.status == "pending",
+                DeletionRequest.target_user_id == target_user_id, DeletionRequest.status == "pending"
             )
         )
     ).scalar_one_or_none()
@@ -309,7 +309,7 @@ async def apply_retention_policies(
             affected += int(result.rowcount or 0)
         elif row.entity_type == "messages":
             if row.action == "anonymize":
-                message_rows = (await db.execute(select(Message).where(Message.created_at < cutoff))).scalars().all()
+                message_rows = await take_expired_messages(db, cutoff)
                 for message in message_rows:
                     message.content = "[redacted by retention policy]"
                     message.tool_calls = None

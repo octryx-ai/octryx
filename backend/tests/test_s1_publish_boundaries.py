@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, Project, WorkflowRunDecision
-from app.services.approval import resolve_approval_request
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.workflow_runs.documentation import publication_v2 as publication
 from app.services.workflow_runs.documentation.confluence_v2 import CloudV2Client
 from app.services.workflow_runs.documentation.confluence_v2_storage import canonical_digest
@@ -246,3 +246,28 @@ async def test_a_space_key_matches_without_case_as_in_confluence():
     async with CloudV2Client(SITE, {}, transport=fake.transport()) as client:
         space = await client.find_space("COFFE")
         assert (space.id, space.key) == ("77", "Coffe")
+
+
+async def test_a_replacement_worker_reconciles_the_same_pass_after_sender_expiry(db, monkeypatch):
+    from datetime import timedelta
+
+    from app.services.workflow_runs.documentation import write_intent
+    from app.services.workflow_runs.records import WorkflowRunError
+
+    fake = FakeCloudV2()
+    run, intent = await published_ready(db, fake)
+    fake.faults["POST"] = apply_then(Crash())
+    await crashed(db, publish(db, run, fake, entry=1, worker="first"))
+    await db.refresh(run)
+    await db.refresh(intent)
+    assert len(fake.writes) == 1
+    with pytest.raises(WorkflowRunError, match="Another worker"):
+        await publish(db, run, fake, entry=1, worker="replacement")
+    await db.rollback()
+    await db.refresh(run)
+    await db.refresh(intent)
+    now = write_intent.utc_now() + timedelta(seconds=write_intent.SEND_LEASE_SECONDS + 1)
+    monkeypatch.setattr(write_intent, "utc_now", lambda: now)
+    recovered = await publish(db, run, fake, entry=1, worker="replacement")
+    assert recovered.ok and len(fake.writes) == 1
+    assert not run.context.get("action_in_flight")

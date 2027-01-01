@@ -155,3 +155,79 @@
 .admin-users__provider-form {
   max-width: 44rem;
 }
+
+.admin-users .admin-panel__table-wrap:has(.admin-users__role-table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.admin-users .admin-users__role-table td { overflow-wrap: break-word; }
+
+/* Roles, groups and the access check: one card per row on a phone, so every column and the action stay in view. */
+@media (max-width: 42rem) {
+  .admin-users .admin-users__stack-table,
+  .admin-users .admin-users__stack-table tbody { display: block; width: 100%; min-width: 0; }
+  .admin-users .admin-users__stack-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .admin-users .admin-users__stack-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--ds-space-2);
+    padding: var(--ds-space-3);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .admin-users .admin-users__stack-table tbody tr:last-child { border-bottom: 0; }
+  .admin-users .admin-users__stack-table tbody tr td {
+    grid-column: 1 / -1;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .admin-users .admin-users__stack-table tbody tr td:first-child { grid-area: 1 / 1; }
+  .admin-users .admin-users__stack-table tbody tr td.admin-users__stack-action { grid-area: 1 / 2; }
+  .admin-users .admin-users__stack-table tbody tr td:empty { display: none; }
+  .admin-users .admin-users__stack-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text); }
+  .admin-users .admin-users__stack-table .admin-users__table-action { min-height: var(--ds-control-touch); }
+}
+@media (max-width: 42rem) {
+  .admin-users .admin-users__toolbar { flex-wrap: wrap; }
+  .admin-users .admin-users__toolbar :is(input, select) { width: 100%; min-width: 0; min-height: var(--ds-control-touch); }
+  .admin-users button.admin-users__row-btn { min-width: var(--ds-control-touch); min-height: var(--ds-control-touch); }
+}
+
+@media (max-width: 42rem) {
+  .admin-users .admin-users__accounts-table,
+  .admin-users .admin-users__accounts-table tbody { display: block; min-width: 0; width: 100%; }
+  .admin-users .admin-users__accounts-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .admin-users .admin-users__accounts-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: var(--ds-space-3);
+    gap: var(--ds-space-2);
+    border-bottom: 1px solid var(--cs-border);
+  }
+  .admin-users .admin-users__accounts-table tr td {
+    height: auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0;
+    border: 0;
+  }
+  .admin-users .admin-users__accounts-table :is(.admin-users__identity-cell, td[data-label]) { grid-column: 1 / -1; }
+  .admin-users .admin-users__accounts-table td[data-label]::before { content: attr(data-label) ": "; color: var(--cs-ink); }
+}

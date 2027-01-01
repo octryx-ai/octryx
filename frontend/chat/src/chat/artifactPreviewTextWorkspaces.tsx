@@ -3,65 +3,80 @@ import { useEffect, useMemo, useState } from "react";
 import type { ToolArtifact } from "../chatThreadTypes";
 import { artifactOpenUrl, officePreviewUrl } from "./artifactPreviewUtils";
 
+type PreviewSetters = {
+  setContent: (content: string) => void;
+  setError: (error: string) => void;
+  setLoading: (loading: boolean) => void;
+};
+
+// Starts one preview request and returns its cleanup; an answer that arrives after the cleanup is dropped.
+function loadPreview(
+  href: string,
+  fallbackError: string,
+  { setContent, setError, setLoading }: PreviewSetters,
+) {
+  let cancelled = false;
+  setLoading(true);
+  setContent("");
+  setError("");
+  fetch(href, { credentials: "same-origin" })
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`Preview failed (${response.status})`);
+      }
+      return response.text();
+    })
+    .then((payload) => {
+      if (!cancelled) {
+        setContent(payload);
+        setLoading(false);
+      }
+    })
+    .catch((reason) => {
+      if (!cancelled) {
+        setError(reason instanceof Error ? reason.message : fallbackError);
+        setLoading(false);
+      }
+    });
+  return () => {
+    cancelled = true;
+  };
+}
+
+function PreviewEmpty({ title, copy }: { title: string; copy: string }) {
+  return (
+    <div className="artifact-preview__empty">
+      <div className="artifact-preview__empty-title">{title}</div>
+      <div className="artifact-preview__empty-copy">{copy}</div>
+    </div>
+  );
+}
+
 export function TextWorkspace({ artifact }: { artifact: ToolArtifact }) {
   const [content, setContent] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setContent("");
-    setError("");
-    fetch(artifactOpenUrl(artifact), { credentials: "same-origin" })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Preview failed (${response.status})`);
-        }
-        return response.text();
-      })
-      .then((text) => {
-        if (!cancelled) {
-          setContent(text);
-          setLoading(false);
-        }
-      })
-      .catch((reason) => {
-        if (!cancelled) {
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Failed to load text preview",
-          );
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [artifact]);
+  useEffect(
+    () =>
+      loadPreview(artifactOpenUrl(artifact), "Failed to load text preview", {
+        setContent,
+        setError,
+        setLoading,
+      }),
+    [artifact],
+  );
 
   if (loading) {
     return (
-      <div className="artifact-preview__empty">
-        <div className="artifact-preview__empty-title">
-          Loading text preview
-        </div>
-        <div className="artifact-preview__empty-copy">
-          Fetching artifact contents…
-        </div>
-      </div>
+      <PreviewEmpty
+        title="Loading text preview"
+        copy="Fetching artifact contents…"
+      />
     );
   }
   if (error) {
-    return (
-      <div className="artifact-preview__empty">
-        <div className="artifact-preview__empty-title">
-          Text preview unavailable
-        </div>
-        <div className="artifact-preview__empty-copy">{error}</div>
-      </div>
-    );
+    return <PreviewEmpty title="Text preview unavailable" copy={error} />;
   }
   return (
     <section className="artifact-preview__body">
@@ -84,60 +99,26 @@ export function HtmlWorkspace({ artifact }: { artifact: ToolArtifact }) {
   const [loading, setLoading] = useState(true);
   const htmlPreviewHref = useMemo(() => officePreviewUrl(artifact), [artifact]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setHtml("");
-    setError("");
-    fetch(htmlPreviewHref, { credentials: "same-origin" })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Preview failed (${response.status})`);
-        }
-        return response.text();
-      })
-      .then((payload) => {
-        if (!cancelled) {
-          setHtml(payload);
-          setLoading(false);
-        }
-      })
-      .catch((reason) => {
-        if (!cancelled) {
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Failed to load HTML preview",
-          );
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [htmlPreviewHref]);
+  useEffect(
+    () =>
+      loadPreview(htmlPreviewHref, "Failed to load HTML preview", {
+        setContent: setHtml,
+        setError,
+        setLoading,
+      }),
+    [htmlPreviewHref],
+  );
 
   if (loading) {
     return (
-      <div className="artifact-preview__empty">
-        <div className="artifact-preview__empty-title">
-          Loading HTML preview
-        </div>
-        <div className="artifact-preview__empty-copy">
-          Rendering the generated HTML artifact…
-        </div>
-      </div>
+      <PreviewEmpty
+        title="Loading HTML preview"
+        copy="Rendering the generated HTML artifact…"
+      />
     );
   }
   if (error) {
-    return (
-      <div className="artifact-preview__empty">
-        <div className="artifact-preview__empty-title">
-          HTML preview unavailable
-        </div>
-        <div className="artifact-preview__empty-copy">{error}</div>
-      </div>
-    );
+    return <PreviewEmpty title="HTML preview unavailable" copy={error} />;
   }
   return (
     <section className="artifact-preview__body artifact-preview__body--html">

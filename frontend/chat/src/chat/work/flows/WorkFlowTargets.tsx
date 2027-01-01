@@ -1,35 +1,50 @@
-// The places a Workspace's flows may post to. A channel is bound from inside Teams, never typed in here: whoever writes
+// The places a Workspace's flows may post to. A channel is bound from inside the chat, never typed in here: whoever writes
 // "@Octryx post briefs here" in it owns it, and a flow that posts only to their own channel is theirs to publish.
 import { useState } from "react";
 
-import { readJson } from "../../chatApiClient";
+import { readJson } from "../../../features/api/chatApiClient";
+import { ConfirmAction } from "./ConfirmAction";
+import { FlowSection } from "./FlowSection";
+import { bindHint, failure, message, say, useFlowText, type Message } from "./flowText";
 import { postTargetPath, type PostTarget } from "./workFlowsModel";
 
-export const BIND_HINT = "To add one, write “@Octryx post briefs here” in the Teams channel.";
+const NOT_REMOVED = message("The channel was not removed.", "Der Kanal wurde nicht entfernt.");
 
 export function WorkFlowTargets({ targets, onChanged }: { targets: PostTarget[]; onChanged: () => void }) {
-  const [problem, setProblem] = useState("");
+  const { locale, t } = useFlowText();
+  const [problem, setProblem] = useState<Message | null>(null);
+  const [busy, setBusy] = useState(false);
   const remove = (target: PostTarget) => {
-    setProblem("");
+    if (busy || !target.mayRemove) return;
+    setBusy(true);
+    setProblem(null);
     readJson(postTargetPath(target.id), { method: "DELETE" }).then(onChanged)
-      .catch((error) => setProblem(error?.message || "The channel was not removed."));
+      .catch((error) => setProblem(failure(error, NOT_REMOVED))).finally(() => setBusy(false));
   };
   return (
-    <section className="work-flows__targets" aria-label="Places to post" data-testid="work-flows-targets">
-      <h2>Places to post</h2>
+    <FlowSection title={t("Places to post", "Orte zum Posten")} testId="work-flows-targets"
+      hint={targets.length ? t(`Channels: ${targets.length}`, `Kanäle: ${targets.length}`)
+        : t("No channel takes briefs yet.", "Noch kein Kanal nimmt Briefings an.")}>
       {targets.length ? (
-        <ul>
+        <ul className="work-flows__targets">
           {targets.map((target) => (
             <li key={target.id} data-testid="work-flows-target">
               <strong>{target.name}</strong>
-              <span>{target.own ? "Yours" : "Bound by a teammate"} · up to {target.ceiling} data</span>
-              {target.mayRemove ? <button type="button" className="work-area__button" onClick={() => remove(target)}>Remove</button> : null}
+              <span>{target.own ? t("Yours", "Deiner") : t("Bound by a teammate", "Von einem Teammitglied verbunden")}
+                {" · "}{t(`up to ${target.ceiling} data`, `Daten bis Stufe ${target.ceiling}`)}</span>
+              {target.mayRemove ? (
+                <ConfirmAction busy={busy} label={t("Remove", "Entfernen")} describe={t(`Remove ${target.name}`, `${target.name} entfernen`)}
+                  question={t(`Remove “${target.name}”? Flows can no longer post there until the channel is bound again from the chat.`,
+                    `„${target.name}“ entfernen? Flows können dort nicht mehr posten, bis der Kanal aus dem Chat erneut verbunden wird.`)}
+                  confirm={t("Remove channel", "Kanal entfernen")} keep={t("Keep it", "Behalten")}
+                  confirmTestId="work-flows-target-remove-confirm" onConfirm={() => remove(target)} />
+              ) : null}
             </li>
           ))}
         </ul>
-      ) : <p className="work-flows__hint">No channel takes briefs yet.</p>}
-      <p className="work-flows__hint">{BIND_HINT}</p>
-      {problem ? <p className="work-flows__problem" role="alert">{problem}</p> : null}
-    </section>
+      ) : null}
+      <p className="work-flows__hint">{bindHint(locale)}</p>
+      {problem ? <p className="work-flows__problem" role="alert">{say(locale, problem)}</p> : null}
+    </FlowSection>
   );
 }

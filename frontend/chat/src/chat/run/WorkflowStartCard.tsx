@@ -30,7 +30,7 @@ type WorkflowStartCardProps = {
 // "Run on", its model, repository and cost budget (the server puts it on the Work item, new or
 // existing, before the run); "Don't start" sends `skip`; "Other workflow…" is the caller's picker. Without a
 // repository a run that needs one cannot start, so Start waits for the choice. After the start the card links to the
-// run; a refused start shows what was already made (the Jira issue, the Work item), says why, and offers Start again.
+// run; a refused start shows what was already made (the source issue, the Work item), says why, and offers Start again.
 export function WorkflowStartCard({
   view,
   reason,

@@ -58,7 +58,7 @@ async def _protected_writes(db: AsyncSession, session_id: str | None, run: Any, 
     from pathlib import Path
 
     from ...models import Session
-    from ..session.workspace import resolve_session_workspace_root
+    from ..session_workspace.workspace import resolve_session_workspace_root
     from .format_only import formatting_only
     from .phase_workspace import phase_rules_root
     from .protected_paths import (

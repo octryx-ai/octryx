@@ -97,14 +97,15 @@ test("a response without guidance never keeps the previous session's guidance", 
   assert.equal(refreshed.chatAgentGuidance.toolSurface, "governed");
 });
 
-test("the empty chat offers pasted-text starters only and adapts its guidance to the surface", () => {
+test("the empty chat offers no preset requests and adapts its guidance to the surface", () => {
   const textOnly = renderToStaticMarkup(createElement(EmptyState, { projectName: "Cedar", projectId: "ws", agentName: "Cedar Assistant", agentAvailability: "available", toolSurface: "none", onUseStarter() {} }));
   assert.match(textOnly, /only with what you write in the chat/);
   assert.doesNotMatch(textOnly, /Add documents in Knowledge|documents, repositories and connected tools, where/);
-  assert.match(textOnly, /Summarize pasted text/);
+  assert.match(textOnly, /Agent: Cedar Assistant\./);
+  assert.doesNotMatch(textOnly, /<button/);
   const governed = renderToStaticMarkup(createElement(EmptyState, { projectName: "Cedar", projectId: "ws", toolSurface: "governed", onUseStarter() {} }));
-  assert.doesNotMatch(governed, /Ask the documents|Explain code with sources|each answer/);
-  assert.match(governed, /Add documents in Knowledge/);
+  assert.doesNotMatch(governed, /<button|Ask the documents|Explain code with sources|each answer/);
+  assert.equal(governed, "");
   const inactive = renderToStaticMarkup(createElement(EmptyState, { projectName: "Cedar", agentName: "Cedar Assistant", agentAvailability: "inactive", onUseStarter() {} }));
   assert.match(inactive, /Cedar Assistant is inactive/);
   assert.doesNotMatch(inactive, /role="group"/);
@@ -185,11 +186,11 @@ test("the rendered composer keeps the notice above the input with an Agents reco
   const inactive = primary({ chatState: { selectedSession: null, chatAgentGuidance: launch({ id: "a9", name: "Paused Agent", availability: "inactive" }), agentOptions: [] }, selectedSession: null, selectedAgentId: "a9", agentName: "Paused Agent", agentPillLabel: "Paused Agent", composerValue: "draft in progress" });
   assert.match(inactive, /Agent not selected/);
   assert.match(inactive, /Paused Agent is inactive, so it is not selected for this chat\. Sending uses this workspace&#x27;s standard routing\./);
-  assert.match(inactive, /href="\/chat\?area=workflows&amp;tab=agents&amp;agent_id=a9">Open Agents/);
+  assert.match(inactive, /href="\/chat\?area=agents&amp;tab=agents&amp;agent_id=a9">Open Agents/);
   assert.doesNotMatch(inactive, /composer-agent-chip/);
   assert.doesNotMatch(inactive, /Agent: Paused Agent/);
   const gone = primary({ chatState: { selectedSession: null, chatAgentGuidance: launch({ id: "a8", name: null, availability: "unavailable" }), agentOptions: [] }, selectedSession: null });
-  assert.match(gone, /href="\/chat\?area=workflows&amp;tab=agents">Open Agents/);
+  assert.match(gone, /href="\/chat\?area=agents&amp;tab=agents">Open Agents/);
   assert.doesNotMatch(gone, /a8|composer-agent-chip/);
   const chosen = primary({ chatState: { selectedSession: null, chatAgentGuidance: launch({ id: "a9", name: "Paused Agent", availability: "inactive" }), agentOptions: [agentB] }, selectedSession: null, routingOverridesEnabled: true, selectedAgentId: "agent-b" });
   assert.doesNotMatch(chosen, /Agent not selected/);

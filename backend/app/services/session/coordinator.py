@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from functools import partial
+
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,8 +11,11 @@ from ...schemas.operations.coordinator import (
     CoordinatorStateContract,
 )
 from ..coordinator_contract import load_coordinator_state_contract
-from ..coordinator_control import apply_coordinator_control
-from .collaboration import require_session_access
+from ..coordinator_control import CoordinatorStopActions, apply_coordinator_control
+from ..session_contracts.access import require_session_access
+from ..session_contracts.turn_end import UnfinishedTurnHandler
+from .children.cancel import cancel_children
+from .turn_stop import stop_session_turn
 
 
 async def get_session_coordinator_state_response(
@@ -32,11 +37,16 @@ async def apply_session_coordinator_control_response(
     session_id: str,
     user_id: str,
     action: CoordinatorControlAction,
+    on_turn_unfinished: UnfinishedTurnHandler,
 ) -> CoordinatorControlResponse:
     payload = await apply_coordinator_control(
         db,
         session_id=session_id,
         user_id=user_id,
         action=action,
+        stop_actions=CoordinatorStopActions(
+            stop_turn=partial(stop_session_turn, on_turn_unfinished=on_turn_unfinished),
+            cancel_children=cancel_children,
+        ),
     )
     return CoordinatorControlResponse(action=action, contract=payload)

@@ -10,15 +10,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Project, User, UserProject
-from app.services.admin.project.admin_project_config_service import refuse_connection_keys
-from app.services.knowledge.projection.workspace_classification_default import (
-    new_workspace_default,
-    stamp_new_workspace_default,
-)
+from app.models import AuditLog, Project, User, UserProject
+from app.services.admin.project.admin_project_config_service import checked_model_policy, refuse_connection_keys
+from app.services.model_access.policy import MODEL_POLICY_CONFIG_KEY
+from app.services.project.workspace_initialization import insert_new_workspace
 from app.services.project_deletion_cascade import deactivate_project_bindings
 from app.services.project_template_service import PROJECT_SOURCE_MANUAL
-from app.services.trace_capture import ensure_default_trace_capture_config
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +44,15 @@ def _project_response(project: Project) -> dict[str, Any]:
     }
 
 
+def _new_workspace_config(config: dict[str, Any] | None) -> dict[str, Any]:
+    submitted = dict(config or {})
+    # A connection lives in the Workspace's tool entry, never in Project.config (coded 422).
+    refuse_connection_keys(submitted)
+    if MODEL_POLICY_CONFIG_KEY in submitted:
+        submitted[MODEL_POLICY_CONFIG_KEY] = checked_model_policy(submitted[MODEL_POLICY_CONFIG_KEY])
+    return submitted
+
+
 async def create_project_for_admin(
     db: AsyncSession,
     *,
@@ -61,26 +67,35 @@ async def create_project_for_admin(
     if existing is not None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Project name already exists")
 
-    # A connection lives in the Workspace's tool entry, never in Project.config (coded 422).
-    refuse_connection_keys(dict(config or {}))
-    default = await new_workspace_default(db)
+    submitted = _new_workspace_config(config)
     project = Project(
         id=str(uuid.uuid4()),
         name=project_name,
         description=description,
-        config=ensure_default_trace_capture_config(config),
+        config=submitted,
         is_active=is_active,
         source_type=PROJECT_SOURCE_MANUAL,
         is_system=False,
     )
     # A new Workspace gets the Instance default level at creation (a Workspace without a level
     # is refused seats and remote models). A level in the submitted config wins; nothing is written without a default.
-    stamp_new_workspace_default(db, project, default, current_user.id)
-    db.add(project)
-    await db.flush()
-    db.add(UserProject(user_id=current_user.id, project_id=project.id, role="owner"))
-    await allow_all_cleared_models(db, project.id, actor_id=current_user.id)
+    membership = UserProject(user_id=current_user.id, project_id=project.id, role="owner")
+    await insert_new_workspace(db, project, membership=membership, actor_id=current_user.id)
+    if MODEL_POLICY_CONFIG_KEY in submitted:
+        # The submitted grant is stored with the Workspace, also an empty one; "all cleared" would replace it.
+        await _audit_submitted_models(db, project.id, submitted[MODEL_POLICY_CONFIG_KEY], actor_id=current_user.id)
+    else:
+        await allow_all_cleared_models(db, project.id, actor_id=current_user.id)
     return project
+
+
+async def _audit_submitted_models(db: AsyncSession, project_id: str, policy: Any, *, actor_id: str) -> None:
+    from .workspace_models.contract import AUDIT_ACTION
+
+    details = {"before": None, "after": {MODEL_POLICY_CONFIG_KEY: policy}, "source": "workspace_creation"}
+    db.add(AuditLog(user_id=actor_id, action=AUDIT_ACTION, resource_type="workspace", resource_id=project_id,
+                    details=details))
+    await db.flush()
 
 
 async def allow_all_cleared_models(db: AsyncSession, project_id: str, *, actor_id: str) -> None:
@@ -155,7 +170,7 @@ async def delete_project_for_admin(db: AsyncSession, *, project_id: str, actor: 
         "delete_mode": "soft",
     }
     await deactivate_project_bindings(db, project_id=project.id, actor=actor)
-    from .observability.team_facts import erase_workspace_facts
+    from .team_facts.store import erase_workspace_facts
 
     await erase_workspace_facts(db, project.id)
     return project

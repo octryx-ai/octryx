@@ -1,6 +1,6 @@
-import { readBoardUser } from "./agentBoardModel";
-import type { BoardUser, BoardWorkItem } from "./agentBoardTypes";
-import type { AgentsFocus } from "./agentsFocus";
+import { readBoardUser } from "../../features/agents/agentBoardModel";
+import type { BoardUser, BoardWorkItem } from "../../features/agents/agentBoardTypes";
+import type { AgentsFocus } from "../../features/agents/agentsFocus";
 
 export type ActionKind = "decision_request" | "handoff_confirm" | "available_handoff" | "limit_reached_with_claim";
 

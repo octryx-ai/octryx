@@ -142,7 +142,7 @@ class CreatePresentationTool:
         if trimmed:
             warnings.append(f"plan trimmed to max_slides={max_slides}: {trimmed} slide(s) omitted")
 
-        from .office_impl._office_core_helpers import _artifact_for_path
+        from .office_impl.workspace_files import artifact_for_path
 
         result: dict[str, Any] = {
             "status": "created",
@@ -182,7 +182,7 @@ class CreatePresentationTool:
             result["message"] = "Deck composed; slide gate reported no warnings."
 
         if output_path.exists():
-            result["artifacts"] = [_artifact_for_path(context, output_path)]
+            result["artifacts"] = [artifact_for_path(context, output_path)]
         _logger.info(
             "create_presentation: slides=%s findings=%d diagrams=%d facts=%d",
             result.get("slide_count"),
@@ -273,9 +273,9 @@ def _evidence_sources(
 
 
 def _output_path(context: ToolContext, topic: str) -> Path:
-    from .office_impl._office_core_helpers import _resolve_path
+    from .office_impl.workspace_files import resolve_path
 
-    return _resolve_path(context, f"{_OUTPUT_DIR}/{_slug(topic)}.pptx")
+    return resolve_path(context, f"{_OUTPUT_DIR}/{_slug(topic)}.pptx")
 
 
 def _slug(topic: str) -> str:

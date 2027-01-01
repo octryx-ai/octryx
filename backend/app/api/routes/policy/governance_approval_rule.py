@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
-from ....services.access_control import _user_is_admin
+from ....services.access_control import user_is_admin
 from ....services.auth import get_current_user
 from ....services.governance.approval_rule import ApprovalRuleError, approval_rule_status, set_approval_rule
 
@@ -32,7 +32,7 @@ async def get_approval_rule(
 async def put_approval_rule(
     body: ApprovalRuleRequest, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
-    if not await _user_is_admin(db, user.id):
+    if not await user_is_admin(db, user.id):
         raise HTTPException(status_code=403, detail="Platform admin role required")
     try:
         await set_approval_rule(db, rule=body.rule, actor_id=user.id)

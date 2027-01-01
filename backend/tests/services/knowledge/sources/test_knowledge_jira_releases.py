@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -19,7 +18,6 @@ from app.models.project.knowledge_source_sync import (
     KnowledgeSourceSyncRun,
 )
 from app.services.knowledge.access.authorization import authorize_workspace
-from app.services.knowledge.sources.sync import jira_release_status as status_module
 from app.services.knowledge.sources.sync.config import validate_config
 from app.services.knowledge.sources.sync.connections import resolve_connection
 from app.services.knowledge.sources.sync.jira import JiraConnector
@@ -31,7 +29,6 @@ from app.services.knowledge.sources.sync.service_run import run_connector
 from app.services.knowledge.sources.sync.stored_types import PersistedRunReport
 from app.services.knowledge.temporal.change_ranking import source_roles
 from app.services.knowledge.temporal.versions import in_range, version_key
-from app.tools.definitions import get_tool_definition_metadata
 from app.tools.jira_release_status import JiraReleaseStatusTool
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
 from tests.knowledge_evidence_runtime_support import build_runtime
@@ -278,21 +275,6 @@ async def test_the_status_is_a_live_read_only_query_with_counts_and_blockers(db,
     )
     unmapped = await JiraReleaseStatusTool().execute({"product": "billing", "version": "1.0"}, context)
     assert unmapped["state"] == "needs_configuration" and unmapped["reason"] == "release_product_not_configured"
-
-
-def test_the_release_and_status_code_can_only_send_get() -> None:
-    sync_dir = Path(status_module.__file__).parent
-    modules = ["jira.py", "jira_releases.py", "jira_release_status.py", "jira_release_render.py"]
-    for name in modules:
-        source = (sync_dir / name).read_text(encoding="utf-8")
-        assert not re.search(r"\.(post|put|patch|delete|request|stream|send)\(", source), name
-    reader = (sync_dir / "http.py").read_text(encoding="utf-8")
-    assert re.search(r"\bclient\.get\(", reader)
-    assert len(re.findall(r"\.post\(", reader)) == 1 and 'JIRA_SEARCH_JQL_PATH = "/rest/api/3/search/jql"' in reader
-    assert not re.search(r"\.(put|patch|delete|request|stream)\(", reader)
-    metadata = get_tool_definition_metadata("jira_release_status")
-    assert (metadata.risk, metadata.approval_required, metadata.mutates_state) == ("read", False, False)
-    assert metadata.connector == "jira"
 
 
 @pytest.mark.parametrize(

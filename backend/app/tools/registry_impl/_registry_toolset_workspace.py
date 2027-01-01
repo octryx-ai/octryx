@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.connector_registry import classes, providers, resolve
+from app.tool_contracts.optional_sdks import OFFICE_AVAILABLE
 from app.tools.browser import (
     BrowserClickTool,
     BrowserCloseTool,
@@ -14,51 +16,33 @@ from app.tools.browser import (
 from app.tools.documents import IngestDocumentSourceTool, QueryDocumentKnowledgeTool
 from app.tools.knowledge_evidence.changes import KnowledgeChangesTool
 from app.tools.knowledge_evidence.code_impact import KnowledgeCodeImpactTool
-from app.tools.knowledge_evidence.confluence_updates import ListConfluencePageUpdatesTool
 from app.tools.knowledge_evidence.episode_summary import KnowledgeEpisodeSummaryTool
 from app.tools.knowledge_evidence.read import KnowledgeReadTool
 from app.tools.knowledge_evidence.search import KnowledgeSearchTool
 from app.tools.knowledge_evidence.structured_graph import ConfigVsManualTool, GraphNeighborsTool, OpsChainTool
-from app.tools.knowledge_impl._engineering_knowledge_tools import (
-    AddPackItemTool,
-    BuildEngineeringKnowledgePackTool,
-    CreatePackDraftTool,
-    FinalizePackDraftTool,
-    GetEngineeringKnowledgePackTool,
+from app.tools.knowledge_impl._engineering_graph_tools import (
     GetPipelineFailurePatternsTool,
     GetRepositoryPatternsTool,
     GetReviewerExpertiseTool,
     GetVulnerabilityFixKnowledgeTool,
+    SearchEngineeringKnowledgeTool,
+)
+from app.tools.knowledge_impl._engineering_knowledge_tools import (
+    BuildEngineeringKnowledgePackTool,
+    GetEngineeringKnowledgePackTool,
     ResolveEngineeringKnowledgePackTool,
     RetrieveEngineeringKnowledgePackRecordsTool,
     SearchEngineeringKnowledgePacksTool,
-    SearchEngineeringKnowledgeTool,
+)
+from app.tools.knowledge_impl._engineering_pack_draft_tools import (
+    AddPackItemTool,
+    CreatePackDraftTool,
+    FinalizePackDraftTool,
 )
 from app.tools.knowledge_impl._knowledge_fetch import FetchAndSaveKnowledgeTool
 from app.tools.knowledge_impl._knowledge_retrieve import KnowledgeRetrieveTool
 from app.tools.knowledge_memory.recall import MemoryRecallTool
 from app.tools.knowledge_memory.remember import MemoryRememberTool
-from app.tools.office_impl._office_basic import (
-    AddOfficeElementTool,
-    CreateOfficeDocumentTool,
-    FillOfficeTemplateTool,
-    GetOfficeDocumentInfoTool,
-    GetOfficeElementTool,
-    QueryOfficeElementsTool,
-    ReadOfficeDocumentTool,
-    RemoveOfficeElementTool,
-    SetOfficePropertyTool,
-    ValidateOfficeDocumentTool,
-)
-from app.tools.office_impl._office_excel_scripts import (
-    BuildExcelTemplateScriptTool,
-    CreateExcelChartTool,
-    GetPresentationHtmlTool,
-    ReadExcelCellTool,
-    SetExcelCellTool,
-)
-from app.tools.office_impl._office_presentation_script import BuildPresentationScriptTool
-from app.tools.office_impl._office_word_scripts import BuildWordTemplateScriptTool
 from app.tools.python_runtime import PythonCloseSessionTool, PythonExecCodeTool, PythonListVariablesTool
 from app.tools.runtime_impl._runtime_code import (
     CodeCallersTool,
@@ -104,7 +88,6 @@ from app.tools.runtime_impl._runtime_design_tools import (
     ListProjectDesignArtifactsTool,
     RunDesignTraceSyncWorkflowTool,
 )
-from app.tools.runtime_impl._runtime_kubectl_tool import RunKubectlCommandTool
 from app.tools.runtime_impl._runtime_quality_tools_code import (
     AnalyzeCodebasePatternsTool,
     GetRepoCodeQualityConfigTool,
@@ -144,6 +127,11 @@ from app.tools.runtime_impl._runtime_workspace_system import (
 )
 from app.tools.skills import SkillGetTool, SkillSearchTool
 
+if OFFICE_AVAILABLE:
+    from app.tools.office_impl.registration import OFFICE_CLASSES
+else:
+    OFFICE_CLASSES = ()
+
 TOOL_CLASSES_WORKSPACE = [
     SearchEngineeringKnowledgeTool,
     GetRepositoryPatternsTool,
@@ -159,7 +147,7 @@ TOOL_CLASSES_WORKSPACE = [
     ConfigVsManualTool,
     OpsChainTool,
     KnowledgeEpisodeSummaryTool,
-    ListConfluencePageUpdatesTool,
+    *classes(start=2000, end=2001),
     MemoryRememberTool,
     MemoryRecallTool,
     SkillSearchTool,
@@ -233,23 +221,7 @@ TOOL_CLASSES_WORKSPACE = [
     BrowserPressTool,
     BrowserScreenshotTool,
     BrowserCloseTool,
-    BuildWordTemplateScriptTool,
-    BuildExcelTemplateScriptTool,
-    BuildPresentationScriptTool,
-    CreateOfficeDocumentTool,
-    ReadOfficeDocumentTool,
-    GetOfficeDocumentInfoTool,
-    ValidateOfficeDocumentTool,
-    GetOfficeElementTool,
-    QueryOfficeElementsTool,
-    SetOfficePropertyTool,
-    AddOfficeElementTool,
-    RemoveOfficeElementTool,
-    FillOfficeTemplateTool,
-    ReadExcelCellTool,
-    SetExcelCellTool,
-    CreateExcelChartTool,
-    GetPresentationHtmlTool,
+    *OFFICE_CLASSES,
     PythonExecCodeTool,
     PythonListVariablesTool,
     PythonCloseSessionTool,
@@ -262,7 +234,7 @@ TOOL_CLASSES_WORKSPACE = [
     GitKnowledgeExtractTool,
     GitPrContextTool,
     SelfReviewWorkspaceDiffTool,
-    RunKubectlCommandTool,
+    *(resolve(p.workspace_tool) for p in providers().values() if p.workspace_tool),
     SavePythonScriptTool,
     ListSavedPythonScriptsTool,
     GetSavedPythonScriptTool,

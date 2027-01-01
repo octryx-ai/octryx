@@ -13,8 +13,8 @@ from app.services.agent_definition_revision_publish import publish_revision
 from app.services.agent_definition_revisions import create_draft_revision
 from app.services.session.chat_agent_guidance import CHAT_AGENT_GUIDANCE_KEY, project_chat_agent_guidance
 from app.services.system_config.values import set_system_config_value
-from app.web._helpers._chat_state_builder import _build_chat_state
-from app.web._helpers.chat_turn_ack_state import _build_chat_turn_ack_state
+from app.web.chat.state import build_chat_state
+from app.web.chat.turn_ack import build_chat_turn_ack_state
 from tests.agent_definition_revision_fixtures import admin_user, make_definition, make_project, make_user
 
 
@@ -191,9 +191,9 @@ async def test_bootstrap_and_turn_response_carry_the_same_guidance_and_current_n
     )
     await db.commit()
 
-    bootstrap = await _build_chat_state(None, db, user=admin, session_id=session.id)
-    ack = await _build_chat_turn_ack_state(
-        None, db, user=admin, session=session, runtime_target_id="", thinking_level="light", agent_id="", agent_type=""
+    bootstrap = await build_chat_state(db, user=admin, session_id=session.id)
+    ack = await build_chat_turn_ack_state(
+        db, user=admin, session=session, runtime_target_id="", thinking_level="light", agent_id="", agent_type=""
     )
 
     assert bootstrap[CHAT_AGENT_GUIDANCE_KEY] == ack[CHAT_AGENT_GUIDANCE_KEY]
@@ -214,8 +214,8 @@ async def test_turn_response_withholds_the_persisted_name_of_a_deleted_agent(db:
     )
     await db.commit()
 
-    ack = await _build_chat_turn_ack_state(
-        None, db, user=admin, session=session, runtime_target_id="", thinking_level="light", agent_id="", agent_type=""
+    ack = await build_chat_turn_ack_state(
+        db, user=admin, session=session, runtime_target_id="", thinking_level="light", agent_id="", agent_type=""
     )
 
     assert ack["selectedAgentName"] == ""
@@ -229,7 +229,7 @@ async def test_a_new_thread_bootstrap_carries_guidance_without_a_session(db: Asy
     agent = await make_definition(db, owner=admin, name="Test In Chat Agent", steps=0)
     await db.commit()
 
-    state = await _build_chat_state(None, db, user=admin, agent_id=agent.id, new_thread=True)
+    state = await build_chat_state(db, user=admin, agent_id=agent.id, new_thread=True)
 
     guidance = state[CHAT_AGENT_GUIDANCE_KEY]
     assert guidance["sessionId"] is None

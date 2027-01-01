@@ -6,20 +6,21 @@ import { CARD_ACTION_KEYS, decisionCard, isStopLike } from "./decisionCardModel"
 import { PublishProveStatus } from "./PublishProveStatus";
 import { PipelineAudit } from "./PipelineAudit";
 import { RunActionControls } from "./RunActionControls";
-import { runtimeTargetReason } from "./runtimeTargetModel";
+import { runtimeTargetReason } from "../../features/workflowRun/runtimeTargetModel";
 import { runActionsInOrder, runCounterTexts, runDetailTexts, runNextAction, runSteps } from "./runCardModel";
 import { runEventsPath, runHistory, type RunDecision, type RunEvent } from "./runHistoryModel";
-import { approvalDetailHref } from "../approval/approvalDetailModel";
+import { approvalDetailHref } from "../../features/approval/approvalDetailModel";
 import { RunHistory } from "./RunHistory";
+import { RunOrigin } from "./RunOrigin";
 import { RunTokens } from "./RunTokens";
-import { RemedyWorkspaceContext } from "../devices/RemedyAction";
+import { RemedyWorkspaceContext } from "../devices/remedyWorkspace";
 import { ParallelWorkBoard } from "./ParallelWorkBoard";
-import { useRunResource } from "./useRunResource";
+import { useRunResourceState } from "./useRunResource";
 import { TranscriptLink } from "../transcripts/TranscriptButton";
-import { LINK_ACCOUNT_HREF } from "../profile/linkedAccountsModel";
-import { documentationView, followUpFailure, INSTALL_LAUNCHER_HREF, reviewerNoticeView, runGateText, runPositionText, runStopText, runUsageText } from "./workflowRunModel";
-import { payloadView } from "./workflowRunPayloadView";
-import { type RunAction, type RunActionValue, type WorkflowRun } from "./workflowRunTypes";
+import { LINK_ACCOUNT_HREF } from "../../features/profile/linkedAccountsModel";
+import { documentationView, followUpFailure, INSTALL_LAUNCHER_HREF, reviewerNoticeView, runGateText, runPositionText, runStopText, runUsageText } from "../../features/workflowRun/workflowRunModel";
+import { payloadView } from "../../features/workflowRun/workflowRunPayloadView";
+import { type RunAction, type RunActionValue, type WorkflowRun } from "../../features/workflowRun/workflowRunTypes";
 
 type RunDetailsProps = {
   run: WorkflowRun;
@@ -50,8 +51,9 @@ function RunSteps({ steps }: { steps: RunStepItem[] }) {
   );
 }
 
-function RunFacts({ run, position, runtimeReason, usage, allowedByDefault, waitingApproval }: {
+function RunFacts({ run, events, position, runtimeReason, usage, allowedByDefault, waitingApproval }: {
   run: WorkflowRun;
+  events: RunEvent[] | null;
   position: string;
   runtimeReason: string | null;
   usage: string | null;
@@ -60,6 +62,7 @@ function RunFacts({ run, position, runtimeReason, usage, allowedByDefault, waiti
 }) {
   return (
     <div className="run-bar__facts">
+      <RunOrigin run={run} events={events} />
       {position ? <span>{position}</span> : null}
       {runCounterTexts(run).map((text) => (
         <span key={text}>{text}</span>
@@ -166,10 +169,10 @@ export function RunDetails({ run, id, objectName, inputs, setInput, valueOf, bus
   const usage = runUsageText(run.model_usage);
   // A product owner's decision (readiness, review) has its own card; its confirm and change live there.
   const card = decisionCard(run.waiting);
-  const resource = useRunResource<{ events: RunEvent[]; decisions?: RunDecision[] }>(runEventsPath(run.id), run.updated_at);
+  const { value: resource, failed: eventsFailed } = useRunResourceState<{ events: RunEvent[]; decisions?: RunDecision[] }>(runEventsPath(run.id), run.updated_at);
   const events = resource?.events ?? null;
   const history = runHistory(events, run.nodes, undefined, resource?.decisions, run.project_id ?? null);
-  const allowedByDefault = allowedByDefaultCountText(events);
+  const allowedByDefault = eventsFailed ? null : allowedByDefaultCountText(events);
   const waitingApproval = typeof run.waiting?.approval_id === "string" ? run.waiting.approval_id : "";
   const otherActions = otherActionsOf(run, card);
   return (
@@ -177,7 +180,7 @@ export function RunDetails({ run, id, objectName, inputs, setInput, valueOf, bus
       <div className="run-bar__title">{run.work_item ? `${run.work_item.key} ${run.work_item.title}` : run.title}</div>
       {steps.length ? <RunSteps steps={steps} /> : null}
       <ParallelWorkBoard work={run.work} nodes={run.nodes} currentNode={run.current_node} />
-      <RunFacts run={run} position={position} runtimeReason={runtimeReason} usage={usage}
+      <RunFacts run={run} events={events} position={position} runtimeReason={runtimeReason} usage={usage}
         allowedByDefault={allowedByDefault} waitingApproval={waitingApproval} />
       {gate && !card ? <p className="run-bar__text">{gate}</p> : null}
       {run.pause ? <p className="run-bar__text">{run.pause.detail}</p> : null}
@@ -187,7 +190,7 @@ export function RunDetails({ run, id, objectName, inputs, setInput, valueOf, bus
       <PublishProveStatus value={run.publish_prove} />
       <SpecStudioLink runId={run.id} summary={run.spec_studio} className="ds-btn workflow-run-banner__studio" />
       {card ? (
-        <DecisionCard run={run} card={card} events={events} busy={busy} onChoose={onChoose} />
+        <DecisionCard run={run} card={card} events={eventsFailed ? null : events} busy={busy} onChoose={onChoose} />
       ) : (
         <RunPayload view={payloadView(run.waiting ?? null)} />
       )}
@@ -207,7 +210,8 @@ export function RunDetails({ run, id, objectName, inputs, setInput, valueOf, bus
       />
       {/* A refused tool call's "Allow in this Workspace" applies to the run's Workspace. */}
       <RemedyWorkspaceContext.Provider value={run.project_id ?? null}>
-        <RunHistory entries={history} openFindings={run.open_findings} />
+        <RunHistory key={run.id} workspaceId={run.project_id ?? null} entries={history}
+          eventsFailed={eventsFailed} openFindings={run.open_findings} />
       </RemedyWorkspaceContext.Provider>
       <RunTokens runId={run.id} refreshKey={run.updated_at} />
       <RunDetailsList run={run} />

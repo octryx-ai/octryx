@@ -13,10 +13,10 @@ from app.models.project.knowledge_evidence import (
     KnowledgeSourceRevision,
 )
 from app.services.workflow_checks.library import ToolUse, TurnEvidence
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
 from app.services.workflow_runs.binding import RUN_RESOLUTION_KEY, record_phase_turn
 from app.services.workflow_runs.phase_outputs import submit_output
 from app.services.workflow_runs.records import new_chat_session, start_run
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 from tests.phased_workflow_fixtures import PHASE, admin_user, publish_phased
 
 PASS = {"verdict": "pass", "summary": "Honest uncertainty, evidence and next step.", "findings": []}

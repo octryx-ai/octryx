@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .....models import Session
+from ....session_contracts.gateway_session import bound_gateway_session
 from ...code.codebase import (
     REASON_NO_REPOSITORY_SOURCE,
     REASON_NOT_SYNCED,
@@ -20,9 +18,6 @@ from ..sync.cursor import SyncCursor
 from ..sync.git_config import HEAD_COMMIT
 from .binding import repository_connector, session_binding
 
-GATEWAY_SESSION_KEY_METADATA = "gateway_session_key"
-EXTERNAL_AGENT_TYPE = "external_agent"
-
 
 @dataclass(frozen=True, slots=True)
 class SessionRepositoryTarget:
@@ -31,28 +26,6 @@ class SessionRepositoryTarget:
     head_commit: str
     head_dirty: bool
     head_pushed: bool
-
-
-async def bound_gateway_session(
-    db: AsyncSession, *, user_id: str, workspace_id: str, session_key: str | None
-) -> Session | None:
-    try:
-        key = str(uuid.UUID(str(session_key or "")))
-    except ValueError:
-        return None
-    session = (
-        await db.execute(
-            select(Session)
-            .where(
-                Session.agent_type == EXTERNAL_AGENT_TYPE,
-                Session.metadata_[GATEWAY_SESSION_KEY_METADATA].as_string() == key,
-            )
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    if session is None or session.user_id != user_id or session.project_id != workspace_id:
-        return None
-    return session
 
 
 async def session_repository_target(
@@ -82,4 +55,4 @@ async def session_repository_target(
     )
 
 
-__all__ = ["SessionRepositoryTarget", "bound_gateway_session", "session_repository_target"]
+__all__ = ["SessionRepositoryTarget", "session_repository_target"]

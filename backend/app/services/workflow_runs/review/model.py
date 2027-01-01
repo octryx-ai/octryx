@@ -10,10 +10,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...content_security.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
-from ...content_security.model_call_scope import ModelCallScope, call_scope, model_call_scope
-from ...content_security.refusal import ContentPolicyRefusedError
-from ...knowledge.research.model import first_json_object
+from ...content_contract.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
+from ...content_contract.model_call_scope import ModelCallScope, call_scope, model_call_scope
+from ...content_contract.refusal import ContentPolicyRefusedError
+from ...model_answer_json import first_json_object
 from ...model_gateway.dispatch_admission import admit_runtimes_for_dispatch
 
 CONTENT_REFUSED = "content_refused"
@@ -215,6 +215,13 @@ async def _chosen_model_runtimes(db: AsyncSession, runtimes: list[dict[str, Any]
 REASON_MODEL_NOT_ADMITTED = "review_model_not_admitted"
 
 
+async def workspace_runtimes(db: AsyncSession, project_id: str | None) -> list[dict[str, Any]]:
+    from ...control_plane_service import resolve_control_plane_runtimes
+    from ...workspace_composition.runtime_choice import configured_runtimes
+
+    return await configured_runtimes(db, project_id, resolve=resolve_control_plane_runtimes)
+
+
 async def governed_review_model(db: AsyncSession, *, project_id: str | None, reviewer: Any = None,
                                 model: str = "", choice: Any = None, run: Any = None) -> Any:
     if choice is not None:
@@ -236,9 +243,7 @@ async def governed_review_model(db: AsyncSession, *, project_id: str | None, rev
 
             return await seat_review_model(db, run, choice, company)
         return await company()
-    from ...workflow_routing.proposal_model import _workspace_runtimes
-
-    runtimes = await _workspace_runtimes(db, project_id)
+    runtimes = await workspace_runtimes(db, project_id)
     if not runtimes:
         raise ReviewModelUnavailableError("no_runtime_configured")
     if model and all(str(runtime.get("model") or "") != model for runtime in runtimes):
@@ -266,9 +271,7 @@ def _serves(runtime: dict[str, Any], model: str) -> bool:
 async def company_review_model(db: AsyncSession, *, project_id: str | None, reviewer: Any = None,
                                model: str) -> ReviewModel:
     # The review never runs on another model than the chosen one.
-    from ...workflow_routing.proposal_model import _workspace_runtimes
-
-    runtimes = await _workspace_runtimes(db, project_id)
+    runtimes = await workspace_runtimes(db, project_id)
     serving = [runtime for runtime in runtimes if _serves(runtime, model)]
     serving += [runtime for runtime in await _chosen_model_runtimes(db, runtimes, model) if runtime not in serving]
     if not serving:
@@ -291,4 +294,4 @@ async def company_review_model(db: AsyncSession, *, project_id: str | None, revi
 __all__ = ["CONTENT_REFUSED", "DISPATCH_OWNER", "PRICE_TIERS", "REASON_MODEL_NOT_ADMITTED", "ReviewAnswer",
            "ReviewContentRefusedError", "ReviewModel", "ReviewModelUnavailableError", "ReviewUsage",
            "call_usage", "company_review_model", "governed_review_model", "price_tier",
-           "summed_usage"]
+           "summed_usage", "workspace_runtimes"]

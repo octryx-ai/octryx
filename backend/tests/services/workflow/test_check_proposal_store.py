@@ -5,15 +5,15 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
+from app.metrics import check_proposal_metrics
 from app.models import AuditLog, CheckProposal, Project
 from app.models.runtime.code_intelligence import CodeRepository
-from app.services.check_proposals import signature_updated
-from app.services.check_proposals.rules import approve_refusal, instead_refusal
-from app.services.check_proposals.settings import settings
+from app.services.check_proposal_store import signature_updated
+from app.services.check_proposal_store.rules import approve_refusal, instead_refusal
+from app.services.check_proposal_store.settings import settings
 from app.services.code_style.brief import agent_brief, reviewer_checklist
 from app.services.code_style.resolve import effective, flat
 from app.services.code_style.store import levels
-from app.services.observability import check_proposal_metrics
 
 RULE = {"rule": {"tool": "ruff", "rule_id": "B006"}, "summary": "a mutable default argument"}
 MESSAGE = {"what": "a list as a default argument", "why": "it is shared between calls",
@@ -252,7 +252,7 @@ async def test_who_made_the_correction_never_approves_its_convention_alone(clien
 async def test_the_conventions_in_the_team_rules_are_bounded_newest_first(db):
     from datetime import timedelta
 
-    from app.services.check_proposals.conventions import KIND
+    from app.services.check_proposal_store.conventions import KIND
     from app.services.code_style.schema_values import MAX_TEXT
     from app.time_utils import utc_now
     from tests.knowledge_evidence_seed_support import seed_workspace

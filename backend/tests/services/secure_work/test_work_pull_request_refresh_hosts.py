@@ -7,19 +7,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.secure_work.pull_requests.host_clients import BitbucketServerHost
-from app.services.secure_work.pull_requests.host_state import (
-    HostStateError,
-    aggregate_build_status,
+from app.connector_packs.bitbucket.pull_requests import (
+    BitbucketServerHost,
     bitbucket_cloud_state,
     bitbucket_server_state,
-    github_state,
 )
-from app.services.secure_work.pull_requests.host_target import (
-    HostTarget,
-    PullRequestHostError,
-    resolve_target,
-)
+from app.connector_packs.github.pull_requests import github_state
+from app.services.pull_request_hosts import target as host_target
+from app.services.pull_request_hosts.target import HostTarget, resolve_target
+from app.services.secure_work.pull_requests.host_read import PullRequestHostError
+from app.services.secure_work.pull_requests.host_state import HostStateError, aggregate_build_status
 from app.tools.bitbucket_impl import _bitbucket_internal_network
 from tests.work_pull_request_refresh_support import _pr
 
@@ -78,7 +75,6 @@ def test_build_status_aggregation():
 
 async def test_target_resolution_refuses_explicitly(db, monkeypatch):
     from app.services.named_connections.service_config import ConnectionRefusalError
-    from app.services.secure_work.pull_requests import host_target
 
     gitlab = await _pr(db, number="9", provider="gitlab")
     with pytest.raises(PullRequestHostError) as refused:

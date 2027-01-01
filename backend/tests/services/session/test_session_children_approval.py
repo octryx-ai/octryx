@@ -5,13 +5,14 @@ import uuid
 import pytest
 
 from app.models import DeviceJob, Session
-from app.services.agent_gateway.contract import EXTERNAL_AGENT_TYPE
+from app.services.agent_gateway.capability import PLATFORM_MCP_TOOL_PREFIX, enforce_capability
 from app.services.devices.run_trace import GATEWAY_JOB_KEY
+from app.services.gateway_contract.agent import EXTERNAL_AGENT_TYPE
 from app.services.mcp_governed_knowledge import WRITE_SCOPE, McpCaller
 from app.services.mcp_registry_tools import call_registry_tool
 from app.services.run_capability.worker_profiles import worker_tool_context_state
-from app.services.session.children.limits import BYPASS_MODE, CHILD_TOOL
 from app.services.session.children.slots import children_of
+from app.services.session_contracts.child_limits import BYPASS_MODE, CHILD_TOOL
 from app.services.tool_approval.gate import enforce_tool_approval
 from app.tools.context import ToolContext
 from app.tools.session_children_tool import StartChildSessionsTool
@@ -79,13 +80,20 @@ async def test_over_mcp_the_turns_mode_comes_from_its_device_job_and_children_ne
     db.add(job)
     await db.flush()
     key = str(uuid.uuid4())
-    db.add(Session(user_id=auth_user.id, project_id=project.id, agent_type=EXTERNAL_AGENT_TYPE, origin="model_gateway",
-                   metadata_={"gateway_session_key": key, GATEWAY_JOB_KEY: job.id}))
+    gateway = Session(user_id=auth_user.id, project_id=project.id, agent_type=EXTERNAL_AGENT_TYPE,
+                      origin="model_gateway", metadata_={"gateway_session_key": key, GATEWAY_JOB_KEY: job.id})
+    db.add(gateway)
+    await db.commit()
+    # The launcher's tool check of this very call classes the session; an unchecked one only reads.
+    hook = {"tool_name": PLATFORM_MCP_TOOL_PREFIX + CHILD_TOOL, "tool_input": PARAMS, "cwd": "/workspace/run",
+            "permission_mode": BYPASS_MODE}
+    assert await enforce_capability(db, session=gateway, session_key=key, hook_input=hook) is None
     await db.commit()
     caller = McpCaller(user_id=auth_user.id, grant_id=None, scopes=(WRITE_SCOPE,), bound_project_ids=(project.id,),
                        session_key=key)
 
-    answer = await call_registry_tool(db, caller=caller, tool_name=CHILD_TOOL, arguments=PARAMS, skip=frozenset())
+    answer = await call_registry_tool(db, caller=caller, tool_name=CHILD_TOOL, arguments=PARAMS, skip=frozenset(),
+                                      run_tools=None)
     await db.commit()
 
     assert answer.get("state") == "started", answer

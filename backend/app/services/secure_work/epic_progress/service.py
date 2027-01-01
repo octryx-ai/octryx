@@ -9,21 +9,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import WorkflowRun
 from ....models.runtime.secure_work import WorkItem, WorkPullRequest
-from ...observability.outcome_view import outcome_summary
-from ...workflow_runs.views import run_nodes
+from ...team_facts.outcomes import outcome_summary
+from ...workflow_run_contracts.work_item_runs import ReadRunNodes
 from .rules import ChildFacts, Lane, child_lane, rollup
 
 PR_URL_FIELD = "pull_request_url"
 
 
-async def epic_progress(db: AsyncSession, epic: WorkItem) -> dict[str, Any]:
+async def epic_progress(db: AsyncSession, epic: WorkItem, *, run_nodes: ReadRunNodes) -> dict[str, Any]:
     stories = await _items(db, epic.project_id, WorkItem.epic_key == epic.source_key)
     tasks = await _items(db, epic.project_id, WorkItem.parent_key.in_([story.source_key for story in stories])) \
         if stories else []
     children = [*stories, *tasks]
     runs = await _latest_runs(db, [item.id for item in children])
     prs = await _latest_prs(db, [item.id for item in children])
-    phases = await _phase_titles(db, list(runs.values()))
+    phases = await _phase_titles(db, list(runs.values()), run_nodes)
     rows = {item.id: _row(item, runs.get(item.id), prs.get(item.id), phases) for item in children}
     by_story: dict[str, list[dict[str, Any]]] = {}
     for task in tasks:
@@ -67,7 +67,7 @@ async def _latest_prs(db: AsyncSession, item_ids: list[str]) -> dict[str, WorkPu
     return latest
 
 
-async def _phase_titles(db: AsyncSession, runs: list[WorkflowRun]) -> dict[str, str]:
+async def _phase_titles(db: AsyncSession, runs: list[WorkflowRun], run_nodes: ReadRunNodes) -> dict[str, str]:
     titles: dict[str, str] = {}
     for run in runs:
         if run.current_node_id and run.flow_definition_version_id:

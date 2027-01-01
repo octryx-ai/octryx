@@ -14,7 +14,7 @@ from ...models import AuditLog
 from ...models import Session as AgentSession
 from ...time_utils import utc_now
 from ..runtime_ownership.process_identity import current_process_id
-from .turn_approval_state import CURRENT_TURN_STARTED_AT_KEY
+from ..session_contracts.paused_turns import CURRENT_TURN_STARTED_AT_KEY
 from .turn_tasks import CHAT_RUN_TASKS
 
 logger = logging.getLogger(__name__)

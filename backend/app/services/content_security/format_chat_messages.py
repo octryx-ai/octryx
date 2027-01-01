@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from ..content_detection.examination import RequestBudget
-from ..content_detection.masking import WITHHELD_TEXT, PlaceholderSpans
+from ..content_detection.masking import WITHHELD_TEXT
 from ..content_detection.platform_detectors import credential_field
 from ..content_detection.request_examination import DuplicateKeyError
 from ..content_detection.request_text import opaque
-from ..content_detection.scanner import DetectorSet
+from ..content_detection.transport import TransportRun
 from ..content_detection.vocabulary import (
     SOURCE_HISTORY,
     SOURCE_PROMPT,
@@ -23,7 +21,6 @@ from ..content_detection.vocabulary import (
 from .message_trust import CONTENT_TRUST_KEY, TRUST_UNTRUSTED, checked_trust, is_platform_instruction
 from .model_call_masking import _parse, credential_finding
 from .model_call_record import SURFACE_MESSAGE_EXTRAS, SURFACE_OFFERED_TOOLS, SURFACE_REPLAY_ARGUMENTS
-from .transport import TransportRun, mask_run
 
 if TYPE_CHECKING:
     from .model_call_fields import RecordedRun
@@ -221,39 +218,4 @@ def provider_messages(messages: list[Any], run: RecordedRun) -> list[Any]:
     return changed
 
 
-@dataclass(frozen=True, slots=True)
-class MaskedRequest:
-    body: Any
-    masked: int
-    withheld: int
-    placeholders: PlaceholderSpans = field(default_factory=PlaceholderSpans)
-
-
-def _blocks(content: Any, apply: Callable[[dict[str, Any]], None]) -> Any:
-    if isinstance(content, list):
-        for block in content:
-            if isinstance(block, dict):
-                apply(block)
-    return content
-
-
-# A policy's mask obligation over the messages' text and text blocks, one numbering for the whole request.
-def mask_chat_messages(messages: list[Mapping[str, Any]], detectors: DetectorSet, mask: frozenset[str],
-                       style: str | None, budget: RequestBudget | None = None) -> MaskedRequest:
-    run = mask_run(detectors, mask, style, budget=budget)
-    changed = copy.deepcopy([dict(item) for item in messages])
-
-    def part(block: dict[str, Any]) -> None:
-        if block.get("type") == "text" and isinstance(block.get("text"), str):
-            block["text"] = run.text(block["text"])
-
-    for message in changed:
-        if isinstance(message.get("content"), str):
-            message["content"] = run.text(message["content"])
-        else:
-            _blocks(message.get("content"), part)
-    return MaskedRequest(changed, run.masked, run.withheld, run.placeholders)
-
-
-__all__ = ["WITHHELD_STRUCTURE", "MaskedRequest", "mask_chat_messages", "masked_arguments", "masked_structure",
-           "provider_messages", "provider_tools"]
+__all__ = ["WITHHELD_STRUCTURE", "masked_arguments", "masked_structure", "provider_messages", "provider_tools"]

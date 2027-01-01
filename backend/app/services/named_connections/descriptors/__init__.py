@@ -1,31 +1,22 @@
-"""The registry of connector descriptors: the only place a connector type is added."""
+"""Named connections supplied by provider packages."""
 
 from __future__ import annotations
 
 from functools import cache
 
+from octryx_connectors.provider import resolve
+
+from app.connector_registry import provider_paths, providers
+
 from ..descriptor import ConnectorDescriptor
-from .atlassian import CONFLUENCE, JIRA
-from .aws import AWS
-from .ci import JENKINS
-from .cloud import AZURE, GCP
-from .kubernetes import KUBERNETES
-from .observability import GRAFANA, LOKI, PROMETHEUS
-from .scm import BITBUCKET, GITHUB, GITLAB
-from .servicenow import SERVICENOW
+
+__path__.extend(provider_paths(__name__))
 
 DESCRIPTORS: dict[str, ConnectorDescriptor] = {
-    descriptor.connector: descriptor
-    for descriptor in (
-        CONFLUENCE, JIRA, SERVICENOW, KUBERNETES, AWS, BITBUCKET, GITHUB, GITLAB, GRAFANA, LOKI, PROMETHEUS, AZURE,
-        GCP, JENKINS,
-    )
+    p.key: resolve(p.descriptor) for p in sorted(providers().values(), key=lambda p: p.descriptor_order)
+    if p.descriptor
 }
-
-
-# Connectors whose connection serves platform services only (no agent tool of its own routes through it): Jenkins
-# backs Coding's CI runs and the execution of approved CI actions.
-SERVICE_ONLY_CONNECTORS = frozenset({"jenkins"})
+SERVICE_ONLY_CONNECTORS = frozenset(p.key for p in providers().values() if p.service_only)
 
 
 def descriptor_of(connector: object) -> ConnectorDescriptor | None:

@@ -1,4 +1,4 @@
-"""Authentication of the Confluence, Jira and Bitbucket connectors: Atlassian Cloud and Server/Data Center. Each
+"""Authentication of the installed products: Atlassian Cloud and Server/Data Center. Each
 connector has one non-secret mode field, ``<product>_auth_mode``; a missing or unknown mode resolves no credential."""
 
 from __future__ import annotations
@@ -10,11 +10,9 @@ from typing import Any
 
 import httpx
 
-from ..outbound_egress import CONNECTION_BITBUCKET, CONNECTION_CONFLUENCE, CONNECTION_JIRA
+from ..outbound_egress import connection_rule
 from .atlassian_modes import (
     _MODE_FIELDS,
-    BITBUCKET,
-    JIRA,
     MODE_BEARER_PAT,
     MODE_OIDC_CLIENT_CREDENTIALS,
     SCHEME_BASIC,
@@ -80,8 +78,7 @@ def resolve_credential(connector: str, config: Mapping[str, Any]) -> AtlassianCr
     principal_key, secret_key = fields
     secret = _text(config, secret_key)
     if mode == MODE_OIDC_CLIENT_CREDENTIALS:
-        connection = (CONNECTION_JIRA if connector == JIRA else CONNECTION_BITBUCKET if connector == BITBUCKET
-                      else CONNECTION_CONFLUENCE)
+        connection = connection_rule(connector).connection
         oidc = client_credentials(config, product_fields(connector), connection=connection)
         if oidc is None:
             return None

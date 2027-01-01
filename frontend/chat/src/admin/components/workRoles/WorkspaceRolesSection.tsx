@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import { AssignPanel } from "./AssignPanel";
 import { EffectivePanel } from "./EffectivePanel";
 import { assignmentRows } from "./workRolesModel";
@@ -19,11 +20,13 @@ export function WorkspaceRolesSection({ workspaceId, workspaceName, workspaceSel
   // One primary action per view: the global page already has "New role".
   primaryAssign?: boolean;
 }) {
+  const locale = useLocale();
   const m = useWorkspaceRoles(workspaceId);
   const { data, assign, preview, revoking } = m;
 
-  if (m.loadError) return <Card title={`Roles in ${workspaceName}`}><ErrorLine error={m.loadError} /></Card>;
-  if (!data) return <Card title={`Roles in ${workspaceName}`}><p className="wr-hint" role="status">Loading roles…</p></Card>;
+  const title = t(locale, `Roles in ${workspaceName}`, `Rollen in ${workspaceName}`);
+  if (m.loadError) return <Card title={title}><ErrorLine error={m.loadError} /></Card>;
+  if (!data) return <Card title={title}><p className="wr-hint" role="status">{t(locale, "Loading roles…", "Rollen werden geladen…")}</p></Card>;
 
   const part = { m, data, workspaceId, workspaceName };
   return (

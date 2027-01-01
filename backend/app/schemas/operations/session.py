@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from ...services.workflow_selection.decisions import validate_workflow_decisions
 from ..core.workspace_ref import OptionalWorkspaceId
 
 
@@ -27,8 +28,6 @@ class MessageCreate(BaseModel):
     @field_validator("workflow_decisions")
     @classmethod
     def _closed_workflow_decisions(cls, value: dict[str, str]) -> dict[str, str]:
-        from app.services.workflow_contracts.decisions import validate_workflow_decisions
-
         return validate_workflow_decisions(value)
 
 

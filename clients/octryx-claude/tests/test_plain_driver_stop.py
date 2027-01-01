@@ -236,3 +236,40 @@ def test_the_platform_stops_asking_after_the_continuation_cap(tmp_path, monkeypa
     asyncio.run(PlainCliDriver().run_turn(_prepared(tmp_path, cli=str(fake)), cwd=str(tmp_path), prompt="x",
                                           resume=None, emit=emit))
     assert len((tmp_path / "claude.runs").read_text().splitlines()) == plain_driver.MAX_STOP_CONTINUATIONS + 1
+
+
+def test_workflow_revision_keeps_evidence_and_only_verifies_corrected_answer(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from octryx_claude import answer_quality, plain_driver
+    from octryx_claude.state import LocalState
+
+    prepared = _prepared(tmp_path)
+    prepared.env["OCTRYX_CLAUDE_HOME"] = str(tmp_path)
+    state = LocalState(tmp_path)
+    folder = state.session_dir(prepared.session_key)
+    context = SimpleNamespace(session_key=prepared.session_key, workflow_run="flow", work_item="item")
+    key = "a" * 32 + ":1"
+    prompts, verified = [], []
+
+    async def process(self, prepared, *, prompt, **kwargs):
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            answer_quality.on_hook(state, context, {
+                "prompt_id": "first", "hook_event_name": "PostToolUse",
+                "tool_name": "mcp__octryx-knowledge__knowledge_read",
+                "tool_response": {"state": "ok", "passage_keys": [key]},
+            })
+        else:
+            assert answer_quality.revision_denies(folder, "Bash")
+            assert not answer_quality.revision_denies(folder, "mcp__octryx-knowledge__knowledge_read")
+        return {"status": "success", "claude_session_id": "thread",
+                "result_text": "No key" if len(prompts) == 1 else key}
+
+    monkeypatch.setattr(PlainCliDriver, "_run_process", process)
+    monkeypatch.setattr(plain_driver, "replay_stop", lambda *_: verified.append(len(prompts)))
+    monkeypatch.setattr(plain_driver, "replay_session_end", lambda *_: True)
+    result = asyncio.run(PlainCliDriver().run_turn(prepared, cwd=str(tmp_path), prompt="Evidence keys",
+                                                  resume=None, emit=None))
+    assert verified == [2] and result["result_text"] == key
+    assert not answer_quality.revision_denies(folder, "Bash")

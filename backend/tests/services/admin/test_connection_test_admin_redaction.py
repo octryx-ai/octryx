@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from types import SimpleNamespace
 
 import pytest
 
@@ -31,9 +30,6 @@ def test_project_quality_overview_error_names_only_the_section_and_error_type():
 
 @pytest.mark.asyncio
 async def test_database_connector_test_failure_keeps_only_closed_facts(monkeypatch):
-    async def _connector(*args, **kwargs):
-        return SimpleNamespace(id="connector-1")
-
     class _LeakyEngine:
         def connect(self):
             raise ConnectionError(LEAK)
@@ -41,9 +37,7 @@ async def test_database_connector_test_failure_keeps_only_closed_facts(monkeypat
     async def _engine(*args, **kwargs):
         return _LeakyEngine()
 
-    monkeypatch.setattr(database_tool_service, "_load_connector", _connector)
-    monkeypatch.setattr(database_tool_service, "resolve_connector_config", _connector)
-    monkeypatch.setattr(database_tool_service, "get_connector_engine", _engine)
+    monkeypatch.setattr(database_tool_service, "open_connector_engine", _engine)
 
     result = await database_tool_service.test_database_connector(None, "connector-1")
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
-import { buildChatSearch, sanitizeStreamActivityMessage } from "./appHelpers";
+import { buildChatSearch, sanitizeStreamActivityMessage } from "../features/shell/appHelpers";
+import { offerCursor } from "./devices/offerCursor";
 import { emitDeviceJobEvent } from "./devices/deviceJobEvents";
 import { emitTurnExecutionRefresh } from "./run/turnExecutionRefreshSignal";
 
@@ -14,6 +15,7 @@ type LoadStateFn = (
 
 type SessionStreamMessage = {
   type?: string;
+  cursor?: string;
   content?: string;
   toolName?: string;
   status?: string;
@@ -38,6 +40,7 @@ function toolActivityLabel(message: SessionStreamMessage): string {
 }
 
 type StreamContext = {
+  offers: ReturnType<typeof offerCursor>;
   sessionSocketRef: MutableRefObject<WebSocket | null>;
   loadStateRef: MutableRefObject<LoadStateFn>;
   lastStreamActivityAtRef: MutableRefObject<number>;
@@ -45,21 +48,29 @@ type StreamContext = {
   setStreamActivityMessage: (message: string | null) => void;
 };
 
+function handleDeviceEvent(ctx: StreamContext, sessionId: string, message: SessionStreamMessage) {
+  // The live device job block applies it; a finished or refused turn brings the answer.
+  const payload = message as unknown as Record<string, unknown>;
+  if (ctx.offers.accept(payload)) emitDeviceJobEvent(sessionId, payload);
+  if (payload.eventType === "turn_finished" || payload.eventType === "job_rejected") {
+    void ctx.loadStateRef.current(buildChatSearch({ sessionId }), {
+      preserveTrace: true,
+      silent: true,
+      sessionOnly: true,
+    });
+  }
+}
+
 // Applies one session stream event: device job events, the activity line and the refresh of the session.
 function handleStreamEvent(ctx: StreamContext, sessionId: string, event: MessageEvent) {
   try {
     const message = JSON.parse(event.data) as SessionStreamMessage;
+    if (message.type === "offers_synced") {
+      ctx.offers.synced(message.cursor);
+      return;
+    }
     if (message.type === "device_job_event") {
-      // The live device job block applies it; a finished or refused turn brings the answer.
-      const payload = message as unknown as Record<string, unknown>;
-      emitDeviceJobEvent(sessionId, payload);
-      if (payload.eventType === "turn_finished" || payload.eventType === "job_rejected") {
-        void ctx.loadStateRef.current(buildChatSearch({ sessionId }), {
-          preserveTrace: true,
-          silent: true,
-          sessionOnly: true,
-        });
-      }
+      handleDeviceEvent(ctx, sessionId, message);
       return;
     }
     if (message.type === "turn_started") {
@@ -108,34 +119,43 @@ function handleStreamEvent(ctx: StreamContext, sessionId: string, event: Message
 // Opens the session socket of the selected session; returns the cleanup that closes it.
 function openSessionSocket(ctx: StreamContext, sessionId: string, token: string) {
   const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-  const socket = new WebSocket(
-    `${protocol}://${window.location.host}/api/v1/sessions/${sessionId}/ws?token=${encodeURIComponent(token)}`,
-  );
-  ctx.sessionSocketRef.current = socket;
-
-  socket.onopen = () => {
-    ctx.lastStreamActivityAtRef.current = Date.now();
-    ctx.setSessionStreamConnected(true);
-  };
-  socket.onmessage = (event) => {
-    ctx.lastStreamActivityAtRef.current = Date.now();
-    handleStreamEvent(ctx, sessionId, event);
-  };
-  socket.onclose = () => {
-    if (ctx.sessionSocketRef.current === socket) {
+  let retry: number | undefined;
+  let delay = 1000;
+  function connect() {
+    const url = new URL(`${protocol}://${window.location.host}/api/v1/sessions/${sessionId}/ws`);
+    url.searchParams.set("token", token);
+    url.searchParams.set("after", ctx.offers.after());
+    const anchor = ctx.offers.afterEventId();
+    if (anchor) url.searchParams.set("afterEventId", anchor);
+    url.searchParams.set("ack", "1");
+    const socket = new WebSocket(url.toString());
+    ctx.sessionSocketRef.current = socket;
+    socket.onopen = () => {
+      if (ctx.sessionSocketRef.current !== socket) return;
+      ctx.lastStreamActivityAtRef.current = Date.now();
+      ctx.setSessionStreamConnected(true);
+    };
+    socket.onmessage = (event) => {
+      if (ctx.sessionSocketRef.current !== socket) return;
+      delay = 1000;
+      ctx.lastStreamActivityAtRef.current = Date.now();
+      handleStreamEvent(ctx, sessionId, event);
+    };
+    socket.onclose = ({ code }) => {
+      if (ctx.sessionSocketRef.current !== socket) return;
       ctx.sessionSocketRef.current = null;
-    }
-    ctx.setSessionStreamConnected(false);
-  };
-  socket.onerror = () => {
-    ctx.setSessionStreamConnected(false);
-  };
-
+      ctx.setSessionStreamConnected(false);
+      if (code === 1008 || code === 1000 || code >= 4000) return;
+      retry = window.setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 30000);
+    };
+  }
+  connect();
   return () => {
-    if (ctx.sessionSocketRef.current === socket) {
-      ctx.sessionSocketRef.current = null;
-    }
-    socket.close();
+    window.clearTimeout(retry);
+    const socket = ctx.sessionSocketRef.current;
+    ctx.sessionSocketRef.current = null;
+    socket?.close();
   };
 }
 
@@ -206,7 +226,7 @@ export function useSessionStream({
     }
 
     return openSessionSocket(
-      { sessionSocketRef, loadStateRef, lastStreamActivityAtRef, setSessionStreamConnected, setStreamActivityMessage },
+      { offers: offerCursor(), sessionSocketRef, loadStateRef, lastStreamActivityAtRef, setSessionStreamConnected, setStreamActivityMessage },
       selectedSessionId,
       streamToken,
     );

@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models.project.knowledge_evidence import KnowledgeEvidenceSource, KnowledgeSourceRevision
+from ....models.project.knowledge_evidence import (
+    REVISION_STATE_PROJECTED,
+    KnowledgeEvidenceSource,
+    KnowledgeSourceRevision,
+)
 
 # Bounded: each retry is one recomputed ordinal against live contention. The bound
 # exists so contention can never turn into an unbounded loop inside a request.
@@ -35,6 +39,7 @@ class RegisteredRevision:
     content_sha256: str
     span_count: int
     created: bool
+    already_projected: bool = False
 
 
 async def _source_id(db: AsyncSession, project_id: str, source_key: str) -> str | None:
@@ -52,6 +57,7 @@ async def _existing_revision(
         KnowledgeSourceRevision.id,
         KnowledgeSourceRevision.revision_ordinal,
         KnowledgeSourceRevision.span_count,
+        KnowledgeSourceRevision.state,
     ).where(
         KnowledgeSourceRevision.project_id == project_id,
         KnowledgeSourceRevision.source_id == source_id,
@@ -67,6 +73,7 @@ async def _existing_revision(
         content_sha256=digest,
         span_count=row[2],
         created=False,
+        already_projected=row[3] == REVISION_STATE_PROJECTED,
     )
 
 

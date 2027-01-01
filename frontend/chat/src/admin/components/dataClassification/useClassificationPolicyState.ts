@@ -4,19 +4,21 @@ import { useMemo, useState } from "react";
 
 import type { ExtraRow, MatrixLevel } from "./ClassificationMatrix";
 import type { ClassifiedWorkspace } from "./ClassificationWorkspacesTab";
+import { getLocale, text as t, useLocale, type Locale } from "../../../i18n/index";
 import { type CatalogLevel, levelInUseText } from "./classificationLevelCatalog";
-import { type EffectRule, effectApplies, effectRuleId, effectTarget } from "./classificationEffectsModel";
-import { type LevelRules, type MatrixRow, levelLabelOf, matrixRows } from "./classificationMatrixRows";
+import { type EffectRule, effectApplies, effectLabel, effectRuleId, effectTarget } from "./classificationEffectsModel";
+import { type LevelRules, type MatrixRow, allowedText, levelLabelOf, matrixRows, offText } from "./classificationMatrixRows";
 import { type VersionsView, readVersions, versionErrorText } from "./classificationVersionsModel";
-import type { ClassificationPolicy } from "./classificationPolicyModel";
-import { saveClassificationDraft, saveWorkspaceOverrides } from "./dataClassificationApi";
-import type { InstanceDefault } from "./dataClassificationTypes";
+import type { ClassificationPolicy } from "../../../features/dataClassification/classificationPolicyModel";
+import { saveClassificationDraft, saveWorkspaceOverrides } from "../../../features/dataClassification/dataClassificationApi";
+import type { InstanceDefault } from "../../../features/dataClassification/dataClassificationTypes";
 import { useClassificationPolicyLoad } from "./useClassificationPolicyLoad";
 
 export type ClassificationTab = "matrix" | "workspaces" | "changes";
 type Message = { ok: boolean; text: string };
 
 export function useClassificationPolicyState(isAdmin: boolean) {
+  const locale = useLocale();
   const [policy, setPolicy] = useState<ClassificationPolicy | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [versions, setVersions] = useState<VersionsView | null>(null);
@@ -37,7 +39,7 @@ export function useClassificationPolicyState(isAdmin: boolean) {
   });
 
   const published: LevelRules[] = useMemo(() => policy?.levels.map((level) => ({ level: level.level, rules: level.rules })) ?? [], [policy]);
-  const rows = useMemo(() => matrixRows(policy?.families ?? []), [policy]);
+  const rows = useMemo(() => matrixRows(policy?.families ?? [], locale), [policy, locale]);
   return {
     policy, problem, versions, setVersions, instanceDefault, setInstanceDefault, engineMode, workspaces, setWorkspaces, tab, setTab,
     cell, setCell, levelDrawer, setLevelDrawer, ruleDrawer, setRuleDrawer, overrideFor, setOverrideFor, overrideProblem,
@@ -79,18 +81,18 @@ export function classificationView(state: ClassificationPolicyState, policy: Cla
 export type ClassificationView = ReturnType<typeof classificationView>;
 
 // The matrix rows of the effect rules: a level where the rule applies reads "Off".
-export function effectExtraRows({ effects, shownRules, catalog }: ClassificationView, setRuleDrawer: (id: string) => void): ExtraRow[] {
+export function effectExtraRows({ effects, shownRules, catalog }: ClassificationView, setRuleDrawer: (id: string) => void,
+  locale: Locale = "en"): ExtraRow[] {
   const publishedRuleIds = new Set((effects?.published ?? []).map(effectRuleId));
   return shownRules.map((rule) => {
-    const type = effects?.catalog.find((item) => item.key === rule.effect);
-    const target = effectTarget(rule);
+    const target = effectTarget(rule, locale);
     return {
       key: `effect:${effectRuleId(rule)}`,
-      label: `${type?.label ?? rule.effect}${target ? ` · ${target}` : ""}`,
+      label: `${effectLabel(rule, effects?.catalog ?? [], locale)}${target ? ` · ${target}` : ""}`,
       draft: !publishedRuleIds.has(effectRuleId(rule)),
       cell: (levelKey: string) => {
         const level = catalog.find((item) => item.key === levelKey);
-        return level && effectApplies(rule, level, catalog) ? { text: "Off", tone: "no" } : { text: "Allowed", tone: "yes" };
+        return level && effectApplies(rule, level, catalog) ? { text: offText(locale), tone: "no" } : { text: allowedText(locale), tone: "yes" };
       },
       onClick: () => setRuleDrawer(effectRuleId(rule)),
     };
@@ -110,7 +112,7 @@ export function classificationRunner({ setBusy, setMessage, setVersions, load }:
       if (done) setMessage({ ok: true, text: done });
       return true;
     } catch (error) {
-      setMessage({ ok: false, text: versionErrorText(error) });
+      setMessage({ ok: false, text: versionErrorText(error, getLocale()) });
       return false;
     } finally {
       setBusy(false);
@@ -131,7 +133,8 @@ export async function retireClassificationLevel(state: ClassificationPolicyState
     setVersions(readVersions(answer));
     setLevelDrawer(null);
   } catch (error) {
-    setMessage({ ok: false, text: levelInUseText((error as { detail?: unknown })?.detail ?? error) ?? versionErrorText(error) });
+    const locale = getLocale();
+    setMessage({ ok: false, text: levelInUseText((error as { detail?: unknown })?.detail ?? error, locale) ?? versionErrorText(error, locale) });
   } finally {
     setBusy(false);
   }
@@ -147,7 +150,9 @@ export async function saveClassificationOverrides(state: ClassificationPolicySta
     await loadWorkspaces();
   } catch (error) {
     const detail = (error as { detail?: { reason?: unknown } }).detail;
-    setOverrideProblem(typeof detail?.reason === "string" && detail.reason ? `Not saved: ${detail.reason}.` : versionErrorText(error));
+    const locale = getLocale();
+    setOverrideProblem(typeof detail?.reason === "string" && detail.reason
+      ? t(locale, `Not saved: ${detail.reason}.`, `Nicht gespeichert: ${detail.reason}.`) : versionErrorText(error, locale));
   } finally {
     setBusy(false);
   }

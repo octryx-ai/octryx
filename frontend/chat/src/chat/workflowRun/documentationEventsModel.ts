@@ -1,4 +1,5 @@
-import { workspaceSectionHref } from "../../admin/components/projectsTab/workspaceSettingsLink";
+import { presentation } from "../../providers/presentation";
+import { workspaceSectionHref } from "../../features/projectsTab/workspaceSettingsLink";
 
 export const DOCUMENTATION_EVENTS = ["documentation_page_written", "documentation_skipped", "documentation_failed"] as const;
 
@@ -13,8 +14,7 @@ const REASONS: Record<string, string> = {
   foreign_page: "a page with this title exists and was not created by Octryx",
   page_moved: "the page Octryx created was moved out of the parent",
   spec_unavailable: "the specification of this commit could not be read",
-  no_confluence_connection: "no Confluence connection serves this space",
-  space_not_allowed: "the Confluence connection does not allow this space",
+  ...presentation("documentation"),
   parent_unreadable: "the parent page could not be read",
   parent_elsewhere: "the parent page is not in this space",
   no_epic: "the run has no epic",
@@ -22,7 +22,7 @@ const REASONS: Record<string, string> = {
 };
 
 const FIXED_IN_CARD = new Set(["no_parent_page", "no_documentation_space", "auto_publish_off", "target_drift",
-  "no_confluence_connection", "space_not_allowed", "parent_elsewhere"]);
+  ...Object.keys(presentation("documentation")), "parent_elsewhere"]);
 
 export function documentationReasonText(reason: unknown): string {
   const value = String(reason ?? "").trim();

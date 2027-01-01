@@ -15,7 +15,7 @@ import {
   researchMinSourcesPatch,
   researchPhasesPatch,
   runPhaseSaveError,
-} from "../../src/chat/devices/runPhaseSettingsModel.ts";
+} from "../../src/features/devices/runPhaseSettingsModel.ts";
 import {
   budgetWithCost,
   cascades,
@@ -33,7 +33,7 @@ import {
   modelSource,
   modelStartError,
   targetWithModel,
-} from "../../src/chat/workflowRun/runModelModel.ts";
+} from "../../src/features/workflowRun/runModelModel.ts";
 
 const section = { project_id: "ws-1", can_edit: true, browser_phases: ["epic-delivery.implement"] };
 

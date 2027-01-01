@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
+from ....services.agent_gateway.engine_policy import effective_engine
 from ....services.auth import get_current_user
 from ....services.session.handover_pool import pool_entries
 from ....services.session.handovers import HandoverError, decline, hand_over, my_handovers, serialize_handover, take
@@ -64,8 +65,9 @@ async def post_handover(body: HandoverCreate, request: Request, current_user: Us
     if (body.to_user_id or body.run_id) and _from_phone(request, str(current_user.id)):
         raise _refused(PHONE_POOL_ONLY)
     try:
-        row = await hand_over(db, user=current_user, session_id=body.session_id, run_id=body.run_id,
-                              to_user_id=body.to_user_id, reason=body.reason, context_summary=body.context_summary)
+        row = await hand_over(db, user=current_user, engine_of=effective_engine, session_id=body.session_id,
+                              run_id=body.run_id, to_user_id=body.to_user_id, reason=body.reason,
+                              context_summary=body.context_summary)
     except HandoverError as error:
         raise _refused(error) from error
     await db.commit()

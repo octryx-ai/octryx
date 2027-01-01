@@ -1,6 +1,6 @@
 """Canonical package surface for change preview services."""
 
-from .builders import build_command_change_preview, build_tool_change_preview
+from .builders import build_command_change_preview
 from .grants import (
     approval_ref_for,
     build_change_request_fingerprint,
@@ -23,7 +23,6 @@ __all__ = [
     "approval_ref_for",
     "build_change_request_fingerprint",
     "build_command_change_preview",
-    "build_tool_change_preview",
     "consume_change_preview_grant",
     "consume_enforced_approval_mark",
     "list_change_previews_by_approval_id",

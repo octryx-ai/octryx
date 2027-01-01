@@ -1,4 +1,4 @@
-import { readJson } from "../chatApiClient";
+import { readJson } from "../../features/api/chatApiClient";
 import type { StudioPayload } from "./specStudioModel";
 
 // The Studio's calls. Every product owner change is saved at once (one PATCH, audited on the run); the page shows

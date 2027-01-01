@@ -4,27 +4,24 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.connector_registry import providers, resolve
 from app.services.connector_auth.atlassian_modes import AUTH_MODES as ATLASSIAN_AUTH_MODES
 from app.services.connector_auth.atlassian_modes import BITBUCKET_AUTH_MODES
 
-from ..connector_auth.servicenow import AUTH_MODES as SERVICENOW_AUTH_MODES
 from ..named_connections.descriptor import ConnectorDescriptor
 from ..named_connections.descriptors import DESCRIPTORS, descriptor_of, routed_tool_names
 from .auth_fields import KIND_NONE, KIND_TOKEN, PUBLIC_TYPES, field_kinds
 from .contract import USE_AGENT_TOOLS, USE_KNOWLEDGE, USE_REPOSITORIES, USE_TICKETS
 
-SCOPE_KEYS = {
-    "jira": "projects", "confluence": "spaces", "servicenow": "tables",
-    "bitbucket": "repositories", "github": "repositories", "gitlab": "repositories",
-}
-# Where a use stores the scope key's items: Knowledge source scope / intake filters (by type).
-KNOWLEDGE_SCOPE_FIELDS = {"jira": "project_keys", "confluence": "spaces", "servicenow": "tables"}
-TICKET_SCOPE_FIELDS = {"jira": "project_keys", "servicenow": "tables"}
-KNOWLEDGE_TYPES = frozenset({"jira", "confluence", "servicenow", "kubernetes", "bitbucket", "github", "gitlab"})
-TICKET_TYPES = frozenset({"jira", "servicenow"})
-REPOSITORY_TYPES = frozenset({"bitbucket", "github", "gitlab"})
-_FORM_AUTH_KINDS = {"atlassian_auth": ATLASSIAN_AUTH_MODES, "servicenow_auth": SERVICENOW_AUTH_MODES,
-                    "bitbucket_auth": BITBUCKET_AUTH_MODES}
+SCOPE_KEYS = {p.key: p.scope_key for p in providers().values() if p.scope_key}
+KNOWLEDGE_SCOPE_FIELDS = {p.key: p.knowledge_field for p in providers().values() if p.knowledge_field}
+TICKET_SCOPE_FIELDS = {p.key: p.ticket_field for p in providers().values() if p.ticket_field}
+REPOSITORY_TYPES = frozenset(p.key for p in providers().values() if p.repository)
+KNOWLEDGE_TYPES = REPOSITORY_TYPES | frozenset(
+    p.key for p in providers().values() if p.descriptor and (p.extension("knowledge.source") or p.knowledge)
+)
+TICKET_TYPES = frozenset(TICKET_SCOPE_FIELDS)
+_FORM_AUTH_KINDS = {"atlassian_auth": ATLASSIAN_AUTH_MODES, "bitbucket_auth": BITBUCKET_AUTH_MODES}
 
 
 def ticket_states() -> list[dict[str, str]]:
@@ -51,6 +48,9 @@ def uses_of(connection_type: str) -> list[str]:
 
 
 def auth_kinds(descriptor: ConnectorDescriptor) -> list[str]:
+    spec = providers().get(descriptor.connector)
+    if spec and spec.auth_fields:
+        return list(resolve(spec.auth_fields)())
     modes = _FORM_AUTH_KINDS.get(descriptor.form)
     if modes is not None:
         return list(modes)

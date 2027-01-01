@@ -8,8 +8,10 @@ import uuid
 from collections.abc import Iterable
 from typing import Any
 
+from app.tool_contracts.write_targets import WRITE_TARGETS
+
 from ...time_utils import utc_now_aware
-from ...tools.definitions.write_risk import OUTBOUND_MESSAGE_DEFINITION_NAMES
+from ...tool_contracts.write_risk import OUTBOUND_MESSAGE_DEFINITION_NAMES
 from .chat_writes import (
     chat_connector_write_permitted,
     chat_connector_writes_enabled,
@@ -22,15 +24,12 @@ PLAN_METADATA_KEY = "chat_write_plan"
 PLAN_POLICY = "chat_write_plan"
 CODE_PLAN_REQUIRED = "write_plan_required"
 CODE_AMENDMENT_REQUIRED = "write_plan_amendment_required"
-_CURRENT_TURN_KEY = "current_turn_user_message_id"  # = session.turn_approval_state.CURRENT_TURN_USER_MESSAGE_KEY
+_CURRENT_TURN_KEY = "current_turn_user_message_id"  # = session_contracts.paused_turns.CURRENT_TURN_USER_MESSAGE_KEY
 
 # Arguments that name *where* a write lands. Free text (summary, description, body) is never a target. ``base_branch``
 # and ``start_point`` are where a new branch starts from (a read), so they are not here.
 TARGET_PARAMS: dict[str, str] = {
-    "project_key": "jira_project", "project": "jira_project",
-    "ticket_id": "jira_issue", "ticket_ids": "jira_issue", "issue_key": "jira_issue", "parent_key": "jira_issue",
-    "epic_key": "jira_issue", "issue_id": "jira_issue", "issue_number": "jira_issue",
-    "space_key": "confluence_space", "page_id": "confluence_page", "parent_page_id": "confluence_page",
+    **{param: kind for kind, params in WRITE_TARGETS.items() for param in params},
     "repo_slug": "repository", "repository": "repository", "repo": "repository",
     "branch_name": "branch", "branch": "branch", "from_branch": "branch", "to_branch": "branch",
     "source_branch": "branch", "target_branch": "branch", "destination_branch": "branch", "ref": "branch",
@@ -161,103 +160,16 @@ def plan_view(metadata: dict[str, Any] | None) -> dict[str, Any] | None:
             "scope": list(plan.get("scope") or []), "created": list(plan.get("created") or [])}
 
 
-# ── Server side: session, trusted role, approval ─────────────────────────────
+# ── The plan on its session: created values, confirmation ────────────────────
+# Admitting a call by the plan is the approval gate's part (``tool_approval.write_plan_gate``).
 
 
-async def _session(db: Any, session_id: str | None) -> Any:
+async def plan_session(db: Any, session_id: str | None) -> Any:
     from ...models import Session
 
     if db is None or not session_id:
         return None
     return await db.get(Session, session_id)
-
-
-async def trusted_for_chat(db: Any, user_id: str | None, workspace_id: str | None) -> bool:
-    try:
-        from ..work_role_model.effective import effective_permission  # type: ignore[import-not-found]
-    except ImportError:
-        return False
-    if db is None or not user_id or not workspace_id:
-        return False
-    try:
-        return bool(getattr(await effective_permission(db, user_id, workspace_id), "trusted", False))
-    except Exception:  # noqa: BLE001 - an unreadable role model never grants trust
-        return False
-
-
-def _connection(tool_name: str, params: dict[str, Any], project_config: Any) -> str:
-    from ..tool_approval.previews import _connection_label
-
-    return _connection_label(tool_name, params, project_config)
-
-
-def _plan_refusal(tool_name: str, params: dict[str, Any], plan: dict[str, Any] | None,
-                  reasons: list[str]) -> dict[str, Any]:
-    plan_write = {"tool": tool_name, "fields": dict(params or {})}
-    if plan is None:
-        return {"error": ("Propose the plan first: call propose_write_plan once with every write this request needs "
-                          "(tool and fields; this write is in plan_write). The person confirms the plan once, then "
-                          "these writes run without asking again."),
-                "code": CODE_PLAN_REQUIRED, "next_tool": PROPOSE_WRITE_PLAN, "plan_write": plan_write,
-                "blocked_by": "tool_approval_gate", "tool_name": tool_name}
-    return {"error": (f"This write is outside the confirmed plan ({', '.join(reasons)}). Amend the plan: call "
-                      "propose_write_plan with just this write (plan_write); the person confirms the amendment once."),
-            "code": CODE_AMENDMENT_REQUIRED, "next_tool": PROPOSE_WRITE_PLAN, "plan_write": plan_write,
-            "outside_scope": reasons, "plan_id": plan.get("plan_id"), "blocked_by": "tool_approval_gate",
-            "tool_name": tool_name}
-
-
-async def plan_decision(tool_name: str, params: dict[str, Any], context: Any) -> dict[str, Any] | None:
-    session = await _session(getattr(context, "db", None), getattr(context, "session_id", None))
-    workspace_id = getattr(session, "project_id", None) or next(iter(getattr(context, "project_ids", None) or []),
-                                                                None)
-    if trusted_skips_plan(tool_name) and await trusted_for_chat(context.db, context.user_id, workspace_id):
-        return None
-    from ..ai_marking import with_markers, without_markers
-
-    # The plan was confirmed without the agent marker line; it is matched without it and kept on the write.
-    clean, lines = without_markers(params)
-    plan = active_plan(getattr(session, "metadata_", None) if session is not None else None)
-    plan = _with_real_fields(plan, tool_name, clean)
-    params.update(with_markers(clean, lines))  # a masked value passed back runs with the real one
-    reasons = uncovered(plan, tool_name, clean, _connection(tool_name, clean, context.project_config))
-    if reasons:
-        return _plan_refusal(tool_name, clean, plan, reasons)
-    from ..change_preview import record_approval_ref
-    from .chat_write_plan_match import match_plan_write
-
-    match = match_plan_write(plan, tool_name, clean)
-    if match.refusal is not None:
-        return match.refusal
-    if match.filled:
-        # In place: the registry dispatches this very dict, so the write runs with the confirmed fields.
-        params.clear()
-        params.update(with_markers(match.fields, lines))
-    admitted = getattr(context, "chat_write_plan_calls", None)
-    if isinstance(admitted, set):
-        mark = plan_call_mark(tool_name, params)
-        admitted.add(mark)
-        if match.filled:
-            filled = getattr(context, "chat_write_plan_filled", None)
-            if isinstance(filled, dict):
-                filled[mark] = dict(match.filled)
-    # A tool that audits its writes (custom REST) names the plan that admitted this one.
-    record_approval_ref(context, tool_name, params, write_plan_id=(plan or {}).get("plan_id"))
-    return None
-
-
-def _with_real_fields(plan: dict[str, Any] | None, tool_name: str, params: dict[str, Any]) -> dict[str, Any] | None:
-    if plan is None:
-        return None
-    from ..secret_masking import real_fields, restore_masked_values
-
-    canonical = tool_name
-    writes = []
-    for write in plan.get("writes") or []:
-        if str(write.get("tool") or "") == canonical:
-            restore_masked_values(params, write)
-        writes.append({**write, "fields": real_fields(write)})
-    return {**plan, "writes": writes}
 
 
 def plan_call_mark(tool_name: str, params: Any) -> str:
@@ -290,7 +202,7 @@ async def record_plan_created(tool_name: str, params: dict[str, Any], result: An
     note = {"filled_from_plan": masked(filled) if filled else filled,
             "note": "The call left these confirmed fields out; they were written as the plan says."} if filled else None
     values = created_values(result)
-    session = await _session(getattr(context, "db", None), getattr(context, "session_id", None))
+    session = await plan_session(getattr(context, "db", None), getattr(context, "session_id", None))
     if not values or session is None:
         return note
     metadata = dict(session.metadata_ or {})
@@ -358,5 +270,5 @@ def plan_covers_all(plan: dict[str, Any] | None, writes: Iterable[dict[str, Any]
 __all__ = ["CODE_AMENDMENT_REQUIRED", "CODE_PLAN_REQUIRED", "PLAN_KIND", "PLAN_METADATA_KEY", "PLAN_POLICY",
            "PROPOSE_WRITE_PLAN", "TARGET_PARAMS", "activate_confirmed_plan", "active_plan", "call_targets",
            "confirmed_plan_note", "created_values", "current_request", "is_chat_plan_write", "merged_plan",
-           "new_plan_id", "plan_covers_all", "plan_decision", "plan_view", "record_plan_created", "trusted_for_chat",
+           "new_plan_id", "plan_call_mark", "plan_covers_all", "plan_session", "plan_view", "record_plan_created",
            "trusted_skips_plan", "uncovered"]

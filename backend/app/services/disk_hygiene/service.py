@@ -8,10 +8,8 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..system_config.values import (
-    get_disk_hygiene_corp_identity_cache_min_age_hours,
-    get_disk_hygiene_office_import_stale_min_age_hours,
-)
+from ..corp_identity.extracted_cache import get_disk_hygiene_corp_identity_cache_min_age_hours
+from ..system_config.values import get_disk_hygiene_office_import_stale_min_age_hours
 from .candidates import collect_disk_hygiene_candidates
 
 

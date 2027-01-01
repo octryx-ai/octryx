@@ -1,0 +1,120 @@
+/* Knowledge → Search results in one column: filters on request, the cited answer and the hits as compact rows of an
+   ordered list. The preview is a side panel (layout/SidePanel) over them. Tokens only; no raw values. */
+.knowledge-search__results-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ds-space-1) var(--ds-space-3);
+  margin: 0 0 var(--ds-space-3);
+}
+.knowledge-search__results-head h2 {
+  margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-strong); color: var(--cs-ink); overflow-wrap: anywhere;
+}
+.knowledge-search__results-head .knowledge-search__hint { grid-column: 1 / -1; }
+.knowledge-search__empty { margin: var(--ds-space-2) 0; max-width: 60rem; color: var(--cs-ink-muted); }
+
+/* Filters: groups side by side above the hits, never a column of their own. */
+.knowledge-search__filters {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--ds-space-4); align-items: start;
+  margin: 0 0 var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--cs-border);
+  border-radius: var(--ds-radius-lg); background: var(--cs-surface);
+}
+.knowledge-search__filter { display: grid; gap: var(--ds-space-1); margin: 0; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+.knowledge-search__filter legend, .knowledge-search__filter > span {
+  padding: 0; font-size: var(--ds-text-xs); font-weight: var(--ds-weight-strong); color: var(--cs-ink-muted);
+}
+.knowledge-search__count { color: var(--cs-ink-muted); font-size: var(--ds-text-xs); }
+.knowledge-search__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin: 0 0 var(--ds-space-3); }
+.knowledge-search__chip {
+  display: inline-flex; align-items: center; gap: var(--ds-space-1); max-width: 100%; min-height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-3); border: 1px solid var(--cs-border-strong); border-radius: var(--ds-radius-pill); cursor: pointer;
+  background: var(--cs-accent-soft); color: var(--cs-ink); font: inherit; font-size: var(--ds-text-xs); overflow-wrap: anywhere;
+}
+.knowledge-search__chip:hover { border-color: var(--cs-accent); }
+
+/* The short cited answer: sentences with [n] markers, then the cited sources by title. */
+.knowledge-search__results { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.knowledge-search__answer {
+  display: grid; gap: var(--ds-space-3); min-width: 0; padding: var(--ds-space-4); border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--cs-border); background: var(--cs-surface-raised);
+}
+.knowledge-search__answer-text { margin: 0; font-size: var(--ds-text-md); line-height: 1.55; max-width: 60rem; overflow-wrap: anywhere; }
+.knowledge-search__answer .knowledge-search__progress { margin: 0; }
+.knowledge-search__answer-foot { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.knowledge-search__cite {
+  min-width: 1.5rem; min-height: 1.5rem; padding: 0 .1rem; border: 0; border-radius: var(--ds-radius-sm); background: transparent;
+  cursor: pointer; font: inherit; font-size: var(--ds-text-xs); font-weight: var(--ds-weight-strong); color: var(--cs-accent);
+}
+.knowledge-search__cite:hover { text-decoration: underline; }
+.knowledge-search__cited { min-width: 0; }
+.knowledge-search__cited-list { display: grid; gap: var(--ds-space-1); margin: 0; padding: 0; list-style: none; }
+.knowledge-search__cited-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--ds-space-3); min-width: 0; }
+.knowledge-search__evidence {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-space-2); min-width: 0; min-height: var(--ds-control-md);
+  padding: var(--ds-space-1) 0; border: 0; background: transparent; color: var(--cs-ink); cursor: pointer; font: inherit; text-align: left;
+}
+.knowledge-search__evidence-title { min-width: 0; font-weight: var(--ds-weight-medium); overflow-wrap: anywhere; }
+.knowledge-search__evidence:hover .knowledge-search__evidence-title { text-decoration: underline; }
+.knowledge-search__evidence-link { font-size: var(--ds-text-xs); color: var(--cs-accent); }
+
+/* Hits. */
+.knowledge-search__groups { display: grid; gap: var(--ds-space-4); }
+.knowledge-search__group-head, .knowledge-search__tail-head {
+  margin: 0 0 var(--ds-space-1); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-strong); color: var(--cs-ink-muted);
+}
+.knowledge-search__tail-head { margin-top: var(--ds-space-4); }
+.knowledge-search__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--cs-border); }
+.knowledge-search__hit { padding: var(--ds-space-3) 0; border-bottom: 1px solid var(--cs-border); overflow-wrap: anywhere; }
+.knowledge-search__hit--selected { background: var(--cs-accent-soft); }
+.knowledge-search__hit article { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.knowledge-search__hit-title { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-strong); line-height: 1.4; color: var(--cs-ink); }
+.knowledge-search__hit-number {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; margin-right: var(--ds-space-2);
+  border-radius: var(--ds-radius-pill); background: var(--cs-surface-sunken); color: var(--cs-ink-muted);
+  font-size: var(--ds-text-2xs); font-weight: var(--ds-weight-strong);
+}
+.knowledge-search__evidence .knowledge-search__hit-number { margin-right: 0; }
+.knowledge-search__meta { margin: 0; font-size: var(--ds-text-xs); color: var(--cs-ink-muted); }
+.knowledge-search__hit-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-1) var(--ds-space-3); }
+.knowledge-search__hit-foot a { font-size: var(--ds-text-xs); color: var(--cs-accent); }
+/* Older versions and further passages of one page, folded under it. */
+.knowledge-search__versions { display: grid; gap: var(--ds-space-1); margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-4); font-size: var(--ds-text-md); }
+
+/* A passage as its source wrote it, with the question's words marked. */
+.knowledge-search__snippet { color: var(--cs-ink); line-height: 1.55; max-width: 60rem; overflow-wrap: anywhere; }
+.knowledge-search__snippet > :first-child { margin-top: 0; }
+.knowledge-search__snippet > :last-child { margin-bottom: 0; }
+.knowledge-search__snippet p, .knowledge-search__snippet ul, .knowledge-search__snippet ol { margin: var(--ds-space-1) 0; }
+.knowledge-search__snippet pre, .knowledge-search__snippet code { font-size: var(--ds-text-xs); white-space: pre-wrap; }
+.knowledge-search__snippet table { display: block; max-width: 100%; overflow-x: auto; }
+.knowledge-search__snippet .knowledge-search__snippet-heading { margin: var(--ds-space-1) 0 .1rem; font-weight: var(--ds-weight-strong); }
+.knowledge-search__hit .knowledge-search__passage { margin: var(--ds-space-1) 0 0; white-space: pre-wrap; }
+/* No padding: a term marked inside a word ("postgres" in "PostgreSQL") must not split it ("PostgreS QL"). */
+.knowledge-search__term { background: var(--cs-accent-soft); color: inherit; border-radius: var(--ds-radius-sm); padding: 0; }
+.knowledge-search__preview-body { display: grid; gap: var(--ds-space-2); font-size: var(--ds-text-sm); }
+.knowledge-search__context { color: var(--cs-ink-muted); }
+.knowledge-search__highlight {
+  padding: var(--ds-space-2) var(--ds-space-3); border-left: 3px solid var(--cs-accent); border-radius: var(--ds-radius-sm);
+  background: var(--cs-accent-soft);
+}
+
+.knowledge-search__availability { margin: var(--ds-space-2) 0 0; font-size: var(--ds-text-xs); color: var(--cs-ink-muted); }
+.knowledge-search__availability summary { cursor: pointer; width: max-content; max-width: 100%; padding: var(--ds-space-1) 0; }
+.knowledge-search__availability dl { display: grid; gap: .1rem; margin: var(--ds-space-1) 0 0; }
+.knowledge-search__availability dl > div { display: grid; grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); gap: var(--ds-space-3); }
+.knowledge-search__availability dd { margin: 0; }
+
+.knowledge-search__progress { display: grid; gap: var(--ds-space-2); margin: var(--ds-space-1) 0 var(--ds-space-3); }
+.knowledge-search__progress-rows { display: grid; gap: var(--ds-space-2); }
+.knowledge-search__progress-row {
+  height: 3.2rem; border-radius: var(--ds-radius-md); background: var(--cs-surface-sunken); animation: knowledge-search-pulse 1.4s ease-in-out infinite;
+}
+@keyframes knowledge-search-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .knowledge-search__progress-row { animation: none; } }
+
+@media (max-width: 720px), (pointer: coarse) {
+  .knowledge-search__chip, .knowledge-search__evidence, .knowledge-search__filters .admin-panel__checkbox,
+  .knowledge-search__availability summary { min-height: var(--ds-control-touch); }
+  .knowledge-search__evidence, .knowledge-search__filters .admin-panel__checkbox { align-items: center; }
+  .knowledge-search__hit-foot { align-items: center; }
+  .knowledge-search__hit-foot a, .knowledge-search__evidence-link {
+    display: inline-flex; align-items: center; min-height: var(--ds-control-touch);
+  }
+}

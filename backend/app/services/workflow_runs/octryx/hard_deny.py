@@ -5,9 +5,8 @@ from __future__ import annotations
 import posixpath
 import re
 
-from app.services.agent_gateway.command_tokens import Segment, without_data_heredocs
-
-from ...agent_gateway.command_match import command_segments
+from ...command_analysis.command_parser import command_segments
+from ...command_analysis.command_tokens import Segment, without_data_heredocs
 
 _CREDENTIAL_FILE = re.compile(
     r"(?:^|[\s/'\"=])(?:\.env(?:\.(?!example\b|sample\b|template\b|dist\b)[\w-]+)?|id_rsa|id_dsa|id_ecdsa|"

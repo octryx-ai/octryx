@@ -22,7 +22,7 @@ import {
   lessRelevantStart,
   relevanceStatus,
   searchModeHint,
-} from "../../src/admin/components/workspaceKnowledge/knowledgeSearchPresenter.ts";
+} from "../../src/features/workspaceKnowledge/knowledgeSearchPresenter.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -111,8 +111,9 @@ function load(relative, extra = {}) {
   const loadFile = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
     assert.ok(fs.readdirSync(path.dirname(file)).includes(path.basename(file)), `no file with this exact case: ${file}`);
+    // The product's target: with ES5 a spread Map or Set yields nothing, and the filters would have no choices.
     const output = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     const module = { exports: {} };
     cache.set(file, module);
@@ -166,10 +167,11 @@ test("rendered results: a reranked answer shows its tail under 'Less relevant' w
 
 // Review (search width): the results use the full width; the preview opens only for a chosen hit, as a side
 // panel over them, and the filters fold away.
-test("no preview until a hit is chosen; it opens as a side panel; the filters fold away", () => {
+test("no preview until a hit is chosen; it opens as a side panel; the filters open on request, never beside the hits", () => {
   const wide = { location: { origin: "http://localhost" }, setTimeout: () => 0, matchMedia: () => ({ matches: true }) };
   const { KnowledgeSearchResults } = load("admin/components/workspaceKnowledge/KnowledgeSearchResults.tsx", { window: wide });
-  const search = { busy: false, error: null, query: "probe", result: { evidence: [hit("a", null), hit("b", null)], mode_states: {} } };
+  const search = { busy: false, error: null, query: "probe", result: { evidence: [
+    { ...hit("a", null), origin: { kind: "confluence" } }, { ...hit("b", null), origin: { kind: "jira" } }], mode_states: {} } };
   let view;
   act(() => { view = TestRenderer.create(createElement(KnowledgeSearchResults, { workspaceId: "w1", search })); });
   const preview = () => byTestId(view, "search-preview");
@@ -180,22 +182,25 @@ test("no preview until a hit is chosen; it opens as a side panel; the filters fo
   assert.equal(text(preview()[0].findByType("h2")), "Doc b");
   act(() => byTestId(view, "search-preview-close")[0].props.onClick());
   assert.equal(preview().length, 0);
-  const layout = () => view.root.find((n) => typeof n.props.className === "string" && n.props.className.startsWith("knowledge-search__layout"));
-  assert.equal(byTestId(view, "search-filters").length, 1);
-  const toggle = byTestId(view, "search-filters-toggle")[0];
-  assert.equal(text(toggle), "Hide filters");
-  act(() => toggle.props.onClick());
+  // Also on a wide screen the filters start folded: the results take the whole width.
+  const toggle = () => byTestId(view, "search-filters-toggle")[0];
   assert.equal(byTestId(view, "search-filters").length, 0);
-  assert.match(layout().props.className, /knowledge-search__layout--wide/, "the results take the whole width");
-  assert.equal(text(byTestId(view, "search-filters-toggle")[0]), "Filters");
+  assert.equal(text(toggle()), "Filters");
+  assert.equal(toggle().props["aria-expanded"], false);
+  act(() => toggle().props.onClick());
+  assert.equal(byTestId(view, "search-filters")[0].props.id, toggle().props["aria-controls"]);
+  assert.equal(view.root.findAllByType("aside").length, 0, "no column of their own");
+  assert.equal(text(toggle()), "Hide filters");
+  act(() => toggle().props.onClick());
+  assert.equal(byTestId(view, "search-filters").length, 0);
   act(() => view.unmount());
 });
 
-function server({ settings: settingsAnswer, search }) {
+function server({ settings: settingsAnswer, search, shortAnswer = { status: 200, body: { state: "no_answer" } } }) {
   const calls = [];
   const fetch = async (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method || "GET" });
-    const answer = String(url).endsWith("/settings") ? settingsAnswer : search;
+    calls.push({ url: String(url), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null });
+    const answer = String(url).endsWith("/settings") ? settingsAnswer : String(url).endsWith("/answer") ? shortAnswer : search;
     return { ok: answer.status < 400, status: answer.status, statusText: "", json: async () => answer.body };
   };
   return { fetch, calls };
@@ -234,7 +239,10 @@ test("rendered panel: the settings say why relevance ranking is unavailable befo
   assert.match(text(byTestId(view, "relevance-detail")[0]), /^Relevance ranking active\./);
   assert.deepEqual(srv.calls.map((call) => [call.url, call.method]), [
     ["/api/v1/workspaces/w1/knowledge/settings", "GET"], ["/api/v1/workspaces/w1/knowledge/search", "POST"],
-  ]);
+    ["/api/v1/workspaces/w1/knowledge/answer", "POST"],
+  ], "one search, then one short answer over its passages");
+  assert.deepEqual(srv.calls[2].body, { query_text: "probe", evidence_keys: ["a"] });
+  assert.equal(text(byTestId(view, "answer-state")[0]), "No answer from these passages.");
   act(() => view.unmount());
 });
 
@@ -242,6 +250,7 @@ test("rendered panel: without the settings read model nothing is claimed before 
   const srv = server({ settings: { status: 404, body: { detail: "Not Found" } }, search: { status: 200, body: { evidence: [] } } });
   const view = await mountPanel(srv);
   assert.equal(byTestId(view, "relevance-status").length, 0);
+  assert.equal(view.root.findByProps({ type: "text" }).props.placeholder, "Ask a question");
   assert.equal(text(byTestId(view, "search-mode-hint")[0]), "Ranked by relevance when the reranker is available.");
   act(() => view.unmount());
 });

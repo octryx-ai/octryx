@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
+from ....services.approval_resolution.self_approval import self_approve_review
 from ....services.skill_catalog import catalog_view, lifecycle
 from ....services.skill_catalog.bundle import bundle_files
 from ....services.skill_catalog.delivery import delivery_preview
@@ -200,7 +201,7 @@ async def publish(skill_id: str, version: int, body: PublishRequest, user: User 
     try:
         skill, row = await _version(db, skill_id, version)
         gate = await lifecycle.publish(db, skill, row, approval_id=body.governance_approval_id, actor_id=user.id,
-                                      self_approve=body.self_approve)
+                                      self_approve=self_approve_review if body.self_approve else None)
     except SkillCatalogError as error:
         await db.rollback()
         raise refused(error) from None

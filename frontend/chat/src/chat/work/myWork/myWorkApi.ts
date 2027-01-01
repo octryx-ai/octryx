@@ -1,6 +1,6 @@
-import { myWorkPath, myWorkStateFrom, type MyWorkState } from "./myWorkModel";
+import { IDENTITY_LOAD_FAILED, IDENTITY_SOURCE, myWorkPath, myWorkStateFrom, type MyWorkState } from "./myWorkModel";
 
-// Reads and stores "You in Jira" (myWorkModel.ts holds the contract). Plain fetch: the state depends on the status.
+// Reads and stores the source identity (myWorkModel.ts holds the contract). Plain fetch: the state depends on the status.
 
 async function call(workspaceId: string, init?: RequestInit): Promise<MyWorkState> {
   try {
@@ -17,7 +17,7 @@ async function call(workspaceId: string, init?: RequestInit): Promise<MyWorkStat
     }
     return myWorkStateFrom(response.status, payload);
   } catch {
-    return { kind: "error", message: "Who you are in Jira could not be loaded." };
+    return { kind: "error", message: IDENTITY_LOAD_FAILED };
   }
 }
 
@@ -26,7 +26,7 @@ export function loadMyWork(workspaceId: string): Promise<MyWorkState> {
 }
 
 export function saveMyWork(workspaceId: string, accountId: string): Promise<MyWorkState> {
-  return call(workspaceId, { method: "PUT", body: JSON.stringify({ source_type: "jira", account_id: accountId }) });
+  return call(workspaceId, { method: "PUT", body: JSON.stringify({ source_type: IDENTITY_SOURCE, account_id: accountId }) });
 }
 
 export function clearMyWork(workspaceId: string): Promise<MyWorkState> {

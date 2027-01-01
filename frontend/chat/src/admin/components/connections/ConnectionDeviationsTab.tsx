@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { TimeText } from "../../utils/TimeText";
+import { TimeText } from "../../../features/format/TimeText";
 import { DataTable } from "../../../layout/DataTable";
 import { errorUseLabel, lastSuccessfulTest, splitErrors, type ErrorLine } from "./connectionErrors";
 import { canResetDeviation, deviationText, type ConnectionDetail, type Deviation } from "./connectionsModel";

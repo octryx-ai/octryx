@@ -1,13 +1,13 @@
 // State hooks, loaders and action wiring behind useAdminUsersTabModel, split by concern; the hooks run in the
 // model in the same order.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { createAdminGroupActions } from "./adminGroupActions";
 import { createAdminRoleActions } from "./adminRoleActions";
 import { createAdminUserActions } from "./adminUserActions";
 import { DEFAULT_ROLE_PERMISSION_CATALOG } from "./rolePermissionCatalog";
 import { normalizeRoleRow } from "./rolePayload";
-import type { useConfirmAction } from "../confirm/useConfirmAction";
+import type { useConfirmAction } from "../../../features/confirm/useConfirmAction";
 import type {
   AdminIdentityGroupRow,
   AdminReadJsonFn,
@@ -51,6 +51,7 @@ export function useUserAccountsState() {
   const [userStatusFilter, setUserStatusFilter] = useState<
     "all" | "active" | "inactive"
   >("all");
+  const editGeneration = useRef(0);
   const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
   const [userActionLoading, setUserActionLoading] = useState<string | null>(
     null,
@@ -64,7 +65,7 @@ export function useUserAccountsState() {
     null,
   );
   return {
-    userQuery, setUserQuery, userStatusFilter, setUserStatusFilter, editingUser, setEditingUser,
+    userQuery, setUserQuery, userStatusFilter, setUserStatusFilter, editingUser, setEditingUser, editGeneration,
     userActionLoading, setUserActionLoading, userActionError, setUserActionError,
     oidcIdentities, setOidcIdentities, oidcIdentityLoading, setOidcIdentityLoading, oidcIdentityError, setOidcIdentityError,
   };
@@ -82,7 +83,9 @@ export function useUsersTabDerived(roles: AdminRoleRow[], users: AdminUserRow[],
         !query ||
         user.username.toLowerCase().includes(query) ||
         user.email.toLowerCase().includes(query) ||
-        (user.display_name || "").toLowerCase().includes(query);
+        (user.display_name || "").toLowerCase().includes(query) ||
+        user.roles.some((role) => role.toLowerCase().includes(query)) ||
+        user.groups.some((group) => group.name.toLowerCase().includes(query));
       const matchesStatus =
         userStatusFilter === "all" ||
         (userStatusFilter === "active" && user.is_active) ||
@@ -175,7 +178,7 @@ export function createUsersTabActions({ readJson, ask, catalog, accounts, loadUs
   });
   const userActions = createAdminUserActions({
     readJson, ask, loadUserApiKeys, loadGroups, ...callbacks,
-    setEditingUser: accounts.setEditingUser, setUserActionLoading: accounts.setUserActionLoading,
+    editGeneration: accounts.editGeneration, setEditingUser: accounts.setEditingUser, setUserActionLoading: accounts.setUserActionLoading,
     setUserActionError: accounts.setUserActionError, setOidcIdentities: accounts.setOidcIdentities,
     setOidcIdentityLoading: accounts.setOidcIdentityLoading, setOidcIdentityError: accounts.setOidcIdentityError,
   });

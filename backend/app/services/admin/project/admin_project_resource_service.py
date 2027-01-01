@@ -66,6 +66,11 @@ async def get_project_resource_assignments(db: AsyncSession, *, project_id: str)
     )
     config = normalize_mapping(project.config)
     mounts = normalize_knowledge_mounts(config.get("knowledge_mounts"))
+    if mounts:
+        from .knowledge_access_policy import load_knowledge_access_policy
+
+        policy = await load_knowledge_access_policy(db, project_id=project_id)
+        mounts = [mount for mount in mounts if mount["source_project_id"] in policy.direct_project_ids]
     mounted_source_ids = {mount["source_project_id"] for mount in mounts}
     project_by_id = {item.id: item for item in projects}
     serialized_mounts = []

@@ -23,6 +23,7 @@ from .services.prompt_catalog.seeding import ensure_prompt_catalog_seed
 from .services.research_policy import ensure_default_research_policy_profiles
 from .services.skill_catalog.categories import ensure_starter_categories
 from .services.tool_config import upsert_tool_config
+from .services.work_role_seeds.seeding import upgrade_seed_catalog
 
 logger = logging.getLogger(__name__)
 
@@ -62,11 +63,7 @@ async def _ensure_bootstrap_admin_safe(db: AsyncSession, *, admin_user: User, ad
         await db.flush()
 
 
-async def seed_database(db: AsyncSession):
-    await ensure_default_exec_policy_config(db)
-    await ensure_default_research_policy_profiles(db)
-
-    # 1. Create default roles
+async def _seed_platform_roles(db: AsyncSession) -> dict[str, Role]:
     role_map = {}
     for role_name in ["admin", "operator", "technical", "viewer"]:
         result = await db.execute(select(Role).where(Role.name == role_name))
@@ -100,6 +97,14 @@ async def seed_database(db: AsyncSession):
         }
         for resource, action in permissions - existing_keys:
             db.add(Permission(role_id=role_map[role_name].id, resource=resource, action=action))
+    return role_map
+
+
+async def seed_database(db: AsyncSession):
+    await ensure_default_exec_policy_config(db)
+    await ensure_default_research_policy_profiles(db)
+
+    role_map = await _seed_platform_roles(db)
 
     # 2. Create default admin user
     result = await db.execute(select(User).where(User.username == "admin"))
@@ -144,7 +149,7 @@ async def seed_database(db: AsyncSession):
 
     await seed_platform_agents(db, admin_user=admin_user)
     # The generic phased workflows, seeded once.
-    from .services.workflow_runs.seeding import seed_phased_workflows
+    from .services.flow_definitions.seeding import seed_phased_workflows
 
     await seed_phased_workflows(db, admin_user=admin_user)
     await ensure_prompt_catalog_seed(db, admin_user=admin_user)
@@ -181,5 +186,7 @@ async def seed_database(db: AsyncSession):
                 )
 
     await ensure_control_plane_defaults(db)
+    # Last before the commit: when an upgrade is due, it locks the role catalog for every other process until then.
+    await upgrade_seed_catalog(db)
     await db.commit()
     logger.info("[seed] Database seeded. Admin user: admin")

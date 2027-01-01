@@ -9,7 +9,7 @@ process.env.TZ = "Europe/Zurich";
 
 import assert from "node:assert/strict";
 
-import { formatDateTime } from "../../src/admin/utils/dateTime.ts";
+import { formatDateTime } from "../../src/features/format/dateTime.ts";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { apiTimeOf, formatApiTime } from "../../src/admin/components/workspaceKnowledge/apiTime.ts";
+import { apiTimeOf, formatApiTime } from "../../src/features/workspaceKnowledge/apiTime.ts";
 import {
   completedWithFailures,
   lastFullPassText,
@@ -26,7 +26,7 @@ import {
   runModeText,
   runResultText,
   withheldText,
-} from "../../src/admin/components/workspaceKnowledge/connectorFreshness.ts";
+} from "../../src/features/workspaceKnowledge/connectorFreshness.ts";
 import { knowledgeStateOf } from "../../src/admin/components/workspaceKnowledge/knowledgeEnablement.ts";
 
 const require = createRequire(import.meta.url);
@@ -245,4 +245,11 @@ test("rendered L1: the table's schedule cell reads next_run_at as UTC", async ()
   act(() => view.update(createElement(ScheduleCell, { connector: connector({ schedule: { enabled: true, interval_minutes: 15, next_run_at: "later" } }) })));
   assert.equal(text(view.root.findByProps({ className: "admin-panel__muted" })), "next run time not readable");
   act(() => view.unmount());
+});
+
+test("a failed earlier page keeps the last complete repository commit visible", () => {
+  const report = { repository: { partial: true, last_complete_commit: "d".repeat(40) } };
+  const label = runResultText({state: "completed", report}, "git_repository");
+  assert.match(label, /incomplete/i);
+  assert.match(label, /dddddddd/);
 });

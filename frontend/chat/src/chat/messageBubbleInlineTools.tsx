@@ -4,11 +4,7 @@ import { DiagramViewer } from "./DiagramViewer";
 import type { ToolArtifact, ToolEvent } from "../chatThreadTypes";
 import { MultilineText } from "./messageBubbleIcons";
 import { isObjectRecord } from "./messageBubbleHelpers";
-import {
-  ConfluenceDeltaInline,
-  ConfluenceSyncInline,
-} from "./messageBubbleInlineConfluence";
-import { INLINE_TOOL_EVENT_NAMES } from "./messageBubbleInlineTools.helpers";
+import { isInlineToolEvent, providerInlineTools } from "./messageBubbleInlineTools.helpers";
 import { ToolArtifacts } from "./messageBubbleToolArtifacts";
 
 type PreviewArtifact = ((artifact: ToolArtifact) => void) | undefined;
@@ -191,14 +187,6 @@ function InlineToolExecution({
   if (event.toolName === "save_python_script") return renderSavedScript(event);
   if (event.toolName === "run_saved_python_script") return renderScriptRun(event, result, onPreviewArtifact);
 
-  if (event.toolName === "list_confluence_page_updates") {
-    return <ConfluenceDeltaInline event={event} result={result} />;
-  }
-
-  if (event.toolName === "sync_confluence_knowledge_map") {
-    return <ConfluenceSyncInline event={event} result={result} />;
-  }
-
   if (
     event.toolName === "create_diagram" ||
     event.toolName === "edit_diagram"
@@ -206,7 +194,8 @@ function InlineToolExecution({
     return renderDiagram(event, result, onPreviewArtifact);
   }
 
-  return null;
+  const ProviderTool = providerInlineTools.get(event.toolName);
+  return ProviderTool ? <ProviderTool event={event} result={result} /> : null;
 }
 
 export function InlineToolExecutions({
@@ -216,9 +205,7 @@ export function InlineToolExecutions({
   events: ToolEvent[];
   onPreviewArtifact?: (artifact: ToolArtifact) => void;
 }) {
-  const inlineEvents = events.filter((event) =>
-    INLINE_TOOL_EVENT_NAMES.has(event.toolName),
-  );
+  const inlineEvents = events.filter(isInlineToolEvent);
   if (!inlineEvents.length) {
     return null;
   }

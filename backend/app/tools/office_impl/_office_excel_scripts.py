@@ -6,11 +6,11 @@ from typing import Any
 
 from app.tools.context import ToolContext
 
-from ...services.office.engine import api as office_engine
-from ._office_core_helpers import _artifact_for_path, _engine, _resolve_path
+from ._office_core_helpers import _engine
 from ._office_excel_script_build import generate_excel_script
 from ._office_generated_base import _GeneratedOfficeScriptToolBase
 from ._office_generated_run import prepare_generated_output, run_generated_script
+from .workspace_files import artifact_for_path, resolve_path
 
 
 class BuildExcelTemplateScriptTool(_GeneratedOfficeScriptToolBase):
@@ -75,11 +75,13 @@ class ReadExcelCellTool:
     description = "Read one Excel cell or range, e.g. /Sheet1/B4, /Sheet1/A1:C9 or Sheet1!B4."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         cell_path = str(params.get("path") or "").strip()
         if not file_path or not cell_path:
             return {"error": "file_path and path are required"}
-        return await _engine(office_engine.get, _resolve_path(context, file_path), cell_path, 1)
+        return await _engine(office_engine.get, resolve_path(context, file_path), cell_path, 1)
 
 
 class SetExcelCellTool:
@@ -90,15 +92,17 @@ class SetExcelCellTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         cell_path = str(params.get("path") or "").strip()
         value = params.get("value")
         if not file_path or not cell_path:
             return {"error": "file_path and path are required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         result = await _engine(office_engine.set_properties, resolved, cell_path, {"value": value})
         if resolved.exists():
-            result["artifacts"] = [_artifact_for_path(context, resolved)]
+            result["artifacts"] = [artifact_for_path(context, resolved)]
         return result
 
 
@@ -110,6 +114,8 @@ class CreateExcelChartTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         parent_path = str(params.get("parent_path") or "").strip()
         chart_type = str(params.get("chart_type") or "").strip()
@@ -117,7 +123,7 @@ class CreateExcelChartTool:
             return {"error": "file_path and chart_type are required"}
         properties = dict(params.get("properties") or {})
         properties.setdefault("chart_type", chart_type)
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         if not parent_path or parent_path == "/":
             first_sheet = await _engine(office_engine.get, resolved, "/", 1)
             sheets = (first_sheet.get("data") or {}).get("sheets") or []
@@ -126,7 +132,7 @@ class CreateExcelChartTool:
             parent_path = f"/{sheets[0]}"
         result = await _engine(office_engine.add, resolved, parent_path, "chart", properties)
         if resolved.exists():
-            result["artifacts"] = [_artifact_for_path(context, resolved)]
+            result["artifacts"] = [artifact_for_path(context, resolved)]
         return result
 
 
@@ -135,10 +141,12 @@ class GetPresentationHtmlTool:
     description = "Render a PowerPoint presentation as HTML for preview or export."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
             return {"error": "file_path is required"}
-        return await _engine(office_engine.view, _resolve_path(context, file_path), "html")
+        return await _engine(office_engine.view, resolve_path(context, file_path), "html")
 
 
 __all__ = [

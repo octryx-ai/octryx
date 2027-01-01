@@ -19,18 +19,15 @@ from app.services.data_classification.policy_rules import ClassificationPolicyEr
 from ....db import get_db
 from ....models import Approval, ClassificationPolicyVersion, McpServerRegistration, Project, User
 from ....models.runtime.governed_revision import REVISION_STATE_IN_REVIEW
-from ....services.access_control import _user_is_admin
+from ....services.access_control import user_is_admin
 from ....services.auth import get_current_user
+from ....services.classification_policy.generated_policies import generated_policies, policy_diff
+from ....services.classification_policy.platform_steps import PLATFORM_STEPS
 from ....services.data_classification.effect_rules import EFFECT_CATALOG, EffectRuleError
 from ....services.data_classification.level_catalog import content_registry
 from ....services.data_classification.levels import LevelCatalogError, candidate_registry, catalog_of
-from ....services.data_classification.policy_preview import (
-    affected_workspaces,
-    change_lines,
-    generated_policies,
-    policy_diff,
-    workspace_levels,
-)
+from ....services.data_classification.policy_preview import affected_workspaces, change_lines, workspace_levels
+from ....services.data_classification.workspace_level import workspace_classification_view
 from ....services.data_classification.workspace_overrides import (
     OverrideError,
     set_workspace_overrides,
@@ -44,7 +41,7 @@ ADMIN_FORBIDDEN = "Platform admin role required"
 
 
 async def require_admin(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> User:
-    if not await _user_is_admin(db, current_user.id):
+    if not await user_is_admin(db, current_user.id):
         raise HTTPException(status_code=403, detail=ADMIN_FORBIDDEN)
     return current_user
 
@@ -160,9 +157,10 @@ async def put_draft(body: dict[str, Any] = Body(...), user: User = Depends(requi
                     db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
         await policy_version_drafts.save_draft(db, levels=body.get("levels", []),
-                                               default_level=body.get("default_level"),
-                                  note=body.get("note"), actor_id=user.id, level_catalog=body.get("level_catalog"),
-                                  effect_rules=body.get("effect_rules"))
+                                               default_level=body.get("default_level"), note=body.get("note"),
+                                               actor_id=user.id, steps=PLATFORM_STEPS,
+                                               level_catalog=body.get("level_catalog"),
+                                               effect_rules=body.get("effect_rules"))
     except (policy_version_content.ClassificationVersionError, ClassificationPolicyError, LevelCatalogError,
             EffectRuleError) as error:
         raise _refused(error) from None
@@ -173,7 +171,7 @@ async def put_draft(body: dict[str, Any] = Body(...), user: User = Depends(requi
 @router.delete("/draft")
 async def delete_draft(user: User = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
-        await policy_version_drafts.discard_draft(db, actor_id=user.id)
+        await policy_version_drafts.discard_draft(db, actor_id=user.id, steps=PLATFORM_STEPS)
     except policy_version_content.ClassificationVersionError as error:
         raise _refused(error) from None
     await db.commit()
@@ -184,7 +182,7 @@ async def delete_draft(user: User = Depends(require_admin), db: AsyncSession = D
 async def submit_draft(body: dict[str, Any] = Body(default_factory=dict), user: User = Depends(require_admin),
                        db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
-        await policy_version_drafts.submit_draft(db, note=body.get("note"), actor_id=user.id)
+        await policy_version_drafts.submit_draft(db, note=body.get("note"), actor_id=user.id, steps=PLATFORM_STEPS)
     except policy_version_content.ClassificationVersionError as error:
         await db.commit()  # keeps the failing test report on the draft
         raise _refused(error) from None
@@ -196,7 +194,7 @@ async def submit_draft(body: dict[str, Any] = Body(default_factory=dict), user: 
 async def approve_version(version: int, user: User = Depends(require_admin),
                           db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
-        await policy_version_publish.approve_and_publish(db, version, actor_id=user.id)
+        await policy_version_publish.approve_and_publish(db, version, actor_id=user.id, steps=PLATFORM_STEPS)
     except policy_version_content.ClassificationVersionError as error:
         await db.rollback()
         raise _refused(error) from None
@@ -208,7 +206,8 @@ async def approve_version(version: int, user: User = Depends(require_admin),
 async def reject_version(version: int, body: dict[str, Any] = Body(default_factory=dict),
                          user: User = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
-        await policy_version_publish.reject_version(db, version, comment=body.get("comment"), actor_id=user.id)
+        await policy_version_publish.reject_version(db, version, comment=body.get("comment"), actor_id=user.id,
+                                                    steps=PLATFORM_STEPS)
     except policy_version_content.ClassificationVersionError as error:
         raise _refused(error) from None
     await db.commit()
@@ -219,7 +218,7 @@ async def reject_version(version: int, body: dict[str, Any] = Body(default_facto
 async def rollback_version(version: int, user: User = Depends(require_admin),
                            db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     try:
-        await policy_version_publish.rollback_to(db, version, actor_id=user.id)
+        await policy_version_publish.rollback_to(db, version, actor_id=user.id, steps=PLATFORM_STEPS)
     except (policy_version_content.ClassificationVersionError, ClassificationPolicyError, LevelCatalogError) as error:
         raise _refused(error) from None
     await db.commit()
@@ -229,8 +228,6 @@ async def rollback_version(version: int, user: User = Depends(require_admin),
 @router.get("/workspaces")
 async def get_workspaces(_: User = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Every active Workspace with its level and where the level came from (own, default, none)."""
-    from ....services.knowledge.projection.workspace_classification_default import workspace_classification_view
-
     rows = []
     for project_id, name, _level in await workspace_levels(db):
         view = await workspace_classification_view(db, project_id)

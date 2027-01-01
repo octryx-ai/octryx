@@ -6,24 +6,10 @@ import type {
   AdminReadJsonFn,
   AdminRoleRow,
 } from "./identityTypes";
-import type { MappingRow } from "./identityMappingRows";
 import { createProvider, loadProviders, saveProvider, type NewIdentityProvider } from "./identityProviderRequests";
+import type { IdentityProviderMappingDraft } from "./identityProviderTypes";
 
-export type IdentityProviderMappingDraft = {
-  name: string;
-  providerType: string;
-  issuerUrl: string;
-  discoveryUrl: string;
-  clientId: string;
-  scopes: string;
-  claimMappings: Record<string, string>;
-  groupRoleMappings: MappingRow[];
-  groupGroupMappings: MappingRow[];
-  defaultRoles: Set<string>;
-  defaultGroupIds: Set<string>;
-  autoProvisionUsers: boolean;
-  isActive: boolean;
-};
+export type { IdentityProviderMappingDraft } from "./identityProviderTypes";
 
 type UseAdminIdentityProvidersResult = {
   providers: AdminIdentityProviderRow[];
@@ -31,7 +17,7 @@ type UseAdminIdentityProvidersResult = {
   providerLoading: string | null;
   providerError: string | null;
   loadIdentityProviders: () => Promise<void>;
-  createIdentityProvider: (payload: NewIdentityProvider) => Promise<void>;
+  createIdentityProvider: (payload: NewIdentityProvider) => Promise<string | null>;
   updateDraft: (
     providerId: string,
     updater: (
@@ -42,7 +28,7 @@ type UseAdminIdentityProvidersResult = {
     provider: AdminIdentityProviderRow,
     roles: AdminRoleRow[],
     groups: AdminIdentityGroupRow[],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 };
 
 export function useAdminIdentityProviders(

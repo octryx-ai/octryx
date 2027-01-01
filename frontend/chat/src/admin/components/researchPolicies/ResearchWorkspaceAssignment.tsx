@@ -4,7 +4,8 @@ import type {
   ResearchPolicyVersion,
   WorkspaceResearchPolicyPayload,
 } from "../../types/researchPolicyTypes";
-import { ChooseWorkspaceLine } from "../../../chat/workspace/ChooseWorkspaceLine";
+import { ChooseWorkspaceLine } from "../../../features/workspace/ChooseWorkspaceLine";
+import { text as t, useLocale } from "../../../i18n/index";
 import { diagnosticsWords, effectiveSourceWords, researchProfileSummary } from "./researchProfileSummary";
 
 type ResearchWorkspaceAssignmentProps = {
@@ -16,6 +17,38 @@ type ResearchWorkspaceAssignmentProps = {
   onAssign: (profileVersionId: string) => void;
   onClear: () => void;
 };
+
+function AssignedProfileField({
+  assignedVersionId,
+  publishedVersions,
+  saving,
+  onAssign,
+}: Pick<ResearchWorkspaceAssignmentProps, "publishedVersions" | "saving" | "onAssign"> & { assignedVersionId: string }) {
+  const locale = useLocale();
+  return (
+    <div className="admin-form-field">
+      <label className="admin-form-field__label" htmlFor="research-assignment-version">
+        {t(locale, "Assigned profile", "Zugewiesenes Profil")}
+      </label>
+      <select
+        id="research-assignment-version"
+        className="admin-panel__input"
+        value={assignedVersionId}
+        disabled={saving}
+        onChange={(e) => {
+          if (e.target.value) onAssign(e.target.value);
+        }}
+      >
+        <option value="">{t(locale, "Use default deep research policy", "Standardrichtlinie für die Tiefenrecherche verwenden")}</option>
+        {publishedVersions.map(({ profile, version }) => (
+          <option key={version.id} value={version.id}>
+            {profile.name} · v{version.version}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 // Which research profile a workspace uses. The workspace comes from the shared
 // active workspace (the one switch at the head of the rail);
@@ -35,49 +68,36 @@ export function ResearchWorkspaceAssignment({
       ? workspacePolicy.assignment.profile_version_id
       : "";
   const effective = workspacePolicy?.effective_policy;
+  const locale = useLocale();
 
   return (
     <>
       <div className="admin-panel__section-header" style={{ marginTop: "1.5rem" }}>
-        <span>Workspace assignment</span>
+        <span>{t(locale, "Workspace assignment", "Zuweisung zum Arbeitsbereich")}</span>
       </div>
       {!selectedProjectId ? (
-        <ChooseWorkspaceLine projects={projects} purpose="to see and change its research profile" />
+        <ChooseWorkspaceLine projects={projects} locale={locale}
+          purpose={t(locale, "to see and change its research profile", "um sein Rechercheprofil zu sehen und zu ändern")} />
       ) : (
         <div className="admin-card research-assignment">
           <p className="research-assignment__effective">
-            In effect: <strong>{effective?.profile_name || "Default policy"}</strong>
+            {t(locale, "In effect:", "Es gilt:")} <strong>{effective?.profile_name || t(locale, "Default policy", "Standardrichtlinie")}</strong>
             {effective?.version ? ` · v${effective.version}` : ""}
             <span className="admin-panel__cell--muted">
               {" "}
-              · {effectiveSourceWords(effective?.source)}
-              {diagnosticsWords(workspacePolicy?.diagnostics.status)}
+              · {effectiveSourceWords(effective?.source, locale)}
+              {diagnosticsWords(workspacePolicy?.diagnostics.status, locale)}
             </span>
           </p>
           <p className="admin-panel__hint">
-            Allows: {researchProfileSummary(effective?.spec)}
+            {t(locale, "Allows:", "Erlaubt:")} {researchProfileSummary(effective?.spec, locale)}
           </p>
-          <div className="admin-form-field">
-            <label className="admin-form-field__label" htmlFor="research-assignment-version">
-              Assigned profile
-            </label>
-            <select
-              id="research-assignment-version"
-              className="admin-panel__input"
-              value={assignedVersionId}
-              disabled={saving}
-              onChange={(e) => {
-                if (e.target.value) onAssign(e.target.value);
-              }}
-            >
-              <option value="">Use default deep research policy</option>
-              {publishedVersions.map(({ profile, version }) => (
-                <option key={version.id} value={version.id}>
-                  {profile.name} · v{version.version}
-                </option>
-              ))}
-            </select>
-          </div>
+          <AssignedProfileField
+            assignedVersionId={assignedVersionId}
+            publishedVersions={publishedVersions}
+            saving={saving}
+            onAssign={onAssign}
+          />
           <div className="admin-panel__form-actions">
             <button
               type="button"
@@ -85,7 +105,7 @@ export function ResearchWorkspaceAssignment({
               disabled={saving || !assignedVersionId}
               onClick={onClear}
             >
-              Clear workspace assignment
+              {t(locale, "Clear workspace assignment", "Zuweisung aufheben")}
             </button>
           </div>
         </div>

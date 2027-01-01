@@ -9,10 +9,10 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
 
+from octryx_plugins import ChannelPlugin
+
 from app.services.error_facts import error_text
 from app.services.person_log_ref import person_log_ref
-
-from ..core.base import ChannelPlugin
 
 logger = logging.getLogger(__name__)
 

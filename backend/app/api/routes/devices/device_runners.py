@@ -11,10 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....config import get_settings
 from ....db import get_db
-from ....services.devices.contract import DEVICE_AUDIENCE
 from ....services.devices.registry_values import DeviceRegistryError
 from ....services.devices.registry_view import serialize_device
 from ....services.devices.runner_pool import RunnerEnrollError, enroll_runner
+from ....services.oauth_provider.audiences import DEVICE_AUDIENCE
 
 router = APIRouter(tags=["devices"])
 

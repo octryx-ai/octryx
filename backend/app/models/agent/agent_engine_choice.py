@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy import Column, DateTime, ForeignKey, String
 
-from ...db import Base
+from ...orm import Base
 from ...time_utils import utc_now
 
 

@@ -237,7 +237,8 @@ async def test_a_runner_plans_again_when_the_profile_changes_during_its_claim(db
     (r"(\w+\s?)*", False), (r"(a+)+", False), (r"(?:x*)*y", False), (r"^(a|b+)+$", False),
 ])
 def test_a_profile_pattern_must_not_backtrack_without_bound(pattern, safe):
-    from app.services.knowledge.structured.profile_patterns import UnsafePatternError, check_pattern
+    from app.services.knowledge.structured.profile_patterns import check_pattern
+    from app.services.safe_patterns import UnsafePatternError
 
     if safe:
         assert check_pattern(pattern).pattern == pattern

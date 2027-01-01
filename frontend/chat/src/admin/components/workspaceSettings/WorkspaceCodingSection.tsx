@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { AgentsHandoffPolicy } from "../../../chat/agents/AgentsHandoffPolicy";
-import "../../../chat/agents/agents.css";
-import { DeviceRunsPolicyCard } from "../../../chat/devices/DeviceRunsPolicyCard";
-import { RunPhaseSettingsCard } from "../../../chat/devices/RunPhaseSettingsCard";
-import { ToolDefaultsCard } from "../../../chat/devices/ToolDefaultsCard";
-import { useAdminNavigation } from "../../adminNavigation";
-import { readJson } from "../../utils/adminPanelHelpers";
-import "../settingsKit/settingsKit.css";
+import { AgentsHandoffPolicy } from "../../../features/agents/AgentsHandoffPolicy";
+import "../../../features/agents/agents.css";
+import { DeviceRunsPolicyCard } from "../../../features/devices/DeviceRunsPolicyCard";
+import { RunPhaseSettingsCard } from "../../../features/devices/RunPhaseSettingsCard";
+import { ToolDefaultsCard } from "../../../features/devices/ToolDefaultsCard";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import "../../../features/settingsKit/settingsKit.css";
 import { AgentSandboxDomainsPanel } from "../workspaceKnowledge/AgentSandboxDomainsPanel";
-import { WorkspaceEngineCard } from "../../../chat/engines/EngineCards";
+import { WorkspaceEngineCard } from "../../../features/engines/EngineCards";
 import { CodingRuleDrawer } from "./CodingRuleDrawer";
 import { CodingModelCallsCard, CodingRoleModesCard, CodingRulesCard } from "./WorkspaceCodingParts";
 import { WorkspaceTranscriptsCard } from "./WorkspaceTranscriptsCard";
-import type { Coding } from "./workspaceSettingsModel";
-import { codingPayload, readCoding, settingsErrorText } from "./workspaceSettingsModel";
+import type { Coding } from "../../../features/workspaceSettings/workspaceSettingsModel";
+import { codingPayload, readCoding, settingsErrorText } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 // The Workspace's coding-tool policy (saved and draft), the load/save state and the save of a draft.
 function useWorkspaceCoding(path: string) {

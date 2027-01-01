@@ -105,7 +105,7 @@ async def set_when(db: AsyncSession, *, user: User, flow_id: str, payload: Any) 
 
 
 async def when_types(db: AsyncSession, *, user: User, workspace_id: str) -> list[dict[str, Any]]:
-    from .authoring import workspace_role
+    from ..flow_access.authoring import workspace_role
 
     project, _role = await workspace_role(db, user, workspace_id)
     return [event_type.view() for event_type in await bindable_types(db, project.id)]

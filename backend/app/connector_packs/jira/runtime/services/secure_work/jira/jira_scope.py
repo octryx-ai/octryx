@@ -1,0 +1,166 @@
+"""The Workspace's Jira allowlist applied to the Secure Work intake."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.services.jira_connector.jql import confine_jql, jql_problem
+from app.services.jira_connector.projects import allowed_project_keys
+
+from ....models import WorkItemSyncConfig
+from ..work_item_values import object_value, string_list
+from .jira_connector import _resolve_jira_connector_config
+from .jira_values import project_key
+
+REASON_SCOPE_NOT_ALLOWED = "scope_not_allowed"
+REASON_CONNECTION_UNAVAILABLE = "intake_connection_unavailable"
+REASON_JQL_UNBALANCED = "jql_unbalanced"
+_PROJECT_KEY = re.compile(r"^[A-Z][A-Z0-9_]{0,49}$")
+
+
+def parse_allowed_projects(raw: object) -> frozenset[str] | None:
+    keys = allowed_project_keys(raw)
+    return frozenset(keys) if keys else None
+
+
+async def intake_allowlist(db: AsyncSession, config: WorkItemSyncConfig) -> frozenset[str] | None:
+    connection = await _resolve_jira_connector_config(db, config)
+    # A named connection that is gone refuses the intake, never another connection
+    if connection is None:
+        unavailable = REASON_CONNECTION_UNAVAILABLE
+        raise HTTPException(status_code=409, detail={"state": "needs_configuration", "reason": unavailable,
+                                                     "code": unavailable})
+    return parse_allowed_projects(connection.get("jira_allowed_projects"))
+
+
+def refuse_outside_allowlist(filters: dict[str, Any] | None, allowed: frozenset[str] | None) -> None:
+    if allowed is None:
+        return
+    outside = sorted({key.upper() for key in string_list(object_value(filters).get("project_keys"))} - allowed)
+    if outside:
+        raise HTTPException(
+            status_code=409,
+            detail={"state": "refused", "reason": REASON_SCOPE_NOT_ALLOWED, "projects": outside},
+        )
+
+
+async def guard_intake(db: AsyncSession, config: WorkItemSyncConfig) -> frozenset[str] | None:
+    allowed = await intake_allowlist(db, config)
+    refuse_outside_allowlist(config.filters_json, allowed)
+    return allowed
+
+
+async def check_intake_config(db: AsyncSession, config: WorkItemSyncConfig) -> None:
+    # A refusal rolls the attempted change back, so a refused save never lingers in the session.
+    from ..workflow_lifecycle import validate_intake_status_targets
+
+    try:
+        await guard_intake(db, config)
+        await validate_intake_status_targets(db, config)
+    except HTTPException:
+        await db.rollback()
+        raise
+
+
+def restrict_jql(jql: str, allowed: frozenset[str] | None) -> str:
+    if allowed is None:
+        return jql
+    keys = sorted(key for key in allowed if _PROJECT_KEY.fullmatch(key))
+    if not keys:
+        # An allowlist with no usable key admits nothing: never an unrestricted query.
+        raise HTTPException(
+            status_code=409, detail={"state": "refused", "reason": REASON_SCOPE_NOT_ALLOWED, "projects": []}
+        )
+    # The body is confined by a quote- and parenthesis-aware scan; it can never escape the clause.
+    return confine_jql(str(jql or ""), f"project in ({', '.join(keys)})")
+
+
+def unsendable_query(jql: str) -> dict[str, Any] | None:
+    problem = jql_problem(jql)
+    if problem is None:
+        return None
+    message = ("The JQL has unbalanced parentheses or quotes" if problem == REASON_JQL_UNBALANCED
+               else "The JQL has a backslash outside a quoted string")
+    return {
+        "configured": False,
+        "issues": [],
+        "source_count": 0,
+        "source_complete": True,
+        "metadata": {"reason": problem, "message": f"{message}; it was not sent to Jira."},
+    }
+
+
+def _key_project(source_key: object) -> str:
+    key = str(source_key or "").strip().upper()
+    project, separator, number = key.rpartition("-")
+    return project if separator and number.isdigit() and _PROJECT_KEY.fullmatch(project) else ""
+
+
+def issue_allowed(issue: dict[str, Any], allowed: frozenset[str] | None) -> bool:
+    if allowed is None:
+        return True
+    fields = issue.get("fields") if isinstance(issue.get("fields"), dict) else {}
+    from_key = _key_project(issue.get("key") or fields.get("key"))
+    declared = str(project_key(issue, fields) or "").upper()
+    # A fields.project naming another project is a contradiction, never a second chance
+    if not from_key or (declared and declared != from_key):
+        return False
+    return from_key in allowed
+
+
+def _linked_key(link: dict[str, Any]) -> str:
+    linked = link.get("outwardIssue") or link.get("inwardIssue") or {}
+    return str(linked.get("key") or "") if isinstance(linked, dict) else ""
+
+
+def scope_links(links: Any, allowed: frozenset[str] | None) -> list[Any]:
+    # Links to other projects become key-less ``external`` markers.
+    if allowed is None or not isinstance(links, list):
+        return links if isinstance(links, list) else []
+    scoped: list[Any] = []
+    for link in links:
+        if isinstance(link, dict) and _key_project(_linked_key(link)) in allowed:
+            scoped.append(link)
+            continue
+        kind = link.get("type") if isinstance(link, dict) and isinstance(link.get("type"), dict) else {}
+        scoped.append({"type": {"name": kind.get("name")} if kind.get("name") else {}, "external": True})
+    return scoped
+
+
+def scope_parent(parent_key: object, allowed: frozenset[str] | None) -> object:
+    # A parent of another project is not named on the item.
+    if allowed is None or not parent_key or _key_project(parent_key) in allowed:
+        return parent_key
+    return None
+
+
+def writable_issue(source_key: object, allowed: frozenset[str] | None) -> None:
+    if allowed is None:
+        return
+    project = _key_project(source_key)
+    if project not in allowed:
+        raise HTTPException(
+            status_code=409,
+            detail={"state": "refused", "reason": REASON_SCOPE_NOT_ALLOWED, "projects": [project] if project else []},
+        )
+
+
+__all__ = [
+    "REASON_JQL_UNBALANCED",
+    "REASON_SCOPE_NOT_ALLOWED",
+    "check_intake_config",
+    "guard_intake",
+    "intake_allowlist",
+    "issue_allowed",
+    "parse_allowed_projects",
+    "refuse_outside_allowlist",
+    "restrict_jql",
+    "scope_links",
+    "scope_parent",
+    "unsendable_query",
+    "writable_issue",
+]

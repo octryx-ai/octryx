@@ -4,7 +4,7 @@ import ast
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from tests.guards._import_graph import ModuleIndex, call_name, literal_import_targets
+from tests.guards._import_graph import ModuleIndex, call_name, literal_import_targets, resolved_names
 
 GETATTR = "module __getattr__"
 COMPUTED_IMPORT = "computed import_module"
@@ -17,12 +17,18 @@ def detected_sites(index: ModuleIndex) -> set[tuple[str, str]]:
     sites: set[tuple[str, str]] = set()
     for module in index.app_modules:
         tree = index.trees[module]
-        if any(isinstance(node, ast.FunctionDef) and node.name == "__getattr__" for node in tree.body):
+        names = resolved_names(index, module)
+        if any(
+            (isinstance(node, ast.FunctionDef) and node.name == "__getattr__")
+            or (isinstance(node, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "__getattr__" for t in node.targets))
+            for node in tree.body
+        ):
             sites.add((module, GETATTR))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
-            name = call_name(node)
+            name = names.loader(node)
             if name == "import_module" and literal_import_targets(index, module, node) is None:
                 sites.add((module, COMPUTED_IMPORT))
             elif name == "spec_from_file_location":
@@ -87,14 +93,63 @@ def _plugin_directory(index: ModuleIndex) -> set[str]:
     }
 
 
+def _provider_manifests(index: ModuleIndex) -> set[str]:
+    return {name for name in index.app_modules if name.rpartition(".")[0] == "app.connector_packs"
+            and name.rpartition(".")[2] != "settings"}
+
+
+def _provider_targets(index: ModuleIndex) -> set[str]:
+    targets = _provider_manifests(index)
+    components = set()
+    for module in index.app_modules:
+        for call in ast.walk(index.trees[module]):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
+                continue
+            # Follow the host adapter at its call sites, where the fallback is a literal.
+            if module == "app.services" and call.func.id == "provider_modules" and call.args and isinstance(
+                call.args[0], ast.Name
+            ) and call.args[0].id == "component":
+                continue
+            if (call.func.id == "provider_modules" and len(call.args) == 1) or (
+                call.func.id == "service_extensions" and len(call.args) == 2
+            ):
+                arg = call.args[-1]
+                component = constant(index, module, arg.id) if isinstance(arg, ast.Name) else ast.literal_eval(arg)
+                components.update(f"{name}.{component}" for name in targets)
+            if call.func.id != "contributions" or len(call.args) != 2:
+                continue
+            root, kind = call.args
+            package = index.package_of(module) if isinstance(root, ast.Name) and root.id == "__package__" else ast.literal_eval(root)
+            suffix = ast.literal_eval(kind)
+            components.update(f"{package}.{name.rsplit('.', 1)[1]}_{suffix}" for name in targets)
+    for name in tuple(targets):
+        for node in ast.walk(index.trees[name]):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Extension":
+                target = node.args[1] if len(node.args) > 1 else next(k.value for k in node.keywords if k.arg == "module")
+                targets.add(f"{name}.{ast.literal_eval(target)}")
+            if isinstance(node, ast.keyword) and node.arg in {
+                "settings", "preset", "descriptor", "registration", "knowledge", "events", "connection_test",
+                "admin_router", "work_router", "ledger_registration", "workflow_sources", "reporter",
+                "scopes", "auth_fields", "validate_field", "validate_auth", "workflow_actions", "workspace_tool",
+                "repository_host",
+            }:
+                targets.add(ast.literal_eval(node.value).partition(":")[0])
+            if isinstance(node, ast.keyword) and node.arg in {"definitions", "poll", "governed_read"}:
+                targets.add(ast.literal_eval(node.value)[-1].partition(":")[0])
+            if isinstance(node, ast.keyword) and node.arg == "normalizers":
+                targets.update(row[1].partition(":")[0] for row in ast.literal_eval(node.value))
+            if isinstance(node, ast.keyword) and node.arg == "tools":
+                targets.update(row[2].partition(":")[0] for row in ast.literal_eval(node.value))
+    return targets | (components & index.app_modules)
+
+
 def _intake_sources(index: ModuleIndex) -> set[str]:
-    targets = set()
-    for node in index.trees["app.services.secure_work.intake.registry"].body:
-        call = node.value if isinstance(node, ast.Expr) else None
-        if isinstance(call, ast.Call) and call_name(call) == "register":
-            entry = call.args[0]
-            targets.add(ast.literal_eval(entry.args[3]).partition(":")[0])
-    return targets
+    sources = {"app.services.secure_work.intake.sdk_source"}
+    for name in _provider_manifests(index):
+        for node in ast.walk(index.trees[name]):
+            if isinstance(node, ast.keyword) and node.arg == "work":
+                sources.add(ast.literal_eval(node.value)[1].partition(":")[0])
+    return sources
 
 
 def _on_done_callbacks(index: ModuleIndex) -> set[str]:
@@ -158,12 +213,27 @@ LOADERS: tuple[Loader, ...] = (
     _loader("app.services.workflow_runs.review.spec_evidence", {COMPUTED_IMPORT},
             lambda index: {constant(index, "app.services.workflow_runs.review.spec_evidence", "RESOLVER_MODULE")},
             "RESOLVER_MODULE constant"),
+    _loader("app.services.design_delivery_sync", {GETATTR}, _nothing,
+            "Public aliases delegate to the installed delivery sources"),
+    _loader("app.services.design_delivery_sync.service", {GETATTR}, _nothing,
+            "Public aliases delegate to the installed delivery sources"),
+    _loader("app.services.design_delivery_sync.scm_common", {GETATTR}, _nothing,
+            "Public aliases delegate to the installed delivery sources"),
+    _loader("app.services.design_delivery_sync.sources", {COMPUTED_IMPORT},
+            lambda index: {f"app.services.design_delivery_sync.{m.rsplit('.', 1)[1]}_fetch"
+                           for m in _provider_manifests(index)} & index.app_modules,
+            "Installed delivery source modules"),
+    _loader("app.connector_registry", {COMPUTED_IMPORT, PACKAGE_SCAN}, _provider_targets,
+            "Installed provider manifest packages"),
     _loader("app.services.secure_work.intake.registry", {COMPUTED_IMPORT}, _intake_sources,
-            "register(SourceEntry(...)) rows: '<module>:<attribute>'"),
+            "Provider.work rows: '<module>:<attribute>'"),
     _loader("app.services.devices.tool_jobs", {COMPUTED_IMPORT}, _on_done_callbacks,
             "on_done='<module>:<name>' of the job producers, under app.services"),
-    _loader("app.services.redaction_policy", {FILE_LOADER}, _nothing, "loads backend/scripts/secret_patterns.py"),
-    _loader("app.services.session_transcripts.redaction", {FILE_LOADER}, _nothing,
+    *(_loader(f"app.services.named_connections.descriptors.{name}", {GETATTR}, _nothing,
+              "a pack's connection.DESCRIPTOR, loaded by app.connector_registry")
+      for name in ("aws", "ci", "cloud", "kubernetes", "observability", "scm")),
+    _loader("app.secret_text", {FILE_LOADER}, _nothing, "loads backend/scripts/secret_patterns.py"),
+    _loader("app.stored_masking", {FILE_LOADER}, _nothing,
             "loads backend/scripts/transcript_secrets.py"),
 )
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..turn_tool_history import _build_tool_call, _tool_attempted
+from ..turn_tool_history import TurnToolHistory, planned_tool_calls
 from .models import WorkflowDefinition, WorkflowPhase
 from .variant import (
     VARIANT_STATE_NEEDS_CONFIGURATION,
@@ -100,9 +100,9 @@ def plan_knowledge_request(
         or workflow_contract.get("topic")
         or ""
     )
-    if _tool_attempted(turn_tool_history, {GOVERNED_EVIDENCE_TOOL}):
+    if TurnToolHistory(turn_tool_history).attempted({GOVERNED_EVIDENCE_TOOL}):
         return []
-    return _build_tool_call(
+    return planned_tool_calls(
         GOVERNED_EVIDENCE_TOOL,
         {"query": (query or "project knowledge")[:MAX_EVIDENCE_QUERY_CHARS], "limit": EVIDENCE_RESULT_LIMIT},
         allowed_tool_names,

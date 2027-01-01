@@ -5,7 +5,8 @@ import { ClassificationAddLevelDrawer, ClassificationEditLevelDrawer } from "./C
 import { ClassificationOverrideDrawer } from "./ClassificationOverrideDrawer";
 import { ClassificationAddRuleDrawer, ClassificationRuleDetailDrawer } from "./ClassificationRuleDrawer";
 import { type CatalogLevel } from "./classificationLevelCatalog";
-import { type EffectRule, effectPolicyText, effectRuleId, effectRuleSentence } from "./classificationEffectsModel";
+import { text as t, useLocale } from "../../../i18n/index";
+import { type EffectRule, effectLabel, effectPolicyText, effectRuleId, effectRuleSentence } from "./classificationEffectsModel";
 import { type LevelRules, cellValue, setCell as setMatrixCell } from "./classificationMatrixRows";
 import {
   retireClassificationLevel, saveClassificationOverrides, type ClassificationPolicyState, type ClassificationView,
@@ -42,6 +43,7 @@ function ClassificationLevelDrawers({ state, view, saveDraft }: DrawerProps) {
 }
 
 function ClassificationRuleDrawers({ state, view, saveDraft }: DrawerProps) {
+  const locale = useLocale();
   const { ruleDrawer, setRuleDrawer, workspaces } = state;
   const { effects, catalog, shownRules, shown, draftDefault, draftEditable, levelLabel } = view;
   return (
@@ -55,9 +57,12 @@ function ClassificationRuleDrawers({ state, view, saveDraft }: DrawerProps) {
       {ruleDrawer && ruleDrawer !== "add" && effects ? (() => {
         const rule = shownRules.find((item) => effectRuleId(item) === ruleDrawer);
         if (!rule) return null;
-        const sentence = effectRuleSentence(rule, effects.catalog, levelLabel);
+        // The generated policy keeps the server's English comment; the page's own sentence follows the language.
+        const english = effectRuleSentence(rule, effects.catalog, levelLabel);
+        const title = t(locale, english.split(",")[1]?.trim() ?? rule.effect, `${effectLabel(rule, effects.catalog, locale)}: aus`);
         return (
-          <ClassificationRuleDetailDrawer rule={rule} sentence={sentence} policy={effectPolicyText(rule, catalog, sentence)}
+          <ClassificationRuleDetailDrawer title={title} sentence={effectRuleSentence(rule, effects.catalog, levelLabel, locale)}
+            policy={effectPolicyText(rule, catalog, english)}
             editable={draftEditable} onClose={() => setRuleDrawer(null)}
             onRemove={() => {
               setRuleDrawer(null);

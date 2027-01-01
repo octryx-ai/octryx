@@ -19,11 +19,11 @@ from app.services.knowledge.embedding.port import EmbeddingPurpose, EmbeddingRun
 from app.services.knowledge.evidence_index import operations as ops
 from app.services.knowledge.evidence_index.errors import EvidenceIndexContractError
 from app.services.knowledge.evidence_index.postgres_client import PostgresEvidenceIndexClient
-from app.services.knowledge.identity.workspace import WorkspaceId
 from app.services.knowledge.ingestion.spans import derive_evidence_key
 from app.services.knowledge.retrieval.contracts import RetrievalMode, RetrievalRequest
 from app.services.knowledge.retrieval.index_query_store import EvidenceIndexQueryStore
 from app.services.knowledge.retrieval.stage_timing import measuring
+from app.services.knowledge_contracts.workspace import WorkspaceId
 from tests.alembic_model_parity_support import migrated_database, requires_postgres
 
 pytestmark = requires_postgres
@@ -210,6 +210,62 @@ def test_vector_mode_returns_exact_neighbours_filtered_in_the_scan(database):
     assert [hit.evidence_id for hit in hits] == [near, far]
     assert hits[0].score == pytest.approx(0.9 / (0.9**2 + 0.1**2) ** 0.5, abs=1e-6)
     assert after_delete == ()
+
+
+def test_excluded_revisions_are_left_out_before_the_row_bound(database):
+    workspace = WorkspaceId.parse(database.run(_seed_project))
+    kept, omitted = str(uuid.uuid4()), str(uuid.uuid4())
+
+    async def scenario(client):
+        set_vector = ops.set_vector_operation(SPACE.key)
+        for ordinal in range(1, 6):
+            key = await _upsert(client, workspace, omitted, ordinal, "drill drill")
+            await client.run(workspace, set_vector, {"embedding": _unit(0), "evidence_key": key})
+        key = await _upsert(client, workspace, kept, 1, "One drill among many other words.")
+        await client.run(workspace, set_vector, {"embedding": [0.5, 0.5] + [0.0] * 382, "evidence_key": key})
+        scope = {"principals": [PUBLIC_ACL_KEY], "excluded_revisions": [omitted]}
+        pair = {"term_a": "drill", "term_b": "drill", "cap": 1}
+        vector = {"space": SPACE.key, "vector": _unit(0), "k": 1}
+        return key, [
+            await client.run(workspace, ops.SEARCH_EVIDENCE_LEXICAL, {"term": "drill", "cap": 1, **scope}),
+            await client.run(workspace, ops.SEARCH_EVIDENCE_LEXICAL_PAIR, {**pair, **scope}),
+            await client.run(workspace, ops.SEARCH_EVIDENCE_VECTOR, {**vector, **scope}),
+        ]
+
+    key, answers = _run(database, scenario)
+    assert [[row["evidence_key"] for row in rows] for rows in answers] == [[key]] * 3
+
+
+def test_revision_vectors_are_counted_per_workspace_space_and_reader(database):
+    workspace, other = (WorkspaceId.parse(database.run(_seed_project)) for _ in range(2))
+    absent, partial, complete, restricted, elsewhere = (str(uuid.uuid4()) for _ in range(5))
+
+    async def scenario(client):
+        async def seed(owner, revision, embedded, *, acl=(PUBLIC_ACL_KEY,)):
+            for ordinal in (1, 2):
+                key = await _upsert(client, owner, revision, ordinal, "drill", acl=acl)
+                if ordinal <= embedded:
+                    parameters = {"embedding": _unit(0), "evidence_key": key}
+                    await client.run(owner, ops.set_vector_operation(SPACE.key), parameters)
+
+        await seed(workspace, absent, 0)
+        await seed(workspace, partial, 1)
+        await seed(workspace, complete, 2)
+        await seed(workspace, restricted, 2, acl=(RESTRICTED_ACL_KEY, PRINCIPAL))
+        await seed(other, elsewhere, 2)
+
+        async def counts(space=SPACE.key, principals=(PUBLIC_ACL_KEY,)):
+            revisions = [absent, partial, complete, restricted, elsewhere]
+            parameters = {"space": space, "revisions": revisions, "principals": list(principals)}
+            rows = await client.run(workspace, ops.COUNT_REVISION_VECTORS, parameters)
+            return {row["revision_id"]: (row["total"], row["searchable"]) for row in rows}
+
+        return await counts(), await counts(principals=(PRINCIPAL,)), await counts("bedrock_titan2_1024_v1")
+
+    public, reader, other_space = _run(database, scenario)
+    assert public == {absent: (2, 0), partial: (2, 1), complete: (2, 2), restricted: (2, 0)}
+    assert reader[restricted] == (2, 2)
+    assert set(other_space.values()) == {(2, 0)}
 
 
 def test_wrong_dimension_and_unregistered_operations_are_refused(database):

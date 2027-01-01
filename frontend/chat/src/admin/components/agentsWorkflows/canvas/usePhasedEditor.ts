@@ -1,9 +1,10 @@
 // The phased workflow editor's state: the loaded view, the open phase and selection, folded groups and messages; and
 // its layout: the graph laid out in the chosen direction, the box positions as moved and whether they are saved.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useLocale } from "../../../../i18n/index";
 import type { ReadJsonFn } from "../../../hooks/useAdminTabLoader.types";
-import { message } from "./phasedEditorActions";
+import { errorMessage, inLocale, type CanvasMessage } from "./canvasText";
 import { buildPhasedGraph } from "./phasedGraphBuild";
 import { defaultDirection, layoutPhasedGraph, mergedPositions, type LayoutDirection } from "./phasedGraphLayout";
 import { type PhasedGraph, type Point } from "./phasedGraphTypes";
@@ -11,7 +12,7 @@ import { foldGraph } from "./phasedGroups";
 import { phasedViewPath, type PhasedView } from "./phasedWorkflowModel";
 
 const samePositions = (a: Map<string, Point>, b: Map<string, Point>) =>
-  a.size === b.size && [...a].every(([id, point]) => {
+  a.size === b.size && Array.from(a).every(([id, point]) => {
     const other = b.get(id);
     return Boolean(other) && Math.round(other!.x) === Math.round(point.x) && Math.round(other!.y) === Math.round(point.y);
   });
@@ -24,15 +25,15 @@ export function usePhasedEditorState(flowId: string, readJson: ReadJsonFn) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const [legendOpen, setLegendOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<CanvasMessage | null>(null);
+  const [notice, setNotice] = useState<CanvasMessage | null>(null);
 
   const load = useCallback(async () => {
     try {
       setView(await readJson<PhasedView>(phasedViewPath(flowId)));
       setProblem(null);
     } catch (error) {
-      setProblem(message(error, "The workflow could not be loaded."));
+      setProblem(errorMessage(error, ["The workflow could not be loaded.", "Der Workflow konnte nicht geladen werden."]));
     }
   }, [flowId, readJson]);
   useEffect(() => {
@@ -57,7 +58,8 @@ function foldedLayout(graph: PhasedGraph, folded: ReadonlySet<string>, direction
 export function usePhasedLayout(
   view: PhasedView | null, folded: ReadonlySet<string>, onDirtyChange: ((dirty: boolean) => void) | undefined,
 ) {
-  const graph = useMemo(() => buildPhasedGraph(view ?? { nodes: [], edges: [] }), [view]);
+  const locale = useLocale();
+  const graph = useMemo(() => inLocale(locale, () => buildPhasedGraph(view ?? { nodes: [], edges: [] })), [view, locale]);
   // Left to right or top to bottom: the saved choice, else by length; switching here is a view only.
   const [chosenDirection, setChosenDirection] = useState<LayoutDirection | null>(null);
   const depth = useMemo(() => layoutPhasedGraph(graph).layers, [graph]);
@@ -65,7 +67,22 @@ export function usePhasedLayout(
   const layout = useMemo(() => foldedLayout(graph, folded, direction), [graph, folded, direction]);
   const saved = useMemo(() => mergedPositions(layout.positions, view?.layout?.positions), [layout, view]);
   const [positions, setPositions] = useState<Map<string, Point>>(saved);
-  useEffect(() => setPositions(saved), [saved]);
+  const drawnFrom = useRef({ view, folded, direction, saved });
+  useEffect(() => {
+    const before = drawnFrom.current;
+    drawnFrom.current = { view, folded, direction, saved };
+    // Another language draws the same places again: moves that are not saved yet must stay.
+    if (before.view === view && before.folded === folded && before.direction === direction) return;
+    setPositions((current) => {
+      if (before.view !== view || samePositions(current, before.saved)) return saved;
+      const next = new Map(saved);
+      current.forEach((point, id) => {
+        const old = before.saved.get(id);
+        if (old && next.has(id) && (point.x !== old.x || point.y !== old.y)) next.set(id, point);
+      });
+      return next;
+    });
+  }, [saved, view, folded, direction]);
   const unsavedLayout = !samePositions(positions, saved);
   const arranged = samePositions(positions, layout.positions);
   useEffect(() => {

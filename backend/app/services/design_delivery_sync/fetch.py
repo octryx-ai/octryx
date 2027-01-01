@@ -3,18 +3,15 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import CodeRepository
 from ..error_facts import error_text
-from .bitbucket_fetch import fetch_bitbucket_checkpoints, fetch_bitbucket_releases
-from .github_fetch import fetch_github_checkpoints, fetch_github_releases
-from .gitlab_fetch import fetch_gitlab_checkpoints, fetch_gitlab_releases
-from .scm_common import bitbucket_repo_from_remote, github_repo_from_remote, gitlab_project_from_remote
+from .sources import FetchFn, delivery_sources
 
 _SECRET_PATTERNS = [
     re.compile(r"(?i)(authorization:\s*bearer\s+)[^\s,;]+"),
@@ -47,119 +44,52 @@ async def fetch_delivery_source_items_with_status(
     source_kind: str,
     limit_per_repository: int,
     allowed_providers: set[str],
+    fetchers: Mapping[str, FetchFn] | None = None,
 ) -> DeliverySourceFetchOutcome:
     provider = str(repo.provider or "").strip().lower()
-    repository_name = str(repo.name or repo.id or "")
+    identity = {"provider": provider, "repository_name": str(repo.name or repo.id or ""), "source_kind": source_kind}
     if provider not in allowed_providers:
         return DeliverySourceFetchOutcome(
-            provider=provider,
-            repository_name=repository_name,
-            source_kind=source_kind,
+            **identity,
             items=[],
         )
-    provider_fetchers = {"github": _fetch_github, "bitbucket": _fetch_bitbucket, "gitlab": _fetch_gitlab}
+    source = delivery_sources().get(provider)
+    if source is None:
+        return _failed_outcome(
+            **identity,
+            category="provider_unavailable",
+            retryable=False,
+            error="The repository provider is not installed.",
+        )
     try:
-        fetcher = provider_fetchers.get(provider)
+        repository = source.repository(str(repo.remote_url or ""))
+        if not repository:
+            return _failed_outcome(
+                **identity,
+                category="repository_config_failed",
+                retryable=False,
+                error=f"{source.label} repository remote URL is missing or unsupported.",
+            )
+        fetcher = source.fetchers.get(source_kind)
         if fetcher is not None:
-            outcome = await fetcher(db, repo, repository_name, source_kind, limit_per_repository)
-            if outcome is not None:
-                return outcome
+            fetcher = (fetchers or {}).get(fetcher.__name__) or fetcher
+            items = await fetcher(db, **repository, limit=limit_per_repository)
+            return DeliverySourceFetchOutcome(
+                **identity,
+                items=list(items or []),
+            )
     except Exception as exc:
         return _failed_outcome(
-            provider=provider,
-            repository_name=repository_name,
-            source_kind=source_kind,
+            **identity,
             category=_classify_provider_failure(exc),
             retryable=_is_retryable_provider_failure(exc),
             error=error_text("delivery_source_fetch_failed", exc),
         )
     return _failed_outcome(
-        provider=provider,
-        repository_name=repository_name,
-        source_kind=source_kind,
+        **identity,
         category="unsupported_source_kind",
         retryable=False,
         error=f"Unsupported design delivery source kind: {source_kind}",
-    )
-
-
-def _remote_config_failed(
-    provider: str, repository_name: str, source_kind: str, label: str
-) -> DeliverySourceFetchOutcome:
-    return _failed_outcome(
-        provider=provider,
-        repository_name=repository_name,
-        source_kind=source_kind,
-        category="repository_config_failed",
-        retryable=False,
-        error=f"{label} repository remote URL is missing or unsupported.",
-    )
-
-
-# The provider fetchers below look the fetch functions up in this module's globals at call time: the service binds
-# per-call overrides onto this module, and tests monkeypatch them there. ``None`` means the source kind is unknown.
-async def _fetch_github(
-    db: AsyncSession, repo: CodeRepository, repository_name: str, source_kind: str, limit: int
-) -> DeliverySourceFetchOutcome | None:
-    provider = "github"
-    parsed = github_repo_from_remote(str(repo.remote_url or ""))
-    if not parsed:
-        return _remote_config_failed(provider, repository_name, source_kind, "GitHub")
-    owner, repo_name = parsed
-    if source_kind == "release":
-        items = await fetch_github_releases(db, owner=owner, repo=repo_name, limit=limit)
-        return _ok_outcome(provider, repository_name, source_kind, items)
-    if source_kind == "checkpoint":
-        items = await fetch_github_checkpoints(db, owner=owner, repo=repo_name, limit=limit)
-        return _ok_outcome(provider, repository_name, source_kind, items)
-    return None
-
-
-async def _fetch_bitbucket(
-    db: AsyncSession, repo: CodeRepository, repository_name: str, source_kind: str, limit: int
-) -> DeliverySourceFetchOutcome | None:
-    provider = "bitbucket"
-    parsed = bitbucket_repo_from_remote(str(repo.remote_url or ""))
-    if not parsed:
-        return _remote_config_failed(provider, repository_name, source_kind, "Bitbucket")
-    project_key, repo_slug = parsed
-    if source_kind == "release":
-        items = await fetch_bitbucket_releases(db, project_key=project_key, repo_slug=repo_slug, limit=limit)
-        return _ok_outcome(provider, repository_name, source_kind, items)
-    if source_kind == "checkpoint":
-        items = await fetch_bitbucket_checkpoints(db, project_key=project_key, repo_slug=repo_slug, limit=limit)
-        return _ok_outcome(provider, repository_name, source_kind, items)
-    return None
-
-
-async def _fetch_gitlab(
-    db: AsyncSession, repo: CodeRepository, repository_name: str, source_kind: str, limit: int
-) -> DeliverySourceFetchOutcome | None:
-    provider = "gitlab"
-    project_path = gitlab_project_from_remote(str(repo.remote_url or ""))
-    if not project_path:
-        return _remote_config_failed(provider, repository_name, source_kind, "GitLab")
-    encoded = quote(project_path, safe="")
-    if source_kind == "release":
-        items = await fetch_gitlab_releases(db, project_path=encoded, limit=limit)
-        return _ok_outcome(provider, repository_name, source_kind, items)
-    if source_kind == "checkpoint":
-        items = await fetch_gitlab_checkpoints(db, project_path=encoded, limit=limit)
-        return _ok_outcome(provider, repository_name, source_kind, items)
-    return None
-
-
-def _ok_outcome(
-    provider: str,
-    repository_name: str,
-    source_kind: str,
-    items: list[dict[str, Any]],
-) -> DeliverySourceFetchOutcome:
-    return DeliverySourceFetchOutcome(
-        provider=provider,
-        repository_name=repository_name,
-        source_kind=source_kind,
-        items=list(items or []),
     )
 
 

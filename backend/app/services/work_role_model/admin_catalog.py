@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +19,7 @@ from ...models.runtime.work_role_model import (
     WorkRoleFunctionLink,
 )
 from ...time_utils import utc_now
-from ..access_control import WORKSPACE_NOT_FOUND_MESSAGE, require_visible_workspace, workspace_visible
+from ..access_control import WORKSPACE_NOT_FOUND_MESSAGE
 from . import audit
 from .catalog_scope import (
     CallerScope,
@@ -30,7 +29,8 @@ from .catalog_scope import (
     role_keys_by_function,
     visible_connection_ids,
 )
-from .errors import WorkRoleError, require_scope_admin, version_conflict
+from .errors import WorkRoleError, require_scope_admin, role_locked_for_edit, version_conflict
+from .image_scope import visible_catalog
 from .seeds import PROTECTED_FUNCTIONS
 from .tool_sets import ToolSetError, normalize_entries
 
@@ -64,15 +64,13 @@ def _entries(raw: object) -> list[str]:
 async def _workspace(db: AsyncSession, user: User, workspace_id: str | None) -> str | None:
     if workspace_id is None:
         return None
-    try:
-        await require_visible_workspace(db, user.id, str(workspace_id))
-    except HTTPException:
-        raise WorkRoleError("project_not_found", WORKSPACE_NOT_FOUND_MESSAGE, 404) from None
+    if not await visible_catalog(db, user, str(workspace_id)):
+        raise WorkRoleError("project_not_found", WORKSPACE_NOT_FOUND_MESSAGE, 404)
     return str(workspace_id)
 
 
 async def _visible(db: AsyncSession, user: User, row: Any, missing: WorkRoleError) -> Any:
-    if row is None or (row.project_id and not await workspace_visible(db, user.id, row.project_id)):
+    if row is None or (row.project_id and not await visible_catalog(db, user, row.project_id)):
         raise missing
     return row
 
@@ -318,8 +316,7 @@ async def create_role(db: AsyncSession, user: User, body: dict[str, Any]) -> dic
 
 
 async def update_role(db: AsyncSession, user: User, role_id: str, body: dict[str, Any]) -> dict[str, Any]:
-    row = await _role(db, user, role_id)
-    await require_scope_admin(db, user, row.project_id, "roles")
+    row = await role_locked_for_edit(db, user, await _role(db, user, role_id), "roles")
     if body.get("expected_version") != row.version:
         raise version_conflict("role")
     before = await _role_view(db, user, row.id)
@@ -345,8 +342,7 @@ async def update_role(db: AsyncSession, user: User, role_id: str, body: dict[str
 
 
 async def set_trusted(db: AsyncSession, user: User, role_id: str, body: dict[str, Any]) -> dict[str, Any]:
-    row = await _role(db, user, role_id)
-    await require_scope_admin(db, user, row.project_id, "the trusted flag")
+    row = await role_locked_for_edit(db, user, await _role(db, user, role_id), "the trusted flag")
     if body.get("expected_version") != row.version:
         raise version_conflict("role")
     trusted = body.get("trusted")
@@ -369,8 +365,7 @@ async def set_trusted(db: AsyncSession, user: User, role_id: str, body: dict[str
 
 
 async def delete_role(db: AsyncSession, user: User, role_id: str) -> None:
-    row = await _role(db, user, role_id)
-    await require_scope_admin(db, user, row.project_id, "roles")
+    row = await role_locked_for_edit(db, user, await _role(db, user, role_id), "roles")
     if row.built_in:
         raise WorkRoleError("role_built_in", "A built-in role cannot be deleted; take its functions away instead.",
                             409)

@@ -8,11 +8,12 @@ import subprocess
 
 import pytest
 
+from app.metrics import check_proposal_metrics
 from app.models import CheckProposal, User, WorkflowRun
-from app.services.check_proposals import proof, proof_job, store
-from app.services.check_proposals.rules import CheckProposalRefusedError
+from app.services.check_proposal_store import store
+from app.services.check_proposal_store.rules import CheckProposalRefusedError
+from app.services.check_proposals import proof, proof_job
 from app.services.devices import tool_jobs
-from app.services.observability import check_proposal_metrics
 from tests.devices.device_support import device_with_grant
 from tests.knowledge_evidence_seed_support import seed_member, seed_workspace
 

@@ -8,17 +8,15 @@ from typing import Any
 import httpx
 import pytest
 
-from app.agent.runtime.runtime_errors import (
-    CLASSIFICATION_SOURCE_EXCEPTION_TYPE,
-    classify_runtime_error,
-)
-from app.agent.runtime.runtime_fallback import _chat_with_runtime_fallback
+from app.agent.contracts.error_classification import classify_runtime_error
+from app.agent.contracts.runtime_errors import CLASSIFICATION_SOURCE_EXCEPTION_TYPE
+from app.agent.runtime.runtime_chat import chat_with_runtime_fallback
+from app.services.gateway_contract.errors import LiteLLMGatewayError, gateway_transport_error
 from app.services.governed_agent_run.model_failover import (
     AliasChain,
     ModelFailover,
     dispatch_with_failover,
 )
-from app.services.model_gateway.litellm.errors import LiteLLMGatewayError, gateway_transport_error
 
 _HOST = "gateway.internal.test"
 _MESSAGES = [{"role": "user", "content": "hello"}]
@@ -89,7 +87,7 @@ async def test_a_connect_error_on_the_first_alias_fails_over_to_the_next() -> No
 
     async def dispatch(chain: AliasChain):
         served.append(chain.alias)
-        response, runtime, _attempts = await _chat_with_runtime_fallback(
+        response, runtime, _attempts = await chat_with_runtime_fallback(
             list(chain.runtimes),
             messages=_MESSAGES,
             tools=None,

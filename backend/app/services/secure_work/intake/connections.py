@@ -20,8 +20,8 @@ from ...named_connections.linked_use import (
     resolve_linked,
 )
 from ...named_connections.resolver import connection_config, with_secrets
-from ...tool_config import merge_tool_configs_into_project_config
 from ...tool_config.connection_fields import global_config_for_scope
+from ...workspace_connector_config import merge_tool_configs_into_project_config
 
 SCOPE_WORKSPACE = "workspace"
 SCOPE_GLOBAL = "global"

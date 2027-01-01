@@ -33,14 +33,14 @@ const EXECUTE = { sync_policy: { sync_mode: "execute" } };
 // ---- preview model ------------------------------------------------------------------------------
 
 test("a preview the server marks as refused is blocked: no write claim, no 'nothing is written', Jira's offers listed", () => {
-  const notOffered = transitionPlan(ITEM, EXECUTE, { jira_sync_preview: { sync_back: true, will_mutate_jira: false, transition_available: false,
+  const notOffered = transitionPlan(ITEM, EXECUTE, { source_sync_preview: { sync_back: true, will_mutate_source: false, transition_available: false,
     offered_transitions: [{ name: "Done", to: "Done" }, { name: "Start", to: "In Progress" }], effects: [], transition: "QA" } });
   assert.deepEqual(json(notOffered), {
-    writesToJira: false, effects: [], localReason: null, conflict: null,
+    writesToSource: false, effects: [], localReason: null, conflict: null,
     blocked: "Jira does not offer the mapped transition “QA” from the issue's current status, so applying would be refused before anything is written.",
     offers: ["Done", "Start → In Progress"],
   });
-  const scope = transitionPlan(ITEM, EXECUTE, { jira_sync_preview: { sync_back: true, will_mutate_jira: false, blocked_reason: "scope_not_allowed", effects: [], transition: "QA" } });
+  const scope = transitionPlan(ITEM, EXECUTE, { source_sync_preview: { sync_back: true, will_mutate_source: false, blocked_reason: "scope_not_allowed", effects: [], transition: "QA" } });
   assert.equal(scope.localReason, null);
   assert.match(scope.blocked, /^This item's Jira project is outside the Workspace's allowed Jira projects, so applying would be refused/);
   assert.match(blockedText({ blocked_reason: "issue_locked" }), /^Applying would be refused \(issue_locked\)/, "an unknown reason is still a refusal");
@@ -48,9 +48,9 @@ test("a preview the server marks as refused is blocked: no write claim, no 'noth
   assert.equal(blockedText({ transition_available: null }), null, "unknown is not refused: the preview stands as mapped");
   assert.equal(blockedText({ transition_available: true }), null);
   assert.equal(blockedText(undefined), null);
-  const writes = transitionPlan(ITEM, EXECUTE, { jira_sync_preview: { sync_back: true, will_mutate_jira: true, transition_available: true,
+  const writes = transitionPlan(ITEM, EXECUTE, { source_sync_preview: { sync_back: true, will_mutate_source: true, transition_available: true,
     effects: [{ kind: "status", value: "Done", target_status: "Done" }] } });
-  assert.deepEqual([writes.writesToJira, writes.blocked], [true, null]);
+  assert.deepEqual([writes.writesToSource, writes.blocked], [true, null]);
   assert.deepEqual(offeredTransitions({ offered_transitions: [{ name: "", to: "" }, { name: "Reopen", to: null }, { to: "Done" }] }), ["Reopen", "→ Done"]);
   assert.deepEqual(offeredTransitions({}), []);
 });
@@ -119,7 +119,7 @@ const WORKFLOW = {
 
 test("rendered: a blocked preview shows why and Jira's offers, and offers no Apply", async () => {
   const preview = { valid: true, workflow_id: "wf-1", work_item_id: "wi-1", source_key: "BRD-1", from_state: "intake", to_state: "qa", reason: "",
-    jira_sync_preview: { mode: "dry_run", sync_back: true, will_mutate_jira: false, transition_available: false, transition: "QA",
+    source_sync_preview: { mode: "dry_run", sync_back: true, will_mutate_source: false, transition_available: false, transition: "QA",
       offered_transitions: [{ name: "Done", to: "Erledigt" }], effects: [] }, conflict: { has_conflict: false } };
   const srv = server(() => ({ status: 200, body: { preview, event: {} } }));
   const { WorkItemTransition } = load("chat/work/WorkItemTransition.tsx", { fetch: srv.fetch });

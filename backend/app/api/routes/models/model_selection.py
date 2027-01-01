@@ -8,11 +8,13 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.audit_trail.config_changes import record_admin_config_audit
+
 from ....db import get_db
 from ....models import User
-from ....services.access_control import _user_is_admin, require_existing_workspace, workspace_not_found
-from ....services.admin.governance.admin_config_audit_service import record_admin_config_audit
+from ....services.access_control import require_existing_workspace, user_is_admin, workspace_not_found
 from ....services.auth import get_current_user
+from ....services.data_classification.instance_default import instance_default_for
 from ....services.model_selection.explain import explain_options, explain_turn
 from ....services.model_selection.page import default_and_fallback_page
 from ....services.model_selection.platform_order import ModelOrderError, save_order
@@ -24,7 +26,7 @@ ADMIN_FORBIDDEN = "Platform admin role required"
 
 
 async def _admin(db: AsyncSession, user: User) -> None:
-    if not await _user_is_admin(db, user.id):
+    if not await user_is_admin(db, user.id):
         raise HTTPException(status_code=403, detail=ADMIN_FORBIDDEN)
 
 
@@ -39,8 +41,10 @@ async def put_model_order(
     body: dict[str, Any] = Body(...), user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> dict:
     await _admin(db, user)
+    instance_default, _state, _source = await instance_default_for(db)
     try:
-        change = await save_order(db, model_keys=body.get("models"), fallback=body.get("fallback"), actor_id=user.id)
+        change = await save_order(db, model_keys=body.get("models"), fallback=body.get("fallback"),
+                                  instance_default=instance_default, actor_id=user.id)
     except ModelOrderError as error:
         await db.rollback()
         raise HTTPException(status_code=422, detail={"code": error.code}) from None

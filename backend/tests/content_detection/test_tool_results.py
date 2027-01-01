@@ -12,9 +12,10 @@ from sqlalchemy import select
 from app.models import PolicyDecisionLog
 from app.services.content_detection.examination import RequestBudget
 from app.services.content_routing.tool_results import check_tool_result
-from app.services.policy_engine.decision_log import flush_decision_log
+from app.services.mcp_result_content import mcp_result_checked
+from app.services.policy_evaluation.decision_log import flush_decision_log
 from app.tools.context import ToolContext
-from app.tools.result_content import content_checked, mcp_result_checked
+from app.tools.result_content import content_checked
 from tests.agent_gateway.test_tool_execution_evidence import _post_tool_use
 from tests.model_gateway.test_inbound_anthropic_gateway import ROUTE
 from tests.policy_engine_support import use_custom_policies
@@ -192,7 +193,7 @@ async def test_too_many_strings_make_the_scan_incomplete(client, db, monkeypatch
 
 @pytest.mark.asyncio
 async def test_a_route_obligation_never_applies_to_a_tool_result(client, db):
-    from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+    from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 
     text = MASK_RESULTS.replace('@obligation("mask")', '@obligation("mask_reroute")\n@reroute_to("m")')
     set_policy_runtime(PolicyRuntime(mode="enforce", custom_text=text,
@@ -223,7 +224,7 @@ async def test_the_gateway_policy_check_groups_by_the_tool_that_produced_the_res
 def test_the_gateway_policy_check_fails_closed_when_the_policy_set_cannot_be_evaluated(monkeypatch):
     from app.services.content_routing import client_tool_results
     from app.services.content_security.format_request_body import examine_request_body
-    from app.services.policy_engine.engine import PolicySetInvalidError
+    from app.services.policy_evaluation.engine import PolicySetInvalidError
 
     def broken(_text):
         raise PolicySetInvalidError("synthetic")
@@ -261,9 +262,9 @@ async def test_launcher_report_is_decided_for_the_session_principal(client, db, 
 
 @pytest.mark.asyncio
 async def test_a_tool_result_release_has_one_record_written_after_its_final_disposition(client, db, monkeypatch):
+    from app.services.content_handling.plan import plan_for
     from app.services.content_routing import tool_result_handling, tool_results
-    from app.services.content_security.handling import plan_for
-    from app.services.policy_engine import shadow
+    from app.services.policy_evaluation import shadow
 
     written: list[dict] = []
     monkeypatch.setattr(tool_result_handling, "record_decision", written.append)
@@ -291,8 +292,8 @@ async def test_a_tool_result_release_has_one_record_written_after_its_final_disp
 
 @pytest.mark.asyncio
 async def test_every_release_writes_its_one_record_in_the_finally_and_counts_the_badge_after_it(monkeypatch):
+    from app.services.content_handling.plan import ContentHandlingUnavailableError, plan_for
     from app.services.content_routing import tool_result_handling, tool_results
-    from app.services.content_security.handling import ContentHandlingUnavailableError, plan_for
 
     written: list[dict] = []
     badges: list[dict] = []
@@ -343,8 +344,8 @@ async def test_every_release_writes_its_one_record_in_the_finally_and_counts_the
 
 @pytest.mark.asyncio
 async def test_a_tool_result_check_cancelled_before_its_return_writes_nothing(monkeypatch):
+    from app.services.content_handling.plan import plan_for
     from app.services.content_routing import tool_result_handling, tool_results
-    from app.services.content_security.handling import plan_for
 
     order: list[str] = []
     monkeypatch.setattr(tool_result_handling, "record_decision", lambda entry: order.append("record"))
@@ -376,8 +377,8 @@ async def test_a_tool_result_check_cancelled_before_its_return_writes_nothing(mo
 
 
 def test_a_tool_result_record_states_each_kind_as_the_released_result_carries_it(monkeypatch):
+    from app.services.content_handling.plan import SURFACE_PLATFORM, plan_for
     from app.services.content_routing import tool_result_handling as handling
-    from app.services.content_security.handling import SURFACE_PLATFORM, plan_for
 
     recorded: list[dict] = []
     monkeypatch.setattr(handling, "record_decision", recorded.append)

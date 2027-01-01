@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import COLOR_NAMES, NS_A
+from ..office_open_xml.namespaces import COLOR_NAMES, NS_A
 from .package import PRESENTATION_PART, PresentationPackage
 
 _THEME_COLOR_SLOTS = (

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .schema import (
+from ..policy_evaluation.schema import (
     ACTION_CALL_MODEL,
     ACTION_CALL_TOOL,
     ACTION_READ_CONNECTOR,

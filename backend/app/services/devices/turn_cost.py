@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import LLMModel, LLMProvider
 from ..budget.list_prices import list_price
-from ..budget.model_pricing import ModelPricing, _rate
+from ..budget.model_pricing import ModelPricing
 from ..budget.prompt_cache_charge import PromptTokenSplit, charge_prompt_split
 
 TRANSCRIPT_SOURCE = "transcript"
@@ -36,7 +36,7 @@ async def catalog_pricing(db: AsyncSession, model: str) -> ModelPricing:
         .limit(1)
     )
     row = (await db.execute(stmt)).first()
-    return ModelPricing(_rate(row[0]), _rate(row[1]), _rate(row[2]), _rate(row[3])) if row else ModelPricing()
+    return ModelPricing.from_rates(*row) if row else ModelPricing()
 
 
 async def model_pricing(db: AsyncSession, model: str) -> ModelPricing:
@@ -46,7 +46,7 @@ async def model_pricing(db: AsyncSession, model: str) -> ModelPricing:
     listed = list_price(model)
     if listed is None:
         return ModelPricing()
-    return ModelPricing(_rate(listed.input), _rate(listed.output), _rate(listed.cache_read), _rate(listed.cache_write))
+    return ModelPricing.from_rates(listed.input, listed.output, listed.cache_read, listed.cache_write)
 
 
 def one_hour_writes(usage: dict[str, Any]) -> int:

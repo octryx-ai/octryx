@@ -11,7 +11,7 @@ from types import MappingProxyType
 from typing import Any
 
 from app.services.prompt_catalog import bind_prompt_set, bound_prompt_set
-from app.services.session.turn_execution_snapshot import (
+from app.services.turn_execution_contract import (
     RUNTIME_OUTCOME_FINISHED,
     RUNTIME_OUTCOME_KEY,
     RUNTIME_OUTCOME_STOPPED,

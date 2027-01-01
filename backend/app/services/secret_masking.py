@@ -2,26 +2,12 @@
 
 from __future__ import annotations
 
-import copy
 import json
 from typing import Any
 
+from ..stored_masking import masked, masked_text
+
 SEALED_KEY = "sealed_fields"
-
-
-def masked(value: Any) -> Any:
-    # The caller's object is not changed.
-    from .session_transcripts.redaction import redact_entry
-
-    return redact_entry(copy.deepcopy(value))
-
-
-def masked_text(text: str | None) -> str | None:
-    if not text:
-        return text
-    from .session_transcripts.redaction import redact_text
-
-    return redact_text(text)
 
 
 def mask_payload(value: Any) -> Any:

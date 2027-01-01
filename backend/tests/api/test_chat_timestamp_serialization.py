@@ -3,7 +3,8 @@ from types import SimpleNamespace
 
 from app.services.session.api import _build_message_response, _build_session_response
 from app.time_utils import utc_isoformat
-from app.web._helpers.serialization import _serialize_timestamp
+from app.web.chat._message_page import MessagePageBundle
+from app.web.chat.messages import serialize_message_page
 
 
 def test_utc_isoformat_marks_naive_values_as_utc():
@@ -17,7 +18,17 @@ def test_utc_isoformat_converts_aware_values_to_utc():
 
 
 def test_chat_timestamp_serializer_uses_explicit_utc_marker():
-    assert _serialize_timestamp(datetime(2026, 6, 1, 9, 27, 3)) == "2026-06-01T09:27:03Z"
+    message = SimpleNamespace(
+        id="message-1", role="user", content="Hello", model=None, idempotency_key=None, author_user_id=None,
+        created_at=datetime(2026, 6, 1, 9, 27, 3),
+    )
+    bundle = MessagePageBundle(messages=[message], tool_calls=[], turn_trace_rows=[], feedbacks=[], has_more=False)
+
+    rows, _has_more = serialize_message_page(
+        bundle, session=SimpleNamespace(user_id="user-1", metadata_={}), workspace_root=None, selected_runtime_label=""
+    )
+
+    assert rows[0]["createdAt"] == "2026-06-01T09:27:03Z"
 
 
 def test_session_api_serializes_timestamps_as_explicit_utc():

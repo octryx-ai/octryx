@@ -48,7 +48,7 @@ test("the Workspace settings section content renders the same sections, in order
   const opened = [];
   const sections = [];
   const { ProjectSettingsSectionContent } = loadStubbed("admin/components/projectsTab/ProjectSettingsSectionContent.tsx", SECTIONS, {},
-    { "/adminNavigation": { useAdminNavigation: () => ({ openAdminTab: (tab) => opened.push(tab) }) } });
+    { "/officeCapability": { officeAvailable: true }, "/adminNavigation": { useAdminNavigation: () => ({ openAdminTab: (tab) => opened.push(tab) }) } });
   for (const key of Object.keys(EXPECTED)) {
     const [section, focus = null] = key.split(":");
     const view = create(createElement(ProjectSettingsSectionContent, { ctx: { c: 1 }, project: { id: "p1", name: "Harbor" }, section,
@@ -71,7 +71,7 @@ test("the repository coding setup record loads, edits and saves the setup", asyn
     saveCodingSetup: async (...args) => { if (refuse) throw refuse; saves.push(args); },
     sourceText: (source) => `Knowledge source "${source.name}"`,
   };
-  const { RepositoryCodingSetup } = loadStubbed("admin/components/projectsTab/repositories/RepositoryCodingSetup.tsx", [], {}, { "./workspaceRepositoriesApi": api });
+  const { RepositoryCodingSetup } = loadStubbed("admin/components/projectsTab/repositories/RepositoryCodingSetup.tsx", [], {}, { "/workspaceRepositoriesApi": api });
   let savedCount = 0;
   const repository = { id: "r1", name: "shop", default_branch: "", source: { kind: "knowledge_source", name: "Shop" } };
   const view = await createAsync(createElement(RepositoryCodingSetup, { workspaceId: "w1", repository, onSaved: () => { savedCount += 1; }, onClose: noop }));
@@ -101,7 +101,7 @@ test("the repository coding setup record loads, edits and saves the setup", asyn
   assert.equal(view.root.findAll((node) => node.props.role === "alert" && text(node) === "Nope").length, 1);
 
   const failing = await createAsync(createElement(loadStubbed("admin/components/projectsTab/repositories/RepositoryCodingSetup.tsx", [], {},
-    { "./workspaceRepositoriesApi": { ...api, loadCodingSetup: async () => { throw new Error("Gone"); } } }).RepositoryCodingSetup,
+    { "/workspaceRepositoriesApi": { ...api, loadCodingSetup: async () => { throw new Error("Gone"); } } }).RepositoryCodingSetup,
   { workspaceId: "w1", repository: { ...repository, default_branch: "main", source: { kind: "url", name: "git" } }, onSaved: noop, onClose: noop }));
   includesAll(text(failing.root), ["Loading the coding setup…", "Gone", "main", "git"]);
 });

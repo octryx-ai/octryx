@@ -4,6 +4,8 @@
 // Files a Mac turn wrote (HTML, SVG) are listed under "Files on your Mac" and open there the same way.
 
 import { useState } from "react";
+import { text, useLocale } from "../i18n/index";
+import { KnownText } from "./KnownText";
 import { artifactImageUrl, loadArtifactPage } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
 import type { ClaudeArtifact, ServerArtifact } from "./mobileFilesArtifacts";
@@ -31,20 +33,21 @@ function ServerRow({ item }: { item: ServerArtifact }) {
       <summary>{item.name}</summary>
       {item.kind === "diagram" && <img className="m-file-image" src={artifactImageUrl(item.path)} alt={item.name} />}
       {(item.kind === "page" || item.kind === "office") && html === null && !error && (
-        <p className="m-muted">Loading…</p>
+        <p className="m-muted"><KnownText value="Loading…" /></p>
       )}
       {html !== null && <SandboxedPage html={html} title={item.name} />}
-      {item.kind === "other" && <p className="m-muted">Open it in the web to see this file.</p>}
-      {error && <p className="m-error">{error}</p>}
+      {item.kind === "other" && <p className="m-muted"><KnownText value="Open it in the web to see this file." /></p>}
+      {error && <p className="m-error"><KnownText value={error} /></p>}
     </details>
   );
 }
 
 export function Artifacts({ claude, server }: { claude: ClaudeArtifact[]; server: ServerArtifact[] }) {
+  const title = text(useLocale(), "Artifacts", "Artefakte");
   if (claude.length + server.length === 0) return null;
   return (
-    <section className="m-changes" aria-label="Artifacts">
-      <span className="m-eyebrow">Artifacts · {claude.length + server.length}</span>
+    <section className="m-changes" aria-label={title}>
+      <span className="m-eyebrow">{title} · {claude.length + server.length}</span>
       {claude.map((item) => (
         <p key={item.key} className="m-artifact-link">
           <a href={item.url} target="_blank" rel="noopener noreferrer">

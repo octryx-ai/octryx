@@ -8,10 +8,10 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog
-from app.services.data_classification.policy_matrix import load_classification_policy
+from app.services.data_classification.instance_default import instance_default_for
 from app.services.data_classification.policy_matrix_admin import set_classification_policy
 from app.services.governance.approval_rule import APPROVAL_RULE_CONFIG_KEY
-from app.services.knowledge.projection.workspace_classification_values import instance_default_for
+from app.services.model_gateway.level_policy import load_level_policy
 from app.services.system_config.values import set_system_config_value
 from tests.factories import make_project
 from tests.policy_engine_support import bearer, make_user
@@ -53,7 +53,7 @@ async def test_a_draft_is_reviewed_by_a_second_admin_and_publishing_writes_the_l
     assert "classification:internal:reranker-forbidden" in draft["policy_diff"]["added"]
     internal = next(item["rules"] for item in draft["levels"] if item["level"] == "internal")
     assert internal["reranker_allowed"] is False
-    assert (await load_classification_policy(db)).rules_for("internal").reranker_allowed is True, "nothing live yet"
+    assert (await load_level_policy(db)).rules_for("internal").reranker_allowed is True, "nothing live yet"
 
     submitted = await client.post(f"{ROUTE}/draft/submit", json={"note": "tighten"}, headers=bearer(author))
     assert submitted.status_code == 200, submitted.text
@@ -71,7 +71,7 @@ async def test_a_draft_is_reviewed_by_a_second_admin_and_publishing_writes_the_l
     assert body["draft"] is None and body["published_version"] == version
     assert body["versions"][0]["approved_by"] and body["versions"][0]["state"] == "published"
     db.expire_all()
-    assert (await load_classification_policy(db)).rules_for("internal").reranker_allowed is False
+    assert (await load_level_policy(db)).rules_for("internal").reranker_allowed is False
     assert (await instance_default_for(db))[0] == "confidential"
     audit = (await db.execute(select(AuditLog).where(AuditLog.action == "admin.data_classification.published"))).scalar_one()
     assert audit.details["approval_mode"] == "four_eyes" and audit.details["approved_by"] == reviewer
@@ -88,7 +88,7 @@ async def test_under_single_admin_the_author_approves_their_own_change(client, d
     published = await client.post(f"{ROUTE}/versions/{submitted['draft']['version']}/approve", headers=bearer(admin))
     assert published.status_code == 200, published.text
     db.expire_all()
-    assert (await load_classification_policy(db)).rules_for("internal").device_runs_allowed is False
+    assert (await load_level_policy(db)).rules_for("internal").device_runs_allowed is False
     assert (await db.execute(select(AuditLog).where(AuditLog.action == "governance.four_eyes.self_approval"))).first()
 
 
@@ -105,7 +105,7 @@ async def test_a_rejected_review_returns_to_draft_and_a_discarded_draft_changes_
 
     discarded = await client.delete(f"{ROUTE}/draft", headers=bearer(author))
     assert discarded.status_code == 200 and discarded.json()["draft"] is None
-    assert (await load_classification_policy(db)).rules_for("internal").seat_allowed is True
+    assert (await load_level_policy(db)).rules_for("internal").seat_allowed is True
 
 
 @pytest.mark.asyncio
@@ -122,14 +122,14 @@ async def test_a_failing_saved_test_case_blocks_the_submit(client, db):
     assert refused.json()["detail"]["test_report"]["failed"] == 1
     listing = (await client.get(f"{ROUTE}/versions", headers=bearer(admin))).json()
     assert listing["draft"]["state"] == "draft" and listing["draft"]["test_report"]["ok"] is False
-    assert (await load_classification_policy(db)).rules_for("internal").reranker_allowed is True, "live unaffected"
+    assert (await load_level_policy(db)).rules_for("internal").reranker_allowed is True, "live unaffected"
 
 
 @pytest.mark.asyncio
 async def test_the_model_list_is_not_edited_through_a_draft_and_there_is_no_direct_write(client, db):
     admin = await make_user(db, admin=True)
     await set_classification_policy(db, levels=[{"level": "internal", "rules": {"allowed_model_aliases": ["kept"]}}],
-                                    actor_id=admin)
+                                    actor_id=admin, read_policy=load_level_policy)
     await db.commit()
 
     published = (await client.get(ROUTE, headers=bearer(admin))).json()

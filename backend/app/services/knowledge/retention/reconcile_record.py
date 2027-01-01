@@ -20,7 +20,7 @@ from ....models.project.knowledge_object_retention import (
     KnowledgeObjectReconciliationRun,
 )
 from ....time_utils import utc_now
-from ..identity.workspace import WorkspaceId
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..objects import InventoryObject
 from .governance_lock import lock_workspace_governance
 from .policy import RetentionPolicy

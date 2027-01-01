@@ -10,7 +10,7 @@ import {
   formatBytes,
   processingSteps,
   sourceKeyOf,
-} from "../../src/admin/components/workspaceKnowledge/knowledgeUploadPolicy.ts";
+} from "../../src/features/workspaceKnowledge/knowledgeUploadPolicy.ts";
 
 // backend/app/services/knowledge/ingestion/media_types.py: the stored media types the server accepts.
 const SERVER_TEXT = new Set(["text/plain", "text/markdown", "text/asciidoc", "text/csv", "application/json", "application/xml"]);

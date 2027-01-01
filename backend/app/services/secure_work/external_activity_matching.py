@@ -14,10 +14,11 @@ from ...models import (
     WorkItemChangeUnit,
     WorkPullRequest,
 )
+from ...models.runtime.work_persistence_compat import PAGE_REFERENCES_KEY
 from .external_activity_values import MAX_CANDIDATE_ITEMS, _list, _string, _string_set, _unique
-from .jira_values import object_value
 from .plans.redeclare import SUPERSEDED_UNIT_STATUS
 from .pull_requests.record_identity import in_item_workspace
+from .work_item_values import object_value
 
 
 async def _matching_work_items(
@@ -113,7 +114,7 @@ def _matched_by(
         matched.append("work_item_key")
     issue = object_value(source_payload.get("issue"))
     if issue.get("key") and item.source_key == issue.get("key"):
-        matched.append("jira_issue")
+        matched.append(f"{event.provider_type}_issue")
     branch = _string(source_payload.get("branch"))
     if branch and branch in _string_set(source_fields.get("planned_branches")):
         matched.append("planned_branch")
@@ -166,7 +167,7 @@ def _change_unit_matches(
 
 def _source_ref_matches(source_fields: dict[str, Any], *, values: list[Any]) -> bool:
     references = set()
-    for key in ("source_references", "knowledge_sources", "confluence_pages", "source_evidence"):
+    for key in ("source_references", "knowledge_sources", PAGE_REFERENCES_KEY, "source_evidence"):
         references.update(_flatten_reference_values(source_fields.get(key)))
     return any(_string(value) in references for value in values if _string(value))
 

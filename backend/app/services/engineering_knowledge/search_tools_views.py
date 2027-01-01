@@ -10,6 +10,10 @@ from ...models import (
     EngineeringKnowledgePackVersion,
     EngineeringKnowledgeRetrievalIndex,
 )
+from .pack_evidence import PackEvidence
+
+# A build archives about ten sources with up to 24 facts each.
+_MAX_EVIDENCE_FACTS = 240
 
 
 def _clean_versions(value: dict[str, str] | None) -> dict[str, str]:
@@ -131,16 +135,46 @@ def _version_detail(
     include_items: bool,
     include_sources: bool,
     max_items: int,
+    evidence: PackEvidence | None = None,
 ) -> dict[str, Any]:
     summary = _version_summary(version, matching_items=[], include_match_items=False)
     summary["quality_report"] = dict(version.quality_report or {})
     summary["compatibility_facts"] = dict(version.compatibility_facts or {})
     if include_sources:
         summary["sources"] = [_source_summary(source) for source in version.sources]
+        if evidence is not None:
+            summary["evidence_facts"] = _evidence_fact_summaries(version, evidence)
+            summary["evidence_status"] = _evidence_status(evidence)
     if include_items:
         sorted_items = sorted(version.items, key=lambda item: (item.retrieval_rank, item.title))
         summary["items"] = [_item_detail(item) for item in sorted_items[: max(1, min(int(max_items or 12), 50))]]
     return summary
+
+
+def _evidence_status(evidence: PackEvidence) -> dict[str, Any]:
+    if not evidence.outdated:
+        return {"state": "current" if evidence.sources else "none", "unproven_fact_count": 0}
+    return {
+        "state": "rebuild_required",
+        "unproven_fact_count": len(evidence.outdated),
+        "message": "The evidence archive is missing or no longer proves some facts of this version, so it cannot be "
+        "submitted. Build the pack again with build_engineering_knowledge_pack.",
+    }
+
+
+def _evidence_fact_summaries(version: EngineeringKnowledgePackVersion, evidence: PackEvidence) -> list[dict[str, Any]]:
+    # Only the facts a citation accepts today.
+    ledger = dict(version.manifest or {}).get("evidence_ledger") or []
+    citable = [fact for fact in ledger if isinstance(fact, dict) and evidence.proves([fact.get("fact_id")])]
+    return [
+        {
+            "fact_id": fact["fact_id"],
+            "claim": str(fact.get("claim") or "")[:200],
+            "source_uri": fact.get("source_uri"),
+            "coverage_areas": list(fact.get("coverage_areas") or []),
+        }
+        for fact in citable[:_MAX_EVIDENCE_FACTS]
+    ]
 
 
 def _source_summary(source: EngineeringKnowledgePackSource) -> dict[str, Any]:

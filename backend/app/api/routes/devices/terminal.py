@@ -56,8 +56,9 @@ class CreateSessionRequest(BaseModel):
 
 
 async def _is_active_admin(user_id: str) -> bool:
+    from app.services.authorization.authority import is_global_admin
+
     from ....db import core as db_core
-    from ....services.admin.governance.admin_access_service import is_global_admin
 
     with as_viewer(user_id):
         async with db_core.async_session_factory() as db:

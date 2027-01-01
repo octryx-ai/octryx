@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import User, WorkflowRun
 from ...time_utils import utc_now
 from .documentation import s1_graph as s1
+from .documentation.target import PROVIDER_LABEL
 from .graph import FAILED, NODE_PLATFORM_ACTION, PhasedGraph, PhasedNode, route_values
 from .platform.dispatch import (
     CLASS_ALREADY_EXISTS,
@@ -24,6 +25,7 @@ from .platform.dispatch import (
     CLASS_TOO_LARGE,
     CLASS_TRANSIENT,
     CLASS_WORKSPACE_DIRTY,
+    ToolOutcome,
 )
 from .records import WorkflowRunError, record_event
 from .states import (
@@ -79,7 +81,7 @@ _CLASS_TEXTS = {
     s1.CLASS_NEEDS_CONFIGURATION: "the publication is not configured",
     s1.CLASS_PUBLISH_UNVERIFIED: "the publication may have been sent but could not be proven",
     s1.CLASS_RECONCILE_INCOMPLETE: "the check for an earlier send did not complete",
-    s1.CLASS_PROVIDER_UNAVAILABLE: "Confluence was unavailable",
+    s1.CLASS_PROVIDER_UNAVAILABLE: f"{PROVIDER_LABEL} was unavailable",
     s1.CLASS_PARSE_FAILED: "Knowledge refused the published version",
     s1.CLASS_INDEX_TIMEOUT: "Knowledge did not index the published version in time",
     s1.CLASS_AUDIENCE_UNPROVEN: "the audience receipt did not prove the published page",
@@ -132,6 +134,17 @@ async def enter_pause_node(db: AsyncSession, run: WorkflowRun, graph: PhasedGrap
         "resume": {"kind": "retry_action", "node_id": failure["node_id"]},
     })
     return True
+
+
+async def pause_uncertain_write(db: AsyncSession, run: WorkflowRun, node: PhasedNode, *, action: str,
+                                outcome: ToolOutcome) -> None:
+    from .limits import pause_run
+
+    record_failure(run, node_id=node.id, action=action, reason=outcome.reason, failure_class=outcome.failure_class)
+    await pause_run(db, run, reason=PAUSE_ACTION_FAILED, actor_id=None, detail={
+        "message": f"{node.title} may have been sent: {outcome.reason}", "action_node_id": node.id, "action": action,
+        "failure_class": outcome.failure_class, "failure": dict(run.context[FAILED_ACTION_KEY]),
+        "resume": {"kind": "retry_action", "node_id": node.id}})
 
 
 def _paused_failure(run: WorkflowRun) -> dict[str, Any]:
@@ -234,4 +247,4 @@ def failure_route_errors(graph: PhasedGraph) -> list[dict[str, str]]:
 __all__ = ["ACTION_ADOPT_BRANCH", "ACTION_NEW_BRANCH", "ACTION_OPEN_ANYWAY", "ACTION_RETRY", "DECISIONS",
            "PAUSED_AT_ACTION", "RECOVERABLE",
            "S1_RECOVERABLE", "decide",
-           "enter_pause_node", "failure_route_errors", "pause_actions", "record_failure"]
+           "enter_pause_node", "failure_route_errors", "pause_actions", "pause_uncertain_write", "record_failure"]

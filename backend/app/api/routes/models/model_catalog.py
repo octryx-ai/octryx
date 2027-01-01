@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
 from ....models import User
-from ....services.access_control import _user_is_admin
+from ....services.access_control import user_is_admin
 from ....services.auth import get_current_user
 from ....services.control_plane_service import build_provider_client_kwargs_async
 from ....services.model_catalog.contract import ModelCatalogError
@@ -35,7 +35,7 @@ class AddSelectedRequest(BaseModel):
 
 
 async def _admin(db: AsyncSession, user: User) -> User:
-    if not await _user_is_admin(db, user.id):
+    if not await user_is_admin(db, user.id):
         raise HTTPException(status_code=403, detail=ADMIN_FORBIDDEN)
     return user
 

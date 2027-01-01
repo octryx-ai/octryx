@@ -7,6 +7,8 @@ export type LoadOptions = {
   silent?: boolean;
   // Reads only that session's view, so the reply is drawn without the whole bootstrap.
   sessionOnly?: boolean;
+  // Runs in the same update as the loaded state; never for a load that failed or was superseded.
+  onApplied?: () => void;
 };
 
 export type ChatBootstrapStateArgs = {

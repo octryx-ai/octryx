@@ -23,6 +23,7 @@ from . import (
     transcript_upload,
     transcript_usage,
     turn_processes,
+    wip_permission,
     work_git,
 )
 from .codex_driver import CodexDriver, runs_codex
@@ -58,9 +59,7 @@ def with_pipeline_red(state: LocalState, prepared: Any, prompt: str) -> str:
         summary = path.read_text(encoding="utf-8") if path.is_file() else ""
     except (OSError, ValueError):
         return prompt
-    if not summary:
-        return prompt
-    return f"{prompt}\n\n{summary}"  # the pipeline wrote the platform's header with it (run.launcher.pipeline_red)
+    return f"{prompt}\n\n{summary}" if summary else prompt
 
 
 def session_shim(executable: str | None = None) -> Path:
@@ -135,6 +134,16 @@ class TurnRunner:
                                 workflow_run=offer.get("workflow_run", ""), job_id=offer.get("job_id", ""),
                                 shim=self.shim or session_shim(), **({"engine": "codex"} if runs_codex(offer) else {}))
 
+    async def _prepare_async(self, offer: dict[str, Any]) -> PreparedSession:
+        pending = asyncio.create_task(asyncio.to_thread(self._prepare, offer))
+        try:
+            return await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            with contextlib.suppress(Exception):
+                prepared = await pending
+                await asyncio.to_thread(prepared.close)
+            raise
+
     def _pick_driver(self, offer: dict[str, Any], prepared: PreparedSession) -> Any:
         from .pi_driver import PiDriver, chosen_harness, uses_pi
 
@@ -163,7 +172,7 @@ class TurnRunner:
         emit = self._emitter(turn)
         try:
             try:
-                prepared = await asyncio.to_thread(self._prepare, offer)
+                prepared = await self._prepare_async(offer)
                 await extend_prepared(self.state, prepared, offer)
                 turn.driver = self._pick_driver(offer, prepared)
             except (SessionRefusedError, DriverUnavailableError) as exc:
@@ -183,16 +192,19 @@ class TurnRunner:
                 uploads.bind(str(result["claude_session_id"]))  # a forked turn writes under its own new id
             if turn.stop_reason:
                 result["status"] = turn.stop_reason
+            turn.settle(prepared, result.get("status"))
             await self._report_usage(prepared, offer, result, started, emit)
-            await self._report_work(prepared, offer, started, emit)
+            await self._report_work(turn, prepared, offer, started, emit)
             await engine_state.after_turn(self.state, prepared, offer, result, job_id=turn.job_id,
                                           turn_id=turn.turn_id)
             turn.finished = True
             await self._send(turn.job_id, "turn_finished", {"turn_id": turn.turn_id, **result})
         except OutboxFullError:
+            turn.settle(prepared, "error")
             logger.error("job %s stopped: event buffer full", turn.job_id)
             await self._interrupt(turn)
         except Exception as exc:  # noqa: BLE001 - a failed turn is reported, never crashes the service
+            turn.settle(prepared, "error")
             logger.exception("job %s failed", turn.job_id)
             turn.finished = True
             with contextlib.suppress(OutboxFullError):
@@ -202,13 +214,11 @@ class TurnRunner:
             await self._end_turn(turn, prepared, uploads, emit)
 
     async def _drive(self, turn: Turn, offer: dict[str, Any], prepared: PreparedSession, emit: Emit) -> dict:
-
         async def decide(tool: str, tool_input: dict[str, Any], _tool_use_id: str = "") -> tuple[str, str]:
             return await self._decide(turn, tool, tool_input)
 
         if turn.stop_reason:
             return {"status": turn.stop_reason}
-
         uploader = self._start_audit_upload(prepared, offer)
         offer["prompt"] = with_pipeline_red(self.state, prepared, offer["prompt"])
         offer["prompt"], pack = await asyncio.to_thread(with_context_pack, self.state.root, offer, prepared.session_key)
@@ -252,14 +262,17 @@ class TurnRunner:
         for event in token_profile.events(profile) if profile else []:
             await emit(event)
 
-    async def _report_work(self, prepared: PreparedSession, offer: dict[str, Any], started: float,
+    async def _report_work(self, turn: Turn, prepared: PreparedSession, offer: dict[str, Any], started: float,
                            emit: Emit) -> None:
-        if offer.get("workflow_run") and not work_git.is_item_folder(offer["folder"]):
+        capability = (getattr(prepared, "extra", None) or {}).get("workflow_capability")
+        if (offer.get("workflow_run") and capability in ("change", "deliver")
+                and not work_git.is_item_folder(offer["folder"])):
             # The run's work in progress travels with it (``run_wip``); an item's worktree is merged instead.
             from .run_wip import push_run_wip
 
-            wip = await asyncio.to_thread(push_run_wip, offer["folder"], offer["workflow_run"],
-                                          str((getattr(prepared, "extra", None) or {}).get("commit_trailer") or ""))
+            trailer = str(prepared.extra.get("commit_trailer") or "")  # a capability was read from it above
+            permitted = wip_permission.live_check(self.state, offer, turn.turn_id, self.http_factory)
+            wip = await asyncio.to_thread(push_run_wip, offer["folder"], offer["workflow_run"], trailer, permitted)
             await emit({"kind": "wip_pushed" if wip["state"] in ("pushed", "unchanged") else "wip_failed",
                         **wip})
         # The files this turn changed, by name only: the person opens one from the app on demand.
@@ -270,19 +283,18 @@ class TurnRunner:
 
     async def _end_turn(self, turn: Turn, prepared: PreparedSession | None,
                         uploads: transcript_upload.Running | None, emit: Emit) -> None:
-        if uploads is not None:
-            await asyncio.to_thread(uploads.stop)  # what is left goes once, off the event loop
-        if prepared is not None:
-            mark = turn_processes.mark_of(prepared.env)
-            if mark:
+        async with contextlib.AsyncExitStack() as cleanup:
+            cleanup.callback(self._status)
+            cleanup.callback(self._save_running)
+            cleanup.callback(self.turns.pop, turn.job_id, None)
+            if prepared is not None:
+                cleanup.push_async_callback(asyncio.to_thread, prepared.close)
+            if uploads is not None:
+                await asyncio.to_thread(uploads.stop)
+            if prepared is not None and (mark := turn_processes.mark_of(prepared.env)):
                 ended: list[dict] = []
                 stopped = await asyncio.to_thread(turn_processes.stop_leftovers, mark, record=ended.append)
                 if stopped:
-                    logger.info("job %s: stopped %d app server(s) the turn left running", turn.job_id,
-                                len(stopped))
+                    logger.info("job %s: stopped %d leftover servers", turn.job_id, len(stopped))
                     with contextlib.suppress(Exception):  # the record never fails the turn's end
                         await emit({"kind": "leftovers_stopped", "processes": ended[:20]})
-            prepared.close()
-        self.turns.pop(turn.job_id, None)
-        self._save_running()
-        self._status()

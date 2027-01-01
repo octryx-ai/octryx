@@ -12,9 +12,9 @@ from app.services.agent_gateway.policy_keys import BASELINE_POLICY, POLICY_SOURC
 from ....models import Project
 from ...agent_gateway.policy import build_policy, load_workspace_policy
 from ...governance.approval_rule import load_approval_rule
-from ...policy_engine.engine import cedar_module
-from ...policy_engine.schema import ACTION_READ_PATH, ACTION_RUN_COMMAND, ACTION_WRITE_PATH
-from ...policy_engine.store import published
+from ...policy_evaluation.engine import cedar_module
+from ...policy_evaluation.published_set import published
+from ...policy_evaluation.schema import ACTION_READ_PATH, ACTION_RUN_COMMAND, ACTION_WRITE_PATH
 from .pipeline_checks import checks_of, workspace_pipelines
 
 CODING_ACTIONS = (ACTION_WRITE_PATH, ACTION_READ_PATH, ACTION_RUN_COMMAND)

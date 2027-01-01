@@ -1,8 +1,9 @@
 // The chat sidebar's thread list: loaded pages, server search across all chats and bulk selection.
 
 import type { ThreadGroup } from "../chatThreadTypes";
-import { buildChatSearch } from "./appHelpers";
-import { readJson } from "./chatApiClient";
+import { buildChatSearch } from "../features/shell/appHelpers";
+import { readJson } from "../features/api/chatApiClient";
+import { refreshThreadList } from "./refreshThreadList";
 import { useThreadBulk } from "./useThreadBulk";
 import { useThreadGroupPagination } from "./useThreadGroupPagination";
 import { useThreadSearch } from "./useThreadSearch";
@@ -39,6 +40,7 @@ export function useSidebarThreads({
   const threadBulk = useThreadBulk({
     readJson,
     loadState,
+    refreshThreadList: () => refreshThreadList(setChatState),
     canDeleteThreads,
     threadSearchQuery,
     selectedSessionId,

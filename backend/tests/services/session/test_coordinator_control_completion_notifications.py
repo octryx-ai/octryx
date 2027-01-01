@@ -9,6 +9,7 @@ from app.services.session.run_state import RUN_STATUS_IN_PROGRESS, set_session_r
 from app.services.session.stream import session_stream_manager
 from app.services.session.turn_tasks import CHAT_RUN_TASKS
 from app.time_utils import utc_now
+from tests.support.session_tracking import clear_run_tracking
 
 
 class _FakeWebSocket:
@@ -76,7 +77,7 @@ async def test_post_session_coordinator_control_stop_emits_long_running_completi
         await asyncio.wait_for(cancelled.wait(), timeout=1)
     finally:
         await session_stream_manager.disconnect(root_session.id, websocket)
-        await session_stream_manager.clear_run_tracking(root_session.id)
+        await clear_run_tracking(root_session.id)
 
     assert response.status_code == 200
     event_types = [message["type"] for message in websocket.sent]

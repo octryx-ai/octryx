@@ -11,7 +11,7 @@ export function canReadWorkWith(roles: readonly string[], workspaceCount: number
   return canManageWorkWith(roles) || workspaceCount > 0;
 }
 
-export const MANAGER_ONLY_PAGES = new Set(["work:intake", "coding:rules", "coding:sessions", "coding:pipelines"]);
+export const MANAGER_ONLY_PAGES = new Set(["work:intake", "work:writeback", "coding:rules", "coding:sessions", "coding:pipelines"]);
 
 export function visibleToReader(host: string, key: string): boolean {
   return !MANAGER_ONLY_PAGES.has(`${host}:${key}`);

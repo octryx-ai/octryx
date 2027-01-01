@@ -51,7 +51,8 @@ async def post_plugin_event(install_id: str, request: Request, db: AsyncSession 
 @router.post("/{install_id}/secret", status_code=201)
 async def post_event_secret(install_id: str, user: User = Depends(get_current_user),
                             db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    install = await db.get(PluginInstall, install_id)
+    # Rotation and delivery take their locks in the same order, installation before secret.
+    install = await db.get(PluginInstall, install_id, with_for_update=True, populate_existing=True)
     if install is None or not install.workspace_id or install.status != STATUS_ACTIVE:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     await authorize_workspace(db, current_user=user, workspace_id=install.workspace_id, require_author=True,

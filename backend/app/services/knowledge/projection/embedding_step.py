@@ -7,10 +7,10 @@ from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..embedding.port import MAX_BATCH_TEXTS, EmbeddingError, EmbeddingPurpose, EmbeddingState
 from ..embedding.selection import admit_space
 from ..evidence_index.operations import set_vector_operation
-from ..identity.workspace import WorkspaceId
 from ..ledger.citations import load_spans
 from ..ledger.errors import EvidenceLedgerContractError
 from ..runtime import EvidenceRuntime

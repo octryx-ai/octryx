@@ -2,6 +2,7 @@
 # by content; the tracked binary formats are also declared explicitly.
 * text=auto eol=lf
 *.png binary
+*.pdf binary
 *.docx binary
 *.potx binary
 *.zip binary

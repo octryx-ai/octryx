@@ -6,10 +6,11 @@ from collections.abc import Callable, Mapping
 from copy import deepcopy
 from typing import Any
 
+from app.tool_contracts.visibility import tool_name_is_allowed_by_policy
+
 from ..run_capability.definition_contract import declared_workflow_capability
-from ..workflow_checks.library import ADVISORY_ONLY_TYPES
+from ..workflow_checks.library import ADVISORY_ONLY_TYPES, CHECK_TYPES
 from ..workflow_checks.steps import STEP_MODES, default_step_mode
-from ..workflow_routing.tool_policy import tool_name_is_allowed_by_policy
 
 GRAPH_SCHEMA = "workflow_steps_graph/1"
 STEPS_KEY = "source_steps"
@@ -63,6 +64,12 @@ def _check_node(index: int, raw: Any) -> dict[str, Any]:
         "description": str(check.get("description") or ""),
         "blocking": check.get("blocking") is True and kind not in ADVISORY_ONLY_TYPES,
     }
+
+
+def graph_options() -> dict[str, list[str]]:
+    # What an editor of this graph may put into a check and a step node.
+    return {"check_types": list(CHECK_TYPES), "advisory_check_types": sorted(ADVISORY_ONLY_TYPES),
+            "step_modes": list(STEP_MODES)}
 
 
 def definition_graph(
@@ -130,4 +137,5 @@ __all__ = [
     "GraphShapeError",
     "definition_from_graph",
     "definition_graph",
+    "graph_options",
 ]

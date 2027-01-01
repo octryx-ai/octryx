@@ -23,7 +23,7 @@
       ]
     },
     "operations": {
-      "connector_kinds": ["servicenow", "jira", "kubernetes"]
+      "connector_kinds": []
     }
   },
   "manual": {

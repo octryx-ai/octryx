@@ -1,3 +1,4 @@
+import { SERVICENOW_OIDC_FIELDS } from "../../providers/servicenow/oidcFields";
 import { CredentialInput, FieldError } from "../connectorsTab/ConnectorCredentialInput";
 import {
   SERVICENOW_AUTH_MODES,
@@ -6,7 +7,7 @@ import {
   serviceNowModeFields,
   usesTokenUrl,
 } from "../connectorsTab/serviceNowAuthModel";
-import { OIDC_TEXT, SERVICENOW_OIDC_FIELDS } from "../connectorsTab/oidcClientCredentialsModel";
+import { OIDC_TEXT } from "../connectorsTab/oidcClientCredentialsModel";
 import type { ServiceNowAuthView } from "../connectorsTab/serviceNowAuthModel";
 import { connectorFieldInputId } from "../../secretRebind/useConnectorSecretRebind";
 

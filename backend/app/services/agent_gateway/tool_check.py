@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import posixpath
-import shlex
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from typing import Any
@@ -12,10 +11,13 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Session, ToolCall
+from ..command_analysis.command_match import segment_has_argument, segment_matches
+from ..command_analysis.command_parser import command_segments
+from ..gateway_contract.agent import STATE_ALLOWED, STATE_DENIED, TOOL_CALL_SOURCE_HOOK, TOOL_CALL_STATUS_DENIED
+from ..gateway_contract.shell_tools import SHELL_TOOL_NAMES, runs_shell, shell_command
+from ..gateway_contract.stored_types import HookDenialParameters
 from ..prompt_catalog import render_prompt
 from ..redaction_policy import redact_secret_text
-from .command_match import command_segments, segment_has_argument, segment_matches
-from .contract import STATE_ALLOWED, STATE_DENIED, TOOL_CALL_SOURCE_HOOK, TOOL_CALL_STATUS_DENIED
 from .policy import GatewayPolicy, ToolRule
 from .policy_keys import (
     RULE_COMMAND_ARGUMENT_DENIED,
@@ -23,7 +25,6 @@ from .policy_keys import (
     RULE_COMMAND_REQUIRES_ARGUMENT,
     RULE_PATH_DENIED,
 )
-from .stored_types import HookDenialParameters
 
 DECISION_ALLOW = "allow"
 DECISION_DENY = "deny"
@@ -31,25 +32,6 @@ DECISION_DENY = "deny"
 REASON_NO_RULE_MATCHED = "no_rule_matched"
 REASON_TOOL_RULE_DENIED = "tool_rule_denied"
 REASON_COMMAND_UNPARSEABLE = "command_unparseable"
-
-# Tools that run a shell command: Claude Code's Bash and Monitor (Codex's exec arrives as Bash), the platform's
-# own bash and Codex's raw shell in recorded calls. Every judge and every evidence reads the command through
-# ``shell_command``, never by a tool name of its own (``tests/guards/test_shell_command_contract``).
-SHELL_TOOL_NAMES = frozenset({"Bash", "Monitor", "bash", "shell"})
-
-
-def runs_shell(tool_name: Any) -> bool:
-    return str(tool_name or "") in SHELL_TOOL_NAMES
-
-
-def shell_command(tool_name: Any, tool_input: Any) -> str | None:
-    # None: the call runs no shell command. Recorded calls keep it under command or Codex's cmd, as text or argv.
-    if not runs_shell(tool_name):
-        return None
-    given = tool_input if isinstance(tool_input, dict) else {}
-    value = given.get("command") or given.get("cmd") or ""
-    return shlex.join(str(part) for part in value) if isinstance(value, list) else str(value)
-
 
 PATH_FIELDS = ("file_path", "path", "notebook_path")
 COMMAND_RULE_KINDS = frozenset(

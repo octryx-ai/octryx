@@ -4,7 +4,8 @@ from __future__ import annotations
 
 
 def _secure_work() -> dict[str, str]:
-    from app.services.secure_work.coding.verification_contract import verification_contract_prompt_lines
+    from app.services.prompt_catalog import render_prompt
+    from app.services.workflow_contracts.governed_coding import verification_contract_prompt_lines
 
     contracts = {
         "none": None,
@@ -16,7 +17,7 @@ def _secure_work() -> dict[str, str]:
     }
     outputs: dict[str, str] = {}
     for name, contract in contracts.items():
-        outputs[f"secure_work:verification:{name}"] = "\n".join(verification_contract_prompt_lines(contract))
+        outputs[f"secure_work:verification:{name}"] = "\n".join(verification_contract_prompt_lines(contract, render_prompt=render_prompt))
     return outputs
 
 

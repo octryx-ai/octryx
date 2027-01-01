@@ -3,9 +3,9 @@
 // a value (a reason, a number, where it runs) shows its field above its button.
 
 import { useState } from "react";
-import { runActionsInOrder } from "../chat/workflowRun/runCardModel";
-import { actionReady, runActionRequest } from "../chat/workflowRun/workflowRunRequests";
-import { type RunAction, type RunActionValue, type WorkflowRun } from "../chat/workflowRun/workflowRunTypes";
+import { runActionsInOrder } from "../chat/workflowRun/api";
+import { actionReady, runActionRequest } from "../features/workflowRun/workflowRunRequests";
+import type { RunAction, RunActionInput, RunActionValue, WorkflowRun } from "../features/workflowRun/workflowRunTypes";
 import { postRunAction } from "./mobileApi";
 import { type MobileError } from "./mobileSession";
 import { runRefusalText } from "./mobileTasksModel";
@@ -49,6 +49,49 @@ export function RunActions({
   );
 }
 
+/** The field of the value an action needs, by its kind. */
+function ActionField({ input, value, setValue }: {
+  input: RunActionInput;
+  value: RunActionValue;
+  setValue: (value: RunActionValue) => void;
+}) {
+  return (
+    <>
+      {input.kind === "text" && (
+        <label className="m-field">
+          <span>{input.label}</span>
+          <textarea rows={2} value={String(value ?? "")} onChange={(event) => setValue(event.target.value)} />
+        </label>
+      )}
+      {input.kind === "number" && (
+        <label className="m-field">
+          <span>{input.label}</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={input.min}
+            max={input.max}
+            value={Number(value ?? input.default)}
+            onChange={(event) => setValue(Number(event.target.value))}
+          />
+        </label>
+      )}
+      {input.kind === "runtime_target" && (
+        <label className="m-field">
+          <span>{input.label}</span>
+          <select value={String(value ?? "")} onChange={(event) => setValue(event.target.value)}>
+            {input.options.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
 export function RunActionForm({
   run,
   action,
@@ -87,37 +130,7 @@ export function RunActionForm({
   const tone = isDanger(action) ? "m-danger" : primary ? "m-primary" : "m-secondary";
   return (
     <div className="m-action">
-      {input?.kind === "text" && (
-        <label className="m-field">
-          <span>{input.label}</span>
-          <textarea rows={2} value={String(value ?? "")} onChange={(event) => setValue(event.target.value)} />
-        </label>
-      )}
-      {input?.kind === "number" && (
-        <label className="m-field">
-          <span>{input.label}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={input.min}
-            max={input.max}
-            value={Number(value ?? input.default)}
-            onChange={(event) => setValue(Number(event.target.value))}
-          />
-        </label>
-      )}
-      {input?.kind === "runtime_target" && (
-        <label className="m-field">
-          <span>{input.label}</span>
-          <select value={String(value ?? "")} onChange={(event) => setValue(event.target.value)}>
-            {input.options.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {input && <ActionField input={input} value={value} setValue={setValue} />}
       <button type="button" className={`${tone} m-full`} disabled={busy || !ready} onClick={() => void send()}>
         {busy ? "Sending…" : (label ?? action.label)}
       </button>

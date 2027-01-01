@@ -1,10 +1,8 @@
-"""No import cycle runs when the app loads, and the cycle of packages (imports inside functions included) never grows."""
+"""No import cycle runs when the app loads, and package imports stay acyclic inside functions too."""
 
 from __future__ import annotations
 
-import warnings
-
-from tests.guards._import_cycles import PACKAGE_CYCLE_BASELINE, import_time_cycles, largest_package_cycle
+from tests.guards._import_cycles import import_time_cycles, largest_package_cycle
 from tests.guards._import_graph import app_sources, index_sources
 
 
@@ -13,10 +11,7 @@ def test_no_module_level_import_cycle() -> None:
 
 
 def test_the_package_cycle_only_shrinks() -> None:
-    size = len(largest_package_cycle(index_sources(app_sources())))
-    assert size <= PACKAGE_CYCLE_BASELINE, f"the package cycle grew to {size}: break the new import instead"
-    if size < PACKAGE_CYCLE_BASELINE:
-        warnings.warn(f"can be lowered: PACKAGE_CYCLE_BASELINE {PACKAGE_CYCLE_BASELINE} -> {size}", stacklevel=1)
+    assert largest_package_cycle(index_sources(app_sources())) == []
 
 
 def test_mutation_two_modules_importing_each_other_at_load_are_a_cycle() -> None:

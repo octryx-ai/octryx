@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import BuiltInToolConfig, ConnectorNamedConnection, Project, Scheduler, Task, User
+from app.services.knowledge.sources.sync.connection_usage import knowledge_connector_usage
 from app.services.named_connections.usage import connection_usage
 from app.services.secure_work.intake.connections import require_intake_connection
 from app.services.secure_work.jira.jira_sync import run_jira_work_item_sync
@@ -42,7 +43,7 @@ async def test_a_named_connection_confines_the_intake_and_a_gone_one_blocks_the_
         "name": "Ops", "project_id": project_id, "connection_id": named_id, "filters": {"project_keys": ["OPS"]}})
     assert created["connection_id"] == named_id
     await db.commit()
-    usage = await connection_usage(db, "jira", project_id, [named_id])
+    usage = await connection_usage(db, "jira", project_id, [named_id], knowledge_usage=knowledge_connector_usage)
     assert [entry["name"] for entry in usage[named_id]["work_intakes"]] == ["Ops"]
     await db.execute(sa.delete(ConnectorNamedConnection).where(ConnectorNamedConnection.id == named_id))
     await db.commit()
@@ -69,7 +70,7 @@ async def test_a_schedule_preset_drives_the_scheduler(db):
     project_id, admin, _ = await _setup(db)
     created = await create_jira_sync_config(db, current_user=admin, payload={
         "name": "Hourly", "project_id": project_id, "connection_id": "default", "filters": {"project_keys": ["CLM"]},
-        "sync_options": {"schedule": {"preset": "hourly"}}})
+        "sync_options": {"schedule": {"preset": "hourly"}}, "is_active": True})
     assert created["sync_options"]["schedule"] == {"preset": "hourly", "cron": None}
     task = next(row for row in (await db.execute(select(Task))).scalars() if (row.config or {}).get("sync_config_id") == created["id"])
     scheduler = (await db.execute(select(Scheduler).where(Scheduler.task_id == task.id))).scalar_one()

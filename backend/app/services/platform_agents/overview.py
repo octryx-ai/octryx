@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentDefinition
-from .catalog import PLATFORM_AGENT_KEYS
+from ..platform_agent_contracts.identity import PLATFORM_AGENT_KEYS
 
 
 async def platform_agents_overview(db: AsyncSession) -> list[dict[str, Any]]:

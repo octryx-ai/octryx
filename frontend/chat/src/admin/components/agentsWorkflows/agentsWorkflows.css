@@ -102,7 +102,12 @@
   .aw-cards thead { display: none; }
   .aw-cards, .aw-cards tbody, .aw-cards tr, .aw-cards td { display: block; width: 100%; }
   .aw-cards tr { border-bottom: 1px solid var(--border-soft); padding: 0.5rem 0; }
-  .aw-cards td { border-bottom: 0 !important; padding: 0.25rem 0.75rem; }
+  .admin-panel__table.aw-cards td {
+    height: auto;
+    overflow-wrap: anywhere;
+    border-bottom: 0;
+    padding: 0.25rem 0.75rem;
+  }
   .aw-cards td[data-l]::before {
     content: attr(data-l); display: block; font-size: var(--ds-text-2xs); font-weight: var(--ds-weight-strong); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
   }

@@ -108,8 +108,8 @@ async def test_a_run_past_its_budget_pauses_and_refuses_every_further_call(db):
 
 @pytest.mark.asyncio
 async def test_the_seat_route_refuses_a_run_past_its_budget_with_the_reason(db):
+    from app.services.gateway_requests.run_limits import run_limited_body
     from app.services.model_gateway.inbound.refusals import InboundRefusal
-    from app.services.model_gateway.inbound.run_limits import run_limited_body
 
     run, session_id, admin = await _haiku_run(db)
     run.limits = {**dict(run.limits or {}), "budget": {"cost_usd": 0.01}}

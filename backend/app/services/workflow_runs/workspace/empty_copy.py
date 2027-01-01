@@ -18,7 +18,8 @@ def _local_copy(run: WorkflowRun) -> Path | None:
 async def _restored_copy(db: Any, run: WorkflowRun) -> Path | None:
     import logging
 
-    from ..platform.repo_ref import TOOLS, parse_repository
+    from ...repository_identity import parse_repository
+    from ..platform.repo_ref import TOOLS
     from ..platform.scm import dispatch_tool
 
     if db is None:

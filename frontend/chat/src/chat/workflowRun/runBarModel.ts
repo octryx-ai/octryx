@@ -1,5 +1,5 @@
-import type { RunRuntimeTarget } from "./runtimeTargetModel";
-import type { RunAction, WorkflowRun } from "./workflowRunTypes";
+import type { RunRuntimeTarget } from "../../features/workflowRun/runtimeTargetModel";
+import type { RunAction, WorkflowRun } from "../../features/workflowRun/workflowRunTypes";
 
 const ACRONYMS = new Set(["tdd", "ci", "cd", "pr", "aws", "api", "ui", "ux", "qa", "sla", "itsm"]);
 

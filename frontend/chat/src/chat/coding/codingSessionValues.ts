@@ -1,7 +1,7 @@
 // Value readers shared by the coding session model: named values, counts, records, latest plan/session/event.
 import type { CodingAgentChatSession } from "./codingTypes";
 import type { WorkChangePlan } from "../work/workChangePlanTypes";
-import type { WorkStateEvent } from "../work/workSyncWorkflowTypes";
+import type { WorkStateEvent } from "../../features/work/workSyncWorkflowTypes";
 
 export type UnknownRecord = Record<string, unknown>;
 export function latestAgentSessions(agentSessions: CodingAgentChatSession[]): CodingAgentChatSession[] {

@@ -12,6 +12,7 @@ from ....db import get_db
 from ....models import User
 from ....schemas.core.workspace_ref import WorkspaceId
 from ....services.access_control import require_project_access
+from ....services.approval_resolution.self_approval import self_approve_review
 from ....services.auth import get_current_user
 from ....services.model_policy import policies as model_policies
 from ....services.model_policy.serialization import serialize_policy, serialize_policy_revision
@@ -133,7 +134,7 @@ async def publish_policy_revision(
     with refusals_as_http():
         gate = await model_policies.publish_policy_revision(
             db, policy=policy, revision=row, approval_id=body.governance_approval_id, user=current_user,
-            self_approve=body.self_approve,
+            self_approve=self_approve_review if body.self_approve else None,
         )
     return {"revision": serialize_policy_revision(row), "approval_gate": gate}
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +40,12 @@ class SelfApprovalRefusedError(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+class SelfApproval(Protocol):
+    # A one-step publish supplies the approval service operation that checks and resolves the review.
+
+    async def __call__(self, db: AsyncSession, approval_id: str | None, *, actor_id: str) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -123,27 +129,6 @@ async def decide_four_eyes(
     )
 
 
-async def self_approve_pending(db: AsyncSession, approval: Approval, *, actor_id: str) -> Approval:
-    from ..approval.resolution_service import decide_pending_approval
-
-    if await self_approval_source(db) is None or str(approval.requested_by or "") != str(actor_id):
-        raise SelfApprovalRefusedError(REFUSAL_SELF_APPROVAL_NOT_ALLOWED)
-    decided = await decide_pending_approval(
-        db, approval_id=approval.id, resolved_by=actor_id, status="approved", reason=SELF_APPROVAL_REASON
-    )
-    if decided is None:
-        raise SelfApprovalRefusedError(REFUSAL_NOT_PENDING)
-    return decided
-
-
-async def self_approve_review(db: AsyncSession, approval_id: str | None, *, actor_id: str) -> str:
-    approval = await db.get(Approval, approval_id) if approval_id else None
-    if approval is None:
-        raise SelfApprovalRefusedError(REFUSAL_REVIEW_MISSING)
-    await self_approve_pending(db, approval, actor_id=actor_id)
-    return approval.id
-
-
 def record_self_approval_audit(
     db: AsyncSession,
     decision: FourEyesDecision,
@@ -181,6 +166,7 @@ __all__ = [
     "FOUR_EYES_STATUSES",
     "SELF_APPROVAL_AUDIT_ACTION",
     "FourEyesDecision",
+    "SelfApproval",
     "SelfApprovalRefusedError",
     "decide_four_eyes",
     "dev_self_approval_permitted",
@@ -188,6 +174,4 @@ __all__ = [
     "record_self_approval_audit",
     "recorded_approval_mode",
     "self_approval_source",
-    "self_approve_pending",
-    "self_approve_review",
 ]

@@ -4,7 +4,7 @@
 // - backend/app/services/web_search/patterns.py (normalize_pattern),
 // - backend/app/services/web_search/registry.py (put_source re-decides an existing pattern in the same scope).
 
-import type { TrustedSource, WebSearchOverview } from "../../admin/components/workspaceKnowledge/workspaceKnowledgeTypes";
+import type { TrustedSource, WebSearchOverview } from "../../features/workspaceKnowledge/workspaceKnowledgeTypes";
 
 export const MAX_PATTERN_CHARS = 300;
 export const MIN_PATTERN_CHARS = 4;
@@ -52,9 +52,14 @@ export function normalizeSourcePattern(raw: string): string | null {
 }
 
 // Why a pattern needs a fix before it is sent; null when it looks acceptable (the server still decides).
-export function patternProblem(raw: string): string | null {
+export function patternProblem(raw: string, locale = "en"): string | null {
   const text = raw.trim();
   if (!text) return null;
+  if (locale === "de") {
+    if (text.length > MAX_PATTERN_CHARS) return `Maximal ${MAX_PATTERN_CHARS} Zeichen sind erlaubt.`;
+    if (text.includes("*")) return "Ein Host schliesst Subdomains ein, ein Pfad alle Unterseiten. Entfernen Sie die Platzhalter.";
+    return normalizeSourcePattern(text) === null ? "Geben Sie einen Host mit optionalem Pfad ein." : null;
+  }
   if (text.length > MAX_PATTERN_CHARS) return `A website pattern can have at most ${MAX_PATTERN_CHARS} characters.`;
   if (text.includes("*")) return "Wildcards are not needed: a host covers its subdomains and a path covers everything below it.";
   if (normalizeSourcePattern(text) === null) return "Enter a host such as docs.spring.io, optionally with a path.";
@@ -70,8 +75,13 @@ export function existingEntry(
   return sources.find((source) => source.scope === scope && source.pattern === canonical) ?? null;
 }
 
-export function redecisionWarning(existing: TrustedSource | null, decision: SourceDecision): string | null {
+export function redecisionWarning(existing: TrustedSource | null, decision: SourceDecision, locale = "en"): string | null {
   if (!existing) return null;
+  if (locale === "de") {
+    const state = { trusted: "freigegeben", blocked: "gesperrt", proposed: "vorgeschlagen" };
+    const before = `${existing.pattern} ist bereits ${state[existing.state]}.`;
+    return existing.state === decision ? `${before} Speichern ersetzt Produkte und Begründung.` : `${before} Nach dem Speichern ist die Website ${state[decision]}.`;
+  }
   if (existing.state === decision) {
     return `${existing.pattern} is already ${STATE_LABELS[existing.state].toLowerCase()}. Saving replaces its products and reason.`;
   }

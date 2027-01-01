@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { countParts, nameWords } from "../../src/admin/components/workspaceKnowledge/sources/sourceState.ts";
+import { countParts, nameWords } from "../../src/features/workspaceKnowledge/sources/sourceState.ts";
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/admin/components/workspaceKnowledge/sources");
 const CSS = fs.readFileSync(path.join(DIR, "knowledge-sources.css"), "utf8");
@@ -34,7 +34,7 @@ test("Reads takes the width that is left and cuts a long address with an ellipsi
 
 test("no column claims the whole width, Items and Last sync may wrap, State keeps one line", () => {
   assert.doesNotMatch(LIST, /grow: true/);
-  assert.match(LIST, /\{ key: "items", header: "Items", align: "end"/);
-  assert.match(LIST, /\{ key: "synced", header: "Last sync", render/);
-  assert.match(LIST, /\{ key: "state", header: "State", nowrap: true/);
+  assert.match(LIST, /\{ key: "items", header: head\.items, align: "end"/);
+  assert.match(LIST, /\{ key: "synced", header: head\.synced, render/);
+  assert.match(LIST, /\{ key: "state", header: head\.state, nowrap: true/);
 });

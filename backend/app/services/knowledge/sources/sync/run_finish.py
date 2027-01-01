@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .....models import AuditLog
 from .....models.project.knowledge_source_sync import (
+    CONNECTOR_KIND_GIT_REPOSITORY,
     RUN_STATE_COMPLETED,
     KnowledgeSourceConnector,
     KnowledgeSourceSyncRun,
@@ -15,6 +16,7 @@ from .....models.project.knowledge_source_sync import (
 from .....time_utils import utc_now
 from ...structured.build import refresh_after_sync
 from .contract import REASON_REMOVED_AT_SOURCE
+from .git_products import refresh_repository_products
 from .items import ConnectorRef, retire_item, served_items_unseen_in
 from .run_report import RunReport, current_withheld
 
@@ -29,6 +31,8 @@ async def _reconcile(db: AsyncSession, ref: ConnectorRef, pass_number: int, repo
         external_id = state.external_id
         await retire_item(db, state, withheld=False, outcome=REASON_REMOVED_AT_SOURCE)
         report.record(external_id, "retired", reason=REASON_REMOVED_AT_SOURCE)
+    if ref.kind == CONNECTOR_KIND_GIT_REPOSITORY:
+        await refresh_repository_products(db, project_id=ref.project_id, connector_id=ref.id)
     await db.commit()
 
 

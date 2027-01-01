@@ -6,6 +6,7 @@ from app.models import BackgroundWorkerRunState
 from app.services.notification_delivery.worker import NotificationDeliveryWorker
 from app.services.outbound_webhook.worker import OutboundWebhookWorker
 from app.services.secret.service import SecretExpiryWorker
+from app.services.workspace_integrations.invocations.callbacks import process_invocation_callbacks
 
 
 @pytest.mark.asyncio
@@ -33,7 +34,7 @@ async def test_delivery_workers_persist_empty_success_run_state(db):
     session_factory = async_sessionmaker(db.bind, class_=AsyncSession, expire_on_commit=False)
 
     notification_worker = NotificationDeliveryWorker(session_factory)
-    outbound_worker = OutboundWebhookWorker(session_factory)
+    outbound_worker = OutboundWebhookWorker(session_factory, process_callbacks=process_invocation_callbacks)
 
     assert await notification_worker.run_once() == 0
     assert await outbound_worker.run_once() == 0

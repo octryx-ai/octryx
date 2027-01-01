@@ -5,39 +5,18 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db.touch import touch_if_stale
-from ...models import AuditLog, MobileDevice, User
+from ...models import AuditLog, MobileDevice
 from ...models.security.mobile import MOBILE_ACTIVE, MOBILE_REVOKED
-from ...models.security.oauth_provider import OAuthGrant
 from ...time_utils import ensure_utc, utc_now, utc_now_aware
 from ..data_access import bind_request_viewer
-from ..devices.login_validity import login_expires_at, login_validity
-from ..oauth_provider.flows import _login_session_alive
-from .contract import AUDIT_DEVICE_REVOKED, REASON_LOGIN_EXPIRED, REASON_NOT_FOUND, REASON_NOT_PAIRED, REASON_REVOKED
+from ..login_state.device_validity import login_expires_at
+from ..phone_access.phones import phone_refusal, revoke_user_phones
+from .contract import AUDIT_DEVICE_REVOKED, REASON_NOT_FOUND, REASON_NOT_PAIRED
 from .pairing import secret_hash
-
-
-async def phone_refusal(db: AsyncSession, device: MobileDevice | None, *, validity: timedelta | None = None) -> str:
-    if device is None:
-        return REASON_NOT_PAIRED
-    if device.status != MOBILE_ACTIVE:
-        return REASON_REVOKED
-    owner = await db.get(User, device.owner_user_id)
-    if owner is None or not owner.is_active:
-        return REASON_REVOKED
-    # The octryx-claude login the phone was paired from: revoking it (logout, admin, credential change) ends the phone.
-    grant = await db.get(OAuthGrant, device.grant_id) if device.grant_id else None
-    if grant is None or grant.revoked_at is not None or grant.user_id != device.owner_user_id:
-        return REASON_REVOKED
-    # ... and the web login that login is tied to: signing out of the platform (or its expiry) ends the phone too.
-    if not await _login_session_alive(db, grant.platform_refresh_token_id):
-        return REASON_LOGIN_EXPIRED
-    if login_expires_at(device.created_at, validity or await login_validity(db)) <= utc_now_aware():
-        return REASON_LOGIN_EXPIRED
-    return ""
 
 
 async def resolve_phone(db: AsyncSession, secret: str) -> MobileDevice | str:
@@ -78,15 +57,6 @@ async def revoke_phone(db: AsyncSession, device: MobileDevice, *, actor_id: str,
     device.revoked_by, device.revoke_reason = actor_id, reason[:200]
     db.add(AuditLog(user_id=device.owner_user_id, action=AUDIT_DEVICE_REVOKED, resource_type="mobile_device",
                     resource_id=device.id, details={"reason": reason[:200], "actor_user_id": actor_id}))
-    await db.flush()
-
-
-async def revoke_user_phones(db: AsyncSession, *, user_id: str, reason: str) -> None:
-    await db.execute(
-        update(MobileDevice)
-        .where(MobileDevice.owner_user_id == user_id, MobileDevice.status == MOBILE_ACTIVE)
-        .values(status=MOBILE_REVOKED, revoked_at=utc_now(), revoked_by=user_id, revoke_reason=reason[:200])
-    )
     await db.flush()
 
 

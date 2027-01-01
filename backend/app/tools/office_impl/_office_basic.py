@@ -9,23 +9,19 @@ from typing import Any
 from app.tools.context import ToolContext
 
 from ...services.office.documents import office_document_type
-from ...services.office.engine import api as office_engine
-from ...services.office.engine.package import is_template
 from ...services.office.render import render_check
 from ...services.office.slide_checks import slide_gate_check
 from ._office_core_helpers import (
-    _artifact_for_path,
     _engine,
-    _resolve_path,
     _resolve_template_for_output,
     _template_path_refusal,
-    _workspace_root,
 )
+from .workspace_files import artifact_for_path, resolve_path, workspace_root
 
 
 def _with_artifact(result: dict[str, Any], context: ToolContext, resolved: Path) -> dict[str, Any]:
     if resolved.exists():
-        result["artifacts"] = [_artifact_for_path(context, resolved)]
+        result["artifacts"] = [artifact_for_path(context, resolved)]
     return result
 
 
@@ -38,6 +34,9 @@ class CreateOfficeDocumentTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+        from octryx_office import is_template
+
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
             return {"error": "file_path is required"}
@@ -48,7 +47,7 @@ class CreateOfficeDocumentTool:
         refusal = _template_path_refusal(context, template_path)
         if refusal:
             return refusal
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         resolved.parent.mkdir(parents=True, exist_ok=True)
         doc_type = requested_type or office_document_type(resolved)
         template_resolved: Path | None = None
@@ -74,7 +73,7 @@ class CreateOfficeDocumentTool:
         else:
             result = await _engine(office_engine.create, resolved, requested_type)
         result["file_path"] = str(resolved)
-        result["relative_path"] = str(resolved.relative_to(_workspace_root(context)))
+        result["relative_path"] = str(resolved.relative_to(workspace_root(context)))
         return _with_artifact(result, context, resolved)
 
 
@@ -86,11 +85,13 @@ class ReadOfficeDocumentTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         mode = str(params.get("view") or "text").strip().lower() or "text"
         if not file_path:
             return {"error": "file_path is required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         return await _engine(
             office_engine.view,
             resolved,
@@ -106,10 +107,12 @@ class GetOfficeDocumentInfoTool:
     description = "Get Office document stats such as paragraphs, words, sheets, or slides."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
             return {"error": "file_path is required"}
-        return await _engine(office_engine.view, _resolve_path(context, file_path), "stats")
+        return await _engine(office_engine.view, resolve_path(context, file_path), "stats")
 
 
 class ValidateOfficeDocumentTool:
@@ -121,10 +124,12 @@ class ValidateOfficeDocumentTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         if not file_path:
             return {"error": "file_path is required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         result = await _engine(
             office_engine.view,
             resolved,
@@ -148,12 +153,14 @@ class GetOfficeElementTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         element_path = str(params.get("path") or "").strip()
         depth = int(params.get("depth") or 2)
         if not file_path or not element_path:
             return {"error": "file_path and path are required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         return await _engine(office_engine.get, resolved, element_path, max(1, min(depth, 6)))
 
 
@@ -165,11 +172,13 @@ class QueryOfficeElementsTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         selector = str(params.get("selector") or "").strip()
         if not file_path or not selector:
             return {"error": "file_path and selector are required"}
-        return await _engine(office_engine.query, _resolve_path(context, file_path), selector)
+        return await _engine(office_engine.query, resolve_path(context, file_path), selector)
 
 
 class SetOfficePropertyTool:
@@ -177,6 +186,8 @@ class SetOfficePropertyTool:
     description = "Set one or more Office document properties (text, style, font, color, fill, geometry, value) on a selected node."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         target_path = str(params.get("path") or "").strip()
         properties = params.get("properties") or {}
@@ -184,7 +195,7 @@ class SetOfficePropertyTool:
             return {"error": "file_path and path are required"}
         if not isinstance(properties, dict) or not properties:
             return {"error": "properties object is required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         result = await _engine(office_engine.set_properties, resolved, target_path, properties)
         return _with_artifact(result, context, resolved)
 
@@ -202,6 +213,8 @@ class AddOfficeElementTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         parent_path = str(params.get("parent_path") or "").strip()
         element_type = str(params.get("element_type") or "").strip()
@@ -209,10 +222,10 @@ class AddOfficeElementTool:
         properties = dict(params.get("properties") or {}) if isinstance(params.get("properties"), dict) else {}
         if not file_path or not parent_path or not element_type:
             return {"error": "file_path, parent_path, and element_type are required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         if element_type.strip().lower() == "picture" and str(properties.get("path") or "").strip():
             # Pictures come from the workspace only.
-            properties["path"] = str(_resolve_path(context, str(properties["path"])))
+            properties["path"] = str(resolve_path(context, str(properties["path"])))
         index = params.get("index")
         result = await _engine(
             office_engine.add,
@@ -231,11 +244,13 @@ class RemoveOfficeElementTool:
     description = "Remove an element from an Office document."
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+
         file_path = str(params.get("file_path") or "").strip()
         target_path = str(params.get("path") or "").strip()
         if not file_path or not target_path:
             return {"error": "file_path and path are required"}
-        resolved = _resolve_path(context, file_path)
+        resolved = resolve_path(context, file_path)
         result = await _engine(office_engine.remove, resolved, target_path)
         return _with_artifact(result, context, resolved)
 
@@ -248,6 +263,9 @@ class FillOfficeTemplateTool:
     )
 
     async def execute(self, params: dict, context: ToolContext) -> dict[str, Any]:
+        from octryx_office import api as office_engine
+        from octryx_office import is_template
+
         template_path = str(params.get("template_path") or "").strip()
         template_key = str(params.get("template_key") or "").strip()
         output_path = str(params.get("output_path") or "").strip()
@@ -261,7 +279,7 @@ class FillOfficeTemplateTool:
         refusal = _template_path_refusal(context, template_path)
         if refusal:
             return refusal
-        output = _resolve_path(context, output_path)
+        output = resolve_path(context, output_path)
         output.parent.mkdir(parents=True, exist_ok=True)
         doc_type = office_document_type(output)
         template, template_entry = await _resolve_template_for_output(

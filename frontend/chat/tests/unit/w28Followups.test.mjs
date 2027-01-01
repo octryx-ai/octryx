@@ -10,7 +10,7 @@ import { test } from "node:test";
 import {
   approvalCardModel,
   standingRuleScopeLabel,
-} from "../../src/chat/approvalCardActions.ts";
+} from "../../src/features/approval/approvalCardActions.ts";
 import { PLAN_MAX_STEPS, planStepMarker, turnPlanFromToolEvents } from "../../src/chat/turnPlan.ts";
 import {
   parsePolicyListRefusal,

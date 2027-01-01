@@ -85,6 +85,7 @@
 
 .coding-rules__proposed-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--ds-space-3);
 }
@@ -123,5 +124,20 @@
 @media (max-width: 720px) {
   .coding-rules__proposed .ds-table td {
     text-align: left;
+  }
+
+  /* The title keeps its own line; the approver choice takes the full width below it. */
+  .coding-rules__approvers {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .coding-rules__approvers > select {
+    flex: 1 1 12rem;
+    min-width: 0;
+    max-width: 100%;
   }
 }

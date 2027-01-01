@@ -11,10 +11,10 @@ from ....db import get_db
 from ....models import User
 from ....services.auth import get_current_user
 from ....services.secure_work.intake import discovery
+from ....services.secure_work.intake.errors import IntakeSourceError, source_error
 from ....services.secure_work.intake.registry import require_source
 from ....services.secure_work.intake.setup import draft_of, first_run, preview_intake, save_intake, set_intake_active
 from ....services.secure_work.intake.sync_now import sync_now
-from ....services.secure_work.servicenow.source import IntakeSourceError, source_error
 from ._secure_work_scope import require_secure_work_scope
 from .secure_work_intake import authorize_workspace, workspace_intake
 
@@ -22,6 +22,16 @@ router = APIRouter(
     prefix="/api/v1/secure-work/workspaces/{project_id}/intake", tags=["secure-work"],
     dependencies=[Depends(require_secure_work_scope)],
 )
+
+
+def adapter_routers() -> tuple[APIRouter, ...]:
+    from app.connector_registry import providers, resolve
+    from app.services.secure_work.intake.errors import adapter_installed
+
+    return tuple(
+        resolve(spec.work_router) for spec in providers().values()
+        if spec.work_router and spec.work and adapter_installed(spec.work[1].split(":")[0].rpartition(".")[0])
+    )
 
 
 @router.get("/fields")

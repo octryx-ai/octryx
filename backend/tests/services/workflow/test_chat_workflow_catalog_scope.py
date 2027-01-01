@@ -35,7 +35,7 @@ async def test_chat_catalog_enforces_membership_before_returning_private_definit
     async def principal(*args):
         return member
 
-    monkeypatch.setattr(chat_main, "_require_api_user", principal)
+    monkeypatch.setattr(chat_main, "require_active_api_principal", principal)
     project_id = {"member": allowed.id, "foreign": foreign.id, "missing": str(uuid.uuid4()), "global": ""}[scope]
     request = Request({"type": "http", "method": "GET", "path": "/chat/api/workflows", "headers": []})
     if scope in {"foreign", "missing"}:
@@ -53,7 +53,7 @@ async def test_chat_catalog_enforces_membership_before_returning_private_definit
 
 @pytest.mark.asyncio
 async def test_people_never_see_test_fixtures_or_retired_workflows_and_only_admins_ask_for_them(db, monkeypatch, auth_user):
-    from app.services.attention import fixtures
+    from app.services import companion_fixtures as fixtures
 
     await fixtures._ensure_workflow(db, auth_user)
     await fixtures._ensure_workflow(db, auth_user, fixtures.RUNNING_KEY, fixtures.RUNNING_DEFINITION)
@@ -67,7 +67,7 @@ async def test_people_never_see_test_fixtures_or_retired_workflows_and_only_admi
     async def current(*args):
         return principal["user"]
 
-    monkeypatch.setattr(chat_main, "_require_api_user", current)
+    monkeypatch.setattr(chat_main, "require_active_api_principal", current)
     request = Request({"type": "http", "method": "GET", "path": "/chat/api/workflows", "headers": []})
     hidden = {"companion-fixture", "companion-fixture-running"}  # team-delivery ships again (optional)
 

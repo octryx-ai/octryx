@@ -1,3 +1,4 @@
+import { useLocale } from "../../../i18n/index";
 import type { PrivateHostAllowlistState } from "../../hooks/useAdminPrivateHostAllowlist";
 import {
   connectionLabel,
@@ -15,6 +16,7 @@ type ConnectionCardProps = {
 type PartProps = { state: PrivateHostAllowlistState; busy: boolean };
 
 function PrivateHostRowsTable({ draft, state, busy }: PartProps & { draft: PrivateHostDraft }) {
+  const locale = useLocale();
   const { connection } = draft;
   return (
   <div className="admin-panel__table-wrap">
@@ -23,7 +25,7 @@ function PrivateHostRowsTable({ draft, state, busy }: PartProps & { draft: Priva
         <tr>
           <th>Host:port</th>
           <th>Status</th>
-          <th>Actions</th>
+          <th>{locale === "de" ? "Aktionen" : "Actions"}</th>
         </tr>
       </thead>
       <tbody>
@@ -35,11 +37,11 @@ function PrivateHostRowsTable({ draft, state, busy }: PartProps & { draft: Priva
             <td>
               {row.refusal ? (
                 <span className="admin-panel__error">
-                  Refused: {refusalSentence(row.refusal)}
+                  {locale === "de" ? "Abgelehnt: " : "Refused: "}{refusalSentence(row.refusal)}
                 </span>
               ) : (
                 <span className="admin-panel__cell--muted">
-                  {draft.saved.includes(row.value) ? "Saved" : "New"}
+                  {draft.saved.includes(row.value) ? (locale === "de" ? "Gespeichert" : "Saved") : (locale === "de" ? "Neu" : "New")}
                 </span>
               )}
             </td>
@@ -51,7 +53,7 @@ function PrivateHostRowsTable({ draft, state, busy }: PartProps & { draft: Priva
                 disabled={busy}
                 onClick={() => state.remove(connection, row.key)}
               >
-                Remove
+                {locale === "de" ? "Entfernen" : "Remove"}
               </button>
             </td>
           </tr>
@@ -63,6 +65,7 @@ function PrivateHostRowsTable({ draft, state, busy }: PartProps & { draft: Priva
 }
 
 function PrivateHostAddForm({ connection, state, busy, saving, dirty }: PartProps & { connection: string; saving: boolean; dirty: boolean }) {
+  const locale = useLocale();
   const inputId = `private-host-entry-${connection}`;
   return (
     <form
@@ -73,7 +76,7 @@ function PrivateHostAddForm({ connection, state, busy, saving, dirty }: PartProp
       }}
     >
       <label htmlFor={inputId} className="admin-panel__form-label">
-        Add host:port
+        {locale === "de" ? "Host und Port hinzufügen" : "Add host:port"}
       </label>
       <input
         id={inputId}
@@ -87,7 +90,7 @@ function PrivateHostAddForm({ connection, state, busy, saving, dirty }: PartProp
         className="admin-panel__action-btn"
         disabled={busy}
       >
-        Add
+        {locale === "de" ? "Hinzufügen" : "Add"}
       </button>
       <button
         type="button"
@@ -103,13 +106,14 @@ function PrivateHostAddForm({ connection, state, busy, saving, dirty }: PartProp
         disabled={busy || !dirty}
         onClick={() => state.discard(connection)}
       >
-        Discard changes
+        {locale === "de" ? "Änderungen verwerfen" : "Discard changes"}
       </button>
     </form>
   );
 }
 
 export function PrivateHostConnectionCard({ draft, state }: ConnectionCardProps) {
+  const locale = useLocale();
   const { connection } = draft;
   const saving = state.savingConnection === connection;
   const busy = state.savingConnection !== null;
@@ -123,27 +127,26 @@ export function PrivateHostConnectionCard({ draft, state }: ConnectionCardProps)
         </span>
         {draft.dirty ? (
           <span className="admin-panel__badge admin-panel__badge--warning">
-            Unsaved
+            {locale === "de" ? "Ungespeichert" : "Unsaved"}
           </span>
         ) : null}
       </div>
       {draft.rows.length === 0 ? (
         <div className="admin-panel__empty-state">
-          No private hosts allowed. On-prem targets on private addresses are
-          refused.
+          {locale === "de" ? "Keine privaten Hosts zugelassen. Lokale Ziele mit privaten Adressen werden abgelehnt." : "No private hosts allowed. On-prem targets on private addresses are refused."}
         </div>
       ) : (
         <PrivateHostRowsTable draft={draft} state={state} busy={busy} />
       )}
       {draft.listRefusal ? (
         <div className="admin-panel__error">
-          Save refused: <code>{draft.listRefusal}</code>
+          {locale === "de" ? "Speichern abgelehnt: " : "Save refused: "}<code>{draft.listRefusal}</code>
         </div>
       ) : null}
       <PrivateHostAddForm connection={connection} state={state} busy={busy} saving={saving} dirty={draft.dirty} />
       {inputRefusal ? (
         <div className="admin-panel__error">
-          Not added: <code>{inputRefusal}</code>
+          {locale === "de" ? "Nicht hinzugefügt: " : "Not added: "}<code>{inputRefusal}</code>
         </div>
       ) : null}
     </div>

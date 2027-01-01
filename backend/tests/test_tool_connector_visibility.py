@@ -1,8 +1,8 @@
 import pytest
 
+from app.tool_definitions import get_tool_definition_metadata
 from app.tools import discovery_impl
 from app.tools.context import ToolContext
-from app.tools.definitions import get_tool_definition_metadata
 from app.tools.registry import execute_tool_with_plugins
 from app.tools.visibility import connector_activation_decision, filter_tool_definitions_by_visibility
 

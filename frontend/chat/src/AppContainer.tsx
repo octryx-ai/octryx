@@ -6,27 +6,20 @@ import { useAppContainerData } from "./chat/useAppContainerData";
 import { useWorkflowSelection } from "./chat/useWorkflowSelection";
 import { useAppContainerViewProps } from "./chat/useAppContainerViewProps";
 import { appContainerViewArgs } from "./chat/appContainerViewArgs";
-import { useNewChatWorkspaceId } from "./chat/useActiveWorkspace";
+import { whenMayLeave } from "./features/navigation/leaveGuard";
+import { useNewChatWorkspaceId } from "./features/workspace/useActiveWorkspace";
 import { appAreaNavigation } from "./chat/appAreaNavigation";
+import { useChatReturn } from "./chat/chatReturn";
 import { useSidebarThreads } from "./chat/useSidebarThreads";
 import { useChatProjectSelection } from "./chat/useChatProjectSelection";
-import { CHAT_HISTORY_STORAGE_KEY, appContainerActionArgs, appContainerDataArgs, projectSelectionArgs } from "./chat/appContainerHookArgs";
+import { appContainerActionArgs, appContainerDataArgs, projectSelectionArgs } from "./chat/appContainerHookArgs";
 
 const CHAT_THEME_STORAGE_KEY = "octryx-chat-theme";
 
 // ── Admin Panel ───────────────────────────────────────────────────────────────
 
 export function AppContainer() {
-  const state = useAppContainerState({
-    chatThemeStorageKey: CHAT_THEME_STORAGE_KEY,
-    chatHistoryStorageKey: CHAT_HISTORY_STORAGE_KEY,
-  });
-  const { setWorkspaceArea, openSettingsTab } = appAreaNavigation({
-    setActiveArea: state.setActiveArea,
-    setAdminPanelInitialTab: state.setAdminPanelInitialTab,
-    setProfileDropdownOpen: state.setProfileDropdownOpen,
-    setSidebarOpen: state.setSidebarOpen,
-  });
+  const state = useAppContainerState({ chatThemeStorageKey: CHAT_THEME_STORAGE_KEY });
   const data = useAppContainerData(appContainerDataArgs(state));
   const workflowSelection = useWorkflowSelection({
     selectedSession: data.selectedSession,
@@ -51,15 +44,35 @@ export function AppContainer() {
     selectedSessionId: data.selectedSession?.id ?? null,
     chatTheme: state.chatTheme,
     chatThemeStorageKey: CHAT_THEME_STORAGE_KEY,
-    setEditingMessage: state.setEditingMessage,
     setStatsOpen: state.setStatsOpen,
   });
 
   const handleProjectSelectionChange = useChatProjectSelection(projectSelectionArgs(state, data));
 
+  // After the Workspace sync above, so it sees the Workspace the shown chat has just made the active one.
+  const { chatReturn, keepChoice, loadNewChat } = useChatReturn({
+    chatVisible: state.activeArea === "chat",
+    session: data.selectedSession,
+    projects: state.chatState?.projects ?? [],
+    allowGlobal: data.allowGlobalProjectSelection,
+    runtimeTargetId: state.selectedRuntimeTargetId,
+    loadState: data.loadState,
+    setSelectedProjectId: state.setSelectedProjectId,
+  });
+  const { openAreaPage, openChatAddress, openSettingsTab } = appAreaNavigation({
+    activeArea: state.activeArea,
+    setNavigation: state.setNavigation,
+    setProfileDropdownOpen: state.setProfileDropdownOpen,
+    setSidebarOpen: state.setSidebarOpen,
+    chatReturn,
+    keepChoice,
+    loadNewChat,
+  });
+  const openChatSession = (id: string) => whenMayLeave(() => void actions.handleThreadSelect({ id }, openChatAddress));
+
   const viewProps = useAppContainerViewProps(appContainerViewArgs({
     state, data, workflowSelection, actions,
-    shell: { setWorkspaceArea, openSettingsTab, sidebarThreadGroups, threadBulk, handleLoadThreadGroupPage,
+    shell: { openAreaPage, openChatSession, openSettingsTab, sidebarThreadGroups, threadBulk, handleLoadThreadGroupPage,
       handleProjectSelectionChange },
   }));
 

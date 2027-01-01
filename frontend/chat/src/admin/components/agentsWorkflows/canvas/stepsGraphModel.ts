@@ -3,9 +3,9 @@
 // `checks` entry, derived nodes (start, approvals, result) explain the run. Edits here only change the stored nodes'
 // raw entries and their order; the server re-derives everything else (preview) and saves a draft version of the
 // workflow.
-import { checkTypeLabel } from "./checkTypeLabels";
+import { checkTypeLabel } from "../../../../features/agentsWorkflows/canvas/checkTypeLabels";
 import type { FlowDefinitionEdge, FlowDefinitionNode } from "../../flowBuilder/flowBuilderTypes";
-import type { BadgeKind } from "../awBadges";
+import type { BadgeKind } from "../badgeLabels";
 
 type Json = Record<string, unknown>;
 

@@ -6,6 +6,7 @@ import pytest
 from app.models import Session
 from app.services.session.stream import session_run_started_at, session_stream_manager
 from app.time_utils import ensure_utc, utc_now
+from tests.support.session_tracking import clear_run_tracking
 
 
 class _FakeWebSocket:
@@ -71,7 +72,7 @@ async def test_session_stream_manager_emits_completion_notification_for_long_run
         )
     finally:
         await session_stream_manager.disconnect(session_id, websocket)
-        await session_stream_manager.clear_run_tracking(session_id)
+        await clear_run_tracking(session_id)
 
     assert [message["type"] for message in websocket.sent] == [
         "connected",
@@ -109,7 +110,7 @@ async def test_session_stream_manager_skips_completion_notification_for_short_te
         )
     finally:
         await session_stream_manager.disconnect(session_id, websocket)
-        await session_stream_manager.clear_run_tracking(session_id)
+        await clear_run_tracking(session_id)
 
     assert [message["type"] for message in websocket.sent] == [
         "connected",

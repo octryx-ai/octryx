@@ -61,3 +61,70 @@ async def test_a_released_step_lets_a_stop_in_and_then_records_nothing():
             await step.rollback()
     finally:
         await engine.dispose()
+
+
+@requires_postgres
+async def test_poll_drops_ci_read_when_another_session_reenters_the_watch(monkeypatch):
+    from app.services.workflow_runs import watch
+    from app.services.workflow_runs.platform.ci import CiResult
+    from app.services.workflow_runs.states import STATUS_WAITING, WAITING_WATCH
+
+    engine, factory = postgres_sessions()
+    try:
+        run_id = await _seed_run(factory)
+        async with factory() as setup:
+            run = await setup.get(WorkflowRun, run_id)
+            run.status, run.waiting_kind = STATUS_WAITING, WAITING_WATCH
+            await setup.commit()
+
+        async def read_ci(_db, current):
+            if current.id != run_id:
+                return None, None
+            async with factory() as writer:
+                other = await lock_run(writer, await writer.get(WorkflowRun, run_id))
+                other.node_state = {"entry": 2}
+                await writer.commit()
+            return None, CiResult("github", "running", sha="previous")
+
+        monkeypatch.setattr(watch, "_poll_run", read_ci)
+        async with factory() as reader:
+            await asyncio.wait_for(watch.poll_watching_runs(reader), timeout=10)
+        async with factory() as observer:
+            latest = await observer.get(WorkflowRun, run_id)
+            assert latest.node_state["entry"] == 2
+            assert "ci" not in latest.context
+    finally:
+        await engine.dispose()
+
+
+@requires_postgres
+async def test_two_restarted_workers_cannot_apply_the_same_checkpoint_twice():
+    engine, factory = postgres_sessions()
+    try:
+        run_id = await _seed_run(factory)
+        async with factory() as owner:
+            run = await lock_run(owner, await owner.get(WorkflowRun, run_id))
+            held = await release_for_external_work(owner, run, key="work#1", facts={"revision": 1})
+
+        async def resume(worker):
+            async with factory() as db:
+                run = await db.get(WorkflowRun, run_id)
+                try:
+                    await resume_after_external_work(db, run, held, {"revision": 1})
+                except WorkflowRunError as error:
+                    assert error.code == "run_moved_on"
+                    await db.rollback()
+                    return None
+                run.context = {**run.context, "accepted_by": worker}
+                await db.commit()
+                return worker
+
+        results = await asyncio.wait_for(asyncio.gather(resume("a"), resume("b")), timeout=10)
+        assert results.count(None) == 1
+        async with factory() as reader:
+            saved = await reader.get(WorkflowRun, run_id)
+            assert saved.context["accepted_by"] in results
+            assert not saved.context["action_in_flight"]
+            assert saved.state_version == held.state_version + 1
+    finally:
+        await engine.dispose()

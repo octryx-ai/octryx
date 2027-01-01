@@ -126,6 +126,35 @@ async def _assert_review_audit_and_persisted_edit(db, item_id):
     assert persisted_edit.updated_content == "raise RuntimeError('No approved execution path')"
 
 
+async def test_agent_context_names_the_repository_run_and_revision_of_each_event(client, auth_headers, db, auth_user):
+    item, unit = await _seed_review_work_item(db, auth_user.id)
+    origins = [
+        {"repository_id": name, "repository": f"github:team/{name}", "change_run_id": f"run-{name}",
+         "change_revision": f"sha256:view-{name}", "change_checkout_revision": f"sha256:{name}",
+         "change_base": "a" * 40, "change_head": "b" * 40}
+        for name in ("web", "api")
+    ]
+    for metadata in (*origins, {"repository_id": ["not", "text"], "note": "not for the agent"}):
+        response = await client.post(
+            f"/api/v1/secure-work/work-items/{item.id}/coding-review-events",
+            headers=auth_headers,
+            json={"change_unit_id": unit.id, "event_type": "inline_comment", "file_path": "src/a.ts",
+                  "line_number": 12, "body": "Check this", "metadata": metadata},
+        )
+        assert response.status_code == 200, response.text
+
+    context = await client.get(
+        f"/api/v1/secure-work/work-items/{item.id}/agent-feedback-context", headers=auth_headers)
+    assert context.status_code == 200, context.text
+    comments = context.json()["reviewer_comments"]
+    assert {comment["change_unit_id"] for comment in comments} == {unit.id}
+    found = {comment["repository_id"]: comment for comment in comments}
+    for origin in origins:
+        assert {key: found[origin["repository_id"]][key] for key in origin} == origin
+    assert [found[None][key] for key in origins[0]] == [None] * len(origins[0])
+    assert "note" not in found[None]
+
+
 async def test_coding_review_events_feed_agent_context_and_audit(client, auth_headers, db, auth_user):
     admin_id = auth_user.id
     item, unit = await _seed_review_work_item(db, admin_id)

@@ -6,19 +6,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .alias_catalog import (
-    AliasEntry,
-    admitted_alias_entries,
-    gateway_config_section,
-)
-from .content_logging import ContentLoggingPosture, resolve_content_logging_posture
-from .endpoint import GatewayEndpoint, validate_gateway_endpoint
-from .errors import (
+from app.services.gateway_contract.alias_catalog import admitted_alias_entries
+
+from ...gateway_contract.alias_entry import AliasEntry, gateway_config_section
+from ...gateway_contract.errors import (
     GATEWAY_STATE_CONFIGURATION_INVALID,
     GATEWAY_STATE_ENDPOINT_DENIED,
     GATEWAY_STATE_VIRTUAL_KEY_MISSING,
     LiteLLMGatewayError,
 )
+from .content_logging import ContentLoggingPosture, resolve_content_logging_posture
+from .endpoint import GatewayEndpoint, validate_gateway_endpoint
 from .transport_decisions import TransportPolicy
 from .transport_policy import declares_cluster_internal_plaintext, resolve_transport_policy
 

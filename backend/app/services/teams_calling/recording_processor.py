@@ -7,7 +7,6 @@ import asyncio
 import logging
 import re
 import sys
-import uuid
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,15 +15,12 @@ from ...db import async_session_factory
 from ...services.stt import get_stt_service
 from ...services.tts import get_tts_provider
 from ..person_log_ref import person_log_ref
+from ..teams_call_state.call_audio import begin_playback, end_playback, playback_event, publish_temp_audio
+from ..teams_call_state.call_events import CompletedRecording
+from ..teams_call_state.call_transcript import get_call_state
 from .agent_orchestration import agent_response
 from .audio_pipeline import estimate_wav_duration, restart_recording
-from .call_session_state import (
-    _playback_locks,
-    _temp_audio,
-    add_call_message,
-    ensure_call_db_session,
-    get_call_state,
-)
+from .call_session_state import add_call_message, ensure_call_db_session
 from .channel_context import get_thinking_message, get_wake_word_policy_for_channel
 from .enrollment_flow import handle_enrollment_sample, start_enrollment_flow
 from .recording_spool import spooled_recording
@@ -32,11 +28,11 @@ from .wake_word import WakeWordPolicy
 
 logger = logging.getLogger(__name__)
 
-_recording_queue: asyncio.Queue[dict] = asyncio.Queue()
+_recording_queue: asyncio.Queue[CompletedRecording] = asyncio.Queue()
 _worker_task: asyncio.Task | None = None
 
 
-def enqueue_recording(item: dict) -> None:
+def enqueue_recording(item: CompletedRecording) -> None:
     _recording_queue.put_nowait(item)
     _ensure_worker()
 
@@ -65,7 +61,7 @@ async def _recording_processor_worker() -> None:
             logger.exception("Recording processor error for call %s", item.get("call_id"))
 
 
-async def _process_one_recording(item: dict, db: AsyncSession) -> None:
+async def _process_one_recording(item: CompletedRecording, db: AsyncSession) -> None:
     call_id = item["call_id"]
     channel_id = item.get("channel_id", "")
     recording_location = item["recording_location"]
@@ -97,7 +93,7 @@ def _debug(message: str) -> None:
     print(f"[CALL DEBUG] {message}", file=sys.stderr, flush=True)
 
 
-async def _process_downloaded_recording(item: dict, audio_bytes: bytes, db: AsyncSession) -> None:
+async def _process_downloaded_recording(item: CompletedRecording, audio_bytes: bytes, db: AsyncSession) -> None:
     call_id = item["call_id"]
     channel_id = item.get("channel_id", "")
     project_id = item.get("project_id", "")
@@ -181,11 +177,12 @@ async def _transcribe(call_id: str, channel_id: str, audio_bytes: bytes, db: Asy
     return text
 
 
-async def _speaker_of(item: dict, audio_bytes: bytes) -> tuple[str | None, str]:
+async def _speaker_of(item: CompletedRecording, audio_bytes: bytes) -> tuple[str | None, str]:
     project_id = item.get("project_id", "")
     speaker_name: str | None = None
     try:
-        from ...services.speaker.diarization import diarize_audio, get_enrolled_speakers
+        from ...services.speaker.diarization import diarize_audio
+        from ...services.speaker.profile_store import get_enrolled_speakers
 
         # Only run diarization if speakers are enrolled for this project
         if project_id and get_enrolled_speakers(project_id):
@@ -221,10 +218,10 @@ async def _wake_word_decision(text: str, channel_id: str, is_direct_call: bool, 
     return decision
 
 
-async def _handled_enrollment_command(item: dict, command_text: str, db: AsyncSession) -> bool:
+async def _handled_enrollment_command(item: CompletedRecording, command_text: str, db: AsyncSession) -> bool:
     # A voice enrollment command ("register my voice [as Alice]") works only in a direct (1:1) call.
     from ...plugins import plugin_manager
-    from ...services.speaker.voice_enrollment import _UNKNOWN_CALLER_PLACEHOLDER, detect_enrollment_command
+    from ...services.speaker.voice_enrollment import detect_enrollment_command, needs_caller_name
 
     call_id, channel_id = item["call_id"], item.get("channel_id", "")
     project_id, https_base = item.get("project_id", ""), item.get("https_base", "")
@@ -245,7 +242,7 @@ async def _handled_enrollment_command(item: dict, command_text: str, db: AsyncSe
         await restart_recording(call_id, channel_id)
         return True
     # The placeholder name: the caller's name the plugin may have fetched meanwhile (Graph participants API).
-    if enrollment_name == _UNKNOWN_CALLER_PLACEHOLDER:
+    if needs_caller_name(enrollment_name):
         plugin = plugin_manager.get_channel(channel_id)
         if plugin and hasattr(plugin, "_active_calls"):
             resolved = plugin._active_calls.get(call_id, {}).get("caller_display_name", "")
@@ -264,12 +261,10 @@ async def _handled_enrollment_command(item: dict, command_text: str, db: AsyncSe
 
 async def _stored_audio_url(provider, text: str, https_base: str, call_id: str) -> str:
     audio = await provider.synthesize(text, voice="alloy", speed=1.0)
-    file_id = str(uuid.uuid4())
-    _temp_audio[file_id] = audio
-    return f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{file_id}"
+    return publish_temp_audio(https_base, call_id, audio)
 
 
-async def _play_thinking(item: dict, plugin, db: AsyncSession):
+async def _play_thinking(item: CompletedRecording, plugin, db: AsyncSession):
     # The TTS provider when the thinking message was spoken, else None.
     call_id, channel_id, project_id = item["call_id"], item.get("channel_id", ""), item.get("project_id", "")
     thinking_message = await get_thinking_message(channel_id, db)
@@ -300,13 +295,13 @@ def _voice_text(response_text: str) -> str:
     return response_text
 
 
-async def _answer(item: dict, text: str, command_text: str, db_session_id: str | None, db: AsyncSession) -> None:
+async def _answer(item: CompletedRecording, text: str, command_text: str, db_session_id: str | None, db: AsyncSession) -> None:
     from ...plugins import plugin_manager
 
     call_id, channel_id, project_id = item["call_id"], item.get("channel_id", ""), item.get("project_id", "")
     plugin = plugin_manager.get_channel(channel_id)
     # Mark bot as "speaking" so playPromptOperation completed won't auto-restart recording
-    _playback_locks[call_id] = asyncio.Event()
+    begin_playback(call_id)
     provider = await _play_thinking(item, plugin, db)
     response_text = await agent_response(command_text, call_id, channel_id, db, project_id or None)
     _debug(f"Agent response: chars={len(response_text or '')}")
@@ -334,13 +329,11 @@ async def _answer(item: dict, text: str, command_text: str, db_session_id: str |
     await _play_answer(item, plugin, audio_out)
 
 
-async def _play_answer(item: dict, plugin, audio_out: bytes) -> None:
+async def _play_answer(item: CompletedRecording, plugin, audio_out: bytes) -> None:
     call_id, channel_id, https_base = item["call_id"], item.get("channel_id", ""), item.get("https_base", "")
     playback_duration = estimate_wav_duration(audio_out)
     _debug(f"Response audio: {len(audio_out)} bytes, estimated duration: {playback_duration:.1f}s")
-    file_id = str(uuid.uuid4())
-    _temp_audio[file_id] = audio_out
-    audio_url = f"{https_base}/api/v1/teams/calls/{call_id}/audio/temp/{file_id}"
+    audio_url = publish_temp_audio(https_base, call_id, audio_out)
     logger.info("Call %s TTS stored at %s (%.1fs)", call_id, audio_url, playback_duration)
     if not (plugin and hasattr(plugin, "_play_prompt")):
         logger.warning("No plugin for channel %s — cannot play prompt for call %s", channel_id, call_id)
@@ -348,9 +341,9 @@ async def _play_answer(item: dict, plugin, audio_out: bytes) -> None:
         return
     # A fresh event for the answer (the thinking message may have set the old one): the playPromptOperation
     # completed notification ends the wait, else a timeout after the expected duration.
-    _playback_locks[call_id] = asyncio.Event()
+    begin_playback(call_id)
     await plugin._play_prompt(call_id, audio_url)
-    evt = _playback_locks.get(call_id)
+    evt = playback_event(call_id)
     if evt:
         max_wait = playback_duration + 2.0
         _debug(f"Waiting for playback-done event (timeout={max_wait:.1f}s)")
@@ -367,5 +360,5 @@ async def _play_answer(item: dict, plugin, audio_out: bytes) -> None:
 
 
 async def _done(call_id: str, channel_id: str) -> None:
-    _playback_locks.pop(call_id, None)
+    end_playback(call_id)
     await restart_recording(call_id, channel_id)

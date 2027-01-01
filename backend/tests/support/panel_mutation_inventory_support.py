@@ -10,10 +10,9 @@ from dataclasses import dataclass
 #: :data:`ACTIVE_PRINCIPAL_OWNER`.
 APPROVED_PRINCIPAL_GUARDS = frozenset(
     {
-        "_require_api_user",
-        "_require_active_api_user",
-        "_require_admin_api",
-        "_require_admin_permission_api",
+        "require_active_api_principal",
+        "require_admin_api",
+        "require_admin_permission_api",
     }
 )
 
@@ -63,7 +62,7 @@ def _awaited_guard(statement: ast.stmt) -> str | None:
     return name if name in APPROVED_PRINCIPAL_GUARDS else None
 
 
-def guard_placement(source: str) -> Placement:
+def guard_placement(source: str, dependency_guard: str | None = None) -> Placement:
     definition = ast.parse(textwrap.dedent(source)).body[0]
     if not isinstance(definition, ast.AsyncFunctionDef | ast.FunctionDef):
         return Placement(None, "not a function definition")
@@ -82,6 +81,9 @@ def guard_placement(source: str) -> Placement:
     forbidden = _call_names(definition) & FORBIDDEN_PRINCIPAL_SOURCES
     if forbidden:
         return Placement(None, f"resolves a principal by hand via {sorted(forbidden)}")
+
+    if dependency_guard in APPROVED_PRINCIPAL_GUARDS:
+        return Placement(dependency_guard, "")
 
     guard = _awaited_guard(body[0])
     if guard:

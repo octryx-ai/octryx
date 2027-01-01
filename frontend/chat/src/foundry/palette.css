@@ -1,0 +1,46 @@
+/* The host selects a palette independently of the system preference. */
+:root {
+  --fdy-light-page: #f5f6f8;
+  --fdy-light-surface: #ffffff;
+  --fdy-light-surface-raised: #f8f9fb;
+  --fdy-light-surface-sunken: #eef1f5;
+  --fdy-light-border: #dce1e7;
+  --fdy-light-border-strong: #c5cdd6;
+  --fdy-light-ink: #182026;
+  --fdy-light-ink-muted: #506271;
+  --fdy-light-accent: #235fae;
+  --fdy-light-accent-hover: #215db0;
+  --fdy-light-accent-soft: rgba(45, 114, 210, 0.10);
+  --fdy-light-ok: #238551;
+  --fdy-light-ok-soft: rgba(35, 133, 81, 0.11);
+  --fdy-light-ok-ink: #165e38;
+  --fdy-light-warn: #c87619;
+  --fdy-light-warn-soft: rgba(200, 118, 25, 0.12);
+  --fdy-light-warn-ink: #8a4f0c;
+  --fdy-light-danger: #cd4246;
+  --fdy-light-danger-soft: rgba(205, 66, 70, 0.11);
+  --fdy-light-danger-ink: #9e2b2f;
+  --fdy-dark-page: #0e1116;
+  --fdy-dark-surface: #161b22;
+  --fdy-dark-surface-raised: #1c2128;
+  --fdy-dark-surface-sunken: #0b0e13;
+  --fdy-dark-border: #2b313a;
+  --fdy-dark-border-strong: #3a424e;
+  --fdy-dark-ink: #e6edf3;
+  --fdy-dark-ink-muted: #8b949e;
+  --fdy-dark-accent: #4c90f0;
+  --fdy-dark-accent-hover: #6ea7f5;
+  --fdy-dark-accent-soft: rgba(76, 144, 240, 0.16);
+  --fdy-dark-ok: #32a467;
+  --fdy-dark-ok-soft: rgba(50, 164, 103, 0.16);
+  --fdy-dark-ok-ink: #72ca9b;
+  --fdy-dark-warn: #ec9a3c;
+  --fdy-dark-warn-soft: rgba(236, 154, 60, 0.16);
+  --fdy-dark-warn-ink: #fbb360;
+  --fdy-dark-danger: #e76a6e;
+  --fdy-dark-danger-soft: rgba(231, 106, 110, 0.16);
+  --fdy-dark-danger-ink: #f59295;
+  --fdy-bar-height: 44px;
+  --fdy-rail-width: 236px;
+  --fdy-control-radius: 6px;
+}

@@ -1,0 +1,52 @@
+"""The closed name sets of ``app.tool_contracts.classification``, with the generic connector definitions."""
+
+from __future__ import annotations
+
+from ..tool_contracts.catalog import BUILT_IN_TOOL_NAMES
+from ..tool_contracts.classification import (
+    ADMIN_DEFINITION_NAMES,
+    CHANGE_ONLY_DEFINITION_NAMES,
+    CONNECTOR_DEFINITION_NAMES,
+    CONNECTOR_PROVIDER_BY_TOOL,
+    CORE_DEFINITION_NAMES,
+    DATABASE_DEFINITION_NAMES,
+    EXECUTION_DEFINITION_NAMES,
+    EXECUTION_EFFECTS,
+    GIT_DEFINITION_NAMES,
+    INCIDENT_MANAGEMENT_DEFINITION_NAMES,
+    MCP_DEFINITION_NAMES,
+    MUTATING_DEFINITION_NAMES,
+    PLAN_EXCLUDED_DEFINITION_NAMES,
+    PLAN_ONLY_DEFINITION_NAMES,
+    WORKSPACE_DEFINITION_NAMES,
+)
+from .connectors import get_connectors_definitions
+from .rest_tool_classes import rest_write_class
+from .surfaces import tool_surface
+from .write_risk import WRITE_RISK_DEFINITION_NAMES
+
+GENERIC_CONNECTOR_DEFINITIONS = get_connectors_definitions()
+KNOWN_DEFINITION_NAMES = BUILT_IN_TOOL_NAMES
+
+__all__ = [
+    "ADMIN_DEFINITION_NAMES",
+    "CHANGE_ONLY_DEFINITION_NAMES",
+    "CONNECTOR_DEFINITION_NAMES",
+    "CONNECTOR_PROVIDER_BY_TOOL",
+    "CORE_DEFINITION_NAMES",
+    "DATABASE_DEFINITION_NAMES",
+    "EXECUTION_DEFINITION_NAMES",
+    "EXECUTION_EFFECTS",
+    "GENERIC_CONNECTOR_DEFINITIONS",
+    "GIT_DEFINITION_NAMES",
+    "INCIDENT_MANAGEMENT_DEFINITION_NAMES",
+    "KNOWN_DEFINITION_NAMES",
+    "MCP_DEFINITION_NAMES",
+    "MUTATING_DEFINITION_NAMES",
+    "PLAN_EXCLUDED_DEFINITION_NAMES",
+    "PLAN_ONLY_DEFINITION_NAMES",
+    "WORKSPACE_DEFINITION_NAMES",
+    "WRITE_RISK_DEFINITION_NAMES",
+    "rest_write_class",
+    "tool_surface",
+]

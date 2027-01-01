@@ -7,9 +7,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...content_contract.handling import ACTION_DENY, ACTION_REFUSE, SURFACE_GATEWAY
 from ...content_detection.scanner import Segment
-from ...content_security.handling import ACTION_DENY, ACTION_REFUSE, SURFACE_GATEWAY
-from ...content_security.handling_store import content_handling
+from ...content_handling.store import content_handling
 
 MAX_INPUT_BYTES = 64 * 1024
 _TYPES: dict[str, tuple[type, ...]] = {

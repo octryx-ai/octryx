@@ -8,8 +8,8 @@ from app.services.engineering_knowledge import (
     upsert_engineering_knowledge_node,
 )
 from app.time_utils import utc_now
+from app.tool_definitions import get_all_definitions
 from app.tools.context import ToolContext
-from app.tools.definitions import get_all_definitions
 from app.tools.registry import TOOL_REGISTRY, execute_tool_with_plugins, get_tool_definitions
 from tests.factories import make_project
 

@@ -1,6 +1,8 @@
 // Work › Coding rules › Agent checks: rules in words the PR review bot runs on every matching pull request, each
 // reported as its own status check. Every change is a new version; who wrote or changed a version does not approve it.
+import type { Locale } from "../../../i18n/index";
 import type { StatusTone } from "../../../layout/StatusLabel";
+import { lessonsText } from "./lessonsGerman";
 
 export type AgentCheckState = "proposed" | "approved" | "superseded" | "rejected";
 export type AgentCheckScope = { repositories?: string[]; paths?: string[] };
@@ -45,21 +47,25 @@ export const statusContext = (check: Pick<AgentCheck, "key" | "team_id">) =>
 export const offName = (check: Pick<AgentCheck, "key" | "team_id">) => `${check.team_id}/${check.key}`;
 
 /** "acme/shop · shop/*.py" or "Every repository · every file" */
-export function scopeWords(scope: AgentCheckScope): string {
-  const repositories = scope.repositories?.length ? scope.repositories.join(", ") : "Every repository";
-  const paths = scope.paths?.length ? scope.paths.join(", ") : "every file";
+export function scopeWords(scope: AgentCheckScope, locale: Locale = "en"): string {
+  const repositories = scope.repositories?.length ? scope.repositories.join(", ") : lessonsText(locale, "Every repository");
+  const paths = scope.paths?.length ? scope.paths.join(", ") : lessonsText(locale, "every file");
   return `${repositories} · ${paths}`;
 }
 
-export const severityWords = (check: Pick<AgentCheck, "severity">) =>
-  check.severity === "blocking" ? "Blocking: a failure fails the pull request" : "Warning: reported, never blocks";
+export const severityWords = (check: Pick<AgentCheck, "severity">, locale: Locale = "en") =>
+  lessonsText(locale, check.severity === "blocking" ? "Blocking: a failure fails the pull request" : "Warning: reported, never blocks");
 
-export function checkStatus(check: Pick<AgentCheck, "state" | "enabled">): { label: string; tone: StatusTone } {
-  if (check.state === "approved") return check.enabled ? { label: "In force", tone: "success" } : { label: "Switched off", tone: "neutral" };
-  if (check.state === "proposed") return { label: "Waiting for approval", tone: "attention" };
-  return { label: check.state === "superseded" ? "Superseded" : "Rejected", tone: "neutral" };
+export function checkStatus(check: Pick<AgentCheck, "state" | "enabled">, locale: Locale = "en"): { label: string; tone: StatusTone } {
+  if (check.state === "approved") {
+    return check.enabled ? { label: lessonsText(locale, "In force"), tone: "success" }
+      : { label: lessonsText(locale, "Switched off"), tone: "neutral" };
+  }
+  if (check.state === "proposed") return { label: lessonsText(locale, "Waiting for approval"), tone: "attention" };
+  return { label: lessonsText(locale, check.state === "superseded" ? "Superseded" : "Rejected"), tone: "neutral" };
 }
 
+/** Why the viewer cannot approve (English; the panel shows it with lessonsText), or "" when the button is theirs. */
 export function approveBlocker(check: AgentCheck, viewerId: string, mayApprove: boolean): string {
   if (check.state !== "proposed") return "";
   if (!mayApprove) return "Only this Workspace's approvers approve (by default the Workspace owner; see Work › Coding rules › Lessons and checks › Approvers).";

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
-import type { Budget } from "./workspaceSettingsModel";
-import { budgetAmount, platformBudgetText, readBudget, settingsErrorText } from "./workspaceSettingsModel";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import type { Budget } from "../../../features/workspaceSettings/workspaceSettingsModel";
+import { budgetAmount, platformBudgetText, readBudget, settingsErrorText } from "../../../features/workspaceSettings/workspaceSettingsModel";
 
 type Field = keyof Budget;
 const FIELDS: { key: Field; label: string }[] = [

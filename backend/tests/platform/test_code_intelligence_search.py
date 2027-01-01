@@ -8,8 +8,10 @@ import shutil
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 
 import app.services.code_intelligence.indexing as indexing
+from app.models import CodeRepository
 from app.services.code_intelligence.queries import (
     find_symbol_definition,
     find_symbol_references,
@@ -18,10 +20,28 @@ from app.services.code_intelligence.queries import (
 from app.services.lsp import lsp_manager
 
 
-@pytest.mark.asyncio
-async def test_search_repository_code_uses_zoekt_when_index_is_ready(tmp_path: Path, monkeypatch):
-    repo_root = tmp_path / "zoekt-repo"
+async def _register_repository(db, repo_root: Path):
     repo_root.mkdir(parents=True, exist_ok=True)
+    repository = CodeRepository(id="repo-1", name=repo_root.name, repo_root=str(repo_root))
+    db.add(repository)
+    await db.flush()
+    return repository
+
+
+@pytest.mark.asyncio
+async def test_repository_read_denial_does_not_fall_back_to_local_search(tmp_path: Path, db):
+    repo = await _register_repository(db, tmp_path)
+    repo.config_json = {"operation_policy": {"read": False}}
+    await db.flush()
+    with pytest.raises(HTTPException) as denied:
+        await search_repository_code(db=db, repository_id=repo.id, cwd=tmp_path, project_id=None, query="helper")
+    assert denied.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_search_repository_code_uses_zoekt_when_index_is_ready(tmp_path: Path, monkeypatch, db):
+    repo_root = tmp_path / "zoekt-repo"
+    await _register_repository(db, repo_root)
     (repo_root / "src").mkdir(parents=True, exist_ok=True)
     (repo_root / "src" / "app.py").write_text("def helper():\n    return 'hello'\n", encoding="utf-8")
     index_dir = tmp_path / "zoekt-index"
@@ -64,7 +84,7 @@ async def test_search_repository_code_uses_zoekt_when_index_is_ready(tmp_path: P
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
 
     result = await search_repository_code(
-        db=None,
+        db=db,
         repository_id="repo-1",
         cwd=repo_root,
         project_id=None,
@@ -80,9 +100,9 @@ async def test_search_repository_code_uses_zoekt_when_index_is_ready(tmp_path: P
 
 
 @pytest.mark.asyncio
-async def test_search_repository_code_falls_back_when_zoekt_search_errors(tmp_path: Path, monkeypatch):
+async def test_search_repository_code_falls_back_when_zoekt_search_errors(tmp_path: Path, monkeypatch, db):
     repo_root = tmp_path / "zoekt-fallback-repo"
-    repo_root.mkdir(parents=True, exist_ok=True)
+    await _register_repository(db, repo_root)
     (repo_root / "src").mkdir(parents=True, exist_ok=True)
     (repo_root / "src" / "app.py").write_text("def helper():\n    return 'hello'\n", encoding="utf-8")
     index_dir = tmp_path / "zoekt-index"
@@ -115,7 +135,7 @@ async def test_search_repository_code_falls_back_when_zoekt_search_errors(tmp_pa
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
 
     result = await search_repository_code(
-        db=None,
+        db=db,
         repository_id="repo-1",
         cwd=repo_root,
         project_id=None,
@@ -128,9 +148,9 @@ async def test_search_repository_code_falls_back_when_zoekt_search_errors(tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_find_symbol_definition_merges_lsp_workspace_symbols(tmp_path: Path, monkeypatch):
+async def test_find_symbol_definition_merges_lsp_workspace_symbols(tmp_path: Path, monkeypatch, db):
     repo_root = tmp_path / "lsp-symbols-repo"
-    repo_root.mkdir(parents=True, exist_ok=True)
+    await _register_repository(db, repo_root)
     (repo_root / "src").mkdir(parents=True, exist_ok=True)
     (repo_root / "src" / "app.py").write_text("def helper():\n    return 'hello'\n", encoding="utf-8")
 
@@ -155,7 +175,7 @@ async def test_find_symbol_definition_merges_lsp_workspace_symbols(tmp_path: Pat
     monkeypatch.setattr(lsp_manager, "get_or_create", fake_get_or_create)
 
     result = await find_symbol_definition(
-        db=None,
+        db=db,
         repository_id="repo-1",
         cwd=repo_root,
         project_id=None,
@@ -167,9 +187,9 @@ async def test_find_symbol_definition_merges_lsp_workspace_symbols(tmp_path: Pat
 
 
 @pytest.mark.asyncio
-async def test_find_symbol_references_uses_lsp_when_available(tmp_path: Path, monkeypatch):
+async def test_find_symbol_references_uses_lsp_when_available(tmp_path: Path, monkeypatch, db):
     repo_root = tmp_path / "lsp-refs-repo"
-    repo_root.mkdir(parents=True, exist_ok=True)
+    await _register_repository(db, repo_root)
     (repo_root / "src").mkdir(parents=True, exist_ok=True)
     (repo_root / "src" / "app.py").write_text("def helper():\n    return 'hello'\n", encoding="utf-8")
     (repo_root / "src" / "usage.py").write_text("from app import helper\nhelper()\n", encoding="utf-8")
@@ -198,7 +218,7 @@ async def test_find_symbol_references_uses_lsp_when_available(tmp_path: Path, mo
     monkeypatch.setattr(lsp_manager, "get_or_create", fake_get_or_create)
 
     result = await find_symbol_references(
-        db=None,
+        db=db,
         repository_id="repo-1",
         cwd=repo_root,
         project_id=None,

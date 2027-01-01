@@ -113,7 +113,7 @@ async def _validated_export_format(
         raise HTTPException(status_code=400, detail="scope_id is required for scope_type=project")
     if normalized_scope_type == "project":
         from ..access_control import workspace_not_found  # noqa: PLC0415
-        from ..project.private_workspace import is_private  # noqa: PLC0415
+        from ..workspace_access.private_workspace import is_private  # noqa: PLC0415
 
         project = await db.get(Project, normalized_scope_id)
         if project is None or is_private(project):  # no admin export of a private one

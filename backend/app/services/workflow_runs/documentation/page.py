@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import WorkflowRun, WorkItem
 from ..phase_outputs import OUTPUTS_KEY
 from .record import KIND
+from .target import SPACE_SETTING, provider_installed
 
 SETTINGS_KEY = "feature_documentation"
 
@@ -23,8 +24,10 @@ class DocumentationSettings:
 
 
 def documentation_settings(project_config: dict[str, Any] | None) -> DocumentationSettings | None:
+    if not SPACE_SETTING or not provider_installed():
+        return None
     raw = dict((project_config or {}).get(SETTINGS_KEY) or {})
-    space = str(raw.get("confluence_space_key") or "").strip().upper()
+    space = str(raw.get(SPACE_SETTING) or "").strip().upper()
     if not space:
         return None
     return DocumentationSettings(space_key=space, parent_page_id=str(raw.get("parent_page_id") or "").strip(),
@@ -83,15 +86,3 @@ def render_storage(record: dict[str, Any], criteria: list[dict[str, Any]], links
     if record.get("notes"):
         sections += ["<h2>Notes</h2>", _paragraphs(record["notes"])]
     return "".join(sections)
-
-
-async def documentation_pages(db: AsyncSession, work_item_id: str) -> list[dict[str, Any]]:
-    from sqlalchemy import select
-
-    from ....models import WorkItemDocument
-
-    rows = (await db.execute(select(WorkItemDocument).where(WorkItemDocument.work_item_id == work_item_id)
-                             .order_by(WorkItemDocument.updated_at.desc()))).scalars().all()
-    return [{"provider": row.provider, "space_key": row.space_key, "page_id": row.page_id, "title": row.title,
-             "url": row.url, "version": row.version, "run_id": row.run_id,
-             "updated_at": row.updated_at.isoformat() if row.updated_at else None} for row in rows]

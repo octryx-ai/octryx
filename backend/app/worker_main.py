@@ -12,7 +12,8 @@ from collections.abc import Callable
 from typing import Any
 
 from .db import async_session_factory
-from .runtime_lifecycle import get_platform_runtime
+from .graph_setup import configure_graph_services
+from .runtime_bootstrap import bootstrap_platform_runtime
 from .runtime_toggles import DISABLE_BACKGROUND_WORKERS_ENV, SKIP_CHAT_BUILD_ENV, SKIP_IMAGE_PLUGINS_ENV
 from .services.observability.logging import configure_json_logging
 from .services.observability.metrics_listener import start_metrics_listener
@@ -155,7 +156,8 @@ async def main_async(
 ) -> None:
     configure_json_logging()
     apply_worker_role_environment()
-    runtime = get_platform_runtime(async_session_factory)
+    configure_graph_services()
+    runtime = bootstrap_platform_runtime(async_session_factory)
     stop_event = stop_event or asyncio.Event()
     loop = asyncio.get_running_loop()
 

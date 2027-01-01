@@ -2,7 +2,7 @@ import type { CodingNavKey } from "../coding/CodingAreaNav";
 import { workViewOf } from "./workNavRedirects";
 import type { WorkNavKey } from "./workTypes";
 
-// Work and Coding describe one path (ticket → plan → code → pull request), so they share one menu.
+// Work and Coding register their routes here for the area menus and page finder.
 export type WorkAreaHost = "work" | "coding";
 export type WorkAreaEntry =
   | { host: "work"; key: WorkNavKey; label: string; group: string }
@@ -15,6 +15,7 @@ export const WORK_AREA_ENTRIES: WorkAreaEntry[] = [
   { host: "work", key: "epics", label: "Epics", group: "Deliver" },
   { host: "work", key: "flows", label: "Flows", group: "Deliver" },
   { host: "coding", key: "sessions", label: "Coding sessions", group: "Deliver" },
+  { host: "coding", key: "map", label: "Code map", group: "Deliver" },
   { host: "coding", key: "repositories", label: "Repositories", group: "Deliver" },
   { host: "coding", key: "rules", label: "Coding rules", group: "Configure" },
   { host: "work", key: "intake", label: "Intake", group: "Configure" },

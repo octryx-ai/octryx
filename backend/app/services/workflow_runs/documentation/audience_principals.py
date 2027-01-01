@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Project, User, WorkflowRun
-from ...access_control import _user_is_admin, get_project_role_for_user
+from ...access_control import get_project_role_for_user, user_is_admin
 from ...project.service import get_project_config
 from .audience_contract import (
     AUDIENCE_CONFIG_PATH,
@@ -80,7 +80,7 @@ async def audience_configuration_refusal(db: AsyncSession, run: WorkflowRun) -> 
             return f"the configured {role} principal is not an active human account"
         if user.id == run.requested_by:
             return f"the configured {role} principal is the run's requester"
-        if await _user_is_admin(db, user.id):
+        if await user_is_admin(db, user.id):
             return f"the configured {role} principal is an admin: admin access is never audience proof"
         workspace_role = await get_project_role_for_user(db, user.id, run.project_id)
         if workspace_role in AUTHOR_ROLES:
@@ -110,7 +110,7 @@ async def principal_checks(db: AsyncSession, *, role: str, user_id: str, setting
         raise refuse("is the run's requester")
     if role == ROLE_OUTSIDER and user.id == settings.principal_user_id:
         raise refuse("is the audience principal")
-    if await _user_is_admin(db, user.id):
+    if await user_is_admin(db, user.id):
         raise refuse("is an admin: admin access is never audience proof")
     workspace_role = await get_project_role_for_user(db, user.id, publication.workspace_id)
     if workspace_role in AUTHOR_ROLES:

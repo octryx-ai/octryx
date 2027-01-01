@@ -1,4 +1,4 @@
-"""Knowledge › Sources settings of a Workspace: the source ACL switch and the Custom REST source catalog."""
+"""Knowledge › Sources settings of a Workspace: the source ACL switch, and what installed source providers add."""
 
 from __future__ import annotations
 
@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import User
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.auth import get_current_user
 from ....services.knowledge.access.authorization import (
     WORKSPACE_WRITE_FORBIDDEN_DETAIL,
@@ -18,8 +19,8 @@ from ....services.knowledge.access.authorization import (
 )
 from ....services.knowledge.ledger.errors import EvidenceLedgerError
 from ....services.knowledge.sources.sync.acl_switch import enforcement_state, set_enforcement
-from ....services.knowledge.sources.sync.rest_discovery import rest_source_catalog
 from ._knowledge_evidence_http import evidence_http_error
+from ._knowledge_provider_routes import include_workspace_routes
 
 router = APIRouter(prefix="/api/v1/workspaces/{workspace_id}/knowledge", tags=["workspace-knowledge"])
 
@@ -76,11 +77,4 @@ async def put_source_acl(
                                  actor_id=current_user.id, dry_run=body.dry_run)
 
 
-@router.get("/rest-sources")
-async def get_rest_source_catalog(
-    workspace_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
-) -> dict:
-    """What a ``custom_rest`` source of this Workspace can read (Workspace owner/admin, or a platform admin)."""
-    authorized = await _workspace(db, current_user, workspace_id, author=True)
-    return await rest_source_catalog(db, authorized.project_id,
-                                     platform_admin=await is_global_admin(db, current_user.id))
+include_workspace_routes(router)

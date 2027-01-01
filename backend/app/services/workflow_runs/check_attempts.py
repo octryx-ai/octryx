@@ -20,7 +20,7 @@ MAX_DETAIL_CHARS = 400
 
 
 def attempts_from(section: dict[str, Any] | None) -> int:
-    from ..devices.device_runs_keys import DEFAULTS
+    from ..device_contracts.device_runs_keys import DEFAULTS
 
     raw = dict(section or {}).get(SETTING)
     return raw if type(raw) is int and raw >= 1 else DEFAULTS[SETTING]
@@ -38,7 +38,7 @@ def leaves_a_check(graph: PhasedGraph, edge: PhasedEdge) -> bool:
 
 async def check_attempt_cap(db: AsyncSession, run: WorkflowRun, graph: PhasedGraph, edge: PhasedEdge) -> int | None:
     from ..agent_gateway.policy import load_workspace_policy
-    from ..devices.device_runs_keys import device_runs_section
+    from ..device_contracts.device_runs_keys import device_runs_section
     from .size_class.loops import RAISED_KEY
 
     if not leaves_a_check(graph, edge):

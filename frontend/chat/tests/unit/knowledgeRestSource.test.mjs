@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
-import { connectorRequest } from "../../src/admin/components/workspaceKnowledge/connectorsApi.ts";
+import { configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
+import { connectorRequest } from "../../src/features/workspaceKnowledge/connectorsApi.ts";
 import { initialForm, resetScope, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
-import { sourceState } from "../../src/admin/components/workspaceKnowledge/sources/sourceState.ts";
-import { WORKSPACE_ADMIN_ONLY, livePathProblems, restKnowledgeBody, restKnowledgeProblems, visibilityRule } from "../../src/admin/components/workspaceKnowledge/rest/restSourceRules.ts";
-import { aclNotice, restSampleView, restStatus } from "../../src/admin/components/workspaceKnowledge/rest/restSourceSample.ts";
-import { emptyRestKnowledgeForm, restKnowledgeFormOf, withContentFrom } from "../../src/admin/components/workspaceKnowledge/rest/restSourceForm.ts";
-import { restRefusalOf } from "../../src/admin/components/workspaceKnowledge/rest/restSourceRefusals.ts";
+import { sourceState } from "../../src/features/workspaceKnowledge/sources/sourceState.ts";
+import { WORKSPACE_ADMIN_ONLY, livePathProblems, restKnowledgeBody, restKnowledgeProblems, visibilityRule } from "../../src/features/workspaceKnowledge/rest/restSourceRules.ts";
+import { aclNotice, restSampleView, restStatus } from "../../src/features/workspaceKnowledge/rest/restSourceSample.ts";
+import { emptyRestKnowledgeForm, restKnowledgeFormOf, withContentFrom } from "../../src/features/workspaceKnowledge/rest/restSourceForm.ts";
+import { restRefusalOf } from "../../src/features/workspaceKnowledge/rest/restSourceRefusals.ts";
 
 // The operations the Workspace discovery returns for the desk API (intake/fields): a list and a detail read.
 const LIST = { op_key: "list_articles", name: "list_articles", method: "GET", path: "/articles", roles: ["admin", "operator"], scoped_roles: ["admin"], role_required: true };

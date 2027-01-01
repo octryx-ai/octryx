@@ -64,6 +64,13 @@ function clusterWeights(clusters: Cluster[], nodes: LayoutNode[], edges: LayoutE
 
 function placeClusters(clusters: Cluster[], weights: number[][], sp: Spacing): void {
   if (clusters.length === 1) return;
+  placeOnCircle(clusters, weights, sp);
+  relaxClusters(clusters, weights, sp);
+  separateClusters(clusters, sp);
+}
+
+/** Starts the clusters on a circle, each next to the one it shares the most edges with. */
+function placeOnCircle(clusters: Cluster[], weights: number[][], sp: Spacing): void {
   const order = [0];
   const left = new Set(clusters.map((_, i) => i).slice(1));
   while (left.size) {
@@ -80,6 +87,10 @@ function placeClusters(clusters: Cluster[], weights: number[][], sp: Spacing): v
     clusters[i].x = Math.cos(angle) * ring;
     clusters[i].y = Math.sin(angle) * ring;
   });
+}
+
+/** Pulls connected clusters together and pushes overlapping ones apart, with less movement in every step. */
+function relaxClusters(clusters: Cluster[], weights: number[][], sp: Spacing): void {
   const maxWeight = Math.max(1, ...weights.flat());
   for (let step = 0; step < STEPS; step += 1) {
     const cooling = 1 - step / STEPS;
@@ -109,6 +120,10 @@ function placeClusters(clusters: Cluster[], weights: number[][], sp: Spacing): v
       cluster.y *= 1 - 0.01 * cooling;
     }
   }
+}
+
+/** Removes the overlaps that are left after relaxing. */
+function separateClusters(clusters: Cluster[], sp: Spacing): void {
   for (let pass = 0; pass < 200; pass += 1) {
     let moved = false;
     for (let i = 0; i < clusters.length; i += 1) {

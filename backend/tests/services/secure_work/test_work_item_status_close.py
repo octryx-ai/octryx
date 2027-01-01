@@ -7,10 +7,11 @@ import json
 import uuid
 
 import httpx
+import pytest
 from sqlalchemy import select
 
 import app.services.secure_work.jira.jira_sync_source as jira_sync_source
-from app.models import AuditLog, Project, WorkItem, WorkItemStateEvent
+from app.models import AuditLog, Project, WorkItem, WorkItemStateEvent, WorkItemSyncConfig
 from app.services.secure_work.jira.jira_item_upsert import fall_out_check
 from app.services.secure_work.jira.jira_state_sync import resolve_transition
 from tests.jira_intake_support import create_jira_intake, run_jira_intake
@@ -188,8 +189,14 @@ async def _workflow(client, headers, project_id, *, mode: str, done_mapping: dic
     return response.json()["id"]
 
 
-async def _open_item(db, project_id: str, key: str = "ACME-145") -> str:
-    item = WorkItem(project_id=project_id, source_type="jira", source_instance=f"t-{uuid.uuid4().hex[:6]}",
+async def _open_item(db, project_id: str, key: str = "ACME-145", *, options: dict | None = None) -> str:
+    instance = f"t-{uuid.uuid4().hex[:6]}"
+    intake = WorkItemSyncConfig(name=instance, project_id=project_id, source_type="jira", source_instance=instance,
+                                is_active=True, created_by=await _admin_id(db),
+                                sync_options_json={"sync_mode": "execute"} if options is None else options)
+    db.add(intake)
+    await db.flush()
+    item = WorkItem(project_id=project_id, sync_config_id=intake.id, source_type="jira", source_instance=instance,
                     source_key=key, title=key, work_state="review", sync_state="imported", source_status="In Progress")
     db.add(item)
     await db.commit()
@@ -225,7 +232,7 @@ async def test_close_without_write_back_is_local_only(client, auth_headers, db, 
     use_transport(monkeypatch, jira.transport())
     project_id = await workspace_jira(db, dc_config(None))
     await _workflow(client, auth_headers, project_id, mode="dry_run_only", done_mapping={"sync_back": True})
-    item_id = await _open_item(db, project_id)
+    item_id = await _open_item(db, project_id, options={})  # the workflow's own mode decides
     detail = (await client.get(f"{API}/work-items/{item_id}", headers=auth_headers)).json()
     assert (detail["close_mode"], detail["write_back_reason"]) == ("local_only", "write_back_disabled")
 
@@ -262,8 +269,9 @@ async def test_close_refuses_explicitly_when_jira_offers_no_done_transition(clie
         "transition_refused", "transition_not_available")
 
 
-async def test_close_reports_a_failed_jira_write_as_write_back_failed(client, auth_headers, db, monkeypatch):
-    jira = CloseJira(DONE_OFFER, post_status=500)
+@pytest.mark.parametrize(("status", "code"), [(400, "write_back_failed"), (500, "external_action_uncertain")])
+async def test_close_distinguishes_rejected_and_unconfirmed_writes(client, auth_headers, db, monkeypatch, status, code):
+    jira = CloseJira(DONE_OFFER, post_status=status)
     use_transport(monkeypatch, jira.transport())
     project_id = await workspace_jira(db, dc_config(None))
     await _workflow(client, auth_headers, project_id, mode="execute",
@@ -273,7 +281,13 @@ async def test_close_reports_a_failed_jira_write_as_write_back_failed(client, au
     response = await client.post(f"{API}/work-items/{item_id}/close", headers=auth_headers, json={})
 
     assert response.status_code == 502, response.text
-    assert response.json()["detail"]["code"] == "write_back_failed"
+    assert response.json()["detail"]["code"] == code
+    if status == 500:
+        assert "Check the issue" in response.json()["detail"]["message"]
+        retry = await client.post(f"{API}/work-items/{item_id}/close", headers=auth_headers, json={})
+        assert retry.status_code == 409
+        assert retry.json()["detail"]["code"] == code
+        assert len(jira.posted()) == 1
     assert (await _item(db, "ACME-145")).work_state == "review"
 
 

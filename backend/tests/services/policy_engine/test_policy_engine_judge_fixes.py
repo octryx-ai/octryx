@@ -12,22 +12,22 @@ from sqlalchemy import select
 
 from app.config import Settings, get_settings
 from app.models import AuditLog, PolicyDecisionLog, Project, Session, SystemConfig
+from app.services.agent_gateway.gateway_point import gateway_query
 from app.services.agent_gateway.policy import build_policy
 from app.services.agent_gateway.policy_keys import BASELINE_POLICY
-from app.services.agent_gateway.tool_decision import decide_tool_check
-from app.services.policy_engine import decision_log, principals
-from app.services.policy_engine import runtime as runtime_module
-from app.services.policy_engine import shadow as shadow_module
+from app.services.gateway_actions.tool_decision import decide_tool_check
 from app.services.policy_engine.enforce import SHADOW_SINCE_CONFIG_KEY
-from app.services.policy_engine.engine import PolicySetInvalidError
-from app.services.policy_engine.gateway_point import gateway_query
-from app.services.policy_engine.runtime import (
+from app.services.policy_evaluation import decision_log, principals
+from app.services.policy_evaluation import runtime as runtime_module
+from app.services.policy_evaluation import shadow as shadow_module
+from app.services.policy_evaluation.engine import PolicySetInvalidError
+from app.services.policy_evaluation.runtime import (
     AUDIT_CUSTOM_SET_INVALID,
     MODE_ENFORCE,
     current_runtime,
     refresh_policy_runtime,
 )
-from app.services.policy_engine.shadow import (
+from app.services.policy_evaluation.shadow import (
     LegacyDecision,
     PolicyComparison,
     custom_fallback_counters,
@@ -35,7 +35,7 @@ from app.services.policy_engine.shadow import (
     reset_shadow_state,
     shadow_decision,
 )
-from app.services.policy_engine.shadow_record import _entry
+from app.services.policy_evaluation.shadow_record import _entry
 from app.time_utils import utc_now
 from tests.policy_engine_support import BASE, bearer, make_user, publish, use_custom_policies
 

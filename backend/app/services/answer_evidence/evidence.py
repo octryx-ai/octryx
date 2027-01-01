@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..knowledge.retrieval.locator import markdown_citation
+from ..citation_format import markdown_citation
 from .urls import link_target, normalize_url, unique, urls_in_text
 
 _MAX_DEPTH = 8
@@ -79,7 +79,7 @@ _WRITE_RISKS = frozenset({"write", "admin"})
 
 
 def _is_write_tool(tool_name: str) -> bool:
-    from ...tools.definitions import get_tool_definition_metadata
+    from app.tool_contracts.metadata import get_tool_definition_metadata
 
     name = str(tool_name or "").strip()
     return bool(name) and get_tool_definition_metadata(name).risk in _WRITE_RISKS

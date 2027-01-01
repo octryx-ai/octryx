@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from app.models import FlowDefinition, WorkflowRun
 from app.models.runtime.secure_work import WorkItem
 from app.models.runtime.workflow_handoff import WorkflowHandoff
+from app.services.flow_seed_contract import definition_digest
 from app.services.workflow_runs.decider import resolve_decider, validate_decider_config
 from app.services.workflow_runs.graph import graph_for_run, parse_phased_definition
 from app.services.workflow_runs.graph_validation import validate_phased_definition
@@ -21,7 +22,6 @@ from app.services.workflow_runs.handoff.contract import canonical_hash
 from app.services.workflow_runs.handoff.permissions import rights_evaluator
 from app.services.workflow_runs.phase_contract import phase_definition
 from app.services.workflow_runs.records import WorkflowRunError, start_run
-from app.services.workflow_runs.seeding import definition_digest
 from app.services.workflow_runs.specification.integration import authorized_phase_definition
 from app.services.workflow_runs.specification.lineage import SpecificationUnavailable
 from tests.phased_workflow_fixtures import admin_user, publish_phased, run_workspace

@@ -3,7 +3,7 @@
 import { previewDetectors } from "./detectorsApi";
 import { previewBody, readDetectorIssues, readPreview } from "./detectorsModel";
 import type { CustomDetector, DetectorCategory, PreviewResult } from "./detectorsModel";
-import { refusalText } from "./policyEngineVersions";
+import { refusalText } from "../../../features/policyEngine/policyEngineVersions";
 
 export const NEW_CATEGORY = "__new__";
 

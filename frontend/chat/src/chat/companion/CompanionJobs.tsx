@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatExactTime, formatRelative } from "../../admin/utils/dateTime";
-import { ACTIVE_WORKSPACE_EVENT, readStoredWorkspacePreference, readUrlWorkspaceId } from "../activeWorkspace";
+import { formatExactTime, formatRelative } from "../../features/format/dateTime";
+import { ACTIVE_WORKSPACE_EVENT, readStoredWorkspacePreference, readUrlWorkspaceId } from "../../features/workspace/activeWorkspace";
 import { SegmentedTabs } from "../../layout/SegmentedTabs";
 import { DataTable, type DataTableColumn } from "../../layout/DataTable";
 import { StatusLabel, type StatusTone } from "../../layout/StatusLabel";
 import { loadJobs } from "./companionApi";
 import { CompanionJobDetail, type WatchJob } from "./CompanionJobDetail";
-import { JOBS_EMPTY, jobStateLabel, jobTitle, phaseText, targetText, type Job, type JobScope } from "./companionJobModel";
+import { isStopped, JOBS_EMPTY, jobStateLabel, jobTitle, orderJobs, phaseText, targetText, type Job, type JobScope } from "./companionJobModel";
 
 // The panel's job list: "Mine" (the person's runs) or "Team" (the runs of the active Workspace, following the
 // global switch), as a compact table, not cards. A row opens the job's read-only detail inside the panel.
@@ -35,7 +35,7 @@ function jobColumns(scope: JobScope, now: () => number): DataTableColumn<Job>[] 
       );
     } },
     { key: "state", header: "State", width: "10.5rem",
-      render: (job) => <StatusLabel label={jobStateLabel(job)} tone={STATE_TONE[job.state]} /> },
+      render: (job) => <StatusLabel label={jobStateLabel(job)} tone={isStopped(job) ? "neutral" : STATE_TONE[job.state]} /> },
   ];
 }
 
@@ -73,7 +73,7 @@ export function CompanionJobs({ watchJob, isAdmin = false, pollMs = 30_000, now 
     loadJobs(scope, workspaceId).then((next) => {
       if (run !== generation.current) return;
       setProblem(null);
-      setJobs(next);
+      setJobs(orderJobs(next));
     }).catch(() => {
       if (run === generation.current) setProblem("Jobs could not be loaded.");
     });

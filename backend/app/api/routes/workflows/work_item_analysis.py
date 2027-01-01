@@ -12,7 +12,7 @@ from ....models import Project, User, WorkItemAnalysis
 from ....services.access_control import get_project_role_for_user
 from ....services.auth import get_current_user
 from ....services.secure_work.access import get_scoped_work_item, require_work_operator
-from ....services.work_item_analysis.reporter_questions import post_proposed_questions
+from ....services.work_item_analysis.reporter import post_proposed_questions
 from ....services.work_item_analysis.runner import CONTENT_IS_DATA, MODE_MANUAL, analyze_work_item, list_analyses
 from ....services.work_item_analysis.settings import AnalysisSettingsError, set_analysis_settings, settings_from_config
 from ..secure_work._secure_work_scope import require_secure_work_scope
@@ -68,7 +68,7 @@ async def post_work_item_analysis_ask_reporter(
     settings, _source = settings_from_config(project.config if project is not None else None)
     result = await post_proposed_questions(db, item=item, analysis=analysis, ask=settings.ask_reporter,
                                            person_id=current_user.id)
-    # Only a comment that reached Jira moves the analysis on; "not sent" (asking switched off, Jira refused or
+    # Only a comment that reached the source moves the analysis on; "not sent" (asking switched off, refused or
     # unreachable) leaves it proposed, so a person can send it again later.
     if result.get("state") == "posted":
         analysis.reporter_question = result

@@ -14,7 +14,7 @@ from ...models import ConnectorWatcher, ConnectorWatcherEvent, User
 from ...time_utils import utc_now
 from ..connector_watcher_polling import UnsupportedPollingTriggerError, ensure_api_ingestion_polling_trigger
 from ..connector_watcher_scope import SYSTEM_SCOPE, WatcherScope, scope_filter
-from ..secure_work.jira_values import object_value
+from ..secure_work.work_item_values import object_value
 from .common import (
     MAX_EVENTS,
     WATCHER_NOT_FOUND,

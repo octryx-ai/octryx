@@ -1,3 +1,4 @@
+import "./officeInstalled.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -6,10 +7,10 @@ import {
   listAdminAreaTabRefs,
   resolveAdminAreaForTab,
   resolveAdminAreaTab,
-} from "../../src/admin/config/adminPanelAreas.ts";
-import { withAreaTab, readAreaTabFromSearch } from "../../src/chat/areaNavigation.ts";
-import { resolveActiveWorkspaceId } from "../../src/chat/activeWorkspace.ts";
-import { ADMIN_ENTRIES } from "../../src/admin/config/adminEntries.ts";
+} from "../../src/features/navigation/adminPanelAreas.ts";
+import { withAreaTab, readAreaTabFromSearch } from "../../src/features/navigation/areaNavigation.ts";
+import { resolveActiveWorkspaceId } from "../../src/features/workspace/activeWorkspace.ts";
+import { ADMIN_ENTRIES } from "../../src/features/navigation/adminEntries.ts";
 
 // Pages reachable from the area navigation.
 const REACHABLE = [
@@ -37,14 +38,14 @@ test("no page is registered twice across all areas", () => {
 
 test("coherent homes: knowledge, agents with prompts, security in settings", () => {
   assert.equal(resolveAdminAreaForTab("workspaceKnowledge"), "knowledge");
-  // Engineering knowledge is Knowledge › Advanced.
+  // The hidden engineering knowledge panel is hosted by Coding.
   assert.equal(resolveAdminAreaForTab("knowledge"), "knowledge");
   assert.equal(resolveAdminAreaForTab("knowledgeGraph"), "knowledge");
-  assert.equal(resolveAdminAreaForTab("agents"), "workflows");
+  assert.equal(resolveAdminAreaForTab("agents"), "agents");
   // System prompt texts are platform settings.
   assert.equal(resolveAdminAreaForTab("promptCatalog"), "admin");
   assert.equal(resolveAdminAreaForTab("workflowChecks"), "workflows");
-  assert.equal(resolveAdminAreaForTab("instructions"), "workflows");
+  assert.equal(resolveAdminAreaForTab("instructions"), "agents");
   assert.equal(resolveAdminAreaForTab("policies"), "admin");
   assert.equal(resolveAdminAreaForTab("commandSafety"), "admin");
 });
@@ -53,17 +54,16 @@ test("an unknown page id names no page; Admin groups by subject", () => {
   for (const retired of ["runtimeSignIn", "dataClassification", "runtimeSecurity"]) {
     assert.equal(resolveAdminAreaTab("admin", retired), ADMIN_AREA_CONFIGS.admin.defaultTab, retired);
   }
-  // Seven menu entries, each one page; their pages are views (segments) of the entry.
+  // Six menu entries, each one page; their pages are views (segments) of the entry.
   const menu = listAdminAreaTabRefs("admin").filter((tab) => !tab.hidden).map((tab) => tab.label);
-  assert.deepEqual(menu, ["Problems", "Workspaces", "Connections", "Models", "Rules", "People & sign-in", "Platform"]);
+  assert.deepEqual(menu, ["Workspaces", "Connections", "Models", "Rules", "People & sign-in", "Platform"]);
   const views = Object.fromEntries(ADMIN_ENTRIES.map((entry) => [entry.label, entry.views.map((view) => view.label)]));
   assert.deepEqual(views, {
-    Problems: [],
     Workspaces: [],
-    Connections: ["Connections", "MCP servers", "REST APIs", "Databases", "Channels", "Webhooks", "Schedules",
+    Connections: ["Connections", "MCP servers", "REST APIs", "Databases", "Channels", "Webhooks",
       "Repositories", "Jira write-back"],
     Models: ["Overview", "Providers", "Catalog", "Defaults", "Budgets"],
-    Rules: ["Policies", "Approval rule", "Tool & approval policies", "Command safety", "Content security", "Classification"],
+    Rules: ["Policies", "Research profiles", "Approval rule", "Tool & approval policies", "Command safety", "Content security", "Classification"],
     "People & sign-in": ["Users", "Roles & functions", "Platform access", "Groups", "Sign-in", "Access check"],
     Platform: ["Version", "Devices", "Plugins", "Advanced"],
   });
@@ -76,10 +76,9 @@ test("Knowledge is Find, Sources and Advanced (E6); Sources keeps the Knowledge 
   const knowledge = ADMIN_AREA_CONFIGS.knowledge.groups.map((group) => [group.label, group.tabs.filter((tab) => !tab.hidden).map((tab) => `${tab.id}:${tab.label}`)]);
   assert.deepEqual(knowledge, [
     ["Find", ["knowledgeLibrary:Search", "knowledgeRelationships:Explore"]],
-    ["Sources", ["workspaceKnowledge:Sources", "knowledgeSources:Documents", "knowledgeResearch:Research websites",
-      "researchPolicies:Research profiles"]],
+    ["Sources", ["workspaceKnowledge:Sources", "knowledgeSources:Documents", "knowledgeResearch:Research websites"]],
     ["Advanced", ["knowledgePackages:Packages", "knowledgeBindings:Bindings", "knowledgeChanges:Changes",
-      "knowledgeMemory:Memory", "knowledgeEpisodes:Episodes", "knowledge:Engineering knowledge",
+      "knowledgeMemory:Memory", "knowledgeEpisodes:Episodes",
       "knowledgeHandbook:Structured graph"]],
   ]);
   for (const tab of ["knowledgePackages", "knowledgeBindings", "knowledgeChanges", "knowledgeHandbook", "knowledgeMemory", "knowledgeEpisodes"]) {
@@ -97,7 +96,7 @@ test("each area's default page belongs to that area", () => {
 
 test("a tab from another area or an unknown tab never renders under the wrong header", () => {
   assert.equal(resolveAdminAreaTab("operations", "users"), "observabilityOverview");
-  assert.equal(resolveAdminAreaTab("admin", "not-a-tab"), "adminProblems");
+  assert.equal(resolveAdminAreaTab("admin", "not-a-tab"), "projects");
   assert.equal(resolveAdminAreaTab("admin", "runtimeLimits"), "runtimeLimits");
   assert.equal(resolveAdminAreaTab("knowledge", null), "knowledgeLibrary");
 });

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.session.session_title import (
+from app.services.session_contracts.titles import (
     TITLE_MAX_CHARS,
     apply_prompt_title,
     apply_user_title,

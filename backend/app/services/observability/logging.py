@@ -43,6 +43,27 @@ def _record_metadata(record: logging.LogRecord) -> dict[str, object]:
     return redact_secret_payload(metadata, max_string_length=1000)
 
 
+def failure_types(error: BaseException) -> list[str]:
+    # Keep bounded cause types even if the formatted trace ends before the innermost frame.
+    pending = [error]
+    seen: set[int] = set()
+    names = []
+    while pending and len(seen) < 32 and len(names) < 8:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, BaseExceptionGroup):
+            pending.extend(reversed(current.exceptions[:8]))
+        else:
+            if current.__cause__ is not None:
+                pending.append(current.__cause__)
+            name = type(current).__name__[:80]
+            if name not in names:
+                names.append(name)
+    return names or [type(error).__name__[:80]]
+
+
 class JsonLogFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
@@ -56,6 +77,8 @@ class JsonLogFormatter(logging.Formatter):
         if metadata:
             payload["metadata"] = metadata
         if record.exc_info:
+            if record.exc_info[1] is not None:
+                payload["failure_types"] = failure_types(record.exc_info[1])
             payload["exception"] = redact_secret_text(self.formatException(record.exc_info), max_chars=4000)
         return json.dumps(payload, ensure_ascii=True, default=str)
 

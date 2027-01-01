@@ -3,7 +3,7 @@
 // Every change stays in the web app.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { readDevice, type MyDevice } from "../chat/devices/devicesModel";
+import { readDevice, type MyDevice } from "../features/devices/devicesModel";
 import { loadDevices, loadSeatMode, loadUsage } from "./mobileApi";
 import {
   readSeatStatus,
@@ -13,23 +13,15 @@ import {
   type SeatRule,
   type SeatStatus,
 } from "./engineSeatModel";
+import { LoadProblem } from "./LoadProblem";
 import { DetailHeader } from "./PageHeader";
 import { useRefreshEvent } from "./pullToRefresh";
 
 const value = <T,>(result: PromiseSettledResult<T>): T | null =>
   result.status === "fulfilled" ? result.value : null;
 
-export function SeatPage({
-  workspaceId,
-  workspaceName,
-  switcher,
-  onBack,
-}: {
-  workspaceId: string;
-  workspaceName: string;
-  switcher?: ReactNode;
-  onBack: () => void;
-}) {
+/** The person's seats and the Workspace's rules for them; what one read refuses leaves only its own part unknown. */
+function useSeats(workspaceId: string) {
   const [status, setStatus] = useState<{ claude: SeatStatus; codex: SeatStatus } | null>(null);
   const [rules, setRules] = useState<SeatRule[] | null>(null);
   const [error, setError] = useState(false);
@@ -54,7 +46,21 @@ export function SeatPage({
   useEffect(() => {
     void load();
   }, [load]);
+  return { status, rules, error, load };
+}
 
+export function SeatPage({
+  workspaceId,
+  workspaceName,
+  switcher,
+  onBack,
+}: {
+  workspaceId: string;
+  workspaceName: string;
+  switcher?: ReactNode;
+  onBack: () => void;
+}) {
+  const { status, rules, error, load } = useSeats(workspaceId);
   return (
     <div className="m-screen">
       <DetailHeader
@@ -63,11 +69,7 @@ export function SeatPage({
         onBack={onBack}
       />
       <main className="m-body">
-        {error && (
-          <p className="m-banner m-banner-problem" role="alert">
-            Your Macs could not be loaded.
-          </p>
-        )}
+        {error && <LoadProblem text="Your Macs could not be loaded." onRetry={load} />}
         {!status && !error && <p className="m-empty">Loading…</p>}
         {status && (
           <SeatSection
@@ -91,35 +93,39 @@ export function SeatPage({
           />
         )}
         {switcher}
-        {rules && (
-          <section
-            className="m-seat-section"
-            aria-label="What this Workspace allows"
-            data-testid="m-seat-rules"
-          >
-            <h2 className="m-section">
-              {workspaceName
-                ? `Allowed in ${workspaceName}`
-                : "Allowed in this Workspace"}
-            </h2>
-            <dl className="m-panel m-facts m-seat-rules">
-              {rules.map((rule) => (
-                <div key={rule.key}>
-                  <dt>{rule.label}</dt>
-                  <dd>
-                    {rule.value}
-                    {rule.note && (
-                      <span className="m-seat-note">{rule.note}</span>
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <p className="m-note">Change it in the web app.</p>
-          </section>
-        )}
+        {rules && <SeatRules rules={rules} workspaceName={workspaceName} />}
       </main>
     </div>
+  );
+}
+
+function SeatRules({ rules, workspaceName }: { rules: SeatRule[]; workspaceName: string }) {
+  return (
+    <section
+      className="m-seat-section"
+      aria-label="What this Workspace allows"
+      data-testid="m-seat-rules"
+    >
+      <h2 className="m-section">
+        {workspaceName
+          ? `Allowed in ${workspaceName}`
+          : "Allowed in this Workspace"}
+      </h2>
+      <dl className="m-panel m-facts m-seat-rules">
+        {rules.map((rule) => (
+          <div key={rule.key}>
+            <dt>{rule.label}</dt>
+            <dd>
+              {rule.value}
+              {rule.note && (
+                <span className="m-seat-note">{rule.note}</span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-note">Change it in the web app.</p>
+    </section>
   );
 }
 
@@ -150,6 +156,7 @@ function SeatSection({
             <dt>{window.label}</dt>
             <dd className={window.percent >= 80 ? "m-warn" : undefined}>
               {window.percent} % used
+              {window.percent >= 100 ? " · used up" : window.percent >= 80 ? " · almost used up" : ""}
               {resetText(window.resetsAt) ? ` · resets ${resetText(window.resetsAt)}` : ""}
             </dd>
           </div>

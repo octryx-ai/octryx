@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..store import upsert_edge, upsert_node
 from .common import slugify
+from .named_identity import upsert_repository_node
 
 
 async def _ingest_modules(
@@ -83,12 +84,10 @@ async def ingest_code_structure(
     db: AsyncSession, *, project_id: str | None, snapshot: dict[str, Any]
 ) -> dict[str, int]:
     repository = str(snapshot.get("repository") or "repo")
-    repo_node = await upsert_node(
+    repo_node = await upsert_repository_node(
         db,
         project_id=project_id,
-        node_type="repository",
-        node_key=slugify(f"repo-{repository}"),
-        display_name=repository,
+        repository=repository,
         description=f"Repository {repository}",
         source_refs=[f"repo:{repository}"],
     )

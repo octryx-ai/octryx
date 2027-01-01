@@ -12,17 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AuditLog, UserDevice
 from ...models.security.device import DEVICE_STATUS_ACTIVE, DEVICE_STATUS_REVOKED
 from ...time_utils import utc_now
+from ..login_state.device_grant import REASON_DEVICE_REVOKED, device_login_expired
+from ..login_state.device_validity import login_validity
 from . import registration_retry
 from .contract import (
     OS_VALUES,
     REASON_DEVICE_NAME_TAKEN,
     REASON_DEVICE_NOT_FOUND,
     REASON_DEVICE_OS_INVALID,
-    REASON_DEVICE_REVOKED,
     REASON_FOLDERS_WIDENING,
 )
-from .credential import device_login_expired, issue_device_grant, revoke_device_grant
-from .login_validity import login_validity
+from .credential import issue_device_grant, revoke_device_grant
 from .registry_values import (
     SERVICE_KINDS,
     DeviceRegistryError,

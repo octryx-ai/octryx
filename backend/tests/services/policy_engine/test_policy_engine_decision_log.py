@@ -8,8 +8,9 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import PolicyDecisionLog, SystemConfig
-from app.services.policy_engine import decision_log
-from app.services.policy_engine.decision_log import (
+from app.services.policy_engine.points import PointQuery
+from app.services.policy_evaluation import decision_log
+from app.services.policy_evaluation.decision_log import (
     RETENTION_CONFIG_KEY,
     clear_decision_buffer,
     dropped_records,
@@ -18,11 +19,10 @@ from app.services.policy_engine.decision_log import (
     prune_decision_log,
     record_decision,
 )
-from app.services.policy_engine.engine import EntityRef
-from app.services.policy_engine.points import PointQuery
-from app.services.policy_engine.runtime import PolicyRuntime
-from app.services.policy_engine.shadow import LegacyDecision, PolicyComparison
-from app.services.policy_engine.shadow_record import _entry
+from app.services.policy_evaluation.engine import EntityRef
+from app.services.policy_evaluation.runtime import PolicyRuntime
+from app.services.policy_evaluation.shadow import LegacyDecision, PolicyComparison
+from app.services.policy_evaluation.shadow_record import _entry
 from app.time_utils import utc_now
 from tests.knowledge_evidence_seed_support import seed_workspace
 from tests.policy_engine_support import BASE, bearer, make_user

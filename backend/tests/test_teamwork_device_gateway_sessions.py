@@ -15,11 +15,13 @@ from tests.teamwork_device_support import (  # noqa: F401
     _item_running,
     _run,
     _set_item,
+    admitted,
     scheduler,
 )
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("admitted")
 async def test_an_items_gateway_session_binds_by_its_job_as_its_own_role_next_to_the_main_one(db, scheduler):  # noqa: F811
     from app.services.workflow_runs.octryx.attach import ROLE_OCTRYX, bind_device_session
     from app.services.workflow_runs.octryx.contract import run_contract
@@ -60,6 +62,7 @@ async def test_an_items_gateway_session_binds_by_its_job_as_its_own_role_next_to
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("admitted")
 async def test_an_items_stop_reports_to_its_item(db, scheduler, monkeypatch):  # noqa: F811
     from app.services.workflow_runs import binding
     from app.services.workflow_runs.octryx.attach import bind_device_session

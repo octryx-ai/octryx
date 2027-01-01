@@ -3,8 +3,8 @@ import {
   buildWorkflowDecisionSend,
   buildOfferedWorkflowSend,
   buildWorkflowProposalDecision,
-  type MessageSendOptions,
 } from "./run/workflowDecisionSend";
+import type { MessageSendOptions } from "../features/composer/chatSendPayload";
 import {
   answerWorkflowProposal as answerProposal,
   sendMessage,
@@ -13,7 +13,7 @@ import {
 } from "./messageSendActions";
 
 export function useMessageSend(args: MessageSendArgs) {
-  const { selectedSession, setEditingMessage } = args;
+  const { selectedSession } = args;
 
   const handleSend = async (
     overridePrompt?: string,
@@ -38,12 +38,10 @@ export function useMessageSend(args: MessageSendArgs) {
     }
     const offered = buildOfferedWorkflowSend(choice);
     if (offered) {
-      setEditingMessage(null);
       await handleSend(offered.prompt, offered.options);
       return;
     }
     const { prompt, options } = buildWorkflowDecisionSend(choice);
-    setEditingMessage(null);
     await handleSend(prompt, options);
   };
 

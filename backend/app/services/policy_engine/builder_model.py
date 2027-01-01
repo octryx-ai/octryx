@@ -6,11 +6,11 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
+from ..policy_evaluation.schema import RESERVED_ID_PREFIXES
 from . import catalog
 from .builder_content import ROUTES, Content, Outcome, check_content, read_content, read_outcome
 from .builder_model_reader import ISSUE_INVALID, _paths, _Reader
 from .custom_policies import ID_PATTERN
-from .schema import RESERVED_ID_PREFIXES
 
 BUILDER_VERSION = "1"
 WHO_MODES = ("everyone", "users", "roles", "groups")

@@ -9,11 +9,13 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from ...knowledge_contracts.errors import WorkspaceRequiredError
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..access.acl_keys import MAX_READER_KEYS, PUBLIC_ACL_KEY, AclKey, is_principal_key
-from ..identity.workspace import WorkspaceId
+from ..evidence_index.values import MAX_EXCLUDED_REVISIONS, MAX_REVISION_ID_CHARS
 from ..objects.source_object import SourceObjectRef
 from ..text_safety import has_unsafe_chars
-from .errors import InvalidRetrievalRequestError, WorkspaceRequiredError
+from .errors import InvalidRetrievalRequestError
 
 MAX_QUERY_CHARS = 2000
 MIN_LIMIT_PER_MODE = 1
@@ -107,6 +109,8 @@ class RetrievalRequest:
     # Source ACL keys this request admits: always ``public`` first, then at most
     # ``MAX_READER_KEYS`` principal keys of the calling user. The default admits public spans only.
     acl_keys: tuple[AclKey, ...] = (PUBLIC_ACL_KEY,)
+    # Revisions left out in favour of another representation of the same bytes (representations.py).
+    excluded_revisions: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.workspace is None:
@@ -138,6 +142,10 @@ class RetrievalRequest:
             or not all(is_principal_key(key) for key in self.acl_keys[1:])
         ):
             # Never ``restricted``: that marker is admitted by no request.
+            raise InvalidRetrievalRequestError()
+        if type(self.excluded_revisions) is not tuple or len(self.excluded_revisions) > MAX_EXCLUDED_REVISIONS:
+            raise InvalidRetrievalRequestError()
+        if not all(type(item) is str and 0 < len(item) <= MAX_REVISION_ID_CHARS for item in self.excluded_revisions):
             raise InvalidRetrievalRequestError()
 
     @property

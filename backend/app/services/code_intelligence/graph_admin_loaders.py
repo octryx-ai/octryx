@@ -19,6 +19,7 @@ from app.models import (
     CodeRepository,
 )
 from app.services.code_intelligence.graph_sync import load_graph_staleness_warnings
+from app.services.code_intelligence.resource_diagnostics import run_resource_diagnostics
 from app.services.code_intelligence.storage_runtime import _normalize_path
 
 
@@ -83,6 +84,7 @@ async def _load_graph_summary(db: AsyncSession, *, run: CodeGraphRun) -> dict[st
         "route_count": await _count(db, CodeGraphRoute, run.id),
         "chunk_count": await _count(db, CodeGraphChunk, run.id),
         "unresolved_reference_count": run.unresolved_reference_count,
+        "resource_diagnostics": run_resource_diagnostics(run),
         "language_distribution": languages,
     }
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..tools.context import ToolContext
+from app.tool_contracts.context import ToolContext
 
 
 @dataclass(frozen=True, slots=True)

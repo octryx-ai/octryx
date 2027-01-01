@@ -10,9 +10,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Approval, ChangePreview
-from app.services.approval.resolution_service import resolve_approval_request
-from app.services.run_capability import chat_write_plan
+from app.services.approval_resolution.resolution_service import resolve_approval_request
 from app.services.run_capability.chat_write_plan import call_targets, uncovered
+from app.services.tool_approval import write_plan_gate
 from app.tools.context import ToolContext
 from app.tools.registry import execute_tool
 from tests.chat_write_plan_support import JIRA, chat, writes  # noqa: F401 - fixtures
@@ -147,9 +147,9 @@ async def test_a_trusted_role_writes_without_a_plan_but_not_an_outbound_message(
     async def trusted(db, user_id, workspace_id):
         return True
 
-    monkeypatch.setattr(chat_write_plan, "trusted_for_chat", trusted)
+    monkeypatch.setattr(write_plan_gate, "trusted_for_chat", trusted)
     assert (await execute_tool("create_jira_ticket", EPIC, context))["key"] == "CHEF-1"
-    outbound = await chat_write_plan.plan_decision(
+    outbound = await write_plan_gate.plan_decision(
         "ask_reporter_via_teams", {"ticket_id": "CHEF-1", "reporter_email": "anna@example.test", "question": "?"},
         context)
     assert outbound["code"] == "write_plan_required"
@@ -175,14 +175,14 @@ def test_coverage_is_by_tool_connection_and_named_targets():
 
 @pytest.mark.asyncio
 async def test_the_plan_card_names_who_confirmed_it(db, chat, writes):
-    from app.web._helpers.approval_serialization import _serialize_approval, approver_names
+    from app.web.chat.approvals import approver_names, serialize_approval
 
     user, _session, context = chat
     held = await _propose(context, ("create_jira_ticket", EPIC))
     await _confirm(db, user, held)
     approval = await db.get(Approval, held["approval_id"])
 
-    serialized = _serialize_approval(approval, approver_name_by_id=await approver_names(db, [approval]))
+    serialized = serialize_approval(approval, approver_name_by_id=await approver_names(db, [approval]))
 
     assert serialized["approvedBy"] == user.id
     assert serialized["approvedByName"] == (user.display_name or user.username)
@@ -228,7 +228,7 @@ async def test_a_write_naming_two_different_issue_types_is_refused_not_guessed(d
 
 @pytest.mark.asyncio
 async def test_create_jira_ticket_reads_the_issue_type_aliases(jira_types):
-    from app.tools.jira_impl._jira_issue_type_args import normalize_issue_type_args
+    from app.tool_contracts.jira_issue_type import normalize_issue_type_args
     from app.tools.jira_impl._jira_ticket_tools import CreateJiraTicket
 
     assert normalize_issue_type_args({"issueType": "Epic"}) == ({"issue_type": "Epic"}, None)

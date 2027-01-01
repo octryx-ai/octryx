@@ -1,10 +1,10 @@
-import { configOf } from "./connectorConfig";
-import { connectorsApi } from "./connectorsApi";
-import { reasonText } from "./connectorReasons";
-import type { ConnectorRequestError } from "./connectorReasons";
-import type { AccessMode, ConnectionRepositoryConfig, SourceConnector, SyncRun } from "./connectorTypes";
+import { configOf } from "../../../features/workspaceKnowledge/connectorConfig";
+import { connectorsApi } from "../../../features/workspaceKnowledge/connectorsApi";
+import { reasonText } from "../../../features/workspaceKnowledge/connectorReasons";
+import type { ConnectorRequestError } from "../../../features/workspaceKnowledge/connectorReasons";
+import type { AccessMode, ConnectionRepositoryConfig, SourceConnector, SyncRun } from "../../../features/workspaceKnowledge/connectorTypes";
 import type { ConnectionRepository, ConnectionWorkspace } from "./connectionRepositoriesApi";
-import { runResultText } from "./connectorFreshness";
+import { runResultText } from "../../../features/workspaceKnowledge/connectorFreshness";
 
 const MAX_KEY_CHARS = 40;
 export const CONNECTOR_KEY = /^[a-z0-9][a-z0-9-]{0,39}$/;

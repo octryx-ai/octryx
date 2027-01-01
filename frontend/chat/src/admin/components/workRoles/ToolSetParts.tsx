@@ -1,8 +1,9 @@
 // The parts of a function's tool set panel: its details, the catalog groups by risk, and patterns and other entries.
 import type { Dispatch, SetStateAction } from "react";
 
+import { text as t, useLocale } from "../../../i18n/index";
 import { FormSection } from "../../../layout/FormSection";
-import { RISK_LABEL, toggleEntry, type ToolGroupView } from "./workRolesModel";
+import { riskLabel, toggleEntry, type ToolGroupView } from "./workRolesModel";
 import { CheckRow } from "./WorkRolesParts";
 import type { ToolCatalog, WorkFunction } from "./workRolesTypes";
 
@@ -20,20 +21,22 @@ export function ToolSetDetails({ fn, name, setName, description, setDescription,
   setDescription: (description: string) => void;
   readOnly: boolean;
 }) {
+  const locale = useLocale();
   return (
-    <FormSection title="Function">
+    <FormSection title={t(locale, "Function", "Funktion")}>
       <label className="wr-field"><span>Name</span>
         <input value={name} disabled={readOnly} onChange={(event) => setName(event.target.value)} /></label>
-      <div className="wr-field"><span>Key</span><span className="wr-field__key">{fn.key}</span></div>
-      <label className="wr-field"><span>Description</span>
+      <div className="wr-field"><span>{t(locale, "Key", "Schlüssel")}</span><span className="wr-field__key">{fn.key}</span></div>
+      <label className="wr-field"><span>{t(locale, "Description", "Beschreibung")}</span>
         <textarea value={description} rows={3} disabled={readOnly} onChange={(event) => setDescription(event.target.value)} /></label>
     </FormSection>
   );
 }
 
 export function ToolSetSelectors({ catalog, has, set, readOnly }: EntryProps & { catalog: ToolCatalog }) {
+  const locale = useLocale();
   return (
-    <FormSection title="Whole groups">
+    <FormSection title={t(locale, "Whole groups", "Ganze Gruppen")}>
       <div className="wr-checks">
         {catalog.selectors.map((selector) => (
           <CheckRow key={selector.entry} checked={has(selector.entry)} disabled={readOnly} title={selector.label}
@@ -49,6 +52,7 @@ export function ToolGroupSection({ group, has, set, readOnly, setEntries }: Entr
   group: ToolGroupView;
   setEntries: Dispatch<SetStateAction<string[]>>;
 }) {
+  const locale = useLocale();
   return (
     <section className="wr-tools-group" aria-label={group.label}>
       <h3 className="wr-tools-group__title">{group.label}</h3>
@@ -57,11 +61,11 @@ export function ToolGroupSection({ group, has, set, readOnly, setEntries }: Entr
         return (
           <div key={risk} className="wr-tools-risk">
             <div className="wr-tools-risk__head">
-              <span className="wr-tools-risk__label">{RISK_LABEL[risk]} · {picked} of {tools.length}</span>
+              <span className="wr-tools-risk__label">{riskLabel(risk, locale)} · {picked} {t(locale, "of", "von")} {tools.length}</span>
               {readOnly ? null : (
                 <button type="button" className="ds-btn ds-btn--sm ds-btn--ghost"
                   onClick={() => setEntries((current) => tools.reduce((acc, tool) => toggleEntry(acc, tool.name, picked < tools.length), current))}>
-                  {picked < tools.length ? "Select all" : "Clear"}
+                  {picked < tools.length ? t(locale, "Select all", "Alle auswählen") : t(locale, "Clear", "Auswahl aufheben")}
                 </button>
               )}
             </div>
@@ -85,22 +89,24 @@ export function ToolSetPatterns({ extras, unknown, newEntry, setNewEntry, has, s
   newEntry: string;
   setNewEntry: (entry: string) => void;
 }) {
+  const locale = useLocale();
   return (
-    <FormSection title="Patterns and other entries">
+    <FormSection title={t(locale, "Patterns and other entries", "Muster und weitere Einträge")}>
       {extras.length ? (
         <div className="wr-checks">
           {extras.map((entry) => (
             <CheckRow key={entry} checked disabled={readOnly} title={<span className="wr-mono">{entry}</span>}
-              sub={unknown.includes(entry) ? "Matches no tool today." : undefined} onChange={() => set(entry, false)} />
+              sub={unknown.includes(entry) ? t(locale, "Matches no tool today.", "Passt heute zu keinem Werkzeug.") : undefined} onChange={() => set(entry, false)} />
           ))}
         </div>
-      ) : <p className="wr-hint">No pattern. A pattern such as jira_* or connector:jira:write also covers tools added later.</p>}
+      ) : <p className="wr-hint">{t(locale, "No pattern. A pattern such as read_* or connector:<name>:write also covers tools added later.",
+        "Kein Muster. Ein Muster wie read_* oder connector:<name>:write umfasst auch später hinzugefügte Werkzeuge.")}</p>}
       {readOnly ? null : (
         <div className="wr-add-entry wr-field">
-          <input className="wr-mono" value={newEntry} placeholder="jira_* or connector:jira:write" aria-label="New entry"
+          <input className="wr-mono" value={newEntry} placeholder={t(locale, "read_* or connector:<name>:write", "read_* oder connector:<name>:write")} aria-label={t(locale, "New entry", "Neuer Eintrag")}
             onChange={(event) => setNewEntry(event.target.value)} />
           <button type="button" className="ds-btn" disabled={!newEntry.trim() || has(newEntry.trim())}
-            onClick={() => { set(newEntry.trim(), true); setNewEntry(""); }}>Add</button>
+            onClick={() => { set(newEntry.trim(), true); setNewEntry(""); }}>{t(locale, "Add", "Hinzufügen")}</button>
         </div>
       )}
     </FormSection>

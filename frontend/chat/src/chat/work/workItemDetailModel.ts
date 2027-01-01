@@ -1,9 +1,10 @@
+import { issueName } from "../../providers/workSources";
 import type { ProjectOption } from "../../chatOptionTypes";
 import type { WorkItem, WorkItemComment } from "./workItemTypes";
 
-// The Jira side of the Work Item detail, readable. Pure: no React.
+// The source side of the Work Item detail, readable. Pure: no React.
 //
-// Text from Jira (description, comments) is plain text: it is split into paragraphs and simple lists and rendered
+// Text from source (description, comments) is plain text: it is split into paragraphs and simple lists and rendered
 // as text, never as HTML. Sprint and board are named; an empty object reads as none. The
 // Workspace is shown by its name.
 
@@ -39,7 +40,7 @@ export function sprintText(sprint: unknown): string {
   return state ? `${name} (${state})` : name;
 }
 
-// Jira writes a sprint without a goal as the text "<null>"; that is no goal.
+// source writes a sprint without a goal as the text "<null>"; that is no goal.
 const NULL_TEXTS = new Set(["<null>", "null", "none"]);
 
 export function sprintGoal(sprint: unknown): string {
@@ -57,14 +58,14 @@ export function workspaceName(projectId: string | null | undefined, projects: Pr
   return projects.find((project) => project.id === projectId)?.name || projectId;
 }
 
-/** How the work state was mapped from the Jira status, or null when the server does not say. */
+/** How the work state was mapped from the source status, or null when the server does not say. */
 export function statusMappingText(item: WorkItem): string | null {
   const mapping = item.status_mapping;
   if (!mapping || !mapping.source) return null;
   if (mapping.source === "configured") return "from this intake's status mapping";
-  if (mapping.source === "builtin") return "from the built-in Jira status vocabulary";
+  if (mapping.source === "builtin") return `from the built-in ${issueName} status vocabulary`;
   if (mapping.source === "status_category") {
-    return `from Jira's status category${mapping.category ? ` “${mapping.category}”` : ""} (the status itself is not mapped)`;
+    return `from ${issueName}'s status category${mapping.category ? ` “${mapping.category}”` : ""} (the status itself is not mapped)`;
   }
   if (mapping.source === "unmapped") return "not mapped: the status is unknown, so the item stays in Intake";
   return null;
@@ -74,7 +75,7 @@ export type CommentsView =
   | { state: "not_reported" }
   | { state: "listed"; comments: WorkItemComment[]; older: number };
 
-/** The synced Jira comments; "not_reported" when this server does not sync them. */
+/** The synced source comments; "not_reported" when this server does not sync them. */
 export function commentsView(item: WorkItem): CommentsView {
   if (!Array.isArray(item.comments)) return { state: "not_reported" };
   const total = typeof item.comments_total === "number" ? item.comments_total : item.comments.length;

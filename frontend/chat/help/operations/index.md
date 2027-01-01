@@ -10,6 +10,8 @@ Whether the platform is healthy, what agents ran, whether it was allowed, and wh
 - Follow usage and costs.
 
 ### Next steps
+- [Fix platform problems](/chat?area=operations&tab=adminProblems)
+- [Review REST API calls](/chat?area=operations&tab=restApiCalls)
 - [See what was denied or approved](/chat?area=operations&tab=observabilityDecisions)
 - [Inspect runs](/chat?area=operations&tab=observabilityRuns)
 - [See usage and costs](/chat?area=operations&tab=usage)

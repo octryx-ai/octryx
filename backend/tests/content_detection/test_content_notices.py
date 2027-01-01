@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from app.agent.runtime.runtime_fallback import _chat_with_runtime_fallback
-from app.services.content_routing.notices import closed_notice, turn_content_obligations
-from app.services.model_gateway.litellm.errors import LiteLLMGatewayError
+from app.agent.runtime.runtime_chat import chat_with_runtime_fallback
+from app.services.content_contract.notices import closed_notice, turn_content_obligations
+from app.services.gateway_contract.errors import LiteLLMGatewayError
 from app.services.session.turn_execution_summary import TurnExecutionEvidence, build_turn_execution_summary
 from tests.content_detection.content_obligations_support import DATA_TEXT, EMAIL, PHONE, ROUTED
 from tests.model_gateway.conftest import ALIAS, gateway_config
@@ -37,7 +37,7 @@ class _Client:
 async def _chat(policy: str) -> Any:
     from app.db import core as db_core
     from app.services.content_routing.chat import apply_chat_content
-    from app.services.model_gateway.litellm.alias_catalog import resolve_alias_admission
+    from app.services.gateway_contract.alias_catalog import resolve_alias_admission
     from app.services.prompt_catalog import prompt_set_scope, resolve_prompt_set
     from tests.model_gateway.conftest import verified_admission
 
@@ -59,7 +59,7 @@ async def _chat(policy: str) -> Any:
 
 async def _attempts(outcome: Any) -> list[dict[str, Any]]:
     try:
-        _response, _runtime, attempts = await _chat_with_runtime_fallback(
+        _response, _runtime, attempts = await chat_with_runtime_fallback(
             [RUNTIME], messages=[], tools=None, get_provider_func=lambda **_kwargs: _Client(outcome),
             retry_policy={"max_retries": 0, "pause_seconds": 0})
     except RuntimeError as failed:
@@ -110,9 +110,10 @@ def test_notices_are_closed_deduplicated_and_quiet_for_a_sticky_route_without_fi
 
 
 def test_a_chat_content_refusal_is_terminal_and_never_falls_back():
+    from app.agent.contracts.error_classification import classify_runtime_error
+    from app.agent.contracts.runtime_admission import admission_refusal_of_attempts
+    from app.agent.contracts.runtime_errors import RUNTIME_ERROR_CONTENT_POLICY_DENIED
     from app.agent.runtime.retry_policy import plan_exception_retry
-    from app.agent.runtime.runtime_admission_contract import admission_refusal_of_attempts
-    from app.agent.runtime.runtime_errors import RUNTIME_ERROR_CONTENT_POLICY_DENIED, classify_runtime_error
     from app.services.content_routing.chat import _refuse
 
     error_class = classify_runtime_error(_refuse("content_policy_denied")).error_class

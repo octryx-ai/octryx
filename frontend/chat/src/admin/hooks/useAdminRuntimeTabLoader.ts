@@ -1,6 +1,7 @@
+import { officeAvailable } from "../../officeCapability";
 import type { Dispatch, SetStateAction } from "react";
 import type { AdminCorpIdentityListResponse, AdminOfficeTemplateEntry, AdminRuntime, AdminRuntimeSettings } from "../types/adminPanelTypes.runtimeCorp";
-import type { AdminProvider } from "../types/adminPanelTypes.usersProviders";
+import type { AdminProvider } from "../../features/governance/adminPanelTypes.usersProviders";
 
 type ReadJsonFn = <T>(input: RequestInfo, init?: RequestInit) => Promise<T>;
 
@@ -62,9 +63,9 @@ function fetchRuntimesTabData(readJson: ReadJsonFn, providers: AdminProvider[]) 
     providers.length === 0
       ? readJson<AdminProvider[]>("/admin/chat/api/panel/providers")
       : Promise.resolve(null),
-    readJson<AdminCorpIdentityListResponse>(
+    officeAvailable ? readJson<AdminCorpIdentityListResponse>(
       "/admin/chat/api/panel/corp-identities",
-    ),
+    ) : null,
   ]);
 }
 
@@ -172,7 +173,7 @@ export async function loadRuntimesTabData(args: LoadRuntimesTabDataArgs) {
   args.setRuntimes(runtimeData);
   args.setRuntimeSettings(runtimeSettingsData);
   applyWorkspaceDrafts(args, runtimeSettingsData);
-  await args.applyCorpIdentityListPayload(corpIdentityData);
+  if (corpIdentityData) await args.applyCorpIdentityListPayload(corpIdentityData);
   applySecurityAndTraceDrafts(args, runtimeSettingsData);
   applyLimitDrafts(args, runtimeSettingsData);
   if (providerData) args.setProviders(providerData);

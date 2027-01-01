@@ -83,7 +83,7 @@ class ChannelTurnsMixin:
 
     async def _route_message(self, db, plugin, msg: dict, inbound: InboundMessage) -> list[str] | None:
         channel_key, content, sender_id = inbound.channel_key, inbound.content, inbound.sender_id
-        # Check if this is a reply to a proactive conversation (e.g. Jira reporter answering)
+        # Check if this is a reply to a proactive conversation (e.g. a reporter answering)
         if inbound.conversation_id and await self._check_proactive_reply(
             db, inbound.conversation_id, content, sender_id, plugin, msg
         ):

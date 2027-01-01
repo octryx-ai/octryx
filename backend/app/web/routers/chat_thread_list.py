@@ -6,14 +6,15 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.web._helpers._serialization_ext import _serialize_thread_row
-from app.web._helpers.api_guards import _require_api_user
+from app.web.route_security import require_active_api_principal
 
 from ...db import get_db
-from .._helpers.chat_thread_group_page import build_thread_group_page, build_thread_search_groups
-from .._helpers.chat_thread_pages import CHAT_THREAD_GROUP_PAGE_SIZE
-from .._helpers.chat_thread_rows import build_chat_thread_rows
-from .._helpers.chat_thread_scope import count_archived_threads, load_archived_threads
+from ..chat.thread_group_page import (
+    CHAT_THREAD_GROUP_PAGE_SIZE,
+    build_archived_thread_page,
+    build_thread_group_page,
+    build_thread_search_groups,
+)
 
 router = APIRouter()
 
@@ -27,7 +28,7 @@ async def chat_thread_group_page_api(
     q: str = "",
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     page = await build_thread_group_page(
         db, user=user, project_id=project_id, offset=offset, limit=limit, query=q[:200]
     )
@@ -41,7 +42,7 @@ async def chat_thread_search_api(
     limit: int = CHAT_THREAD_GROUP_PAGE_SIZE,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     query = q.strip()[:200]
     if not query:
         return JSONResponse({"query": "", "groups": []})
@@ -57,16 +58,5 @@ async def chat_archived_threads_api(
     db: AsyncSession = Depends(get_db),
 ):
     """Archived chats, newest activity first, for the sidebar's archived view (Restore)."""
-    user = await _require_api_user(request, db)
-    total = await count_archived_threads(db, user=user)
-    sessions = await load_archived_threads(db, user=user, offset=offset, limit=limit)
-    rows = await build_chat_thread_rows(db, sessions=sessions, selected_session=None, automatic_runtime_label="")
-    next_offset = max(0, offset) + len(sessions)
-    return JSONResponse(
-        {
-            "total": total,
-            "threads": [_serialize_thread_row(row) for row in rows.rows],
-            "nextOffset": next_offset,
-            "hasMore": next_offset < total,
-        }
-    )
+    user = await require_active_api_principal(request, db)
+    return JSONResponse(await build_archived_thread_page(db, user=user, offset=offset, limit=limit))

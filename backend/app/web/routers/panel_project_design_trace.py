@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.schemas.admin.admin_panel._research import (
+from app.schemas.admin.admin_panel import (
     DesignTraceLinkCreateRequest,
     DesignTraceSyncWorkflowListUpdateRequest,
 )
@@ -30,7 +30,7 @@ from app.services.admin.project.admin_project_quality_design import (
 from app.services.admin.project.admin_project_quality_design import (
     update_project_design_trace_sync_workflows_config as admin_update_project_design_trace_sync_workflows_config,
 )
-from app.web._helpers.api_guards import _require_admin_api
+from app.web.route_security import require_admin_api
 
 from .panel_project_design_sync import router as panel_project_design_sync_router
 
@@ -43,7 +43,7 @@ async def panel_list_project_design_artifacts(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_project_design_artifacts(db, project_id=project_id))
 
 
@@ -53,7 +53,7 @@ async def panel_get_project_design_readiness(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_get_project_design_readiness_summary(db, project_id=project_id))
 
 
@@ -63,7 +63,7 @@ async def panel_get_project_design_traceability(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_get_project_design_traceability_summary(db, project_id=project_id))
 
 
@@ -73,7 +73,7 @@ async def panel_list_project_design_trace_sync_workflows(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_project_design_trace_sync_workflows(db, project_id=project_id))
 
 
@@ -84,7 +84,7 @@ async def panel_update_project_design_trace_sync_workflows(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(
         await admin_update_project_design_trace_sync_workflows_config(
             db,
@@ -101,7 +101,7 @@ async def panel_list_project_design_trace_links(
     artifact_id: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ):
-    await _require_admin_api(request, db)
+    await require_admin_api(request, db)
     return JSONResponse(await admin_list_project_design_trace_links(db, project_id=project_id, artifact_id=artifact_id))
 
 
@@ -112,7 +112,7 @@ async def panel_create_project_design_trace_link(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ):
-    current_user = await _require_admin_api(request, db)
+    current_user = await require_admin_api(request, db)
     return JSONResponse(
         await admin_create_project_design_trace_link(
             db,

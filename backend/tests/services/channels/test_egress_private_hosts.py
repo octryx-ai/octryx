@@ -154,3 +154,22 @@ async def test_only_an_admin_opens_an_onprem_host_and_the_change_is_audited(clie
     assert rows[0].resource_id == "jira"
     assert rows[0].details["before"] == {"entries": []}
     assert rows[0].details["after"] == {"entries": ["jira.corp.example:8443", "pod.corp.example:443"]}
+
+
+@pytest.mark.asyncio
+async def test_dormant_hosts_are_preserved_but_never_offered_or_granted(monkeypatch):
+    stored = '{"jira":["tracker.example.test:443"],"confluence":["docs.example.test:443"]}'
+
+    async def read(_db):
+        return stored
+
+    monkeypatch.setattr(private_hosts, "read_stored_allowlist", read)
+    monkeypatch.setattr(private_hosts, "providers", lambda: {"confluence": object()})
+    visible = await private_hosts.read_private_host_allowlist(None)
+    assert "jira" not in visible and visible["confluence"]
+    with pytest.raises(private_hosts.PrivateHostAllowlistError):
+        await private_hosts.private_host_policy_keys(None, "jira")
+    with pytest.raises(private_hosts.PrivateHostAllowlistError):
+        await private_hosts.replace_private_host_entries(None, connection="jira", entries=[], actor_user_id="admin")
+    monkeypatch.setattr(private_hosts, "providers", lambda: {"jira": object()})
+    assert (await private_hosts.read_private_host_allowlist(None))["jira"]

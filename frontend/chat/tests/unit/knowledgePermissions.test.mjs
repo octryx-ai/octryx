@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { useKnowledgePermissions } from "../../src/chat/knowledge/useKnowledgePermissions.ts";
+import { useKnowledgePermissions } from "../../src/features/knowledge/useKnowledgePermissions.ts";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { act } = TestRenderer;
 function setup() {

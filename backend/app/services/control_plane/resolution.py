@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 
 from ...models import ControlPlaneConfig, ControlPlaneRuntimeTarget, LLMProvider
 from ...models.runtime.llm_provider import LLMModel
-from ..model_selection.task_roles import role_tags_by_ref
+from ..config_store.task_role_tags import role_tags_by_ref
 from .selection_policy import (
     build_environment_fallback_selection_payload,
     build_runtime_selection_payload,

@@ -5,7 +5,7 @@
   --octryx-done: #7fc49a;
   --octryx-fail: #e2846c;
   --octryx-idle: #5d5750;
-  --octryx-body: #e7d8c1;
+  --octryx-body: var(--cs-ink, #e6edf3);
   --octryx-ink: #1f1c17;
 }
 
@@ -14,7 +14,8 @@
   --octryx-wait: #a8741a;
   --octryx-done: #2f7a4c;
   --octryx-fail: #b0442c;
-  --octryx-idle: #b5ab9c;
+  --octryx-body: var(--cs-ink, #24292f);
+  --octryx-idle: #667382;
 }
 
 /* The trigger is the Octryx AI logo at the top left (rail, or the compact menu on narrow screens). */
@@ -113,6 +114,7 @@
 .octryx-panel__item--gate,
 .octryx-panel__item--device_approval,
 .octryx-panel__item--handover,
+.octryx-panel__item--pool,
 .octryx-panel__run--needs_you { border-left-color: var(--octryx-wait); }
 .octryx-panel__item--done,
 .octryx-panel__run--done { border-left-color: var(--octryx-done); }
@@ -159,6 +161,8 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; height: auto; min-height: 2.2rem;
   padding: 0.25rem 0; line-height: 1.1; gap: 0.05rem; }
 .area-rail__setup-label { color: var(--muted); font-size: var(--ds-text-2xs); font-weight: var(--ds-weight-strong); letter-spacing: 0.01em; }
+
+.octryx-pool__cell { display: grid; gap: 0.25rem; min-width: 0; }
 
 /* Jobs (part B): a compact table; a row opens the run's read-only detail; the phases read as a stepper. */
 .octryx-jobs__cell { display: grid; gap: 0.1rem; min-width: 0; }

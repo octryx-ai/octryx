@@ -130,12 +130,12 @@
     white-space: nowrap;
   }
 
+  /* The header grows with its content, so the parts take a second line before any of them is cut. */
   .workspace__context-line {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
-  /* text-overflow does not reach into flex items: each part of the meta line ends with "…" itself, the model part
-     gives way first. */
+  /* text-overflow does not reach into flex items: a part longer than the whole line ends with "…" itself. */
   .workspace__context-line > span {
     display: block;
     min-width: 0;
@@ -145,12 +145,16 @@
   }
 
   .workspace__context-line > span:first-child {
-    flex: 0 0 auto;
-    max-width: 50%;
+    flex: 0 1 auto;
+    max-width: 100%;
   }
 
+  /* The model is always readable in full: a name longer than the line wraps. */
   .workspace__context-line > .workspace__context-model {
     flex: 0 1 auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .workspace__context-line > span + span::before {

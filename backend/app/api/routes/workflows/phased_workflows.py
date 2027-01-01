@@ -8,10 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....db import get_db
 from ....models import User
 from ....services.auth import get_current_user
-from ....services.notification_delivery import require_admin_user
-from ....services.workflow_runs.designer_catalog import designer_catalog
-from ....services.workflow_runs.overview import workflows_overview
-from ....services.workflow_runs.phased_editor import (
+from ....services.flow_definitions.phased_editor import (
     create_phased_workflow,
     phase_graph_view,
     phased_view,
@@ -20,6 +17,9 @@ from ....services.workflow_runs.phased_editor import (
     save_phased_definition,
     save_phased_layout,
 )
+from ....services.notification_delivery import require_admin_user
+from ....services.workflow_runs.designer_catalog import designer_catalog
+from ....services.workflow_runs.overview import workflows_overview
 
 router = APIRouter(prefix="/api/v1/phased-workflows", tags=["phased-workflows"])
 

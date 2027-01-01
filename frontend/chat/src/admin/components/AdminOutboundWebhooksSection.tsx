@@ -1,6 +1,7 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { useConfirmAction } from "./confirm/useConfirmAction";
-import { AdminHeaderActions } from "./AdminHeaderSlot";
+import { text, useLocale } from "../../i18n/index";
+import { useConfirmAction } from "../../features/confirm/useConfirmAction";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
 import { AdminOutboundWebhookDrawer } from "./AdminOutboundWebhookDrawer";
 import { AdminOutboundWebhookTable } from "./AdminOutboundWebhookTable";
 import {
@@ -42,6 +43,7 @@ export function AdminOutboundWebhooksSection(props: AdminOutboundWebhooksSection
   const {
     projects, outboundWebhooks, showCreateOutboundWebhook, editingOutboundWebhookId, readJson, reloadWebhooksTab,
   } = props;
+  const locale = useLocale();
   const [rowError, setRowError] = useState<string | null>(null);
   const { ask, dialog, notice } = useConfirmAction();
   const editingWebhook = editingOutboundWebhookId
@@ -64,16 +66,16 @@ export function AdminOutboundWebhooksSection(props: AdminOutboundWebhooksSection
       });
       reloadWebhooksTab();
     } catch (err) {
-      setRowError(`${hook.name}: ${err instanceof Error ? err.message : "the change could not be saved"}.`);
+      setRowError(`${hook.name}: ${err instanceof Error ? err.message : text(locale, "the change could not be saved", "Die Änderung konnte nicht gespeichert werden")}.`);
     }
   };
 
   // Delete is confirmed in the app, naming the webhook; a refusal shows in the dialog.
   const deleteOutboundWebhook = (hook: AdminOutboundWebhookRow) => ask({
-    title: `Delete outbound webhook ${hook.name}?`,
-    body: <p>The platform stops calling {hook.url}. Its delivery log stays.</p>,
-    confirmLabel: `Delete ${hook.name}`,
-    done: `Outbound webhook ${hook.name} deleted.`,
+    title: text(locale, `Delete outbound webhook ${hook.name}?`, `Ausgehenden Webhook ${hook.name} löschen?`),
+    body: <p>{text(locale, "The platform stops calling ", "Die Plattform ruft diese Adresse nicht mehr auf: ")}{hook.url}{text(locale, ". Its delivery log stays.", ". Das Zustellprotokoll bleibt erhalten.")}</p>,
+    confirmLabel: text(locale, `Delete ${hook.name}`, `${hook.name} löschen`),
+    done: text(locale, `Outbound webhook ${hook.name} deleted.`, `Ausgehender Webhook ${hook.name} gelöscht.`),
     run: async () => {
       await readJson(`/admin/chat/api/panel/outbound-webhooks/${hook.id}`, { method: "DELETE" });
       reloadWebhooksTab();
@@ -114,6 +116,7 @@ function OutboundWebhooksView({
   props, projects, rowError, notice, dialog, openCreateWebhook, editWebhook, toggleOutboundWebhook,
   deleteOutboundWebhook, drawerVisible, editingWebhook, onDrawerSave, closeDrawer,
 }: OutboundWebhooksViewProps) {
+  const locale = useLocale();
   const { outboundWebhooks, showCreateOutboundWebhook, editingOutboundWebhookId, outboundWebhookFormName,
     setOutboundWebhookFormName, outboundWebhookFormUrl, setOutboundWebhookFormUrl, outboundWebhookFormProjectId,
     setOutboundWebhookFormProjectId, outboundWebhookEventOptions, outboundWebhookFormEvents, setOutboundWebhookFormEvents,
@@ -129,7 +132,7 @@ function OutboundWebhooksView({
           onClick={openCreateWebhook}
           data-testid="outbound-webhook-new"
         >
-          New outbound webhook
+          {text(locale, "New outbound webhook", "Neuer ausgehender Webhook")}
         </button>
       </AdminHeaderActions>
 

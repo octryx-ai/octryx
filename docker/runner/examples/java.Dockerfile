@@ -11,3 +11,4 @@ RUN apt-get update \
 # Everything stays read-only for the agent's account; tool caches go to its home (/tmp/agent-home, a tmpfs).
 ENV JAVA_HOME=/usr/lib/jvm/default-java \
     MAVEN_OPTS=-Dmaven.repo.local=/tmp/agent-home/.m2
+USER 10001:10001

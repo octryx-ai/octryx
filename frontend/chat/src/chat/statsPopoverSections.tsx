@@ -2,26 +2,60 @@
 import type { SessionPullRequest, ThreadCodeIntelligenceStats, ThreadUsageStats } from "../chatUsageTypes";
 import { formatCost, formatPercent, formatSignedPercent, formatSignedTokenCount, formatTokenCount } from "./statsFormat";
 
-export function workflowRoiSection(workflowRoi: NonNullable<ThreadUsageStats["workflowRoi"]>) {
+type WorkflowRoi = NonNullable<ThreadUsageStats["workflowRoi"]>;
+
+function workflowRoiCards(savings: WorkflowRoi["savings"]) {
+  return (
+    <div className="stats-panel__grid">
+      <div className="stats-panel__card">
+        <span className="stats-panel__value">
+          {formatSignedPercent(savings.tokenReductionPercent)}
+        </span>
+        <span className="stats-panel__label">Token delta</span>
+      </div>
+      <div className="stats-panel__card">
+        <span className="stats-panel__value">
+          {formatSignedPercent(savings.costReductionPercent)}
+        </span>
+        <span className="stats-panel__label">Cost delta</span>
+      </div>
+    </div>
+  );
+}
+
+function workflowSavingsRows(savings: WorkflowRoi["savings"]) {
+  return (
+    <>
+      <div className="stats-panel__row">
+        <span>Token savings</span>
+        <strong>{formatSignedTokenCount(savings.tokenDelta)}</strong>
+      </div>
+      <div className="stats-panel__row">
+        <span>Cost savings</span>
+        <strong>{formatCost(savings.costDelta)}</strong>
+      </div>
+      <div className="stats-panel__row">
+        <span>LLM requests</span>
+        <strong>{formatSignedTokenCount(savings.llmRequestDelta)}</strong>
+      </div>
+      <div className="stats-panel__row">
+        <span>Tool calls</span>
+        <strong>{formatSignedTokenCount(savings.toolCallDelta)}</strong>
+      </div>
+    </>
+  );
+}
+
+function qualityGatesText(quality: WorkflowRoi["quality"]): string {
+  if (quality.status !== "measured") return "Not measured";
+  return `${formatPercent(quality.current.passRate)} current · ${formatPercent(quality.baseline.passRate)} baseline`;
+}
+
+export function workflowRoiSection(workflowRoi: WorkflowRoi) {
   return (
     <div className="stats-panel__section">
       <div className="stats-panel__section-title">Workflow ROI</div>
-      <div className="stats-panel__grid">
-        <div className="stats-panel__card">
-          <span className="stats-panel__value">
-            {formatSignedPercent(
-              workflowRoi.savings.tokenReductionPercent,
-            )}
-          </span>
-          <span className="stats-panel__label">Token delta</span>
-        </div>
-        <div className="stats-panel__card">
-          <span className="stats-panel__value">
-            {formatSignedPercent(workflowRoi.savings.costReductionPercent)}
-          </span>
-          <span className="stats-panel__label">Cost delta</span>
-        </div>
-      </div>
+      {workflowRoiCards(workflowRoi.savings)}
       <div className="stats-panel__rows">
         <div className="stats-panel__row stats-panel__row--stacked">
           <span>Workflow</span>
@@ -37,37 +71,10 @@ export function workflowRoiSection(workflowRoi: NonNullable<ThreadUsageStats["wo
             {formatTokenCount(workflowRoi.baselineSampleCount)}
           </strong>
         </div>
-        <div className="stats-panel__row">
-          <span>Token savings</span>
-          <strong>
-            {formatSignedTokenCount(workflowRoi.savings.tokenDelta)}
-          </strong>
-        </div>
-        <div className="stats-panel__row">
-          <span>Cost savings</span>
-          <strong>{formatCost(workflowRoi.savings.costDelta)}</strong>
-        </div>
-        <div className="stats-panel__row">
-          <span>LLM requests</span>
-          <strong>
-            {formatSignedTokenCount(workflowRoi.savings.llmRequestDelta)}
-          </strong>
-        </div>
-        <div className="stats-panel__row">
-          <span>Tool calls</span>
-          <strong>
-            {formatSignedTokenCount(workflowRoi.savings.toolCallDelta)}
-          </strong>
-        </div>
+        {workflowSavingsRows(workflowRoi.savings)}
         <div className="stats-panel__row stats-panel__row--stacked">
           <span>Quality gates</span>
-          <strong>
-            {workflowRoi.quality.status === "measured"
-              ? `${formatPercent(workflowRoi.quality.current.passRate)} current · ${formatPercent(
-                  workflowRoi.quality.baseline.passRate,
-                )} baseline`
-              : "Not measured"}
-          </strong>
+          <strong>{qualityGatesText(workflowRoi.quality)}</strong>
         </div>
         {workflowRoi.status === "insufficient_baseline" ? (
           <div className="stats-panel__row stats-panel__row--stacked">

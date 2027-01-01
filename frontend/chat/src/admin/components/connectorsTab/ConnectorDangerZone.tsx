@@ -1,28 +1,30 @@
+import { text, useLocale } from "../../../i18n/index";
 import { useState, type ReactNode } from "react";
 
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
-import type { ActionMenuItem } from "../workflowSurfaces/ActionMenu";
-
-type Usage = { workspaces: string[]; named_connections: string[]; knowledge_sources: number; references: number };
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
+import type { ActionMenuItem } from "../../../features/workflowSurfaces/ActionMenu";
+import { ConnectorRemovalImpact, type ConnectorUsage } from "./ConnectorRemovalImpact";
 
 type ConnectorRef = { tool_name: string; label: string; is_active: boolean; configured: boolean };
 
-// Pause/Resume and a guarded Remove of a configured connector. Remove lists what
-// uses the connector and stays disabled until nothing does; the name must be typed to confirm.
-// The connector's side panel shows Pause/Resume as its footer action and Remove… in its ⋯ menu.
-export function useConnectorLifecycle(connector: ConnectorRef, ctx: Record<string, unknown>): {
-  toggle: ReactNode;
-  menuItems: ActionMenuItem[];
-  dialog: ReactNode;
-} {
-  const { handleDeleteConnector, handleSetConnectorActive, readJson } = ctx as Record<string, any>;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [usage, setUsage] = useState<Usage | null>(null);
-  const [removing, setRemoving] = useState(false);
+type LifecycleContext = {
+  handleDeleteConnector: (toolName: string, confirmName: string) => Promise<unknown>;
+  handleSetConnectorActive: (toolName: string, isActive: boolean) => Promise<unknown>;
+  readJson: <T>(url: string) => Promise<T>;
+};
 
-  if (!connector.configured) return { toggle: null, menuItems: [], dialog: null };
+type LifecycleSetters = {
+  setBusy: (busy: boolean) => void;
+  setError: (error: string | null) => void;
+  setUsage: (usage: ConnectorUsage | null) => void;
+  setRemoving: (removing: boolean) => void;
+};
 
+function connectorLifecycleActions(
+  connector: ConnectorRef,
+  { handleDeleteConnector, handleSetConnectorActive, readJson }: LifecycleContext,
+  { setBusy, setError, setUsage, setRemoving }: LifecycleSetters,
+) {
   const togglePause = async () => {
     setBusy(true);
     setError(null);
@@ -40,7 +42,7 @@ export function useConnectorLifecycle(connector: ConnectorRef, ctx: Record<strin
     setUsage(null);
     setRemoving(true);
     try {
-      setUsage(await readJson(`/admin/chat/api/panel/connectors/${connector.tool_name}/usage`));
+      setUsage(await readJson<ConnectorUsage>(`/admin/chat/api/panel/connectors/${connector.tool_name}/usage`));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not check where the connector is used.");
     }
@@ -59,6 +61,30 @@ export function useConnectorLifecycle(connector: ConnectorRef, ctx: Record<strin
     }
   };
 
+  return { togglePause, openRemove, remove };
+}
+
+// Pause/Resume and a guarded Remove of a configured connector. Remove lists what
+// uses the connector and stays disabled until nothing does; the name must be typed to confirm.
+// The connector's side panel shows Pause/Resume as its footer action and Remove… in its ⋯ menu.
+export function useConnectorLifecycle(connector: ConnectorRef, ctx: Record<string, unknown>): {
+  toggle: ReactNode;
+  menuItems: ActionMenuItem[];
+  dialog: ReactNode;
+} {
+  const locale = useLocale();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [usage, setUsage] = useState<ConnectorUsage | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  if (!connector.configured) return { toggle: null, menuItems: [], dialog: null };
+
+  const { togglePause, openRemove, remove } = connectorLifecycleActions(
+    connector,
+    ctx as LifecycleContext,
+    { setBusy, setError, setUsage, setRemoving },
+  );
   const inUse = Boolean(usage && usage.references > 0);
 
   const toggle = (
@@ -66,14 +92,14 @@ export function useConnectorLifecycle(connector: ConnectorRef, ctx: Record<strin
       {error && !removing ? <span className="automation-tone--error" role="alert">{error}</span> : null}
       <button type="button" className="admin-panel__action-btn" disabled={busy} onClick={() => void togglePause()}
         data-testid="connector-toggle">
-        {connector.is_active ? "Pause" : "Resume"}
+        {connector.is_active ? text(locale, "Pause", "Pausieren") : text(locale, "Resume", "Fortsetzen")}
       </button>
     </>
   );
   const dialog = removing ? (
     <ConfirmDialog
-      title={`Remove ${connector.label}?`}
-      confirmLabel="Remove connector"
+      title={text(locale, `Remove ${connector.label}?`, `${connector.label} entfernen?`)}
+      confirmLabel={text(locale, "Remove connector", "Verbindung entfernen")}
       typeToConfirm={inUse || !usage ? undefined : connector.label}
       confirmDisabled={!usage || inUse}
       busy={busy}
@@ -81,25 +107,12 @@ export function useConnectorLifecycle(connector: ConnectorRef, ctx: Record<strin
       onCancel={() => setRemoving(false)}
       onConfirm={(typed) => void remove(typed)}
     >
-      {!usage ? (
-        <p>Checking where it is used…</p>
-      ) : inUse ? (
-        <>
-          <p>It is still used. Reassign or remove these first:</p>
-          <ul>
-            {usage.workspaces.length ? <li>Workspaces: {usage.workspaces.join(", ")}</li> : null}
-            {usage.named_connections.length ? <li>Named connections: {usage.named_connections.join(", ")}</li> : null}
-            {usage.knowledge_sources ? <li>{usage.knowledge_sources} knowledge source{usage.knowledge_sources === 1 ? "" : "s"}</li> : null}
-          </ul>
-        </>
-      ) : (
-        <p>The stored sign-in is deleted and agents lose its tools. Pause keeps everything instead.</p>
-      )}
+      <ConnectorRemovalImpact usage={usage} />
     </ConfirmDialog>
   ) : null;
   return {
     toggle,
-    menuItems: [{ label: "Remove…", danger: true, disabled: busy, onSelect: () => void openRemove(), testId: "connector-remove" }],
+    menuItems: [{ label: text(locale, "Remove…", "Entfernen…"), danger: true, disabled: busy, onSelect: () => void openRemove(), testId: "connector-remove" }],
     dialog,
   };
 }

@@ -1,4 +1,4 @@
-"""Release records (e.g. Jira versions) as release nodes linked to their tracker."""
+"""Release records as release nodes linked to their tracker."""
 
 from __future__ import annotations
 
@@ -62,8 +62,6 @@ async def ingest_release_record(
     project_id: str | None,
     release: dict[str, Any],
 ) -> Any | None:
-    """Map a release record (e.g. a Jira version) into the graph: a release node, its tracker project and a dated
-    version claim."""
     name = str(release.get("name") or "").strip()
     if not name:
         return None

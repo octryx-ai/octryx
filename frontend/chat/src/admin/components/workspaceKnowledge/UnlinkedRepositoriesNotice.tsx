@@ -1,4 +1,4 @@
-import type { SourceConnector } from "./connectorTypes";
+import type { SourceConnector } from "../../../features/workspaceKnowledge/connectorTypes";
 import { unlinkedWithCandidates } from "./gitConnectionModel";
 
 // Git repository sources read anonymously although a connection of the Workspace could read them: a private

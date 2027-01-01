@@ -159,10 +159,10 @@ test("rendered viewer: an unsafe branch gets no command; a failed copy says so; 
 });
 
 // ---- policy fields, Hand over now, trigger label -------------------------------------------------
-import { policyBody, policyProblems, policySaveErrorText, readHandoffPolicy, workStateExplanation } from "../../src/chat/agents/handoffPolicyModel.ts";
+import { policyBody, policyProblems, policySaveErrorText, readHandoffPolicy, workStateExplanation } from "../../src/features/agents/handoffPolicyModel.ts";
 import { decisionLabel } from "../../src/chat/agents/agentHandoffView.ts";
 import { readTakeover } from "../../src/chat/agents/agentHandoffModel.ts";
-import { boardActionErrorText } from "../../src/chat/agents/agentBoardModel.ts";
+import { boardActionErrorText } from "../../src/features/agents/agentBoardModel.ts";
 
 const POLICY_3C = { project_id: "ws-1", handoff: { mode: "auto", auto_threshold_pct: 90, require_spare_pct: 50, allowed_requesters: "members",
   push: "bundle_only", auto_trigger_pct: 97 }, source: "workspace", can_edit: true };
@@ -273,7 +273,7 @@ test("policy card (3c): the trigger and push fields are shown, edited and saved 
     return { ok: true, status: 200, statusText: "", json: async () => body };
   };
   const load = loader({ fetch, window: windowStub() });
-  const { AgentsHandoffPolicy } = load("chat/agents/AgentsHandoffPolicy.tsx");
+  const { AgentsHandoffPolicy } = load("features/agents/AgentsHandoffPolicy.tsx");
   let view;
   await act(async () => { view = TestRenderer.create(createElement(AgentsHandoffPolicy, { projectId: "ws-1" })); });
   await tick();

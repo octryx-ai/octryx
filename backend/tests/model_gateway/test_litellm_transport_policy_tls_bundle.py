@@ -10,8 +10,8 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
+from app.services.gateway_contract.errors import GATEWAY_STATE_CONFIGURATION_INVALID
 from app.services.model_gateway.litellm import LiteLLMGatewayError
-from app.services.model_gateway.litellm.errors import GATEWAY_STATE_CONFIGURATION_INVALID
 from app.services.model_gateway.litellm.transport_codes import (
     MAX_CA_BUNDLE_BYTES,
     TLS_DENIAL_BUNDLE_CONTAINS_PRIVATE_KEY,

@@ -1,4 +1,4 @@
-import { OctryxLogo } from "../chat/companion/OctryxLogo";
+import { OctryxLogo } from "../chat/api";
 
 /** The Octryx mark at a fixed size (the platform's logo in the text colour). */
 export function OctryxMark({ size = 28 }: { size?: number }) {

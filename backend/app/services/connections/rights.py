@@ -6,9 +6,10 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import ConnectorNamedConnection, User
 from ..access_control import get_project_role_for_user
-from ..admin.governance.admin_access_service import is_global_admin
 from .contract import (
     AVAILABLE_ALL,
     CODE_PLATFORM_ADMIN_REQUIRED,
@@ -45,7 +46,7 @@ class Viewer:
 async def admin_viewer(db: AsyncSession, user: User) -> Viewer:
     if await is_global_admin(db, user.id):
         return Viewer(user_id=user.id, platform_admin=True, admin_workspaces=frozenset())
-    from ..project.service import get_project_access_details
+    from ..workspace_access.memberships import get_project_access_details
 
     access = await get_project_access_details(user.id, db)
     admin_of = frozenset(str(item["id"]) for item in access if str(item.get("role")) in WORKSPACE_ADMIN_ROLES)

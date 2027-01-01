@@ -5,14 +5,17 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Any
 
-from .spec import MAX_ENVIRONMENT_FILE_CHARS, app_folder, validate_environment_file
+from ...workflow_run_contracts.workspace_environment import (
+    APP_ENVIRONMENT_FILE,
+    MAX_ENVIRONMENT_FILE_CHARS,
+    RECORD_APPS_KEY,
+    app_folder,
+    reported_apps,
+    validate_environment_file,
+)
 
 APP_KEY = "app"
-APP_ENVIRONMENT_FILE = ".octryx/environment.json"
 APP_SOURCE_START, APP_SOURCE_RECORD, APP_SOURCE_INTAKE = "start", "record", "intake"
-# The record's apps: config_json["apps"], outside the admin's coding_setup, from the launcher's preparation report.
-RECORD_APPS_KEY = "apps"
-MAX_APPS = 50
 
 
 def validate_app(raw: Any) -> tuple[str | None, list[str]]:
@@ -44,14 +47,9 @@ def run_environment_file(run: Any) -> str | None:
     return None if errors else path
 
 
-def reported_apps(report: dict[str, Any]) -> list[dict[str, str]]:
-    files = [validate_environment_file(name)[0] for name in list(report.get(RECORD_APPS_KEY) or [])[:MAX_APPS]
-             if isinstance(name, str)]
-    return [{"path": app_folder(file), "environment_file": file} for file in sorted({file for file in files if file})]
-
-
 async def remember_apps(db: Any, run: Any, report: dict[str, Any]) -> None:
-    from ..platform.repo_ref import _record, parse_repository
+    from ...repository_identity import parse_repository
+    from ..platform.repo_ref import _record
 
     apps = reported_apps(report)
     ref = parse_repository(run.repository) if apps else None
@@ -61,7 +59,8 @@ async def remember_apps(db: Any, run: Any, report: dict[str, Any]) -> None:
 
 
 async def record_apps(db: Any, run: Any) -> list[dict[str, str]]:
-    from ..platform.repo_ref import _record, parse_repository
+    from ...repository_identity import parse_repository
+    from ..platform.repo_ref import _record
 
     ref = parse_repository(run.repository)
     record = await _record(db, run, ref) if ref is not None else None

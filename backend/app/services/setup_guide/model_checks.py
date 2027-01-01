@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import LLMModel, LLMProvider, Project
 from ..budget.model_pricing import resolve_model_pricing
 from ..budget.unpriced_guard import POLICY_BLOCK, cost_cap_active, is_platform_billed_driver, unpriced_model_policy
-from ..model_gateway.litellm.alias_catalog import resolve_alias_admission
+from ..gateway_contract.alias_catalog import resolve_alias_admission
 from ..model_selection.gates import gate
 from ..model_selection.platform_order import order_models
 from ..model_selection.snapshot import load_scope, load_snapshot

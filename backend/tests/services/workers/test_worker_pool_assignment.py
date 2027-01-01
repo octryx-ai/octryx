@@ -5,8 +5,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import Project, TaskRun
-from app.services.worker_pool.state import claim_worker_assignment, release_worker_assignment
-from app.time_utils import utc_now
+from app.scheduler.dispatch.claims import claim_worker_assignment
+from app.scheduler.dispatch.completion import SupersededAttemptError, finish_attempt
 from tests.services.workers.worker_pool_service_support import _queued_task, _ready_worker
 
 
@@ -55,28 +55,15 @@ async def test_release_worker_assignment_is_idempotent_and_restores_slots(db, au
         priority=9,
     )
     task_run = (await db.execute(select(TaskRun).where(TaskRun.task_id == task.id))).scalar_one()
-    queue_entry.assigned_to = worker.id
-    queue_entry.status = "in_progress"
-    task_run.status = "success"
-    task_run.completed_at = utc_now()
+    worker.runtime_state.active_tasks_count = 0
+    claim = await claim_worker_assignment(db, worker=worker, queue_entry=queue_entry, task_run=task_run)
+    assert claim is not None
     await db.commit()
-
-    await release_worker_assignment(
-        db,
-        worker_id=worker.id,
-        queue_entry=queue_entry,
-        task_run=task_run,
-        success=True,
-        required_domain="kubernetes",
-    )
-    await release_worker_assignment(
-        db,
-        worker_id=worker.id,
-        queue_entry=queue_entry,
-        task_run=task_run,
-        success=True,
-        required_domain="kubernetes",
-    )
+    task_run.status = "success"
+    await finish_attempt(db, claim, task_run, "kubernetes")
+    await db.flush()
+    with pytest.raises(SupersededAttemptError):
+        await finish_attempt(db, claim, task_run, "kubernetes")
 
     assert worker.runtime_state.active_tasks_count == 0
     assert worker.runtime_state.available_slots == 2
@@ -103,21 +90,15 @@ async def test_release_worker_assignment_failure_never_makes_slots_negative(db, 
         priority=7,
     )
     task_run = (await db.execute(select(TaskRun).where(TaskRun.task_id == task.id))).scalar_one()
-    queue_entry.assigned_to = worker.id
-    queue_entry.status = "in_progress"
-    task_run.status = "error"
-    task_run.error = "failed"
-    task_run.completed_at = utc_now()
+    worker.runtime_state.active_tasks_count = 0
+    claim = await claim_worker_assignment(db, worker=worker, queue_entry=queue_entry, task_run=task_run)
+    assert claim is not None
     await db.commit()
-
-    await release_worker_assignment(
-        db,
-        worker_id=worker.id,
-        queue_entry=queue_entry,
-        task_run=task_run,
-        success=False,
-        required_domain="kubernetes",
-    )
+    worker.runtime_state.active_tasks_count = 0
+    task_run.error = "failed"
+    task_run.status = "error"
+    await finish_attempt(db, claim, task_run, "kubernetes")
+    await db.flush()
 
     assert worker.runtime_state.active_tasks_count == 0
     assert worker.runtime_state.available_slots == 2

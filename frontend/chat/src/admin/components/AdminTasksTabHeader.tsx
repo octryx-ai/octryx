@@ -1,5 +1,7 @@
-import { AdminHeaderActions } from "./AdminHeaderSlot";
+import { AdminHeaderActions } from "../../features/navigation/AdminHeaderSlot";
+import { useLocale } from "../../i18n/index";
 import type { AdminTasksTabCtx } from "./AdminTasksTab.types";
+import { actionsWords } from "./automation/actionsText";
 
 type AdminTasksTabHeaderProps = {
   ctx: AdminTasksTabCtx;
@@ -7,6 +9,7 @@ type AdminTasksTabHeaderProps = {
 
 export function AdminTasksTabHeader({ ctx }: AdminTasksTabHeaderProps) {
   const { tasks, onOpenTaskForm } = ctx;
+  const locale = useLocale();
   const activeCount = tasks.filter((task) => task.is_active).length;
   const runningCount = tasks.filter((task) => task.running_count > 0).length;
   const queuedCount = tasks.reduce(
@@ -18,7 +21,9 @@ export function AdminTasksTabHeader({ ctx }: AdminTasksTabHeaderProps) {
     <>
       {/* The counts in one quiet line (no uppercase eyebrow above the table). */}
       <p className="admin-panel__cell--muted admin-tasks__summary" data-testid="actions-summary">
-        {activeCount} active · {runningCount} running · {queuedCount} queued
+        {locale === "de"
+          ? `${activeCount} aktiv · ${runningCount} laufend · ${queuedCount} in der Warteschlange`
+          : `${activeCount} active · ${runningCount} running · ${queuedCount} queued`}
       </p>
       {/* New action always opens the clean form in a side panel; it never turns into Cancel.
           What an action, a scheduler and a workflow are is in the page help (help/admin/tasks.md). */}
@@ -29,7 +34,7 @@ export function AdminTasksTabHeader({ ctx }: AdminTasksTabHeaderProps) {
           onClick={() => onOpenTaskForm()}
           data-testid="action-new"
         >
-          New action
+          {actionsWords(locale).newAction}
         </button>
       </AdminHeaderActions>
     </>

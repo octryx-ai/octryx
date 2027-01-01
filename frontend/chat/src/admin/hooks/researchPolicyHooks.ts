@@ -1,13 +1,13 @@
 // Research policy sub-hooks: derived selection, loading effects and the saving create/publish actions.
 import { useCallback, useEffect, useMemo } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type {
   ResearchPolicyProfile,
   ResearchPolicyVersion,
   WorkspaceResearchPolicyPayload,
 } from "../types/researchPolicyTypes";
 import { formatSpec, parseSpecDraft } from "./researchPolicyDrafts";
-import type { ResearchPolicyState } from "./useAdminResearchPolicies";
+import type { ResearchPolicyState } from "./researchPolicyState.types";
 import {
   fetchResearchPolicies,
   postResearchPolicyProfile,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 
 from fastapi import HTTPException
 from sqlalchemy import or_, select
@@ -11,9 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import AgentPresence, User, WorkItem, WorkItemClaim, WorkItemHandoffAttachment
 from ...time_utils import utc_now
-from ..agent_gateway.handoff_policy_keys import MODE_AUTO
-from ..agent_gateway.identity import GatewayIdentity
-from ..project.service import get_project_access_details
+from ..work_claims.agent_session import session_key_hash
+from ..work_claims.handoff_offers import make_offer, post_automatic_request, workspace_handoff_policy
+from ..work_claims.handoff_policy import MODE_AUTO
+from ..workspace_access.memberships import get_project_access_details
 from .claim_values import KIND_GATEWAY_SESSION
 from .claims import live_claim
 from .handoffs import AUTHOR_AGENT, AUTHOR_HUMAN, SERVER_KEYS, latest_handoff, validate_sections, write_handoff
@@ -25,10 +26,16 @@ MAX_NOTE_CHARS = 4000
 MAX_FACTS = 100
 
 
-def _hash(session_key: str) -> str:
-    from ..agent_gateway.presence import session_key_hash
-
-    return session_key_hash(session_key)
+class HandoffCaller(Protocol):
+    # The authorized client session that hands over, as far as the board needs to know it.
+    @property
+    def user(self) -> User: ...
+    @property
+    def workspace_id(self) -> str: ...
+    @property
+    def session_key(self) -> str: ...
+    @property
+    def work_item_key(self) -> str: ...
 
 
 async def item_by_key(db: AsyncSession, project_id: str, key: str) -> WorkItem | None:
@@ -54,7 +61,7 @@ async def _held(db: AsyncSession, project_id: str, *, user_id: str | None = None
     return list((await db.execute(statement.order_by(WorkItem.source_key))).scalars().all())
 
 
-async def resolve_items(db: AsyncSession, identity: GatewayIdentity, *, key: str, all_items: bool) -> list[WorkItem]:
+async def resolve_items(db: AsyncSession, identity: HandoffCaller, *, key: str, all_items: bool) -> list[WorkItem]:
     project_id = identity.workspace_id
     if key:
         item = await item_by_key(db, project_id, key)
@@ -67,7 +74,7 @@ async def resolve_items(db: AsyncSession, identity: GatewayIdentity, *, key: str
         item = await item_by_key(db, project_id, identity.work_item_key)
         if item is not None:
             return [item]
-    held = await _held(db, project_id, ref_hash=_hash(identity.session_key))
+    held = await _held(db, project_id, ref_hash=session_key_hash(identity.session_key))
     if held:
         return held
     from ..secure_work.platform_items import create_platform_work_item
@@ -99,7 +106,7 @@ async def _member(db: AsyncSession, project_id: str, reference: str) -> User:
     return user
 
 
-async def commit_handoff(db: AsyncSession, identity: GatewayIdentity, payload: dict[str, Any]) -> dict[str, Any]:
+async def commit_handoff(db: AsyncSession, identity: HandoffCaller, payload: dict[str, Any]) -> dict[str, Any]:
     item = await item_by_key(db, identity.workspace_id, str(payload.get("work_item_id") or ""))
     if item is None:
         raise HTTPException(status_code=404, detail={"code": "work_item_not_found"})
@@ -126,7 +133,7 @@ async def commit_handoff(db: AsyncSession, identity: GatewayIdentity, payload: d
     if note:
         sections["notes"] = note
     sections = validate_sections(sections)
-    own_session = claim is not None and claim.holder_ref_hash == _hash(identity.session_key)
+    own_session = claim is not None and claim.holder_ref_hash == session_key_hash(identity.session_key)
     handoff = await write_handoff(
         db, item=item, sections=sections, author_kind=AUTHOR_AGENT if own_session else AUTHOR_HUMAN,
         author_user_id=identity.user.id, author_agent_hash=claim.holder_ref_hash if own_session else None,
@@ -151,22 +158,20 @@ async def _clear_requested(db: AsyncSession, session_key: str) -> None:
 
 
 async def request_hand_over_now(db: AsyncSession, claim: WorkItemClaim) -> bool:
-    from .automation import post_automatic_request
-
     item = await db.get(WorkItem, claim.work_item_id)
     await post_automatic_request(db, claim, item)
     if claim.holder_kind != KIND_GATEWAY_SESSION:
         return False
     for presence in (await db.execute(select(AgentPresence).where(
             AgentPresence.project_id == claim.project_id, AgentPresence.stopped_at.is_(None)))).scalars().all():
-        if _hash(presence.session_key) == claim.holder_ref_hash:
+        if session_key_hash(presence.session_key) == claim.holder_ref_hash:
             presence.handoff_requested_at = utc_now()
             await db.flush()
             return True
     return False
 
 
-async def _takeover(db: AsyncSession, identity: GatewayIdentity, item: WorkItem, claim: WorkItemClaim | None,
+async def _takeover(db: AsyncSession, identity: HandoffCaller, item: WorkItem, claim: WorkItemClaim | None,
                     to_user: Any, note: str | None) -> Any:
     reason = (note or "").strip() or "Handoff from the client."
     if to_user:
@@ -177,9 +182,6 @@ async def _takeover(db: AsyncSession, identity: GatewayIdentity, item: WorkItem,
         )
     if claim is None:
         return None
-    from .auto_takeover import workspace_handoff_policy
-    from .automation import make_offer, post_automatic_request
-
     # The holder handed over itself: that satisfies auto condition 1 when an agent later requests the item.
     claim.handed_off_at = utc_now()
     policy = await workspace_handoff_policy(db, identity.workspace_id)

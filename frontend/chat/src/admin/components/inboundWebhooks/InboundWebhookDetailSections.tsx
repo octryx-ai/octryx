@@ -1,5 +1,5 @@
 // The flow and connect sections of the inbound webhook side panel.
-import { formatRelativeTime } from "../../utils/formatters";
+import { formatRelativeTime } from "../../../features/format/formatters";
 import { AutomationIcon } from "../automation/AutomationIcon";
 import { InboundSecretFields } from "./InboundSecretFields";
 import {
@@ -77,6 +77,33 @@ type ConnectProps = {
   onRotate: () => void;
 };
 
+/** The polled query, saved when its field is left, and when it was last checked. */
+function PolledQueryFields({ webhook, busy, save }: Pick<ConnectProps, "webhook" | "busy" | "save">) {
+  return (
+    <>
+      <label className="admin-panel__field">
+        <span>{pollQueryLabel(webhook.source_type)}</span>
+        <input
+          className="admin-panel__input"
+          defaultValue={webhook.poll_query ?? ""}
+          disabled={busy}
+          onBlur={(event) => {
+            if (event.target.value.trim() !== (webhook.poll_query ?? ""))
+              void save({ poll_query: event.target.value });
+          }}
+        />
+      </label>
+      <p className="automation-muted">
+        Checked every 5 minutes through the Workspace's connection
+        {webhook.last_polled_at
+          ? ` · last checked ${formatRelativeTime(webhook.last_polled_at)}`
+          : " · not checked yet"}
+        .
+      </p>
+    </>
+  );
+}
+
 /** Where the alerts come from: the URL and secret, or the polled query. */
 export function InboundWebhookConnect({ webhook, rotated, busy, save, onRotate }: ConnectProps) {
   return (
@@ -88,27 +115,7 @@ export function InboundWebhookConnect({ webhook, rotated, busy, save, onRotate }
       </h3>
       <InboundSecretFields webhook={rotated ?? webhook} />
       {webhook.polled ? (
-        <>
-          <label className="admin-panel__field">
-            <span>{pollQueryLabel(webhook.source_type)}</span>
-            <input
-              className="admin-panel__input"
-              defaultValue={webhook.poll_query ?? ""}
-              disabled={busy}
-              onBlur={(event) => {
-                if (event.target.value.trim() !== (webhook.poll_query ?? ""))
-                  void save({ poll_query: event.target.value });
-              }}
-            />
-          </label>
-          <p className="automation-muted">
-            Checked every 5 minutes through the Workspace's connection
-            {webhook.last_polled_at
-              ? ` · last checked ${formatRelativeTime(webhook.last_polled_at)}`
-              : " · not checked yet"}
-            .
-          </p>
-        </>
+        <PolledQueryFields webhook={webhook} busy={busy} save={save} />
       ) : null}
       {!webhook.polled ? (
         <div>

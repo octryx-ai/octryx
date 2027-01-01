@@ -6,8 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from octryx_connectors.provider import resolve
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
 from app.services.connector_test.failure import exception_failure
 from app.services.connector_test.infra import (
     test_ansible_connection as _test_ansible_connection_impl,
@@ -28,30 +30,6 @@ from app.services.connector_test.runtime import (
     run_runtime_probe as _run_runtime_probe_impl,
 )
 from app.services.connector_test.scope_check import check_scopes, with_scope_check
-from app.services.connector_test.wrappers import (
-    test_argocd_connection,
-    test_aws_connection,
-    test_azure_connection,
-    test_azure_devops_connection,
-    test_bitbucket_connection,
-    test_confluence_connection,
-    test_datadog_connection,
-    test_docker_registry_connection,
-    test_gcp_connection,
-    test_github_connection,
-    test_jira_connection,
-    test_kubernetes_connection,
-    test_linear_connection,
-    test_newrelic_connection,
-    test_outlook_calendar_connection,
-    test_pagerduty_connection,
-    test_servicenow_connection,
-    test_snyk_connection,
-    test_sonarqube_connection,
-    test_splunk_connection,
-    test_statuspage_connection,
-    test_vault_connection,
-)
 
 from .execution_runtime import execute_with_runtime, resolve_execution_runtime_config
 
@@ -125,38 +103,10 @@ ConnectorTestFn = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
 CONNECTOR_TESTS: dict[str, ConnectorTestFn] = {
-    "jira": test_jira_connection,
-    "bitbucket": test_bitbucket_connection,
-    "github": test_github_connection,
-    "confluence": test_confluence_connection,
-    "kubernetes": test_kubernetes_connection,
-    "pagerduty": test_pagerduty_connection,
-    "argocd": test_argocd_connection,
-    "terraform": test_terraform_connection,
-    "ldap": test_ldap_connection,
-    "outlook_calendar": test_outlook_calendar_connection,
-    "vault": test_vault_connection,
-    "sonarqube": test_sonarqube_connection,
-    "snyk": test_snyk_connection,
-    "ansible": test_ansible_connection,
-    "datadog": test_datadog_connection,
-    "newrelic": test_newrelic_connection,
-    "aws": test_aws_connection,
-    "azure": test_azure_connection,
-    "gcp": test_gcp_connection,
-    "statuspage": test_statuspage_connection,
-    "helm": test_helm_connection,
-    "docker_registry": test_docker_registry_connection,
-    "splunk": test_splunk_connection,
-    "linear": test_linear_connection,
-    "azure_devops": test_azure_devops_connection,
-    "servicenow": test_servicenow_connection,
+    spec.key: resolve(spec.connection_test) for spec in providers().values() if spec.connection_test
 }
+SESSION_CONNECTOR_TESTS = frozenset(spec.key for spec in providers().values() if spec.session_test)
 
-
-# The tests that run tool helpers through a tool context: they get the caller's session, so the helpers
-# resolve runtimes and secrets as in a real call instead of failing closed without one.
-SESSION_CONNECTOR_TESTS = frozenset({"kubernetes", "aws", "azure", "gcp"})
 
 
 async def run_connector_connection_test(

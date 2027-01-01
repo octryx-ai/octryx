@@ -8,7 +8,7 @@ import pytest
 
 from app.models import Project, ToolCall
 from app.services.code_style.store import set_workspace_profile
-from app.services.devices.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
+from app.services.device_contracts.device_runs_keys import DeviceRunsPolicyError, normalize_device_runs
 from app.services.workflow_runs.octryx.stop import run_stop
 from app.time_utils import utc_now
 from tests.phased_workflow_fixtures import admin_user

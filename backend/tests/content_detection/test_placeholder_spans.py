@@ -9,9 +9,9 @@ from app.services.content_detection.findings import Finding
 from app.services.content_detection.masking import Masker, PlaceholderSpans, mask_text
 from app.services.content_detection.registry import detector_set_for
 from app.services.content_detection.scanner import Segment
+from app.services.content_detection.transport import TransportRun, mask_run
 from app.services.content_routing.decision import scan_for
-from app.services.content_security.transport import TransportRun, mask_run
-from app.services.policy_engine.runtime import PolicyRuntime
+from app.services.policy_evaluation.runtime import PolicyRuntime
 
 
 def _definitions(*detectors: tuple[str, str]):

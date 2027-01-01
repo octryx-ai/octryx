@@ -15,7 +15,7 @@ import {
   limitHitsText,
   readSeatUsage,
   refusalText,
-} from "../../src/admin/components/operations/seatUsageModel.ts";
+} from "../../src/features/operations/seatUsageModel.ts";
 import { byTestId, load, text } from "./workCodingSupport.mjs";
 
 const { act } = TestRenderer;

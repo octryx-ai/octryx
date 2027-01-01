@@ -7,9 +7,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from ...models import (
     EngineeringKnowledgePack,
     EngineeringKnowledgePackBuildRun,
@@ -48,18 +45,10 @@ def _new_build_run(
     )
 
 
-async def _get_or_create_pack(
-    db: AsyncSession,
-    *,
-    request: EngineeringKnowledgePackBuildRequest,
-    created_by_user_id: str | None,
+def _new_pack(
+    request: EngineeringKnowledgePackBuildRequest, *, created_by_user_id: str | None
 ) -> EngineeringKnowledgePack:
-    existing = (
-        await db.execute(select(EngineeringKnowledgePack).where(EngineeringKnowledgePack.key == request.pack_key))
-    ).scalar_one_or_none()
-    if existing is not None:
-        return existing
-    pack = EngineeringKnowledgePack(
+    return EngineeringKnowledgePack(
         id=str(uuid.uuid4()),
         key=request.pack_key,
         name=request.pack_name,
@@ -70,40 +59,6 @@ async def _get_or_create_pack(
         resolution_policy={"ask_user_on_ambiguity": True},
         created_by_user_id=created_by_user_id,
     )
-    db.add(pack)
-    await db.flush()
-    return pack
-
-
-async def _create_pack_version(
-    db: AsyncSession,
-    *,
-    pack: EngineeringKnowledgePack,
-    request: EngineeringKnowledgePackBuildRequest,
-    created_by_user_id: str | None,
-) -> EngineeringKnowledgePackVersion:
-    latest_version = (
-        await db.execute(
-            select(func.max(EngineeringKnowledgePackVersion.version)).where(
-                EngineeringKnowledgePackVersion.pack_id == pack.id
-            )
-        )
-    ).scalar_one()
-    version_number = int(latest_version or 0) + 1
-    pack_version = EngineeringKnowledgePackVersion(
-        id=str(uuid.uuid4()),
-        pack_id=pack.id,
-        version=version_number,
-        status="draft",
-        source_versions=request.source_versions,
-        target_versions=request.target_versions,
-        archive_root=f"engineering-knowledge/{pack.key}/v{version_number}",
-        quality_status="pending",
-        created_by_user_id=created_by_user_id,
-    )
-    db.add(pack_version)
-    await db.flush()
-    return pack_version
 
 
 def _apply_source_overrides(

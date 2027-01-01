@@ -8,10 +8,9 @@ import pytest
 from sqlalchemy import select, update
 
 from app.models import Approval, User, WorkflowRun, WorkflowRunDecision
-from app.services.approval.resolution_service import decide_pending_approval
 from app.services.workflow_runs.access import require_run
 from app.services.workflow_runs.actions import perform_action
-from app.services.workflow_runs.approvals import on_approval_decided
+from app.services.workflow_runs.approvals import decide_pending_approval, on_approval_decided
 from app.services.workflow_runs.binding import run_turn_resolution
 from app.services.workflow_runs.graph import graph_for_run
 from app.services.workflow_runs.limits import pause_run, set_loop_ceiling

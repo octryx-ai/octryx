@@ -5,8 +5,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...tool_contracts.connection_write_access import CODE_GRANT_INVALID, connection_write_refusal
 from .effective import WorkRoleGrant, effective_permission
-from .grant_checks import NO_ROLE_EN, connection_refusal, empty_reason, tool_allowed, tool_refusal
+from .grant_checks import NO_ROLE_EN, POLICY, empty_reason, tool_allowed, tool_refusal
 
 TRUSTED_NOTICE = ("Note: one of your roles in this Workspace is trusted. Your chat writes run without a per-call "
                   "confirmation; messages to other people are still confirmed.")
@@ -36,17 +37,21 @@ def context_grant(context: Any) -> WorkRoleGrant | None:
 
 
 def dispatch_refusal(tool_name: str, context: Any) -> dict[str, Any] | None:
-    return tool_refusal(context_grant(context), tool_name)
+    grant = context_grant(context)
+    if grant is None and getattr(context, "work_role_grant", None) is not None:
+        return _unreadable_grant(tool_name)  # reads too: no role is known that would include the tool
+    return tool_refusal(grant, tool_name)
+
+
+def _unreadable_grant(tool_name: str) -> dict[str, Any]:
+    message = f"The work role grant of this call could not be evaluated, so '{tool_name}' may not run. Nothing ran."
+    return {"error": message, "message": message, "code": CODE_GRANT_INVALID, "state": "denied",
+            "tool_name": tool_name, "policy": POLICY}
 
 
 def write_connection_refusal(tool_name: str, context: Any, connection_id: str | None,
                              connection_label: str = "") -> dict[str, Any] | None:
-    from ..named_connections.connection_gate import is_write_tool
-
-    grant = context_grant(context)
-    if grant is None or not is_write_tool(tool_name):
-        return None
-    return connection_refusal(grant, tool_name, connection_id, connection_label)
+    return connection_write_refusal(context, tool_name, connection_id, connection_label)
 
 
 def trusted_writes(context: Any) -> bool:

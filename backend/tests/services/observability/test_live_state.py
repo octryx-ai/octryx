@@ -1,4 +1,4 @@
-"""What runs now as in-memory gauges on /metrics (services/observability/live_state.py); rendering them reads
+"""What runs now as in-memory gauges on /metrics (app/metrics/live_state.py); rendering them reads
 nothing from the database."""
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import event, select
 
+from app.metrics import live_state
 from app.models import (
     DeviceJob,
     Project,
@@ -20,7 +21,7 @@ from app.models import (
     WorkflowRunSession,
     WorkItem,
 )
-from app.services.observability import agent_metrics, live_state
+from app.services.observability import agent_metrics
 from app.services.observability.metrics_render import render_worker_metrics
 from app.time_utils import utc_now
 from tests.observability_support import admin_user, call_as, session_for, workspace
@@ -42,7 +43,7 @@ def _value(text: str, line_start: str) -> float:
 async def _scene(db):
     admin = await admin_user(db)
     project = await workspace(db, "Coffee Bench")
-    item = WorkItem(project_id=project.id, source_key="CAF-30", title="Story", epic_key="CAF-24")
+    item = WorkItem(project_id=project.id, source_type="jira", source_key="CAF-30", title="Story", epic_key="CAF-24")
     db.add(item)
     await db.flush()
     run = WorkflowRun(project_id=project.id, workflow_kind="phased", workflow_key="epic-delivery", title="t",

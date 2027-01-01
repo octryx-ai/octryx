@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from ...tools.context import ToolContext
-from ...tools.definitions import get_tool_definition_metadata
+from app.tool_contracts.context import ToolContext
+from app.tool_contracts.metadata import get_tool_definition_metadata
+
 from .rules import ToolApprovalSubject
 
 _DEVICE_WORKERS = frozenset({"mcp_rest_call", "mcp_session"})
@@ -27,7 +28,7 @@ def _external_write(tool_name: str, subject: ToolApprovalSubject | None) -> bool
     # A REST write counts whatever run class its admin declared: the call still lands in another system.
     if subject is not None:
         return str(subject.risk or "").strip().lower() in {"write", "admin", "unknown"}
-    from ...tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
+    from app.tool_contracts.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
 
     if str(tool_name or "").strip() in _UNATTENDED_OUTBOUND_FETCH_TOOLS or _is_rest_write(tool_name):
         return True
@@ -41,7 +42,7 @@ def _on_device(context: ToolContext) -> bool:
 
 def _bypassed_child_fan_out(tool_name: str, context: ToolContext) -> bool:
     # Cancelling own children needs nobody; a bypass turn skips the fan-out unless the Workspace policy names it.
-    from ..session.children.limits import BYPASS_MODE, CANCEL_TOOL, CHILD_TOOL
+    from ..session_contracts.child_limits import BYPASS_MODE, CANCEL_TOOL, CHILD_TOOL
 
     name = str(tool_name or "").strip()
     return name == CANCEL_TOOL or (name == CHILD_TOOL and getattr(context, "turn_permission_mode", "") == BYPASS_MODE)
@@ -73,7 +74,7 @@ def unattended_external_write(tool_name: str, context: ToolContext, subject: Too
 def external_write(tool_name: str, subject: ToolApprovalSubject | None = None) -> bool:
     if subject is not None:
         return str(subject.risk or "").strip().lower() in {"write", "admin", "unknown"}
-    from ...tools.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
+    from app.tool_contracts.capability_requirements import CAPABILITY_DELIVER, tool_required_capability
 
     metadata = get_tool_definition_metadata(str(tool_name or "").strip())
     if metadata.risk in {"write", "admin"} and metadata.owner_type in {"connector", "mcp", "dynamic_database",

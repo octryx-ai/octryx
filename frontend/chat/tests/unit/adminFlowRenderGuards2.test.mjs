@@ -130,7 +130,14 @@ test("a published phased workflow shows its header, issues, read-only canvas and
   assert.equal(dirty.at(-1), false);
   const lines = [JSON.stringify(view.toJSON())];
   const digest = crypto.createHash("sha256").update(lines.join("\n")).digest("hex");
-  assert.equal(digest, "8e9f780abe62c881b4c59619f39494ca22029742bacbded37cb5c37bfd536f71");
+  assert.equal(digest, "07b4e14239993b3edb6731fbddeac1447a9a79f65f95cb2153d6fe5f6704e59d");
+  assert.equal(byTestId(root, "canvas-list-toggle")[0].props["aria-expanded"], false);
+  act(() => byTestId(root, "canvas-list-toggle")[0].props.onClick());
+  assert.equal(byTestId(root, "canvas-step").length, 3);
+  assert.equal(byTestId(root, "canvas-direction-tb")[0].props["aria-pressed"], true);
+  act(() => byTestId(root, "canvas-direction-lr")[0].props.onClick());
+  assert.equal(byTestId(root, "canvas-direction-lr")[0].props["aria-pressed"], true);
+  assert.equal(dirty.at(-1), false);
   act(() => view.unmount());
 });
 
@@ -161,7 +168,7 @@ function loadPanelContent() {
   const lazyPages = new Proxy({}, {
     get: (_target, name) => (name === "__esModule" ? true : page(String(name))),
   });
-  const load = loader({ window: windowStub() }, { "/adminPanelLazyPages": lazyPages });
+  const load = loader({ window: windowStub() }, { "/officeCapability": { officeAvailable: true }, "/adminPanelLazyPages": lazyPages });
   return load("admin/components/AdminPanelContent.tsx").AdminPanelContent;
 }
 

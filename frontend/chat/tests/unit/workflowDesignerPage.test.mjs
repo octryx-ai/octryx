@@ -13,7 +13,8 @@ import {
 } from "../../src/admin/components/agentsWorkflows/canvas/phasedWorkflowModel.ts";
 import { ageLabel, filterListed, listedWorkflows } from "../../src/admin/components/agentsWorkflows/workflows/workflowListModel.ts";
 import { readWorkflowsOverview } from "../../src/admin/components/agentsWorkflows/workflows/workflowsModel.ts";
-import { listAdminAreaTabRefs, resolveAdminAreaForTab } from "../../src/admin/config/adminPanelAreas.ts";
+import { workflowWords } from "../../src/admin/components/agentsWorkflows/workflows/workflowsText.ts";
+import { listAdminAreaTabRefs, resolveAdminAreaForTab } from "../../src/features/navigation/adminPanelAreas.ts";
 
 const read = (path) => fs.readFileSync(new URL(`../../src/admin/components/agentsWorkflows/${path}`, import.meta.url), "utf8");
 const CATALOG = {
@@ -52,7 +53,10 @@ test("the designer is its own page under Workflows, with its own help", () => {
   assert.ok(listAdminAreaTabRefs(resolveAdminAreaForTab("workflowList")).some((ref) => ref.id === "workflowDesigner"));
   assert.ok(fs.existsSync(new URL("../../help/workflows/workflowDesigner.md", import.meta.url)));
   const page = read("workflows/WorkflowsPage.tsx");
-  assert.match(page, /data-testid="designer-new"[\s\S]*?>\s*New workflow\s*</, "the list's button says New workflow");
+  for (const source of [page, read("workflows/WorkflowListView.tsx")]) {
+    assert.match(source, /data-testid="designer-new"[\s\S]*?>\s*\{words\.newWorkflow\}\s*</);
+  }
+  assert.equal(workflowWords("en").newWorkflow, "New workflow", "the button says New workflow");
   assert.match(page, /PHASED_CREATE_PATH/);
   assert.match(page, /openAdminTab\("workflowDesigner"\)/);
 });
@@ -65,11 +69,13 @@ test("a draft opens in the designer; a published or composite version stays read
   assert.deepEqual(["draft", "published", "in_review"].map((version_status) => designerStatus({ version_status })), ["draft", "published", "in review"]);
   assert.equal(designerStatus({ version_status: "draft", review_state: "awaiting_approval" }), "in review");
   const fourEyes = Object.assign(new Error("A workflow version is published by an admin other than its author"), { code: "workflow_four_eyes" });
-  assert.match(publishProblem(fourEyes, "x"), /Request publishing/);
+  const [english, german] = publishProblem(fourEyes, "x");
+  assert.match(english, /Request publishing/);
+  assert.match(german, /Veröffentlichung anfragen/);
   assert.equal(publishProblem(new Error("Boom"), "x"), "Boom");
   assert.equal(designerCatalogPath("ws 1"), "/api/v1/phased-workflows/catalog?project_id=ws%201");
   const editor = ["PhasedWorkflowEditor.tsx", "PhasedEditorHeader.tsx"].map((name) => read(`canvas/${name}`)).join("\n");
-  assert.match(editor, />Edit as draft</);
+  assert.ok(editor.includes('say("Edit as draft", "Als Entwurf bearbeiten")'));
   assert.match(editor, /<DesignerEditor /);
 });
 
@@ -86,7 +92,7 @@ test("the editor wires the agreed test ids, the inspectors and the keyboard", ()
   assert.match(editor, /<EdgeInspector /);
   assert.match(editor, /<SidePanel mode="page" title=\{node\.label \|\| kindName\(node\.type\)\} subtitle=\{kindName\(node\.type\)\}/);
   for (const label of ["Undo", "Redo", "Copy", "Delete", "Group", "Ungroup", "Save draft", "Request publishing", "Connect to…"]) {
-    assert.match(editor, new RegExp(`>${label}<`), label);
+    assert.ok(editor.includes(`>{say("${label}",`), label);
   }
   assert.match(editor, /mod && key === "z"/);
   const canvas = ["canvas/PhasedCanvas.tsx", "canvas/PhasedCanvasNodes.tsx"].map(read).join("\n");

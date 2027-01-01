@@ -22,17 +22,13 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import command
-from app.db.migration_metadata import load_migration_metadata
 from tests.support.alembic_model_parity_residual import DriftKey
-from tests.support.postgres_env import postgres_url
+from tests.support.migration_environment_support import migration_metadata
+from tests.support.postgres_env import postgres_requirement, postgres_url
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-MIGRATION_METADATA = load_migration_metadata()
-POSTGRES_URL_ENV = "OCTRYX_TEST_POSTGRES_URL"
-requires_postgres = pytest.mark.skipif(
-    not postgres_url(),
-    reason=f"set {POSTGRES_URL_ENV} to a disposable PostgreSQL server to run the PostgreSQL parity checks",
-)
+MIGRATION_METADATA = migration_metadata()
+requires_postgres = postgres_requirement("POSTGRES_URL")
 DIALECTS = ["sqlite", pytest.param("postgresql", marks=requires_postgres)]
 
 
@@ -159,7 +155,7 @@ class ScratchDatabase:
 
 def _postgres_admin(statement: str) -> None:
     admin_url = make_url(postgres_url())
-    assert admin_url.drivername == "postgresql+asyncpg", f"{POSTGRES_URL_ENV} must use postgresql+asyncpg"
+    assert admin_url.drivername == "postgresql+asyncpg", "OCTRYX_TEST_POSTGRES_URL must use postgresql+asyncpg"
     admin = admin_url.render_as_string(hide_password=False)
     asyncio.run(run_on(admin, lambda connection: connection.execute(text(statement)), isolation_level="AUTOCOMMIT"))
 

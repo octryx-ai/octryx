@@ -42,7 +42,16 @@ export function usePhasedCanvasElements(input: PhasedCanvasElementsInput) {
     if (moves.length) onMove(moves);
   }, [placements, folded, positions, onMove]);
 
-  return { drawn, placements, nodes, onNodesChange, edges, onDragStop };
+  // React Flow moves a selected box with the arrow keys without reporting an end of the move, as a drag does.
+  const onKeyMoved = useCallback(() => {
+    const moves = dragMoves(nodes.filter((node) => node.selected), placements, folded, positions).filter(([id, point]) => {
+      const from = positions.get(id);
+      return !from || Math.round(from.x) !== Math.round(point.x) || Math.round(from.y) !== Math.round(point.y);
+    });
+    if (moves.length) onMove(moves);
+  }, [nodes, placements, folded, positions, onMove]);
+
+  return { drawn, placements, heights, nodes, onNodesChange, edges, onDragStop, onKeyMoved };
 }
 
 // The boxes and group frames as React Flow nodes, kept in state so a drag moves them before the move is saved.

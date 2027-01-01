@@ -6,10 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
+from octryx_code_intelligence.native.outline import python_outline
+from octryx_code_intelligence.native.outline_java import java_outline
 
 from app.services.code_intelligence import get_repository_snapshot
-from app.services.code_intelligence.outline import _outline_from_symbols, _python_ast_outline, _tree_sitter_outline
-from app.services.code_intelligence.outline_java import _tree_sitter_java_outline
+from app.services.code_intelligence.outline import _outline_from_symbols, _tree_sitter_outline
 from app.services.code_intelligence.storage_runtime import _coerce_dict, _coerce_list, _truncate
 from app.services.code_intelligence.storage_search import _language_for_path
 from app.services.code_intelligence.structure import _structure_entry_for_file
@@ -64,13 +65,13 @@ def _fallback_outline(
 ) -> tuple[list[dict[str, Any]], str]:
     outline: list[dict[str, Any]] = []
     if language == "python":
-        outline = _python_ast_outline(target, text)
+        outline = python_outline(target, text)
         if outline:
             backend = "python_ast"
     elif language == "java":
-        outline = _tree_sitter_java_outline(target, text)
+        outline = java_outline(target, text)
         if outline:
-            backend = "tree-sitter"
+            backend = outline[0]["backend"]
     if not outline:
         outline = _outline_from_symbols(symbols=_coerce_list(snapshot.get("symbols")), file_path=relative)
     return outline, backend

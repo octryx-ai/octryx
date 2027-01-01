@@ -7,8 +7,8 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.model_gateway.inbound.codex_seat import handle_codex_seat_responses
-from ....services.model_gateway.inbound.openai_service import handle_openai_list_models, handle_responses
+from ....services.gateway_requests.codex_seat import handle_codex_seat_responses
+from ....services.gateway_requests.openai_service import handle_openai_list_models, handle_responses
 
 MODEL_GATEWAY_OPENAI_PREFIX = "/api/v1/model-gateway/openai"
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ADMIN_AREA_CONFIGS, listAdminAreaTabRefs } from "../../src/admin/config/adminPanelAreas.ts";
+import { ADMIN_AREA_CONFIGS, listAdminAreaTabRefs } from "../../src/features/navigation/adminPanelAreas.ts";
 import { outcomeLabel, outcomeTone, runsQuery, sessionLink, toolsLabel } from "../../src/admin/components/observability/runsModel.ts";
 
 test("Runs is the Observability home for runs", () => {

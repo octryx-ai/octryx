@@ -23,10 +23,9 @@ def window(run: WorkflowRun | None) -> int | None:
 
 async def compacts_itself(db: AsyncSession, resume_session: str) -> bool:
     from ...agent_gateway.engine_keys import ENGINE_CLAUDE_CODE
-    from ...devices.job_engine import _engine_of_session
+    from ...devices.job_engine import session_engine
 
-    return bool(resume_session) and (await _engine_of_session(db, resume_session) or ENGINE_CLAUDE_CODE) == (
-        ENGINE_CLAUDE_CODE)
+    return bool(resume_session) and await session_engine(db, resume_session) == ENGINE_CLAUDE_CODE
 
 
 async def record(db: AsyncSession, run: WorkflowRun, session_id: str, body: dict[str, Any]) -> dict[str, Any]:

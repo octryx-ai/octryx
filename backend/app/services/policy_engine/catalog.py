@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .schema import ACTIONS, SCHEMA_VERSION
+from ..policy_evaluation.schema import ACTIONS, SCHEMA_VERSION
 
 CATALOG_PATH = Path(__file__).with_name("policy_catalog.json")
 SCOPE_ALL = "all"

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Project
-from ..workflow_checks.evidence_families import FAMILIES as EVIDENCE_FAMILIES
-from .normalize import SOURCE_TYPES, NormalizedAlert
+from ..inbound_alert_contracts import EVIDENCE_FAMILIES, PROVIDER_FAMILIES
+from ..inbound_alert_format import SOURCE_TYPES, NormalizedAlert
+from ..inbound_alert_sources.contract import bounded_text
+from ..inbound_alert_sources.registry import TARGET_SECTIONS
 
 CONFIG_KEY = "alert_targets"
 
@@ -23,7 +26,6 @@ MAX_TARGETS = 200
 MAX_MATCH_LABELS = 20
 MAX_LABEL_VALUE = 120
 MAX_SELECTOR = 500
-MAX_JENKINS_JOBS = 20
 MAX_LOOKBACK_MINUTES = 24 * 60
 MAX_REOPEN_WINDOW_MINUTES = 7 * 24 * 60
 DEFAULT_LOOKBACK_MINUTES = 30
@@ -31,8 +33,11 @@ DEFAULT_REOPEN_WINDOW_MINUTES = 60
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _LABEL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,99}$")
-_KEYS = frozenset({"id", "service", "match", "kubernetes", "logs", "metrics", "ci", "servicenow",
-                   "required_families", "lookback_minutes", "reopen_window_minutes"})
+# A section of a provider that is not installed is an unknown key: the target waits instead of losing its scope.
+_KEYS = frozenset({"id", "service", "match", "logs", "metrics", "required_families", "lookback_minutes",
+                   "reopen_window_minutes", *TARGET_SECTIONS})
+OFFERED_FAMILIES = tuple(family for family in EVIDENCE_FAMILIES if family not in PROVIDER_FAMILIES
+                         or any(section.family == family for section in TARGET_SECTIONS.values()))
 
 
 @dataclass(frozen=True)
@@ -40,11 +45,10 @@ class AlertTarget:
     id: str
     service: str
     match: dict[str, Any]
-    kubernetes: dict | None = None
     logs: dict | None = None
     metrics: dict | None = None
-    ci: dict | None = None
-    servicenow: dict | None = None
+    #: The installed providers' sections by key; ``None`` where the target names nothing.
+    sections: dict[str, dict | None] = field(default_factory=dict)
     required_families: tuple[str, ...] = ()
     lookback_minutes: int = DEFAULT_LOOKBACK_MINUTES
     reopen_window_minutes: int = DEFAULT_REOPEN_WINDOW_MINUTES
@@ -54,11 +58,9 @@ class AlertTarget:
             "id": self.id,
             "service": self.service,
             "match": {key: dict(value) if isinstance(value, dict) else value for key, value in self.match.items()},
-            "kubernetes": dict(self.kubernetes) if self.kubernetes else None,
             "logs": dict(self.logs) if self.logs else None,
             "metrics": dict(self.metrics) if self.metrics else None,
-            "ci": {"jenkins_jobs": list(self.ci.get("jenkins_jobs") or [])} if self.ci else None,
-            "servicenow": dict(self.servicenow) if self.servicenow else None,
+            **deepcopy(self.sections),
             "required_families": list(self.required_families),
             "lookback_minutes": self.lookback_minutes,
             "reopen_window_minutes": self.reopen_window_minutes,
@@ -82,10 +84,6 @@ class TargetMatch:
 def alert_match_labels(alert: NormalizedAlert) -> dict[str, str]:
     labels = alert.common_labels or alert.labels
     return {str(key): str(value) for key, value in (labels or {}).items() if isinstance(value, str)}
-
-
-def _text(value: Any, *, limit: int) -> str | None:
-    return value if isinstance(value, str) and value.strip() and len(value) <= limit else None
 
 
 def _minutes(entry: dict, name: str, default: int, maximum: int, errors: list[str], where: str) -> int:
@@ -114,8 +112,8 @@ def _match(raw: Any, errors: list[str], where: str) -> dict[str, Any]:
     exact: dict[str, str] = {}
     for name, value in labels.items():
         if not isinstance(name, str) or not _LABEL_NAME.match(name):
-            errors.append(f"{where}: match label names are Prometheus label names")
-        elif _text(value, limit=MAX_LABEL_VALUE) is None or value != value.strip():
+            errors.append(f"{where}: match label names are letters, digits and '_'")
+        elif bounded_text(value, limit=MAX_LABEL_VALUE) is None or value != value.strip():
             errors.append(f"{where}: match label '{name}' needs an exact, non-empty value")
         else:
             exact[name] = value
@@ -126,58 +124,18 @@ def _match(raw: Any, errors: list[str], where: str) -> dict[str, Any]:
 def _selector(raw: Any, errors: list[str], where: str, name: str) -> dict | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or set(raw) != {"selector"} or _text(raw.get("selector"), limit=MAX_SELECTOR) is None:
+    if (not isinstance(raw, dict) or set(raw) != {"selector"}
+            or bounded_text(raw.get("selector"), limit=MAX_SELECTOR) is None):
         errors.append(f"{where}: {name} takes a non-empty selector")
         return None
     return {"selector": raw["selector"]}
 
 
-def _kubernetes(raw: Any, errors: list[str], where: str) -> dict | None:
-    if raw is None:
-        return None
-    if not isinstance(raw, dict) or set(raw) - {"namespace", "connection_id"}:
-        errors.append(f"{where}: kubernetes takes namespace and connection_id")
-        return None
-    namespace = raw.get("namespace")
-    if not isinstance(namespace, str) or not re.match(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$", namespace):
-        errors.append(f"{where}: kubernetes.namespace must be one Kubernetes namespace name")
-        return None
-    connection = raw.get("connection_id")
-    if connection is not None and _text(connection, limit=64) is None:
-        errors.append(f"{where}: kubernetes.connection_id must be an id or null")
-        return None
-    return {"namespace": namespace, "connection_id": connection}
-
-
-def _ci(raw: Any, errors: list[str], where: str) -> dict | None:
-    if raw is None:
-        return None
-    jobs = raw.get("jenkins_jobs") if isinstance(raw, dict) and set(raw) == {"jenkins_jobs"} else None
-    if not isinstance(jobs, list) or len(jobs) > MAX_JENKINS_JOBS or any(
-            _text(job, limit=200) is None for job in jobs):
-        errors.append(f"{where}: ci takes jenkins_jobs, a list of up to {MAX_JENKINS_JOBS} job names")
-        return None
-    return {"jenkins_jobs": list(jobs)}
-
-
-def _servicenow(raw: Any, errors: list[str], where: str) -> dict | None:
-    if raw is None:
-        return None
-    if not isinstance(raw, dict) or set(raw) - {"cmdb_ci"}:
-        errors.append(f"{where}: servicenow takes cmdb_ci")
-        return None
-    item = raw.get("cmdb_ci")
-    if item is not None and _text(item, limit=200) is None:
-        errors.append(f"{where}: servicenow.cmdb_ci must be a name or null")
-        return None
-    return {"cmdb_ci": item}
-
-
 def _families(raw: Any, errors: list[str], where: str) -> tuple[str, ...]:
     if raw is None:
         return ()
-    if not isinstance(raw, list) or any(family not in EVIDENCE_FAMILIES for family in raw):
-        errors.append(f"{where}: required_families must name evidence families ({', '.join(EVIDENCE_FAMILIES)})")
+    if not isinstance(raw, list) or any(family not in OFFERED_FAMILIES for family in raw):
+        errors.append(f"{where}: required_families must name evidence families ({', '.join(OFFERED_FAMILIES)})")
         return ()
     return tuple(dict.fromkeys(raw))
 
@@ -196,7 +154,7 @@ def _target(entry: Any, index: int, errors: list[str]) -> AlertTarget | None:
         return None
     where = f"alert_targets[{target_id}]"
     service = entry.get("service", target_id)
-    if _text(service, limit=MAX_LABEL_VALUE) is None:
+    if bounded_text(service,limit=MAX_LABEL_VALUE) is None:
         errors.append(f"{where}: service must be a non-empty name")
         service = target_id
     seen = len(errors)
@@ -204,11 +162,9 @@ def _target(entry: Any, index: int, errors: list[str]) -> AlertTarget | None:
         id=target_id,
         service=service,
         match=_match(entry.get("match"), errors, where),
-        kubernetes=_kubernetes(entry.get("kubernetes"), errors, where),
         logs=_selector(entry.get("logs"), errors, where, "logs"),
         metrics=_selector(entry.get("metrics"), errors, where, "metrics"),
-        ci=_ci(entry.get("ci"), errors, where),
-        servicenow=_servicenow(entry.get("servicenow"), errors, where),
+        sections={key: section.parse(entry.get(key), errors, where) for key, section in TARGET_SECTIONS.items()},
         required_families=_families(entry.get("required_families"), errors, where),
         lookback_minutes=_minutes(entry, "lookback_minutes", DEFAULT_LOOKBACK_MINUTES, MAX_LOOKBACK_MINUTES,
                                   errors, where),

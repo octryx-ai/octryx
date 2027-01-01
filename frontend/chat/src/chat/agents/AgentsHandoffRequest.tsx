@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { loadClaims, requestHandoff } from "./agentBoardApi";
-import { loadAgentPresence } from "./agentPresenceApi";
-import { readPresence } from "./agentPresenceModel";
-import { boardActionErrorText, readClaims } from "./agentBoardModel";
-import type { BoardUser, BoardWorkItem } from "./agentBoardTypes";
+import { requestHandoff } from "./agentBoardApi";
+import { useHandoffChoices } from "./useHandoffChoices";
+import { boardActionErrorText } from "../../features/agents/agentBoardModel";
+import type { BoardWorkItem } from "../../features/agents/agentBoardTypes";
 
 const BODY_LIMIT = 8000;
 
@@ -17,28 +16,12 @@ export function AgentsHandoffRequest({ projectId, workItems, onPosted, onClose }
   onPosted: () => void;
   onClose: () => void;
 }) {
-  const [items, setItems] = useState<BoardWorkItem[]>(workItems);
-  const [users, setUsers] = useState<BoardUser[]>([]);
+  const { items, users } = useHandoffChoices(projectId, workItems);
   const [workItemId, setWorkItemId] = useState("");
   const [userId, setUserId] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    loadClaims(projectId).then((payload) => {
-      if (!current) return;
-      const claimed = (readClaims(payload) ?? []).map((claim) => claim.workItem).filter((item): item is BoardWorkItem => item !== null);
-      setItems((known) => uniqueBy([...known, ...claimed], (item) => item.id));
-    }).catch(() => undefined);
-    loadAgentPresence(projectId).then((payload) => {
-      if (!current) return;
-      const clients = readPresence(payload) ?? [];
-      setUsers(uniqueBy(clients.filter((client) => client.userId).map((client) => ({ id: client.userId, name: client.user })), (user) => user.id));
-    }).catch(() => undefined);
-    return () => { current = false; };
-  }, [projectId]);
 
   const submit = async () => {
     setBusy(true);
@@ -84,14 +67,4 @@ export function AgentsHandoffRequest({ projectId, workItems, onPosted, onClose }
       {problem ? <p className="work-area__error" role="alert" data-testid="agents-handoff-error">{problem}</p> : null}
     </section>
   );
-}
-
-function uniqueBy<T>(entries: T[], key: (entry: T) => string): T[] {
-  const seen = new Set<string>();
-  return entries.filter((entry) => {
-    const id = key(entry);
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
 }

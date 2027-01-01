@@ -19,7 +19,7 @@ from ....models.project.knowledge_memory import (
     MemoryState,
 )
 from ....time_utils import utc_now
-from ...session.turn_execution_snapshot import read_turn_execution_snapshot, safe_token
+from ...turn_execution_contract import recorded_profile_identity, safe_token
 from ..access.authorization import authorize_workspace
 from ..ledger.errors import EvidenceLedgerError
 from .errors import MemoryRefusedError
@@ -58,15 +58,11 @@ async def resolve_answer_links(db: AsyncSession, *, message: Message) -> AnswerL
             .limit(1)
         )
     ).scalar_one_or_none()
-    profile: dict = {}
-    if trace is not None:
-        status, snapshot = read_turn_execution_snapshot(trace.context_snapshot_json)
-        if status == "ok" and snapshot is not None:
-            profile = snapshot["execution_profile"]
+    profile = recorded_profile_identity(trace.context_snapshot_json if trace is not None else None)
     return AnswerLinks(
-        workflow_key=_bounded(profile.get("workflow_key"), 160),
-        workflow_id=_bounded(profile.get("workflow_id"), 160),
-        execution_profile_id=_bounded(profile.get("profile_id"), 160),
+        workflow_key=_bounded(profile.workflow_key, 160),
+        workflow_id=_bounded(profile.workflow_id, 160),
+        execution_profile_id=_bounded(profile.profile_id, 160),
         provider=_bounded(trace.provider if trace is not None else None, 100),
         model=_bounded((trace.model if trace is not None else None) or message.model, 100),
     )
@@ -100,15 +96,33 @@ def _erase(item: KnowledgeMemoryItem, user_id: str) -> None:
     item.state_changed_at = utc_now()
 
 
+async def _refuse_agent_over_person(db: AsyncSession, row: KnowledgeAnswerFeedback) -> None:
+    item = await db.get(KnowledgeMemoryItem, row.memory_item_id) if row.memory_item_id else None
+    if item is None or item.author_class != MemoryAuthorClass.MODEL_INFERRED.value:
+        raise MemoryRefusedError("person_rating_exists")
+    if item.state == MemoryState.FORGOTTEN.value:
+        raise MemoryRefusedError("not_active")
+
+
 async def _write_item(
-    db: AsyncSession, *, row: KnowledgeAnswerFeedback, project_id: str, user_id: str, text: str
+    db: AsyncSession,
+    *,
+    row: KnowledgeAnswerFeedback,
+    project_id: str,
+    user_id: str,
+    text: str,
+    author_class: MemoryAuthorClass,
 ) -> KnowledgeMemoryItem:
     now = utc_now()
+    # Only a person's own rating is confirmed; one an agent submitted stays an unconfirmed report.
+    by_person = author_class == MemoryAuthorClass.HUMAN_STATED
+    state = MemoryState.CONFIRMED.value if by_person else MemoryState.OBSERVED.value
     item = await db.get(KnowledgeMemoryItem, row.memory_item_id) if row.memory_item_id else None
     if item is not None and item.state != MemoryState.FORGOTTEN.value and item.project_id == project_id:
         item.text = text
         item.content_hash = content_hash(text)
-        item.state = MemoryState.CONFIRMED.value
+        item.author_class = author_class.value
+        item.state = state
         item.state_changed_by = user_id
         item.state_changed_at = now
         return item
@@ -120,8 +134,8 @@ async def _write_item(
         scope=MemoryScope.WORKSPACE.value,
         owner_user_id=None,
         item_class=MemoryClass.ANSWER_FEEDBACK.value,
-        author_class=MemoryAuthorClass.HUMAN_STATED.value,
-        state=MemoryState.CONFIRMED.value,
+        author_class=author_class.value,
+        state=state,
         text=text,
         content_hash=content_hash(text),
         session_id=row.session_id,
@@ -136,7 +150,13 @@ async def _write_item(
 
 
 async def record_answer_feedback(
-    db: AsyncSession, *, user: User, session: Session, message: Message, feedback: AnswerFeedbackInput
+    db: AsyncSession,
+    *,
+    user: User,
+    session: Session,
+    message: Message,
+    feedback: AnswerFeedbackInput,
+    author_class: MemoryAuthorClass = MemoryAuthorClass.HUMAN_STATED,
 ) -> FeedbackOutcome:
     if not session.project_id:
         raise MemoryRefusedError("workspace_required")
@@ -156,6 +176,8 @@ async def record_answer_feedback(
             )
         )
     ).scalar_one_or_none()
+    if row is not None and author_class != MemoryAuthorClass.HUMAN_STATED:
+        await _refuse_agent_over_person(db, row)
     outcome = "replaced"
     if row is None:
         outcome = "recorded"
@@ -174,7 +196,9 @@ async def record_answer_feedback(
     row.updated_at = now
     await db.flush()
     await _replace_aspects(db, row, feedback)
-    item = await _write_item(db, row=row, project_id=authorized.project_id, user_id=user_id, text=text)
+    item = await _write_item(
+        db, row=row, project_id=authorized.project_id, user_id=user_id, text=text, author_class=author_class
+    )
     await db.flush()
     return FeedbackOutcome(feedback=row, item=item, outcome=outcome)
 

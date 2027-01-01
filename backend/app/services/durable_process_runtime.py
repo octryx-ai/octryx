@@ -15,12 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import RuntimeProcess
 from ..time_utils import utc_now
-from .durable_process_output import _bounded_text, _bounded_timeout, _terminal_status, serialize_runtime_process
+from .durable_process_output import process_output_tails, serialize_runtime_process
 from .error_facts import error_text
 from .execution_runtime.process_tree import KILL_EXIT_GRACE_SEC, kill_process_tree
 from .persistent_process_runtime import spawn_persistent_stdio_process
 
 TERMINAL_PROCESS_STATUSES = {"completed", "failed", "timed_out", "cancelled", "orphaned"}
+MIN_PROCESS_TIMEOUT_SECONDS = 1
+MAX_PROCESS_TIMEOUT_SECONDS = 8 * 60 * 60
 
 _async_session_factory: Callable[[], Any] | None = None
 
@@ -38,6 +40,20 @@ _live_processes: dict[str, _LiveRuntimeProcess] = {}
 def configure_durable_process_runtime(session_factory: Callable[[], Any] | None) -> None:
     global _async_session_factory
     _async_session_factory = session_factory
+
+
+def _bounded_timeout(value: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        parsed = 3600
+    return max(MIN_PROCESS_TIMEOUT_SECONDS, min(parsed, MAX_PROCESS_TIMEOUT_SECONDS))
+
+
+def _terminal_status(exit_code: int | None, *, cancel_requested: bool) -> str:
+    if cancel_requested:
+        return "cancelled"
+    return "completed" if exit_code == 0 else "failed"
 
 
 async def start_runtime_process(
@@ -214,13 +230,12 @@ async def _persist_process_completion(
         process_record = await _get_runtime_process(db, process_id)
         if process_record is None:
             return
-        stdout_text, stdout_truncated = _bounded_text(stdout)
-        stderr_text, stderr_truncated = _bounded_text(stderr)
+        tails = process_output_tails(stdout, stderr)
         process_record.status = status
         process_record.exit_code = exit_code
-        process_record.stdout_tail = stdout_text
-        process_record.stderr_tail = stderr_text
-        process_record.output_truncated = stdout_truncated or stderr_truncated
+        process_record.stdout_tail = tails.stdout
+        process_record.stderr_tail = tails.stderr
+        process_record.output_truncated = tails.truncated
         process_record.error = error
         process_record.completed_at = utc_now()
         process_record.updated_at = utc_now()

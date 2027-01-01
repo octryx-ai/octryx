@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.models import AuditLog, WorkChangePlan, WorkChangePlanDecision
 from tests.services.secure_work.secure_work_change_plans_support import (
+    _COMPLETE_CODING_PROFILE,
     _create_repository_profile,
     _create_workflow,
     _plan_change_unit,
@@ -14,7 +15,7 @@ from tests.services.secure_work.secure_work_change_plans_support import (
 
 
 async def test_change_plan_decision_approves_and_audits_jira_sync_hook(client, auth_headers, db):
-    repo_profile = await _create_repository_profile(client, auth_headers)
+    repo_profile = await _create_repository_profile(client, auth_headers, **_COMPLETE_CODING_PROFILE)
     workflow = await _create_workflow(client, auth_headers)
     item = _work_item(source_key=("OCX-" + "320-APPROVE"))
     db.add(item)
@@ -95,7 +96,7 @@ async def test_change_plan_clarification_requires_reason_or_changes(client, auth
 
 
 async def test_change_plan_approval_blocked_when_criterion_has_no_command(client, auth_headers, db):
-    repo_profile = await _create_repository_profile(client, auth_headers)
+    repo_profile = await _create_repository_profile(client, auth_headers, **_COMPLETE_CODING_PROFILE)
     item = _work_item(source_key="OCX-320-COVERAGE")
     db.add(item)
     await db.commit()
@@ -119,6 +120,7 @@ async def test_change_plan_approval_blocked_when_criterion_has_no_command(client
         )
     ).json()
     assert [entry["id"] for entry in plan["acceptance_criteria"]] == ["AC1", "AC2"]
+    assert (plan["status"], plan["open_questions"]) == ("ready_for_review", []), "only the coverage blocks"
 
     blocked = await client.post(
         f"/api/v1/secure-work/change-plans/{plan['id']}/decision",

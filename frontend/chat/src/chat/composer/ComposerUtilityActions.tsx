@@ -1,47 +1,19 @@
-import { AttachIcon, MentionIcon, SlashCommandIcon, VoiceInputIcon } from "../composerIcons";
+import { useLocale } from "../../i18n/index";
+import { AttachIcon, MentionIcon, VoiceInputIcon } from "../composerIcons";
 import type { ComposerShellProps } from "../composerShellTypes";
+import { composerCopy } from "./composerCopy";
 
 export type ComposerUtilityActionsProps = Pick<
   ComposerShellProps,
-  | "composerDisabled"
-  | "uploadingAttachments"
-  | "fileInputRef"
-  | "sttAvailable"
-  | "sttListening"
-  | "startSTT"
-  | "selectedSession"
-  | "showCanvas"
-  | "openCanvas"
+  "composerDisabled" | "uploadingAttachments" | "fileInputRef" | "sttAvailable" | "sttListening" | "startSTT"
 > & {
   insertComposerToken: (token: string) => void;
-  showAttach: boolean;
 };
 
-export function ComposerAttachButton({
-  composerDisabled,
-  uploadingAttachments,
-  fileInputRef,
-}: Pick<
-  ComposerShellProps,
-  "composerDisabled" | "uploadingAttachments" | "fileInputRef"
->) {
-  return (
-    <button
-      type="button"
-      className="composer-action-button composer-action-button--icon composer-action-button--ghost composer-action-button--attach"
-      disabled={composerDisabled || uploadingAttachments}
-      title="Attach files"
-      aria-label="Attach files"
-      onClick={() => fileInputRef.current?.click()}
-    >
-      <AttachIcon />
-    </button>
-  );
-}
+const ICON_BUTTON = "composer-action-button composer-action-button--icon composer-action-button--ghost";
 
-// Attach / slash / mention / voice. `showAttach` is false inside the compact
-// composer disclosure, where attaching stays a primary control next to send. The drawing canvas is not an ordinary
-// chat entry.
+// Attach / mention / voice: what a person does to the message itself, always visible next to send. Commands open by
+// typing "/" or from the message settings. The drawing canvas is not an ordinary chat entry.
 export function ComposerUtilityActions({
   composerDisabled,
   uploadingAttachments,
@@ -50,33 +22,26 @@ export function ComposerUtilityActions({
   sttListening,
   startSTT,
   insertComposerToken,
-  showAttach,
 }: ComposerUtilityActionsProps) {
+  const copy = composerCopy(useLocale());
   return (
-    <div className="composer__utility-actions" aria-label="Composer utilities">
-      {showAttach ? (
-        <ComposerAttachButton
-          composerDisabled={composerDisabled}
-          uploadingAttachments={uploadingAttachments}
-          fileInputRef={fileInputRef}
-        />
-      ) : null}
+    <div className="composer__utility-actions" role="group" aria-label={copy.actions}>
       <button
         type="button"
-        className="composer-action-button composer-action-button--icon composer-action-button--ghost"
-        disabled={composerDisabled}
-        title="Insert slash command"
-        aria-label="Insert slash command"
-        onClick={() => insertComposerToken("/")}
+        className="composer-action-button composer-action-button--icon composer-action-button--ghost composer-action-button--attach"
+        disabled={composerDisabled || uploadingAttachments}
+        title={copy.attach}
+        aria-label={copy.attach}
+        onClick={() => fileInputRef.current?.click()}
       >
-        <SlashCommandIcon />
+        <AttachIcon />
       </button>
       <button
         type="button"
         className="composer-action-button composer-action-button--icon composer-action-button--ghost"
         disabled={composerDisabled}
-        title="Mention agent or file"
-        aria-label="Mention agent or file"
+        title={copy.mention}
+        aria-label={copy.mention}
         onClick={() => insertComposerToken("@")}
       >
         <MentionIcon />
@@ -84,14 +49,10 @@ export function ComposerUtilityActions({
       {sttAvailable ? (
         <button
           type="button"
-          className={`composer-action-button composer-action-button--icon composer-action-button--ghost ${sttListening ? "composer-action-button--active" : ""}`}
+          className={`${ICON_BUTTON}${sttListening ? " composer-action-button--active" : ""}`}
           onClick={() => void startSTT()}
-          title={
-            sttListening
-              ? "Click to stop recording"
-              : "Voice input (Whisper / Browser)"
-          }
-          aria-label={sttListening ? "Stop voice recording" : "Voice input"}
+          title={sttListening ? copy.voiceStopHint : copy.voiceHint}
+          aria-label={sttListening ? copy.voiceStop : copy.voice}
         >
           <VoiceInputIcon />
         </button>

@@ -12,8 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...models import AuditLog, DeviceJob, DeviceJobApproval, Session
 from ...models.security.oauth_provider import OAuthGrant
 from ..agent_gateway.capability import DELIVER_COMMAND_PREFIXES, FILE_MUTATION_TOOLS
-from ..agent_gateway.command_match import command_segments, segment_matches
 from ..agent_gateway.tool_check import DECISION_DENY, SHELL_TOOL_NAMES, ToolDecision, candidate_paths, shell_command
+from ..command_analysis.command_match import segment_matches
+from ..command_analysis.command_parser import command_segments
 from .job_state import ACTIVE_STATUSES, DECISION_ALLOW_JOB_EDITS, MAX_PREVIEW_CHARS, input_digest
 
 SETTING_KEY = "chat_approvals_confirm_changes"

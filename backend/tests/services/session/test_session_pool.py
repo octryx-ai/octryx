@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Session, SessionHandover, User, UserProject
+from app.services.agent_gateway.engine_policy import effective_engine, set_person_choice
 from app.services.attention.handover_items import handover_entries
 from app.services.devices.jobs import start_turn
 from app.services.session import handover_pool, handovers
@@ -96,7 +97,7 @@ async def test_a_pool_member_who_has_not_taken_the_session_cannot_read_its_sessi
     thread = await chat_session(db, owner)
     job = await start_turn(db, owner_user_id=owner.id, device=mac, session_id=thread.id,
                            workspace_id=thread.project_id, folder=FOLDER, profile="governed", prompt="Build")
-    await hand_over(db, user=owner, session_id=thread.id)
+    await hand_over(db, engine_of=effective_engine, user=owner, session_id=thread.id)
     member, member_headers = await member_with_headers(client, db, "pool-member")
     db.add(UserProject(user_id=member.id, project_id=thread.project_id, role="member"))
     _device, _key, member_token = await keyed_device(db, member, name="Member Mac")
@@ -125,26 +126,33 @@ async def test_a_seat_entry_is_never_offered_to_the_server_runners(db, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_only_the_holder_or_a_workspace_admin_puts_a_session_into_the_pool(db, monkeypatch):
+async def test_only_the_holder_or_a_workspace_admin_puts_a_session_into_the_pool(db):
     owner = await db.get(User, await make_user(db, admin=False))
     thread = await chat_session(db, owner)
     other = await _member(db, thread.project_id)
     with pytest.raises(HandoverError) as refused:
-        await hand_over(db, user=other, session_id=thread.id)
+        await hand_over(db, engine_of=effective_engine, user=other, session_id=thread.id)
     assert refused.value.code == "not_holder"
 
-    async def workspace_admin(_db, user_id, _project_id):
-        return user_id == other.id
-
-    from app.services.agent_board import messages
-
-    monkeypatch.setattr(messages, "is_workspace_admin", workspace_admin)
-    entry = await hand_over(db, user=other, session_id=thread.id, reason="away this week")
+    (await db.get(UserProject, {"user_id": other.id, "project_id": thread.project_id})).role = "admin"
+    await db.flush()
+    entry = await hand_over(db, engine_of=effective_engine, user=other, session_id=thread.id, reason="away this week")
     assert (entry.source, entry.from_user_id, entry.to_user_id, entry.needs) == ("admin", owner.id, None, GOVERNED)
-    again = await hand_over(db, user=owner, session_id=thread.id)
+    again = await hand_over(db, engine_of=effective_engine, user=owner, session_id=thread.id)
     await db.refresh(entry)
     assert entry.status == "withdrawn" and again.status == "pending", "one open entry per session"
     assert handover_pool.STATUS_PENDING == again.status
+
+
+@pytest.mark.asyncio
+async def test_the_route_records_the_engine_the_holder_chose(client, db):
+    owner, headers = await member_with_headers(client, db, "codex-holder")
+    thread = await chat_session(db, owner)
+    await set_person_choice(db, user_id=owner.id, engine="codex")
+    await db.commit()
+    answer = await client.post("/api/v1/session-handovers", headers=headers, json={"session_id": thread.id})
+    assert answer.status_code == 200, answer.text[:300]
+    assert answer.json()["handover"]["needs"] == {"engine": "codex", "profile": "governed"}
 
 
 @pytest.mark.asyncio
@@ -153,7 +161,7 @@ async def test_a_gateway_session_taken_onto_a_server_runner_continues_there(clie
     runner, _project = await _runner(client, db)
     admin, _device, thread, run = await _device_run(db)
     taker = await _member(db, run.project_id)
-    entry = await hand_over(db, user=admin, run_id=run.id, reason="on leave")
+    entry = await hand_over(db, engine_of=effective_engine, user=admin, run_id=run.id, reason="on leave")
     assert entry.needs == GOVERNED and await can_run_now(db, taker, entry.needs, run.project_id)
     await take(db, entry.id, user=taker, runtime_target={"kind": "device", "device_id": "pool"})
     await _confirm(db, run, taker)
@@ -168,7 +176,7 @@ async def test_a_taken_session_leaves_the_holders_open_job_behind_and_a_running_
     thread = await chat_session(db, owner)
     job = await start_turn(db, owner_user_id=owner.id, device=mac, session_id=thread.id,
                            workspace_id=thread.project_id, folder=FOLDER, profile="governed", prompt="Build")
-    entry = await hand_over(db, user=owner, session_id=thread.id)
+    entry = await hand_over(db, engine_of=effective_engine, user=owner, session_id=thread.id)
     taker = await _member(db, thread.project_id)
     with pytest.raises(HandoverError) as busy:
         await take(db, entry.id, user=taker)
@@ -188,7 +196,7 @@ async def test_an_entry_in_someone_elses_private_workspace_answers_like_an_unkno
     project.access_mode, project.owner_user_id = "private", owner.id
     db.add(UserProject(user_id=owner.id, project_id=project.id, role="owner"))
     await db.flush()
-    entry = await hand_over(db, user=owner, session_id=thread.id)
+    entry = await hand_over(db, engine_of=effective_engine, user=owner, session_id=thread.id)
     stranger = await _member(db, project.id)  # a member row in a private Workspace it does not own
     refused = []
     for handover_id in (entry.id, "no-such-handover"):

@@ -7,7 +7,7 @@ import {
   deviceRunsBlocked,
   readDeviceRunsPolicy,
   workspaceAllowsSeat,
-} from "../../src/chat/devices/deviceRunsPolicyModel.ts";
+} from "../../src/features/devices/deviceRunsPolicyModel.ts";
 
 const payload = (overrides = {}) => ({ project_id: "ws-1", policy_valid: true, enabled: true,
   allowed_profiles: ["governed", "seat"], platform_enabled: true, classification_allows: true, seat_allowed: true,

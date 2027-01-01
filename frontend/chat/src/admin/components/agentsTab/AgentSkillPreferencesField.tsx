@@ -26,6 +26,55 @@ function withoutId(values: string[], skillId: string) {
   return values.filter((value) => value !== skillId);
 }
 
+function findLiveSkills(skills: SkillRow[], search: string): SkillRow[] {
+  const needle = search.trim().toLowerCase();
+  // Show skills with a published or open version.
+  const liveSkills = skills.filter((skill) => skill.published || skill.open);
+  if (!needle) return liveSkills;
+  return liveSkills.filter((skill) =>
+    [
+      skill.name,
+      skill.description,
+      ...(skill.category?.path ?? []),
+      ...skill.tags,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(needle),
+  );
+}
+
+function SkillPreferenceRow({
+  skill,
+  mode,
+  onMode,
+}: {
+  skill: SkillRow;
+  mode: PreferenceMode;
+  onMode: (mode: PreferenceMode) => void;
+}) {
+  return (
+    <div className="connector-policy__catalog-item">
+      <div>
+        <div className="connector-tool__name">{skill.name}</div>
+        <div className="connector-tool__desc">
+          {skill.description || "No description"} - {skill.category?.path.join(" / ") || "Uncategorized"} -{" "}
+          {skill.published ? `v${skill.published.version}` : "not published"}
+        </div>
+      </div>
+      <select
+        value={mode}
+        onChange={(event) => onMode(event.target.value as PreferenceMode)}
+        className="connector-field__input"
+      >
+        <option value="none">None</option>
+        <option value="preferred">Preferred</option>
+        <option value="blocked">Blocked</option>
+      </select>
+    </div>
+  );
+}
+
 export function AgentSkillPreferencesField({
   skills,
   preferredSkillIds,
@@ -34,23 +83,10 @@ export function AgentSkillPreferencesField({
   setBlockedSkillIds,
 }: AgentSkillPreferencesFieldProps) {
   const [search, setSearch] = useState("");
-  const visibleSkills = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    // Skills with a published or an open version; a retired-only skill has neither.
-    const liveSkills = skills.filter((skill) => skill.published || skill.open);
-    if (!needle) return liveSkills;
-    return liveSkills.filter((skill) =>
-      [
-        skill.name,
-        skill.description,
-        ...(skill.category?.path ?? []),
-        ...skill.tags,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
-    );
-  }, [search, skills]);
+  const visibleSkills = useMemo(
+    () => findLiveSkills(skills, search),
+    [search, skills],
+  );
 
   const setMode = (skillId: string, mode: PreferenceMode) => {
     setPreferredSkillIds(withoutId(preferredSkillIds, skillId));
@@ -79,30 +115,12 @@ export function AgentSkillPreferencesField({
       />
       <div className="connector-policy__catalog connector-policy__catalog--standalone">
         {visibleSkills.map((skill) => (
-          <div key={skill.id} className="connector-policy__catalog-item">
-            <div>
-              <div className="connector-tool__name">{skill.name}</div>
-              <div className="connector-tool__desc">
-                {skill.description || "No description"} - {skill.category?.path.join(" / ") || "Uncategorized"} -{" "}
-                {skill.published ? `v${skill.published.version}` : "not published"}
-              </div>
-            </div>
-            <select
-              value={modeForSkill(
-                skill.id,
-                preferredSkillIds,
-                blockedSkillIds,
-              )}
-              onChange={(event) =>
-                setMode(skill.id, event.target.value as PreferenceMode)
-              }
-              className="connector-field__input"
-            >
-              <option value="none">None</option>
-              <option value="preferred">Preferred</option>
-              <option value="blocked">Blocked</option>
-            </select>
-          </div>
+          <SkillPreferenceRow
+            key={skill.id}
+            skill={skill}
+            mode={modeForSkill(skill.id, preferredSkillIds, blockedSkillIds)}
+            onMode={(mode) => setMode(skill.id, mode)}
+          />
         ))}
         {visibleSkills.length === 0 ? (
           <div className="admin-panel__empty">No matching skills.</div>

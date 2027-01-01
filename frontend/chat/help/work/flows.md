@@ -22,7 +22,7 @@ them, and can post it to a Teams channel.
 - A flow that only reads, writes a brief, asks before going on and posts to your own channel is published by you. Any
   other step, or a post to a teammate's channel, is published by a Workspace admin other than you.
 - Every point of a brief names an item that was read; a failed read stops the flow instead of writing from half.
-- Customer content (Jira Service Management, ServiceNow, plugin sources) is shown to a person before it is posted.
+- Customer content (service desks and plugin sources) is shown to a person before it is posted.
 - To add a Teams channel, write "@Octryx post briefs here" in it; the Octryx bot must be installed in the team and its
   channel bound to this Workspace. The person who writes it owns the channel here.
 - Each channel takes data up to a classification level, `internal` at first; a Workspace classified higher, or not
@@ -36,7 +36,7 @@ A flow's Start can name up to five kinds of change. Each one starts the flow onc
 - **Octryx itself**: a run fails, a run pauses and waits for someone, a pull request is opened, a check turns red
   (build, pipeline or gate), a session in the pool waits an hour with nobody taking it, every story of an Epic is done.
 - **Webhooks of the Workspace**: an alert arrives, a pull request is opened, gets new commits, is merged or is closed
-  without merging, a CI build passes or fails, a Jira issue changes. Each is offered only where the Workspace has a
+  without merging, a CI build passes or fails, an issue changes. Each is offered only where the Workspace has a
   webhook that sends it (Admin › Webhooks).
 - **Connector watchers** and **plugins** switched on in the Workspace add their own changes.
 - **Sources**: a new item in a source, or an item in it changes, for a source connected to the Workspace that no Work

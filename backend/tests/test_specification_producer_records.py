@@ -70,7 +70,7 @@ def test_actual_budget_rejects_non_numeric_nonfinite_and_nonpositive_values(bad)
 
 def test_tool_definitions_expose_no_server_fields_and_are_copied():
     from app.services.workflow_runs.specification.records import SERVER_FIELDS
-    from app.tools.definitions.specification_outputs import get_specification_output_definitions
+    from app.tool_definitions.specification_outputs import get_specification_output_definitions
     definitions = get_specification_output_definitions()
     for kind, fields in SERVER_FIELDS.items():
         assert not fields.intersection(definitions[f"submit_{kind}"]["function"]["parameters"]["properties"])

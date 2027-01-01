@@ -1,4 +1,6 @@
 // Every value is entered by the admin: nothing here names a host, realm, tenant or client id.
+import { text as t, type Locale } from "../../../i18n/index";
+import { GERMAN_TEST_CODE_HINTS, TEST_CODE_HINTS } from "./connectorTestHints";
 
 export type OidcFieldNames = {
   tokenUrl: string;
@@ -14,10 +16,11 @@ export const OIDC_MODE = "oidc_client_credentials";
 export const CLIENT_AUTH_METHODS = ["client_secret_post", "client_secret_basic"] as const;
 export type ClientAuthMethod = (typeof CLIENT_AUTH_METHODS)[number];
 
-export const CLIENT_AUTH_LABEL: Record<ClientAuthMethod, string> = {
-  client_secret_post: "Client id and secret in the request body (default)",
-  client_secret_basic: "Client id and secret as HTTP Basic authentication",
-};
+export function clientAuthLabel(method: ClientAuthMethod, locale: Locale = "en"): string {
+  return method === "client_secret_post"
+    ? t(locale, "Client id and secret in the request body (default)", "Client-ID und Client-Secret im Anfrageinhalt (Standard)")
+    : t(locale, "Client id and secret as HTTP Basic authentication", "Client-ID und Client-Secret per HTTP-Basic-Authentifizierung");
+}
 
 export const OIDC_TEXT = {
   label: "OpenID Connect (client credentials)",
@@ -33,6 +36,26 @@ export const OIDC_TEXT = {
   clientAuthLabel: "Client authentication (advanced)",
 } as const;
 
+export type OidcText = Record<keyof typeof OIDC_TEXT, string>;
+
+const GERMAN_OIDC_TEXT: OidcText = {
+  label: "OpenID Connect (Client Credentials)",
+  help: "Ein technischer Client in Ihrem Identitätsanbieter: Token-Endpunkt, Client-ID und Client-Secret. Der Connector fordert kurzlebige Zugriffstoken selbst an.",
+  tokenUrlLabel: "URL des Token-Endpunkts",
+  tokenUrlHelp: "Token-Endpunkt Ihres Identitätsanbieters (OpenID Connect).",
+  clientIdLabel: "Client-ID",
+  clientSecretLabel: "Client-Secret",
+  scopeLabel: "Scope (optional)",
+  scopeHelp: "Nur falls Ihr Identitätsanbieter einen Scope verlangt; wird unverändert gesendet.",
+  audienceLabel: "Audience (optional)",
+  audienceHelp: "Nur falls Ihr Identitätsanbieter eine Audience verlangt; wird unverändert gesendet.",
+  clientAuthLabel: "Client-Authentifizierung (erweitert)",
+};
+
+export function oidcText(locale: Locale = "en"): OidcText {
+  return locale === "de" ? GERMAN_OIDC_TEXT : OIDC_TEXT;
+}
+
 export function atlassianOidcFields(product: string): OidcFieldNames {
   return {
     tokenUrl: `${product}_oidc_token_url`,
@@ -44,14 +67,6 @@ export function atlassianOidcFields(product: string): OidcFieldNames {
   };
 }
 
-export const SERVICENOW_OIDC_FIELDS: OidcFieldNames = {
-  tokenUrl: "servicenow_token_url",
-  clientId: "servicenow_client_id",
-  clientSecret: "servicenow_client_secret",
-  scope: "servicenow_oauth_scope",
-  audience: "servicenow_oidc_audience",
-  clientAuth: "servicenow_oidc_client_auth",
-};
 
 export function oidcSettingFields(names: OidcFieldNames): string[] {
   return [names.tokenUrl, names.scope, names.audience, names.clientAuth];
@@ -64,20 +79,29 @@ export function isLoopbackHost(hostname: string): boolean {
   return LOOPBACK.has(hostname.toLowerCase());
 }
 
-export function tokenUrlProblem(value: string): string | null {
+export function tokenUrlProblem(value: string, locale: Locale = "en"): string | null {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return "Enter the full token endpoint URL, starting with https://.";
+    return t(locale, "Enter the full token endpoint URL, starting with https://.",
+      "Geben Sie die vollständige URL des Token-Endpunkts ein, beginnend mit https://.");
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return "The token endpoint URL must start with https://.";
-  if (!url.hostname) return "The token endpoint URL needs a host name.";
-  if (url.username || url.password) return "Remove the user name or password from the token endpoint URL; the client id and secret have their own fields.";
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return t(locale, "The token endpoint URL must start with https://.", "Die URL des Token-Endpunkts muss mit https:// beginnen.");
+  }
+  if (!url.hostname) return t(locale, "The token endpoint URL needs a host name.", "Die URL des Token-Endpunkts benötigt einen Hostnamen.");
+  if (url.username || url.password) {
+    return t(locale, "Remove the user name or password from the token endpoint URL; the client id and secret have their own fields.",
+      "Entfernen Sie Benutzername und Passwort aus der URL des Token-Endpunkts; Client-ID und Client-Secret haben eigene Felder.");
+  }
   if (url.protocol === "http:" && !isLoopbackHost(url.hostname)) {
-    return "The token endpoint must use https://; http is accepted only for a local test endpoint.";
+    return t(locale, "The token endpoint must use https://; http is accepted only for a local test endpoint.",
+      "Der Token-Endpunkt muss https:// verwenden; http ist nur für einen lokalen Testendpunkt zulässig.");
   }
-  if (url.hash) return "Remove the fragment (#…) from the token endpoint URL.";
+  if (url.hash) {
+    return t(locale, "Remove the fragment (#…) from the token endpoint URL.", "Entfernen Sie das Fragment (#…) aus der URL des Token-Endpunkts.");
+  }
   return null;
 }
 
@@ -85,17 +109,19 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
 export type OidcFieldError = { message: string; live: boolean };
 
-export function oidcSettingErrors(names: OidcFieldNames, draft: Record<string, string>): Record<string, OidcFieldError> {
+export function oidcSettingErrors(names: OidcFieldNames, draft: Record<string, string>, locale: Locale = "en"): Record<string, OidcFieldError> {
   const errors: Record<string, OidcFieldError> = {};
   const tokenUrl = text(draft[names.tokenUrl]);
-  if (!tokenUrl) errors[names.tokenUrl] = { message: "Enter the token endpoint URL.", live: false };
-  else {
-    const problem = tokenUrlProblem(tokenUrl);
+  if (!tokenUrl) {
+    errors[names.tokenUrl] = { message: t(locale, "Enter the token endpoint URL.", "Geben Sie die URL des Token-Endpunkts ein."), live: false };
+  } else {
+    const problem = tokenUrlProblem(tokenUrl, locale);
     if (problem) errors[names.tokenUrl] = { message: problem, live: true };
   }
   const clientAuth = text(draft[names.clientAuth]);
   if (clientAuth && !(CLIENT_AUTH_METHODS as readonly string[]).includes(clientAuth)) {
-    errors[names.clientAuth] = { message: "Choose how the client authenticates at the token endpoint.", live: true };
+    errors[names.clientAuth] = { message: t(locale, "Choose how the client authenticates at the token endpoint.",
+      "Wählen Sie, wie sich der Client am Token-Endpunkt authentifiziert."), live: true };
   }
   return errors;
 }
@@ -121,42 +147,17 @@ export function oidcSaveFields(
   return body;
 }
 
-const TEST_CODE_HINTS: Record<string, string> = {
-  oidc_token_endpoint_unreachable:
-    "The token endpoint could not be reached. Check the token endpoint URL and that the egress policy allows its host.",
-  oidc_token_endpoint_redirect:
-    "The token endpoint answered with a redirect. Enter the final token endpoint URL; the client secret is never sent to a redirect target.",
-  oidc_invalid_client:
-    "The identity provider refused the client. Check the client id, the client secret and the client authentication method.",
-  oidc_unauthorized_client:
-    "The identity provider does not allow this client to use client credentials. Enable the client credentials grant for it in the identity provider.",
-  oidc_token_url_invalid:
-    "The token endpoint URL cannot be used. Enter the full https URL of the token endpoint, without user name, password or fragment.",
-  oidc_bad_response:
-    "The token endpoint answered without an access token. Check that the URL is the token endpoint of your identity provider.",
-  // ServiceNow's own OAuth with the password grant.
-  oauth_invalid_client:
-    "ServiceNow refused the OAuth client. Check the client id and the client secret of the OAuth application.",
-  oauth_invalid_grant:
-    "ServiceNow refused the username or password of the integration user. Check both; the account may also be locked.",
-  oauth_unauthorized_client:
-    "The OAuth client may not use the password grant. Allow it for the OAuth application in ServiceNow.",
-  oauth_token_endpoint_redirect:
-    "The token URL answered with a redirect. Enter the final token URL; credentials are never sent to a redirect target.",
-  oauth_bad_response:
-    "The token URL answered without an access token. Check that it is the instance's OAuth token endpoint.",
-  connector_unauthorized:
-    "The identity provider issued a token, but the target system refused it. The technical user may lack access in the target system.",
-};
-
-export function testCodeHint(code: unknown): string | null {
-  return typeof code === "string" ? TEST_CODE_HINTS[code] ?? null : null;
+export function testCodeHint(code: unknown, locale: Locale = "en"): string | null {
+  if (typeof code !== "string") return null;
+  return (locale === "de" ? GERMAN_TEST_CODE_HINTS : TEST_CODE_HINTS)[code] ?? null;
 }
 
-export function testResultHint(result: unknown): string | null {
+export function testResultHint(result: unknown, locale: Locale = "en"): string | null {
   if (!result || typeof result !== "object") return null;
   const record = result as Record<string, unknown>;
-  const hint = testCodeHint(record.auth_code);
-  if (!hint) return null;
-  return typeof record.summary === "string" && record.summary.includes(hint) ? null : hint;
+  // The server's summary is English, so a hint it already holds is recognised by its English wording.
+  const english = testCodeHint(record.auth_code);
+  if (!english) return null;
+  if (typeof record.summary === "string" && record.summary.includes(english)) return null;
+  return testCodeHint(record.auth_code, locale);
 }

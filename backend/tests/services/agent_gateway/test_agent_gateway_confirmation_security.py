@@ -16,7 +16,7 @@ from app.services.agent_gateway.confirmation import (
 )
 from app.services.agent_gateway.identity import GatewayIdentity
 from app.services.agent_gateway.self_protection import self_protection_decision
-from app.services.agent_gateway.sessions import get_or_create_gateway_session
+from app.services.gateway_actions.sessions import get_or_create_gateway_session
 from app.services.mcp_governed_knowledge import McpCaller
 from app.services.mcp_workflow_tools import mcp_workflow_confirm, mcp_workflow_select
 from tests.agent_gateway_hook_support import STATE_ROOT, confirm_hook_input, new_hook_key, register

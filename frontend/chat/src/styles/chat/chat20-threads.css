@@ -1,0 +1,104 @@
+/* Two-line chat rows. Import after thread-list-shell.css, sidebar-collapsed-phone.css and thread-overlays.css. */
+.thread-card--summary {
+  align-items: flex-start;
+  padding-block: var(--ds-space-1);
+}
+
+.thread-card__body,
+.thread-archived__text {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.thread-card__headline,
+.thread-card__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.thread-card__headline .thread-card__title-text {
+  color: var(--cs-ink);
+}
+
+.thread-card__summary {
+  overflow: hidden;
+  color: var(--cs-ink-muted);
+  font-size: var(--ds-text-2xs);
+  white-space: nowrap;
+}
+
+.thread-card__state,
+.thread-card__count {
+  flex: 0 0 auto;
+}
+
+.thread-card__state {
+  color: var(--cs-ink-muted);
+  font-weight: var(--ds-weight-strong);
+}
+
+.thread-card__state--running {
+  color: var(--cs-accent-hover);
+}
+
+.thread-card__state--approval,
+.thread-card__state--attention,
+.thread-card__state--turn-stopped {
+  color: var(--cs-warn-ink);
+}
+
+.thread-card__state--error {
+  color: var(--cs-danger-ink);
+}
+
+.thread-card__context,
+.thread-card__summary .thread-card__device {
+  flex: 0 1 auto;
+  min-width: 1.5rem;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thread-card__summary .thread-card__device {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.thread-card__device > span,
+.thread-card__preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thread-card__preview {
+  flex: 1 1 0;
+}
+
+.thread-card__match {
+  border-radius: var(--ds-radius-sm);
+  background: var(--cs-warn-soft);
+  color: var(--cs-ink);
+}
+
+/* The row's right padding holds the actions button, so the time can stay. */
+.thread-node__row:hover .thread-card--summary .thread-card__time,
+.thread-node__row:focus-within .thread-card--summary .thread-card__time {
+  visibility: visible;
+}
+
+@media (max-width: 760px) {
+  .thread-card__summary,
+  .thread-card--summary .thread-card__time {
+    font-size: var(--ds-text-xs);
+  }
+}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from app.services.session.execution_gate import evaluate_execution_gate
 from app.services.session.turn_execution_snapshot import TURN_EXECUTION_SNAPSHOT_KEY, build_turn_execution_snapshot
 from app.services.session.turn_execution_summary import TurnExecutionEvidence, build_turn_execution_summary
-from app.services.workflow_contracts.decisions import CAPABILITY_ESCALATION_DECISION
+from app.services.workflow_selection.decisions import CAPABILITY_ESCALATION_DECISION
 
 _OPTIONS = [
     {"value": "allow_changes", "label": "Allow changes in this session"},

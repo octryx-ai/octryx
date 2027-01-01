@@ -1,6 +1,6 @@
-import { serverTimeOf } from "../../admin/utils/serverTime";
-import { shortId } from "./agentBoardLabels";
-import type { BoardUser, BoardViewer } from "./agentBoardTypes";
+import { serverTimeOf } from "../../features/format/serverTime";
+import { shortId } from "../../features/agents/agentBoardLabels";
+import type { BoardUser, BoardViewer } from "../../features/agents/agentBoardTypes";
 import type { Handoff, HandoffSections, Takeover, TakeoverStatus } from "./agentHandoffTypes";
 
 const CONDITION_LABEL: Record<string, string> = {

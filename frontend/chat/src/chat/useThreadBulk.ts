@@ -1,3 +1,5 @@
+import { useLocale } from "../i18n/index";
+import { bulkResultMessage } from "./threadBulkActions";
 import { selectedThreadCount } from "./threadSelection";
 import type { ThreadBulkArgs } from "./threadBulkTypes";
 import { useThreadBulkDialogOpen, useThreadBulkSelection, useThreadBulkState } from "./threadBulkHooks";
@@ -6,18 +8,21 @@ import { useThreadBulkEscape, useThreadBulkResults } from "./threadBulkResultHoo
 export function useThreadBulk({
   readJson,
   loadState,
+  refreshThreadList,
   canDeleteThreads,
   threadSearchQuery,
   selectedSessionId,
   newThreadSearch,
   forgetThreads,
 }: ThreadBulkArgs) {
+  const locale = useLocale();
   const state = useThreadBulkState(threadSearchQuery);
   const { bulkMode, selection, searchOffers, dialog, setDialog, toast, setToast, query } = state;
   const { enter, exit, clear, toggle, selectAll, groupCheck, selectScope, clearScope } = useThreadBulkSelection(state, readJson);
   const { openDialog, deleteOne, closeDialog } = useThreadBulkDialogOpen(selection, setDialog, { canDeleteThreads, readJson });
   const { confirmDialog, archiveOne, undo, restore, dismissToast } = useThreadBulkResults({
-    readJson, loadState, selectedSessionId, newThreadSearch, forgetThreads, dialog, setDialog, toast, setToast, exit,
+    readJson, loadState, refreshThreadList, selectedSessionId, newThreadSearch, forgetThreads, dialog, setDialog, toast, setToast,
+    exit,
   });
   useThreadBulkEscape(bulkMode, dialog, setDialog, exit);
 
@@ -40,7 +45,7 @@ export function useThreadBulk({
     deleteOne,
     closeDialog,
     confirmDialog,
-    toast,
+    toast: toast && { ...toast, text: bulkResultMessage(toast.action, toast.result, locale) },
     undo,
     restore,
     dismissToast,

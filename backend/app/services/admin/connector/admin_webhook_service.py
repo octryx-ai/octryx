@@ -15,14 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ....models import AuditLog, Project, Task
 from ....models.integration.webhook import Webhook
 from ...agent_mode.authoring import require_explicit_agent_mode
+from ...inbound_alert_format import SOURCE_TYPES
 from ...inbound_alerts.admission import ALERT_FILTERS
-from ...inbound_alerts.normalize import SOURCE_TYPES
+from ...inbound_alerts.intake_trigger import IntakeTaskTypes
 from ...inbound_alerts.samples import sample_payload
 from ...inbound_alerts.signature import sign_timestamped
 from ...inbound_alerts.trigger import receive_alert
 from ...inbound_alerts.views import list_events, serialize_webhook
-from ...project.private_workspace import hidden_private_ids, refuse_foreign_private
 from ...webhook_secret import issue_webhook_secret, resolve_webhook_secret
+from ...workspace_access.private_workspace import hidden_private_ids, refuse_foreign_private
 
 
 async def _load(db: AsyncSession, webhook_id: str, viewer_id: str) -> Webhook:
@@ -200,7 +201,8 @@ async def rotate_webhook_secret(db: AsyncSession, *, webhook_id: str, user_id: s
 
 
 async def send_test_alert(
-    db: AsyncSession, *, webhook_id: str, viewer_id: str, sample: str, scheduler: Any = None
+    db: AsyncSession, *, webhook_id: str, viewer_id: str, sample: str, intake_task_types: IntakeTaskTypes,
+    scheduler: Any = None,
 ) -> dict[str, Any]:
     webhook = await _load(db, webhook_id, viewer_id)
     payload = sample_payload(webhook.source_type or "generic", sample)
@@ -216,7 +218,8 @@ async def send_test_alert(
         "X-Webhook-Signature": sign_timestamped(secret or "", timestamp, body),
         "X-Webhook-Delivery": f"test-{uuid.uuid4()}",
     }
-    return await receive_alert(db, webhook=webhook, body=body, headers=headers, is_test=True, scheduler=scheduler)
+    return await receive_alert(db, webhook=webhook, body=body, headers=headers, is_test=True, scheduler=scheduler,
+                               intake_task_types=intake_task_types)
 
 
 async def list_webhook_events(

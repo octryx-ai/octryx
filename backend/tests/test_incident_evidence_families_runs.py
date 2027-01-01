@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.workflow_checks import evidence_families as families
 from app.services.workflow_checks.evidence_families import (
     OK,
     UNAVAILABLE,
@@ -104,23 +103,22 @@ async def test_a_phase_turn_with_metrics_for_the_target_completes(db):
 
 @pytest.mark.asyncio
 async def test_the_tool_scope_is_read_from_the_sessions_run_never_from_params(monkeypatch):
-    from app.services.workflow_runs import records
+    from app.services.workflow_run_contracts import session_runs
     from app.tools.alert_scope import run_alert_scope
     from app.tools.context import ToolContext
 
-    run = SimpleNamespace(context={})
     target = {"id": "checkout", "kubernetes": {"namespace": "shop", "connection_id": "k8s-prod"},
               "logs": {"selector": '{namespace="shop"}'}, "metrics": {"selector": '{service="checkout"}'},
               "ci": {"jenkins_jobs": ["deploy-checkout", ""]}}
     start = datetime(2026, 10, 15, 9, 30, tzinfo=UTC)
+    run = SimpleNamespace(context={"alert_target": target, "alert": {"window": {"start": start.isoformat()}}})
     sessions: list[str] = []
 
     async def active_run_for_session(_db, session_id):
         sessions.append(session_id)
         return run if session_id == "bound" else None
 
-    monkeypatch.setattr(records, "active_run_for_session", active_run_for_session)
-    monkeypatch.setattr(families, "_alert_readers", lambda: (lambda _run: target, lambda _run: (start, None)))
+    monkeypatch.setattr(session_runs, "active_run_for_session", active_run_for_session)
     context = ToolContext(user_id="u", project_ids=["p"], roles=[], session_id="bound", project_config={},
                           db=object())
     scope = await run_alert_scope(context)

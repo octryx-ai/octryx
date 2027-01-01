@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from app.services.approval.tool_texts import readable_title
+from app.tool_contracts.context import ToolContext
+from app.tool_contracts.metadata import get_tool_definition_metadata
+from app.tool_contracts.tool_texts import readable_title
 
-from ...tools.context import ToolContext
-from ...tools.definitions import get_tool_definition_metadata
-from ..change_preview import build_tool_change_preview
+# A call's own preview as its tool builds it; the dispatching side supplies it, the gate does not know the tools.
+ToolPreview = Callable[[str, dict[str, Any], Any], Awaitable[dict[str, Any] | None]]
 
 
 def _outbound_message_details(payload: dict[str, Any] | None) -> list[str]:
@@ -22,7 +24,7 @@ def _outbound_message_details(payload: dict[str, Any] | None) -> list[str]:
     ]
 
 
-def _connection_label(tool_name: str, params: dict[str, Any], project_config: Any) -> str:
+def write_connection_label(tool_name: str, params: dict[str, Any], project_config: Any) -> str:
     from ..named_connections.route_planner import plan_route
     from ..named_connections.routes_model import routes_of
 
@@ -50,12 +52,13 @@ def _field_lines(params: dict[str, Any]) -> list[str]:
     return lines
 
 
-async def _routed_tool_preview(tool_name: str, params: dict[str, Any], context: ToolContext) -> dict[str, Any]:
-    # Read on the connection the call runs on: the merged config could name another Jira.
+async def _routed_tool_preview(tool_name: str, params: dict[str, Any], context: ToolContext,
+                               tool_preview: ToolPreview) -> dict[str, Any]:
+    # Read on the connection the call runs on: the merged config could name another connection.
     from ..named_connections.tool_routing import routed_execute
 
     async def preview(routed_params: dict[str, Any], routed_context: Any) -> dict[str, Any]:
-        return await build_tool_change_preview(tool_name, routed_params, routed_context) or {}
+        return await tool_preview(tool_name, routed_params, routed_context) or {}
 
     own = await routed_execute(tool_name, params, context, preview)
     return own if isinstance(own, dict) and "error" not in own else {}
@@ -81,20 +84,21 @@ def chat_write_route_refusal(tool_name: str, params: dict[str, Any], project_con
         except Exception:  # noqa: BLE001 - the hint is optional
             fallback = None
         if fallback is not None and fallback.refusal is None:
-            label = _connection_label(tool_name, unnamed, config)
+            label = write_connection_label(tool_name, unnamed, config)
             result["hint"] = (f"Leave out '{CONNECTION_PARAM}' (or pass '{label}'): the requested scope is served by "
                               f"the connection '{label}'.")
     return result
 
 
-async def _chat_write_preview(tool_name: str, params: dict[str, Any], context: ToolContext,
-                              base: dict[str, Any]) -> dict[str, Any]:
-    # The person confirms the exact fields, not only the tool name.
+async def chat_write_preview(tool_name: str, params: dict[str, Any], context: ToolContext,
+                             base: dict[str, Any] | None = None, *, tool_preview: ToolPreview) -> dict[str, Any]:
+    # The person confirms the exact fields, not only the tool name. A write plan entry has no gate card as its base.
+    base = base or {}
     metadata = get_tool_definition_metadata(tool_name)
-    connection = _connection_label(tool_name, params, context.project_config)
+    connection = write_connection_label(tool_name, params, context.project_config)
     own: dict[str, Any] = {}
     try:
-        own = await _routed_tool_preview(tool_name, params, context)
+        own = await _routed_tool_preview(tool_name, params, context, tool_preview)
     except Exception:  # noqa: BLE001 - a tool's preview is optional; the field list below still shows the call
         own = {}
     # A custom REST write names its own connection (its rows are not named connections, ``rest_connector/preview``).
@@ -121,10 +125,13 @@ async def _chat_write_preview(tool_name: str, params: dict[str, Any], context: T
 
 
 async def _rest_write_preview(tool_name: str, params: dict[str, Any], context: ToolContext,
-                              base: dict[str, Any]) -> dict[str, Any]:
-    own = await build_tool_change_preview(tool_name, params, context) or {}
+                              base: dict[str, Any], tool_preview: ToolPreview) -> dict[str, Any]:
+    own = await tool_preview(tool_name, params, context) or {}
     payload = {**base, "details": [*(base.get("details") or []), *(own.get("details") or [])]}
     for key in ("title", "summary", "connection", "url", "method", "header_names", "body"):
         if own.get(key) is not None:
             payload[key] = own[key]
     return payload
+
+
+__all__ = ["ToolPreview", "chat_write_preview", "chat_write_route_refusal", "write_connection_label"]

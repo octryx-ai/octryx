@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction,
+} from "react";
 
 import { approveStudio, errorText, loadStudio, reviseStudio, saveChange, type StudioChange } from "./specStudioApi";
 import type { StudioPayload } from "./specStudioModel";
@@ -9,20 +11,9 @@ import type { StudioPayload } from "./specStudioModel";
 
 export type SectionKey = "design" | "questions" | "rules" | "acceptance" | "comments" | "approve";
 export type SaveState = { state: "idle" | "saving" | "saved" | "failed"; message?: string; retry?: () => void };
+type SectionSaves = Partial<Record<SectionKey, SaveState>>;
 
-export function useSpecStudio(runId: string) {
-  const [payload, setPayload] = useState<StudioPayload | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saves, setSaves] = useState<Partial<Record<SectionKey, SaveState>>>({});
-  const pending = useRef(0);
-  const dirty = useRef(new Set<string>());
-
-  const reload = useCallback(() => {
-    setLoadError(null);
-    loadStudio(runId).then(setPayload).catch((error) => setLoadError(errorText(error)));
-  }, [runId]);
-  useEffect(reload, [reload]);
-
+function useLeaveGuard(pending: MutableRefObject<number>, dirty: MutableRefObject<Set<string>>) {
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (pending.current > 0 || dirty.current.size > 0) {
@@ -32,8 +23,15 @@ export function useSpecStudio(runId: string) {
     };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, []);
+  }, [pending, dirty]);
+}
 
+function useStudioSaves(
+  runId: string,
+  pending: MutableRefObject<number>,
+  setPayload: Dispatch<SetStateAction<StudioPayload | null>>,
+  setSaves: Dispatch<SetStateAction<SectionSaves>>,
+) {
   const save = useCallback(
     (section: SectionKey, change: StudioChange): Promise<StudioPayload | null> => {
       pending.current += 1;
@@ -53,7 +51,7 @@ export function useSpecStudio(runId: string) {
           pending.current -= 1;
         });
     },
-    [runId],
+    [runId, pending, setPayload, setSaves],
   );
 
   const decide = useCallback(
@@ -73,8 +71,27 @@ export function useSpecStudio(runId: string) {
           pending.current -= 1;
         });
     },
-    [runId],
+    [runId, pending, setPayload, setSaves],
   );
+
+  return { save, decide };
+}
+
+export function useSpecStudio(runId: string) {
+  const [payload, setPayload] = useState<StudioPayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saves, setSaves] = useState<SectionSaves>({});
+  const pending = useRef(0);
+  const dirty = useRef(new Set<string>());
+
+  const reload = useCallback(() => {
+    setLoadError(null);
+    loadStudio(runId).then(setPayload).catch((error) => setLoadError(errorText(error)));
+  }, [runId]);
+  useEffect(reload, [reload]);
+
+  useLeaveGuard(pending, dirty);
+  const { save, decide } = useStudioSaves(runId, pending, setPayload, setSaves);
 
   // A text the product owner is typing (comment, own answer, criterion note): unsaved until it is sent.
   const markDirty = useCallback((key: string, isDirty: boolean) => {

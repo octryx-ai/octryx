@@ -1,7 +1,18 @@
 /* Coding area filters, session list and the shared primary action button. */
 .coding-area__filters {
   display: grid;
-  grid-template-columns: minmax(16rem, 32rem);
+  grid-template-columns: minmax(0, 32rem);
+}
+
+/* The page's one column never grows past the screen; the filter tabs wrap on a phone instead of leaving it. */
+.coding-area > .work-area__main { grid-template-columns: minmax(0, 1fr); }
+.coding-area .page-header__blocked { flex-wrap: wrap; }
+.coding-session-views { min-width: 0; }
+
+@media (max-width: 760px) {
+  .coding-session-views > .ds-segments { display: flex; flex-wrap: wrap; width: 100%; }
+  .coding-session-views > .ds-segments > [role="tab"] { flex: 1 1 auto; }
+  .coding-area .work-empty > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 }
 
 /* What the Sessions filter tabs do not say, one muted line instead of four count cards. */

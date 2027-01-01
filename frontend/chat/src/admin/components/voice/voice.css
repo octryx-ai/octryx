@@ -1,0 +1,16 @@
+/* Voice & speech on a phone: test and save stay in view at the bottom of the scrolling page. */
+@media (max-width: 760px) {
+  .voice-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: var(--ds-space-2) 0;
+    border-top: 1px solid var(--border-soft);
+    background: var(--panel-elevated);
+  }
+
+  .voice-actions .admin-panel__action-btn {
+    flex: 1 1 auto;
+    min-height: var(--ds-control-touch);
+  }
+}

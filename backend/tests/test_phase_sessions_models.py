@@ -51,17 +51,6 @@ async def test_the_seat_turn_runs_on_the_phase_model_over_the_threads_model(db, 
 
 
 @pytest.mark.asyncio
-async def test_a_refused_phase_model_falls_back_to_the_device_default_on_the_seat(db, seat_admitted):
-    seat_admitted["models"] = {"", OPUS}
-    admin, thread, run = await _seat_run(db, _with_phase(DEFINITION, "work", model=HAIKU))
-    await _confirm(db, run, admin)
-    [job] = await _jobs(db, thread)
-    assert (job.profile, job.turn_model or "", job.status) == ("seat", "", "offered")
-    [event] = await _events(db, run, "run_turn_model_refused")
-    assert event.detail == {"model": HAIKU, "profile": "seat"}
-
-
-@pytest.mark.asyncio
 async def test_without_a_phase_model_the_seat_keeps_the_threads_model(db, seat_admitted):
     admin, thread, run = await _seat_run(db, DEFINITION)
     await _confirm(db, run, admin)

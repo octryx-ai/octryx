@@ -12,6 +12,7 @@ from ..knowledge_chunking import search_knowledge_chunks
 from ..knowledge_graph import get_claims_for_node, search_graph_nodes
 from ..knowledge_graph.query_keywords import extract_query_keywords
 from ..knowledge_graph.retrieval import search_graph_edges
+from ..knowledge_graph.row_access import RowFilter
 from .reranker import rerank_chunks, resolve_reranker_model
 
 MODE_NAIVE = "naive"
@@ -21,7 +22,7 @@ _VALID_MODES = {MODE_NAIVE, MODE_LOCAL, MODE_MIX}
 
 
 async def _provenance_chunks(
-    db: AsyncSession, entities: list[dict[str, Any]], *, limit: int
+    db: AsyncSession, entities: list[dict[str, Any]], *, limit: int, visible: RowFilter | None = None
 ) -> list[dict[str, Any]]:
     refs = []
     for entity in entities:
@@ -30,18 +31,16 @@ async def _provenance_chunks(
                 refs.append(ref)
     if not refs:
         return []
-    rows = (
-        (
-            await db.execute(
-                select(KnowledgeChunk)
-                .where(KnowledgeChunk.source_ref.in_(refs[:20]))
-                .order_by(KnowledgeChunk.source_ref, KnowledgeChunk.chunk_index)
-                .limit(max(1, min(limit, 20)))
-            )
-        )
-        .scalars()
-        .all()
+    stmt = (
+        select(KnowledgeChunk)
+        .where(KnowledgeChunk.source_ref.in_(refs[:20]))
+        .order_by(KnowledgeChunk.source_ref, KnowledgeChunk.chunk_index)
     )
+    safe_limit = max(1, min(limit, 20))
+    if visible is None:
+        rows = (await db.execute(stmt.limit(safe_limit))).scalars().all()
+    else:
+        rows = (await visible((await db.execute(stmt)).scalars().all()))[:safe_limit]
     return [
         {
             "id": row.id,
@@ -57,10 +56,12 @@ async def _provenance_chunks(
     ]
 
 
-async def _entity_facts(db: AsyncSession, entities: list[dict[str, Any]], *, limit: int = 12) -> list[dict[str, Any]]:
+async def _entity_facts(
+    db: AsyncSession, entities: list[dict[str, Any]], *, limit: int = 12, visible: RowFilter | None = None
+) -> list[dict[str, Any]]:
     facts: list[dict[str, Any]] = []
     for entity in entities[:6]:
-        for claim in await get_claims_for_node(db, node_id=entity["id"]):
+        for claim in await get_claims_for_node(db, node_id=entity["id"], visible=visible):
             facts.append(
                 {
                     "subject": entity["display_name"],
@@ -76,14 +77,15 @@ async def _entity_facts(db: AsyncSession, entities: list[dict[str, Any]], *, lim
 
 
 async def _naive_chunks(
-    db: AsyncSession, *, query: str, project_ids: list[str] | None, chunk_limit: int
+    db: AsyncSession, *, query: str, project_ids: list[str] | None, chunk_limit: int,
+    visible: RowFilter | None = None,
 ) -> list[dict[str, Any]]:
     reranker_model = resolve_reranker_model()
     # With a reranker configured, over-fetch bi-encoder candidates and let the
     # cross-encoder pick the strongest passages for the context budget.
     fetch_limit = min(chunk_limit * 4, 32) if reranker_model else chunk_limit
     chunks = await search_knowledge_chunks(
-        db, query=query, project_ids=project_ids, limit=fetch_limit
+        db, query=query, project_ids=project_ids, limit=fetch_limit, visible=visible
     )
     if reranker_model:
         chunks = rerank_chunks(query, chunks, model=reranker_model, limit=chunk_limit)
@@ -126,6 +128,7 @@ async def _local_retrieval(
     chunk_limit: int,
     node_limit: int,
     node_types: list[str] | None,
+    visible: RowFilter | None,
 ) -> None:
     low_query = keywords.low_text(result["query"]) if keywords else result["query"]
     high_query = keywords.high_text(result["query"]) if keywords else result["query"]
@@ -140,22 +143,23 @@ async def _local_retrieval(
         # Entity linking always sees the user's exact identifiers, even when
         # the keyword rewrite dropped them (e.g. file names like foo.py).
         alias_query=result["query"],
+        visible=visible,
     )
     result["entities"] = [{k: v for k, v in node.items() if k != "neighbors"} for node in nodes]
 
     # Relations: high-level edge search first, then neighbor edges of the
     # retrieved entities (deduplicated).
     relations: list[dict[str, Any]] = await search_graph_edges(
-        db, query=high_query, project_ids=project_ids, limit=node_limit
+        db, query=high_query, project_ids=project_ids, limit=node_limit, visible=visible
     )
     _add_neighbor_relations(relations, nodes)
     result["relations"] = relations
 
     # Evidence: pull the retrieved entities' own source chunks + their claims.
-    provenance = await _provenance_chunks(db, result["entities"], limit=chunk_limit)
+    provenance = await _provenance_chunks(db, result["entities"], limit=chunk_limit, visible=visible)
     known_chunk_ids = {chunk["id"] for chunk in result["chunks"]}
     result["chunks"].extend(chunk for chunk in provenance if chunk["id"] not in known_chunk_ids)
-    result["facts"] = await _entity_facts(db, result["entities"])
+    result["facts"] = await _entity_facts(db, result["entities"], visible=visible)
 
 
 async def retrieve_knowledge(
@@ -167,9 +171,10 @@ async def retrieve_knowledge(
     chunk_limit: int = 8,
     node_limit: int = 8,
     node_types: list[str] | None = None,
+    visible: RowFilter | None = None,
 ) -> dict[str, Any]:
     """Retrieve a unified result: chunks (recall), entities (low-level),
-    relations (high-level), provenance chunks, and versioned facts."""
+    relations (high-level), provenance chunks, and versioned facts. ``visible`` applies the reader's permissions."""
     resolved_mode = mode if mode in _VALID_MODES else MODE_MIX
     result: dict[str, Any] = {
         "query": str(query or "").strip(),
@@ -194,7 +199,7 @@ async def retrieve_knowledge(
 
     if resolved_mode in (MODE_NAIVE, MODE_MIX):
         result["chunks"] = await _naive_chunks(
-            db, query=result["query"], project_ids=project_ids, chunk_limit=chunk_limit
+            db, query=result["query"], project_ids=project_ids, chunk_limit=chunk_limit, visible=visible
         )
 
     if resolved_mode in (MODE_LOCAL, MODE_MIX):
@@ -206,6 +211,7 @@ async def retrieve_knowledge(
             chunk_limit=chunk_limit,
             node_limit=node_limit,
             node_types=node_types,
+            visible=visible,
         )
     return result
 

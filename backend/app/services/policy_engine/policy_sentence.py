@@ -6,10 +6,10 @@ import json
 from collections.abc import Iterable
 from typing import Any
 
+from ..policy_evaluation.policy_text import Statement
+from ..policy_evaluation.schema import ID_CLASSIFICATION, ID_PLATFORM, ID_WORKSPACE
 from .catalog import action_info, carries_classification, carries_user
 from .entity_listing import NameIndex
-from .policy_text import Statement
-from .schema import ID_CLASSIFICATION, ID_PLATFORM, ID_WORKSPACE
 
 Segment = dict[str, Any]
 

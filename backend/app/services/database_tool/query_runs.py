@@ -1,45 +1,18 @@
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tool_contracts.context import ToolContext
+
 from ...models import DatabaseQueryTool, DatabaseQueryToolRun, User
 from ...time_utils import utc_now
-from ...tools.context import ToolContext
+from ..tool_run_redaction import MAX_AUDIT_ROWS
+from ..tool_run_redaction import redacted_audit_value as safe_database_query_audit_value
+from ..tool_run_redaction import redacted_run_error as sanitize_database_query_tool_error
 from .runtime_policy import database_runtime_profile
-
-MAX_AUDIT_ROWS = 5
-MAX_AUDIT_FIELDS = 20
-MAX_AUDIT_STRING_LENGTH = 300
-MAX_ERROR_LENGTH = 500
-
-_SECRET_KEY_MARKERS = ("api_key", "authorization", "dsn", "password", "secret", "token")
-_SECRET_PATTERNS = [
-    re.compile(r"(?i)([a-z][a-z0-9+.-]*://)[^/\s:@]+:[^@\s/]+@"),
-    re.compile(r"(?i)(authorization:\s*bearer\s+)[^\s,;]+"),
-    re.compile(r"(?i)(api[_-]?key\s*[=:]\s*)[^\s,;]+"),
-    re.compile(r"(?i)(access[_-]?token\s*[=:]\s*)[^\s,;]+"),
-    re.compile(r"(?i)(token\s*[=:]\s*)[^\s,;]+"),
-    re.compile(r"(?i)(password\s*[=:]\s*)[^\s,;]+"),
-    re.compile(r"(?i)(secret\s*[=:]\s*)[^\s,;]+"),
-    re.compile(r"(?i)(connection[_-]?string\s*[=:]\s*)[^\s,;]+"),
-    re.compile(r"\b(ghp|github_pat|glpat|sk)-?[A-Za-z0-9_]{8,}\b"),
-]
-
-
-def sanitize_database_query_tool_error(value: Any, *, max_length: int = MAX_ERROR_LENGTH) -> str:
-    sanitized = " ".join(str(value or "").replace("\n", " ").replace("\r", " ").split())
-    for pattern in _SECRET_PATTERNS:
-        if pattern.pattern.startswith("(?i)([a-z]"):
-            sanitized = pattern.sub(r"\1[redacted]@", sanitized)
-        else:
-            sanitized = pattern.sub(_redacted_match, sanitized)
-    if len(sanitized) > max_length:
-        return f"{sanitized[: max_length - 3]}..."
-    return sanitized
 
 
 def classify_database_query_exception(exc: Exception) -> tuple[str, bool]:
@@ -151,36 +124,7 @@ def bounded_row_preview(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [safe_database_query_audit_value(row) for row in rows[:MAX_AUDIT_ROWS]]
 
 
-def safe_database_query_audit_value(value: Any, *, depth: int = 0) -> Any:
-    if depth > 3:
-        return "[truncated]"
-    if isinstance(value, dict):
-        result: dict[str, Any] = {}
-        for index, (key, nested) in enumerate(value.items()):
-            if index >= MAX_AUDIT_FIELDS:
-                result["truncated_fields"] = True
-                break
-            key_text = str(key)
-            lowered_key = key_text.lower()
-            if any(marker in lowered_key for marker in _SECRET_KEY_MARKERS):
-                result[key_text] = "[redacted]"
-            else:
-                result[key_text] = safe_database_query_audit_value(nested, depth=depth + 1)
-        return result
-    if isinstance(value, list):
-        return [safe_database_query_audit_value(item, depth=depth + 1) for item in value[:MAX_AUDIT_ROWS]]
-    if isinstance(value, str):
-        return sanitize_database_query_tool_error(value, max_length=MAX_AUDIT_STRING_LENGTH)
-    if isinstance(value, int | float | bool) or value is None:
-        return value
-    return sanitize_database_query_tool_error(str(value), max_length=MAX_AUDIT_STRING_LENGTH)
-
-
 def _duration_ms(started_at: datetime | None, completed_at: datetime) -> int | None:
     if started_at is None:
         return None
     return max(0, int((completed_at - started_at).total_seconds() * 1000))
-
-
-def _redacted_match(match: re.Match[str]) -> str:
-    return f"{match.group(1)}[redacted]" if match.groups() else "[redacted]"

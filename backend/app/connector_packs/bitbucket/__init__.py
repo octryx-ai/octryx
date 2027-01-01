@@ -1,0 +1,102 @@
+"""Provider contributions. Importing this manifest opens no connections."""
+
+from octryx_connectors.provider import Extension, Provider
+
+PROVIDER = Provider(
+    auth_fields="app.connector_packs.bitbucket.credentials:fields",
+    extensions=(
+        Extension("connections.signin", "signin"),
+        Extension("events.alert", "alerts"),
+        Extension("tools.policy", "policy"),
+        Extension("tools.catalog", "catalog"),
+        Extension("tools.groups", "tool_groups"),
+        Extension("connections.settings", "settings"),
+        Extension("connections.descriptor", "connection"),
+        Extension("knowledge.router", "knowledge_router"),
+        Extension("connections.accounts", "accounts"),
+        Extension("events.normalize", "events"),
+        Extension("review.bot", "review_bot"),
+        Extension("review.events", "pull_request_events"),
+        Extension("workflow.scm", "workflow_scm"),
+        Extension("workflow.rules", "workflow_rules"),
+        Extension("workflow.watch", "workflow_watch"),
+    ),
+    scope_key="repositories",
+    repository=True,
+    repository_host="app.connector_packs.bitbucket.repository:HOST",
+    definitions=(3, "app.tool_definitions.bitbucket:get_bitbucket_definitions"),
+    key="bitbucket",
+    label="Bitbucket",
+    connection_test="app.services.connector_test.wrappers:test_bitbucket_connection",
+    order=1,
+    preset="app.connector_packs.bitbucket.settings:PRESET",
+    descriptor="app.services.named_connections.descriptors.scm:BITBUCKET",
+    descriptor_order=5,
+    tools=(
+        (
+            53,
+            "list_bitbucket_repositories",
+            "app.tools.bitbucket_impl._bitbucket_repository_base:ListBitbucketRepositories",
+        ),
+        (54, "search_bitbucket_users", "app.tools.bitbucket_impl._bitbucket_users:SearchBitbucketUsers"),
+        (55, "list_bitbucket_directory", "app.tools.bitbucket_impl._bitbucket_repository_base:ListBitbucketDirectory"),
+        (56, "read_bitbucket_file", "app.tools.bitbucket_impl._bitbucket_repository_base:ReadBitbucketFile"),
+        (57, "list_bitbucket_commits", "app.tools.bitbucket_impl._bitbucket_repository_commits:ListBitbucketCommits"),
+        (
+            58,
+            "list_recent_bitbucket_commits",
+            "app.tools.bitbucket_impl._bitbucket_repository_commits:ListRecentBitbucketCommits",
+        ),
+        (
+            59,
+            "get_bitbucket_commit_changes",
+            "app.tools.bitbucket_impl._bitbucket_repository_commits:GetBitbucketCommitChanges",
+        ),
+        (
+            60,
+            "prepare_bitbucket_repository",
+            "app.tools.bitbucket_impl._bitbucket_sync_repo:PrepareBitbucketRepository",
+        ),
+        (
+            61,
+            "commit_and_push_repository_branch",
+            "app.tools.bitbucket_impl._bitbucket_sync_repo:CommitAndPushRepositoryBranch",
+        ),
+        (62, "list_bitbucket_branches", "app.tools.bitbucket_impl._bitbucket_branches:ListBitbucketBranches"),
+        (63, "create_bitbucket_branch", "app.tools.bitbucket_impl._bitbucket_branches:CreateBitbucketBranch"),
+        (
+            64,
+            "list_bitbucket_pull_requests",
+            "app.tools.bitbucket_impl._bitbucket_pull_requests:ListBitbucketPullRequests",
+        ),
+        (65, "get_bitbucket_pull_request", "app.tools.bitbucket_impl._bitbucket_pull_requests:GetBitbucketPullRequest"),
+        (
+            66,
+            "create_bitbucket_pull_request",
+            "app.tools.bitbucket_impl._bitbucket_pull_requests:CreateBitbucketPullRequest",
+        ),
+        (
+            67,
+            "update_bitbucket_pull_request",
+            "app.tools.bitbucket_impl._bitbucket_pull_requests:UpdateBitbucketPullRequest",
+        ),
+        (
+            68,
+            "add_bitbucket_pull_request_comment",
+            "app.tools.bitbucket_impl._bitbucket_delivery:AddBitbucketPullRequestComment",
+        ),
+        (
+            69,
+            "list_bitbucket_pull_request_heads",
+            "app.tools.bitbucket_impl._bitbucket_pr_review:ListBitbucketPullRequestHeads",
+        ),
+        (
+            70,
+            "post_bitbucket_pull_request_review",
+            "app.tools.bitbucket_impl._bitbucket_pr_review:PostBitbucketPullRequestReview",
+        ),
+        (71, "get_bitbucket_build_statuses", "app.tools.bitbucket_impl._bitbucket_delivery:GetBitbucketBuildStatuses"),
+        (72, "get_bitbucket_diff", "app.tools.bitbucket_impl._bitbucket_diff:GetBitbucketDiff"),
+    ),
+    events="app.connector_packs.bitbucket.events:normalize",
+)

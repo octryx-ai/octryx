@@ -1,3 +1,4 @@
+import { loadInstalledConnectors } from "../../features/connectors/installedConnectors";
 import type { AdminDesignTraceSyncWorkflow } from "../types/projectQualityTypes.design";
 import type { AdminProjectQuality } from "../types/projectQualityTypes";
 import type { UseAdminProjectDesignTraceArgs } from "./useAdminProjectDesignTrace.types";
@@ -28,7 +29,7 @@ function promptCustomWorkflow(setProjectQualityError: (error: string | null) => 
   return { workflowId, name, sourceKind, targetType };
 }
 
-function customWorkflowBody({ workflowId, name, sourceKind, targetType }: CustomWorkflowAnswers) {
+function customWorkflowBody({ workflowId, name, sourceKind, targetType }: CustomWorkflowAnswers, providers: string[]) {
   return JSON.stringify({
     id: workflowId,
     name: name.trim() || workflowId,
@@ -37,7 +38,7 @@ function customWorkflowBody({ workflowId, name, sourceKind, targetType }: Custom
     target_type: targetType.trim() || sourceKind.trim() || "release",
     mode: "suggest",
     is_active: true,
-    providers: ["github", "bitbucket", "gitlab"],
+    providers,
     match_rules: ["artifact_tokens", "task_titles"],
     limit_per_repository: 30,
   });
@@ -100,9 +101,12 @@ async function createCustomWorkflow(args: UseAdminProjectDesignTraceArgs) {
   setProjectQualityLoading(true);
   setProjectQualityError(null);
   try {
+    const installed = await loadInstalledConnectors();
+    const providers = ["github", "bitbucket", "gitlab"].filter((key) => installed.native.some((row) => row.key === key));
+    if (!providers.length) throw new Error("No repository connection is available.");
     const created = await readJson<AdminDesignTraceSyncWorkflow>(
       `/admin/chat/api/panel/projects/${configuringProjectQuality.id}/design-trace-sync-templates`,
-      { method: "POST", body: customWorkflowBody(answers) },
+      { method: "POST", body: customWorkflowBody(answers, providers) },
     );
     const applyToProject = (project: AdminProjectQuality) =>
       withCreatedWorkflow(project, configuringProjectQuality.id, created);

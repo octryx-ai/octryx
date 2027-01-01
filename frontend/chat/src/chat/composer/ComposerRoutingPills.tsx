@@ -1,15 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
+import { useLocale } from "../../i18n/index";
 import { BrainIcon } from "../ChatShellIcons";
 import { ModeOfWorkPill } from "./ModeOfWorkPill";
+import { modelOptionDisabled, modelOptionText, type ModelSelection } from "./modelSelection";
 import { shortRuntimeLabel } from "../chatOnboarding";
 import type { ComposerShellProps } from "../composerShellTypes";
-import { THINKING_SWITCH, THINKING_SWITCH_TITLES } from "./thinkingSwitch";
+import { THINKING_SWITCH } from "../../features/composer/thinkingSwitch";
+import { choiceCopy, thinkingText, thinkingTitle } from "./composerChoiceCopy";
 
 export type ComposerRoutingPillsProps = Pick<
   ComposerShellProps,
   | "composerDisabled"
-  | "runtimePillLabel"
   | "selectedRuntimeTargetId"
   | "setSelectedRuntimeTargetId"
   | "runtimeOptions"
@@ -21,103 +23,93 @@ export type ComposerRoutingPillsProps = Pick<
   | "workflowPillLabel"
   | "selectedWorkflowCapability"
 > & {
+  model: ModelSelection;
   // The "Run on" control; with a device target the Server-only pills hide.
   runOn?: ReactNode;
   hideServerOnly?: boolean;
 };
 
-// Workflow / model / thinking selection. Extracted from `ComposerFooterControls` so the same markup can be rendered
-// inline on desktop and inside the compact composer disclosure on phones.
-// One control per choice. The Workspace is the active one of the global switch
-// (no composer select); the model is one pill reading "Automatic · <model>" from the server's runtime options; thinking
-// is one switch (Off / Quick / Thorough). Only where the request runs ("Run on") waits under "Advanced"; with a device
-// chosen it stays visible, so the run location is never hidden.
-export function ComposerRoutingPills({
-  runOn,
-  hideServerOnly = false,
-  composerDisabled,
-  runtimePillLabel,
-  selectedRuntimeTargetId,
-  setSelectedRuntimeTargetId,
-  runtimeOptions,
-  selectedThinkingLevel,
-  setSelectedThinkingLevel,
-  workflowOptions,
-  selectedWorkflowKey,
-  setSelectedWorkflowKey,
-  workflowPillLabel,
-  selectedWorkflowCapability,
-}: ComposerRoutingPillsProps) {
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const modelLabel = shortRuntimeLabel(runtimePillLabel);
+function ModelPill({ composerDisabled, selectedRuntimeTargetId, setSelectedRuntimeTargetId, runtimeOptions, model, noteId }:
+  Pick<ComposerRoutingPillsProps, "composerDisabled" | "selectedRuntimeTargetId" | "setSelectedRuntimeTargetId"
+    | "runtimeOptions" | "model"> & { noteId: string }) {
+  const locale = useLocale();
+  const copy = choiceCopy(locale);
   return (
-    <div
-      className="composer__command-controls"
-      aria-label="Composer routing controls"
-    >
+    <label className="composer-pill composer-pill--runtime" title={`${copy.model}: ${model.label}\n${model.explanation}`}
+      data-testid="composer-model-pill">
+      <span className="composer-pill__display">
+        <BrainIcon />
+        <span className="composer-pill__caption">{copy.model}</span>
+        <span className="composer-pill__text">{shortRuntimeLabel(model.label)}</span>
+      </span>
+      <select
+        aria-label={copy.model}
+        aria-describedby={noteId}
+        value={selectedRuntimeTargetId}
+        disabled={composerDisabled}
+        onChange={(event) => setSelectedRuntimeTargetId(event.target.value)}
+      >
+        {model.missing ? <option value={selectedRuntimeTargetId} disabled>{model.label}</option> : null}
+        {runtimeOptions.map((option) => (
+          <option key={option.value || "automatic"} value={option.value} disabled={modelOptionDisabled(option)}>
+            {modelOptionText(option, locale)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// Workflow / model / thinking / run location inside the message settings: one control per choice. The Workspace is the
+// active one of the global switch (no composer select); the model pill reads "Automatic · <model>" from the server's
+// runtime options.
+export function ComposerRoutingPills(props: ComposerRoutingPillsProps) {
+  const { runOn, hideServerOnly = false, composerDisabled, model, selectedThinkingLevel, setSelectedThinkingLevel } = props;
+  const locale = useLocale();
+  const copy = choiceCopy(locale);
+  const modelNoteId = useId();
+  return (
+    <div className="composer__command-controls">
       {hideServerOnly ? null : (
         <ModeOfWorkPill
           composerDisabled={composerDisabled}
-          workflowOptions={workflowOptions}
-          selectedWorkflowKey={selectedWorkflowKey}
-          setSelectedWorkflowKey={setSelectedWorkflowKey}
-          workflowPillLabel={workflowPillLabel}
-          selectedWorkflowCapability={selectedWorkflowCapability}
+          workflowOptions={props.workflowOptions}
+          selectedWorkflowKey={props.selectedWorkflowKey}
+          setSelectedWorkflowKey={props.setSelectedWorkflowKey}
+          workflowPillLabel={props.workflowPillLabel}
+          selectedWorkflowCapability={props.selectedWorkflowCapability}
         />
       )}
       {hideServerOnly ? null : (
-        <label className="composer-pill composer-pill--runtime" title={`Model: ${runtimePillLabel}`}
-          data-testid="composer-model-pill">
-          <span className="composer-pill__display">
-            <BrainIcon />
-            <span className="composer-pill__caption">Model</span>
-            <span className="composer-pill__text">{modelLabel}</span>
-          </span>
-          <select
-            aria-label="Model"
-            value={selectedRuntimeTargetId}
-            disabled={composerDisabled}
-            onChange={(event) => setSelectedRuntimeTargetId(event.target.value)}
-          >
-            {runtimeOptions.map((option) => (
-              <option
-                key={option.value || "automatic"}
-                value={option.value}
-                disabled={Boolean(option.disabled || option.disabledReason)}
-              >
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ModelPill
+          composerDisabled={composerDisabled}
+          selectedRuntimeTargetId={props.selectedRuntimeTargetId}
+          setSelectedRuntimeTargetId={props.setSelectedRuntimeTargetId}
+          runtimeOptions={props.runtimeOptions}
+          model={model}
+          noteId={modelNoteId}
+        />
       )}
-      <div className="composer-switch" role="group" aria-label="Thinking">
+      <div className="composer-switch" role="group" aria-label={copy.thinking}>
+        <span className="composer-switch__caption" aria-hidden="true">{copy.thinking}</span>
         {THINKING_SWITCH.map((option) => (
           <button
             key={option.value}
             type="button"
             className={`composer-switch__option${selectedThinkingLevel === option.value ? " is-active" : ""}`}
             aria-pressed={selectedThinkingLevel === option.value}
-            title={THINKING_SWITCH_TITLES[option.value]}
+            title={thinkingTitle(option.value, locale)}
             disabled={composerDisabled}
             onClick={() => setSelectedThinkingLevel(option.value)}
           >
-            {option.label}
+            {thinkingText(option.value, locale)}
           </button>
         ))}
       </div>
-      {runOn && !hideServerOnly ? (
-        <button
-          type="button"
-          className={`composer-action-button composer-action-button--ghost composer-switch__advanced${advancedOpen ? " composer-action-button--active" : ""}`}
-          aria-expanded={advancedOpen}
-          title="Where this request runs"
-          onClick={() => setAdvancedOpen((open) => !open)}
-        >
-          <span>{advancedOpen ? "Fewer options" : "Advanced"}</span>
-        </button>
-      ) : null}
-      {advancedOpen || hideServerOnly ? runOn : null}
+      {runOn}
+      {hideServerOnly ? null : (
+        <span id={modelNoteId} className="composer-route-note">{model.explanation}</span>
+      )}
     </div>
   );
 }

@@ -1,63 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { loadMyPhones, revokePhone } from "./devicesApi";
-import { relativeTime } from "./devicesModel";
+import { loadMyPhones, revokePhone } from "../../features/devices/devicesApi";
+import { formatLocaleDate, localTimeZone, text, useLocale } from "../../i18n/index";
+import { deviceTimeText } from "./devicesText";
+import { readPhones, type Phone } from "./myPhonesModel";
 
 // My settings › Devices: the person's paired phones (Octryx Mobile) with last use and when the
 // login ends; revoking signs the phone out on its next request.
 
-type Phone = {
-  id: string;
-  name: string;
-  createdAt: string;
-  lastSeenAt: string | null;
-  expiresAt: string;
-  current: boolean;
-};
-
-export function readPhones(raw: unknown): Phone[] {
-  const items =
-    raw && typeof raw === "object" ? (raw as { items?: unknown }).items : null;
-  if (!Array.isArray(items)) return [];
-  return items.flatMap((item) => {
-    const row =
-      item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-    if (typeof row.id !== "string" || typeof row.name !== "string") return [];
-    return [
-      {
-        id: row.id,
-        name: row.name,
-        createdAt: String(row.created_at ?? ""),
-        lastSeenAt:
-          typeof row.last_seen_at === "string" ? row.last_seen_at : null,
-        expiresAt: String(row.login_expires_at ?? ""),
-        current: row.this_device === true,
-      },
-    ];
-  });
-}
-
-const day = (iso: string) => {
-  const at = Date.parse(iso);
-  return Number.isNaN(at)
-    ? "—"
-    : new Date(at).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-};
-
 export function MyPhonesSection() {
+  const locale = useLocale();
   const [phones, setPhones] = useState<Phone[] | null>(null);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<"load" | "revoke" | null>(null);
 
   const load = useCallback(async () => {
     try {
       setPhones(readPhones(await loadMyPhones()));
-      setProblem("");
+      setProblem(null);
     } catch {
-      setProblem("Your phones could not be loaded.");
+      setProblem("load");
     }
   }, []);
 
@@ -70,7 +31,7 @@ export function MyPhonesSection() {
       await revokePhone(id);
       await load();
     } catch {
-      setProblem("The phone was not revoked. Try again.");
+      setProblem("revoke");
     }
   };
 
@@ -78,57 +39,65 @@ export function MyPhonesSection() {
   return (
     <section data-testid="my-phones">
       <div className="admin-panel__section-header">
-        <span>Phones</span>
+        <span>{text(locale, "Phones", "Telefone")}</span>
       </div>
       {problem ? (
         <p className="work-area__error" role="alert">
-          {problem}
+          {problem === "load"
+            ? text(locale, "Your phones could not be loaded.", "Ihre Telefone konnten nicht geladen werden.")
+            : text(locale, "The phone was not revoked. Try again.",
+              "Der Zugriff des Telefons wurde nicht widerrufen. Versuchen Sie es erneut.")}
         </p>
       ) : null}
       {phones && phones.length === 0 ? (
         <p className="admin-panel__hint">
-          No phone is connected. On your Mac: octryx mobile pair.
+          {text(locale, "No phone is connected. On your Mac: octryx mobile pair.",
+            "Kein Telefon ist verbunden. Auf Ihrem Mac: octryx mobile pair.")}
         </p>
       ) : null}
-      {phones && phones.length > 0 ? (
-        <table className="admin-panel__table">
-          <thead>
-            <tr>
-              <th>Phone</th>
-              <th>Paired</th>
-              <th>Last used</th>
-              <th>Valid until</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {phones.map((phone) => (
-              <tr key={phone.id}>
-                <td data-label="Phone">
-                  {phone.name}
-                  {phone.current ? " (this phone)" : ""}
-                </td>
-                <td data-label="Paired" className="admin-panel__cell--muted">
-                  {day(phone.createdAt)}
-                </td>
-                <td data-label="Last used" className="admin-panel__cell--muted">
-                  {relativeTime(phone.lastSeenAt)}
-                </td>
-                <td data-label="Valid until">{day(phone.expiresAt)}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="admin-panel__action-btn"
-                    onClick={() => void revoke(phone.id)}
-                  >
-                    Revoke
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
+      {phones && phones.length > 0 ? <PhoneTable phones={phones} onRevoke={(id) => void revoke(id)} /> : null}
     </section>
+  );
+}
+
+function PhoneTable({ phones, onRevoke }: { phones: Phone[]; onRevoke: (id: string) => void }) {
+  const locale = useLocale();
+  const day = (iso: string) => formatLocaleDate(locale, iso, localTimeZone());
+  const headers = {
+    phone: text(locale, "Phone", "Telefon"),
+    paired: text(locale, "Paired", "Gekoppelt"),
+    used: text(locale, "Last used", "Zuletzt verwendet"),
+    until: text(locale, "Valid until", "Gültig bis"),
+  };
+  return (
+    <table className="admin-panel__table">
+      <thead>
+        <tr>
+          <th>{headers.phone}</th>
+          <th>{headers.paired}</th>
+          <th>{headers.used}</th>
+          <th>{headers.until}</th>
+          <th scope="col"><span className="ds-visually-hidden">{text(locale, "Actions", "Aktionen")}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {phones.map((phone) => (
+          <tr key={phone.id}>
+            <td data-label={headers.phone}>
+              {phone.name}
+              {phone.current ? text(locale, " (this phone)", " (dieses Telefon)") : ""}
+            </td>
+            <td data-label={headers.paired} className="admin-panel__cell--muted">{day(phone.createdAt)}</td>
+            <td data-label={headers.used} className="admin-panel__cell--muted">{deviceTimeText(locale, phone.lastSeenAt)}</td>
+            <td data-label={headers.until}>{day(phone.expiresAt)}</td>
+            <td>
+              <button type="button" className="admin-panel__action-btn" onClick={() => onRevoke(phone.id)}>
+                {text(locale, "Revoke", "Widerrufen")}
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

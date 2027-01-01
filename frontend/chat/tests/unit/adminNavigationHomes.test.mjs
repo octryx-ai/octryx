@@ -1,5 +1,5 @@
-// The Admin menu has exactly seven entries, every Admin page has one home (one of the seven, Knowledge › Advanced, or a redirect), and Problems and Rules link the
-// pages that hold the same things today until their own page exists.
+import "./officeInstalled.mjs";
+// The Admin menu has six entries. Each page has one home.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -9,10 +9,10 @@ import {
   listAdminAreaTabRefs,
   resolveAdminAreaForTab,
   resolveAdminAreaTab,
-} from "../../src/admin/config/adminPanelAreas.ts";
-import { ADMIN_ENTRIES, ADMIN_ENTRY_ALIASES, locateAdminPage } from "../../src/admin/config/adminEntries.ts";
+} from "../../src/features/navigation/adminPanelAreas.ts";
+import { ADMIN_ENTRIES, ADMIN_ENTRY_ALIASES, locateAdminPage } from "../../src/features/navigation/adminEntries.ts";
 
-const SEVEN = ["Problems", "Workspaces", "Connections", "Models", "Rules", "People & sign-in", "Platform"];
+const MENU = ["Workspaces", "Connections", "Models", "Rules", "People & sign-in", "Platform"];
 
 // Every page the Admin area had before E6, with where it lives now.
 const BEFORE_E6 = {
@@ -25,22 +25,22 @@ const BEFORE_E6 = {
   approvalRule: "Rules", policies: "Rules", commandSafety: "Rules", contentSecurity: "Rules",
   providers: "Models", modelCatalog: "Models", modelOrder: "Models", runtimePolicyLists: "Models", runtimeLimits: "Models",
   connectors: "Connections", mcp: "Connections", databases: "Connections", channels: "Connections",
-  webhooks: "Connections", schedulers: "Connections", tasks: "Connections",
+  webhooks: "Connections", researchPolicies: "Rules",
   runtimeExecution: "Platform", tts: "Platform", backupRestore: "Platform",
   branding: "Platform", corpIdentity: "Platform", promptCatalog: "Platform",
 };
 
-// The entry a page belongs to (an Admin page is one of the seven entries, or a view of one).
+// The entry a page belongs to (an Admin page is one of the six entries, or a view of one).
 const groupOf = (tab) => locateAdminPage(tab)?.entry.label;
 
-test("the Admin menu has exactly the seven entries (N1: entries, not headings), in order; it opens on Problems", () => {
+test("the Admin menu has exactly the six entries (N1: entries, not headings), in order; it opens on Workspaces", () => {
   const visible = listAdminAreaTabRefs("admin").filter((ref) => !ref.hidden);
-  assert.deepEqual(visible.map((ref) => ref.label), SEVEN);
-  assert.deepEqual(ADMIN_ENTRIES.map((entry) => entry.label), SEVEN);
-  assert.equal(ADMIN_AREA_CONFIGS.admin.defaultTab, "adminProblems");
-  assert.equal(resolveAdminAreaTab("admin", null), "adminProblems");
+  assert.deepEqual(visible.map((ref) => ref.label), MENU);
+  assert.deepEqual(ADMIN_ENTRIES.map((entry) => entry.label), MENU);
+  assert.equal(ADMIN_AREA_CONFIGS.admin.defaultTab, "projects");
+  assert.equal(resolveAdminAreaTab("admin", null), "projects");
   for (const ref of listAdminAreaTabRefs("admin").filter((entry) => entry.hidden)) {
-    assert.ok(visible.some((entry) => entry.id === ref.parent), `${ref.id} sits under one of the seven`);
+    assert.ok(visible.some((entry) => entry.id === ref.parent), `${ref.id} sits under one of the six`);
   }
 });
 
@@ -55,7 +55,7 @@ test("every Admin page has exactly one (entry, view) and links naming an entry o
   }
 });
 
-test("every Admin page has one home: one of the seven, or Knowledge › Advanced", () => {
+test("every Admin page has one home: one of the six, or Knowledge › Advanced", () => {
   for (const [tab, home] of Object.entries(BEFORE_E6)) {
     if (home === "knowledge") {
       assert.equal(resolveAdminAreaForTab(tab), "knowledge", tab);
@@ -72,7 +72,7 @@ test("every Admin page has one home: one of the seven, or Knowledge › Advanced
 test("pages that left the navigation stay reachable by link", () => {
   // "knowledgeHandbook" is back in the menu as "Structured graph" (Build structured graph must be reachable).
   for (const [area, tab] of [["admin", "classificationPolicy"],
-    ["workflows", "instructions"], ["workflows", "effectiveSetup"]]) {
+    ["agents", "instructions"], ["agents", "effectiveSetup"]]) {
     const ref = listAdminAreaTabRefs(area).find((entry) => entry.id === tab);
     assert.equal(ref.hidden, true, `${tab} is out of the menu`);
     assert.equal(resolveAdminAreaTab(area, tab), tab, `${tab} still opens`);
@@ -81,6 +81,6 @@ test("pages that left the navigation stay reachable by link", () => {
 
 test("Rules opens on Policies; the not yet served rule list is no view and its old links open Policies", () => {
   assert.equal(resolveAdminAreaTab("admin", "adminRules"), "cedarPolicies");
-  assert.equal(groupOf("adminProblems"), "Problems");
+  assert.equal(resolveAdminAreaForTab("adminProblems"), "operations");
   assert.equal(groupOf("cedarPolicies"), "Rules");
 });

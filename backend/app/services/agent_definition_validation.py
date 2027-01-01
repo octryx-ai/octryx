@@ -13,8 +13,9 @@ from .agent_definition_snapshot import (
     SNAPSHOT_DEFINITION_KEY,
     SNAPSHOT_STEPS_KEY,
 )
-from .agent_definition_validation_issues import ValidationIssue, ValidationResult, _result
-from .agent_definition_validation_steps import _validate_step_order, _validate_steps
+from .agent_definition_validation_issues import ValidationIssue, ValidationResult
+from .agent_definition_validation_steps import validate_definition_steps
+from .agent_mode import publishable_agent_type_keys
 from .agent_reply_contract_schema import REPLY_CONTRACT_FIELD, ReplyContractError, normalize_reply_contract
 from .agent_tool_surface_contract import (
     TOOL_SURFACE_FIELD,
@@ -22,16 +23,9 @@ from .agent_tool_surface_contract import (
     normalize_tool_surface,
     step_needs_tools,
 )
-from .session.turn_preparation import VALID_THINKING_LEVELS
+from .session_contracts.thinking_levels import VALID_THINKING_LEVELS
 
 MAX_NAME_LENGTH = 200
-
-
-async def publishable_agent_type_keys(db: AsyncSession) -> frozenset[str]:
-    from .agent_mode import known_agent_mode_keys
-
-    del db
-    return known_agent_mode_keys()
 
 
 async def _reference_exists(db: AsyncSession, model: Any, row_id: str) -> bool:
@@ -44,7 +38,7 @@ async def validate_definition_snapshot(
     db: AsyncSession, snapshot: dict[str, Any]
 ) -> ValidationResult:
     if not isinstance(snapshot, dict):
-        return _result([ValidationIssue("malformed_snapshot", "snapshot")])
+        return ValidationResult.from_issues([ValidationIssue("malformed_snapshot", "snapshot")])
 
     definition = snapshot.get(SNAPSHOT_DEFINITION_KEY)
     steps = snapshot.get(SNAPSHOT_STEPS_KEY)
@@ -54,14 +48,13 @@ async def validate_definition_snapshot(
     if not isinstance(steps, list):
         issues.append(ValidationIssue("malformed_snapshot", SNAPSHOT_STEPS_KEY))
     if issues:
-        return _result(issues)
+        return ValidationResult.from_issues(issues)
 
     issues.extend(await _validate_header(db, definition))
-    issues.extend(_validate_step_order(steps))
-    issues.extend(_validate_steps(steps))
+    issues.extend(validate_definition_steps(steps))
     issues.extend(_validate_tool_surface(definition, steps))
     issues.extend(_validate_reply_contract(definition))
-    return _result(issues)
+    return ValidationResult.from_issues(issues)
 
 
 def _validate_reply_contract(definition: dict[str, Any]) -> list[ValidationIssue]:

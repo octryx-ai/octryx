@@ -1,10 +1,9 @@
-"""The run's repository on its provider: the reference, its record, the branch name, reviewers and commit trailers."""
+"""The run's repository on its provider: its record, the branch name, reviewers and commit trailers."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
@@ -12,54 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import CodeRepository, WorkflowRun
 from ....models.runtime.secure_work import WorkItem
+from ...repository_identity import SNAPSHOT_PROVIDER, RepoRef, record_path
 from ...source_control.branch_naming import render_branch
-from .dispatch import FAILED, ToolOutcome
+from .dispatch import CLASS_NOT_CONFIGURED, FAILED, ToolOutcome
 from .pr_reviewers import REQUESTER_IS_AUTHOR, PrReviewers, requester_reviewer
-
-PROVIDERS = ("github", "gitlab", "bitbucket")
-
+from .scm_provider import repository_forms, scm_provider, step_tools
 
 # Git's empty tree: the base of a run on a repository without any commit (the whole first commit is its change).
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 REPOSITORY_EMPTY_KEY = "repository_empty"
-TOOLS: dict[str, dict[str, str]] = {
-    "github": {"branch": "create_github_branch", "prepare": "prepare_github_repository",
-               "push": "commit_and_push_github_repository_branch", "pr": "create_github_pull_request",
-               "get_pr": "get_github_pull_request"},
-    "gitlab": {"branch": "create_gitlab_branch", "prepare": "prepare_gitlab_repository",
-               "push": "commit_and_push_gitlab_repository_branch", "pr": "create_gitlab_merge_request",
-               "get_pr": "get_gitlab_merge_request"},
-    "bitbucket": {"branch": "create_bitbucket_branch", "prepare": "prepare_bitbucket_repository",
-                  "push": "commit_and_push_repository_branch", "pr": "create_bitbucket_pull_request",
-                  "get_pr": "get_bitbucket_pull_request"},
-}
+TOOLS = step_tools()
 MAX_SLUG = 40
-
-
-@dataclass(frozen=True, slots=True)
-class RepoRef:
-    provider: str
-    path: str
-
-    def args(self) -> dict[str, Any]:
-        if self.provider == "github":
-            return {"repository": self.path}
-        if self.provider == "gitlab":
-            return {"project": self.path}
-        project_key, _, slug = self.path.partition("/")
-        return {"project_key": project_key, "repo_slug": slug}
-
-    @property
-    def name(self) -> str:
-        return self.path.rsplit("/", 1)[-1]
-
-
-def parse_repository(value: str | None) -> RepoRef | None:
-    provider, _, path = str(value or "").strip().partition(":")
-    provider, path = provider.lower(), path.strip().strip("/")
-    if provider not in PROVIDERS or path.count("/") < 1:
-        return None
-    return RepoRef(provider, path)
 
 
 def slugify(text: str) -> str:
@@ -77,22 +39,8 @@ async def _record(db: AsyncSession, run: WorkflowRun, ref: RepoRef) -> CodeRepos
     wanted = {ref.path.lower(), ref.name.lower()}
     matches = [row for row in rows if record_path(row.name) in wanted]
     # a Workspace repository registered from the knowledge snapshot (provider ``knowledge_snapshot``,
-    # named ``bitbucket/projects/<key>/repos/<slug>``) carries the coding setup; the provider's own record wins.
+    # named by its path there, ``record_path``) carries the coding setup; the provider's own record wins.
     return next((row for row in matches if row.provider == ref.provider), matches[0] if matches else None)
-
-
-SNAPSHOT_PROVIDER = "knowledge_snapshot"
-_SERVER_NAME = re.compile(r"(?:^|/)projects/([^/]+)/repos/([^/]+)$")
-
-
-def record_path(name: str | None) -> str:
-    # Bitbucket Server record names differ from the run's <owner>/<repo>; without this the coding setup is never found.
-    text = str(name or "").strip().strip("/").lower()
-    match = _SERVER_NAME.search(text)
-    if match:
-        return f"{match.group(1)}/{match.group(2)}"
-    head, _, rest = text.partition("/")
-    return rest if head in PROVIDERS and rest.count("/") >= 1 else text
 
 
 def _setup(record: CodeRepository | None) -> dict[str, Any]:
@@ -143,8 +91,17 @@ async def branch_name(db: AsyncSession, run: WorkflowRun, ref: RepoRef, branch_t
 
 
 def _no_repository(run: WorkflowRun) -> ToolOutcome:
-    return ToolOutcome(FAILED, reason=f"the run's repository '{run.repository or ''}' is not "
-                                      "github:<owner>/<repo>, gitlab:<group>/<project> or bitbucket:<key>/<slug>")
+    forms = " or ".join(repository_forms()) or "a repository of an installed provider"
+    return ToolOutcome(FAILED, reason=f"the run's repository '{run.repository or ''}' is not {forms}")
+
+
+def repository_refusal(run: WorkflowRun, ref: RepoRef | None) -> ToolOutcome | None:
+    if ref is None:
+        return _no_repository(run)
+    if scm_provider(ref.provider) is None:
+        return ToolOutcome(FAILED, reason="the run's repository provider is not installed",
+                           failure_class=CLASS_NOT_CONFIGURED)
+    return None
 
 
 def _not_found(outcome: ToolOutcome) -> bool:

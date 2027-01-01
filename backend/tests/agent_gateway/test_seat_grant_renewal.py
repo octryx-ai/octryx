@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.models import AgentPresence, OAuthGrant
 from app.models.security.device import UserDevice
-from app.services.agent_gateway.contract import SCOPE_MODEL_INVOKE
+from app.services.gateway_contract.agent import SCOPE_MODEL_INVOKE
 from app.time_utils import utc_now
 from tests.agent_gateway.seat_presence_support import SEAT, _body, _seat_headers, _seat_session
 from tests.agent_gateway.seat_upstream_support import anthropic  # noqa: F401 - fixture

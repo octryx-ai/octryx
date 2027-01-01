@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 from app.models import IdentityGroup, Project, ProjectGroup, User, UserGroup, UserProject
-from app.web._helpers._chat_state_builder import _list_accessible_chat_projects
+from app.web.chat._thread_pages import list_visible_chat_projects
 
 
 def _suffix() -> str:
@@ -28,7 +28,7 @@ async def test_chat_project_options_use_direct_project_membership(db):
     db.add(UserProject(user_id=user.id, project_id=inactive.id, role="member"))
     await db.flush()
 
-    projects = await _list_accessible_chat_projects(db, user=user)
+    projects = await list_visible_chat_projects(db, user=user)
 
     assert [project.id for project in projects] == [allowed.id]
 
@@ -51,6 +51,6 @@ async def test_chat_project_options_use_group_project_membership(db):
     db.add(ProjectGroup(project_id=allowed.id, group_id=group.id, role="support"))
     await db.flush()
 
-    projects = await _list_accessible_chat_projects(db, user=user)
+    projects = await list_visible_chat_projects(db, user=user)
 
     assert [project.id for project in projects] == [allowed.id]

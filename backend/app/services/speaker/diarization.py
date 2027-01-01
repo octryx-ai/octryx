@@ -7,11 +7,10 @@ import logging
 import os
 import wave
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..error_facts import error_text
 from ..person_log_ref import person_log_ref
+from .profile_store import SpeakerProfile, get_enrolled_speakers, save_profile
 
 if TYPE_CHECKING:
     import numpy as np
@@ -95,71 +94,6 @@ class DiarizationResult:
     embeddings: dict[str, np.ndarray] = field(default_factory=dict)  # label -> embedding
 
 
-@dataclass
-class SpeakerProfile:
-    name: str
-    embedding: np.ndarray  # 256-dim vector
-    project_id: str
-    enrolled_at: str = ""
-
-
-# In-memory speaker profile store (per project)
-_speaker_profiles: dict[str, list[SpeakerProfile]] = {}  # project_id -> profiles
-
-# Persistence file path for speaker profiles
-_PROFILES_FILE = Path(__file__).resolve().parent.parent.parent.parent / "data" / "speaker_profiles.json"
-
-
-def _persist_profiles() -> None:
-    import json
-
-    try:
-        _PROFILES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        data: dict[str, list[dict]] = {}
-        for project_id, profiles in _speaker_profiles.items():
-            data[project_id] = [
-                {
-                    "name": p.name,
-                    "embedding": p.embedding.tolist(),
-                    "project_id": p.project_id,
-                    "enrolled_at": p.enrolled_at,
-                }
-                for p in profiles
-            ]
-        _PROFILES_FILE.write_text(json.dumps(data, indent=2))
-        logger.info("Persisted %d speaker profiles to %s", sum(len(v) for v in data.values()), _PROFILES_FILE)
-    except Exception as e:
-        logger.warning("Failed to persist speaker profiles: %s", error_text("speaker_profiles_persist_failed", e))
-
-
-def _load_profiles() -> None:
-    import json
-
-    global _speaker_profiles
-    if not _PROFILES_FILE.exists():
-        return
-    try:
-        data = json.loads(_PROFILES_FILE.read_text())
-        for project_id, profiles in data.items():
-            _speaker_profiles[project_id] = [
-                SpeakerProfile(
-                    name=p["name"],
-                    embedding=np.array(p["embedding"], dtype=np.float32),
-                    project_id=p["project_id"],
-                    enrolled_at=p.get("enrolled_at", ""),
-                )
-                for p in profiles
-            ]
-        total = sum(len(v) for v in _speaker_profiles.values())
-        logger.info("Loaded %d speaker profiles from %s", total, _PROFILES_FILE)
-    except Exception as e:
-        logger.warning("Failed to load speaker profiles: %s", error_text("speaker_profiles_load_failed", e))
-
-
-# Auto-load on module import
-_load_profiles()
-
-
 def enroll_speaker(name: str, audio_bytes: bytes, project_id: str) -> SpeakerProfile:
     embedding_model = _get_embedding_model()
 
@@ -185,23 +119,9 @@ def enroll_speaker(name: str, audio_bytes: bytes, project_id: str) -> SpeakerPro
         enrolled_at=str(utc_now()),
     )
 
-    # Store in memory
-    if project_id not in _speaker_profiles:
-        _speaker_profiles[project_id] = []
-
-    # Remove existing profile with same name
-    _speaker_profiles[project_id] = [p for p in _speaker_profiles[project_id] if p.name != name]
-    _speaker_profiles[project_id].append(profile)
-
-    # Persist to disk so profiles survive server restarts
-    _persist_profiles()
-
+    save_profile(profile)
     logger.info("Enrolled speaker %s for project %s", person_log_ref(name), project_id)
     return profile
-
-
-def get_enrolled_speakers(project_id: str) -> list[SpeakerProfile]:
-    return _speaker_profiles.get(project_id, [])
 
 
 def identify_speaker(
@@ -209,7 +129,7 @@ def identify_speaker(
     project_id: str,
     threshold: float = 0.55,
 ) -> str | None:
-    profiles = _speaker_profiles.get(project_id, [])
+    profiles = get_enrolled_speakers(project_id)
     if not profiles:
         return None
 

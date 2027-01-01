@@ -8,16 +8,13 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import UserLinkedAccount
-from .contract import ATLASSIAN, BITBUCKET_SERVER, GITHUB, GITLAB, PLATFORMS
+from .contract import PLATFORMS
 from .store import account_row, identifier_of
-
-_SCM_PLATFORMS = {"github": GITHUB, "gitlab": GITLAB, "bitbucket": BITBUCKET_SERVER}
 
 
 def scm_platform(provider: str, *, cloud: bool = False) -> str:
-    if provider == "bitbucket" and cloud:
-        return ATLASSIAN
-    return _SCM_PLATFORMS.get(provider, "")
+    offered = {spec.scm_cloud: spec.key for spec in PLATFORMS.values() if provider and spec.scm_provider == provider}
+    return offered.get(cloud) or offered.get(False, "")
 
 
 async def linked_identifier(db: AsyncSession, user_id: str | None, platform_key: str) -> str:

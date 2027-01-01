@@ -1,7 +1,7 @@
 // State and requests of the Engineering Knowledge review queue: the filters, the loaded facts, the selected fact and
 // its review actions.
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { readJson } from "../utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import type { GraphNode, GraphReviewPayload } from "./engineeringKnowledgeReviewModel";
 
 const BASE = "/admin/chat/api/panel/engineering-knowledge/graph";

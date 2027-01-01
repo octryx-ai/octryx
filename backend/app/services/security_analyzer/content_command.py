@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from ...tools.context import ToolContext
-from ..content_detection.examination import DISPOSITION_ALLOW, DISPOSITION_REVIEW, examine_text
-from ..content_detection.scanner import DetectorSet
-from ..content_security.handling import (
+from app.tool_contracts.context import ToolContext
+
+from ..command_analysis.command_text import command_text_and_tokens
+from ..command_analysis.contract import SecurityAnalyzerFinding
+from ..content_contract.handling import (
     ACTION_MASK,
     ACTION_REFUSE,
     ACTION_REPORT,
@@ -18,9 +19,9 @@ from ..content_security.handling import (
     ContentHandlingUnavailableError,
     PlatformScope,
 )
-from ..content_security.handling_store import content_handling_isolated
-from .contract import SecurityAnalyzerFinding
-from .helpers import _command_text_and_tokens
+from ..content_detection.examination import DISPOSITION_ALLOW, DISPOSITION_REVIEW, examine_text
+from ..content_detection.scanner import DetectorSet
+from ..content_handling.store import content_handling_isolated
 
 ANALYZER = "command_guardrail"
 SOURCE_COMMAND = "command"
@@ -44,7 +45,7 @@ async def content_command_analyzer(
         return SecurityAnalyzerFinding(analyzer=ANALYZER, action="deny", risk_level="high",
                                        reason="The Workspace's content handling cannot be read.",
                                        details={"reason": REASON_HANDLING_UNAVAILABLE, "tool_name": tool_name})
-    command_text, _ = _command_text_and_tokens(command)
+    command_text, _ = command_text_and_tokens(command)
     examination = examine_text(command_text, SOURCE_COMMAND, DetectorSet(builtin=plan.acting))
     detected = examination.detected
     acting = plan.policies(detected, ACTION_REVIEW, ACTION_MASK, ACTION_REFUSE, *REROUTING)

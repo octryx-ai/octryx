@@ -4,8 +4,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useReactFlow, type Viewport } from "@xyflow/react";
 
+import type { Locale } from "../../../i18n/index";
 import type { EntityGraphEdge, EntityGraphNode } from "./entityGraphTypes";
 import type { ClusterBox, Placed } from "./kgLayout";
+import { entityTitle } from "./entityGraphNames";
+import type { RankedEntity } from "./entityGraphReading";
 import { neighbourhood } from "./kgView";
 import {
   FIT, FIT_SMALL, clusterFlowNodes, entityFlowEdges, entityFlowNodes, entityLabels, entityObstacles, handleCanvasKey,
@@ -69,25 +72,29 @@ export function useCanvasFitting(
 
 type LabelArgs = {
   nodes: EntityGraphNode[];
+  ranked: RankedEntity[] | undefined;
   positions: Map<string, Placed>;
   clusters: ClusterBox[] | undefined;
   labelPool: Set<string> | undefined;
   selectedId: string;
   matches: Set<string>;
   focus: Set<string>;
+  typeNames: Map<string, string> | undefined;
 };
 
-export function useCanvasLabels({ nodes, positions, clusters, labelPool, selectedId, matches, focus }: LabelArgs, { view, size, hoverId }: CanvasView) {
+export function useCanvasLabels({ nodes, ranked, positions, clusters, labelPool, selectedId, matches, focus, typeNames }: LabelArgs, { view, size, hoverId }: CanvasView) {
   const zoomStep = Math.round(view.zoom * 20) / 20;
   const obstacles = useMemo(() => entityObstacles(nodes, positions), [nodes, positions]);
-  const shownClusters = useMemo(() => shownClusterNames(clusters, zoomStep, obstacles), [clusters, zoomStep, obstacles]);
+  const shownClusters = useMemo(() => shownClusterNames(clusters, zoomStep, obstacles, typeNames),
+    [clusters, zoomStep, obstacles, typeNames]);
+  const hints = useMemo(() => new Map((ranked ?? []).map((entity) => [entity.id, entity.hint ?? ""])), [ranked]);
   const labels = useMemo(
-    () => entityLabels({ nodes, positions, labelPool, selectedId, hoverId, focus, matches, zoomStep, size, view, shownClusters }),
+    () => entityLabels({ nodes, hints, positions, labelPool, selectedId, hoverId, focus, matches, zoomStep, size, view, shownClusters }),
     // The pan offset only matters once the pan ends (onMoveEnd sets it); zoomStep stands for the zoom.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [nodes, positions, selectedId, hoverId, focus, matches, labelPool, shownClusters, zoomStep, size.w, size.h, view.x, view.y],
+    [nodes, hints, positions, selectedId, hoverId, focus, matches, labelPool, shownClusters, zoomStep, size.w, size.h, view.x, view.y],
   );
-  return { zoomStep, obstacles, shownClusters, labels };
+  return { zoomStep, obstacles, shownClusters, labels, hints };
 }
 
 type FlowArgs = {
@@ -101,25 +108,27 @@ type FlowArgs = {
   faintIds: Set<string> | undefined;
   focus: Set<string>;
   focusEdgeCount: number;
+  typeNames: Map<string, string> | undefined;
+  locale: Locale;
 };
 
 export function useCanvasFlow(args: FlowArgs, { hoverEdgeId }: CanvasView, placed: ReturnType<typeof useCanvasLabels>) {
-  const { nodes, edges, positions, slots, selectedId, matches, fresh, faintIds, focus, focusEdgeCount } = args;
-  const { zoomStep, obstacles, shownClusters, labels } = placed;
+  const { nodes, edges, positions, slots, selectedId, matches, fresh, faintIds, focus, focusEdgeCount, typeNames, locale } = args;
+  const { zoomStep, obstacles, shownClusters, labels, hints } = placed;
   const clusterNodes = useMemo(() => clusterFlowNodes(shownClusters), [shownClusters]);
   const flowNodes = useMemo(
-    () => entityFlowNodes({ nodes, positions, slots, selectedId, focus, matches, fresh, labels }),
-    [nodes, positions, slots, selectedId, focus, matches, fresh, labels],
+    () => entityFlowNodes({ nodes, hints, positions, slots, selectedId, focus, matches, fresh, labels, typeNames, locale }),
+    [nodes, hints, positions, slots, selectedId, focus, matches, fresh, labels, typeNames, locale],
   );
 
-  const names = useMemo(() => new Map(nodes.map((node) => [node.id, node.display_name])), [nodes]);
+  const names = useMemo(() => new Map(nodes.map((node) => [node.id, entityTitle(node.display_name, hints.get(node.id))])), [nodes, hints]);
   const labelled = useMemo(
     () => relationLabels({ edges, positions, selectedId, hoverEdgeId, faintIds, focusEdgeCount, zoomStep, obstacles }),
-    [edges, positions, selectedId, hoverEdgeId, focusEdgeCount, zoomStep, obstacles],
+    [edges, positions, selectedId, hoverEdgeId, faintIds, focusEdgeCount, zoomStep, obstacles],
   );
   const flowEdges = useMemo(
     () => entityFlowEdges({ edges, positions, selectedId, hoverEdgeId, faintIds, labelled, names }),
-    [edges, positions, selectedId, hoverEdgeId, labelled, names],
+    [edges, positions, selectedId, hoverEdgeId, faintIds, labelled, names],
   );
   return { clusterNodes, flowNodes, flowEdges };
 }

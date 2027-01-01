@@ -53,7 +53,7 @@ async def _run_of(db: AsyncSession, task: Task, task_run_id: str) -> WorkflowRun
 async def _ended(db: AsyncSession, task: Task, start: Any) -> datetime | None:
     # When the flow's work on the item ended; None while it goes on. The queued turn only opens the run, which may
     # wait for a reply or an approval, or go on in later phases, long after that turn.
-    from ..workflow_runs.states import TERMINAL_STATUSES
+    from app.services.workflow_run_contracts.lifecycle import TERMINAL_STATUSES
 
     state, task_run_id, created, task_run_status, task_run_done = start
     if state == STARTING or (task_run_status is not None and task_run_status not in FINISHED_TASK_RUN):

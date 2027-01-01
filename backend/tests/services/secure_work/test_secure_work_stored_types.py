@@ -6,6 +6,8 @@ from typing import get_args
 import pytest
 from sqlalchemy import select
 
+from app.connector_packs.bitbucket.pull_requests import bitbucket_cloud_state, bitbucket_server_state
+from app.connector_packs.github.pull_requests import github_state
 from app.models import WorkPullRequest
 from app.services.secure_work.jira.jira_item_details import STATUS_CATEGORIES, jira_detail_fields
 from app.services.secure_work.jira.jira_mapping import jira_issue_to_work_item_payload
@@ -16,14 +18,8 @@ from app.services.secure_work.jira.stored_types import (
     StoredStatusMapping,
 )
 from app.services.secure_work.pull_requests import host_state, refresh
-from app.services.secure_work.pull_requests.host_clients import HostRead
-from app.services.secure_work.pull_requests.host_state import (
-    aggregate_build_status,
-    bitbucket_cloud_state,
-    bitbucket_server_state,
-    github_state,
-)
-from app.services.secure_work.pull_requests.host_target import HostTarget
+from app.services.secure_work.pull_requests.host_read import HostRead
+from app.services.secure_work.pull_requests.host_state import aggregate_build_status
 from app.services.secure_work.pull_requests.pull_requests import sync_pull_request
 from app.services.secure_work.pull_requests.record_identity import pull_request_identity
 from app.services.secure_work.pull_requests.stored_types import (
@@ -107,30 +103,20 @@ HOST_REPLIES = [
 ]
 
 
-class _Host:
-    def __init__(self, reply: HostRead) -> None:
-        self.reply = reply
-
-    async def read(self, target):
-        return self.reply
-
-
 async def _reloaded(db, row_id: str) -> WorkPullRequest:
     db.expire_all()
     return (await db.execute(select(WorkPullRequest).where(WorkPullRequest.id == row_id))).scalar_one()
 
 
 @pytest.mark.parametrize(("pull_request", "build_states"), HOST_REPLIES)
-async def test_a_refreshed_row_stores_the_host_refresh_types(db, monkeypatch, pull_request, build_states):
-    async def target(db, row):
-        return HostTarget(row.provider, "bitbucket_server", "OCX", "runtime", row.pr_id, None, "conn-1",
-                          SimpleNamespace())
-
+async def test_a_refreshed_row_stores_the_host_refresh_types(db, pull_request, build_states):
     reply = HostRead(pull_request, build_status=aggregate_build_status(build_states))
-    monkeypatch.setattr(refresh, "resolve_target", target)
-    monkeypatch.setattr(refresh, "client_for", lambda target: _Host(reply))
+
+    async def read_host(_db, _row):
+        return reply, "conn-1"
+
     row = await _pr(db)
-    assert (await refresh.refresh_pull_request(db, row, source="requested"))["ok"]
+    assert (await refresh.refresh_pull_request(db, row, source="requested", read_host=read_host))["ok"]
     await db.commit()
     stored = await _reloaded(db, row.id)
     assert shape_problems(stored.status, PullRequestStatus, "status") == []

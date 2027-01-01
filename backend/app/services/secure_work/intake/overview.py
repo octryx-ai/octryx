@@ -7,6 +7,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connector_registry import providers
+
 from ....models import WorkItem, WorkItemSyncConfig
 from ....models.project.knowledge_source_sync import (
     RUN_STATE_COMPLETED,
@@ -14,19 +16,22 @@ from ....models.project.knowledge_source_sync import (
     KnowledgeSourceSyncRun,
 )
 from ...named_connections.contract import DEFAULT_CONNECTION_NAME
-from ..jira_values import iso
+from ..work_item_values import iso
 from .connections import workspace_connections
 from .registry import entry_of, source_for, source_types
 from .schedule import schedule_of
 from .setup import sync_mode_of
 
-CONTENT_SOURCES = {"confluence": "Confluence"}
-
+STATE_UNAVAILABLE = "adapter_unavailable"
 STATE_NOT_A_WORK_SOURCE = "not_a_work_source"
 STATE_NO_CONNECTION = "no_connection"
 STATE_NO_INTAKE = "no_intake"
 STATE_SET_UP = "set_up"
 
+
+def content_sources() -> dict[str, str]:
+    # Installed connections that feed Knowledge and are no Work source.
+    return {key: spec.label for key, spec in providers().items() if spec.knowledge_field and not spec.work}
 
 
 def work_sources() -> dict[str, str]:
@@ -109,30 +114,40 @@ async def intake_overview(db: AsyncSession, project_id: str) -> dict[str, Any]:
     sources: list[dict[str, Any]] = []
     intakes: list[dict[str, Any]] = []
     work = work_sources()
-    for kind, label in {**work, **CONTENT_SOURCES}.items():
+    saved = {row.source_type: row.source_type for row in configs if row.source_type not in work}
+    for kind, label in {**work, **saved, **content_sources()}.items():
+        own = [row for row in configs if row.source_type == kind]
+        unavailable = bool(own) and kind not in work
         listed_by = getattr(source_for(kind), "workspace_connections", None)
-        if listed_by is not None:  # a source with its own connections (Custom REST: its REST definitions)
+        if unavailable:
+            connections = []
+        elif listed_by is not None:  # a source with its own connections (Custom REST: its REST definitions)
             connections = await listed_by(db, project_id)
         else:
             connections = await workspace_connections(db, project_id, kind)
         knowledge = await _knowledge(db, project_id, kind)
         work_capable = kind in work
-        if not work_capable and not connections and knowledge is None:
+        if not own and not work_capable and not connections and knowledge is None:
             continue
-        own = [row for row in configs if row.source_type == kind]
         if listed_by is not None and not connections and not own:
             continue  # a source with its own connections (Custom REST) shows only where the Workspace has one
         described = [describe_intake_row(row, connections, counts.get(row.id, 0), policy) for row in own]
+        if unavailable:
+            for entry in described:
+                entry["source_available"] = False
         intakes.extend(described)
         in_work = None
         if described:
             runs = [entry for entry in described if entry["last_run_at"]]
             last = max(runs, key=lambda entry: entry["last_run_at"]) if runs else None
-            in_work = {"intakes": len(described), "active": sum(1 for entry in described if entry["is_active"]),
+            active = sum(1 for entry in described if entry["is_active"] and work_capable)
+            in_work = {"intakes": len(described), "active": active,
                     "items": sum(entry["items"] for entry in described),
                     "last_run_at": last["last_run_at"] if last else None,
                     "last_run_status": last["last_run_status"] if last else None}
-        if not work_capable:
+        if unavailable:
+            state = STATE_UNAVAILABLE
+        elif not work_capable:
             state = STATE_NOT_A_WORK_SOURCE
         elif described:
             state = STATE_SET_UP
@@ -147,6 +162,7 @@ async def intake_overview(db: AsyncSession, project_id: str) -> dict[str, Any]:
 
 
 __all__ = [
+    "STATE_UNAVAILABLE",
     "STATE_NOT_A_WORK_SOURCE",
     "STATE_NO_CONNECTION",
     "STATE_NO_INTAKE",

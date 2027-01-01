@@ -1,8 +1,6 @@
 """LLM provider domain package."""
 
-from .base import BaseLLMProvider
-from .factory import get_provider
-from .provider_registry import (
+from app.agent.contracts.provider_drivers import (
     SUPPORTED_DRIVERS_MESSAGE,
     ProviderDriverSpec,
     get_driver_spec,
@@ -10,8 +8,11 @@ from .provider_registry import (
     list_driver_specs,
     list_supported_driver_names,
     provider_supports_model_sync,
-    serialize_driver_spec,
 )
+
+from .base import BaseLLMProvider
+from .factory import get_provider
+from .provider_registry import serialize_driver_spec
 
 __all__ = [
     "BaseLLMProvider",

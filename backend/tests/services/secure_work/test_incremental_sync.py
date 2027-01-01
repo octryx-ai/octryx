@@ -10,7 +10,8 @@ from sqlalchemy import select
 import app.services.secure_work.jira.jira_sync as jira_sync
 from app.models import Project, WorkItem, WorkItemSyncConfig, WorkItemSyncRun
 from app.services.secure_work.intake.schedule import PRESET_CRONS
-from app.services.secure_work.sync_window import acquire_sync_lease, incremental_jql
+from app.services.secure_work.jira.jira_window import incremental_jql
+from app.services.secure_work.sync_window import acquire_sync_lease
 from app.time_utils import utc_now
 from tests.jira_intake_support import create_jira_intake, run_jira_intake
 from tests.tools.jira_impl.test_jira_sync_write_avoidance import _issue
@@ -108,7 +109,7 @@ def test_every_minute_is_a_preset_and_a_custom_jql_keeps_its_own_clauses():
 
 @pytest.mark.asyncio
 async def test_sync_runs_are_counted_in_memory_by_window_and_outcome(client, auth_headers, db, monkeypatch):
-    from app.services.observability import sync_metrics
+    from app.metrics import sync_metrics
 
     sync_metrics.reset()
     fake = FakeJira()

@@ -65,6 +65,12 @@ async def _render_via_sidecar(socket_path: str, data: bytes, suffix: str, fmt: s
         writer.close()
 
 
+def renderer_configured() -> bool:
+    if socket_path := os.environ.get(SOCKET_ENV, "").strip():
+        return Path(socket_path).is_socket()
+    return bool(sandbox.libreoffice_binary() and sandbox.isolation_prefix() is not None)
+
+
 async def render_office_document(path: str | Path, fmt: str = "pdf") -> bytes:
     source = Path(path)
     try:

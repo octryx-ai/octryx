@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import User, WorkflowRun
+from ...repository_identity import RepoRef
 from . import pr_work_state
 from .dispatch import CLASS_NOT_CONFIGURED, FAILED, ToolOutcome
 from .pr_reviewers import (
@@ -22,7 +23,6 @@ from .pr_reviewers import (
     stand_in_note,
     unresolved_note,
 )
-from .repo_ref import RepoRef
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ async def _record_opened(db: AsyncSession, run: WorkflowRun, ref: RepoRef, chose
         })
         try:
             await pr_work_state.pull_request_opened(db, run, item, user)
-        except Exception:  # noqa: BLE001 - the pull request exists; a Jira hiccup must not fail the step
+        except Exception:  # noqa: BLE001 - the pull request exists; a ticket sync failure must not fail the step
             logger.warning("pull_request_opened work state failed run_id=%s", run.id, exc_info=True)
             from ..records import record_event
 

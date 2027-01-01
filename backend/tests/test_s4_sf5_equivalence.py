@@ -6,6 +6,8 @@ import copy
 import json
 from pathlib import Path
 
+from app.services.flow_definitions.seeding import SEEDS_PATH
+from app.services.flow_seed_contract import definition_digest
 from app.services.workflow_runs.fragments.compiler import (
     COMPOSITION_SCHEMA,
     compile_composite,
@@ -23,7 +25,6 @@ from app.services.workflow_runs.fragments.format import (
 from app.services.workflow_runs.fragments.validation import validate_composition, validate_fragment_definition
 from app.services.workflow_runs.graph_validation import validate_phased_definition
 from app.services.workflow_runs.handoff.contract import canonical_hash
-from app.services.workflow_runs.seeding import SEEDS_PATH, definition_digest
 from tests.phased_seed_definitions import seed_definitions
 from tests.specification_engineering_graph_support import BASE_DIGEST, BASE_KEY
 

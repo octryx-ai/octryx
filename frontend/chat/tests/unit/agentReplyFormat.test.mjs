@@ -20,7 +20,7 @@ import * as replyFields from "../../src/admin/components/agentsTab/agentReplyFie
 import { replyFormatFromAgent } from "../../src/admin/components/agentsTab/agentReplyContract.ts";
 import { hydrateAgentFormState, resetAgentFormState } from "../../src/admin/hooks/useAdminAgentForms.helpers.ts";
 import { useAdminAgentForms } from "../../src/admin/hooks/useAdminAgentForms.ts";
-import { readJson } from "../../src/admin/utils/adminPanelHelpers.ts";
+import { readJson } from "../../src/features/format/adminPanelHelpers.ts";
 
 const require = createRequire(import.meta.url), ts = require("typescript");
 const { act } = TestRenderer;

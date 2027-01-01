@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Skill, SkillCategory, SkillVersion, WorkspaceCapabilityBinding, WorkspacePolicy
+from ..plugin_install_reads.skill_reach import outside_reach, skill_reach
 from .extension import SURFACE_PLATFORM_CHAT, SURFACES, normalize_extension
 
 KIND_SKILL_BINDING = "skill"
@@ -89,8 +90,6 @@ async def candidates(db: AsyncSession, *, project_id: str | None, surface: str,
     categories = {row.id: row for row in (await db.execute(select(SkillCategory))).scalars()}
     roles = {str(role).strip().lower() for role in user_roles or [] if str(role).strip()}
     agent_blocked = _agent_blocked(agent_definition) if surface == SURFACE_PLATFORM_CHAT else set()
-    from ..plugins.reach import outside_reach, skill_reach
-
     plugin_reach = await skill_reach(db)
     found: list[Candidate] = []
     for skill, version in rows:

@@ -1,24 +1,69 @@
-import { formatRelativeTime } from "../../utils/formatters";
+import { formatRelativeTime } from "../../../features/format/formatters";
+import { text, useLocale, type Locale } from "../../../i18n/index";
 import { AutomationIcon } from "../automation/AutomationIcon";
 import { DataTable, type DataTableColumn } from "../../../layout/DataTable";
-import { StatusLabel, type StatusTone } from "../../../layout/StatusLabel";
-import "../adminDetailFacts.css";
+import { StatusLabel } from "../../../layout/StatusLabel";
+import "../../../features/navigation/adminDetailFacts.css";
 import {
   outcomeLabel,
-  outcomeTone,
+  outcomeStatusTone,
   type InboundEvent,
-  type Tone,
 } from "./inboundWebhookModel";
 
-// The outcome's tone in the one state colour scale: a finished analysis is worth noticing, a started one is in
-// progress, a refused call failed, a webhook that waits for setup needs a person; the rest is neutral.
-const STATUS_TONES: Record<Tone, StatusTone> = { ok: "neutral", warn: "attention", error: "problem", muted: "neutral" };
+const receivedColumn = (locale: Locale): DataTableColumn<InboundEvent> => ({
+  key: "time",
+  header: text(locale, "Received", "Empfangen"),
+  nowrap: true,
+  render: (event) => formatRelativeTime(event.received_at),
+});
 
-export function outcomeStatusTone(outcome: string): StatusTone {
-  if (outcome === "completed") return "success";
-  if (outcome === "started") return "info";
-  return STATUS_TONES[outcomeTone(outcome)];
-}
+const webhookColumn = (locale: Locale): DataTableColumn<InboundEvent> => ({
+  key: "webhook",
+  header: "Webhook",
+  nowrap: true,
+  render: (event) => (
+    <span className="admin-detail-name">
+      <AutomationIcon kind={event.source_type || "generic"} small />
+      <span>{event.webhook_name || text(locale, "Removed webhook", "Entfernter Webhook")}</span>
+    </span>
+  ),
+});
+
+const alertColumns = (locale: Locale): DataTableColumn<InboundEvent>[] => [
+  {
+    key: "alert",
+    header: text(locale, "Alert", "Alarm"),
+    nowrap: true,
+    render: (event) => `${event.title || outcomeLabel(event.outcome, locale)}${event.is_test ? " (test)" : ""}`,
+  },
+  {
+    key: "message",
+    header: "Details",
+    grow: true,
+    render: (event) => <span title={event.error || undefined}>{event.message}</span>,
+  },
+  {
+    key: "outcome",
+    header: text(locale, "Outcome", "Ergebnis"),
+    nowrap: true,
+    render: (event) => (
+      <StatusLabel label={outcomeLabel(event.outcome, locale)} tone={outcomeStatusTone(event.outcome)} />
+    ),
+  },
+  {
+    key: "run",
+    header: text(locale, "Run", "Ausführung"),
+    nowrap: true,
+    render: (event) =>
+      event.session_id ? (
+        <a className="ds-link-button" href={`/chat?session_id=${encodeURIComponent(event.session_id)}`}>
+          {text(locale, "Open run", "Ausführung öffnen")}
+        </a>
+      ) : (
+        ""
+      ),
+  },
+];
 
 // Recent alerts as a compact table with their outcome in words, never as its code
 // ("rejected_replay" reads "Duplicate"); "Open run" goes to the run's conversation.
@@ -29,67 +74,15 @@ export function InboundEventRows({
   events: InboundEvent[];
   showWebhook?: boolean;
 }) {
-  const columns: DataTableColumn<InboundEvent>[] = [
-    {
-      key: "time",
-      header: "Received",
-      nowrap: true,
-      render: (event) => formatRelativeTime(event.received_at),
-    },
-    ...(showWebhook
-      ? [{
-          key: "webhook",
-          header: "Webhook",
-          nowrap: true,
-          render: (event: InboundEvent) => (
-            <span className="admin-detail-name">
-              <AutomationIcon kind={event.source_type || "generic"} small />
-              <span>{event.webhook_name || "Removed webhook"}</span>
-            </span>
-          ),
-        }]
-      : []),
-    {
-      key: "alert",
-      header: "Alert",
-      nowrap: true,
-      render: (event) => `${event.title || outcomeLabel(event.outcome)}${event.is_test ? " (test)" : ""}`,
-    },
-    {
-      key: "message",
-      header: "Details",
-      grow: true,
-      render: (event) => <span title={event.error || undefined}>{event.message}</span>,
-    },
-    {
-      key: "outcome",
-      header: "Outcome",
-      nowrap: true,
-      render: (event) => (
-        <StatusLabel label={outcomeLabel(event.outcome)} tone={outcomeStatusTone(event.outcome)} />
-      ),
-    },
-    {
-      key: "run",
-      header: "Run",
-      nowrap: true,
-      render: (event) =>
-        event.session_id ? (
-          <a className="ds-link-button" href={`/chat?session_id=${encodeURIComponent(event.session_id)}`}>
-            Open run
-          </a>
-        ) : (
-          ""
-        ),
-    },
-  ];
+  const locale = useLocale();
+  const columns = [receivedColumn(locale), ...(showWebhook ? [webhookColumn(locale)] : []), ...alertColumns(locale)];
   return (
     <DataTable<InboundEvent>
-      label="Alerts"
+      label={text(locale, "Alerts", "Alarme")}
       testId="inbound-events"
       rows={events}
       rowKey={(event) => event.id}
-      empty={{ text: "No alerts yet." }}
+      empty={{ text: text(locale, "No alerts yet.", "Noch keine Alarme.") }}
       columns={columns}
     />
   );

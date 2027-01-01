@@ -5,17 +5,8 @@ from sqlalchemy import select
 
 from ....models import WorkflowRunEvent
 from ..phase_outputs import output_hash
-from .artefact_contract import SNAPSHOT_EVENT, ArtefactUnavailableError, parse_verdict
+from .artefact_contract import SNAPSHOT_EVENT, ArtefactUnavailableError
 from .artefact_evidence import resolve_snapshot
-
-
-def evaluate(record):
-    if not record or record.get("mode") != "artefact" or record.get("binding_verified") is not True:
-        return "failed", "no current independent artifact review"
-    verdict = parse_verdict({key: record.get(key) for key in ("verdict", "summary", "findings")})
-    if verdict is None:
-        return "failed", "invalid artifact verdict"
-    return ("passed", "") if verdict.passed else ("failed", "; ".join(f.render() for f in verdict.findings))
 
 
 async def gate_record(db, run, gate):

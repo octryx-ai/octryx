@@ -8,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..project_activity import PROJECT_INACTIVE, project_is_inactive
 from ..run_admission.phased_catalog import published_phased_workflows
-
-EXPLICIT_WORKFLOW_SELECTION_SOURCE = "explicit_workflow_key"
-EXPLICIT_WORKFLOW_SELECTION_STATUS_UNKNOWN_KEY = "unknown_key"
+from ..workflow_selection.resolution_states import (
+    EXPLICIT_WORKFLOW_SELECTION_SOURCE,
+    EXPLICIT_WORKFLOW_SELECTION_STATUS_UNKNOWN_KEY,
+)
 
 
 async def list_published_workflow_definitions(
@@ -126,7 +127,8 @@ async def resolve_workflow_selection_for_turn(
         )
         if resolution.get("status") == "workflow_run_required":
             # A phased workflow is started, never refused: the turn waits for its one start confirmation.
-            from ..workflow_runs.engine import published_phased_flow
+            from app.services.workflow_run_contracts.published_flows import published_phased_flow
+
             from .proposal import explicit_phased_selection_resolution
 
             phased = await published_phased_flow(db, clean_workflow_key, project_id)

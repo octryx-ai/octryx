@@ -6,17 +6,14 @@ import re
 from dataclasses import replace
 from typing import Any
 
-from app.services.security_analyzer.contract import CAPABILITY_RULE_DETAIL_KEY, SecurityAnalyzerFinding
-from app.services.security_analyzer.helpers import (
-    _capability_type,
-    _command_text_and_tokens,
-    _contains_dangerous_pattern,
-)
+from app.services.command_analysis.command_parser import command_segments, writes_by_redirection
+from app.services.command_analysis.command_text import command_text_and_tokens
+from app.services.command_analysis.contract import CAPABILITY_RULE_DETAIL_KEY, SecurityAnalyzerFinding
+from app.services.security_analyzer.helpers import _capability_type, _contains_dangerous_pattern
+from app.tool_contracts.context import ToolContext
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only, kubectl_subcommand
 
 from ...services.exec_policy import get_effective_exec_policy_config
-from ...tools.context import ToolContext
-from ...tools.kubernetes_kubectl_argv import kubectl_is_read_only, kubectl_subcommand
-from ..agent_gateway.command_match import command_segments, writes_by_redirection
 from .invocation import read_only_invocation_refusal, segment_invocation_refusal
 from .read_only_git import git_read_refusal
 from .read_only_options import BOUND_READ_COMMANDS
@@ -31,7 +28,7 @@ async def _exec_policy_analyzer(
     context: ToolContext,
 ) -> SecurityAnalyzerFinding:
     capability = _capability_type(context)
-    command_text, tokens = _command_text_and_tokens(command)
+    command_text, tokens = command_text_and_tokens(command)
     project_id = str((context.project_config or {}).get("project_id") or "").strip() or None
     config = await get_effective_exec_policy_config(context.db, project_id=project_id)
     dangerous_pattern = _contains_dangerous_pattern(command_text, config["always_deny_patterns"])
@@ -216,7 +213,7 @@ def _diagnosis_rule_finding(
 def read_only_command_finding(
     command: str, config: dict[str, Any], *, kubectl_context_selectable: bool = False
 ) -> SecurityAnalyzerFinding:
-    command_text, tokens = _command_text_and_tokens(command)
+    command_text, tokens = command_text_and_tokens(command)
     # A shell command string: composition first, then kubectl's read-only rules or the command rules.
     return _diagnosis_rule_finding("run_cli_command", command, command_text, tokens, config,
                                    kubectl_context_selectable=kubectl_context_selectable)
@@ -256,7 +253,7 @@ async def _secret_access_analyzer(
     command: str | list[str],
     context: ToolContext,
 ) -> SecurityAnalyzerFinding:
-    command_text, _ = _command_text_and_tokens(command)
+    command_text, _ = command_text_and_tokens(command)
     for pattern, action, reason in _SECRET_PATTERNS:
         match = re.search(pattern, command_text, flags=re.IGNORECASE)
         if not match:

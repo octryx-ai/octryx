@@ -5,9 +5,9 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from app.connector_packs.servicenow.health import check as connection_test
 from app.services.connector_auth.atlassian_modes import AtlassianAuthConfigError
 from app.services.connector_auth.atlassian_validation import validate_auth_config
-from app.services.connector_test.servicenow import test_servicenow_connection as connection_test
 from app.services.knowledge.sources.sync.contract import (
     REASON_SCOPE_NOT_ALLOWED,
     REASON_SOURCE_CONTRACT_VIOLATION,

@@ -5,21 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.agent.runtime.runtime_errors import RUNTIME_ERROR_ALIAS_DENIED, RUNTIME_ERROR_DATA_POLICY_DENIED
-from app.services.execution_profile_status import EXECUTION_PROFILE_STATUS_ALLOWED
+from app.agent.contracts.runtime_errors import RUNTIME_ERROR_ALIAS_DENIED, RUNTIME_ERROR_DATA_POLICY_DENIED
 
+from .. import execution_gate_contract as rules
 from ..answer_evidence.record import read_answer_evidence
 from ..execution_profile_service import EXECUTION_PROFILE_VERSION
 from ..prompt_catalog import render_prompt
 from ..workflow_checks.results import read_workflow_checks
-from ..workflow_contracts.decisions import read_workflow_decision_request
-from .execution_gate import GATE_SOURCE_PROFILE, GATE_SOURCE_WORKFLOW_PROPOSAL, GATE_STATUS_NEEDS_CONFIRMATION
+from ..workflow_selection.decisions import read_workflow_decision_request
 from .turn_execution_snapshot import (
     RUNTIME_OUTCOME_FINISHED,
     RUNTIME_OUTCOME_KEY,
     RUNTIME_OUTCOME_STOPPED,
     RUNTIME_STOP_REASON_KEY,
-    UNKNOWN_VALUE,
     closed_value,
     read_agent_reply_contract,
     read_turn_execution_snapshot,
@@ -230,8 +228,7 @@ class TurnExecutionEvidence:
     model: Any
     context_snapshot: Any
     runtime_outcome: str
-    # The model gateway admission class that refused every runtime target of a
-    # failed dispatch (``product_run.turn_outcome.admission_refusal_of_trace``).
+    # The admission rule that refused every target for a failed dispatch.
     admission_refusal: str | None = None
     # A later trace of the same user turn exists; this trace is not terminal.
     intermediate: bool = False
@@ -244,7 +241,7 @@ class TurnExecutionEvidence:
     artifacts: tuple[TurnArtifactEvidence, ...] = field(default_factory=tuple)
     # The stamped Run/Attempt as stored, resolved owner-scoped (``turn_run_identity``).
     product_run: ResolvedTurnRun | None = None
-    # What content policies changed or refused in this turn (closed ``content_routing.notices``; final trace only).
+    # What content policies changed or refused in this turn (closed ``content_contract.notices``; final trace only).
     content_obligations: tuple[dict[str, Any], ...] = ()
     # The turn was held for a phased workflow's start and the person's Allow started its run (``phased_start``).
     workflow_run_started: bool = False
@@ -261,7 +258,7 @@ def runtime_outcome_from_trace(context_snapshot: Any, raw_output: Any) -> str:
         return "finished"
     if snapshot is not None and snapshot[RUNTIME_OUTCOME_KEY] == RUNTIME_OUTCOME_STOPPED:
         return "stopped"
-    return UNKNOWN_VALUE
+    return rules.UNKNOWN_VALUE
 
 
 # A Mac turn's trace (devices/run_trace.py) has no execution snapshot: the device reports the outcome itself
@@ -385,7 +382,7 @@ def _allowed_turn_state(
     pending = [item for item in approvals if item["status"] == "pending"]
     if pending:
         return "approval_pending"
-    if any(item["status"] == UNKNOWN_VALUE for item in approvals):
+    if any(item["status"] == rules.UNKNOWN_VALUE for item in approvals):
         return "approval_state_unknown"
     if read_workflow_decision_request(evidence.decision_request) is not None:
         return "workflow_decision_requested"
@@ -450,21 +447,24 @@ def _reason_code(
     if gate["allowed"]:
         # An allowed gate must agree with an allowed v1 profile; anything else is
         # corrupted state and must never render as a finished turn.
-        if profile["status"] != EXECUTION_PROFILE_STATUS_ALLOWED or profile["version"] != EXECUTION_PROFILE_VERSION:
+        if (profile["status"] != rules.EXECUTION_PROFILE_STATUS_ALLOWED
+                or profile["version"] != EXECUTION_PROFILE_VERSION):
             return "inconsistent_snapshot"
         return _allowed_turn_state(evidence, approvals, snapshot)
-    if gate["decision_source"] == GATE_SOURCE_PROFILE and gate["status"] in _GATE_BLOCKED_STATES:
+    if gate["decision_source"] == rules.GATE_SOURCE_PROFILE and gate["status"] in _GATE_BLOCKED_STATES:
         if profile["status"] != gate["status"]:
             return "inconsistent_snapshot"
         if gate["status"] == "needs_clarification" and read_workflow_decision_request(evidence.decision_request):
             # The gate held the turn for a closed workflow decision: offer its options.
             return "workflow_decision_requested"
         return f"gate_{gate['status']}"
-    if gate["decision_source"] == GATE_SOURCE_WORKFLOW_PROPOSAL and gate["status"] == GATE_STATUS_NEEDS_CONFIRMATION:
+    if (gate["decision_source"] == rules.GATE_SOURCE_WORKFLOW_PROPOSAL
+            and gate["status"] == rules.GATE_STATUS_NEEDS_CONFIRMATION):
         # The proposal gate blocks an otherwise allowed profile, and only for a recorded
         # pending proposal; anything else is corrupted state.
         proposal = snapshot.get("workflow_proposal") or {}
-        if profile["status"] != EXECUTION_PROFILE_STATUS_ALLOWED or proposal.get("status") != "needs_confirmation":
+        if (profile["status"] != rules.EXECUTION_PROFILE_STATUS_ALLOWED
+                or proposal.get("status") != "needs_confirmation"):
             return "inconsistent_snapshot"
         # A held turn whose run has started no longer waits for confirmation.
         if evidence.workflow_run_started:

@@ -11,7 +11,7 @@ import pytest
 import app.services.content_security.model_call_outcome as model_call_module
 import app.services.content_security.model_call_scope as model_call_scope_module
 from app.services.content_detection.masking import WITHHELD_TEXT
-from app.services.content_security.handling import plan_for
+from app.services.content_handling.plan import plan_for
 from tests.content_security.model_call_driver_support import DIRECT, DRIVERS, Reply
 from tests.model_gateway.conftest import ALIAS
 
@@ -119,7 +119,7 @@ SECRET_FIELD = "password: hunter22!"
 
 
 def test_a_request_that_was_not_sent_has_no_record_and_a_refused_one_claims_only_refuse(monkeypatch):
-    from app.services.content_security.handling import SURFACE_PLATFORM
+    from app.services.content_handling.plan import SURFACE_PLATFORM
     from app.services.content_security.model_call_outcome import CallOutcome
 
     entries = _plan(monkeypatch, {})

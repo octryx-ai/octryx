@@ -13,10 +13,19 @@ from sqlalchemy.orm import selectinload
 
 from ...models import CodeRepository
 from ...time_utils import utc_now
+from ..project_resource_policy import repository_operation_policy, require_repository_operation
 from .graph_admin import get_code_graph_admin_status_for_repository
 from .storage_capabilities import detect_code_intelligence_capabilities
 from .storage_repository import _serialize_repository
-from .storage_runtime import _normalize_repository_payload, _repository_storage_dir
+from .storage_runtime import _normalize_repository_payload, repository_storage_dir
+
+
+def can_read_repository(repo: CodeRepository) -> bool:
+    return repository_operation_policy(repo)["read"]
+
+
+def require_read_repository(repo: CodeRepository) -> None:
+    require_repository_operation(repo, "read")
 
 
 async def list_code_repositories(db: AsyncSession, *, project_id: str | None = None) -> list[dict[str, Any]]:
@@ -100,6 +109,6 @@ async def delete_code_repository(db: AsyncSession, repository_id: str) -> None:
     repo = await get_code_repository(db, repository_id)
     await db.delete(repo)
     await db.commit()
-    storage = _repository_storage_dir(repository_id)
+    storage = repository_storage_dir(repository_id)
     if storage.exists():
         shutil.rmtree(storage, ignore_errors=True)

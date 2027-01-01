@@ -36,7 +36,8 @@ async def commands_for(db: AsyncSession, run: WorkflowRun) -> tuple[list[str], l
 
 
 async def environment_file_for(db: AsyncSession, run: WorkflowRun) -> dict[str, str] | None:
-    from .platform.repo_ref import _record, _setup, parse_repository
+    from ..repository_identity import parse_repository
+    from .platform.repo_ref import _record, _setup
     from .workspace.run_app import record_default, run_environment_file
     from .workspace.spec import app_folder, environment_file_of
 
@@ -108,26 +109,37 @@ async def start(db: AsyncSession, run: WorkflowRun, node: PhasedNode) -> tuple[T
 
 def follows(graph: Any, node_id: str, environment: Any) -> bool:
     # A review, confirmation or other node in between ends the walk: what stands before it is judged by its own Stop.
-    from .graph import EDGE_LOOP, NODE_PARALLEL, NODE_PHASE, NODE_PLATFORM_ACTION
-
     environment = environment if isinstance(environment, dict) else {}
     if not environment.get("environment_file") and not any(
             str(environment.get(key) or "").strip() for key in ("test", "system_test")):
         return False
-    nodes = dict(getattr(graph, "nodes", None) or {})
-    edges = [edge for edge in getattr(graph, "edges", None) or [] if getattr(edge, "kind", None) != EDGE_LOOP]
+    return pipeline_reachable(graph, node_id, cross_gates=False)
+
+
+def pipeline_reachable(graph: Any, node_id: str, *, cross_gates: bool) -> bool:
+    from .graph import EDGE_LOOP, NODE_GATE, NODE_PARALLEL, NODE_PHASE, NODE_PLATFORM_ACTION
+
+    through = {NODE_PHASE, NODE_PARALLEL}
+    if cross_gates:
+        through.add(NODE_GATE)
+    nodes = getattr(graph, "nodes", None) or {}
+    successors: dict[str, list[str]] = {}
+    for edge in getattr(graph, "edges", None) or []:
+        if getattr(edge, "kind", None) != EDGE_LOOP:
+            successors.setdefault(edge.source, []).append(edge.target)
     seen, frontier = {node_id}, [node_id]
     while frontier:
-        source = frontier.pop()
-        for edge in edges:
-            target = nodes.get(edge.target) if edge.source == source else None
-            if target is None or edge.target in seen:
+        for target_id in successors.get(frontier.pop(), ()):
+            if target_id in seen:
+                continue
+            seen.add(target_id)
+            target = nodes.get(target_id)
+            if target is None:
                 continue
             if target.kind == NODE_PLATFORM_ACTION and target.config.get("action") == ACTION:
                 return True
-            if target.kind in (NODE_PHASE, NODE_PARALLEL):  # an item's Stop is advisory like a phase's
-                seen.add(edge.target)
-                frontier.append(edge.target)
+            if target.kind in through:
+                frontier.append(target_id)
     return False
 
 
@@ -168,5 +180,5 @@ def run_view(run: WorkflowRun) -> dict[str, Any] | None:
             **({"environment_file": current["environment_file"]} if current.get("environment_file") else {})}
 
 
-__all__ = ["ACTION", "CONTEXT_KEY", "commands_for", "contract_view", "environment_file_for", "follows", "run_view",
-           "start", "state"]
+__all__ = ["ACTION", "CONTEXT_KEY", "commands_for", "contract_view", "environment_file_for", "follows",
+           "pipeline_reachable", "run_view", "start", "state"]

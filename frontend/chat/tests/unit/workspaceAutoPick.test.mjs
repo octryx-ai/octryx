@@ -5,6 +5,7 @@ import { test, beforeEach } from "node:test";
 import fs from "node:fs";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
+import { load, text as nodeText } from "./renderGuardHarness.mjs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { act } = TestRenderer;
@@ -21,9 +22,9 @@ function installWindow(href) {
   return win;
 }
 
-const { useActiveWorkspace, automaticWorkspaceIdOf } = await import("../../src/chat/useActiveWorkspace.ts");
-const { setActiveWorkspaceUser, storeWorkspacePreference } = await import("../../src/chat/activeWorkspace.ts");
-const { ChooseWorkspaceLine } = await import("../../src/chat/workspace/ChooseWorkspaceLine.ts");
+const { useActiveWorkspace, automaticWorkspaceIdOf } = await import("../../src/features/workspace/useActiveWorkspace.ts");
+const { setActiveWorkspaceUser, storeWorkspacePreference } = await import("../../src/features/workspace/activeWorkspace.ts");
+const { ChooseWorkspaceLine } = await import("../../src/features/workspace/ChooseWorkspaceLine.ts");
 
 function mount(projects, fallbackId) {
   let current;
@@ -106,13 +107,31 @@ test("the inline choice lists the Workspaces and sets the one global context", (
   act(() => renderer.unmount());
 });
 
-test("no page keeps a bare 'Select a workspace' sentence; the rail switch carries a visible word", () => {
+test("no page keeps a bare 'Select a workspace' sentence; the switch names the active workspace and labels its menu", () => {
   for (const file of ["src/chat/knowledge/KnowledgeAreaWorkspace.tsx", "src/chat/agents/AgentsAreaWorkspace.tsx",
     "src/chat/work/WorkAreaWorkspace.tsx", "src/chat/coding/CodingWorkspaceEntry.tsx"]) {
     const source = fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /Select a [Ww]orkspace to/, file);
     assert.match(source, /ChooseWorkspaceLine/, file);
   }
-  const rail = fs.readFileSync(new URL("../../src/chat/workspace/GlobalWorkspaceSwitch.tsx", import.meta.url), "utf8");
-  assert.match(rail, /global-workspace__caption[^>]*>Workspace</);
+  const projects = (count) => Array.from({ length: count }, (_, i) => ({ id: `ws-${i}`, name: `Team ${i}` }));
+  const openSwitch = (href, count) => {
+    const window = installWindow(href);
+    const { GlobalWorkspaceSwitch } = load("chat/workspace/GlobalWorkspaceSwitch.tsx", {}, {
+      window, document: { activeElement: null, documentElement: {} }, CustomEvent });
+    let view;
+    act(() => { view = TestRenderer.create(createElement(GlobalWorkspaceSwitch, { projects: projects(count) })); });
+    const ofClass = (name) => view.root.findAll((node) => typeof node.type === "string" && node.props.className === name);
+    const named = nodeText(ofClass("global-workspace__name")[0]);
+    act(() => ofClass("global-workspace__button")[0].props.onClick());
+    return { view, ofClass, named };
+  };
+  const none = openSwitch("http://localhost/chat?area=work", 2);
+  assert.equal(none.named, "No workspace");
+  assert.equal(nodeText(none.ofClass("global-workspace__heading")[0]), "Workspace");
+  act(() => none.view.unmount());
+  const chosen = openSwitch("http://localhost/chat?area=work&workspace_id=ws-1", 6);
+  assert.equal(chosen.named, "Team 1");
+  assert.equal(chosen.ofClass("global-workspace__search")[0].props["aria-label"], "Search workspaces");
+  act(() => chosen.view.unmount());
 });

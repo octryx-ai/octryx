@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from octryx_workflow import TurnHandle
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models import Session, WorkflowRun
 from ..records import record_event
-from ..states import STATUS_RUNNING
+from ..states import STATUS_PAUSED, STATUS_RUNNING, STATUS_WAITING
 from . import WORK_KEY, work_of
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,6 @@ logger = logging.getLogger(__name__)
 WAKE_KEY = "coordinator_wake"  # {"pending": [message ids], "woken": [message ids], "job_id", "at"}
 EVENT_WOKEN = "coordinator_woken"
 EVENT_WAKE_REFUSED = "coordinator_wake_refused"
-PROVENANCE = "teamwork_coordinator_wake"
 
 
 def at_parallel_work(run: WorkflowRun) -> bool:
@@ -34,7 +34,7 @@ async def coordinator_hash(db: AsyncSession, run: WorkflowRun) -> str | None:
     session_id = work.get("coordinator_session_id")
     session = await db.get(Session, str(session_id)) if session_id else None
     from ...agent_gateway.presence import session_key_hash
-    from ...agent_gateway.sessions import SESSION_KEY_METADATA
+    from ...gateway_contract.agent import SESSION_KEY_METADATA
 
     key = str(dict(session.metadata_ or {}).get(SESSION_KEY_METADATA) or "") if session is not None else ""
     return session_key_hash(key) if key else None
@@ -98,67 +98,72 @@ def _prompt(run: WorkflowRun, message_ids: list[str]) -> str:
                     open_items=", ".join(open_items) or "none")
 
 
-async def _coordinator_session(db: AsyncSession, run: WorkflowRun, target: dict[str, Any]) -> str:
-    from ..octryx.phase_sessions import _node_session, _pass_session, _session_here
-
-    plan_node = str(work_of(run).get("plan_node") or "")
-    entry = _node_session(run, plan_node)
-    if not entry:
-        last = await _pass_session(db, run)
-        entry = last if last is not None and last.get("node_id") == plan_node else {}
-    return await _session_here(db, entry, target)
-
-
 async def start_pending_wake(db: AsyncSession, run: WorkflowRun) -> str | None:
+    # The caller claimed the run (``lock_run``): two reports never start two turns for the same messages.
     wake = _wake(run)
     pending = [str(value) for value in wake.get("pending") or []]
     if not pending:
         return None
     if not at_parallel_work(run):
+        if run.status in (STATUS_PAUSED, STATUS_WAITING):
+            return None  # held, not over: the messages wait until the run goes on
         _set_wake(run, {**wake, "pending": []})
         return None
     from app.services.devices.job_state import ACTIVE_STATUSES
 
-    from ...devices.chat_turn import DeviceTurnStarted, start_device_turn
     from ...devices.jobs import thread_job
-    from ..graph import graph_for_run
     from ..octryx.continuation_marker import _device_target
-    from ..octryx.turn_settings import _with_run_settings
-    from ..records import main_session_id
+    from .coordinator_turn import current_thread, undelivered
 
-    thread_id = await main_session_id(db, run)
-    thread = await db.get(Session, thread_id) if thread_id else None
+    thread = await current_thread(db, run)
     target = _device_target(thread)
     if target is None:
         _set_wake(run, {**wake, "pending": []})
         return None
+    fresh = await undelivered(db, run, thread, pending)
+    if fresh != pending:
+        delivered = pending[:len(pending) - len(fresh)]
+        wake = {**wake, "pending": fresh, "woken": [*(wake.get("woken") or []), *delivered]}
+        _set_wake(run, wake)
+        if not fresh:
+            return None
     busy = await thread_job(db, thread.id)
-    if busy is not None and busy.status in ACTIVE_STATUSES:
-        return None  # deferred: starts when that job ends (main_turn_ended)
-    plan = (await graph_for_run(db, run)).nodes.get(str(work_of(run).get("plan_node") or ""))
-    if plan is not None:
-        target = await _with_run_settings(db, run, plan, target)
-    resume = await _coordinator_session(db, run, target)
+    if busy is not None:
+        await db.refresh(busy)
+        if busy.status in ACTIVE_STATUSES:
+            return None  # deferred: starts when that job ends (main_turn_ended)
+    try:
+        # The job and the record that its messages were sent stand or fall together.
+        async with db.begin_nested():
+            return await _dispatch(db, run, thread, target, wake, fresh)
+    except Exception:
+        await db.refresh(run)
+        await db.refresh(thread)
+        raise
+
+
+async def _dispatch(db: AsyncSession, run: WorkflowRun, thread: Session, target: dict[str, Any],
+                    wake: dict[str, Any], pending: list[str]) -> str | None:
+    from ....time_utils import utc_now
+    from ..octryx.turn_offered import offered_after_commit
     from ..run_texts import run_texts
+    from .coordinator_turn import start_coordinator_turn
 
     async with run_texts(db, run):
         prompt = _prompt(run, pending)
-    started = await start_device_turn(
-        db, user_id=thread.user_id, prompt=prompt, target=target, session_id=thread.id,
-        fresh_session=not resume, resume_session_id=resume,
-        idempotency_key=f"{PROVENANCE}:{run.id}:{pending[-1]}"[:100])
     node_id = run.current_node_id
-    if not isinstance(started, DeviceTurnStarted):
+    started, resumed = await start_coordinator_turn(db, run, thread, target, prompt=prompt,
+                                                    newest_message_id=pending[-1])
+    if not isinstance(started, TurnHandle):
         # Offline, paused or refused: the messages wait; the next post or job end tries again.
         record_event(db, run, EVENT_WAKE_REFUSED, node_id=node_id, detail={"reason": started.reason,
                                                                              "message_ids": pending})
         return None
-    from ....time_utils import utc_now
-
     _set_wake(run, {"pending": [], "woken": [*(wake.get("woken") or []), *pending], "job_id": started.job_id,
                     "at": utc_now().isoformat()})
     record_event(db, run, EVENT_WOKEN, node_id=node_id, detail={"job_id": started.job_id, "message_ids": pending,
-                                                                "resumed": bool(resume)})
+                                                                "resumed": resumed})
+    await offered_after_commit(db, started.job_id)
     return started.job_id
 
 

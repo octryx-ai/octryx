@@ -1,4 +1,5 @@
 // Engineering knowledge packs: the quality summary of a pack version.
+import { text as t, useLocale } from "../../i18n/index";
 import type { EngineeringKnowledgePackVersion } from "../types/engineeringKnowledgeTypes";
 import { BlockersList } from "./EngineeringKnowledgeManifestView";
 
@@ -18,6 +19,7 @@ export function VersionQualitySummary({
 }: {
   version: EngineeringKnowledgePackVersion;
 }) {
+  const locale = useLocale();
   const report = version.quality_report || {};
   const blockers =
     (report as { blockers?: Array<{ code?: string; message?: string }> })
@@ -30,11 +32,11 @@ export function VersionQualitySummary({
         color: "var(--text-muted)",
       }}
     >
-      Quality: archived sources{" "}
-      {qualityMetric(report, "archived_source_count", version.source_count)} ·
-      items{" "}
-      {qualityMetric(report, "retrievable_item_count", version.item_count)} ·
-      item evidence{" "}
+      {t(locale, "Quality: archived sources", "Qualität: archivierte Quellen")}{" "}
+      {qualityMetric(report, "archived_source_count", version.source_count)}
+      {t(locale, " · items", " · Einträge")}{" "}
+      {qualityMetric(report, "retrievable_item_count", version.item_count)}
+      {t(locale, " · item evidence", " · Einträge mit Nachweis")}{" "}
       {qualityMetric(
         report,
         "item_evidence_complete_count",

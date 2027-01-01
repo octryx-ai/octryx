@@ -7,15 +7,15 @@ from sqlalchemy import select
 
 from app.models import ChannelConfig, Project, Session, Task, TaskRun, ToolCall, User
 from app.scheduler.output.channel_output import deliver_task_output_channel
-from app.web import _context as web_context
-from app.web._helpers.tool_call_serialization import _serialize_tool_call
+from app.services import workspace_root_service
+from app.web.chat._tool_calls import serialize_tool_call
 from tests.conftest import ADMIN_PASSWORD
 
 
 def test_serialize_tool_call_infers_artifact_from_stdout(tmp_path, monkeypatch):
     artifact = tmp_path / "commits_by_author.png"
     artifact.write_bytes(b"fake-png-data")
-    monkeypatch.setattr(web_context, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(workspace_root_service, "APP_WORKSPACE_ROOT", tmp_path)
 
     tool_call = ToolCall(
         id=str(uuid.uuid4()),
@@ -28,7 +28,7 @@ def test_serialize_tool_call_infers_artifact_from_stdout(tmp_path, monkeypatch):
         duration_ms=120,
     )
 
-    payload = _serialize_tool_call(tool_call)
+    payload = serialize_tool_call(tool_call)
     assert len(payload["artifacts"]) == 1
     assert payload["artifacts"][0]["name"] == "commits_by_author.png"
     assert payload["artifacts"][0]["mediaType"] == "image/png"
@@ -59,7 +59,7 @@ def test_serialize_tool_call_exposes_execution_events():
         duration_ms=140,
     )
 
-    payload = _serialize_tool_call(tool_call)
+    payload = serialize_tool_call(tool_call)
 
     assert payload["executionEvent"] == event
     assert payload["executionEvents"] == [{"status": "started"}, event]
@@ -89,7 +89,7 @@ def test_serialize_tool_call_exposes_execution_event_from_externalized_preview()
         duration_ms=20,
     )
 
-    payload = _serialize_tool_call(tool_call)
+    payload = serialize_tool_call(tool_call)
 
     assert payload["executionEvent"] == event
 

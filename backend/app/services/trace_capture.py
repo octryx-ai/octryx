@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .observability.run_capture import DEFAULT_MODE
+from .run_records.capture import DEFAULT_MODE
 
 TRACE_CAPTURE_PROJECT_CONFIG_KEY = "trace_capture"
 

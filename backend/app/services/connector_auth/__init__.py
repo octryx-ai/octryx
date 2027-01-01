@@ -1,1 +1,5 @@
-"""Connector authentication: the credential modes of the Atlassian and ServiceNow connectors."""
+"""Shared credential contracts and installed provider implementations."""
+
+from app.connector_registry import provider_paths
+
+__path__.extend(provider_paths(__name__))

@@ -7,14 +7,18 @@ from typing import Any
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import AuditLog, Session, SessionCollaborator, SessionHandover, User, WorkflowRun
+from ...models import AuditLog, DeviceJob, Session, SessionCollaborator, SessionHandover, User, WorkflowRun
 from ...time_utils import utc_now
-from ..project.private_workspace import refuse_foreign_private
+from ..access_control import get_project_role_for_user
+from ..attention_nudges import nudge_after_commit
+from ..authorization.authority import PROJECT_ADMIN_ROLES
+from ..session_contracts.handover import STATUS_ACCEPTED, STATUS_PENDING
 from ..team_notification import create_notification
-from .handover_pool import STATUS_PENDING, entry_needs, is_member
+from ..workspace_access.private_workspace import refuse_foreign_private
+from .handover_pool import EngineLookup, entry_needs, is_member
 
-STATUS_ACCEPTED, STATUS_DECLINED, STATUS_WITHDRAWN = "accepted", "declined", "withdrawn"
-SOURCE_HOLDER, SOURCE_ADMIN, SOURCE_SEAT = "holder", "admin", "seat_required"
+STATUS_DECLINED, STATUS_WITHDRAWN = "declined", "withdrawn"
+SOURCE_HOLDER, SOURCE_ADMIN = "holder", "admin"
 
 
 class HandoverError(ValueError):
@@ -46,14 +50,14 @@ async def _withdraw_open(db: AsyncSession, session_id: str) -> None:
 
 
 async def _source(db: AsyncSession, session: Session, run: WorkflowRun | None, user: User, to_pool: bool) -> str:
-    from ..agent_board.messages import is_workspace_admin
     from ..workflow_runs.records import WorkflowRunError
     from ..workflow_runs.run_move import check_handover_request
 
     holder = (run.requested_by if run is not None else session.user_id) == user.id
     if holder:
         return SOURCE_HOLDER
-    if to_pool and session.project_id and await is_workspace_admin(db, user.id, session.project_id):
+    if (to_pool and session.project_id
+            and await get_project_role_for_user(db, user.id, session.project_id) in PROJECT_ADMIN_ROLES):
         return SOURCE_ADMIN  # an absent person's session goes into the pool
     if run is not None:
         try:
@@ -64,10 +68,10 @@ async def _source(db: AsyncSession, session: Session, run: WorkflowRun | None, u
     raise HandoverError("not_holder", "Only the session's holder hands it over.", 403)
 
 
-async def hand_over(db: AsyncSession, *, user: User, session_id: str | None = None, run_id: str | None = None,
-                    to_user_id: str | None = None, reason: str | None = None,
+async def hand_over(db: AsyncSession, *, user: User, engine_of: EngineLookup, session_id: str | None = None,
+                    run_id: str | None = None, to_user_id: str | None = None, reason: str | None = None,
                     context_summary: str | None = None) -> SessionHandover:
-    from ..workflow_runs.records import main_session_id
+    from app.services.workflow_run_contracts.session_runs import main_session_id
 
     run = await db.get(WorkflowRun, run_id) if run_id else None
     if run_id and run is None:
@@ -83,7 +87,8 @@ async def hand_over(db: AsyncSession, *, user: User, session_id: str | None = No
     await _withdraw_open(db, session.id)
     row = SessionHandover(session_id=session.id, run_id=run.id if run is not None else None,
                           from_user_id=session.user_id, to_user_id=to_user_id, source=source,
-                          needs=await entry_needs(db, session, run), reason=(reason or "").strip()[:500] or None,
+                          needs=await entry_needs(db, session, run, engine_of=engine_of),
+                          reason=(reason or "").strip()[:500] or None,
                           context_summary=(context_summary or "").strip() or None, status=STATUS_PENDING)
     db.add(row)
     await db.flush()
@@ -93,7 +98,6 @@ async def hand_over(db: AsyncSession, *, user: User, session_id: str | None = No
 
 async def _announce(db: AsyncSession, row: SessionHandover, session: Session, run: WorkflowRun | None, *,
                     actor_id: str) -> None:
-    from ..attention.stream import nudge_after_commit
     from ..workflow_runs.run_move import note_handover
 
     if run is not None:
@@ -107,24 +111,6 @@ async def _announce(db: AsyncSession, row: SessionHandover, session: Session, ru
                                   link=f"/chat?session_id={session.id}", project_id=session.project_id,
                                   payload={"session_id": session.id, "handover_id": row.id})
         nudge_after_commit(db, row.to_user_id, event="handover_requested")
-
-
-async def open_seat_entry(db: AsyncSession, run: WorkflowRun, needs: dict[str, str]) -> None:
-    from ..workflow_runs.records import main_session_id
-
-    session_id = await main_session_id(db, run)
-    if not session_id or (await db.execute(select(SessionHandover.id).where(
-            SessionHandover.run_id == run.id, SessionHandover.status == STATUS_PENDING))).first() is not None:
-        return
-    db.add(SessionHandover(session_id=session_id, run_id=run.id, from_user_id=str(run.requested_by),
-                           source=SOURCE_SEAT, needs=needs, status=STATUS_PENDING,
-                           reason="The run needs a seat that only a person's device holds."))
-
-
-async def close_run_entries(db: AsyncSession, run: WorkflowRun, *, user_id: str) -> None:
-    await db.execute(update(SessionHandover).where(SessionHandover.run_id == run.id,
-                                                   SessionHandover.status == STATUS_PENDING)
-                     .values(status=STATUS_ACCEPTED, to_user_id=user_id, resolved_at=utc_now()))
 
 
 async def _pending(db: AsyncSession, handover_id: str, user: User) -> tuple[SessionHandover, Session]:
@@ -155,11 +141,10 @@ async def _claim(db: AsyncSession, row: SessionHandover, user: User) -> None:
 
 
 async def _idle_job(db: AsyncSession, session_id: str) -> Any:
-    from ..devices.job_state import BUSY_STATUSES
     from ..devices.jobs import thread_job
 
     job = await thread_job(db, session_id)
-    if job is not None and job.status in BUSY_STATUSES:
+    if job is not None and job.status in DeviceJob.BUSY_STATUSES:
         raise HandoverError("runtime_busy", "A turn of this session is still running: its holder stops it or it ends "
                                             "first.", 409)
     return job
@@ -236,5 +221,5 @@ async def my_handovers(db: AsyncSession, user: User, *, status: str | None = Non
     return [serialize_handover(row) for row in rows]
 
 
-__all__ = ["HandoverError", "close_run_entries", "decline", "hand_over", "my_handovers", "open_seat_entry",
+__all__ = ["HandoverError", "decline", "hand_over", "my_handovers",
            "serialize_handover", "take"]

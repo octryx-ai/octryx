@@ -5,15 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from app.services.connector_auth.atlassian_modes import AUTH_MODES as ATLASSIAN_AUTH_MODES
-from app.services.connector_auth.atlassian_modes import MODE_OIDC_CLIENT_CREDENTIALS as ATLASSIAN_OIDC
-from app.services.connector_auth.atlassian_validation import mode_credential_fields as atlassian_mode_fields
+from app.connector_registry import provider_modules, providers, resolve
 
-from ..connector_auth.oidc_client_credentials import product_fields
-from ..connector_auth.servicenow import AUTH_MODES as SERVICENOW_AUTH_MODES
-from ..connector_auth.servicenow import MODE_OIDC_CLIENT_CREDENTIALS as SERVICENOW_OIDC
-from ..connector_auth.servicenow import OIDC_FIELDS as SERVICENOW_OIDC_FIELDS
-from ..connector_auth.servicenow import mode_credential_fields as servicenow_mode_fields
 from ..named_connections.descriptor import ConnectorDescriptor
 from ..named_connections.grants import has_credentials
 from ..secret import secret_ref_field_name
@@ -21,34 +14,15 @@ from ..secret import secret_ref_field_name
 KindFields = dict[str, tuple[frozenset[str], frozenset[str]]]  # kind -> (required, optional)
 KIND_TOKEN = "token"
 KIND_NONE = "none"
-PUBLIC_TYPES = frozenset({"github"})
+PUBLIC_TYPES = frozenset(k for k, p in provider_modules("policy", point="tools.policy").items()
+                         if getattr(p, "PUBLIC_READ", False))
 CODE_LEVEL_REQUIRES_CREDENTIALS = "agent_tools_level_requires_credentials"
 
 
-def _atlassian(connector: str) -> KindFields:
-    table: KindFields = {}
-    for mode in ATLASSIAN_AUTH_MODES:
-        required, optional = set(atlassian_mode_fields(connector, mode) or ()), set()
-        if mode == ATLASSIAN_OIDC:
-            oidc = product_fields(connector)
-            required.add(oidc.token_url)
-            optional |= {oidc.scope, oidc.audience, oidc.client_auth}
-        table[mode] = (frozenset(required), frozenset(optional))
-    return table
-
-
-def _servicenow() -> KindFields:
-    oidc = SERVICENOW_OIDC_FIELDS
-    return {mode: (frozenset(servicenow_mode_fields(mode) or ()),
-                   frozenset({oidc.scope, oidc.audience, oidc.client_auth}) if mode == SERVICENOW_OIDC else frozenset())
-            for mode in SERVICENOW_AUTH_MODES}
-
-
 def kind_fields(connector: str) -> KindFields | None:
-    if connector in ("jira", "confluence", "bitbucket"):
-        return _atlassian(connector)
-    if connector == "servicenow":
-        return _servicenow()
+    spec = providers().get(connector)
+    if spec and spec.auth_fields:
+        return resolve(spec.auth_fields)()
     return None
 
 

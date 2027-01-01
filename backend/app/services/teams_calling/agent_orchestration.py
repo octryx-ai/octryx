@@ -13,7 +13,7 @@ from app.services.prompt_catalog.out_of_turn import prompt_set_for
 
 from ...models import ChannelConfig
 from ...services.call_agent import get_call_agent_config
-from .call_session_state import get_call_state
+from ..teams_call_state.call_transcript import get_call_state
 
 logger = logging.getLogger(__name__)
 

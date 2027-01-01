@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ...models import WorkflowRun
-from ..agent_gateway.tool_check import runs_shell
+from ..gateway_contract.shell_tools import runs_shell
 
 
 def _test_command(run: WorkflowRun) -> tuple[str, str]:

@@ -82,7 +82,7 @@ async def test_an_explicitly_chosen_agent_brings_no_default_workflow(db):
 async def test_a_turn_in_one_workspace_never_runs_or_mentions_another_workspaces_agent(db):
     from app.services.session.turn_agent_mention import resolve_mentioned_agent_id
     from app.services.session.turn_agent_selection import resolve_turn_agent_definition
-    from app.services.session.turn_refusals import TurnRefusedError
+    from app.services.session_contracts.turn_refusals import TurnRefusedError
 
     member = await make_user(db, label="two-ws-member")
     project_a, project_b = await make_project(db), await make_project(db)

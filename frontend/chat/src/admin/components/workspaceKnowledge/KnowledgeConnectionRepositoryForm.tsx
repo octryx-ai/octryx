@@ -1,5 +1,5 @@
-import { ACCESS_MODE_LABEL } from "./connectorTypes";
-import type { AccessMode } from "./connectorTypes";
+import { ACCESS_MODE_LABEL } from "../../../features/workspaceKnowledge/connectorTypes";
+import type { AccessMode } from "../../../features/workspaceKnowledge/connectorTypes";
 import type { RepositoryConnection } from "./connectionRepositoriesApi";
 import { repositoryConnectorKey, saveResultText } from "./connectionRepositoryModel";
 import type { WorkspaceSaveResult } from "./connectionRepositoryModel";

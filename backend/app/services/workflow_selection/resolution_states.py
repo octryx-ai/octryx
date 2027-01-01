@@ -1,0 +1,25 @@
+"""The sources and states of a routing resolution that decide which workflow a turn selected."""
+
+from __future__ import annotations
+
+EXPLICIT_WORKFLOW_SELECTION_SOURCE = "explicit_workflow_key"
+EXPLICIT_WORKFLOW_SELECTION_STATUS_UNKNOWN_KEY = "unknown_key"
+
+PLATFORM_WORKFLOW_SELECTION_SOURCE = "platform_service"
+PLATFORM_WORKFLOW_SELECTION_STATUS = "selected"
+
+WORKFLOW_PROPOSAL_KEY = "workflow_proposal"
+WORKFLOW_PROPOSAL_SOURCE = "workflow_proposal"
+STATUS_NEEDS_CONFIRMATION = "needs_confirmation"
+STATUS_DISABLED = "disabled"
+
+__all__ = [
+    "EXPLICIT_WORKFLOW_SELECTION_SOURCE",
+    "EXPLICIT_WORKFLOW_SELECTION_STATUS_UNKNOWN_KEY",
+    "PLATFORM_WORKFLOW_SELECTION_SOURCE",
+    "PLATFORM_WORKFLOW_SELECTION_STATUS",
+    "STATUS_DISABLED",
+    "STATUS_NEEDS_CONFIRMATION",
+    "WORKFLOW_PROPOSAL_KEY",
+    "WORKFLOW_PROPOSAL_SOURCE",
+]

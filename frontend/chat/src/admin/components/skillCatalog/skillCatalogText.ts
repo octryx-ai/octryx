@@ -1,0 +1,107 @@
+// The words of the Skills page (header, tabs, catalog) in both languages. Skill names, descriptions, tags, categories
+// and source labels are data.
+import type { Locale } from "../../../i18n/index";
+import type { Surface, VersionState } from "./skillCatalogTypes";
+import type { SourceFilter, StatusFilter } from "./skillListModel";
+
+const EN = {
+  loading: "Loading the skill catalog…",
+  viewsLabel: "Skills views",
+  tabs: { catalog: "Catalog", categories: "Categories", sources: "Sources & updates", usage: "Usage" },
+  statusTitle: "Catalog status",
+  helpTitle: "Help for this page",
+  help: "? Help",
+  search: "Search the catalog",
+  searchPlaceholder: "Search name, description, tag…",
+  status: "Status",
+  availableIn: "Available in",
+  availableAnywhere: "Available anywhere",
+  source: "Source",
+  newSkill: "New skill",
+  importSkill: "Import skill",
+  entry: "Skill / entry",
+  category: "Category",
+  version: "Version",
+  workspaces: "Workspaces",
+  uses: "Uses",
+  noMatch: "No entry matches. Clear the filters or import one.",
+  categoryChip: (label: string) => `Category: ${label}`,
+  clear: (label: string) => `Clear ${label}`,
+  categories: "Categories",
+  allEntries: "All entries",
+  tags: "Tags",
+  noTags: "No tags yet.",
+  mcpOnly: "only where the MCP policy allows it",
+  mcpServer: "MCP server",
+  nowhere: "nowhere",
+  updateAvailable: "Update available",
+  versions: "Versions",
+  reviewUpdate: "Review update ▸",
+  checked: (date: string) => `checked ${date}`,
+  folderMoved: "skill folder moved",
+  trust: { written: "Written here", upload: "Uploaded", official: "Official", internal: "Internal", community: "Community" },
+  states: { draft: "Draft", in_review: "In review", published: "Published", retired: "Retired" } as Record<VersionState, string>,
+  // The state after a version number ("v3 draft").
+  versionStates: { draft: "draft", in_review: "in review", published: "published", retired: "retired" } as Record<VersionState, string>,
+  surfaces: { platform_chat: "Platform chat", octryx_claude: "octryx-claude" } as Record<Surface, string>,
+  statusOptions: {
+    "": "Any status", published: "Published", draft: "Draft", in_review: "In review", update: "Update available", retired: "Retired",
+  } as Record<StatusFilter, string>,
+  sourceOptions: {
+    "": "Any source", official: "Official sources only", marketplace: "Marketplace entry", git: "Upstream (Git)", upload: "Uploaded",
+    custom: "Written here",
+  } as Record<SourceFilter, string>,
+};
+
+export type SkillCatalogWords = typeof EN;
+
+const DE: SkillCatalogWords = {
+  loading: "Der Skill-Katalog wird geladen…",
+  viewsLabel: "Skills-Ansichten",
+  tabs: { catalog: "Katalog", categories: "Kategorien", sources: "Quellen und Updates", usage: "Nutzung" },
+  statusTitle: "Katalogstatus",
+  helpTitle: "Hilfe zu dieser Seite",
+  help: "? Hilfe",
+  search: "Katalog durchsuchen",
+  searchPlaceholder: "Name, Beschreibung, Tag suchen…",
+  status: "Status",
+  availableIn: "Verfügbar in",
+  availableAnywhere: "Überall verfügbar",
+  source: "Quelle",
+  newSkill: "Neuer Skill",
+  importSkill: "Skill importieren",
+  entry: "Skill / Eintrag",
+  category: "Kategorie",
+  version: "Version",
+  workspaces: "Arbeitsbereiche",
+  uses: "Nutzungen",
+  noMatch: "Kein Eintrag passt. Setzen Sie die Filter zurück oder importieren Sie einen Skill.",
+  categoryChip: (label) => `Kategorie: ${label}`,
+  clear: (label) => `${label} entfernen`,
+  categories: "Kategorien",
+  allEntries: "Alle Einträge",
+  tags: "Tags",
+  noTags: "Noch keine Tags.",
+  mcpOnly: "nur wo die MCP-Richtlinie es erlaubt",
+  mcpServer: "MCP-Server",
+  nowhere: "nirgends",
+  updateAvailable: "Update verfügbar",
+  versions: "Versionen",
+  reviewUpdate: "Update prüfen ▸",
+  checked: (date) => `geprüft ${date}`,
+  folderMoved: "Skill-Ordner verschoben",
+  trust: { written: "Hier verfasst", upload: "Hochgeladen", official: "Offiziell", internal: "Intern", community: "Community" },
+  states: { draft: "Entwurf", in_review: "In Prüfung", published: "Veröffentlicht", retired: "Zurückgezogen" },
+  versionStates: { draft: "Entwurf", in_review: "in Prüfung", published: "veröffentlicht", retired: "zurückgezogen" },
+  surfaces: { platform_chat: "Plattform-Chat", octryx_claude: "octryx-claude" },
+  statusOptions: {
+    "": "Jeder Status", published: "Veröffentlicht", draft: "Entwurf", in_review: "In Prüfung", update: "Update verfügbar",
+    retired: "Zurückgezogen",
+  },
+  sourceOptions: {
+    "": "Jede Quelle", official: "Nur offizielle Quellen", marketplace: "Marketplace-Eintrag", git: "Upstream (Git)",
+    upload: "Hochgeladen", custom: "Hier verfasst",
+  },
+};
+
+export const skillCatalogWords = (locale: Locale): SkillCatalogWords => (locale === "de" ? DE : EN);

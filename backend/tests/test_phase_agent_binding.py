@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models import AgentDefinition, UsageEvent
-from app.services.platform_agents.catalog import ENGINEER, REVIEWER
+from app.services.platform_agent_contracts.identity import ENGINEER, REVIEWER
 from app.services.session.agent_selection_sources import AgentSelectionSource
 from app.services.session.turn_agent_selection import select_turn_agent
 from app.services.workflow_runs.binding import run_turn_resolution

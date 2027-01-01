@@ -5,13 +5,13 @@ from __future__ import annotations
 import pytest
 
 from app.services.exec_policy import DEFAULT_EXEC_POLICY_CONFIG
-from app.tools import kubernetes
 
 # --- Flag-scanning counterexamples ------------------------------------------------------------------------
 # ``--`` consumed as a flag VALUE must not end flag scanning; a standalone ``--`` is ambiguous here
 # (fail closed). Packed short flags are parsed per character like pflag (``-As…`` hides ``-s``).
 # Leading environment assignments, wrappers and path-qualified binaries on read-only paths.
-from app.tools.kubernetes_kubectl_argv import kubectl_is_read_only  # noqa: E402
+from app.tool_contracts.kubectl_read_only import kubectl_is_read_only  # noqa: E402
+from app.tools import kubernetes
 from app.tools.runtime_impl._runtime_kubectl_tool import RunKubectlCommandTool
 from tests.support.security_acceptance_support import _context, _diagnosis_report, _gateway, runtime  # noqa: F401
 
@@ -214,7 +214,7 @@ def test_kubectl_inline_outputs_stay_reads(args):
 async def test_r6_1_file_outputs_are_refused_on_all_paths_incl_classification(monkeypatch, runtime, args):  # noqa: F811
     import shlex
 
-    from app.services.classification_tool_policy import tool_writes as writes
+    from app.services.data_classification.tool_facts import tool_writes as writes
     from app.services.security_analyzer.builtins import read_only_command_finding
 
     assert kubectl_is_read_only(args) is False

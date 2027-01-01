@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import FlowDefinition, FlowDefinitionVersion, Project, Task, User
-from .authoring import ADMIN_ROLES
+from ..flow_access.authoring import ADMIN_ROLES
 from .blocks import block_specs, blocks_of, compile_blocks
 from .views import flow_key, may_change, visible_flow
 
@@ -35,7 +35,7 @@ async def _draft(db: AsyncSession, definition: FlowDefinition) -> FlowDefinition
 
 
 async def editor_view(db: AsyncSession, *, user: User, flow_id: str) -> dict[str, Any]:
-    from ..flow_publish_review import REVIEW_KEY
+    from ..workflow_runs.version_four_eyes import REVIEW_KEY
 
     task, role = await visible_flow(db, user, flow_id)
     definition = await _found(db, task)
@@ -71,7 +71,7 @@ async def require_editable(db: AsyncSession, task: Task) -> tuple[FlowDefinition
 
 async def save_draft(db: AsyncSession, *, user: User, flow_id: str, blocks: Any) -> dict[str, Any]:
     from ..flow_definitions import next_flow_version_number, validate_flow_definition
-    from ..flow_publish_review import REVIEW_KEY
+    from ..workflow_runs.version_four_eyes import REVIEW_KEY
     from .sources import require_bound_sources, require_when_for_built_in
     from .store import steward
     from .trigger_match import when_of
@@ -102,8 +102,8 @@ async def save_draft(db: AsyncSession, *, user: User, flow_id: str, blocks: Any)
 
 
 async def publish_draft(db: AsyncSession, *, user: User, flow_id: str) -> dict[str, Any]:
-    from ..flow_definitions.publishing import publish_flow_definition_version
-    from ..flow_publish_review import author_may_self_publish, request_review
+    from ..flow_definitions import publish_flow_definition_version, request_review
+    from ..workflow_runs.version_four_eyes import author_may_self_publish
     from .sources import require_when_for_built_in
     from .store import steward
     from .trigger_match import when_of

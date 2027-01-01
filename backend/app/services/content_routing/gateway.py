@@ -2,40 +2,38 @@
 
 from __future__ import annotations
 
-from ..agent_gateway.contract import STATE_DENIED
-from ..content_detection.vocabulary import (
-    DETECTOR_PROMPT_INJECTION,
-    DETECTOR_SECRETS,
+from typing import Protocol
+
+from ..content_contract.decision_reasons import (
+    REASON_CONTENT_POLICY_DENIED,
+    REASON_CONTENT_POLICY_UNAVAILABLE,
+    REASON_SCAN_UNFINISHED,
 )
-from ..content_security.format_request_body import GatewayScan
-from ..content_security.handling import (
+from ..content_contract.gateway_hints import DENIED_HINT, NEXT_STEP_HINT, UNAVAILABLE_HINT, UNFINISHED_HINT
+from ..content_contract.gateway_stages import STAGE_CEDAR, STAGE_CONTENT, STAGE_TOOL_RESULT_POLICY
+from ..content_contract.handling import (
     ACTION_REFUSE,
     POLICY_PROMPT_INJECTION_REFUSED,
     POLICY_UNSCANNED_WITHHELD,
     REASON_GATEWAY_REFUSED,
-    HandlingPlan,
 )
-from ..model_gateway.inbound.refusals import REASON_SECRET_DETECTED, InboundRefusal, refusal
-from .decision import (
-    REASON_CONTENT_POLICY_DENIED,
-    REASON_CONTENT_POLICY_UNAVAILABLE,
-    REASON_SCAN_UNFINISHED,
-    ContentDecision,
+from ..content_detection.vocabulary import (
+    DETECTOR_PROMPT_INJECTION,
+    DETECTOR_SECRETS,
 )
-from .gateway_outcome import STAGE_CEDAR, STAGE_CONTENT, STAGE_TOOL_RESULT_POLICY, GatewayOutcome
+from ..content_handling.plan import HandlingPlan
+from ..gateway_contract.refusals import REASON_SECRET_DETECTED, STATE_DENIED, InboundRefusal, refusal
+from .decision import ContentDecision
+from .gateway_outcome import GatewayOutcome
 from .obligations import Obligation, workspace_obligation
 
-#: What the person does next, for every coding agent (the refusal reaches Claude Code and Codex alike).
-NEXT_STEP_HINT = ("Remove the affected message or start a new conversation (Claude Code: /rewind or /clear; Codex: "
-                  "start a new session)")
-DENIED_HINT = f"{NEXT_STEP_HINT}, or ask your Octryx administrator."
-UNFINISHED_HINT = (f"This request is too large or dense to check in time, so it was not sent to the model. "
-                   f"{NEXT_STEP_HINT}.")
-UNAVAILABLE_HINT = ("The content policies cannot be evaluated right now, so a request with this data is not sent. "
-                    "Try again later or ask your Octryx administrator.")
+
+class InjectionScan(Protocol):
+    @property
+    def injection(self) -> int: ...  # the injection findings of the newest turn and its tool results
 
 
-def fixed_refusal(scan: GatewayScan, outcome: GatewayOutcome, finished: bool) -> InboundRefusal | None:
+def fixed_refusal(scan: InjectionScan, outcome: GatewayOutcome, finished: bool) -> InboundRefusal | None:
     if not finished:
         outcome.content = {"scanned": True, "complete": False, "unfinished": True}
         return outcome.refuse(refusal(STATE_DENIED, REASON_SCAN_UNFINISHED, http_status=400, hint=UNFINISHED_HINT),
@@ -99,6 +97,8 @@ def content_refusal(decision: ContentDecision, outcome: GatewayOutcome) -> Inbou
 __all__ = [
     "DENIED_HINT",
     "NEXT_STEP_HINT",
+    "UNAVAILABLE_HINT",
+    "UNFINISHED_HINT",
     "content_refusal",
     "fixed_refusal",
     "handling_refusal",

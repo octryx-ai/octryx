@@ -5,7 +5,7 @@
 // change). Only names, counts and ids arrive here; this module never sees or renders the data itself. An
 // unknown kind or reason renders nothing.
 
-import { decisionHref } from "../../admin/components/policyEngine/policyEngineDecisions";
+import { decisionHref } from "../../features/policyEngine/policyEngineDecisions";
 
 export const CONTENT_OBLIGATION_KINDS = ["mask", "reroute", "mask_reroute", "block"] as const;
 export const CONTENT_OBLIGATION_REASONS = [

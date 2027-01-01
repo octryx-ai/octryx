@@ -41,18 +41,7 @@ export function CompanionHandover({ job, title, onClose, onRequested }: {
   return (
     <form className="octryx-handover" aria-label={`Hand over "${title}"`} data-testid="octryx-handover"
       onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <label className="admin-panel__field">
-        <span>Hand over to</span>
-        <select className="admin-panel__input" value={toUserId} disabled={busy || !candidates} data-testid="octryx-handover-to"
-          onChange={(event) => setToUserId(event.target.value)}>
-          <option value="">{candidates ? "Choose a person" : "Loading people…"}</option>
-          {(candidates ?? []).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-          {candidates ? <option value={TO_POOL}>The session pool (whoever can run it now)</option> : null}
-        </select>
-      </label>
-      {candidates && !candidates.length ? (
-        <p className="octryx-panel__hint">No one else is a member of this Workspace: the session pool waits for one.</p>
-      ) : null}
+      <ReceiverField candidates={candidates} value={toUserId} busy={busy} onChange={setToUserId} />
       <label className="admin-panel__field">
         <span>Reason (required)</span>
         <input type="text" className="admin-panel__input" value={reason} disabled={busy} data-testid="octryx-handover-reason"
@@ -69,5 +58,27 @@ export function CompanionHandover({ job, title, onClose, onRequested }: {
       {missing && !problem ? <p className="octryx-panel__hint" data-testid="octryx-handover-why">{missing}</p> : null}
       {problem ? <p className="octryx-panel__refusal" role="alert" data-testid="octryx-handover-problem">{problem}</p> : null}
     </form>
+  );
+}
+
+// Who takes the run over: a member of its Workspace or the session pool. `candidates` is null while they load.
+function ReceiverField({ candidates, value, busy, onChange }: {
+  candidates: HandoverCandidate[] | null; value: string; busy: boolean; onChange: (userId: string) => void;
+}) {
+  return (
+    <>
+      <label className="admin-panel__field">
+        <span>Hand over to</span>
+        <select className="admin-panel__input" value={value} disabled={busy || !candidates} data-testid="octryx-handover-to"
+          onChange={(event) => onChange(event.target.value)}>
+          <option value="">{candidates ? "Choose a person" : "Loading people…"}</option>
+          {(candidates ?? []).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+          {candidates ? <option value={TO_POOL}>The session pool (whoever can run it now)</option> : null}
+        </select>
+      </label>
+      {candidates && !candidates.length ? (
+        <p className="octryx-panel__hint">No one else is a member of this Workspace: the session pool waits for one.</p>
+      ) : null}
+    </>
   );
 }

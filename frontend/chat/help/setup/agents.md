@@ -2,7 +2,7 @@
 title: Choose the agents
 ---
 
-Check that this Workspace has an agent and an allowed model; the built-in Assistant and Engineer are enough to start.
+Use the built-in Assistant for your first question. You can create your own agent later.
 
 ### Next steps
-- [Open Agents](/chat?area=workflows&tab=agents)
+- [Open Agents](/chat?area=agents&tab=agents)

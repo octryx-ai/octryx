@@ -9,14 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import ConnectorNamedConnection
 from ...time_utils import utc_now
-from ..connections.error_sentences import RUNTIME_SENTENCES
+from .error_sentences import RUNTIME_SENTENCES
 from .routes_model import NamedConnectionRoutes, ResolvedNamedConnection
 
 logger = logging.getLogger(__name__)
 
 STATE_FAILING = "failing"
 AUTH_STATUS = 401
-USE_SENTENCES = RUNTIME_SENTENCES  # one sentence per use (``connections/error_sentences.py``)
+USE_SENTENCES = RUNTIME_SENTENCES  # one sentence per use (``error_sentences.py``)
 
 
 async def record_runtime_failure(db: AsyncSession | None, connection_id: str | None, use: str) -> bool:

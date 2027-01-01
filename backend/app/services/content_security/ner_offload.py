@@ -11,7 +11,7 @@ from typing import TypeVar
 
 from ..content_detection.scanner import DetectorSet
 from ..content_detection.vocabulary import NER_DETECTOR_IDS
-from .handling import HandlingPlan
+from ..content_handling.plan import HandlingPlan
 
 # Two workers: model inference holds a core for seconds, and a third caller waits rather than slowing all of them.
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="content-ner")

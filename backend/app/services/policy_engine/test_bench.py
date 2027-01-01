@@ -10,27 +10,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import PolicySetVersion, Project
 from ...models.runtime.governed_revision import REVISION_STATE_DRAFT, REVISION_STATE_IN_REVIEW
+from ..agent_gateway.gateway_point import gateway_query
 from ..agent_gateway.policy import load_workspace_policy
 from ..agent_gateway.seat_policy import builtin_seat_decision, default_seat_mode
 from ..agent_gateway.seat_policy_keys import SEAT_MODE_KEY
 from ..agent_gateway.tool_check import DECISION_DENY, evaluate_tool_check
-from ..classification_tool_policy import builtin_tool_decision, classification_tool_policy_section
-from ..data_classification.policy_matrix import model_allowlists
+from ..data_classification.tool_access import builtin_tool_decision, tool_access_section
 from ..data_classification.workspace_overrides import workspace_level_rules
 from ..knowledge.embedding.selection import REASON_EMBEDDINGS_FORBIDDEN, REASON_RERANKER_FORBIDDEN
 from ..model_gateway.data_policy.gate import data_policy_decision
 from ..model_gateway.data_policy.source import resolve_workspace_data_classification
+from ..model_gateway.level_policy import model_allowlists
 from ..model_gateway.litellm.project_admission import build_project_model_admission
-from ..prompt_catalog import prompt_set_scope
-from ..prompt_catalog.out_of_turn import prompt_set_for
-from .bench_question import ERROR_NO_DRAFT, ERROR_WORKSPACE, TOOL_ACTIONS, BenchError, BenchQuestion
-from .custom_policies import check_custom_policies
-from .engine import compile_policy_set, evaluate
-from .gateway_point import gateway_query
-from .points import model_query, remote_query, seat_query, tool_query
-from .principals import load_principal
-from .runtime import published_version
-from .schema import (
+from ..policy_evaluation.engine import compile_policy_set, evaluate
+from ..policy_evaluation.policy_text import policy_source_text as policy_source_text
+from ..policy_evaluation.principals import load_principal
+from ..policy_evaluation.published_set import published_version
+from ..policy_evaluation.runtime import maintain_policy_runtime
+from ..policy_evaluation.schema import (
     ACTION_CALL_MODEL,
     ACTION_RUN_COMMAND,
     ACTION_RUN_ON_DEVICE,
@@ -41,6 +38,11 @@ from .schema import (
     ID_PLATFORM,
     ID_WORKSPACE,
 )
+from ..prompt_catalog import prompt_set_scope
+from ..prompt_catalog.out_of_turn import prompt_set_for
+from .bench_question import ERROR_NO_DRAFT, ERROR_WORKSPACE, TOOL_ACTIONS, BenchError, BenchQuestion
+from .custom_policies import check_custom_policies
+from .points import model_query, remote_query, seat_query, tool_query
 
 SOURCE_PUBLISHED = "published"
 SOURCE_DRAFT = "draft"
@@ -73,28 +75,6 @@ def _source(policy_id: str) -> str:
         if policy_id.startswith(prefix):
             return name
     return "custom"
-
-
-def policy_source_text(text: str, policy_id: str) -> str:
-    marker = f'@id("{policy_id}")'
-    start = text.find(marker)
-    if start < 0:
-        return ""
-    quoted = escaped = False
-    for index in range(start + len(marker), len(text)):
-        char = text[index]
-        if quoted:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                quoted = False
-        elif char == '"':
-            quoted = True
-        elif char == ";":
-            return text[start:index + 1]
-    return text[start:]
 
 
 async def _questions(db: AsyncSession, question: BenchQuestion, project: Project, gateway_principal) -> tuple[Any, Any]:
@@ -130,7 +110,8 @@ async def _questions(db: AsyncSession, question: BenchQuestion, project: Project
                              rules=rules if gate.allowed else None, principal=principal)
         return query, (allowed, reason)
     if question.action in TOOL_ACTIONS:
-        section = await classification_tool_policy_section(db, project.config, project_id=workspace_id)
+        await maintain_policy_runtime()  # as the live admission does before it reads the level's rules
+        section = await tool_access_section(db, project.config, project_id=workspace_id)
         params = resource.get("params")
         legacy = builtin_tool_decision(str(resource["tool"]), section, params)
         query = tool_query(str(resource["tool"]), section, params, principal=principal,
@@ -156,9 +137,9 @@ async def _device_question(db: AsyncSession, question: BenchQuestion, workspace_
                            principal) -> tuple[Any, Any]:
     from types import SimpleNamespace
 
+    from ..device_contracts.device_runs_keys import device_runs_section
+    from ..devices.device_point import device_query
     from ..devices.device_policy import builtin_device_decision
-    from ..devices.device_runs_keys import device_runs_section
-    from .device_point import device_query
 
     loaded = await load_workspace_policy(db, workspace_id)
     raw = loaded.policy.raw if loaded.policy is not None else None

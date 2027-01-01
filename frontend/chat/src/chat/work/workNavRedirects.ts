@@ -1,3 +1,4 @@
+import { replacePageAddress } from "../../areaTabEvent";
 import type { WorkNavKey } from "./workTypes";
 
 // Where a Work address lands: `?work_view=` names one of today's pages (the names `workViewOf` writes); a
@@ -41,7 +42,7 @@ export function workViewOf(location: Pick<WorkLocation, "nav" | "itemsMode" | "p
 export function writeWorkView(location: Pick<WorkLocation, "nav" | "itemsMode" | "plansTab">) {
   const next = new URL(window.location.href);
   next.searchParams.set("work_view", workViewOf(location));
-  if (next.toString() !== window.location.href) window.history.replaceState(window.history.state, "", next.toString());
+  replacePageAddress(next.toString());
 }
 
 /** The plugin page the address opens (`plugin_page=<install>:<page>`, plugins contract §4), or null. */

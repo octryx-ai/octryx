@@ -2,8 +2,9 @@
 // which decision actions a row offers, and the one-line provider status of the collapsed provider section.
 // The decision rules themselves live in researchSourcePresenter.ts; the server still enforces them.
 
-import type { TrustedSource, WebSearchOverview } from "../../admin/components/workspaceKnowledge/workspaceKnowledgeTypes";
-import { safeSourceUrl } from "../evidence/answerSourceLinks";
+import { text, type Locale } from "../../i18n/index";
+import type { TrustedSource, WebSearchOverview } from "../../features/workspaceKnowledge/workspaceKnowledgeTypes";
+import { safeSourceUrl } from "../../features/evidence/answerSourceLinks";
 import { STATE_BADGES, STATE_LABELS, mayDecideSource } from "./researchSourcePresenter";
 import type { StatusTone } from "../../layout/StatusLabel";
 
@@ -33,37 +34,44 @@ export type ResearchSourceRow = {
 };
 
 // The same actions: Approve unless approved, Block unless blocked, always Remove.
-export function researchActions(source: TrustedSource): ResearchAction[] {
+export function researchActions(source: TrustedSource, locale: Locale = "en"): ResearchAction[] {
   const actions: ResearchAction[] = [];
-  if (source.state !== "trusted") actions.push({ key: "trusted", label: "Approve", tone: "primary" });
-  if (source.state !== "blocked") actions.push({ key: "blocked", label: "Block", tone: "danger" });
-  actions.push({ key: "remove", label: "Remove", tone: "default" });
+  if (source.state !== "trusted") actions.push({ key: "trusted", label: text(locale, "Approve", "Freigeben"), tone: "primary" });
+  if (source.state !== "blocked") actions.push({ key: "blocked", label: text(locale, "Block", "Sperren"), tone: "danger" });
+  actions.push({ key: "remove", label: text(locale, "Remove", "Entfernen"), tone: "default" });
   return actions;
 }
 
 export function researchSourceRow(
   source: TrustedSource,
-  context: { mayAuthor: boolean; mayEditPlatform: boolean; origin: string },
+  context: { mayAuthor: boolean; mayEditPlatform: boolean; origin: string; locale?: Locale },
 ): ResearchSourceRow {
+  const locale = context.locale ?? "en";
   const editable = mayDecideSource(source, context.mayAuthor, context.mayEditPlatform);
   const reason = source.reason.trim();
   return {
     id: source.id,
     state: source.state,
     pattern: source.pattern,
-    reason: reason || "No reason recorded.",
+    reason: reason || text(locale, "No reason recorded.", "Keine Begründung erfasst."),
     reasonTitle: reason || undefined,
     evidenceUrl: source.evidence_url ? safeSourceUrl(source.evidence_url, context.origin) : null,
-    stateLabel: STATE_LABELS[source.state],
+    stateLabel: text(locale, STATE_LABELS[source.state], { proposed: "Zu prüfen", trusted: "Freigegeben", blocked: "Gesperrt" }[source.state]),
     badge: STATE_BADGES[source.state],
     meta: [
-      { label: "Applies to", value: source.scope === "platform" ? "All workspaces" : "This workspace" },
-      { label: "Products", value: source.products.join(", ") || "All" },
-      { label: "Proposed by", value: source.origin === "agent" ? "Research agent" : "Administrator" },
+      { label: text(locale, "Applies to", "Gültig für"), value: source.scope === "platform" ? text(locale, "All workspaces", "Alle Workspaces") : text(locale, "This workspace", "Diesen Workspace") },
+      { label: text(locale, "Products", "Produkte"), value: source.products.join(", ") || text(locale, "All", "Alle") },
+      { label: text(locale, "Proposed by", "Vorgeschlagen von"), value: source.origin === "agent" ? text(locale, "Research agent", "Recherche-Agent") : text(locale, "Administrator", "Administration") },
     ],
-    actions: editable ? researchActions(source) : [],
-    readOnlyNote: editable ? null : source.scope === "platform" && context.mayAuthor ? "Platform admin only" : "View only",
+    actions: editable ? researchActions(source, locale) : [],
+    readOnlyNote: editable ? null : source.scope === "platform" && context.mayAuthor ? text(locale, "Platform admin only", "Nur Plattform-Admins") : text(locale, "View only", "Nur lesen"),
   };
+}
+
+// Proposals this person can decide come first; everything else keeps the server's order.
+export function openProposalsFirst(rows: ResearchSourceRow[]): ResearchSourceRow[] {
+  const waiting = (row: ResearchSourceRow) => row.state === "proposed" && row.actions.length > 0;
+  return [...rows.filter(waiting), ...rows.filter((row) => !waiting(row))];
 }
 
 const PROVIDER_STATE_LABELS: Record<string, string> = {
@@ -78,11 +86,13 @@ export const PROVIDER_BADGES: Record<string, string> = {
   needs_configuration: "admin-panel__badge--warning",
 };
 
-export function providerStateLabel(state: string): string {
+export function providerStateLabel(state: string, locale: Locale = "en"): string {
+  const de: Record<string, string> = { ok: "Verfügbar", unavailable: "Nicht verfügbar", needs_configuration: "Konfiguration erforderlich" };
+  if (locale === "de" && Object.hasOwn(de, state)) return de[state];
   const known = PROVIDER_STATE_LABELS[state];
   if (known) return known;
   const words = state.replaceAll("_", " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : "Unknown";
+  return words ? words[0].toUpperCase() + words.slice(1) : text(locale, "Unknown", "Unbekannt");
 }
 
 // A search provider's name as people know it ("tavily" was shown as the raw id).
@@ -100,14 +110,14 @@ export function providerDisplayName(name: string | null | undefined): string | n
 }
 
 // "Search provider: Tavily · Working" — the status a reader needs without opening the provider section.
-export function providerSummary(provider: WebSearchOverview["provider"]): {
+export function providerSummary(provider: WebSearchOverview["provider"], locale: Locale = "en"): {
   text: string; stateLabel: string; badge: string; attention: boolean;
 } {
-  const stateLabel = providerStateLabel(provider.state);
-  const name = providerDisplayName(provider.name) ?? "not configured";
+  const stateLabel = providerStateLabel(provider.state, locale);
+  const name = providerDisplayName(provider.name) ?? text(locale, "not configured", "nicht konfiguriert");
   const showState = Boolean(provider.name) || provider.state !== "needs_configuration";
   return {
-    text: `Search provider: ${name}${showState ? ` · ${stateLabel}` : ""}`,
+    text: `${text(locale, "Search provider", "Suchanbieter")}: ${name}${showState ? ` · ${stateLabel}` : ""}`,
     stateLabel,
     badge: PROVIDER_BADGES[provider.state] ?? "admin-panel__badge--inactive",
     attention: !provider.name || provider.state !== "ok",

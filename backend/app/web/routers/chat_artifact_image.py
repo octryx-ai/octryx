@@ -18,7 +18,7 @@ from ...services.diagram_export_service import (
 )
 from ...services.error_facts import error_facts, error_text
 from ...services.session.artifact_visibility import resolve_user_diagram_artifact
-from .._helpers.api_guards import _require_api_user
+from ..route_security import require_active_api_principal
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ async def chat_artifact_image_api(
     scale: int = 2,
     db: AsyncSession = Depends(get_db),
 ):
-    user = await _require_api_user(request, db)
+    user = await require_active_api_principal(request, db)
     if not str(path or "").startswith(("diagram://", "artifact://")):
         raise HTTPException(status_code=400, detail="Image rendering is only available for diagram artifacts")
     if scale not in ALLOWED_SCALES:

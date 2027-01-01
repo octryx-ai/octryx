@@ -5,17 +5,15 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...content_security.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
-from ...content_security.model_call_scope import call_scope
+from ...content_contract.handling import PLATFORM_RECORD_WITHOUT_WORKSPACE
+from ...content_contract.model_call_scope import call_scope
 from ...model_catalog.not_cleared import refuse_not_cleared
 from ...model_gateway.dispatch_admission import admit_runtimes_for_dispatch
-from .model import ReviewModel, ReviewModelUnavailableError
+from .model import ReviewModel, ReviewModelUnavailableError, workspace_runtimes
 
 
 async def admitted_review_model(db: AsyncSession, project_id: str | None, owner: str) -> ReviewModel:
-    from ...workflow_routing.proposal_model import _workspace_runtimes
-
-    runtimes = await _workspace_runtimes(db, project_id)
+    runtimes = await workspace_runtimes(db, project_id)
     admission = await admit_runtimes_for_dispatch(db, runtimes, project_ids=project_id, owner=owner)
     admitted = list(admission.dispatchable_runtimes()) if admission.allowed else []
     if not admitted:

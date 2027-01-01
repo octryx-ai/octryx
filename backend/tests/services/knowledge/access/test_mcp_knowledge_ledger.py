@@ -16,7 +16,8 @@ from app.services.knowledge.access.authorization import authorize_workspace
 from app.services.knowledge.episodes.policy import set_episodes_accepted
 from app.services.knowledge.ingestion.text_ingest import ingest_text_source
 from app.services.knowledge.projection.projector import EvidenceProjector
-from app.services.mcp_governed_knowledge import McpCaller, run_governed_mcp_tool
+from app.services.mcp_governed_caller import McpCaller
+from app.services.mcp_governed_dispatch import run_governed_mcp_tool
 from app.services.mcp_knowledge_episode import run_episode_summary
 from tests.knowledge_evidence_runtime_support import build_runtime
 from tests.knowledge_evidence_seed_support import fetch_user, seed_member, seed_workspace

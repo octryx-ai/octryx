@@ -1,4 +1,4 @@
-"""Structural guarantees of the projection slice: no create_task dispatch, no subprocess, and the registered lexical statements as the only retrieval path."""
+"""Structural guarantees of the projection slice: no create_task dispatch, no process beyond the Git client, and the registered lexical statements as the only retrieval path."""
 
 from __future__ import annotations
 
@@ -11,15 +11,16 @@ from app.services.knowledge.evidence_index.operations import (
     SEARCH_EVIDENCE_LEXICAL,
     SEARCH_EVIDENCE_LEXICAL_PAIR,
 )
+from tests.services.knowledge.knowledge_process_scan_support import ImportedNames, process_references
 
 
 def test_the_slice_never_dispatches_with_create_task_and_spawns_no_subprocess():
     package = Path(inspect.getfile(evidence_package)).parent
     sources = sorted(package.rglob("*.py"))
     assert sources
-    forbidden_calls = {"create_task", "run", "Popen", "check_output", "call", "system", "spawn"}
-    # ``_client`` / ``client`` are the Evidence index client held by the query store.
-    allowed_run_receivers = {"runtime_client", "_client", "client"}
+    # The Source Sync Git client starts ``git`` at exactly one place; nothing else starts a process.
+    managed_processes = {"sources/sync/git_clone.py": ["asyncio.create_subprocess_exec"]}
+    found_processes: dict[str, list[str]] = {}
     # The projection worker, the Source Sync scheduler, the structured build runner (owned by the projection
     # worker) and the retention reconcile worker each own exactly one managed task.
     managed_workers = {"projection/worker.py", "sources/sync/scheduler.py", "structured/build_runner.py",
@@ -42,43 +43,34 @@ def test_the_slice_never_dispatches_with_create_task_and_spawns_no_subprocess():
             elif isinstance(node, ast.ImportFrom) and node.module:
                 modules.add(node.module)
         # ``os`` itself is allowed: the runtime reads os.environ. Process spawning
-        # is excluded by the modules below plus the call check further down.
+        # is excluded by the modules below plus the resolved process references.
         assert not modules & {"subprocess", "multiprocessing", "shlex", "pty", "asyncio.subprocess"}, path.name
+        relative = path.relative_to(package).as_posix()
+        if processes := process_references(tree):
+            found_processes[relative] = processes
+        names = ImportedNames(tree)
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            if not isinstance(node, ast.Call):
                 continue
-            if node.func.attr not in forbidden_calls:
-                continue
-            receiver = node.func.value
-            if (
-                path.relative_to(package).as_posix() in managed_workers
-                and node.func.attr == "create_task"
-                and isinstance(receiver, ast.Name)
-                and receiver.id == "asyncio"
-            ):
-                managed_worker_task_calls += 1
-                continue
-            if (
-                path.relative_to(package).as_posix() in operator_entries
-                and node.func.attr == "run"
-                and isinstance(receiver, ast.Name)
-                and receiver.id == "asyncio"
-            ):
+            resolved = names.resolve(node.func)
+            if "asyncio.run" in resolved:
+                assert relative in operator_entries, f"{relative} runs an event loop"
                 operator_entry_loops += 1
                 continue
-            if (
-                path.relative_to(package).as_posix() in lifespan_warmups
-                and node.func.attr == "create_task"
+            creates_task = isinstance(node.func, ast.Attribute) and node.func.attr == "create_task"
+            if not creates_task and "asyncio.create_task" not in resolved:
+                continue
+            if relative in managed_workers and "asyncio.create_task" in resolved:
+                managed_worker_task_calls += 1
+                continue
+            receiver = getattr(node.func, "value", None)
+            assert (
+                relative in lifespan_warmups
                 and isinstance(receiver, ast.Call)
                 and getattr(receiver.func, "attr", None) == "get_running_loop"
-            ):
-                lifespan_warmup_tasks += 1
-                continue
-            # ``client.run(...)`` is the closed Evidence index registry call, not a process.
-            receiver_name = receiver.attr if isinstance(receiver, ast.Attribute) else getattr(receiver, "id", None)
-            assert node.func.attr == "run" and receiver_name in allowed_run_receivers, (
-                f"{path.name} calls {node.func.attr}"
-            )
+            ), f"{relative} dispatches with create_task"
+            lifespan_warmup_tasks += 1
+    assert found_processes == managed_processes
     assert managed_worker_task_calls == len(managed_workers)
     assert operator_entry_loops == len(operator_entries)
     assert lifespan_warmup_tasks == len(lifespan_warmups)

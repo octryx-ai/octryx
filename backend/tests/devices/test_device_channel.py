@@ -215,3 +215,72 @@ def test_only_the_owner_sees_whether_the_codex_seat_is_signed_in():
     live = {"connected": True, "seat_login": False, "codex_seat_login": True}
     assert serialize_device(device, owner_view=True, live=live)["codex_seat_login"] is True
     assert "codex_seat_login" not in serialize_device(device, owner_view=False, live=live)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("welcome_fails", [False, True])
+async def test_runner_disconnect_is_immediately_visible_outside_the_socket_worker(db, welcome_fails):
+    from app.services.devices.hub import DeviceHub
+
+    class Socket(FakeSocket):
+        async def send_json(self, data):
+            if welcome_fails and data["type"] == "welcome":
+                raise RuntimeError("welcome failed")
+            await super().send_json(data)
+
+    user = await user_named(db, "runner-owner")
+    device, private, token = await keyed_device(db, user)
+    device.service_kind = "runner"
+    await db.commit()
+    socket = Socket()
+    _, task = await _connect(db, socket, token)
+    challenge = await socket.next()
+    await socket.incoming.put(signed_hello(private, device.id, challenge["body"]["nonce"], service_kind="runner"))
+    if welcome_fails:
+        with pytest.raises(RuntimeError, match="welcome failed"):
+            await asyncio.wait_for(task, 2)
+    else:
+        assert (await socket.next())["type"] == "welcome"
+        await socket.incoming.put(envelope("state", {"service_kind": "runner"}))
+        await socket.incoming.put(envelope("ping"))
+        assert (await socket.next())["type"] == "pong"
+        assert DeviceHub().reachable(device)
+        await socket.incoming.put(None)
+        await asyncio.wait_for(task, 2)
+    await db.refresh(device)
+    assert not DeviceHub().reachable(device)
+    assert not device_hub.connected(device.id)
+
+
+@pytest.mark.asyncio
+async def test_old_runner_cannot_overwrite_or_disconnect_a_new_workers_connection(db, monkeypatch):
+    from app.services.devices import channel
+    from app.services.devices.hub import DeviceHub
+
+    user = await user_named(db, "runner-reconnect")
+    device, private, token = await keyed_device(db, user)
+    device.service_kind = "runner"
+    await db.commit()
+
+    async def open_channel():
+        socket = FakeSocket()
+        session = DeviceChannelSession(socket, token=token, session_factory=SharedSession(db),
+                                       handlers=RecordingHandlers())
+        task = asyncio.create_task(session._handshake())
+        challenge = await socket.next()
+        await socket.incoming.put(signed_hello(private, device.id, challenge["body"]["nonce"], service_kind="runner"))
+        return session, await task
+
+    old, first = await open_channel()
+    monkeypatch.setattr(channel, "device_hub", DeviceHub())
+    new, second = await open_channel()
+    newest = device.last_seen_at
+    assert not await old._runner_pulse(first, {"client_version": "stale"})
+    await old._disconnect(first)
+    await db.refresh(device)
+    assert device.last_seen_at == newest and device.client_version != "stale"
+    assert DeviceHub().reachable(device)
+    assert await new._runner_pulse(second)
+    await new._disconnect(second)
+    await db.refresh(device)
+    assert not DeviceHub().reachable(device)

@@ -20,7 +20,7 @@ from . import (
     status_block,
     workspace_prep,
 )
-from .platform import PlatformResult, SessionContext, call_control_plane, valid_header_value
+from .platform import PlatformResult, SessionContext, call_control_plane
 from .seat_status import seat_refusal
 from .state import CREDENTIAL_SET_DEVICE, CREDENTIAL_SET_ENV, LocalState
 
@@ -30,17 +30,6 @@ TIMEOUT = 15.0
 
 def _codes(result: PlatformResult) -> str:
     return "_".join(part for part in (result.state, result.reason) if part) or result.outcome
-
-
-def _aliases(state: LocalState) -> dict[str, str]:
-    raw = state.config().get("aliases")
-    aliases = dict(launch.DEFAULT_ALIASES)
-    if isinstance(raw, dict):
-        for key in aliases:
-            value = str(raw.get(key) or "")
-            if value and valid_header_value(value):
-                aliases[key] = value
-    return aliases
 
 
 def policy_refusal(policy: PlatformResult, *, profile: str, model: str, engine: str) -> str:
@@ -65,7 +54,7 @@ def register(state: LocalState, device_creds: LocalState, context: SessionContex
     return call_control_plane(device_creds, context, "POST", "/sessions/register", http=http, timeout=TIMEOUT,
                               body={"profile": profile, "client": CLIENT_NAME, "client_version": __version__,
                                     **({"job_id": job_id} if job_id else {}),
-                                    **({"engine": "codex"} if engine == "codex" else {}),
+                                    "heartbeat_lease": True, **({"engine": "codex"} if engine == "codex" else {}),
                                     **({"mcp_auth_cache_cleared": True} if cleared else {})})
 
 
@@ -109,9 +98,6 @@ def session_extra(*, state: LocalState, device_creds: LocalState, context: Sessi
     extra["gateway"] = {"base_url": base_url, "session_key": session_key, "workspace_id": workspace_id,
                         "workflow_run": workflow_run}
     extra["hook_shim"] = str(shim)
-    # A turn without a model of its own runs on the device's default, like a Claude Code turn: ``codex_model`` in the
-    # launcher's config, else the "main" alias.
-    extra["default_model"] = str(state.config().get("codex_model") or "") or _aliases(state)["main"]
     if engine:
         extra["engine"] = engine
     if launch_sandbox.sandbox_network(policy.body) == launch_sandbox.SANDBOX_NETWORK_OPEN:

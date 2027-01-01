@@ -30,6 +30,7 @@ function load() {
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     exports, Error, window: { confirm: () => true },
     require: (name) => {
+      if (name.endsWith("/i18n/index")) return { useLocale: () => "en", text: (_, en) => en };
       if (name.endsWith("/AdminProjectsSummarySection")) return { AdminProjectsSummarySection: Summary };
       if (name.endsWith("/WorkspaceCreateDrawer")) return { WorkspaceCreateDrawer: Drawer };
       if (name.endsWith("/WorkspaceSettingsPage")) return { WorkspaceSettingsPage: () => null };
@@ -87,7 +88,8 @@ test("busy until the list shows the new Workspace, then confirmed, marked and on
   assert.match(text(note), /Workspace ux-first-run created\.Open the workspace/);
   assert.equal(view.root.findAll((node) => node.props["data-testid"] === "drawer").length, 0, "the drawer closed");
   assert.equal(seen.summary.highlightedProjectId, "p-new");
-  // "Open the workspace" opens its side panel; "Open settings" there opens the full settings.
+  assert.equal(note.findByType("a").props.href, "/chat?workspace_home=1&workspace_id=p-new");
+  // The separate details action keeps the settings panel available.
   act(() => note.findByType("button").props.onClick());
   assert.deepEqual(opened, []);
   assert.equal(seen.panel.project.id, "p-new");
@@ -139,7 +141,7 @@ test("delete and archive ask in the app, naming the Workspace; the confirmed act
 });
 
 test("no browser confirm or alert is left in the destructive actions of this slice", () => {
-  for (const file of ["admin/components/AdminProjectsTab.tsx", "chat/devices/AdminDevicesList.tsx", "admin/components/AdminSchedulersTab.tsx",
+  for (const file of ["admin/components/AdminProjectsTab.tsx", "features/devices/AdminDevicesList.tsx", "admin/components/AdminSchedulersTab.tsx",
     "admin/components/scheduler/SchedulerFormPanel.tsx", "admin/components/scheduler/SchedulerDetailPanel.tsx",
     "admin/components/scheduler/schedulerRowWords.tsx",
     "admin/hooks/useAdminTaskSchedulerActions.ts", "admin/components/AdminOutboundWebhooksSection.tsx", "admin/components/AdminOutboundWebhookTable.tsx"]) {

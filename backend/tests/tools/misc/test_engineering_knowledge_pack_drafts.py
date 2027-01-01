@@ -7,15 +7,13 @@ from sqlalchemy import select
 
 from app.models import EngineeringKnowledgePackItem, EngineeringKnowledgePackSource
 from app.tools.registry import execute_tool
-from tests.tools.misc.engineering_knowledge_search_tools_support import _context, _create_published_java_pack
+from tests.tools.misc.engineering_knowledge_search_tools_support import _context, _create_java_draft, _create_person
 
 
 @pytest.mark.asyncio
 async def test_pack_draft_create_reuses_matching_editable_draft(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     result = await execute_tool(
         "pack_draft_create",
@@ -25,7 +23,7 @@ async def test_pack_draft_create_reuses_matching_editable_draft(db, tmp_path):
             "source_versions": {"java": "21", "spring_boot": "3.4"},
             "target_versions": {"java": "25", "spring_boot": "4.0.3"},
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert result["reused_existing_draft"] is True
@@ -35,10 +33,8 @@ async def test_pack_draft_create_reuses_matching_editable_draft(db, tmp_path):
 
 @pytest.mark.asyncio
 async def test_pack_draft_add_item_rejects_placeholder_content(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     result = await execute_tool(
         "pack_draft_add_item",
@@ -48,7 +44,7 @@ async def test_pack_draft_add_item_rejects_placeholder_content(db, tmp_path):
             "title": "Placeholder",
             "content": "TODO",
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert result["error"] == "content must be substantive; placeholder values like TODO are not allowed"
@@ -56,10 +52,8 @@ async def test_pack_draft_add_item_rejects_placeholder_content(db, tmp_path):
 
 @pytest.mark.asyncio
 async def test_pack_draft_add_item_creates_reviewable_source_evidence(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     result = await execute_tool(
         "pack_draft_add_item",
@@ -74,7 +68,7 @@ async def test_pack_draft_add_item_creates_reviewable_source_evidence(db, tmp_pa
             "source_uri": "context7://java/migration",
             "trust_tier": "official",
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert result["updated"] is False
@@ -103,10 +97,8 @@ async def test_pack_draft_add_item_creates_reviewable_source_evidence(db, tmp_pa
 
 @pytest.mark.asyncio
 async def test_pack_draft_add_item_records_accepted_source_audit_for_canonical_url(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     result = await execute_tool(
         "pack_draft_add_item",
@@ -121,7 +113,7 @@ async def test_pack_draft_add_item_records_accepted_source_audit_for_canonical_u
             "source_uri": "https://openjdk.org/projects/jdk/25/jeps-since-jdk-21",
             "trust_tier": "official",
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert result["updated"] is False
@@ -142,10 +134,8 @@ async def test_pack_draft_add_item_records_accepted_source_audit_for_canonical_u
 
 @pytest.mark.asyncio
 async def test_pack_draft_finalize_requires_minimum_reviewable_items(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     await execute_tool(
         "pack_draft_add_item",
@@ -160,14 +150,14 @@ async def test_pack_draft_finalize_requires_minimum_reviewable_items(db, tmp_pat
             "source_uri": "https://openjdk.org/projects/jdk/25/jeps-since-jdk-21",
             "trust_tier": "official",
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
     await db.commit()
 
     result = await execute_tool(
         "pack_draft_finalize",
         {"pack_key": "java-25"},
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert result["quality_status"] == "blocked"
@@ -177,10 +167,8 @@ async def test_pack_draft_finalize_requires_minimum_reviewable_items(db, tmp_pat
 
 @pytest.mark.asyncio
 async def test_pack_draft_finalize_requires_archived_canonical_sources(db, tmp_path):
-    version = await _create_published_java_pack(db)
-    version.status = "draft"
-    version.quality_status = "pending"
-    await db.commit()
+    owner = await _create_person(db)
+    version = await _create_java_draft(db, owner_id=owner)
 
     await execute_tool(
         "pack_draft_add_item",
@@ -195,14 +183,14 @@ async def test_pack_draft_finalize_requires_archived_canonical_sources(db, tmp_p
             "source_uri": "context7://java/migration",
             "trust_tier": "official",
         },
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
     await db.commit()
 
     result = await execute_tool(
         "pack_draft_finalize",
         {"pack_version_id": version.id},
-        _context(db, tmp_path),
+        _context(db, tmp_path, owner),
     )
 
     assert result["quality_status"] == "blocked"

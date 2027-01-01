@@ -9,7 +9,7 @@ import httpx
 
 from octryx_claude import contract_notices, local_audit_spool
 
-from . import hook_timings, local_decisions, mobile_summary, run_contract
+from . import answer_quality, hook_timings, local_decisions, mobile_summary, run_contract
 from .board_hints import with_handoff_nudge
 from .handoff_hooks import auto_handoff, with_notice
 from .hook_evidence import (
@@ -154,6 +154,9 @@ def run_stop(state: LocalState, http: httpx.Client) -> int:
     try:
         hook_input = _read_hook_input()
         context = SessionContext.from_env()
+        if correction := answer_quality.on_hook(state, context, hook_input):
+            _emit(correction)
+            return 0
         if context is not None and _defer_stop(state, context, hook_input):
             return 0
         if context is None or str(hook_input.get("hook_event_name") or "") not in _STOP_EVENTS:

@@ -5,8 +5,8 @@ import uuid
 
 from sqlalchemy import JSON, Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
 
-from ...db import Base
-from ...db.workspace_bound import WorkspaceBound
+from ...orm import Base
+from ...orm.workspace_bound import WorkspaceBound
 from ...time_utils import utc_now
 
 HANDOFF_STATES = frozenset({"offered", "accepted", "timed_out", "rejected", "owner_lost", "stopped", "child_done"})

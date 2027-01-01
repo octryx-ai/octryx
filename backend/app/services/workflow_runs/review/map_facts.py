@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ...content_security.untrusted_fence import fenced_untrusted
+from ...content_fencing.untrusted import fenced_untrusted
 
 # The fence label keeps only plain characters (``untrusted_fence``); the full title opens the section.
 MAP_FACTS_LABEL = "code map facts"

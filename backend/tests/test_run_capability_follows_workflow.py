@@ -2,24 +2,21 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
+from app.services.flow_definitions.seeding import phased_seeds
 from app.services.run_capability import decide_run_capability
-from app.services.workflow_contracts.decisions import (
+from app.services.workflow_routing.explicit_selection import explicit_mode_no_selection_resolution
+from app.services.workflow_runs.phase_validation import validate_phase_payload
+from app.services.workflow_selection.decisions import (
     ALLOW_CHANGES,
     CAPABILITY_ESCALATION_DECISION,
     WorkflowDecisionError,
     validate_workflow_decisions,
 )
-from app.services.workflow_routing.explicit_selection import explicit_mode_no_selection_resolution
-from app.services.workflow_runs.phase_validation import validate_phase_payload
 from app.tools.context import ToolContext
 from app.tools.registry import execute_tool
 
-SEEDS_PATH = Path(__file__).resolve().parents[1] / "app/services/workflow_runs/seeds/phased_workflows.json"
 # A branch step of a coding phase, which diagnosis mode once refused.
 BRANCH_COMMAND = "git switch fix/order-total 2>/dev/null || git switch -c fix/order-total"
 
@@ -27,14 +24,10 @@ BRANCH_COMMAND = "git switch fix/order-total 2>/dev/null || git switch -c fix/or
 def _phases() -> list[tuple[str, dict]]:
     return [
         (seed["key"], node)
-        for seed in json.loads(SEEDS_PATH.read_text())
+        for seed in phased_seeds()
         for node in seed["definition"]["nodes"]
         if node.get("type") == "phase"
     ]
-
-
-
-
 
 
 def _context(state: dict, *, agent_mode_key: str = "diagnosis", workspace_root: str | None = None) -> ToolContext:
@@ -49,10 +42,6 @@ def _context(state: dict, *, agent_mode_key: str = "diagnosis", workspace_root: 
         run_capability=state,
         workspace_root=workspace_root,
     )
-
-
-
-
 
 
 @pytest.mark.asyncio

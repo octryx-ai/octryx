@@ -6,8 +6,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .execution_profile_status import EXECUTION_PROFILE_STATUS_ALLOWED, ExecutionProfileStatus, _decide_status
-from .workflow_routing.workflow_selection import workflow_selection_from_resolution
+from .execution_gate_contract import EXECUTION_PROFILE_STATUS_ALLOWED, ExecutionProfileStatus
+from .execution_profile_status import ProfileDecision, decide_profile_status
+from .workflow_selection.selection import workflow_selection_from_resolution
 
 EXECUTION_PROFILE_VERSION = "execution_profile.v1"
 
@@ -131,7 +132,7 @@ def build_execution_profile(
     # A governed origin, not the message-text classifier, is the decision source of an allowed turn outside a matched
     # workflow.
     capability_section = dict(capability or {})
-    status, decision_source, reason = _decide_status(
+    decision = decide_profile_status(
         prompt=prompt,
         agent_type_explicit=agent_type_explicit,
         workflow_routing_policy_resolution=workflow_routing_policy_resolution,
@@ -142,9 +143,7 @@ def build_execution_profile(
         governed_origin=governed_origin,
     )
     return _assemble_profile(
-        status,
-        decision_source,
-        reason,
+        decision,
         requested_agent_type=requested_agent_type,
         effective_agent_type=effective_agent_type,
         execution_strategy=execution_strategy,
@@ -163,9 +162,7 @@ def build_execution_profile(
 
 
 def _assemble_profile(
-    status: ExecutionProfileStatus,
-    decision_source: str,
-    reason: str,
+    decision: ProfileDecision,
     *,
     requested_agent_type: str,
     effective_agent_type: str,
@@ -186,17 +183,17 @@ def _assemble_profile(
     clean_routing_intent = str(routing_intent or "").strip() or "diagnosis"
     clean_execution_strategy = str(execution_strategy or "").strip() or "direct"
     profile_id = _select_profile_identity(
-        status=status,
-        decision_source=decision_source,
+        status=decision.status,
+        decision_source=decision.source,
         routing_intent=clean_routing_intent,
         execution_strategy=clean_execution_strategy,
         workflow_id=clean_workflow_id,
     )
     return ExecutionProfile(
-        status=status,
+        status=decision.status,
         profile_id=profile_id,
-        decision_source=decision_source,
-        reason=reason,
+        decision_source=decision.source,
+        reason=decision.reason,
         routing_intent=clean_routing_intent,
         routing_reason=str(routing_reason or "").strip(),
         routing_intent_confidence=_coerce_confidence(routing_intent_confidence),

@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
+from ...metrics.review_bot_metrics import count_outcome
 from ...models import WorkflowRun
-from ..observability.review_bot_metrics import count_outcome
 from ..workflow_runs import safe_git
 from .starter import CONTEXT_KEY, WORKFLOW_KEY
 

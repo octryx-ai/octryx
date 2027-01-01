@@ -11,10 +11,10 @@ from ....db import get_db
 from ....models import User
 from ....services.policy_engine import store
 from ....services.policy_engine.catalog import catalog_payload
-from ....services.policy_engine.draft_shadow import draft_impact_view
 from ....services.policy_engine.entity_listing import ENTITY_TYPES, list_entities
 from ....services.policy_engine.policy_links import working_reference_counts
 from ....services.policy_engine.policy_view import policies_view, policy_history, working_version
+from ....services.policy_evaluation.draft_shadow import draft_impact_view
 from .policy_engine import require_admin
 
 router = APIRouter(prefix="/api/v1/admin/policy-engine", tags=["policy-engine"])

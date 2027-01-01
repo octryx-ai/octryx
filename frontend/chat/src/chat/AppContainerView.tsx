@@ -1,10 +1,13 @@
-import { useCallback, useState } from "react";
+import { ShortcutHost } from "./PageShortcuts";
+import { WorkspaceHome } from "./workspace/WorkspaceHome";
+import { useCallback } from "react";
 import { canManageWorkWith, canReadWorkWith } from "./work/workAccess";
-import { areaForRole } from "./workspaceDestinations";
+import { adminPanelArea, areaForRole } from "./workspaceDestinations";
 
 import type { ApprovalSummary } from "../chatDecisionTypes";
 import type { ChatState } from "../types";
 import { BootstrapUnavailable } from "./BootstrapUnavailable";
+import { codingDestination } from "./coding/codingNav";
 import { AdminAreaWorkspace } from "./AdminAreaWorkspace";
 import { AreaRail } from "./AreaRail";
 import { CompactAreaMenu } from "./CompactAreaMenu";
@@ -51,6 +54,7 @@ function userAccess(chatState: ChatState | null) {
 }
 
 // The page of the shown area: Work (or its Spec Studio), Agents, Personal, Help, Coding, an admin area, or the chat.
+// Work, Coding, Agents and Personal read their page from the address when they open, so a new visit reopens them.
 function AppAreaContent({ props, shownArea, studioAddress, pageVisit, access }: {
   props: any;
   shownArea: ReturnType<typeof areaForRole>;
@@ -63,10 +67,9 @@ function AppAreaContent({ props, shownArea, studioAddress, pageVisit, access }: 
     loadState,
   } = props;
   const { currentUserIsAdmin, roleNames, currentUserCanManageWork } = access;
-  const activeAdminArea =
-    shownArea === "chat" || shownArea === "work" || shownArea === "coding" || shownArea === "agents" ||
-    shownArea === "personal" || shownArea === "help"
-      ? null : shownArea;
+  const engineering = shownArea === "coding" && typeof window !== "undefined"
+    && codingDestination(window.location.search, currentUserIsAdmin) === "knowledge";
+  const activeAdminArea = engineering ? "knowledge" : adminPanelArea(shownArea, adminPanelInitialTab, currentUserIsAdmin);
   return shownArea === "work" ? (
     studioAddress ? (
       <SpecStudioPage runId={studioAddress.runId} onBack={() => {
@@ -75,27 +78,29 @@ function AppAreaContent({ props, shownArea, studioAddress, pageVisit, access }: 
       }} />
     ) : <AdminReturnFrame target={currentAdminReturn()} onReturn={openSettingsTab}>
       <WorkAreaWorkspace key={`work-${pageVisit}`} projects={chatState?.projects ?? []} initialWorkspaceId={chatState?.selectedProjectId ?? null}
-        onOpenAdminTab={openSettingsTab} onOpenArea={setActiveArea} canManageWork={currentUserCanManageWork}
+        onOpenAdminTab={openSettingsTab} canManageWork={currentUserCanManageWork}
         viewer={{ id: chatState?.currentUser?.id ?? "", name: currentUserName || chatState?.currentUser?.username || "", role: roleNames[0] ?? "member" }} />
     </AdminReturnFrame>
-  ) : shownArea === "agents" ? (
-    <AgentsAreaWorkspace projects={chatState?.projects ?? []} fallbackWorkspaceId={chatState?.selectedProjectId ?? null}
+  ) : shownArea === "agents" && !activeAdminArea ? (
+    <AgentsAreaWorkspace key={`agents-${pageVisit}`} projects={chatState?.projects ?? []} fallbackWorkspaceId={chatState?.selectedProjectId ?? null}
       isPlatformAdmin={currentUserIsAdmin} onOpenAdminTab={openSettingsTab} />
   ) : shownArea === "personal" ? (
-    <PersonalSettingsWorkspace projects={chatState?.projects ?? []} fallbackWorkspaceId={chatState?.selectedProjectId ?? null} />
+    <PersonalSettingsWorkspace key={`personal-${pageVisit}`} projects={chatState?.projects ?? []} fallbackWorkspaceId={chatState?.selectedProjectId ?? null} />
   ) : shownArea === "help" ? (
     <SetupGuidePage projects={chatState?.projects ?? []} fallbackWorkspaceId={chatState?.selectedProjectId ?? null}
       userId={chatState?.currentUser?.id} isAdmin={currentUserIsAdmin} />
-  ) : shownArea === "coding" ? (
+  ) : shownArea === "coding" && !engineering ? (
     <AdminReturnFrame target={currentAdminReturn()} onReturn={openSettingsTab}>
       <CodingWorkspaceEntry key={`coding-${pageVisit}`} projects={chatState.projects} initialWorkspaceId={chatState.selectedProjectId} canManageWork={currentUserCanManageWork}
-        isPlatformAdmin={currentUserIsAdmin} onOpenAdminTab={openSettingsTab} onOpenArea={setActiveArea} />
+        isPlatformAdmin={currentUserIsAdmin} onOpenAdminTab={openSettingsTab}
+        openEngineering={() => setActiveArea("coding", { coding_view: "knowledge" })} />
     </AdminReturnFrame>
   ) : activeAdminArea ? (
     <AdminAreaWorkspace
       area={activeAdminArea}
       activeBranding={activeBranding}
-      adminPanelInitialTab={adminPanelInitialTab}
+      adminPanelInitialTab={engineering ? "knowledge" : adminPanelInitialTab}
+      pageVisit={pageVisit}
       chatState={chatState}
       currentUserId={chatState?.currentUser?.id}
       isAdmin={currentUserIsAdmin}
@@ -111,11 +116,10 @@ function AppAreaContent({ props, shownArea, studioAddress, pageVisit, access }: 
 }
 
 // The compact area menu and the area rail with the brand, the user and the theme.
-function AppShellNavigation({ props, shownArea, access, openAreaPage, onOpenHelp }: {
+function AppShellNavigation({ props, shownArea, access, onOpenHelp }: {
   props: any;
   shownArea: ReturnType<typeof areaForRole>;
   access: ReturnType<typeof userAccess>;
-  openAreaPage: (area: any, params?: Record<string, string>) => void;
   onOpenHelp: () => void;
 }) {
   const {
@@ -125,9 +129,11 @@ function AppShellNavigation({ props, shownArea, access, openAreaPage, onOpenHelp
   const { currentUserIsAdmin, currentUserCanManageWork, currentUserCanReadWork } = access;
   const brandFallbackLabel = getBrandFallbackLabel(activeBranding.app_name);
   return (
-    <>
+    <ShortcutHost isAdmin={currentUserIsAdmin} canReadWork={currentUserCanReadWork} canManageWork={currentUserCanManageWork}
+      projects={chatState?.projects ?? []} fallbackWorkspaceId={chatState?.selectedProjectId}
+      navigate={setActiveArea} openTab={openSettingsTab}>
       <CompactAreaMenu activeArea={shownArea} isAdmin={currentUserIsAdmin}
-        canReadWork={currentUserCanReadWork} canManageWork={currentUserCanManageWork} onSelectArea={openAreaPage}
+        canReadWork={currentUserCanReadWork} canManageWork={currentUserCanManageWork} onSelectArea={setActiveArea}
         onSelectAdminTab={openSettingsTab}
         projects={chatState?.projects} fallbackWorkspaceId={chatState?.selectedProjectId} />
       <AreaRail
@@ -148,7 +154,7 @@ function AppShellNavigation({ props, shownArea, access, openAreaPage, onOpenHelp
         setChatTheme={setChatTheme}
         setProfileDropdownOpen={setProfileDropdownOpen}
       />
-    </>
+    </ShortcutHost>
   );
 }
 
@@ -188,17 +194,10 @@ function AppShellOverlays({ props, shownArea, currentUserIsAdmin, helpPage, page
 }
 
 export function AppContainerView(props: any) {
-  const { loading, chatState, activeArea, setActiveArea, handleThreadSelect, error, loadState } = props;
+  const { loading, chatState, activeArea, setActiveArea, openChatSession, error, loadState } = props;
   const [pageHelpOpen, setPageHelpOpen] = usePageHelp();
   const helpPage = useHelpPage(activeArea);
   const retryBootstrap = useCallback(() => void loadState(window.location.search, { silent: true }), [loadState]);
-  // The Work and Coding pages read their page from the address when they open; a page chosen in the compact menu
-  // while one of them is open reopens it on that page.
-  const [pageVisit, setPageVisit] = useState(0);
-  const openAreaPage = (area: Parameters<typeof setActiveArea>[0], params?: Record<string, string>) => {
-    setActiveArea(area, params);
-    if (params) setPageVisit((visit) => visit + 1);
-  };
 
   if (!chatState && loading) {
     return (
@@ -217,19 +216,23 @@ export function AppContainerView(props: any) {
   const { currentUserIsAdmin } = access;
   // The Spec Studio is a full-width Work view; with `render=` only the bare mock (the review baseline image). Both
   // render only here, after the bootstrap, so they need the login like every page.
-  // A member never lands on an admin area it cannot open (a link): it sees the area its rail offers.
-  const shownArea = areaForRole(activeArea, currentUserIsAdmin);
+  const shownArea = areaForRole(activeArea, currentUserIsAdmin, props.adminPanelInitialTab);
   const studioAddress = shownArea === "work" ? specStudioAddress(window.location.search) : null;
   if (studioAddress?.render) return <SpecStudioRender address={studioAddress} />;
+  // On a builder page Agents is already the open area, so the clients are named as the page to go to.
+  const onBuilderPage = adminPanelArea(shownArea, props.adminPanelInitialTab, currentUserIsAdmin) === "agents";
+  const openAgents = () => setActiveArea("agents", onBuilderPage ? { agents_view: "clients" } : undefined);
 
   return (
-    <CompanionHost userId={chatState?.currentUser?.id} onOpenAgents={() => setActiveArea("agents")} isAdmin={currentUserIsAdmin}
-      onOpenSession={(id) => { setActiveArea("chat"); void handleThreadSelect({ id }); }}>
+    <CompanionHost userId={chatState?.currentUser?.id} onOpenAgents={openAgents} isAdmin={currentUserIsAdmin}
+      onOpenSession={openChatSession}>
     <div className={`app-shell${pageHelpOpen ? " app-shell--help-open" : ""}`}>
-      <AppShellNavigation props={props} shownArea={shownArea} access={access} openAreaPage={openAreaPage}
+      <WorkspaceHome state={chatState} admin={currentUserIsAdmin} canReadWork={access.currentUserCanReadWork}>
+      <AppShellNavigation props={props} shownArea={shownArea} access={access}
         onOpenHelp={() => setPageHelpOpen(true)} />
+      </WorkspaceHome>
 
-      <AppAreaContent props={props} shownArea={shownArea} studioAddress={studioAddress} pageVisit={pageVisit}
+      <AppAreaContent props={props} shownArea={shownArea} studioAddress={studioAddress} pageVisit={props.pageVisit ?? 0}
         access={access} />
       <AppShellOverlays props={props} shownArea={shownArea} currentUserIsAdmin={currentUserIsAdmin} pageHelpOpen={pageHelpOpen}
         helpPage={helpPage} setPageHelpOpen={setPageHelpOpen} />

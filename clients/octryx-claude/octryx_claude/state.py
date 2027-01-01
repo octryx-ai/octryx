@@ -55,6 +55,8 @@ def _ensure_private_dir(path: Path) -> Path:
     mode = _SHARED_DIR_MODE if shared_state() else _DIR_MODE
     path.mkdir(parents=True, exist_ok=True, mode=mode)
     if path.stat().st_uid == os.getuid():
+        if shared_state():
+            mode |= path.stat().st_mode & 0o1000  # Never clear the shared root sticky bit.
         os.chmod(path, mode)
     return path
 
@@ -86,8 +88,14 @@ def read_json(path: Path) -> dict[str, Any]:
 class LocalState:
     def __init__(self, root: Path | None = None, *, credential_set: str | None = None) -> None:
         self.root = (root or default_root()).expanduser().resolve()
+        self.runner_tenant: tuple[str, str] | None = None
         chosen = os.environ.get(CREDENTIAL_SET_ENV, "") if credential_set is None else credential_set
         self.credential_set = CREDENTIAL_SET_DEVICE if chosen == CREDENTIAL_SET_DEVICE else ""
+
+    @property
+    def identity_root(self) -> Path:
+        path = os.environ.get("OCTRYX_RUNNER_IDENTITY_DIR")
+        return Path(path) if path else self.root
 
     def with_credential_set(self, credential_set: str) -> LocalState:
         return LocalState(self.root, credential_set=credential_set)
@@ -102,7 +110,8 @@ class LocalState:
 
     @property
     def credentials_path(self) -> Path:
-        return self.root / f"{self._credential_prefix}credentials.json"
+        root = self.identity_root if self.credential_set else self.root
+        return root / f"{self._credential_prefix}credentials.json"
 
     @property
     def claude_config_dir(self) -> Path:
@@ -143,7 +152,7 @@ class LocalState:
         self.ensure()
         import fcntl  # noqa: PLC0415 - POSIX only; the native Windows pet imports this module without locking
 
-        fd = os.open(str(self.root / f"{self._credential_prefix}credentials.lock"), os.O_RDWR | os.O_CREAT, _FILE_MODE)
+        fd = os.open(str(self.credentials_path.with_suffix(".lock")), os.O_RDWR | os.O_CREAT, _FILE_MODE)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             yield

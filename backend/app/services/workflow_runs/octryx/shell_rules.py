@@ -8,7 +8,7 @@ import shlex
 from typing import Any
 
 from app.services.agent_gateway.command_strict import strict_argv
-from app.services.agent_gateway.command_tokens import Segment
+from app.services.command_analysis.command_tokens import Segment
 
 from .pytest_args import _DURATION, _test_path, test_command, without_timeout
 from .read_only_commands import _KNOWN_BINARY, _PYTHON_NAME, _command_name, read_only

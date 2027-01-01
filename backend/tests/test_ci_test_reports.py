@@ -11,7 +11,7 @@ from app.services.workflow_checks.test_ids import Resolver
 from app.services.workflow_runs.platform.ci_tests import bitbucket_tests, from_cases
 from app.services.workflow_runs.test_resolution import resolve_entry
 from app.tools.bitbucket_impl import _bitbucket_cloud_ops as cloud_ops
-from app.tools.connectors import ci_test_reports
+from app.tools.connectors import ci_test_reports, gitlab
 
 
 @pytest.mark.asyncio
@@ -29,8 +29,8 @@ async def test_gitlab_returns_the_pipeline_test_report_cases(monkeypatch):
         return {}
 
     monkeypatch.setattr(ci_test_reports, "_http_json", http)
-    monkeypatch.setattr(ci_test_reports, "_gitlab_headers", headers)
-    monkeypatch.setattr(ci_test_reports, "_gitlab_base_url", lambda _context: "https://gitlab.test/api/v4")
+    monkeypatch.setattr(gitlab, "_gitlab_headers", headers)
+    monkeypatch.setattr(gitlab, "_gitlab_base_url", lambda _context: "https://gitlab.test/api/v4")
     cases = await ci_test_reports.gitlab_test_cases(object(), "group/pay", "77")
     assert calls == ["https://gitlab.test/api/v4/projects/group%2Fpay/pipelines/77/test_report"]
     entry = resolve_entry({"results": {}, **from_cases(cases).fields()}, Resolver(["tests/test_totals.py"]))

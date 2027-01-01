@@ -8,9 +8,11 @@ import {
   sourceText,
   type RepositorySource,
   type WorkspaceRepository,
-} from "./workspaceRepositoriesApi";
+} from "../../../../features/projectsTab/repositories/workspaceRepositoriesApi";
+import { useInstalledConnectors } from "../../../../features/connectors/installedConnectors";
+import { anyInstalled, GIT_CONNECTION_TYPES, GIT_SOURCE_KIND, isInstalled } from "../../../config/installedProviders";
 import { RepositoryCodingSetup } from "./RepositoryCodingSetup";
-import { addRepositoryFromConnectionHref } from "../../workspaceKnowledge/sourceLinks";
+import { addRepositoryFromConnectionHref } from "../../../../features/workspaceKnowledge/sourceLinks";
 
 // Settings → Workspace → Repositories: one record per repository — where
 // it comes from, its branches, owners and its Coding setup. Work and Coding reference it and never re-declare it.
@@ -19,6 +21,7 @@ export function WorkspaceRepositoriesSection({ workspaceId }: { workspaceId: str
   const [sources, setSources] = useState<RepositorySource[] | null>(null);
   const [open, setOpen] = useState<WorkspaceRepository | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const installed = useInstalledConnectors();
 
   const reload = useCallback(() => {
     loadWorkspaceRepositories(workspaceId).then(setRepositories)
@@ -58,8 +61,10 @@ export function WorkspaceRepositoriesSection({ workspaceId }: { workspaceId: str
       ) : <div className="admin-panel__empty-state">No repository yet. Add one from a Knowledge git source.</div>}
       <div className="admin-inline-actions">
         <button type="button" className="admin-panel__action-btn" onClick={() => void showSources()}>+ Set up from a Knowledge source</button>
-        <a className="admin-panel__action-btn" href={addRepositoryFromConnectionHref(workspaceId)}
-          data-testid="repository-add-from-connection">+ Add from a connection (Bitbucket, GitHub, ...)</a>
+        {anyInstalled(installed, GIT_CONNECTION_TYPES) && isInstalled(installed, GIT_SOURCE_KIND) ? (
+          <a className="admin-panel__action-btn" href={addRepositoryFromConnectionHref(workspaceId)}
+            data-testid="repository-add-from-connection">+ Add from a connection</a>
+        ) : null}
       </div>
       {sources ? (
         <SourcesCard sources={sources} onClose={() => setSources(null)} onAdd={(source) => void add(source)} />

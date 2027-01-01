@@ -74,12 +74,15 @@ async def test_each_item_runs_on_its_own_thread_folder_and_model_after_the_main_
 
 
 @pytest.mark.asyncio
-async def test_a_model_the_workspace_refuses_falls_back_to_the_device_default(db, scheduler):  # noqa: F811
+async def test_an_item_model_the_workspace_refuses_never_starts_on_the_device_default(db, scheduler):  # noqa: F811
     from app.models import WorkflowRunEvent
 
     admin, device, thread, run = await _run(db)
-    started, job = await _item_running(db, run)
-    assert started["status"] == "running" and job.turn_model is None
+    run.context = {**run.context, device_work_state.GIT_KEY: {"seq": 1, "branched": {
+        "api": {"folder": f"{FOLDER}/.octryx-items/api", "branch": f"{BRANCH}--api", "head": "b" * 40}}}}
+    started = await DeviceExecutor(slots=4).start(db, run, ITEMS["api"])
+    assert (started["status"], started["refused"]) == ("pending", "device_turn_refused: device_model_not_allowed")
+    assert await _jobs(db, started["session_id"]) == []
     events = (await db.execute(select(WorkflowRunEvent).where(WorkflowRunEvent.run_id == run.id,
                                                               WorkflowRunEvent.kind == "run_turn_model_refused"))
               ).scalars().all()
@@ -125,6 +128,7 @@ async def test_the_work_git_report_merges_or_conflicts_and_sets_the_runs_change(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("admitted")
 async def test_a_failed_item_turn_reaches_the_scheduler_and_work_git_done_is_no_failure(db, scheduler):  # noqa: F811
     admin, device, thread, run = await _run(db)
     started, job = await _item_running(db, run)
@@ -185,6 +189,7 @@ async def test_a_run_whose_thread_is_on_no_device_fails_its_items_visibly(db, sc
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("admitted")
 async def test_a_failed_branch_falls_back_to_sequential(db, scheduler):  # noqa: F811
     admin, device, thread, run = await _run(db)
     executor = await device_items.executor_for(db, run)
@@ -234,6 +239,9 @@ async def test_a_merged_change_keeps_its_own_code_map_facts_for_the_review(db, s
                    device_work_state.GIT_KEY: {"seq": 4, "branched": {"api": {}}, "sent": sent}}
     report = {"seq": 4, "node_id": "work", "entry": 2, "results": [merged], "change": change, "code_map_delta": delta}
     assert await work_git.work_git_reported(db, run, report) == "recorded"
+    calls = list(scheduler.calls)
+    assert await work_git.work_git_reported(db, run, report) == "stale"
+    assert scheduler.calls == calls
     assert run.context["code_map_delta"] == delta
     assert "server/auth.py#require_user (parameter level) removed" in render_map_facts(run.context["code_map_delta"],
                                                                                         "0011223344556677")
@@ -242,3 +250,49 @@ async def test_a_merged_change_keeps_its_own_code_map_facts_for_the_review(db, s
     malformed = {**report, "seq": 5, "code_map_delta": {"facts": "everything"}}
     assert await work_git.work_git_reported(db, run, malformed) == "recorded"
     assert "code_map_delta" not in run.context
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("invalid", ["entry", "node", "next_pass", "partial", "duplicate", "other", "op", "bool_seq",
+                                     "bad_state", "extra", "stopped", "files", "kept_files",
+                                     "conflicts", "unmerged_change", "wrong_branch"])
+async def test_git_report_must_cover_the_pending_pass_exactly_once(db, scheduler, invalid):  # noqa: F811
+    from copy import deepcopy
+
+    _, _, _, run = await _run(db)
+    ops = [{"op": "merge", "key": key} for key in ("api", "ui")]
+    sent = {"node_id": "work", "entry": 2, "seq": 1, "ops": ops}
+    run.context = {**run.context, device_work_state.GIT_KEY: {"seq": 1, "sent": sent}}
+    results = [{**op, "state": "merged"} for op in ops]
+    report = {"node_id": "work", "entry": 2, "seq": 1, "results": results}
+    if invalid == "next_pass":
+        run.node_state = {"entry": 3}
+    elif invalid == "stopped":
+        run.status = "stopped"
+    elif invalid == "partial":
+        results.pop()
+    elif invalid == "extra":
+        results.append(None)
+    elif invalid == "duplicate":
+        results[1] = results[0]
+    elif invalid == "other":
+        results[1]["key"] = "other"
+    elif invalid == "op":
+        results[1].update(op="branch", state="branched")
+    elif invalid in ("files", "kept_files", "conflicts"):
+        results[1][invalid] = 42
+    elif invalid == "unmerged_change":
+        for result in results:
+            result["state"] = "failed"
+        report["change"] = {"patch": "unexpected"}
+    elif invalid == "wrong_branch":
+        ops[1]["branch"] = "feature"
+        results[1]["branch"] = "Feature"
+    elif invalid == "bad_state":
+        results[1]["state"] = "branched"
+    else:
+        report.update({"entry": {"entry": 1}, "node": {"node_id": "other"}, "bool_seq": {"seq": True}}[invalid])
+    before = deepcopy(run.context)
+    assert await work_git.work_git_reported(db, run, report) == "stale"
+    assert run.context == before
+    assert scheduler.calls == []

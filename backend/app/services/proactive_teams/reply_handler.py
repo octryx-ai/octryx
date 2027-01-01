@@ -9,10 +9,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..content_security.untrusted_fence import untrusted_section
+from ..content_fencing.untrusted import untrusted_section
 from ..data_access import Viewer, run_as
-from ..model_gateway.inbound.secret_scan import contains_secret
+from ..project import get_project_config
 from ..run_capability.declared import resumed_run_capability_metadata
+from ..secret_scan import contains_secret
+from .reply_tools import ReplyToolLookup
 
 logger = logging.getLogger(__name__)
 
@@ -67,14 +69,14 @@ async def check_proactive_reply(
 
 async def process_proactive_reply(
     db: AsyncSession,
-    match: dict[str, Any],
+    match: dict[str, Any], *, reply_tool: ReplyToolLookup,
 ) -> str | None:
     ticket_id = match["ticket_id"]
     session_id = match["session_id"]
     answer = match["answer"]
     project_id = match["project_id"]
 
-    # An emergency stop holds machine work in its scope: no Jira comment and no resumed agent run until an admin
+    # An emergency stop holds machine work in its scope: no external comment and no resumed agent run until an admin
     # lifts it (the resume runs as a fire-and-forget task outside the scheduler's gate).
     from ..operations.emergency_stop import new_starts_held
 
@@ -83,9 +85,9 @@ async def process_proactive_reply(
         return (f"⏸️ Thanks! Automation is paused right now, so your answer for ticket **{ticket_id}** was not "
                 "processed. Please answer again once it is running.")
 
-    # 1. The reporter's answer as a Jira comment: an external write, only under the Workspace opt-in.
+    # 1. The reporter's answer as a ticket comment: an external write, only under the Workspace opt-in.
     commented = await _comment_on_ticket(
-        db, ticket_id=ticket_id, session_id=session_id, project_id=project_id, answer=answer
+        db, ticket_id=ticket_id, session_id=session_id, project_id=project_id, answer=answer, reply_tool=reply_tool
     )
 
     # 2. Resume the agent session by injecting the answer as a user message
@@ -103,24 +105,32 @@ async def process_proactive_reply(
     return f"✅ Thanks! Your answer for ticket **{ticket_id}** was received and is being processed now."
 
 
+def _reply_policy():
+    from app.connector_registry import provider_modules
+
+    policies = provider_modules(point="channels.reply")
+    return next(iter(policies.values())) if len(policies) == 1 else None
+
+
 async def _comment_on_ticket(
-    db: AsyncSession, *, ticket_id: str, session_id: str | None, project_id: str, answer: str
+    db: AsyncSession, *, ticket_id: str, session_id: str | None, project_id: str, answer: str,
+    reply_tool: ReplyToolLookup,
 ) -> bool:
     try:
-        from ...tools.registry import TOOL_REGISTRY
-        from ..project import get_project_config
-        from .jira_reply_policy import JIRA_COMMENT_TOOL, teams_reply_to_jira_decision
-
-        jira_comment_tool = TOOL_REGISTRY.get(JIRA_COMMENT_TOOL)
-        if not jira_comment_tool or not session_id:
+        policy = _reply_policy()
+        if policy is None:
+            return False
+        comment_tool = reply_tool(policy.COMMENT_TOOL)
+        if not comment_tool or not session_id:
             return False
         project_config = {**await get_project_config(project_id, db), "project_id": project_id}
-        decision = teams_reply_to_jira_decision(project_config)
+        decision = policy.decide(project_config)
         if not decision.allowed:
             logger.info("Proactive reply not commented on ticket %s: %s", ticket_id, decision.reason)
             return False
 
-        from ...tools.context import ToolContext
+        from app.tool_contracts.context import ToolContext
+
         from ..named_connections.tool_routing import routed_execute
         from ..run_capability.direct_dispatch import execute_with_capability_check
         from ..run_capability.worker_profiles import worker_tool_context_state
@@ -147,10 +157,10 @@ async def _comment_on_ticket(
             f"_(Recorded automatically from a proactive question)_"
         )
         result = await routed_execute(
-            jira_comment_tool.name,
+            comment_tool.name,
             {"ticket_id": ticket_id, "body": comment_text},
             ctx,
-            lambda params, context: execute_with_capability_check(jira_comment_tool, params, context),
+            lambda params, context: execute_with_capability_check(comment_tool, params, context),
         )
     except Exception:
         logger.exception("Failed to comment proactive reply on ticket %s", ticket_id)

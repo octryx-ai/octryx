@@ -15,12 +15,12 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { createElement } from "react";
 import TestRenderer from "react-test-renderer";
-import { cardActions, firstSentence, itemText, itemTitle, stripMarkdown, subtitleText, targetPhrase } from "../../src/chat/companion/companionLabels.ts";
+import { cardActions, firstSentence, itemText, itemTitle, stripMarkdown, subtitleText, targetPhrase } from "../../src/features/companion/companionLabels.ts";
 import { currentSentence, eventViews, phaseStates, technicalCount } from "../../src/chat/companion/companionEvents.ts";
 import { badgeCount } from "../../src/chat/companion/companionGroups.ts";
 import { readAttention, readAttentionItem } from "../../src/chat/companion/companionRead.ts";
 import { jobProblemItem, readJobDetail } from "../../src/chat/companion/companionJobModel.ts";
-import { formatRelative } from "../../src/admin/utils/dateTime.ts";
+import { formatRelative } from "../../src/features/format/dateTime.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");

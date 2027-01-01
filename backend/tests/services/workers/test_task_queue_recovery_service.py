@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AgentWorker, Project, Task, TaskQueueEntry, TaskRun
-from app.services.worker_pool.task_queue_recovery_service import recover_stale_task_queue_entries
+from app.services.runtime_ownership.task_runs import settle_orphaned_task_runs
 
 
 async def _worker(db, worker_id: str) -> str:
@@ -57,11 +57,12 @@ async def test_recover_stale_task_queue_entries(db):
     db.add(fresh_entry)
     await db.commit()
 
-    count = await recover_stale_task_queue_entries(db)
-    assert count >= 1
-    assert stale_entry.status == "pending"
+    runs = await settle_orphaned_task_runs(db)
+    assert len(runs) == 1
+    assert stale_entry.status == "failed"
+    assert runs[0].status == "error"
     assert stale_entry.assigned_to is None
-    assert stale_entry.last_heartbeat is None
+    assert stale_entry.last_heartbeat == now - timedelta(minutes=60)
     assert fresh_entry.status == "in_progress"
 
 
@@ -78,8 +79,8 @@ async def test_recover_stale_task_queue_entries_no_heartbeat(db):
     db.add(entry)
     await db.commit()
 
-    count = await recover_stale_task_queue_entries(db)
-    assert count >= 1
+    runs = await settle_orphaned_task_runs(db)
+    assert len(runs) == 1
 
 
 @pytest.mark.asyncio
@@ -96,5 +97,5 @@ async def test_recover_stale_task_queue_entries_none_stale(db):
     db.add(entry)
     await db.commit()
 
-    count = await recover_stale_task_queue_entries(db)
-    assert count == 0
+    runs = await settle_orphaned_task_runs(db)
+    assert runs == []

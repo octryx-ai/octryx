@@ -12,15 +12,11 @@ from ...models import AuditLog, User, UserDevice
 from ...models.security.device import DEVICE_STATUS_ACTIVE
 from ...models.security.oauth_provider import OAuthGrant
 from ...time_utils import ensure_utc, utc_now
+from ..login_state.device_grant import REASON_DEVICE_LOGIN_EXPIRED, REASON_DEVICE_REVOKED, device_login_expired
+from ..login_state.device_validity import login_validity
 from .channel_protocol import verify_signature
-from .contract import (
-    REASON_DEVICE_LOGIN_EXPIRED,
-    REASON_DEVICE_NOT_FOUND,
-    REASON_DEVICE_REVOKED,
-    REASON_LOGIN_REQUIRED,
-)
-from .credential import device_login_expired, issue_device_grant, revoke_device_grant
-from .login_validity import login_validity
+from .contract import REASON_DEVICE_NOT_FOUND, REASON_LOGIN_REQUIRED
+from .credential import issue_device_grant, revoke_device_grant
 
 RENEWAL_PROTOCOL_VERSION = 1
 RENEWAL_WINDOW_SECONDS = 300

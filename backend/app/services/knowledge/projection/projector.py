@@ -12,18 +12,21 @@ from ....models.project.knowledge_evidence import (
     OUTBOX_OPERATION_EMBED_REVISION,
     OUTBOX_OPERATION_EXTRACT_GRAPH,
     OUTBOX_OPERATION_PARSE_REVISION,
+    OUTBOX_OPERATION_PROJECT_REVISION,
 )
 from ....time_utils import utc_now
+from ...knowledge_contracts.workspace import WorkspaceId
 from ..access.authorization import parse_workspace_id
-from ..identity.workspace import WorkspaceId
+from ..ingestion.parser_port import ConversionStatus
 from ..ledger.errors import EvidenceLedgerContractError
 from ..runtime import EvidenceRuntime
+from .completeness import require_complete_projection
 from .embedding_step import embed_revision_batch
 from .failures import failure_token
 from .outbox import claim_next, mark_failed, renew_lease
 from .outbox_lease import DEFAULT_LEASE_SECONDS, LEASE_LOST, ClaimedProjection
 from .outbox_transitions import mark_applied, mark_contended, mark_progress
-from .parse_step import PARSE_POLL_SECONDS, parse_revision_step
+from .parse_step import PARSE_POLL_SECONDS, DiscardTaskError, forget_task, parse_revision_step
 from .projector_outcome import ProjectionOutcome, _RunLease, finished_outcome, projection_outcome
 from .projector_spans import project_span_batch
 
@@ -97,6 +100,8 @@ class EvidenceProjector:
             return LEASE_LOST
         if more_pending:
             return await mark_progress(db, lease.claim, last_ordinal)
+        if lease.claim.operation == OUTBOX_OPERATION_PROJECT_REVISION:
+            await require_complete_projection(db, lease.claim, last_ordinal)
         return await mark_applied(db, lease.claim, embed_current=self._runtime.embedding is not None)
 
     async def _apply_parse(self, db: AsyncSession, claimed: ClaimedProjection) -> ProjectionOutcome:
@@ -109,21 +114,29 @@ class EvidenceProjector:
                     runtime=self._runtime,
                     workspace=parse_workspace_id(claimed.project_id),
                     claim=claimed,
-                    hold_lease=lambda: self._hold_lease(db, lease),
+                    hold_lease=lambda: self._renew_for(db, lease, DEFAULT_LEASE_SECONDS),
                 )
             if lease.lost:
                 return self._outcome(lease.claim, 0, LEASE_LOST)
             if parsed is None:
                 state = await mark_contended(db, lease.claim, retry_after_seconds=PARSE_POLL_SECONDS)
-                return self._outcome(lease.claim, 0, state, deferred=True)
-            state = await mark_applied(db, lease.claim)
+                return self._outcome(lease.claim, 0, state, deferred=state != LEASE_LOST)
+            partial = parsed.conversion is ConversionStatus.PARTIAL
+            state = await mark_applied(db, lease.claim, partial_parse=partial)
         except Exception as error:
             failure = failure_token(error)
             await db.rollback()
+            if isinstance(error, DiscardTaskError):
+                await forget_task(db, lease.claim, error.task_ref)
             return self._outcome(lease.claim, 0, await mark_failed(db, lease.claim, failure), failure=failure)
         if state != LEASE_LOST:
-            logger.info("Knowledge evidence revision parsed: spans=%d workspace=%s", parsed, claimed.project_id)
-        return self._outcome(lease.claim, parsed, state)
+            logger.info(
+                "Knowledge evidence revision parsed: spans=%d conversion=%s workspace=%s",
+                parsed.spans_written,
+                parsed.conversion.value,
+                claimed.project_id,
+            )
+        return self._outcome(lease.claim, 0 if state == LEASE_LOST else parsed.spans_written, state)
 
     _outcome = staticmethod(projection_outcome)
 

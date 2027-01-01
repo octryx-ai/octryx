@@ -6,13 +6,13 @@ import inspect
 from collections.abc import Awaitable, Callable, Hashable, Mapping
 from typing import Any
 
+from ..content_contract.model_call_scope import ModelCallScopeMissingError, bound_scope
 from ..content_detection.examination import DOMAIN_TEXT, RequestBudget, compose
 from ..content_detection.final_check import REASON_FINAL_CHECK, REASON_ROUTE, REASON_UNFINISHED, FinalCheckRefused
 from ..content_detection.request_examination import MAX_DEPTH, RequestExaminer, depth, utf8_clean
+from ..content_detection.transport import TransportRun
 from ..content_detection.vocabulary import DETECTOR_PROMPT_INJECTION
-from ..model_gateway.litellm.errors import LiteLLMGatewayError
-from .format_chat_messages import provider_messages, provider_tools
-from .handling import (
+from ..content_handling.plan import (
     ACTION_REFUSE,
     MASKING,
     POLICY_PROMPT_INJECTION_REFUSED,
@@ -26,6 +26,8 @@ from .handling import (
     ContentHandlingUnavailableError,
     HandlingPlan,
 )
+from ..gateway_contract.errors import LiteLLMGatewayError
+from .format_chat_messages import provider_messages, provider_tools
 from .model_call_fields import RecordedRun, refusing, reports
 from .model_call_masking import released_reply
 from .model_call_outbound import bound_final, call_check
@@ -40,15 +42,8 @@ from .model_call_record import (
     refused,
     route_unavailable,
 )
-from .model_call_scope import (
-    REASON_HANDLING_CONFLICT,
-    ContentHandlingConflictError,
-    ModelCallScopeMissingError,
-    bound_scope,
-    scope_plan,
-)
+from .model_call_scope import REASON_HANDLING_CONFLICT, ContentHandlingConflictError, scope_plan
 from .ner_offload import examined, plan_detectors
-from .transport import TransportRun
 
 FINAL_POLICIES = {REASON_UNFINISHED: (POLICY_UNSCANNED_WITHHELD,)}
 

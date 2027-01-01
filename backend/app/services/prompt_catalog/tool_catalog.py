@@ -39,8 +39,15 @@ def iter_param_descriptions(
             yield from iter_param_descriptions(items, (*prop_path, ARRAY_ITEM_SEGMENT))
 
 
+def built_in_tool_descriptions() -> dict[str, str]:
+    from ...tool_definitions import get_all_definitions
+
+    return {name: str(definition["function"].get("description") or "")
+            for name, definition in get_all_definitions().items()}
+
+
 def tool_description_specs() -> tuple[PromptKeySpec, ...]:
-    from ...tools.definitions import get_all_definitions
+    from ...tool_definitions import get_all_definitions
 
     specs: list[PromptKeySpec] = []
     for name, definition in sorted(get_all_definitions().items()):
@@ -80,6 +87,7 @@ def tool_description_specs() -> tuple[PromptKeySpec, ...]:
 __all__ = [
     "ARRAY_ITEM_SEGMENT",
     "TOOL_AREA",
+    "built_in_tool_descriptions",
     "iter_param_descriptions",
     "tool_description_key",
     "tool_description_specs",

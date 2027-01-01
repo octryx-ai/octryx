@@ -36,12 +36,14 @@ from .policy_version_store import (
     open_draft,
     published_version,
 )
+from .version_steps import VersionSteps
 
 
 async def save_draft(db: AsyncSession, *, levels: Any, default_level: Any, note: Any, actor_id: str,
-                     level_catalog: Any = None, effect_rules: Any = None) -> ClassificationPolicyVersion:
+                     steps: VersionSteps, level_catalog: Any = None,
+                     effect_rules: Any = None) -> ClassificationPolicyVersion:
     base = await base_content(db)
-    content = await normalized_content(db, levels=levels, default_level=default_level, base=base,
+    content = await normalized_content(db, levels=levels, default_level=default_level, base=base, steps=steps,
                                        level_catalog=level_catalog, effect_rules=effect_rules)
     row = await open_draft(db)
     if row is not None and row.state == REVISION_STATE_IN_REVIEW:
@@ -64,32 +66,26 @@ async def save_draft(db: AsyncSession, *, levels: Any, default_level: Any, note:
     return row
 
 
-async def discard_draft(db: AsyncSession, *, actor_id: str) -> None:
+async def discard_draft(db: AsyncSession, *, actor_id: str, steps: VersionSteps) -> None:
     row = await open_draft(db)
     if row is None:
         raise ClassificationVersionError(REFUSAL_NO_DRAFT, 404)
     if row.approval_id:
-        from ..approval.resolution_service import decide_pending_approval
-
-        await decide_pending_approval(db, approval_id=row.approval_id, resolved_by=actor_id, status="rejected",
-                                      reason="Withdrawn by the author")
+        await steps.decide_approval(db, approval_id=row.approval_id, resolved_by=actor_id, status="rejected",
+                                    reason="Withdrawn by the author")
     now = utc_now()
     row.state, row.retired_by, row.retired_at, row.updated_at = REVISION_STATE_RETIRED, actor_id, now, now
     _audit(db, actor_id, AUDIT_DRAFT_DISCARDED, row)
     await db.flush()
 
 
-async def run_draft_cases(db: AsyncSession, content: Mapping[str, Any]) -> dict[str, Any]:
-    from ..policy_engine.test_bench import custom_text
-    from ..policy_engine.test_cases import run_cases
-
-    custom = await custom_text(db, None)
+async def run_draft_cases(db: AsyncSession, content: Mapping[str, Any], steps: VersionSteps) -> dict[str, Any]:
     with content_scope(content):
-        return await run_cases(db, custom)
+        return await steps.run_cases(db)
 
 
-
-async def submit_draft(db: AsyncSession, *, note: Any, actor_id: str) -> ClassificationPolicyVersion:
+async def submit_draft(db: AsyncSession, *, note: Any, actor_id: str,
+                       steps: VersionSteps) -> ClassificationPolicyVersion:
     row = await open_draft(db)
     if row is None:
         raise ClassificationVersionError(REFUSAL_NO_DRAFT, 404)
@@ -97,7 +93,7 @@ async def submit_draft(db: AsyncSession, *, note: Any, actor_id: str) -> Classif
         raise ClassificationVersionError(REFUSAL_IN_REVIEW)
     if row.digest == content_digest(await base_content(db)):
         raise ClassificationVersionError(REFUSAL_NO_CHANGES)
-    report = await run_draft_cases(db, row.content)
+    report = await run_draft_cases(db, row.content, steps)
     row.test_report = report
     if not report["ok"]:
         await db.flush()

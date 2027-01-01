@@ -1,4 +1,5 @@
-"""The token profile's data: categories, the characters per token and the savings rules (``token_rules.json``)."""
+"""The Tokens view's data: categories, status tools and the savings rules (``token_rules.json``); how characters count
+as tokens belongs to :mod:`app.metrics.token_split`."""
 
 from __future__ import annotations
 
@@ -6,6 +7,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+from ....metrics.token_split import CHARS_PER_TOKEN, tokens_of
 
 _PATH = Path(__file__).with_name("token_rules.json")
 
@@ -16,11 +19,7 @@ def catalog() -> dict[str, Any]:
 
 
 def chars_per_token() -> int:
-    return int(catalog().get("chars_per_token") or 4)
-
-
-def tokens_of(chars: int) -> int:
-    return (max(chars, 0) + chars_per_token() - 1) // chars_per_token()
+    return CHARS_PER_TOKEN
 
 
 def categories() -> list[dict[str, str]]:

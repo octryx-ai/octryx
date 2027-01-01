@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.control_plane.client_kwargs import (
-    build_provider_client_kwargs as _build_provider_client_kwargs_impl,
-)
-from app.services.control_plane.client_kwargs import (
-    build_provider_client_kwargs_async as _build_provider_client_kwargs_async_impl,
-)
 from app.services.control_plane.config import (
     ensure_control_plane_defaults as _ensure_control_plane_defaults_impl,
 )
@@ -24,6 +20,9 @@ from app.services.control_plane.config import (
 )
 from app.services.control_plane.config import (
     get_runtime_targets as _get_runtime_targets_impl,
+)
+from app.services.control_plane.config import (
+    is_seed_runtime_target,
 )
 from app.services.control_plane.config import (
     resequence_runtime_targets as _resequence_runtime_targets_impl,
@@ -44,11 +43,7 @@ from app.services.control_plane.resolution import (
 from app.services.control_plane.resolution import (
     resolve_control_plane_runtimes as _resolve_control_plane_runtimes_impl,
 )
-from app.services.control_plane.runtime_limits import runtime_max_tokens_per_request
-from app.services.control_plane.service_helpers import (
-    _is_seed_runtime_target,
-    _runtime_request_timeout_seconds,
-)
+from app.services.control_plane.runtime_limits import runtime_max_tokens_per_request, runtime_request_timeout_seconds
 from app.services.control_plane.targets import (
     delete_runtime_target as _delete_runtime_target_impl,
 )
@@ -61,8 +56,14 @@ from app.services.control_plane.targets import (
 from app.services.control_plane.targets import (
     upsert_runtime_target as _upsert_runtime_target_impl,
 )
+from app.services.provider_setup.client_kwargs import (
+    build_provider_client_kwargs as _build_provider_client_kwargs_impl,
+)
+from app.services.provider_setup.client_kwargs import (
+    build_provider_client_kwargs_async as _build_provider_client_kwargs_async_impl,
+)
 
-from ..agent.providers import infer_provider_runtime
+from ..agent.contracts.provider_drivers import infer_provider_runtime
 from ..models import ControlPlaneConfig, ControlPlaneRuntimeTarget, LLMProvider
 from .secret import get_secret_value
 from .system_config import get_agent_default_model
@@ -181,7 +182,7 @@ async def upsert_runtime_target(
         is_active=is_active,
         get_or_create_control_plane_config_func=get_or_create_control_plane_config,
         get_runtime_targets_func=get_runtime_targets,
-        is_seed_runtime_target_func=_is_seed_runtime_target,
+        is_seed_runtime_target_func=partial(is_seed_runtime_target, settings=settings),
         resequence_runtime_targets_func=resequence_runtime_targets,
         sync_primary_runtime_target_func=sync_primary_runtime_target,
     )
@@ -246,7 +247,7 @@ async def resolve_control_plane_runtimes(
         build_provider_client_kwargs_async_func=build_provider_client_kwargs_async,
         build_provider_client_kwargs_func=build_provider_client_kwargs,
         runtime_max_tokens_per_request_func=runtime_max_tokens_per_request,
-        runtime_request_timeout_seconds_func=_runtime_request_timeout_seconds,
+        runtime_request_timeout_seconds_func=runtime_request_timeout_seconds,
     )
 
 

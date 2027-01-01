@@ -18,7 +18,7 @@ test("create flows open a side panel with Cancel and a primary action", () => {
     "usersTab/AdminIdentityProvidersPanel.tsx", "limits/BudgetDrawer.tsx"]) {
     const source = read(file);
     assert.match(source, /<SidePanel/, `${file}: side panel`);
-    assert.match(source, />\s*Cancel\s*</, `${file}: Cancel in the footer`);
+    assert.match(source, />\s*Cancel\s*<|"Cancel", "Abbrechen"/, `${file}: Cancel in the footer`);
     assert.match(source, /admin-panel__action-btn--primary/, `${file}: primary action`);
   }
   for (const file of ["usersTab/AdminGroupsPanel.tsx", "usersTab/AdminRolesPanel.tsx"]) {

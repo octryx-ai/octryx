@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 
-import { sanitizeInlineSvgMarkup } from "../../chat/logoSvgSanitizer";
-import { DEFAULT_BRANDING } from "../../chat/defaultBranding";
+import { sanitizeInlineSvgMarkup } from "../../features/branding/logoSvgSanitizer";
+import { DEFAULT_BRANDING } from "../../features/branding/defaultBranding";
 import {
   logoUploadKind,
   pngLogoResult,
@@ -126,7 +126,16 @@ function BrandingNameAndUpload({ brandingConfig, setBrandingConfig }: FieldsProp
   );
 }
 
-function BrandingLogoFields({ brandingConfig, setBrandingConfig }: FieldsProps) {
+// Whether the logo address loads: a failed one is named at its field while the preview keeps the last that loaded.
+function useLogoCheck(url: string) {
+  const [failedUrl, setFailedUrl] = useState("");
+  const [loadedUrl, setLoadedUrl] = useState("");
+  const failed = Boolean(url) && failedUrl === url;
+  const src = failed ? loadedUrl : url;
+  return { failed, src, onLoad: () => setLoadedUrl(src), onError: () => { if (src === url) setFailedUrl(url); } };
+}
+
+function BrandingLogoFields({ brandingConfig, setBrandingConfig, logoFailed }: FieldsProps & { logoFailed: boolean }) {
   return (
     <>
       <label className="admin-form-field">
@@ -147,6 +156,11 @@ function BrandingLogoFields({ brandingConfig, setBrandingConfig }: FieldsProps) 
         <span className="admin-form-help">
           A hosted PNG or SVG. When set, it wins over the SVG code.
         </span>
+        {logoFailed ? (
+          <span className="admin-panel__form-error" role="alert">
+            This logo could not be loaded. Check the address; the preview does not show it.
+          </span>
+        ) : null}
       </label>
       <label className="admin-form-field">
         <span className="admin-form-field__label">Logo SVG</span>
@@ -172,7 +186,7 @@ function BrandingLogoFields({ brandingConfig, setBrandingConfig }: FieldsProps) 
   );
 }
 
-function BrandingPreview({ brandingConfig }: { brandingConfig: BrandingConfig | null }) {
+function BrandingPreview({ brandingConfig, logo }: { brandingConfig: BrandingConfig | null; logo: ReturnType<typeof useLogoCheck> }) {
   const safePreviewLogoSvg = brandingConfig?.logo_svg
     ? sanitizeInlineSvgMarkup(brandingConfig.logo_svg)
     : null;
@@ -181,9 +195,11 @@ function BrandingPreview({ brandingConfig }: { brandingConfig: BrandingConfig | 
       <span className="admin-form-field__label">Preview</span>
       <div className="branding-preview-card">
         <div className="branding-preview-card__mark">
-          {brandingConfig?.logo_url ? (
+          {logo.src ? (
             <img
-              src={brandingConfig.logo_url}
+              src={logo.src}
+              onLoad={logo.onLoad}
+              onError={logo.onError}
               alt="logo"
               className="branding-preview-card__asset"
             />
@@ -226,6 +242,7 @@ export function AdminBrandingTab({ ctx }: AdminBrandingTabProps) {
     brandingFormLoading,
     onSaveBranding,
   } = ctx as AdminBrandingTabCtx;
+  const logo = useLogoCheck(brandingConfig?.logo_url ?? "");
 
   return (
     <div className="branding-editor">
@@ -235,10 +252,10 @@ export function AdminBrandingTab({ ctx }: AdminBrandingTabProps) {
       <div className="admin-panel__stack">
         <div className="admin-form-grid">
           <BrandingNameAndUpload brandingConfig={brandingConfig} setBrandingConfig={setBrandingConfig} />
-          <BrandingLogoFields brandingConfig={brandingConfig} setBrandingConfig={setBrandingConfig} />
+          <BrandingLogoFields brandingConfig={brandingConfig} setBrandingConfig={setBrandingConfig} logoFailed={logo.failed} />
         </div>
 
-        <BrandingPreview brandingConfig={brandingConfig} />
+        <BrandingPreview brandingConfig={brandingConfig} logo={logo} />
         {brandingFormError ? (
           <div className="admin-panel__error">{brandingFormError}</div>
         ) : null}

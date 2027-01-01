@@ -9,8 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .....models.project.knowledge_source_sync import ITEM_STATE_FAILED, ITEM_STATE_INGESTED
 from ...access.authorization import AuthorizedWorkspace
+from ...access.source_acl import restrict_source
+from ...code.chunking import SYMBOL_INPUT_LIMIT
 from ...code.facets import CodeFileFacet
 from ...code.repository_index import upsert_file
+from ...code.scan import is_scanned_file
 from ...ingestion.code_ingest import ingest_code_source, prepared_code_text
 from ...ingestion.media_types import is_sandboxed_media_type
 from ...ingestion.sandboxed_ingest import ingest_sandboxed_source
@@ -60,7 +63,7 @@ async def _sync_page(
     for external_id in page.deleted:
         await _retire_deleted(db, ref, external_id, report)
     for skipped in page.skipped:
-        # Listed entries that are no items (a Jira version whose name is no version): reason only, once.
+        # Listed entries that are no items (a non-versioned release): reason only, once.
         if not report.repeats(str(skipped[0])[:MAX_VERSION_MARKER_CHARS]):
             report.record(str(skipped[0])[:MAX_VERSION_MARKER_CHARS], "skipped", reason=str(skipped[1])[:40])
     return fetched
@@ -89,7 +92,7 @@ async def _sync_item(
     if not passed:
         return 0
     marker = str(item.version_marker)[:MAX_VERSION_MARKER_CHARS]
-    instance = item_instance(item)  # read from another instance: never "unchanged" by its marker alone
+    instance = item_instance(ref.kind, item)  # A marker is only unique within a source instance.
     if state.source_id is not None and state.version_marker == marker and state.source_instance == instance:
         state.last_outcome = "unchanged"
         await db.commit()
@@ -136,10 +139,28 @@ async def _seen_item(db: AsyncSession, ref: ConnectorRef, item: SourceItem, pass
         db.add(state)
     state.last_seen_pass = pass_number
     item_id = state.id
+    if report.conflicting_access(external_id, item.acl):
+        await _withhold_unknown(db, ref, state, external_id, report)
+        return None
     if report.repeats(external_id):
         await db.commit()  # already handled by the change listing in this run; now marked seen
         return None
     return state, item_id
+
+
+async def _withhold_item(db, state, report: RunReport, reason: str) -> None:
+    if await retire_item(db, state, withheld=True, outcome=reason):
+        report.counts["retired"] += 1
+
+
+async def _withhold_unknown(db, ref, state, external_id, report):
+    # Access can change independently of content. Close the ledger before reporting the
+    # failure, even if the content marker did not change. An explicit audience reopens it.
+    if state.source_id is not None:
+        await restrict_source(db, project_id=ref.project_id, source_key=state.source_key,
+                              restriction=REASON_ACL_UNRESOLVED)
+        await _withhold_item(db, state, report, REASON_ACL_UNRESOLVED)
+    await _fail(db, state, external_id, None, REASON_ACL_UNRESOLVED, report)
 
 
 async def _acl_step(
@@ -153,7 +174,7 @@ async def _acl_step(
 ) -> tuple[bool, str | None]:
     external_id = item.external_id
     if item.acl.audience not in (ACL_AUDIENCE_SCOPE, ACL_AUDIENCE_RESTRICTED):
-        await _fail(db, state, external_id, None, REASON_ACL_UNRESOLVED, report)
+        await _withhold_unknown(db, ref, state, external_id, report)
         return False, None
     acl = await apply_item_acl(
         db,
@@ -165,11 +186,9 @@ async def _acl_step(
         enforce=enforce,
     )
     if acl.withhold is not None:
-        retired = await retire_item(db, state, withheld=True, outcome=acl.withhold)
+        await _withhold_item(db, state, report, acl.withhold)
         await db.commit()
         report.record(external_id, "skipped", reason=acl.withhold)
-        if retired:
-            report.counts["retired"] += 1
         return False, None
     # A restricted item's title stays out of the report, which every Workspace member reads.
     return True, (None if acl.restricted else item.title)
@@ -212,7 +231,8 @@ async def _ingest_item(
             language=code_file.language,
             source_id=ingested.source_id,
             revision_id=ingested.revision_id,
-            text=prepared_code_text(content.data, code_file.path),
+            text=prepared_code_text(content.data, code_file.path)
+            if len(content.data) <= SYMBOL_INPUT_LIMIT and is_scanned_file(code_file.path) else None,
         )
     outcome = "updated" if state.source_id is not None else "created"
     state.source_id = ingested.source_id
@@ -242,7 +262,7 @@ async def _ingest(db, runtime, authorized, ref: ConnectorRef, item: SourceItem, 
         created_by=actor_id,
         source_url=item.source_url,
         source_changed_at=item.source_changed_at,
-        # An item with its own product scope (a Jira release) replaces the connector's.
+        # An item with its own product scope (a release) replaces the connector's.
         products=list(item.products or ref.products) or None,
         version=item.version if item.products else ref.version,
     )

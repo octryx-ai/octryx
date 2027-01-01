@@ -3,8 +3,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import timedelta
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, Protocol
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 CONNECTOR_HEALTH_INTERVAL_SECONDS = 60
 # The check history is diagnostic; one row per connector per minute grew without bound.
 CONNECTOR_HEALTH_LOG_RETENTION_DAYS = 7
+
+
+class RefreshDatabases(Protocol):
+    async def __call__(self, db: AsyncSession, *, now: datetime, force: bool) -> list[dict[str, Any]]: ...
 
 
 def _utc_iso(value) -> str | None:
@@ -171,10 +175,10 @@ async def refresh_all_connector_health(
     *,
     run_connection_test,
     force: bool = False,
+    refresh_databases: RefreshDatabases | None,
 ) -> list[dict[str, Any]]:
-    """Check every active platform connection and managed database that is due (``force``: all)."""
-    from ..database_tool.health import refresh_due_database_health
-
+    """Check every active platform connection and, through ``refresh_databases``, managed database that is due
+    (``force``: all)."""
     now = utc_now()
     configs = (
         (await db.execute(select(BuiltInToolConfig).where(BuiltInToolConfig.project_id.is_(None)))).scalars().all()
@@ -202,7 +206,8 @@ async def refresh_all_connector_health(
             run_connection_test=run_connection_test,
         )
         results.append(health)
-    results.extend(await refresh_due_database_health(db, now=now, force=force))
+    if refresh_databases is not None:
+        results.extend(await refresh_databases(db, now=now, force=force))
     await prune_connector_health_log(db)
     await db.commit()
     return results
@@ -215,9 +220,13 @@ class ConnectorHealthWorker:
         *,
         run_connection_test,
         interval_seconds: int = CONNECTOR_HEALTH_INTERVAL_SECONDS,
+        refresh_databases: RefreshDatabases | None,  # None switches the database check off, with a warning
     ):
+        if refresh_databases is None:
+            logger.warning("Connector health worker has no database check: managed databases are not checked")
         self._session_factory = session_factory
         self._run_connection_test = run_connection_test
+        self._refresh_databases = refresh_databases
         self._interval_seconds = max(5, int(interval_seconds))
         self._task: asyncio.Task | None = None
         self._stop_event = asyncio.Event()
@@ -239,7 +248,10 @@ class ConnectorHealthWorker:
         try:
             async with self._session_factory() as db:
                 result = await refresh_all_connector_health(
-                    db, run_connection_test=self._run_connection_test, force=force
+                    db,
+                    run_connection_test=self._run_connection_test,
+                    force=force,
+                    refresh_databases=self._refresh_databases,
                 )
             await record_background_worker_success(
                 self._session_factory,

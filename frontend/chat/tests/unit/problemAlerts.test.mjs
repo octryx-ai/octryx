@@ -9,7 +9,7 @@ import {
   readSubscriptions,
   workspaceAlertState,
   workspaceProblemSubscriptions,
-} from "../../src/chat/notifications/problemAlertsModel.ts";
+} from "../../src/features/notifications/problemAlertsModel.ts";
 
 const sub = (over) => ({
   id: "s1", user_id: "u1", project_id: null, event_type: "problem.raised", channel_type: "email",

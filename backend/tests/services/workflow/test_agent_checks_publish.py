@@ -4,7 +4,7 @@ import pytest
 
 from app.models import WorkflowRun
 from app.models.runtime import AgentCheck
-from app.services.check_proposals.agent_checks.report import NOT_RUN
+from app.services.pr_review_bot.agent_checks import NOT_RUN
 from app.services.prompt_catalog import bound_prompt_set, prompt_set_scope
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.services.workflow.test_agent_checks import RULE, _model
@@ -14,8 +14,8 @@ REVIEW = {"verdict": "changes", "summary": "Rounds wrongly.", "findings": [
 
 
 async def _publish(db, monkeypatch, tmp_path, review_model) -> tuple[list[dict], WorkflowRun]:
-    from app.services.pr_review_bot.events import pull_request_event
     from app.services.pr_review_bot.starter import TRIGGER_WEBHOOK, start_review
+    from app.services.pull_request_events import pull_request_event
     from app.services.workflow_runs.review.runner import run_due_reviews
     from tests.pr_review_bot_flow_support import HEADERS, _origin, _payload, _tools, _workspace
     from tests.workflow_run_review_support import ScriptedReviewer
@@ -27,7 +27,7 @@ async def _publish(db, monkeypatch, tmp_path, review_model) -> tuple[list[dict],
                       rule=RULE, scope={"paths": ["*.py"]}, severity="blocking", state="approved", enabled=True,
                       author={"kind": "person"}, edits=[]))
     await db.flush()
-    monkeypatch.setattr("app.services.check_proposals.worker.model_for_run", review_model)
+    monkeypatch.setattr("app.services.workflow_runs.review.call_inputs.check_model_for_run", review_model)
     started = await start_review(db, project_id, pull_request_event(_payload(head), HEADERS), trigger=TRIGGER_WEBHOOK)
     # A real installation publishes outside any agent turn: no prompt set is bound, unlike the suite's default.
     with prompt_set_scope(None):

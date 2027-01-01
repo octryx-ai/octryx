@@ -114,8 +114,8 @@ async def test_a_denied_expired_or_foreign_pairing_gives_nothing(client, db):
 async def test_a_mac_device_credential_never_pairs_a_phone(client, db):
     user = await user_named(db, "mobile-owner")
     device, _refresh = await device_with_grant(db, user)
-    from app.services.agent_gateway.contract import GATEWAY_AUDIENCE
     from app.services.oauth_provider import mint_access_token
+    from app.services.oauth_provider.audiences import GATEWAY_AUDIENCE
 
     token, _ = mint_access_token(user_id=user.id, client_id="octryx-test-client", grant_id=device.grant_id,
                                  scopes=["model:invoke"], resource=GATEWAY_AUDIENCE)

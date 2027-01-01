@@ -1,11 +1,30 @@
 // The phone's openers from lists: a chat (or its taken-over Mac session), a local session and an attention entry.
 import { useCallback } from "react";
-import { sendAttentionAction } from "../chat/companion/companionApi";
-import { acceptedSessionId, isHandoverAccept } from "../chat/companion/companionHandoverModel";
-import type { AttentionItem } from "../chat/companion/companionTypes";
+import { acceptedSessionId, isHandoverAccept, sendAttentionAction } from "../chat/companion/api";
+import type { AttentionItem } from "../features/companion/companionTypes";
 import { takeOverTarget, type DeviceThread, type LocalSession } from "./mobileDeviceChats";
 import { type LiveSession } from "./mobileLiveSessions";
 import type { Detail } from "./mobileDetailPages";
+
+/** The link's path on this origin, or null: browsers read `//host`, `/\host` and `/<tab>/host` as another site. */
+function ownPath(href: string | undefined): string | null {
+  return href && /^\/(?![/\\])[^\t\r\n]*$/.test(href) ? href : null;
+}
+
+/** A session handed over to the person, or waiting in the pool: taking it over opens it as theirs. */
+function useTakeOver(openPage: (page: Detail) => void) {
+  return useCallback(
+    (item: AttentionItem) => {
+      const accept = item.actions.find((action) => isHandoverAccept(item, action));
+      if (!accept) return Promise.resolve();
+      return sendAttentionAction(accept.request).then((answer) => {
+        const id = acceptedSessionId(answer);
+        if (id) openPage({ kind: "chat", id, title: item.title, projectId: item.workspace?.id ?? "", onServer: true });
+      });
+    },
+    [openPage],
+  );
+}
 
 export function useMobileOpeners({
   threads,
@@ -53,23 +72,14 @@ export function useMobileOpeners({
       // A run's decision, approval or result opens the run itself, where it is answered.
       else if (item.runId) openPage({ kind: "run", runId: item.runId, title: item.workItem ? `${item.workItem.key} · ${item.workItem.title}` : item.title });
       else if (thread) openThread(thread);
-      else if (item.link?.href.startsWith("/")) window.location.href = item.link.href;
+      else {
+        const path = ownPath(item.link?.href);
+        if (path) window.location.href = path;
+      }
     },
     [threads, liveSessions, openPage, openThread],
   );
 
-  // A session handed over to the person, or waiting in the pool: taking it over opens it as theirs.
-  const takeOver = useCallback(
-    (item: AttentionItem) => {
-      const accept = item.actions.find((action) => isHandoverAccept(item, action));
-      if (!accept) return Promise.resolve();
-      return sendAttentionAction(accept.request).then((answer) => {
-        const id = acceptedSessionId(answer);
-        if (id) openPage({ kind: "chat", id, title: item.title, projectId: item.workspace?.id ?? "", onServer: true });
-      });
-    },
-    [openPage],
-  );
-
+  const takeOver = useTakeOver(openPage);
   return { openThread, openLocal, openItem, takeOver };
 }

@@ -1,6 +1,8 @@
+import { text as t, useLocale } from "../../../i18n/index";
 import type { FormEvent } from "react";
 
-import { AdminHeaderActions } from "../AdminHeaderSlot";
+import { AdminHeaderActions } from "../../../features/navigation/AdminHeaderSlot";
+import { EmptyLine } from "../../../layout/EmptyLine";
 import { AdminIdentityRoleCatalog } from "./AdminIdentityRoleCatalog";
 import { AdminRoleEditPanel } from "./AdminRoleEditPanel";
 import { IdentityCreatePanel } from "./IdentityCreatePanel";
@@ -52,40 +54,54 @@ export function AdminRolesPanel({
   onUpdateRoleDescription,
   onUpdateRolePermissions,
 }: AdminRolesPanelProps) {
+  // The open panel follows the saved row: the next permission is added to what is stored now.
+  const openRole = editingRole ? roles.find((role) => role.id === editingRole.id) ?? editingRole : null;
+  const unread = Boolean(roleError) && roles.length === 0 && !showCreateRole;
+  const locale = useLocale();
   return (
     <div className="admin-users">
-      <AdminHeaderActions>
-        <button
-          type="button"
-          className="admin-panel__action-btn admin-panel__action-btn--primary"
-          onClick={() => setShowCreateRole(true)}
-          data-testid="role-create-open"
-        >
-          + New role
-        </button>
-      </AdminHeaderActions>
+      <NewRoleAction onOpen={() => setShowCreateRole(true)} />
       <div className="admin-panel__section-header">
-        <span>Role catalog ({roles.length})</span>
+        <span>{t(locale, "Role catalog", "Rollenkatalog")}{unread ? "" : ` (${roles.length})`}</span>
       </div>
 
-      {roleError && !showCreateRole ? <div className="admin-panel__error">{roleError}</div> : null}
+      {roleError && !unread && !showCreateRole && !openRole ? <div className="admin-panel__error" role="alert">{roleError}</div> : null}
 
       {showCreateRole ? (
-        <IdentityCreatePanel title="New role" section="Role" formId="admin-role-create-form" submitLabel="Create role"
-          busyLabel="Creating…" busy={roleLoading === "create"} error={roleError} onSubmit={onCreateRole}
+        <IdentityCreatePanel title={t(locale, "New role", "Neue Rolle")} section={t(locale, "Role", "Rolle")} formId="admin-role-create-form" submitLabel={t(locale, "Create role", "Rolle erstellen")}
+          busyLabel={t(locale, "Creating…", "Wird erstellt…")} busy={roleLoading === "create"} error={roleError} onSubmit={onCreateRole}
           onClose={() => setShowCreateRole(false)} testId="role-create-panel">
           <RoleCreateFields roleName={roleName} roleDescription={roleDescription} setRoleName={setRoleName}
             setRoleDescription={setRoleDescription} />
         </IdentityCreatePanel>
       ) : null}
 
-      <AdminIdentityRoleCatalog roles={roles} onEditRole={onEditRole} />
+      {unread ? (
+        <EmptyLine text={t(locale, `The roles could not be confirmed. ${roleError}`, `Die Rollen konnten nicht bestätigt werden. ${roleError}`)} action={{ label: t(locale, "Try again", "Erneut versuchen"), onClick: onLoadRoles }} testId="roles-unread" />
+      ) : <AdminIdentityRoleCatalog roles={roles} onEditRole={onEditRole} />}
 
-      {editingRole ? (
-        <RoleEditor role={editingRole} permissionCatalog={permissionCatalog} roleLoading={roleLoading} onCloseEditPanel={onCloseEditPanel}
+      {openRole ? (
+        <RoleEditor key={openRole.id} role={openRole} error={showCreateRole ? null : roleError} permissionCatalog={permissionCatalog} roleLoading={roleLoading} onCloseEditPanel={onCloseEditPanel}
           onDeleteRole={onDeleteRole} onUpdateRoleDescription={onUpdateRoleDescription} onUpdateRolePermissions={onUpdateRolePermissions} />
       ) : null}
     </div>
+  );
+}
+
+// The page header's button that opens the create panel.
+function NewRoleAction({ onOpen }: { onOpen: () => void }) {
+  const locale = useLocale();
+  return (
+    <AdminHeaderActions>
+      <button
+        type="button"
+        className="admin-panel__action-btn admin-panel__action-btn--primary"
+        onClick={onOpen}
+        data-testid="role-create-open"
+      >
+        {t(locale, "+ New role", "+ Neue Rolle")}
+      </button>
+    </AdminHeaderActions>
   );
 }
 
@@ -96,31 +112,32 @@ function RoleCreateFields({ roleName, roleDescription, setRoleName, setRoleDescr
   setRoleName: (value: string) => void;
   setRoleDescription: (value: string) => void;
 }) {
+  const locale = useLocale();
   return (
     <>
       <label className="admin-panel__field">
         <span>
-          Role name <span className="admin-users__form-required" aria-hidden="true">*</span>
+          {t(locale, "Role name", "Rollenname")} <span className="admin-users__form-required" aria-hidden="true">*</span>
         </span>
         <input
           value={roleName}
           onChange={(e) => setRoleName(e.target.value)}
           required
           pattern="[a-z0-9_\-]+"
-          title="Lowercase letters, digits, hyphens and underscores only"
+          title={t(locale, "Lowercase letters, digits, hyphens and underscores only", "Nur Kleinbuchstaben, Zahlen, Bindestriche und Unterstriche")}
         />
         <span className="admin-users__form-help">
-          Lowercase letters, digits, hyphens and underscores.
+          {t(locale, "Lowercase letters, digits, hyphens and underscores.", "Kleinbuchstaben, Zahlen, Bindestriche und Unterstriche.")}
         </span>
       </label>
       <label className="admin-panel__field">
-        <span>Description</span>
+        <span>{t(locale, "Description", "Beschreibung")}</span>
         <input
           value={roleDescription}
           onChange={(e) => setRoleDescription(e.target.value)}
         />
         <span className="admin-users__form-help">
-          One line on what this role allows.
+          {t(locale, "One line on what this role allows.", "Was erlaubt diese Rolle?")}
         </span>
       </label>
     </>
@@ -128,8 +145,9 @@ function RoleCreateFields({ roleName, roleDescription, setRoleName, setRoleDescr
 }
 
 // The open role's edit panel; deleting the role also closes it.
-function RoleEditor({ role, permissionCatalog, roleLoading, onCloseEditPanel, onDeleteRole, onUpdateRoleDescription, onUpdateRolePermissions }: {
+function RoleEditor({ role, error, permissionCatalog, roleLoading, onCloseEditPanel, onDeleteRole, onUpdateRoleDescription, onUpdateRolePermissions }: {
   role: AdminRoleRow;
+  error: string | null;
   permissionCatalog: AdminRolePermission[];
   roleLoading: string | null;
   onCloseEditPanel: () => void;
@@ -140,6 +158,7 @@ function RoleEditor({ role, permissionCatalog, roleLoading, onCloseEditPanel, on
   return (
     <AdminRoleEditPanel
       role={role}
+      error={error}
       permissionCatalog={permissionCatalog}
       roleLoading={roleLoading}
       onClose={onCloseEditPanel}

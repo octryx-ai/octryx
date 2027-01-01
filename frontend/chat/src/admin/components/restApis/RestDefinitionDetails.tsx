@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { AdminDetailFacts } from "../AdminDetailFacts";
-import { ConfirmDialog } from "../confirm/ConfirmDialog";
+import { AdminDetailFacts } from "../../../features/navigation/AdminDetailFacts";
+import { ConfirmDialog } from "../../../features/confirm/ConfirmDialog";
 import { RestDefinitionFields } from "./RestDefinitionFields";
 import { updateDefinition, type RestDefinition } from "./restApisApi";
 import type { OdataTemplate } from "./restApisApi";
@@ -10,7 +10,36 @@ import { callsHref } from "./restCallsModel";
 import { definitionEditBody, definitionEditDraft, schemeChanged, type DefinitionEditDraft } from "./restDefinitionDraftsModel";
 import { fieldError, restErrorView, type RestErrorView } from "./restErrorsModel";
 import { schemeLabel } from "./restAuthModel";
-import { Field, FormError, Mono } from "./restApisParts";
+import { Field, FormError, Mono } from "../../../features/restApis/restApisParts";
+
+function DefinitionFacts({ definition }: { definition: RestDefinition }) {
+  return (
+    <AdminDetailFacts testId="rest-detail-facts" facts={[
+      { label: "Key", value: <Mono>{definition.key}</Mono> },
+      { label: "Source", value: definition.source_kind === "openapi" ? `OpenAPI import${definition.spec_version ? ` (${definition.spec_version})` : ""}` : "Entered by hand" },
+      { label: "Document URL", value: definition.source_url },
+      { label: "Description", value: definition.description },
+      { label: "Calls", value: <a className="ds-link-button" href={callsHref(definition.id)} data-testid="rest-def-calls">See the calls of this API ›</a> },
+    ]} />
+  );
+}
+
+function DefaultTemplateField({ value, odata, error, onChange }: {
+  value: OdataTemplate | "";
+  odata: boolean;
+  error: RestErrorView | null;
+  onChange: (next: OdataTemplate | "") => void;
+}) {
+  return (
+    <Field label="Default template" error={fieldError(error, "default_preset")} testId="rest-def-default-preset"
+      hint={`${value ? `${templateHint(value)} ` : ""}${DEFAULT_PRESET_HINT}${odata || value ? ` ${ALIAS_NOTE}` : ""}`}>
+      <select className="admin-panel__input" value={value} data-testid="rest-def-default-preset-select"
+        onChange={(event) => onChange(event.target.value as OdataTemplate | "")}>
+        {DEFAULT_PRESET_OPTIONS.map((entry) => <option key={entry.value || "none"} value={entry.value}>{entry.label}</option>)}
+      </select>
+    </Field>
+  );
+}
 
 // The Details tab: what an API is (key, source) stays fixed; name, servers, auth and timeout are edited here and saved
 // with PUT /rest-apis/{id}. A changed auth scheme asks first, because the connections may lack the new secret.
@@ -43,25 +72,14 @@ export function RestDefinitionDetails({ definition, onSaved }: { definition: Res
 
   return (
     <form className="rst-stack" data-testid="rest-detail-edit" noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <AdminDetailFacts testId="rest-detail-facts" facts={[
-        { label: "Key", value: <Mono>{definition.key}</Mono> },
-        { label: "Source", value: definition.source_kind === "openapi" ? `OpenAPI import${definition.spec_version ? ` (${definition.spec_version})` : ""}` : "Entered by hand" },
-        { label: "Document URL", value: definition.source_url },
-        { label: "Description", value: definition.description },
-        { label: "Calls", value: <a className="ds-link-button" href={callsHref(definition.id)} data-testid="rest-def-calls">See the calls of this API ›</a> },
-      ]} />
+      <DefinitionFacts definition={definition} />
       <Field label="Name" error={fieldError(error, "name")}>
         <input className="admin-panel__input" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           data-testid="rest-def-name" />
       </Field>
       {draft.defaultPreset !== undefined ? (
-        <Field label="Default template" error={fieldError(error, "default_preset")} testId="rest-def-default-preset"
-          hint={`${draft.defaultPreset ? `${templateHint(draft.defaultPreset)} ` : ""}${DEFAULT_PRESET_HINT}${template || draft.defaultPreset ? ` ${ALIAS_NOTE}` : ""}`}>
-          <select className="admin-panel__input" value={draft.defaultPreset} data-testid="rest-def-default-preset-select"
-            onChange={(event) => setDraft({ ...draft, defaultPreset: event.target.value as OdataTemplate | "" })}>
-            {DEFAULT_PRESET_OPTIONS.map((entry) => <option key={entry.value || "none"} value={entry.value}>{entry.label}</option>)}
-          </select>
-        </Field>
+        <DefaultTemplateField value={draft.defaultPreset} odata={context.odata} error={error}
+          onChange={(defaultPreset) => setDraft({ ...draft, defaultPreset })} />
       ) : template ? <p className="rst-muted" data-testid="rest-def-template-note">{`${templateHint(template.value)} Change it per operation under Setup. ${ALIAS_NOTE}`}</p> : null}
       <RestDefinitionFields draft={draft} onChange={setDraft} error={error} context={context} />
       <p className="rst-muted">The secrets themselves belong to each connection.</p>

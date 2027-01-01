@@ -1,7 +1,7 @@
 // "Put into the session pool" for the open chat: the holder hands the session to whoever in its Workspace can run it.
 // The answer shows in the menu entry itself (the server's refusal in its own words).
 import { useCallback, useEffect, useState } from "react";
-import { readJson } from "../../admin/utils/adminPanelHelpers";
+import { readJson } from "../../features/format/adminPanelHelpers";
 import { refusalWords } from "../companion/companionPoolModel";
 
 export type SessionPoolItem = { label: string; onSelect: () => void; disabled: boolean };

@@ -12,8 +12,8 @@ import pytest
 
 from app.models import UserLinkedAccount, WorkflowRun
 from app.services.pr_review_bot import comment_poll, fix
-from app.services.pr_review_bot.events import pull_request_event
 from app.services.pr_review_bot.settings import BotSettings, store_settings
+from app.services.pull_request_events import pull_request_event
 from tests.pr_review_bot_flow_support import HEADERS, _payload, _workspace
 from tests.scripted_pool_support import scripted_pool  # noqa: F401 - fixture
 from tests.test_pr_review_bot_commands import _comment

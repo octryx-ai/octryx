@@ -21,9 +21,9 @@ import {
 } from "../../src/admin/components/connectorsTab/configuredConnectorStatus.ts";
 import { ownConnectionReady, parseConnection } from "../../src/admin/components/projectsTab/workspaceConnectionModel.ts";
 import { settledMessage } from "../../src/admin/components/projectsTab/workspaceConnectionMessages.ts";
-import { pageTreesProblem } from "../../src/admin/components/workspaceKnowledge/confluencePageTree.ts";
+import { pageTreesProblem } from "../../src/features/providers/confluence/pageTree.ts";
 import { initialForm, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
-import { reasonText } from "../../src/admin/components/workspaceKnowledge/connectorReasons.ts";
+import { reasonText } from "../../src/features/workspaceKnowledge/connectorReasons.ts";
 import { runReasonNotice } from "../../src/admin/components/workspaceKnowledge/runReasonNotice.ts";
 
 const require = createRequire(import.meta.url);
@@ -83,7 +83,7 @@ test("A preset without a connection test is neutral; the explicit field wins; th
 
 test("rendered U1: the card says 'No connection test available' with a muted 'No test' badge and no red failure", () => {
   const { ConfiguredConnectorHeader } = load("admin/components/connectorsTab/ConfiguredConnectorHeader.tsx");
-  const formatters = load("admin/utils/formatters.ts");
+  const formatters = load("features/format/formatters.ts");
   const ctx = {
     CONNECTOR_ICONS: {}, formatRelativeTime: formatters.formatRelativeTime,
     connectorHealthStatusClass: formatters.connectorHealthStatusClass, formatConnectorHealthStatus: formatters.formatConnectorHealthStatus,
@@ -248,7 +248,7 @@ test("rendered L-1: the last run report shows the notice", () => {
 });
 
 test("a source on a connection the Workspace was not released reads as a release to ask for, with where", async () => {
-  const { connectorRequest } = await import("../../src/admin/components/workspaceKnowledge/connectorsApi.ts");
+  const { connectorRequest } = await import("../../src/features/workspaceKnowledge/connectorsApi.ts");
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
     detail: { code: "source_connection_not_granted", field: "connection_id", message: "not granted" },
@@ -264,7 +264,7 @@ test("a source on a connection the Workspace was not released reads as a release
     globalThis.fetch = async () => new Response(JSON.stringify({
       detail: { code: "source_connection_not_granted", field: "connection_id", connection_id: "c-1", connection_name: "Jira (prod)" },
     }), { status: 403, headers: { "Content-Type": "application/json" } });
-    const { notGrantedView } = await import("../../src/admin/components/workspaceKnowledge/connectorReasons.ts");
+    const { notGrantedView } = await import("../../src/features/workspaceKnowledge/connectorReasons.ts");
     const error = await connectorRequest("/x", { method: "PUT", body: "{}" }).catch((failure) => failure);
     assert.deepEqual(notGrantedView(error), {
       text: "The connection “Jira (prod)” is not released to this Workspace. Release it in Admin › Connections: tick this Workspace under Workspaces.",

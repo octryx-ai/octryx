@@ -50,7 +50,8 @@ def sn(monkeypatch):
 
 async def _table_intake(db, payload=None):
     project_id, admin = await workspace(db, servicenow_api_style="table")
-    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", **(payload or {})}, user=admin)
+    row = await put_intake(db, project_id=project_id, payload={"connection_id": "default", **(payload or {})}, user=admin,
+                           activate_new=True)
     await db.commit()
     return project_id, admin, row
 
@@ -190,3 +191,22 @@ async def test_sync_now_answers_a_source_failure_with_its_code(db, sn, api):
     sn.api_answer[TABLE_PATH] = (500, None)
     failed = await client.post(f"/api/v1/secure-work/workspaces/{project_id}/intake/{row.id}/sync")
     assert failed.status_code == 502 and failed.json()["detail"]["code"] == "servicenow_endpoint_http_status"
+
+
+async def test_login_page_cannot_close_an_existing_item(db, sn, api, monkeypatch):
+    from app.services.secure_work.servicenow import source
+
+    client, state = api
+    project_id, admin, row = await _table_intake(db)
+    state["user"] = admin
+    sn.data[TABLE_PATH] = [incident(FIELD_CASE, "In Progress")]
+    route = f"/api/v1/secure-work/workspaces/{project_id}/intake/{row.id}/sync"
+    assert (await client.post(route)).status_code == 200
+    before = {key: item.work_state for key, item in (await _items(db, project_id)).items()}
+    assert before
+    login = httpx.MockTransport(lambda request: httpx.Response(200, html="<html>Log in</html>"))
+    monkeypatch.setattr(source, "egress_transport", lambda *_a, **_kw: login)
+    refused = await client.post(route)
+    assert refused.status_code == 502 and refused.json()["detail"]["code"] == "tracker_answer_unusable"
+    db.expire_all()
+    assert {key: item.work_state for key, item in (await _items(db, project_id)).items()} == before

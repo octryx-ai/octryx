@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....models.project.knowledge_graph import KnowledgeClaim, KnowledgeGraphAlias, KnowledgeGraphNode
 from ..store import add_claim, upsert_edge, upsert_node
+from .clearance import admissible_rows
 from .package import FEDERATED_TRUST_LEVEL, _node_ref, verify_entity_graph_package
 
 
@@ -41,7 +42,7 @@ async def _import_node(db: AsyncSession, entry: dict[str, Any], source_ref: str)
     return _node_ref(node_type, node_key), node, existed
 
 
-async def _import_claims(db: AsyncSession, node: Any, claims: list[Any], source_ref: str) -> int:
+async def _import_claims(db: AsyncSession, node: Any, claims: list[dict[str, Any]], source_ref: str) -> int:
     added = 0
     existing_statements = {
         statement.lower()
@@ -54,8 +55,6 @@ async def _import_claims(db: AsyncSession, node: Any, claims: list[Any], source_
         .all()
     }
     for claim in claims:
-        if not isinstance(claim, dict):
-            continue
         statement = str(claim.get("statement") or "").strip()
         if not statement or statement.lower() in existing_statements:
             continue
@@ -74,11 +73,11 @@ async def _import_claims(db: AsyncSession, node: Any, claims: list[Any], source_
     return added
 
 
-async def _import_edges(db: AsyncSession, edges: list[Any], node_by_ref: dict[str, Any], source_ref: str) -> int:
+async def _import_edges(
+    db: AsyncSession, edges: list[dict[str, Any]], node_by_ref: dict[str, Any], source_ref: str
+) -> int:
     upserted = 0
     for entry in edges:
-        if not isinstance(entry, dict):
-            continue
         source = node_by_ref.get(str(entry.get("source") or ""))
         target = node_by_ref.get(str(entry.get("target") or ""))
         edge_type = str(entry.get("edge_type") or "").strip().lower()
@@ -105,16 +104,15 @@ async def import_entity_graph_package(
     signing_key: str,
 ) -> dict[str, Any]:
     """Verify and import a package as instance-global federated knowledge. An alias already known locally merges, never
-    duplicates."""
+    duplicates; rows that were not cleared for sharing are counted as withheld."""
     verify_entity_graph_package(package, signing_key=signing_key)
     source_instance = str(package.get("source_instance") or "unknown")
     source_ref = f"federated:{source_instance}"
 
     created = merged = claims_added = 0
     node_by_ref: dict[str, Any] = {}
-    for entry in package.get("nodes") or []:
-        if not isinstance(entry, dict):
-            continue
+    nodes, edges, withheld = admissible_rows(package)
+    for entry in nodes:
         imported = await _import_node(db, entry, source_ref)
         if imported is None:
             continue
@@ -124,9 +122,9 @@ async def import_entity_graph_package(
             merged += 1
         else:
             created += 1
-        claims_added += await _import_claims(db, node, entry.get("claims") or [], source_ref)
+        claims_added += await _import_claims(db, node, entry["claims"], source_ref)
 
-    edges_upserted = await _import_edges(db, package.get("edges") or [], node_by_ref, source_ref)
+    edges_upserted = await _import_edges(db, edges, node_by_ref, source_ref)
 
     return {
         "source_instance": source_instance,
@@ -134,6 +132,7 @@ async def import_entity_graph_package(
         "nodes_merged": merged,
         "claims_added": claims_added,
         "edges_upserted": edges_upserted,
+        "withheld": withheld,
     }
 
 

@@ -7,10 +7,11 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ....db import get_db
 from ....models import Project, User
 from ....services.access_control import get_project_role_for_user
-from ....services.admin.governance.admin_access_service import is_global_admin
 from ....services.agent_gateway.engine_keys import ENGINES, EnginePolicyError
 from ....services.agent_gateway.engine_policy import (
     effective_engine,

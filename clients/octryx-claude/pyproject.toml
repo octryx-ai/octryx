@@ -23,15 +23,16 @@ dependencies = ["httpx==0.28.1", "cryptography==50.0.1", "websockets==16.0", "cl
 # The Octryx pet (`octryx-claude pet`, a tray icon): pystray brings pyobjc on macOS; Pillow >= 10.1 for sized fonts.
 pet = ["pystray==0.19.5", "Pillow>=10.1"]
 # The official Agent Client Protocol client the conformance test drives ``octryx acp`` with; never a runtime need.
-test = ["agent-client-protocol==1.1.0"]
+test = ["agent-client-protocol==1.1.0", "Pillow==13.0.0"]
 
 [project.scripts]
 octryx-claude = "octryx_claude.entry:main"
 # The short name: `octryx` runs exactly the same command.
 octryx = "octryx_claude.entry:main"
 
-[tool.setuptools]
-packages = ["octryx_claude"]
+[tool.setuptools.packages.find]
+include = ["octryx_claude", "octryx_claude.*"]
+namespaces = false
 
 [tool.setuptools.package-data]
 octryx_claude = ["*.json"]  # data the launcher reads (os_junk.json); the platform's served wheel takes them too

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   sourceAclBody, sourceAclDoneText, sourceAclOf, sourceAclPanelView, sourceAclPreviewOf, sourceAclRefusal, sourceAclSummary,
+  sourceAclTitle,
 } from "../../src/admin/components/workspaceKnowledge/sourceAcl/sourceAclModel.ts";
 import { knowledgeSourcesAccess } from "../../src/admin/components/workspaceKnowledge/sourceAcl/knowledgeSourcesAccess.ts";
-import { ADMIN_AREA_CONFIGS, WORKSPACE_ADMIN_ENTRY_AREAS, isAdminTabRefVisible } from "../../src/admin/config/adminPanelAreas.ts";
-import { restCatalogOf, visibilityRule } from "../../src/admin/components/workspaceKnowledge/rest/restSourceRules.ts";
-import { restSampleView } from "../../src/admin/components/workspaceKnowledge/rest/restSourceSample.ts";
-import { requestedSourceAcl, sourceAclHref } from "../../src/admin/components/workspaceKnowledge/sourceLinks.ts";
+import { ADMIN_AREA_CONFIGS, WORKSPACE_ADMIN_ENTRY_AREAS, isAdminTabRefVisible } from "../../src/features/navigation/adminPanelAreas.ts";
+import { restCatalogOf, visibilityRule } from "../../src/features/workspaceKnowledge/rest/restSourceRules.ts";
+import { restSampleView } from "../../src/features/workspaceKnowledge/rest/restSourceSample.ts";
+import { requestedSourceAcl, sourceAclHref } from "../../src/features/workspaceKnowledge/sourceLinks.ts";
 
 // Backend: GET/PUT …/knowledge/source-acl, GET …/knowledge/rest-sources, and the sample's per-item excerpt.
 
@@ -25,6 +26,15 @@ test("the switch shows its state and the held-back count as an upper bound", () 
   assert.match(sourceAclSummary({ enforce: true, heldBack: 1 }).heldBack, /^1 item is still held back\. Each source's next sync picks them up/);
   assert.equal(sourceAclSummary({ enforce: true, heldBack: 0 }).note, null);
   assert.equal(sourceAclOf({ detail: "x" }), null);
+});
+
+test("the switch, its panel and its refusals read in German", () => {
+  assert.equal(sourceAclTitle("de"), "Quellberechtigungen in diesem Workspace durchsetzen");
+  const off = sourceAclSummary(sourceAclOf(OFF), "de");
+  assert.deepEqual([off.label, off.heldBack], ["Aus", "Bis zu 3 Einträge werden zurückgehalten."]);
+  const view = sourceAclPanelView({ acl: sourceAclOf(OFF), reason: "", preview: null, busy: false, locale: "de" });
+  assert.deepEqual([view.actionLabel, view.waiting], ["Einschalten", "Geben Sie eine Begründung ein, um fortzufahren."]);
+  assert.match(sourceAclRefusal({ status: 403 }, "de"), /^Nur ein Plattform-Admin/);
 });
 
 test("Preview needs a reason, the change a preview of the other state; the body carries reason and dry_run", () => {

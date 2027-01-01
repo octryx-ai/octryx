@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
-import { Field } from "../../restApis/restApisParts";
-import { PairsEditor } from "../../../../chat/work/intake/WorkIntakeRestSteps";
-import { roleRule } from "../../../../chat/work/intake/restIntakeModel";
-import { DOT_PATH_HINT } from "../../../../chat/work/intake/restIntakeForm";
-import { MAPPING_FIELDS, MEDIA_JSON, MEDIA_TYPES, withContentFrom } from "./restSourceForm";
-import { RESTRICTED_TEXT, WORKSPACE_TEXT, detailCandidates, pathParams, visibilityRule } from "./restSourceRules";
-import type { ContentFrom, RestKnowledgeForm, Visibility } from "./restSourceForm";
-import type { RestOperationInfo } from "../../../../chat/work/intake/restIntakeForm";
+import { Field } from "../../../../features/restApis/restApisParts";
+import { PairsEditor } from "../../../../features/work/intake/WorkIntakeRestSteps";
+import { roleRule } from "../../../../features/work/intake/restIntakeModel";
+import { DOT_PATH_HINT } from "../../../../features/work/intake/restIntakeForm";
+import { MAPPING_FIELDS, MEDIA_JSON, MEDIA_TYPES, withContentFrom } from "../../../../features/workspaceKnowledge/rest/restSourceForm";
+import { RESTRICTED_TEXT, WORKSPACE_TEXT, detailCandidates, pathParams, visibilityRule } from "../../../../features/workspaceKnowledge/rest/restSourceRules";
+import type { ContentFrom, RestKnowledgeForm, Visibility } from "../../../../features/workspaceKnowledge/rest/restSourceForm";
+import type { RestOperationInfo } from "../../../../features/work/intake/restIntakeForm";
 import type { RestCatalog } from "./restSourceApi";
-import "../../restApis/restApis.css";
-import "../../../../chat/work/intake/workIntake.css";
+import "../../../../features/restApis/restApis.css";
+import "../../../../features/work/intake/workIntake.css";
 import "./rest-source.css";
 
 // The REST part of the source form (Knowledge › Sources): what it reads and as whom, where the content comes
@@ -52,11 +52,47 @@ function Choice({ name, checked, disabled, onChange, label, text, testId }: {
   );
 }
 
+// As whom the picked operation is read, and the arguments sent with it.
+function OperationAccess({ form, patch, operation, errors }: {
+  form: RestKnowledgeForm;
+  patch: (next: Partial<RestKnowledgeForm>) => void;
+  operation: RestOperationInfo;
+  errors: Record<string, string>;
+}) {
+  const rule = roleRule(operation, form.role);
+  return (
+    <>
+      {rule.required ? (
+        <p className="rest-source__note" role="note" data-testid="rest-source-role-required">
+          <b>A role is required.</b> This operation's grants have a scope (for example a group or a customer). The sync
+          reads as the role you pick, and its scope is enforced as that role, so the source only reads what that role may see.
+        </p>
+      ) : null}
+      <Field label="Read as role" error={errors["scope.role"] ?? (form.role ? rule.problem : null)} testId="rest-source-role"
+        hint={rule.required ? "Required: the roles below hold a grant of this operation." : "Optional: without scoped grants the sync reads as a granted role."}>
+        <select className="admin-panel__input" value={form.role} onChange={(event) => patch({ role: event.target.value })}>
+          <option value="">{rule.required ? "Pick a role" : "Any granted role"}</option>
+          {rule.roles.map((role) => (
+            <option key={role} value={role}>{operation.scoped_roles.includes(role) ? `${role} (scoped)` : role}</option>
+          ))}
+        </select>
+      </Field>
+      <PairsEditor label="Fixed arguments" pairs={form.arguments} onChange={(next) => patch({ arguments: next })}
+        hint="Sent with every call, for example state = published. The role's scope is added last and always wins." />
+      {errors["scope.arguments"] ? <p className="rst-field__error" role="alert">{errors["scope.arguments"]}</p> : null}
+      <Field label="Changed-since argument" error={errors["scope.updated_since_param"]}
+        hint="Optional: an argument of the list operation that returns only records changed since a time. Scheduled syncs then read less.">
+        <input className="admin-panel__input work-mono" value={form.updatedSinceParam} placeholder="changed_since"
+          onChange={(event) => patch({ updatedSinceParam: event.target.value.trim() })} />
+      </Field>
+    </>
+  );
+}
+
 function WhatItReads({ form, set, catalog, errors, editing }: Props) {
   const patch = (next: Partial<RestKnowledgeForm>) => set({ ...form, ...next });
   const operations = catalog.operations ?? [];
   const operation = operations.find((entry) => entry.op_key === form.operation);
-  const rule = roleRule(operation, form.role);
   return (
     <Section title="What it reads" testId="rest-source-what">
       <Field label="REST API" error={errors["scope.definition"]} testId="rest-source-definition"
@@ -83,33 +119,7 @@ function WhatItReads({ form, set, catalog, errors, editing }: Props) {
           </select>
         </Field>
       ) : null}
-      {operation ? (
-        <>
-          {rule.required ? (
-            <p className="rest-source__note" role="note" data-testid="rest-source-role-required">
-              <b>A role is required.</b> This operation's grants have a scope (for example a group or a customer). The sync
-              reads as the role you pick, and its scope is enforced as that role, so the source only reads what that role may see.
-            </p>
-          ) : null}
-          <Field label="Read as role" error={errors["scope.role"] ?? (form.role ? rule.problem : null)} testId="rest-source-role"
-            hint={rule.required ? "Required: the roles below hold a grant of this operation." : "Optional: without scoped grants the sync reads as a granted role."}>
-            <select className="admin-panel__input" value={form.role} onChange={(event) => patch({ role: event.target.value })}>
-              <option value="">{rule.required ? "Pick a role" : "Any granted role"}</option>
-              {rule.roles.map((role) => (
-                <option key={role} value={role}>{operation.scoped_roles.includes(role) ? `${role} (scoped)` : role}</option>
-              ))}
-            </select>
-          </Field>
-          <PairsEditor label="Fixed arguments" pairs={form.arguments} onChange={(next) => patch({ arguments: next })}
-            hint="Sent with every call, for example state = published. The role's scope is added last and always wins." />
-          {errors["scope.arguments"] ? <p className="rst-field__error" role="alert">{errors["scope.arguments"]}</p> : null}
-          <Field label="Changed-since argument" error={errors["scope.updated_since_param"]}
-            hint="Optional: an argument of the list operation that returns only records changed since a time. Scheduled syncs then read less.">
-            <input className="admin-panel__input work-mono" value={form.updatedSinceParam} placeholder="changed_since"
-              onChange={(event) => patch({ updatedSinceParam: event.target.value.trim() })} />
-          </Field>
-        </>
-      ) : null}
+      {operation ? <OperationAccess form={form} patch={patch} operation={operation} errors={errors} /> : null}
     </Section>
   );
 }

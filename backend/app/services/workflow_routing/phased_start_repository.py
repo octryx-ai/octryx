@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import CodeRepository
 from ...models.project.knowledge_source_sync import KnowledgeSourceConnector
+from ..repository_identity import central_source_id, record_path, run_reference
 
 _REPOSITORY_STEPS = ("scm.", "workspace.prepare", "pipeline.run")
 
@@ -24,43 +24,20 @@ def needs_repository(definition: dict[str, Any]) -> bool:
     return any(_text(config.get("action") or config.get("tool")).startswith(_REPOSITORY_STEPS) for config in configs)
 
 
-def _provider_of(source: KnowledgeSourceConnector | None) -> str | None:
-    from ..workflow_runs.platform.repo_ref import PROVIDERS
-
-    if source is None:
-        return None
-    scope = source.scope if isinstance(source.scope, dict) else {}
-    remote = urlparse(_text(scope.get("remote")).lower())
-    for provider in PROVIDERS:
-        if provider in remote.netloc or f"/{provider}/" in f"{remote.path}/":
-            return provider
-    prefix = _text(source.connector_key).lower().split("-", 1)[0]
-    return prefix if prefix in PROVIDERS else None
-
-
-def run_reference(repo: CodeRepository, sources: dict[str, KnowledgeSourceConnector]) -> str | None:
-    from ..workflow_runs.platform.repo_ref import PROVIDERS, parse_repository, record_path
-
-    provider = repo.provider if repo.provider in PROVIDERS else _provider_of(
-        sources.get(_text(dict(dict(repo.config_json or {}).get("central_source") or {}).get("connector_id"))))
-    ref = f"{provider}:{record_path(repo.name)}" if provider else ""
-    return ref if parse_repository(ref) is not None else None
-
-
 async def repository_options(db: AsyncSession, project_id: str | None) -> list[dict[str, Any]]:
-    from ..workflow_runs.platform.repo_ref import record_path
-
     if not project_id:
         return []
     repos = list((await db.execute(select(CodeRepository).where(
         CodeRepository.project_id == project_id, CodeRepository.is_active.is_(True)).order_by(CodeRepository.name)
     )).scalars())
-    ids = {_text(dict(dict(repo.config_json or {}).get("central_source") or {}).get("connector_id")) for repo in repos}
+    ids = {central_source_id(repo.config_json) for repo in repos}
     sources = {row.id: row for row in (await db.execute(select(KnowledgeSourceConnector).where(
         KnowledgeSourceConnector.id.in_(ids - {""})))).scalars()} if ids - {""} else {}
     options = []
     for repo in repos:
-        ref = run_reference(repo, sources)
+        source = sources.get(central_source_id(repo.config_json))
+        ref = run_reference(repo.name, repo.provider, source_scope=source.scope if source else None,
+                            source_key=source.connector_key if source else None)
         if ref:
             options.append({"id": repo.id, "name": repo.name, "path": record_path(repo.name), "ref": ref,
                             "coding": bool(dict(repo.config_json or {}).get("coding_setup"))})
@@ -116,5 +93,4 @@ def missing_text(repository: dict[str, Any] | None) -> str | None:
                                                         ": this Workspace has no repository a run can use yet") + ".")
 
 
-__all__ = ["choose", "missing_text", "named_in", "needs_repository", "repository_choice", "repository_options",
-           "run_reference"]
+__all__ = ["choose", "missing_text", "named_in", "needs_repository", "repository_choice", "repository_options"]

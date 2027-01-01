@@ -15,7 +15,7 @@ from app.models import Approval, CodeRepository, Project, User, UserProject, Wor
 from app.models import Session as ChatSession
 from app.models.project.knowledge_source_sync import KnowledgeSourceConnector
 from app.services.session.turn_tasks import CHAT_RUN_TASKS
-from app.services.workflow_routing.workflow_selection import ROUTING_RESOLUTION_KEY
+from app.services.workflow_selection.selection import ROUTING_RESOLUTION_KEY
 
 IDEA = ("Lege in Jira-Projekt CHEF ein Epic 'Hello Kitchen' an, lass die Spezifikation schreiben, in genau 2 Stories "
         "schneiden und danach umsetzen.")
@@ -69,13 +69,13 @@ def fakes(monkeypatch):
             return run
 
         async def fake_tool(tool_name, params, context):
-            from app.services.run_capability.chat_write_plan import plan_decision
+            from app.services.tool_approval.write_plan_gate import plan_decision
 
             if tool_name == "get_jira_ticket":
                 state["jira_reads"].append(params["ticket_id"])
                 issue = state["issues"].get(params["ticket_id"])
                 if issue and state.get("fenced"):
-                    from app.services.content_security.knowledge_fence import fence_knowledge_result
+                    from app.services.content_fencing.knowledge import fence_knowledge_result
 
                     return fence_knowledge_result("get_jira_ticket", dict(issue))
                 return dict(issue) if issue else {"error": f"Issue {params['ticket_id']} does not exist"}

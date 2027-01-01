@@ -10,10 +10,11 @@ import pytest
 from sqlalchemy import select
 
 from app.models import AuditLog, Project, WorkItem, WorkRepositoryProfile
+from app.services.pull_request_hosts import reader
+from app.services.pull_request_hosts.target import HostTarget
 from app.services.secure_work.pull_requests import refresh
-from app.services.secure_work.pull_requests.host_clients import HostRead
+from app.services.secure_work.pull_requests.host_read import HostRead, PullRequestHostError
 from app.services.secure_work.pull_requests.host_state import HostPullRequest, HostStateError
-from app.services.secure_work.pull_requests.host_target import HostTarget, PullRequestHostError
 from app.services.secure_work.pull_requests.record_identity import pull_request_identity
 from app.time_utils import utc_now
 from tests.work_pull_request_refresh_support import _admin, _pr
@@ -39,8 +40,8 @@ def host(monkeypatch):
         return HostTarget(row.provider, "bitbucket_server", "OCX", "runtime", row.pr_id, None, "conn-1",
                           SimpleNamespace())
 
-    monkeypatch.setattr(refresh, "resolve_target", target)
-    monkeypatch.setattr(refresh, "client_for", lambda target: fake)
+    monkeypatch.setattr(reader, "resolve_target", target)
+    monkeypatch.setattr(reader, "client_for", lambda target: fake)
     return fake
 
 
@@ -54,7 +55,7 @@ async def test_refresh_detects_merged_and_stores_reviewers_build_and_sync_time(d
     row = await _pr(db)
     before = row.last_synced_at
     host.read_result = _merged(build_status="successful")
-    outcome = await refresh.refresh_pull_request(db, row, source="requested")
+    outcome = await refresh.refresh_pull_request(db, row, source="requested", read_host=reader.read_pull_request_host)
     assert outcome["ok"] and outcome["previous_status"] == "open"
     assert row.status == "merged" and row.refresh_status == "ok" and row.refresh_error_code is None
     assert row.approvals_json == [{"username": "alice", "name": "Alice", "approval": "approved"}]
@@ -73,7 +74,7 @@ async def test_a_failed_read_keeps_the_last_status_and_records_the_code(db, host
     row = await _pr(db, build_status="successful")
     synced = row.last_synced_at
     host.read_result = error
-    outcome = await refresh.refresh_pull_request(db, row, source="periodic")
+    outcome = await refresh.refresh_pull_request(db, row, source="periodic", read_host=reader.read_pull_request_host)
     assert not outcome["ok"] and outcome["error_code"] == code
     assert row.status == "open" and row.build_status == "successful" and row.last_synced_at == synced
     assert row.refresh_status == "failed" and row.refresh_error_code == code and row.refresh_attempted_at
@@ -82,7 +83,7 @@ async def test_a_failed_read_keeps_the_last_status_and_records_the_code(db, host
 async def test_a_failed_build_read_is_partial_and_keeps_the_build_status(db, host):
     row = await _pr(db, build_status="failed")
     host.read_result = _merged(build_error=PullRequestHostError("host_unavailable", "build down"))
-    await refresh.refresh_pull_request(db, row, source="periodic")
+    await refresh.refresh_pull_request(db, row, source="periodic", read_host=reader.read_pull_request_host)
     assert row.status == "merged" and row.build_status == "failed"
     assert row.refresh_status == "partial" and row.refresh_error_code == "host_unavailable"
 
@@ -98,7 +99,7 @@ async def test_periodic_pass_picks_due_open_and_requested_rows_only(db, host):
     assert picked == {due.id, stale.id, requested.id}
     assert {recent.id, merged.id, gitlab.id}.isdisjoint(picked)
     host.read_result = _merged()
-    counts = await refresh.sweep_pull_requests(db)
+    counts = await refresh.sweep_pull_requests(db, read_host=reader.read_pull_request_host)
     assert counts == {"refreshed": 3, "failed": 0} and host.reads == 3
     await db.refresh(requested)
     assert requested.refresh_requested_at is None
@@ -156,7 +157,7 @@ async def test_a_stored_profile_reference_is_read_through_the_scoped_loader(db, 
     await db.commit()
     row = await _pr(db, work_item_id=item.id, target_branch="main", repository_profile_id=profile.id)
     host.read_result = HostRead(HostPullRequest(status="open", target_branch="main"))
-    await refresh.refresh_pull_request(db, row, source="periodic")
+    await refresh.refresh_pull_request(db, row, source="periodic", read_host=reader.read_pull_request_host)
     kinds = {entry["type"] for entry in row.mismatch_json}
     if profile_workspace == "foreign":
         assert row.repository_profile_id is None and "wrong_target_branch" not in kinds

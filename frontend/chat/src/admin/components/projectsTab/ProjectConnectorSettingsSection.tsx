@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-import { useAdminNavigation } from "../../adminNavigation";
+import { useAdminNavigation } from "../../../features/navigation/adminNavigation";
 import { DataTable } from "../../../layout/DataTable";
 import { EmptyLine } from "../../../layout/EmptyLine";
 import { ProjectConnectorAccessPanel } from "./ProjectConnectorAccessPanel";
-import "../connectorsTab/jiraConnectorSetup.css";
+import "../connectorsTab/connectorSetup.css";
 import "./workspaceConnection.css";
 import { namedConnector } from "../namedConnections/namedConnectionsParse";
 import { useNamedDescriptors } from "../namedConnections/useNamedDescriptors";
@@ -23,7 +23,7 @@ import {
   useConnectorAccessState,
   type ConnectorAccessState,
 } from "./useProjectConnectorAccess";
-import "../adminDetailFacts.css";
+import "../../../features/navigation/adminDetailFacts.css";
 import "../connectorsTab/configuredConnectorStatus.css";
 import "./workspaceDataConnectors.css";
 

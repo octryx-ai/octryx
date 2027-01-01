@@ -7,14 +7,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....models import Approval, Session
-from .limits import STATE_CANCELLED, STATE_QUEUED, STATE_RUNNING, STATE_STARTING
-from .slots import children_of, locked_parent, set_task, start_queued, task_state
+from ....models import Approval, DeviceJob, Session
+from ...session_contracts.child_limits import STATE_CANCELLED, STATE_QUEUED, STATE_RUNNING, STATE_STARTING
+from ...session_contracts.child_tasks import children_of, set_task, task_state
+from .slots import locked_parent, start_queued
 
 
 async def cancel_children(db: AsyncSession, *, parent: Session, user_id: str,
                           session_ids: list[str] | None) -> dict[str, Any]:
-    from ...devices.job_state import BUSY_STATUSES
     from ...devices.jobs import request_stop, thread_job
 
     parent = await locked_parent(db, parent.id) or parent
@@ -35,7 +35,7 @@ async def cancel_children(db: AsyncSession, *, parent: Session, user_id: str,
             continue
         set_task(child, cancel_requested=True)
         job = await thread_job(db, child.id)
-        if job is not None and job.status in BUSY_STATUSES:
+        if job is not None and job.status in DeviceJob.BUSY_STATUSES:
             await request_stop(db, job, actor_id=user_id)
             stopping.append(child.id)
         else:  # its turn already ended and waits for an approval, which must not resume it
@@ -48,7 +48,8 @@ async def cancel_children(db: AsyncSession, *, parent: Session, user_id: str,
 
 
 async def _expire_approvals(db: AsyncSession, session_id: str) -> None:
-    from ...approval import APPROVAL_STATUS_EXPIRED, decide_pending_approval
+    from ...approval.resolution_service import APPROVAL_STATUS_EXPIRED
+    from ...workflow_runs.approvals import decide_pending_approval
 
     pending = await db.execute(select(Approval.id).where(Approval.session_id == session_id,
                                                          Approval.status == "pending"))

@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+from app import provider_policy
+
 from .families import (
     _CHAT_CONNECTOR_READ,
     _CONNECTOR_READ,
     _COORDINATION,
     _DIAGRAMS,
+    _EXTRA_READ,
     _KNOWLEDGE,
     _KNOWLEDGE_EXTRAS,
     _KNOWLEDGE_GRAPH,
     _MCP_BRIDGE,
     _OPS_READ,
     _RUN_STEERING,
-    _SERVICENOW_READ,
     _SHELL,
     _SKILLS,
     _TOOL_SEARCH,
@@ -56,7 +58,7 @@ GOVERNED_DEFAULT_TOOL_SETS: dict[str, GovernedToolSet] = {
                 _RUN_STEERING,
                 _KNOWLEDGE_EXTRAS,
                 _OPS_READ,
-                _SERVICENOW_READ,
+                *_EXTRA_READ,
                 _KNOWLEDGE_GRAPH,
                 _DIAGRAMS,
             ),
@@ -117,7 +119,7 @@ GOVERNED_DEFAULT_TOOL_SETS: dict[str, GovernedToolSet] = {
             title="Change and coding",
             description=(
                 "The coding core: workspace read/write/edit, code search, tests and validation, CLI commands, "
-                "sub-agents, Bitbucket/Jira delivery, plus Knowledge and web."
+                "sub-agents, repository and ticket delivery, plus Knowledge and web."
             ),
             families=(
                 _WORKFLOW_SELECTION,
@@ -171,9 +173,7 @@ GOVERNED_DEFAULT_TOOL_SETS: dict[str, GovernedToolSet] = {
                         "create_bitbucket_branch",
                         "create_bitbucket_pull_request",
                         "build_pull_request_description",
-                        "get_jira_ticket",
-                        "search_jira_tickets",
-                        "add_jira_comment",
+                        *provider_policy.entries("CODING_TICKETS"),
                     ),
                 ),
                 _SKILLS,

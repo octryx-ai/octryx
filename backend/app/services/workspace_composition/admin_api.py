@@ -15,7 +15,7 @@ from ..mcp_governance.capability_admin_policy import guard_mcp_capability_bindin
 from ..mcp_governance.capability_policy import MCP_CAPABILITY_KIND
 from ..mcp_governance.resource_admin_policy import guard_mcp_resource_binding_update
 from ..mcp_governance.resource_identity import MCP_RESOURCE_BINDING_KINDS
-from .service import seed_workspace_bundle_foundation, sync_workspace_runtime_catalog_bindings
+from .first_load import ensure_runtime_bindings, ensure_workspace_foundation
 
 _ALLOWED_BINDING_STATUSES = {"active", "hidden"}
 _ALLOWED_ASSIGNMENT_MODES = {"all_installed", "selected_only"}
@@ -177,6 +177,7 @@ async def _load_workspace(
     *,
     workspace_id: str,
     ensure_foundation: bool = True,
+    ensure_bindings: bool = True,
 ) -> Project:
     await require_visible_workspace(db, workspace_id)
     workspace = (
@@ -195,13 +196,12 @@ async def _load_workspace(
     if workspace is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
     if ensure_foundation and workspace.workspace_policy is None:
-        await seed_workspace_bundle_foundation(db, workspace_id=workspace_id)
+        await ensure_workspace_foundation(db, workspace_id=workspace_id)
         await db.commit()
         return await _load_workspace(db, workspace_id=workspace_id, ensure_foundation=False)
-    created_runtime_bindings = await sync_workspace_runtime_catalog_bindings(db, workspace_id=workspace_id)
-    if created_runtime_bindings:
+    if ensure_bindings and await ensure_runtime_bindings(db, workspace_id=workspace_id):
         await db.commit()
-        return await _load_workspace(db, workspace_id=workspace_id, ensure_foundation=False)
+        return await _load_workspace(db, workspace_id=workspace_id, ensure_foundation=False, ensure_bindings=False)
     return workspace
 
 

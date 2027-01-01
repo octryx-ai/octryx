@@ -6,16 +6,18 @@ import pytest
 from sqlalchemy import select
 
 from app import db as db_core
-from app.models import DeviceJob, Session
-from app.services.agent_gateway.contract import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
+from app.models import DeviceJob, Session, UserDevice
 from app.services.devices.job_events import apply_event
-from app.services.model_gateway import bundled_litellm
+from app.services.devices.jobs import start_turn
+from app.services.gateway_contract.agent import HEADER_GATEWAY_REASON, HEADER_GATEWAY_STATE
 from app.services.model_gateway.health import state as health_state
 from app.services.model_gateway.inbound.refusal_note import (
     REASON_MODEL_GATEWAY_NEEDS_CONFIGURATION,
     REASON_MODEL_GATEWAY_UNAVAILABLE,
     note_refusal,
+    turn_refusal,
 )
+from app.services.provider_setup import bundled_litellm
 from tests.devices.device_support import chat_session, device_with_grant, user_named
 
 GOVERNED, SEAT = "governed", "seat"
@@ -49,6 +51,17 @@ async def _job(db) -> DeviceJob:
     db.add(job)
     await db.flush()
     return job
+
+
+async def _next_turn(db, job: DeviceJob) -> DeviceJob:
+    previous_id = job.turn_id
+    device = await db.get(UserDevice, job.device_id)
+    following = await start_turn(
+        db, owner_user_id=job.owner_user_id, device=device, session_id=job.session_id,
+        workspace_id=job.workspace_id, folder=job.folder, profile=job.profile, prompt="Continue",
+    )
+    assert following.id == job.id and following.turn_id != previous_id
+    return following
 
 
 async def _note(db, session_id: str) -> dict | None:
@@ -127,7 +140,11 @@ async def test_a_refusal_on_the_gateways_own_session_reaches_the_job_of_its_turn
     await _failed(db, job, error=CONNECTION_FAILED)
     assert job.status_reason == "alias_not_listed"
 
-    job.turn_id = "t2"  # a later turn never takes an earlier turn's refusal
+    # Check turn isolation before acceptance clears the session's refusal.
+    assert turn_refusal(chat, job.turn_id) == "alias_not_listed"
+    job = await _next_turn(db, job)
+    assert turn_refusal(chat, job.turn_id) == ""
+    await apply_event(db, job, "job_accepted", {"turn_id": job.turn_id}, limits={})
     await _failed(db, job, error=CONNECTION_FAILED)
     assert job.status_reason == CONNECTION_FAILED
 
@@ -200,6 +217,12 @@ async def test_a_stream_litellm_dropped_is_named_by_the_health_state(db, monkeyp
     assert job.status_reason == CONNECTION_FAILED  # LiteLLM answers: the engine's own failure
 
     health_state.record_probe(health_state.origin_of("http://litellm:4000"), ok=False, state="gateway_unreachable")
+    # A replay after the outage must not rewrite the completed turn's error.
+    await _failed(db, job, error=CONNECTION_FAILED)
+    assert job.status_reason == CONNECTION_FAILED
+
+    job = await _next_turn(db, job)
+    await apply_event(db, job, "job_accepted", {"turn_id": job.turn_id}, limits={})
     await _failed(db, job, error=CONNECTION_FAILED)
     assert job.status_reason == REASON_MODEL_GATEWAY_UNAVAILABLE
 

@@ -7,11 +7,10 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app.tools.context import ToolContext
-
 # No silent truncation in the outbound approval preview: over-limit values are refused before any
 # preview, approval or send; values within the limits are shown in full.
-from app.tools.outbound_message_contract import MAX_QUESTION_CHARS, MAX_RECIPIENT_CHARS
+from app.tool_contracts.outbound_message import MAX_QUESTION_CHARS, MAX_RECIPIENT_CHARS
+from app.tools.context import ToolContext
 from app.tools.registry import execute_tool
 
 # --- outbound message: refused approval, unverifiable context, audit ------------------------------------
@@ -46,7 +45,7 @@ async def _deliver_context(db, key: str) -> ToolContext:
 
 @pytest.mark.asyncio
 async def test_a_refused_approval_sends_nothing(db, sent):
-    from app.services.approval.resolution_service import resolve_approval_request
+    from app.services.approval_resolution.resolution_service import resolve_approval_request
 
     context = await _deliver_context(db, "refused")
     blocked = await execute_tool("ask_reporter_via_teams", dict(REPORTER_PARAMS), context)
@@ -137,7 +136,7 @@ async def test_a_message_at_the_limit_is_shown_in_full(db, sent):
 
 
 def test_the_schema_declares_the_runtime_limits():
-    from app.tools.definitions import get_all_definitions
+    from app.tool_definitions import get_all_definitions
 
     properties = get_all_definitions()["ask_reporter_via_teams"]["function"]["parameters"]["properties"]
     assert properties["question"]["maxLength"] == MAX_QUESTION_CHARS

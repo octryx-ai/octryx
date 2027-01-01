@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 
-import { SettingsDrawer } from "../projectsTab/SettingsDrawer";
+import { SettingsDrawer } from "../../../features/projectsTab/SettingsDrawer";
 import { addGatewayAlias, addSelectedModels, saveCatalogModel, syncCatalog } from "./modelCatalogApi";
 import { goneText, proposalKey, readSyncResult } from "./modelCatalogSync";
 import { saveErrorText } from "./modelCatalogContract";

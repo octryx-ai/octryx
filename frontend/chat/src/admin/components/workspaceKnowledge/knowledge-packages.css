@@ -1,6 +1,52 @@
-/* Knowledge › Advanced › Packages: the research form. The topic takes the full width (its example is long); product,
-   versions and Research share the row below. Sizes from the UI set. */
+/* Knowledge › Advanced: packages, bindings, answer feedback, episodes and the structured graph.
+   The research topic takes the full width; its long example wraps below the field. */
 .knowledge-packages__form { display: grid; gap: var(--ds-space-2); }
 .knowledge-packages__form .knowledge-packages__topic { width: 100%; box-sizing: border-box; }
-.knowledge-packages__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--ds-space-2); }
-@media (max-width: 40rem) { .knowledge-packages__row { grid-template-columns: minmax(0, 1fr); } }
+/* The submit button is disabled only while a request runs; its progress label stays readable. */
+.knowledge-packages__form .admin-panel__action-btn--primary:disabled { opacity: 1; }
+
+.knowledge-page { min-width: 0; }
+.knowledge-page__block { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.knowledge-page__block > * { min-width: 0; }
+.knowledge-page__text { margin: 0; max-width: 48rem; color: var(--cs-ink-muted); font-size: var(--ds-text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.knowledge-page__small { font-size: var(--ds-text-xs); }
+.knowledge-page .knowledge-page__label { margin: 0; }
+.knowledge-page__title { margin: 0; color: var(--cs-ink); font-size: var(--ds-text-lg); font-weight: var(--ds-weight-strong); overflow-wrap: anywhere; }
+.knowledge-page__subtitle { margin: 0; color: var(--cs-ink); font-size: var(--ds-text-md); font-weight: var(--ds-weight-strong); }
+
+.knowledge-page__filters { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ds-space-2); }
+.knowledge-page__filters > .admin-panel__field { flex: 1 1 10rem; min-width: 0; max-width: 18rem; }
+.knowledge-page__filters .admin-panel__input { width: 100%; min-width: 0; box-sizing: border-box; }
+.knowledge-page__summaries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--ds-space-4); align-items: start; }
+.knowledge-page__marks { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
+.knowledge-page__quote { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.knowledge-page__fieldset { display: grid; gap: var(--ds-space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.knowledge-page__fieldset > legend { margin-bottom: var(--ds-space-2); padding: 0; color: var(--cs-ink-muted); font-size: var(--ds-text-sm); }
+/* The layer checkboxes are one short list; on touch screens their own height already separates them. */
+.knowledge-page__fieldset.knowledge-page__layers { gap: var(--ds-space-1); }
+/* A checkbox between other fields of a row: the shared class would span the whole grid. */
+.knowledge-page .knowledge-page__inline { grid-column: auto; }
+.knowledge-page__fieldset textarea.admin-panel__input { width: 100%; min-width: 0; box-sizing: border-box; }
+.knowledge-page .knowledge-page__code { font-family: monospace; }
+
+.knowledge-page__findings { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.knowledge-page__findings > li { min-width: 0; padding-top: var(--ds-space-3); border-top: 1px solid var(--cs-line); overflow-wrap: anywhere; }
+
+.knowledge-page .ds-link-button:focus-visible,
+.knowledge-page .admin-panel__action-btn:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+
+@media (max-width: 40rem), (pointer: coarse) {
+  .knowledge-page .admin-panel__action-btn,
+  .knowledge-page .admin-panel__checkbox,
+  .knowledge-page .ds-link-button,
+  .knowledge-page .ds-advanced__summary,
+  .knowledge-page select.admin-panel__input,
+  .knowledge-page input.admin-panel__input { min-height: var(--ds-control-touch); }
+  .knowledge-page .knowledge-page__check { min-width: var(--ds-control-touch); }
+  .knowledge-page__fieldset.knowledge-page__layers { gap: 0; }
+}
+
+@media (max-width: 40rem) {
+  .knowledge-page__filters > .admin-panel__field { flex-basis: 100%; max-width: none; }
+}

@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import Message, ToolCall, TurnTrace, User
-from .collaboration import require_session_access
+from ..session_contracts.access import require_session_access
 
 MAX_FILENAME_CHARS = 90
 

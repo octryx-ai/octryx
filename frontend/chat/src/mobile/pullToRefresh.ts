@@ -6,7 +6,7 @@
 // - a new deployment is found by comparing the page's own script with the one /m serves now; pulling then reloads,
 //   and coming back to the app shows a "reload" banner instead of reloading under the person's finger.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 
 export const REFRESH_EVENT = "octryx:refresh";
 export const PULL_TRIGGER_PX = 70;
@@ -56,6 +56,66 @@ export async function newVersionAvailable(): Promise<boolean> {
 
 export type PullState = { distance: number; refreshing: boolean };
 
+type Pull = {
+  start: MutableRefObject<number | null>;
+  distance: MutableRefObject<number>;
+  busy: MutableRefObject<boolean>;
+  handler: MutableRefObject<() => Promise<void>>;
+  setState: Dispatch<SetStateAction<PullState>>;
+};
+
+const atTop = () => (document.scrollingElement?.scrollTop ?? 0) <= 0;
+const inSheet = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest(".m-sheet, textarea");
+
+/** Follows the finger on the whole window; returns what stops listening. */
+function listenForPull({ start, distance, busy, handler, setState }: Pull): () => void {
+  const onStart = (event: TouchEvent) => {
+    start.current =
+      !busy.current && atTop() && !inSheet(event.target)
+        ? event.touches[0].clientY
+        : null;
+  };
+  const onMove = (event: TouchEvent) => {
+    if (start.current === null) return;
+    distance.current = pullDistance(start.current, event.touches[0].clientY);
+    setState((current) =>
+      current.distance === distance.current
+        ? current
+        : { ...current, distance: distance.current },
+    );
+  };
+  const onEnd = () => {
+    if (start.current === null) return;
+    start.current = null;
+    const pulled = distance.current;
+    distance.current = 0;
+    if (pulled < PULL_TRIGGER_PX) {
+      setState({ distance: 0, refreshing: false });
+      return;
+    }
+    busy.current = true;
+    setState({ distance: 0, refreshing: true });
+    void handler
+      .current()
+      .catch(() => undefined)
+      .finally(() => {
+        busy.current = false;
+        setState({ distance: 0, refreshing: false });
+      });
+  };
+  window.addEventListener("touchstart", onStart, { passive: true });
+  window.addEventListener("touchmove", onMove, { passive: true });
+  window.addEventListener("touchend", onEnd);
+  window.addEventListener("touchcancel", onEnd);
+  return () => {
+    window.removeEventListener("touchstart", onStart);
+    window.removeEventListener("touchmove", onMove);
+    window.removeEventListener("touchend", onEnd);
+    window.removeEventListener("touchcancel", onEnd);
+  };
+}
+
 /** Pull-to-refresh on the document; ``onRefresh`` runs when a pull from the very top passes the trigger. */
 export function usePullToRefresh(
   onRefresh: () => Promise<void>,
@@ -73,53 +133,7 @@ export function usePullToRefresh(
 
   useEffect(() => {
     if (!enabled) return;
-    const atTop = () => (document.scrollingElement?.scrollTop ?? 0) <= 0;
-    const inSheet = (target: EventTarget | null) =>
-      target instanceof Element && !!target.closest(".m-sheet, textarea");
-    const onStart = (event: TouchEvent) => {
-      start.current =
-        !busy.current && atTop() && !inSheet(event.target)
-          ? event.touches[0].clientY
-          : null;
-    };
-    const onMove = (event: TouchEvent) => {
-      if (start.current === null) return;
-      distance.current = pullDistance(start.current, event.touches[0].clientY);
-      setState((current) =>
-        current.distance === distance.current
-          ? current
-          : { ...current, distance: distance.current },
-      );
-    };
-    const onEnd = () => {
-      if (start.current === null) return;
-      start.current = null;
-      const pulled = distance.current;
-      distance.current = 0;
-      if (pulled < PULL_TRIGGER_PX) {
-        setState({ distance: 0, refreshing: false });
-        return;
-      }
-      busy.current = true;
-      setState({ distance: 0, refreshing: true });
-      void handler
-        .current()
-        .catch(() => undefined)
-        .finally(() => {
-          busy.current = false;
-          setState({ distance: 0, refreshing: false });
-        });
-    };
-    window.addEventListener("touchstart", onStart, { passive: true });
-    window.addEventListener("touchmove", onMove, { passive: true });
-    window.addEventListener("touchend", onEnd);
-    window.addEventListener("touchcancel", onEnd);
-    return () => {
-      window.removeEventListener("touchstart", onStart);
-      window.removeEventListener("touchmove", onMove);
-      window.removeEventListener("touchend", onEnd);
-      window.removeEventListener("touchcancel", onEnd);
-    };
+    return listenForPull({ start, distance, busy, handler, setState });
   }, [enabled]);
   return state;
 }

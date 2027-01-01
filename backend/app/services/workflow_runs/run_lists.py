@@ -9,16 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models import WorkflowRun, WorkflowRunDecision, WorkflowRunEvent
 from ...models.runtime.secure_work import WorkItem
+from ..run_costs import RunCost, run_cost_split
 from .views import STEP_KINDS, _iso, _pause, run_nodes
 
 MAX_EVENTS = 200
 
 
 async def work_extras(db: AsyncSession, runs: list[WorkflowRun]) -> dict[str, dict[str, Any]]:
-    from ..operations.costs import RunCost, run_cost_split
-
-    # One cost rule with Operations (``operations/costs``): the API cost, and apart from it the seat calls' API
-    # equivalent at list price, never added together.
+    # One cost rule with Operations: the API cost and the seat calls' API equivalent are never added together.
     costs = await run_cost_split(db, [run.id for run in runs])
     item_ids = sorted({run.work_item_id for run in runs if run.work_item_id})
     items = {row.id: {"key": row.source_key, "title": row.title} for row in (await db.execute(

@@ -1,4 +1,4 @@
-import { AdminDevicesList } from "../../../chat/devices/AdminDevicesList";
+import { AdminDevicesList } from "../../../features/devices/AdminDevicesList";
 import { PlatformVersionPage } from "./PlatformVersionPage";
 import "./platform.css";
 

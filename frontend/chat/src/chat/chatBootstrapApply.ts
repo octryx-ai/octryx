@@ -2,11 +2,13 @@
 import type { MutableRefObject } from "react";
 
 import type { ChatState } from "../types";
-import { CHAT_API_V1_BASE, readJson } from "./chatApiClient";
+import { CHAT_API_V1_BASE, readJson } from "../features/api/chatApiClient";
+import { workspaceAreaFromSearch } from "../features/navigation/areaNavigation";
 import { isExplicitAgentLaunch } from "./agentLaunch";
 import { isChatPerformanceDebugEnabled } from "./chatBootstrapReads";
 import type { ChatBootstrapStateArgs, LoadOptions } from "./chatBootstrapTypes";
 import { mergeBootstrapState } from "./mergeChatState";
+import { openChatId } from "./sendOwnership";
 
 export type ApplyContext = ChatBootstrapStateArgs & { ttsRequested: MutableRefObject<boolean> };
 
@@ -103,7 +105,10 @@ export function applyLoadedChatState(
   const flags = launchFlags(mergedState);
   ctx.setChatState(mergedState);
   if (flags.currentUserIsAdmin) requestTtsConfigOnce(ctx);
-  if (!options?.silent) {
+  // A silent load keeps the user's picks and panels, but never those of another chat.
+  const showsOtherChat = !ctx.chatState
+    || (ctx.chatState.selectedSession?.id ?? null) !== (mergedState.selectedSession?.id ?? null);
+  if (!options?.silent || showsOtherChat) {
     applyLaunchSelection(ctx, mergedState, flags, search);
     closePanels(ctx, mergedState, options);
   }
@@ -111,8 +116,14 @@ export function applyLoadedChatState(
   ctx.setLoading(false);
   ctx.setSending(false);
   ctx.setPendingPrompt(null);
-  if (search !== undefined) {
+  // The user may have changed the area while the chat loaded; a late answer never takes its address. Nor does a
+  // background refresh of the chat on screen when the address already asks for another one.
+  const shownId = mergedState.selectedSession?.id ?? null;
+  const refreshesLeftChat = Boolean(options?.silent) && openChatId(shownId) !== shownId;
+  if (search !== undefined && !refreshesLeftChat
+    && [search, window.location.search].every((address) => workspaceAreaFromSearch(address) === "chat")) {
     window.history.replaceState({}, "", `/chat${search}`);
   }
+  options?.onApplied?.();
   logApplyTiming(applyStartedAt, mergedState, options);
 }

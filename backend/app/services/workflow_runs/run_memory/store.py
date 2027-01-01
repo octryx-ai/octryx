@@ -35,7 +35,8 @@ def app_of(run: WorkflowRun) -> str:
 
 
 async def record_of(db: Any, run: WorkflowRun) -> Any:
-    from ..platform.repo_ref import _record, parse_repository
+    from ...repository_identity import parse_repository
+    from ..platform.repo_ref import _record
 
     ref = parse_repository(run.repository)
     return await _record(db, run, ref) if ref is not None else None
@@ -49,7 +50,7 @@ def memory_of(record: Any, app: str) -> dict[str, list[dict[str, Any]]]:
 
 
 async def remember(db: Any, run: WorkflowRun, kind: str, key: str, entry: dict[str, Any]) -> bool:
-    from ...observability.workflow_metrics import memory_learned
+    from ....metrics.workflow_metrics import memory_learned
 
     record = await record_of(db, run)
     if record is None or kind not in data()["kinds"]:
@@ -69,7 +70,7 @@ async def remember(db: Any, run: WorkflowRun, kind: str, key: str, entry: dict[s
 
 async def _enabled(db: Any, run: WorkflowRun) -> bool:
     from ...agent_gateway.policy import load_workspace_policy
-    from ...devices.device_runs_keys import device_runs_section
+    from ...device_contracts.device_runs_keys import device_runs_section
 
     if not getattr(run, "project_id", None):
         return True

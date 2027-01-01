@@ -1,4 +1,4 @@
-import type { ProjectSettingsTab } from "./projectSettingsSections";
+import type { ProjectSettingsTab } from "../../../features/projectsTab/projectSettingsSections";
 
 // Translates workspace operating-model diagnostic codes
 // (backend workspace_composition/admin_api.py) into impact and fix. The raw

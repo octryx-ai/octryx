@@ -1,3 +1,4 @@
+import { providerKnowledge } from "../../features/providers/installedKnowledge";
 // The origin comes from stored lineage, never guessed from the source key.
 
 import { REMOVE_SOURCE_CONSEQUENCES } from "./sourceInventoryModel";
@@ -10,9 +11,7 @@ export type SyncedOrigin = {
 };
 
 const SOURCE: Record<string, [string, string]> = {
-  confluence: ["Confluence", "page"],
-  jira: ["Jira", "issue"],
-  servicenow: ["ServiceNow", "article or record"],
+  ...Object.fromEntries(providerKnowledge.map((item) => [item.kind, [item.label, item.nouns[0]] as [string, string]])),
   git_repository: ["the repository", "file"],
 };
 
@@ -51,7 +50,13 @@ export function syncedOriginOf(
 
 const UPLOAD_AGAIN = "Uploading the same file again brings it back.";
 
-export function removedSourceNote(origin: SyncedOrigin | null): string {
+export function removedSourceNote(origin: SyncedOrigin | null, locale = "en"): string {
+  if (locale === "de") {
+    if (!origin) return "Dieses Dokument wurde aus der Suche entfernt. Sie können es erneut hochladen.";
+    return origin.removedAtSource
+      ? `In ${origin.sourceName} gelöscht oder nicht mehr in der Synchronisierung enthalten. Das Dokument wurde aus der Suche entfernt.`
+      : "Dieses Dokument wurde aus der Suche dieses Workspaces entfernt.";
+  }
   if (!origin) return `This document was removed from search. ${UPLOAD_AGAIN}`;
   if (origin.removedAtSource) {
     return `This ${origin.noun} was deleted or moved out of the synced scope in ${origin.sourceName}, so it was removed from search.`;
@@ -68,4 +73,8 @@ export function removalConsequences(origin: SyncedOrigin | null): string[] {
 export function documentOriginLine(source: { origin?: unknown } | null | undefined): string {
   const origin = syncedOriginOf(source);
   return origin ? `From ${origin.sourceName}` : "Uploaded";
+}
+
+export function originOptions(sources: { origin?: unknown }[]): string[] {
+  return Array.from(new Set(sources.map(documentOriginLine))).sort();
 }

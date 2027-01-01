@@ -5,7 +5,7 @@ title: Sources
 The systems Knowledge learns from for this Workspace, and whether each one is up to date.
 
 ### What you do here
-- Add a source: a Confluence space, Jira project, ServiceNow knowledge base or records, a Git repository or a Kubernetes cluster.
+- Add a source: choose an installed source type and specify the content to sync.
 - Sync a source now; pause, edit or remove it from its ⋯ menu.
 - Open Details for the last sync, how fresh the source is and the items it handled.
 
@@ -24,7 +24,7 @@ The systems Knowledge learns from for this Workspace, and whether each one is up
 - **Never synced**: nothing was synced yet.
 
 ### Before the first source
-A source reads through a connection to its system. Connect Confluence, Jira or ServiceNow under Admin → Connectors first, then add it here. Nothing is ever written back to the source system. Adding the first source switches Knowledge on for the Workspace.
+A source reads through a connection to its system. Connect the system under Admin → Connectors first, then add it here. Nothing is ever written back to the source system. Adding the first source switches Knowledge on for the Workspace.
 
 ### Syncs and freshness
 - **Sync now** performs a full pass: it lists every item in scope, retires items deleted or moved at the source and re-checks permissions, in steps when the scope exceeds the items per sync.
@@ -40,7 +40,5 @@ A source reads through a connection to its system. Connect Confluence, Jira or S
 A Workspace setting under Settings → Workspace → Repositories ("Allow local snapshots"). When it is on, a member who starts octryx-claude in a git checkout uploads its tracked files at HEAD (secrets redacted, key and env files skipped) as a repository source, so code questions answer from that commit. When it is off, the session is bound to the repository but nothing is uploaded.
 
 ### Adding a source: what each kind needs
-- **Confluence space key**: it is in the page address. On Confluence Cloud `https://your-site.atlassian.net/wiki/spaces/KEY/pages/…`, on Server or Data Center `…/display/KEY/…` or `…/spaces/KEY/…`. Paste an address and the form names its key.
-- **Confluence page trees**: a tree's space must be one of the connection's allowed spaces. A page moved out of a tree is removed from this Workspace's knowledge when the next sync completes its listing.
 - **Git repository**: github.com reads public repositories; bitbucket.org reads with this Workspace's Bitbucket Cloud connection bound to the repository. A commit sha as ref reads the same content at every sync; a branch or tag is resolved to a commit at every sync, and the run report records which.
 - **Schedule**: a custom interval is 15 minutes to 7 days. When automatic sync is off on this instance, only Sync now syncs until an operator switches it on.

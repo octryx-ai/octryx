@@ -13,7 +13,7 @@ from app.models import (
     WorkCodingPipelineRun,
     WorkItem,
 )
-from app.services.tool_config.url_userinfo import carries_userinfo
+from app.services.url_userinfo import carries_userinfo
 from tests.egress_support import public_source_dns  # noqa: F401 - the fixture, used by name
 from tests.jira_intake_support import create_jira_intake, run_jira_intake
 from tests.jira_task_list_support import DcJira, dc_config, dc_issue, use_transport, workspace_jira

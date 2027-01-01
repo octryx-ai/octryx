@@ -1,40 +1,49 @@
+import { issueField, issuePack } from "../../providers/workSources";
 import type { ReactNode } from "react";
 
+import { text, useLocale, type Locale } from "../../i18n/index";
+import { automationMode, automationPolicySource, automationReasons, itemTime, sourceTabText } from "./WorkItemDetailText";
 import type { WorkItem, WorkItemLifecycle } from "./workItemTypes";
 import { asArray, isHttpUrl, isRecord, stringifyValue } from "./workItemDetailValues";
-import { automationModeText, automationPolicySourceText, automationReasonsText } from "./workAutomationText";
 
 // The detail's read-only blocks: lifecycle, automation, external activity, source mapping and the shared section /
 // key-value markup.
 
 export function LifecycleSummary({ lifecycle, item }: { lifecycle: WorkItemLifecycle | null; item: WorkItem }) {
+  const locale = useLocale();
   if (!lifecycle) {
-    return <p className="work-detail__empty">Loading lifecycle links...</p>;
+    return <p className="work-detail__empty" role="status">{text(locale, "Loading lifecycle links...", "Ablauf wird geladen…")}</p>;
   }
   const active = lifecycle.active_agent_session;
+  const previous = issuePack?.issue && issueField(lifecycle.links, issuePack.issue.url);
+  const sourceUrl = lifecycle.links.source_url ?? (typeof previous === "string" ? previous : null);
   return (
     <div className="work-detail__stack">
       <div className="work-detail__status-strip">
-        <ExternalEvidenceLink href={lifecycle.links.jira_url} label="Jira" />
-        <ExternalEvidenceLink href={lifecycle.links.coding_url} label="Coding cockpit" />
-        <ExternalEvidenceLink href={active?.chat_url || lifecycle.links.active_chat_url} label="Task chat" />
-        <span>{active ? `${active.status || "unknown"} · ${active.run_status || "run pending"}` : "No task chat yet"}</span>
+        <ExternalEvidenceLink href={sourceUrl} label={sourceTabText(locale, item.source_type)} />
+        <ExternalEvidenceLink href={lifecycle.links.coding_url} label={text(locale, "Coding cockpit", "Coding-Cockpit")} />
+        <ExternalEvidenceLink href={active?.chat_url || lifecycle.links.active_chat_url} label={text(locale, "Task chat", "Aufgaben-Chat")} />
+        <span>
+          {active
+            ? `${active.status || text(locale, "unknown", "unbekannt")} · ${active.run_status || text(locale, "run pending", "Lauf ausstehend")}`
+            : text(locale, "No task chat yet", "Noch kein Aufgaben-Chat")}
+        </span>
       </div>
-      <div className="work-detail__kv-grid">
-        <DetailKeyValue label="Work item" value={item.source_key} />
-        <DetailKeyValue label="Agent sessions" value={lifecycle.agent_sessions.length} />
+      <dl className="work-detail__kv-grid">
+        <DetailKeyValue label={text(locale, "Work item", "Vorgang")} value={item.source_key} />
+        <DetailKeyValue label={text(locale, "Agent sessions", "Agent-Sitzungen")} value={lifecycle.agent_sessions.length} />
         <DetailKeyValue label="Branches" value={lifecycle.branches.length} />
-        <DetailKeyValue label="Pull requests" value={lifecycle.pull_requests.length} />
-      </div>
-      <LifecycleBranchList branches={lifecycle.branches} />
-      <LifecycleAgentSessionList sessions={lifecycle.agent_sessions} />
+        <DetailKeyValue label={text(locale, "Pull requests", "Pull Requests")} value={lifecycle.pull_requests.length} />
+      </dl>
+      <LifecycleBranchList branches={lifecycle.branches} locale={locale} />
+      <LifecycleAgentSessionList sessions={lifecycle.agent_sessions} locale={locale} />
     </div>
   );
 }
 
-function LifecycleBranchList({ branches }: { branches: WorkItemLifecycle["branches"] }) {
+function LifecycleBranchList({ branches, locale }: { branches: WorkItemLifecycle["branches"]; locale: Locale }) {
   if (branches.length === 0) {
-    return <p className="work-detail__empty">No governed branch captured yet.</p>;
+    return <p className="work-detail__empty">{text(locale, "No governed branch captured yet.", "Noch kein verwalteter Branch erfasst.")}</p>;
   }
   return (
     <ul className="work-detail__object-list">
@@ -42,9 +51,9 @@ function LifecycleBranchList({ branches }: { branches: WorkItemLifecycle["branch
         <li key={branch.change_unit_id}>
           <strong>{branch.repository_name}</strong>
           <div>
-            <ExternalEvidenceLink href={branch.branch_url} label={branch.branch_name || "No branch"} />
+            <ExternalEvidenceLink href={branch.branch_url} label={branch.branch_name || text(locale, "No branch", "Kein Branch")} />
             {" · "}
-            <ExternalEvidenceLink href={branch.pull_request_url} label={branch.pull_request_url ? "PR" : "No PR"} />
+            <ExternalEvidenceLink href={branch.pull_request_url} label={branch.pull_request_url ? "PR" : text(locale, "No PR", "Kein PR")} />
             {" · "}
             {branch.status}
           </div>
@@ -54,17 +63,22 @@ function LifecycleBranchList({ branches }: { branches: WorkItemLifecycle["branch
   );
 }
 
-function LifecycleAgentSessionList({ sessions }: { sessions: WorkItemLifecycle["agent_sessions"] }) {
+function LifecycleAgentSessionList({ sessions, locale }: { sessions: WorkItemLifecycle["agent_sessions"]; locale: Locale }) {
   if (sessions.length === 0) {
-    return <p className="work-detail__empty">No coding agent chat session captured yet.</p>;
+    return (
+      <p className="work-detail__empty">
+        {text(locale, "No coding agent chat session captured yet.", "Noch keine Chat-Sitzung eines Coding-Agenten erfasst.")}
+      </p>
+    );
   }
   return (
     <ul className="work-detail__object-list">
       {sessions.map((session) => (
         <li key={session.id}>
-          <ExternalEvidenceLink href={session.chat_url} label={session.restart ? "Restarted task chat" : "Task chat"} />
+          <ExternalEvidenceLink href={session.chat_url} label={session.restart
+            ? text(locale, "Restarted task chat", "Neu gestarteter Aufgaben-Chat") : text(locale, "Task chat", "Aufgaben-Chat")} />
           <div>
-            {[session.status, session.run_status, session.started_at].filter(Boolean).join(" · ")}
+            {[session.status, session.run_status, session.started_at ? itemTime(locale, session.started_at) : ""].filter(Boolean).join(" · ")}
           </div>
         </li>
       ))}
@@ -73,21 +87,27 @@ function LifecycleAgentSessionList({ sessions }: { sessions: WorkItemLifecycle["
 }
 
 export function AutomationEligibility({ item }: { item: WorkItem }) {
+  const locale = useLocale();
   const eligibility = item.automation_eligibility;
   if (!eligibility) {
-    return <p className="work-detail__empty">No automation eligibility was calculated for this Work Item.</p>;
+    return (
+      <p className="work-detail__empty">
+        {text(locale, "No automation eligibility was calculated for this Work Item.", "Für diesen Vorgang wurde keine Automatisierungsfreigabe berechnet.")}
+      </p>
+    );
   }
+  const yesNo = (value: boolean) => (value ? text(locale, "Yes", "Ja") : text(locale, "No", "Nein"));
   return (
-    <div className="work-detail__kv-grid">
-      <DetailKeyValue label="Requested by label" value={eligibility.requested ? "Yes" : "No"} />
-      <DetailKeyValue label="Can start" value={eligibility.can_start ? "Yes" : "No"} />
-      <DetailKeyValue label="Mode" value={automationModeText(eligibility.mode)} />
-      <DetailKeyValue label="Trigger labels" value={eligibility.trigger_labels} />
-      <DetailKeyValue label="Matched labels" value={eligibility.matched_labels} />
-      <DetailKeyValue label="Blocking reasons" value={automationReasonsText(eligibility.blocking_reasons)} />
-      <DetailKeyValue label="Review reasons" value={automationReasonsText(eligibility.review_reasons)} />
-      <DetailKeyValue label="Policy source" value={automationPolicySourceText(eligibility.policy_source)} />
-    </div>
+    <dl className="work-detail__kv-grid">
+      <DetailKeyValue label={text(locale, "Requested by label", "Per Label angefordert")} value={yesNo(eligibility.requested)} />
+      <DetailKeyValue label={text(locale, "Can start", "Darf starten")} value={yesNo(eligibility.can_start)} />
+      <DetailKeyValue label={text(locale, "Mode", "Modus")} value={automationMode(locale, eligibility.mode)} />
+      <DetailKeyValue label={text(locale, "Trigger labels", "Auslösende Labels")} value={eligibility.trigger_labels} />
+      <DetailKeyValue label={text(locale, "Matched labels", "Zutreffende Labels")} value={eligibility.matched_labels} />
+      <DetailKeyValue label={text(locale, "Blocking reasons", "Blockierende Gründe")} value={automationReasons(locale, eligibility.blocking_reasons)} />
+      <DetailKeyValue label={text(locale, "Review reasons", "Gründe für die Prüfung")} value={automationReasons(locale, eligibility.review_reasons)} />
+      <DetailKeyValue label={text(locale, "Policy source", "Herkunft der Regel")} value={automationPolicySource(locale, eligibility.policy_source)} />
+    </dl>
   );
 }
 
@@ -96,6 +116,18 @@ export function DetailSection({ title, children, id }: { title: string; children
     <section className="work-detail__section" id={id}>
       <h3>{title}</h3>
       {children}
+    </section>
+  );
+}
+
+/** A section that starts folded: support context that does not decide the next step. */
+export function DetailDisclosure({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
+  return (
+    <section className="work-detail__section">
+      <details className="work-detail__disclosure" data-testid={testId}>
+        <summary><h3>{title}</h3></summary>
+        <div className="work-detail__disclosure-body">{children}</div>
+      </details>
     </section>
   );
 }
@@ -121,46 +153,46 @@ export function ObjectList({ values, emptyText }: { values: unknown[]; emptyText
 }
 
 export function ExternalActivity({ values }: { values: unknown[] }) {
-  if (values.length === 0) return <p className="work-detail__empty">No external watcher activity captured.</p>;
+  const locale = useLocale();
+  if (values.length === 0) {
+    return <p className="work-detail__empty">{text(locale, "No external watcher activity captured.", "Keine externe Aktivität erfasst.")}</p>;
+  }
   return (
     <ul className="work-detail__object-list">
-      {values.map((value, index) => {
-        const record = isRecord(value) ? value : {};
-        const issue = isRecord(record.issue) ? record.issue : {};
-        const page = isRecord(record.page) ? record.page : {};
-        const document = isRecord(record.document) ? record.document : {};
-        const repository = isRecord(record.repository) ? record.repository : {};
-        const ruleDecisions = asArray(record.rule_decisions);
-        const resultingActions = asArray(record.resulting_actions);
-        const title = [
-          stringifyValue(record.event_type),
-          stringifyValue(issue.key),
-          stringifyValue(page.title || page.id),
-          stringifyValue(document.key || document.title),
-          stringifyValue(repository.slug || repository.name),
-          stringifyValue(record.branch),
-        ].filter((entry) => entry !== "-").join(" · ");
-        return (
-          <li key={`${index}-${title.slice(0, 40)}`}>
-            <strong>{title || "External event"}</strong>
-            <div>
-              {[stringifyValue(record.source), stringifyValue(record.actor), stringifyValue(record.received_at)]
-                .filter((entry) => entry !== "-")
-                .join(" · ")}
-            </div>
-            <div>{record.requires_replan ? "Requires replan" : record.source_evidence_stale ? "Source evidence stale" : "Linked"}</div>
-            <div>Linked session: {stringifyValue(record.event_id)}</div>
-            {resultingActions.length > 0 ? <div>Actions: {resultingActions.map(stringifyValue).join(", ")}</div> : null}
-            {ruleDecisions.length > 0 ? (
-              <details className="work-detail__raw">
-                <summary>Rule decisions</summary>
-                <pre>{JSON.stringify(ruleDecisions, null, 2)}</pre>
-              </details>
-            ) : null}
-          </li>
-        );
-      })}
+      {values.map((value, index) => <ExternalEvent key={index} value={value} locale={locale} />)}
     </ul>
+  );
+}
+
+function ExternalEvent({ value, locale }: { value: unknown; locale: Locale }) {
+  const record = isRecord(value) ? value : {};
+  const part = (key: string): Record<string, unknown> => {
+    const inner = record[key];
+    return isRecord(inner) ? inner : {};
+  };
+  const [issue, page, document, repository] = ["issue", "page", "document", "repository"].map(part);
+  const ruleDecisions = asArray(record.rule_decisions);
+  const resultingActions = asArray(record.resulting_actions);
+  const joined = (entries: unknown[]) => entries.map(stringifyValue).filter((entry) => entry !== "-").join(" · ");
+  const title = joined([record.event_type, issue.key, page.title || page.id, document.key || document.title,
+    repository.slug || repository.name, record.branch]);
+  const received = typeof record.received_at === "string" ? itemTime(locale, record.received_at) : record.received_at;
+  const effect = record.requires_replan ? text(locale, "Requires replan", "Neue Planung nötig")
+    : record.source_evidence_stale ? text(locale, "Source evidence stale", "Quellnachweise veraltet") : text(locale, "Linked", "Verknüpft");
+  return (
+    <li>
+      <strong>{title || text(locale, "External event", "Externes Ereignis")}</strong>
+      <div>{joined([record.source, record.actor, received])}</div>
+      <div>{effect}</div>
+      <div>{text(locale, "Linked session", "Verknüpfte Sitzung")}: {stringifyValue(record.event_id)}</div>
+      {resultingActions.length > 0 ? <div>{text(locale, "Actions", "Aktionen")}: {resultingActions.map(stringifyValue).join(", ")}</div> : null}
+      {ruleDecisions.length > 0 ? (
+        <details className="work-detail__raw">
+          <summary>{text(locale, "Rule decisions", "Regelentscheidungen")}</summary>
+          <pre>{JSON.stringify(ruleDecisions, null, 2)}</pre>
+        </details>
+      ) : null}
+    </li>
   );
 }
 
@@ -182,12 +214,13 @@ export function MappingGrid({ groups }: { groups: Array<{ title: string; values:
 }
 
 export function FutureData({ value }: { value: unknown }) {
+  const locale = useLocale();
   const values = asArray(value);
   if (values.length > 0) return <ObjectList values={values} emptyText="" />;
   if (isRecord(value) && Object.keys(value).length > 0) {
     return <pre className="work-detail__compact-json">{JSON.stringify(value, null, 2)}</pre>;
   }
-  return <p className="work-detail__empty">Not captured yet.</p>;
+  return <p className="work-detail__empty">{text(locale, "Not captured yet.", "Noch nicht erfasst.")}</p>;
 }
 
 export function ExternalEvidenceLink({ href, label }: { href?: string | null; label: string }) {
@@ -200,7 +233,6 @@ export function ExternalEvidenceLink({ href, label }: { href?: string | null; la
     </a>
   );
 }
-
 
 function isNavigableUrl(value: string): boolean {
   return isHttpUrl(value) || value.startsWith("/chat?");

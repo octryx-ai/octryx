@@ -1,8 +1,10 @@
 // Parts of a chat message: header with actions, diagnostics and tool steps, the bubble, and its footer.
 import { Suspense, lazy } from "react";
 
+import { text, useLocale } from "../i18n/index";
+import { AnswerCorrectionButton } from "./corrections/AnswerCorrectionButton";
 import { AnswerSourcesButton } from "./evidence/AnswerSourcesButton";
-import { ActionMenu } from "../admin/components/workflowSurfaces/ActionMenu";
+import { ActionMenu } from "../features/workflowSurfaces/ActionMenu";
 import { MessageBubbleActions } from "./MessageBubbleActions";
 import { MessageBubbleHeader } from "./MessageBubbleHeader";
 import { MessageFeedbackBar } from "./messageBubbleFeedback";
@@ -13,6 +15,7 @@ import {
 } from "./messageBubblePanels";
 import { ThinkingDots } from "./messageBubbleIcons";
 import type { MessageMenuItem } from "./messageMoreMenu";
+import { messageCaption } from "./messagePanelText";
 import { ToolArtifacts } from "./messageBubbleToolArtifacts";
 import { ToolStepFold } from "./ToolStepFold";
 import type { MessageBubbleContentProps } from "./messageBubbleContent.types";
@@ -22,7 +25,7 @@ import { TurnPlanSummary } from "./TurnPlanSummary";
 import { WorkflowProposalOptions } from "./run/WorkflowProposalOptions";
 
 const MarkdownRenderer = lazy(async () => ({
-  default: (await import("./MarkdownRenderer")).MarkdownRenderer,
+  default: (await import("../features/markdown/MarkdownRenderer")).MarkdownRenderer,
 }));
 const ToolEventList = lazy(async () => ({
   default: (await import("./traceToolEventList")).ToolEventList,
@@ -42,7 +45,8 @@ export function BubbleHeader({ props, menuItems }: { props: Props; menuItems: Me
     copied, copyMessage, actionsDisabled, startEditMessage, reused, reuseMessage, retryPrompt, retrying,
     triggerRetryFromHere, hasTurnTrace,
   } = props;
-  const showsActions = (isUser || !isThinking) && !toolOnlyAssistant && Boolean(displayContent);
+  const locale = useLocale();
+  const showsActions =(isUser || !isThinking) && !toolOnlyAssistant && Boolean(displayContent);
   return (
     <MessageBubbleHeader
       isUser={isUser}
@@ -70,14 +74,14 @@ export function BubbleHeader({ props, menuItems }: { props: Props; menuItems: Me
           />
         ) : !isUser && hasTurnTrace ? (
           // A tool-only or still-thinking turn keeps its diagnostics in the same menu.
-          <ActionMenu row={{ objectName: "this answer" }} items={menuItems} />
+          <ActionMenu row={{ objectName: text(locale, "this answer", "diese Antwort") }} items={menuItems} />
         ) : null
       }
     />
   );
 }
 
-function BubbleWorkflowNotes({ props }: { props: Props }) {
+export function BubbleWorkflowNotes({ props }: { props: Props }) {
   const {
     isUser, executionSummary, workflowProposal, actionsDisabled, onWorkflowDecision, repeatsTurnContext, retryPrompt,
     workflowOptions,
@@ -104,11 +108,10 @@ function BubbleWorkflowNotes({ props }: { props: Props }) {
   );
 }
 
-export function BubbleDiagnostics({ props }: { props: Props }) {
+export function BubblePanels({ props }: { props: Props }) {
   const {
-    message, isUser, hasTurnTrace, thinkingOpen, thinkingText, thinkingUnavailable, toggleThinking, performanceOpen,
-    performance, performanceUnavailable, triggerRetryFromToolEvent, onPreviewArtifact, actionsDisabled, retrying,
-    turnDiff, setTraceOpen,
+    isUser, hasTurnTrace, thinkingOpen, thinkingText, thinkingUnavailable, toggleThinking, performanceOpen,
+    performance, performanceUnavailable,
   } = props;
   return (
     <>
@@ -126,34 +129,39 @@ export function BubbleDiagnostics({ props }: { props: Props }) {
         performance={performance}
         performanceUnavailable={performanceUnavailable}
       />
-      {!isUser ? (
-        <ToolStepFold events={message.toolEvents}>
-          <Suspense fallback={null}>
-            <ToolEventList
-              events={message.toolEvents}
-              compact
-              onRetryFromToolEvent={(event) =>
-                void triggerRetryFromToolEvent(event)
-              }
-              onPreviewArtifact={onPreviewArtifact}
-              actionsDisabled={actionsDisabled || retrying}
-            />
-          </Suspense>
-        </ToolStepFold>
-      ) : null}
-      {!isUser ? <TurnPlanSummary events={message.toolEvents} /> : null}
-      {!isUser ? (
+    </>
+  );
+}
+
+export function BubbleSteps({ props }: { props: Props }) {
+  const {
+    message, isUser, triggerRetryFromToolEvent, onPreviewArtifact, actionsDisabled, retrying, turnDiff, setTraceOpen,
+  } = props;
+  if (isUser) return null;
+  return (
+    <>
+      <ToolStepFold events={message.toolEvents}>
         <Suspense fallback={null}>
-          <TurnDiffSummary turnDiff={turnDiff} onOpen={setTraceOpen} />
+          <ToolEventList
+            events={message.toolEvents}
+            compact
+            onRetryFromToolEvent={(event) => void triggerRetryFromToolEvent(event)}
+            onPreviewArtifact={onPreviewArtifact}
+            actionsDisabled={actionsDisabled || retrying}
+          />
         </Suspense>
-      ) : null}
-      <BubbleWorkflowNotes props={props} />
+      </ToolStepFold>
+      <TurnPlanSummary events={message.toolEvents} />
+      <Suspense fallback={null}>
+        <TurnDiffSummary turnDiff={turnDiff} onOpen={setTraceOpen} />
+      </Suspense>
     </>
   );
 }
 
 export function BubbleBody({ props, hasInlineToolEvents }: { props: Props; hasInlineToolEvents: boolean }) {
   const { message, isUser, isThinking, displayContent, theme } = props;
+  const locale = useLocale();
   return (
     <div
       className={`message-bubble ${isUser ? "message-bubble--user" : "message-bubble--assistant"} ${isThinking ? "message-bubble--thinking" : ""}`}
@@ -162,31 +170,53 @@ export function BubbleBody({ props, hasInlineToolEvents }: { props: Props; hasIn
         <div className="thinking-card">
           <ThinkingDots />
           <div className="thinking-card__text">
-            {message.content || "Working through the configured systems..."}
+            {messageCaption(locale, message.content || "Working through the configured systems...")}
           </div>
         </div>
       ) : displayContent ? (
         <Suspense
           fallback={
             <div className="message-bubble__empty">
-              Rendering message...
+              {text(locale, "Rendering message...", "Nachricht wird dargestellt…")}
             </div>
           }
         >
           <MarkdownRenderer content={displayContent} theme={theme} images="same-origin" />
         </Suspense>
       ) : !hasInlineToolEvents ? (
-        <div className="message-bubble__empty">Tool execution</div>
+        <div className="message-bubble__empty">{text(locale, "Tool execution", "Tool-Ausführung")}</div>
       ) : null}
+    </div>
+  );
+}
+
+function AnswerActions({ props }: { props: Props }) {
+  const { message, isThinking, displayContent, intermediateToolStep, feedbackDisabled, onSubmitFeedback, sessionId } = props;
+  return (
+    <div className="message-row__footer message-row__footer--assistant">
+      <div className="message-row__footer-main">
+        {!isThinking && displayContent ? <AnswerSourcesButton key={message.turnTraceId || message.id} contentKey={displayContent}
+          quietWhenNone={intermediateToolStep} /> : null}
+        <MessageFeedbackBar
+          message={message}
+          disabled={feedbackDisabled}
+          onSubmitFeedback={onSubmitFeedback}
+          iconOnly
+        />
+        {!isThinking && !intermediateToolStep ? (
+          <AnswerCorrectionButton sessionId={sessionId} messageId={message.id} content={displayContent}
+            disabled={feedbackDisabled} />
+        ) : null}
+      </div>
     </div>
   );
 }
 
 export function BubbleFooter({ props }: { props: Props }) {
   const {
-    message, isUser, isThinking, toolOnlyAssistant, displayContent, executionSummary, retryExecutionSummary,
+    message, isUser, toolOnlyAssistant, executionSummary, retryExecutionSummary,
     hasTurnTrace, openTrace, traceLoading, onWorkflowDecision, actionsDisabled, referencedArtifacts, onPreviewArtifact,
-    intermediateToolStep, effectiveTurnTrace, feedbackDisabled, onSubmitFeedback, traceOpen,
+    effectiveTurnTrace, traceOpen,
     setTraceClosed, loadTurnTrace,
   } = props;
   return (
@@ -211,20 +241,7 @@ export function BubbleFooter({ props }: { props: Props }) {
         events={message.toolEvents}
         onPreviewArtifact={onPreviewArtifact}
       />
-      {!isUser && !toolOnlyAssistant ? (
-        <div className="message-row__footer message-row__footer--assistant">
-          <div className="message-row__footer-main">
-            {!isThinking && displayContent ? <AnswerSourcesButton key={message.turnTraceId || message.id} contentKey={displayContent}
-              quietWhenNone={intermediateToolStep} /> : null}
-            <MessageFeedbackBar
-              message={message}
-              disabled={feedbackDisabled}
-              onSubmitFeedback={onSubmitFeedback}
-              iconOnly
-            />
-          </div>
-        </div>
-      ) : null}
+      {!isUser && !toolOnlyAssistant ? <AnswerActions props={props} /> : null}
       {effectiveTurnTrace ? (
         <Suspense fallback={null}>
           <TurnTraceModal

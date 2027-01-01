@@ -6,8 +6,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from ...metrics.workflow_metrics import DEVICE_BUSY_WAIT
 from ...time_utils import utc_now
-from ..observability.workflow_metrics import DEVICE_BUSY_WAIT
 
 REASON = "device_busy"
 CODE_SATURATED = "device_saturated"

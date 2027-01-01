@@ -9,7 +9,7 @@ from typing import Any
 
 from app.services.session.reply_contract import REASON_PATH_UNSUPPORTED, declares_checked_reply
 
-from ...services.content_security.refusal import TURN_ERROR_CONTENT_BLOCKED
+from ...services.content_contract.turn_error import TURN_ERROR_CONTENT_BLOCKED
 from ...services.session.turn_final_outcome import (
     action_reply_verdict,
     action_stop_verdict,
@@ -88,6 +88,12 @@ async def _run_steps(db, scheduler, task, task_run, outcome: _Outcome, *, trigge
         "session_ids": session_ids,
     }
     task_run.status = "error" if any(s == "error" for s in step_statuses) else "success"
+    if (stopped_after := final_context.get("interrupted_after")) is not None:
+        last = final_context["steps"][str(stopped_after)]
+        task_run.output = {**task_run.output, "interrupted_step": {"position": stopped_after, "output": last.output}}
+        task_run.status = "error"
+        task_run.error = f"Interrupted after step {stopped_after}: the later steps did not run"
+        return
     # A step refused because its agent's reply format cannot be checked there is
     # terminal like an admission refusal; other step refusals keep their retries.
     if any(sr.error == REASON_PATH_UNSUPPORTED for sr in final_context["steps"].values()):
@@ -95,10 +101,10 @@ async def _run_steps(db, scheduler, task, task_run, outcome: _Outcome, *, trigge
         outcome.admission_refused = True
 
 
-async def _run_intake(db, task, task_run) -> None:
+async def _run_intake(db, scheduler, task, task_run) -> None:
     from ...services.secure_work.intake.scheduled import run_scheduled_intake
 
-    output = await run_scheduled_intake(db, task=task, task_run=task_run)
+    output = await run_scheduled_intake(db, task=task, task_run=task_run, analyze=scheduler.analyze_after_intake)
     logger.info(
         "[scheduler] %s task=%s imported=%s updated=%s status=%s",
         task.task_type, task.id,
@@ -106,6 +112,8 @@ async def _run_intake(db, task, task_run) -> None:
         (output.get("summary") or {}).get("updated"),
         output.get("mode"),
     )
+    # Closing the claim may need a fresh session; "success" must not outlive a rollback of the imported work.
+    await db.commit()
     task_run.status = "success"
 
 
@@ -157,6 +165,10 @@ async def _run_agent_turn(db, scheduler, task, task_run, outcome: _Outcome, *, t
         # An Action naming a phased workflow runs its turn as the run's first phase.
         from ...services.workflow_runs.automation import start_action_run
 
+        if inbound_alert:
+            # The first phase checks its delivery binding before the session assignment is committed.
+            task_run.session_id = ready_session.id
+            await db.flush()
         action_run = await start_action_run(db, task=task, task_run=task_run, session=ready_session,
                                             alert=inbound_alert)
         outcome.action_run_id = action_run.id if action_run is not None else None
@@ -177,7 +189,6 @@ async def _run_agent_turn(db, scheduler, task, task_run, outcome: _Outcome, *, t
         run_as_user_id=task_run.started_by if inbound_alert or invoked else None,
         skip_session_reuse=bool(inbound_alert) or invoked,
     )
-    task_run.session_id = session.id
     if coding_run:
         from ...services.secure_work.coding_run import link_coding_run_session
 
@@ -187,12 +198,13 @@ async def _run_agent_turn(db, scheduler, task, task_run, outcome: _Outcome, *, t
             session_id=session.id,
             task_run_id=task_run.id,
         )
-    task_run.output = {
-        **result_payload,
-        **({"coding_run": coding_run} if coding_run else {}),
-    }
-    await _judge_turn(db, task_run, outcome, session.id, boundary[-1] if boundary else None, result_payload,
-                      checked_reply=declares_checked_reply(admitted.agent_definition))
+    await db.flush()
+    # A sweep may have closed the run meanwhile; an autoflush here would drop the reply before its verdict.
+    with db.no_autoflush:
+        task_run.session_id = session.id
+        task_run.output = {**result_payload, **({"coding_run": coding_run} if coding_run else {})}
+        await _judge_turn(db, task_run, outcome, session.id, boundary[-1] if boundary else None, result_payload,
+                          checked_reply=declares_checked_reply(admitted.agent_definition))
 
 
 async def _judge_turn(db, task_run, outcome: _Outcome, session_id: str, boundary, result_payload, *,

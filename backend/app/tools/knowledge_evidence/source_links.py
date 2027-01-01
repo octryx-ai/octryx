@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.project.knowledge_evidence import REVISION_STATE_TOMBSTONED, KnowledgeSourceRevision
 from ...services.answer_evidence.knowledge_original_links import knowledge_original_path
-from ...services.knowledge.retrieval.locator import line_range, markdown_citation
+from ...services.citation_format import markdown_citation
+from ...services.knowledge.retrieval.locator import line_range
 
 
 def openable_source_url(

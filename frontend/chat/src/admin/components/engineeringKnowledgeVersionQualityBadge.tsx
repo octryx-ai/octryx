@@ -1,5 +1,8 @@
+import type { Locale } from "../../i18n/index";
+import { codeText } from "./engineeringKnowledgeCodeText";
+
 // Quality pill of an engineering knowledge pack version.
-export function versionQualityBadge(qualityStatus: string) {
+export function versionQualityBadge(qualityStatus: string, locale: Locale = "en") {
   const map: Record<string, { bg: string; color: string }> = {
     passed: { bg: "var(--status-active-soft)", color: "var(--status-active)" },
     failed: { bg: "var(--status-error-soft)", color: "var(--status-error)" },
@@ -20,7 +23,7 @@ export function versionQualityBadge(qualityStatus: string) {
         fontWeight: 600,
       }}
     >
-      {qualityStatus}
+      {codeText(locale, qualityStatus)}
     </span>
   );
 }

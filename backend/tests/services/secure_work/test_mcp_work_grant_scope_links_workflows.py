@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Session, WorkChangePlan, WorkItemWorkflowDefinition
-from app.services import knowledge_graph, mcp_secure_work_tools, mcp_work_targets
+from app.services import knowledge_graph
+from app.services.secure_work.agent_actions import handlers as work_actions
+from app.services.secure_work.agent_actions import targets as work_targets
 from app.services.secure_work.platform_item_sessions import _link_session_in_graph, link_session_to_work_item
 from tests.mcp_native_support import mcp_call, native_token
 from tests.support.mcp_work_grant_scope_support import (  # noqa: F401
@@ -124,7 +126,7 @@ async def test_foreign_workflows_are_refused_before_transition_generate_and_deci
     async def _foreign_default(_db, _item):  # noqa: F811
         return await _db.get(WorkItemWorkflowDefinition, workflows["b"])
 
-    monkeypatch.setattr(mcp_work_targets, "default_workflow_for_item", _foreign_default)
+    monkeypatch.setattr(work_targets, "default_workflow_for_item", _foreign_default)
     default = {"work_item": item_a.id, "to_state": "development"}
     assert "No active workflow definition" in _error_text(await mcp_call(token, "work_item_transition", default))
 
@@ -148,9 +150,9 @@ async def test_own_and_global_workflows_stay_usable(world, monkeypatch):  # noqa
     async def _global_default(_db, _item):  # noqa: F811
         return await _db.get(WorkItemWorkflowDefinition, workflows["global"])
 
-    monkeypatch.setattr(mcp_secure_work_tools, "transition_work_item", _transition)
-    monkeypatch.setattr(mcp_secure_work_tools, "generate_change_plan", _generate)
-    monkeypatch.setattr(mcp_work_targets, "default_workflow_for_item", _global_default)
+    monkeypatch.setattr(work_actions, "transition_work_item", _transition)
+    monkeypatch.setattr(work_actions, "generate_change_plan", _generate)
+    monkeypatch.setattr(work_targets, "default_workflow_for_item", _global_default)
     token = await native_token(db, user_id=member.id, scopes=WORK_SCOPES, project_ids=[world.a])
     for workflow_id in (workflows["a"], workflows["global"], None):
         arguments = {"work_item": item_a.id, "to_state": "development"}

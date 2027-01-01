@@ -138,7 +138,7 @@ class Device:
 
 
     def caller(self, gateway) -> McpCaller:
-        from app.services.agent_gateway.contract import SESSION_KEY_METADATA
+        from app.services.gateway_contract.agent import SESSION_KEY_METADATA
 
         return McpCaller(user_id=self.admin.id, grant_id="mcp", scopes=("workflow:read", "workflow:execute"),
                          workspace_header=self.project.id, session_key=gateway.metadata_[SESSION_KEY_METADATA],

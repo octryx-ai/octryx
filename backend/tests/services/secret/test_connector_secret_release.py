@@ -22,7 +22,7 @@ from app.models import (
 )
 from app.services.admin.connector import admin_connector_service
 from app.services.secret import set_secret_value
-from app.web._helpers.panel_serializers import _serialize_connector
+from app.web.panel_payloads import serialize_connector
 
 _TOKEN_VALUE = "jira-token-value-never-printed"
 _PASSWORD_VALUE = "jira-password-value-never-printed"
@@ -40,7 +40,7 @@ async def _save_jira(db: AsyncSession, owner_id: str | None) -> BuiltInToolConfi
             "jira_token": _TOKEN_VALUE,
             "jira_password": _PASSWORD_VALUE,
         },
-        serialize_connector=_serialize_connector,
+        serialize_connector=serialize_connector,
         owner_id=owner_id,
     )
     return (

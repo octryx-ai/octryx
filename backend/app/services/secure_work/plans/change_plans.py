@@ -14,27 +14,22 @@ from ....models import (
     WorkItemChangeUnit,
     WorkItemWorkflowDefinition,
 )
+from ....models.runtime.work_persistence_compat import PREVIEW_KEY
 from ....time_utils import utc_now
-from ..jira_values import blank_to_none, object_value, string_list
 from ..plan_serializers import serialize_change_plan, serialize_change_plan_decision
 from ..related_rows import WORKFLOW, load_optional_related
 from ..reviewers import recommend_reviewers_for_work_item
-from .acceptance_coverage import acceptance_coverage_blockers
+from ..work_item_values import blank_to_none, object_value
+from .decision_gate import PLAN_DECISIONS, _validated_decision
 from .deterministic_plan_data import _plan_data_from_inputs
 from .plan_records import (
     _audit_log,
-    _jira_sync_preview,
     _next_version,
+    _source_sync_preview,
     _supersede_open_plans,
 )
 from .plan_write_lock import lock_work_item_for_plan_write, reread_plan
 from .redeclare import SUPERSEDED_UNIT_STATUS
-
-PLAN_DECISIONS = {
-    "approve": "approved",
-    "reject": "rejected",
-    "request_clarification": "needs_clarification",
-}
 
 
 async def list_change_plans(db: AsyncSession, work_item_id: str) -> list[dict[str, Any]]:
@@ -156,7 +151,7 @@ def _deterministic_plan_row(
         rollback_plan=plan_data["rollback_plan"],
         trace_refs_json=plan_data["trace_refs"],
         evidence_json=plan_data["evidence"],
-        jira_sync_preview_json=_jira_sync_preview(
+        source_sync_preview_json=_source_sync_preview(
             workflow=workflow,
             target_state=str(payload.get("target_state") or status),
             source="change_plan_generation",
@@ -174,19 +169,22 @@ async def decide_change_plan(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     plan = await get_change_plan(db, change_plan_id)
-    # Serialize with every other plan writer of this Work Item, then validate the stored status,
-    # not a copy loaded before the lock.
+    # Re-read under the item lock before validating the stored status.
     item = await lock_work_item_for_plan_write(db, plan.work_item_id)
     plan = await reread_plan(db, change_plan_id)
     if plan is None:
         raise HTTPException(status_code=404, detail="Change Plan not found")
-    action, reason, required_changes, human_verified_criteria = _validated_decision(plan, payload)
+    approving = str(payload.get("action") or "").strip().lower() == "approve"
+    active = await _active_change_units(db, item.id) if approving else []
+    action, reason, required_changes, human_verified_criteria = _validated_decision(
+        plan, payload, active_units=bool(active),
+    )
     to_status = PLAN_DECISIONS[action]
     workflow = await load_optional_related(
         db, current_user, WORKFLOW, blank_to_none(payload.get("workflow_id")) or plan.workflow_id,
         for_workspace=item.project_id,
     )
-    jira_sync_preview = _jira_sync_preview(
+    sync_preview = _source_sync_preview(
         workflow=workflow,
         target_state=str(payload.get("target_state") or to_status),
         source=f"change_plan_{action}",
@@ -200,10 +198,10 @@ async def decide_change_plan(
         to_status=to_status,
         reason=reason,
         required_changes_json=required_changes,
-        jira_sync_preview_json=jira_sync_preview,
+        source_sync_preview_json=sync_preview,
         evidence_json=_decision_evidence(payload, action=action, human_verified_criteria=human_verified_criteria),
     )
-    _apply_decision(plan, action=action, to_status=to_status, actor_id=current_user.id, preview=jira_sync_preview)
+    _apply_decision(plan, action=action, to_status=to_status, actor_id=current_user.id, preview=sync_preview)
     db.add(decision)
     db.add(
         _audit_log(
@@ -217,45 +215,12 @@ async def decide_change_plan(
                 "to_status": to_status,
                 "reason": reason,
                 "required_changes": required_changes,
-                "jira_sync_preview": jira_sync_preview,
+                PREVIEW_KEY: sync_preview,
             },
         )
     )
     await db.flush()
     return {"plan": serialize_change_plan(plan), "decision": serialize_change_plan_decision(decision)}
-
-
-def _validated_decision(
-    plan: WorkChangePlan, payload: dict[str, Any]
-) -> tuple[str, str | None, list[str], list[str]]:
-    action = str(payload.get("action") or "").strip().lower()
-    if action not in PLAN_DECISIONS:
-        raise HTTPException(status_code=422, detail="action must be approve, reject, or request_clarification")
-    if plan.status in {"approved", "rejected", "superseded"}:
-        raise HTTPException(status_code=409, detail=f"Change Plan is already {plan.status}")
-    reason = blank_to_none(payload.get("reason"))
-    required_changes = string_list(payload.get("required_changes"))
-    if action == "request_clarification" and not required_changes and not reason:
-        raise HTTPException(status_code=422, detail="Clarification requests require a reason or required changes")
-    human_verified_criteria = string_list(payload.get("human_verified_criteria"))
-    if action == "approve":
-        coverage_blockers = acceptance_coverage_blockers(
-            plan_type=str(dict(plan.evidence_json or {}).get("plan_type") or ""),
-            criteria=list(plan.acceptance_criteria_json or []),
-            validation_plan=list(plan.validation_plan_json or []),
-            has_change_units=bool(plan.change_units_json),
-            human_verified_ids=human_verified_criteria,
-        )
-        if coverage_blockers:
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "error": "acceptance_coverage_incomplete",
-                    "message": "Approval blocked: acceptance criteria without enforceable validation commands.",
-                    "blockers": coverage_blockers,
-                },
-            )
-    return action, reason, required_changes, human_verified_criteria
 
 
 def _decision_evidence(payload: dict[str, Any], *, action: str, human_verified_criteria: list[str]) -> dict[str, Any]:
@@ -277,7 +242,7 @@ def _apply_decision(
     plan.updated_by = actor_id
     plan.decided_by = actor_id
     plan.decided_at = now
-    plan.jira_sync_preview_json = preview
+    plan.source_sync_preview_json = preview
     if action == "approve":
         plan.approved_by = actor_id
         plan.approved_at = now

@@ -11,7 +11,7 @@ import secrets
 import time
 import webbrowser
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
@@ -59,7 +59,11 @@ def authorize_url(base_url: str, *, client_id: str, redirect_uri: str, challenge
     return f"{base_url}/oauth/authorize?{query}"
 
 
-def register_client(http: httpx.Client, base_url: str, redirect_uri: str) -> str:
+class _RegistrationTransport(Protocol):
+    def post(self, url: str, *, json: dict[str, Any], timeout: float) -> httpx.Response: ...
+
+
+def register_client(http: _RegistrationTransport, base_url: str, redirect_uri: str) -> str:
     try:
         response = http.post(
             f"{base_url}/oauth/register",

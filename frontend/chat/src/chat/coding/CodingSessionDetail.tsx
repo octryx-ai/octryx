@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { useLocale } from "../../i18n/index";
+import { detailText } from "./codingDetailGerman";
 import type { CodingSessionDetailData, CodingSessionSummary, CodingSessionTab } from "./codingTypes";
 import type { WorkChangePlan } from "../work/workChangePlanTypes";
 import { hasFailedEvidence, latestByVersion, recordValue } from "./codingSessionValues";
@@ -8,6 +10,7 @@ import { CodingExecutionTrace } from "./CodingExecutionTrace";
 import { CodingPipelineTracePanel } from "./CodingPipelineTracePanel";
 import { RuntimeObservabilityDeepDive } from "./CodingRuntimeObservability";
 import { CodingReviewWorkspace } from "./CodingReviewWorkspace";
+import type { ReviewMemoryStore } from "./codingReviewMemory";
 import { CodingReviewsPanel } from "./CodingReviewsPanel";
 import { CodingWorkspaceEvidence } from "./CodingWorkspaceEvidence";
 import { CodingTestsEvidence } from "./CodingTestsEvidence";
@@ -40,6 +43,8 @@ type DetailProps = {
   // Each tab id opens the step or section that holds its content.
   activeTab: CodingSessionTab;
   startingAgent: boolean;
+  // Owned by the Coding page: this detail unmounts while the session list loads again.
+  reviewMemory: ReviewMemoryStore;
   onTabChange: (tab: CodingSessionTab) => void;
   onStartAgent: () => void;
   onRestartAgent: () => void;
@@ -53,8 +58,9 @@ type DetailProps = {
 // A Coding session read from top to bottom: Plan → Changes → Tests → Pull request → Review →
 // Done, each step with its state, one line and its evidence when opened; the step the session stands at opens by
 // itself. Rules and audit, then the counters, ids and model internals (Details) close the page.
-export function CodingSessionDetail({ session, detail, loading, activeTab, startingAgent, onTabChange, onStartAgent,
+export function CodingSessionDetail({ session, detail, loading, activeTab, startingAgent, reviewMemory, onTabChange, onStartAgent,
   onRestartAgent, onReviewRecorded, onRetryReview, onRetryDetail }: DetailProps) {
+  const locale = useLocale();
   const latestPlan = latestByVersion(detail?.changePlans || []);
   const sourceFields = recordValue(session.workItem.source_fields);
   const requiresWorkAction = ["needs_replan", "needs_human_review", "blocked"].includes(session.state);
@@ -63,32 +69,32 @@ export function CodingSessionDetail({ session, detail, loading, activeTab, start
   const validation = codingValidationEvidence(sourceFields, latestPlan, detail?.observability);
   const approvals = codingApprovalEvidence(sourceFields, latestPlan);
   // What Work needs before coding can continue, addressed to the exact plan.
-  const workAction = codingWorkAction(session, detail, loading);
+  const workAction = codingWorkAction(session, detail, loading, locale);
   const workspaces = workspaceRecords(detail);
   const preparedWorkspaces = workspaces.filter((workspace) => workspace.status === "prepared").length;
-  const steps = codingSessionSteps({ session, detail, latestPlan, validation, preparedWorkspaces });
+  const steps = codingSessionSteps({ session, detail, latestPlan, validation, preparedWorkspaces, locale });
   const { open, toggle, openSection } = useOpenSections(activeTab, steps, session.id, onTabChange);
   const failed = hasFailedEvidence(session.workItem.source_fields) || session.state === "blocked";
-  const evidence: EvidenceContext = { session, detail, latestPlan, sourceFields, validation, approvals, workspaces };
+  const evidence: EvidenceContext = { session, detail, latestPlan, sourceFields, validation, approvals, workspaces, reviewMemory };
 
   return (
-    <section className="coding-detail" aria-label="Coding Session detail">
+    <section className="coding-detail" aria-label={detailText(locale, "Coding Session detail")}>
       <CodingSessionHeader session={session} nextAction={codingNextAction(session, canStartAgent)} canStartAgent={canStartAgent}
         startReason={startBlockedReason(session, latestPlan)} startingAgent={startingAgent} onStartAgent={onStartAgent}
         onRestartAgent={onRestartAgent} onOpenSection={openSection} />
       <div className="coding-detail__body">
         {/* Inside the scrolling body: a long notice scrolls with the steps. */}
         <CodingWorkActionPanel action={workAction} />
-        {loading ? <LoadingState label="session evidence" variant="page" rows={3} onRetry={onRetryDetail} /> : null}
+        {loading ? <LoadingState label={detailText(locale, "session evidence")} variant="page" rows={3} onRetry={onRetryDetail} /> : null}
         {!loading && !detail ? (
           <p className="coding-detail__unavailable" role="status">
-            Session evidence not available.{" "}
-            {onRetryDetail ? <button type="button" className="work-area__button" onClick={onRetryDetail}>Try again</button> : null}
+            {detailText(locale, "Session evidence not available.")}{" "}
+            {onRetryDetail ? <button type="button" className="work-area__button" onClick={onRetryDetail}>{detailText(locale, "Try again")}</button> : null}
           </p>
         ) : null}
         {!loading ? <CodingSessionCockpit session={session} onRetryReview={onRetryReview} /> : null}
         {!loading ? (
-          <ol className="coding-steps" aria-label="Coding session steps">
+          <ol className="coding-steps" aria-label={detailText(locale, "Coding session steps")}>
             {steps.map((step) => (
               <li key={step.key}>
                 <CodingStepSection sectionKey={step.key} title={step.title} state={step.state} summary={step.summary} at={step.at}
@@ -113,6 +119,7 @@ type EvidenceContext = {
   validation: ReturnType<typeof codingValidationEvidence>;
   approvals: ReturnType<typeof codingApprovalEvidence>;
   workspaces: ReturnType<typeof workspaceRecords>;
+  reviewMemory: ReviewMemoryStore;
 };
 
 // Which sections are open: the step the session stands at, plus every one the person or a tab request opened.
@@ -140,7 +147,8 @@ function StepEvidence({ step, evidence, onTabChange, onReviewRecorded }: {
   onTabChange: (tab: CodingSessionTab) => void;
   onReviewRecorded?: () => void;
 }) {
-  const { session, detail, latestPlan, sourceFields, validation, approvals, workspaces } = evidence;
+  const locale = useLocale();
+  const { session, detail, latestPlan, sourceFields, validation, approvals, workspaces, reviewMemory } = evidence;
   if (step.key === "plan") {
     return <CodingPlanEvidence latestPlan={latestPlan} session={session} validation={validation} approvals={approvals} />;
   }
@@ -150,8 +158,8 @@ function StepEvidence({ step, evidence, onTabChange, onReviewRecorded }: {
         <CodingExecutionTrace session={session} detail={detail} latestPlan={latestPlan} />
         {session.latestAgentSession ? <TaskChatSummary session={session} /> : null}
         <CodingWorkspaceEvidence workspaces={workspaces} compact />
-        <CodingReviewWorkspace session={session} detail={detail} latestPlan={latestPlan}
-          onOpenReviews={() => onTabChange("reviews")} />
+        <CodingReviewWorkspace key={session.id} session={session} detail={detail} latestPlan={latestPlan}
+          onOpenReviews={() => onTabChange("reviews")} memory={reviewMemory} />
       </div>
     );
   }
@@ -176,7 +184,7 @@ function StepEvidence({ step, evidence, onTabChange, onReviewRecorded }: {
       reviewerPayload={detail?.reviewerPayload || null} fallbackRecommendations={latestPlan?.reviewer_recommendations || []}
       onRecorded={onReviewRecorded ? () => onReviewRecorded() : undefined} />;
   }
-  return step.key === "done" ? <p className="work-detail__empty">{step.summary}</p> : null;
+  return step.key === "done" ? <p className="work-detail__empty">{detailText(locale, step.summary)}</p> : null;
 }
 
 function ClosingSections({ evidence, open, toggle, failed }: {
@@ -185,10 +193,11 @@ function ClosingSections({ evidence, open, toggle, failed }: {
   toggle: (key: CodingSectionKey) => void;
   failed: boolean;
 }) {
+  const locale = useLocale();
   const { session, detail, latestPlan, sourceFields } = evidence;
   return (
     <div className="coding-steps__closing">
-      <CodingStepSection sectionKey="rules" title="Rules and audit" summary="What the agent may do here, and what it did."
+      <CodingStepSection sectionKey="rules" title={locale === "de" ? "Regeln und Prüfprotokoll" : "Rules and audit"} summary="What the agent may do here, and what it did."
         open={open.has("rules")} onToggle={() => toggle("rules")}>
         <div className="coding-detail__stack">
           <RuntimeObservabilityDeepDive observability={detail?.observability || null} />
@@ -201,7 +210,7 @@ function ClosingSections({ evidence, open, toggle, failed }: {
           <CodingSessionFacts session={session} sourceFields={sourceFields} detail={detail} latestPlan={latestPlan} />
           <CodingProcessTrace detail={detail} />
           <CodingExternalActivity sourceFields={sourceFields} session={session} detail={detail} />
-          <p className="coding-detail__ids">Work item id: {session.id}</p>
+          <p className="coding-detail__ids">{detailText(locale, "Work item id")}: {session.id}</p>
         </div>
       </CodingStepSection>
     </div>

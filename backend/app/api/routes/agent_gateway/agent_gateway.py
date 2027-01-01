@@ -9,21 +9,21 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.agent_board.handoff_trigger import safe_handoff_now
-from ....services.agent_gateway.contract import GATEWAY_CLIENT, STATE_ALLOWED, STATE_DENIED, STATE_NEEDS_CONFIGURATION
 from ....services.agent_gateway.identity import GatewayRefusal, resolve_gateway_identity
 from ....services.agent_gateway.policy import load_workspace_policy
 from ....services.agent_gateway.presence import session_key_hash
 from ....services.agent_gateway.seat_policy import workspace_seat_decision
 from ....services.agent_gateway.session_activity import ACTIVITY_APPROVAL, ACTIVITY_WORKING, note_activity
 from ....services.agent_gateway.tool_check import DECISION_DENY
-from ....services.agent_gateway.tool_decision import decide_tool_check
 from ....services.agent_gateway.tool_execution import STATE_RECORDED, record_tool_execution
-from ....services.content_routing.client_conversation import note_conversation, route_answer
+from ....services.client_handoff import safe_handoff_now
+from ....services.content_conversation.client import note_conversation, route_answer
 from ....services.content_routing.client_tool_results import launcher_tool_result
-from ....services.model_gateway.inbound.model_routes import launcher_picker
-from ....services.policy_engine.principals import load_principal_isolated
-from ....services.policy_engine.request_principal import load_seat_principal
+from ....services.gateway_actions.tool_decision import decide_tool_check
+from ....services.gateway_contract.agent import GATEWAY_CLIENT, STATE_ALLOWED, STATE_DENIED, STATE_NEEDS_CONFIGURATION
+from ....services.gateway_requests.model_routes import launcher_picker
+from ....services.policy_evaluation.principals import load_principal_isolated
+from ....services.policy_evaluation.request_principal import load_seat_principal
 from ....services.prompt_catalog import prompt_set_scope
 from ....services.prompt_catalog.out_of_turn import prompt_set_for
 from ....services.skill_catalog.usage import record_tool_check
@@ -210,7 +210,7 @@ async def tool_executed(request: Request, db: AsyncSession = Depends(get_db)):
 
 
 def _sandbox_network(raw: dict[str, Any]) -> str:
-    from ....services.devices.device_runs_keys import device_runs_section, tool_defaults
+    from ....services.device_contracts.device_runs_keys import device_runs_section, tool_defaults
 
     return str(tool_defaults(device_runs_section(raw or {}))["network"])
 

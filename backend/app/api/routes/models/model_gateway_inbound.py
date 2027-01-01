@@ -7,9 +7,9 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ....db import get_db
-from ....services.model_gateway.inbound.model_routes import handle_list_models, handle_seat_list_models
-from ....services.model_gateway.inbound.seat import handle_seat_count_tokens, handle_seat_messages
-from ....services.model_gateway.inbound.service import handle_count_tokens, handle_messages
+from ....services.gateway_requests.model_routes import handle_list_models, handle_seat_list_models
+from ....services.gateway_requests.seat import handle_seat_count_tokens, handle_seat_messages
+from ....services.gateway_requests.service import handle_count_tokens, handle_messages
 
 MODEL_GATEWAY_INBOUND_PREFIX = "/api/v1/model-gateway/anthropic"
 

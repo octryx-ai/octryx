@@ -31,7 +31,7 @@ async def test_a_flow_whose_start_box_names_a_pull_request_is_not_startable_for_
 
 
 async def test_the_shipped_pr_workflows_say_so_and_every_other_shipped_workflow_starts_from_a_work_item(db):
-    from app.services.workflow_runs.seeding import phased_seeds, seed_phased_workflows
+    from app.services.flow_definitions.seeding import phased_seeds, seed_phased_workflows
     from tests.phased_workflow_fixtures import admin_user
 
     seeds = {seed["key"]: started_by(seed["definition"]) for seed in phased_seeds()}

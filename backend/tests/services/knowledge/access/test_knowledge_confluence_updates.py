@@ -15,7 +15,7 @@ from app.services.knowledge.access.source_acl import restrict_source
 from app.services.knowledge.sources.sync import confluence_updates
 from app.services.system_config.constants import DEFAULT_SUMMARY_DOMAIN_SATISFYING_TOOLS
 from app.time_utils import utc_now
-from app.tools.definitions import get_tool_definition_metadata
+from app.tool_definitions import get_tool_definition_metadata
 from app.tools.knowledge_evidence.confluence_updates import ListConfluencePageUpdatesTool
 from app.tools.registry import TOOL_REGISTRY
 from tests.egress_support import public_source_dns  # noqa: F401  (fixture)
@@ -129,5 +129,6 @@ async def test_no_connector_is_needs_configuration_and_there_is_no_legacy_path(d
     assert not any(isinstance(node, ast.Constant) and node.value == "confluence-sync" for node in ast.walk(tree))
     assert "list_confluence_page_updates" in TOOL_REGISTRY
     metadata = get_tool_definition_metadata("list_confluence_page_updates")
-    assert (metadata.risk, metadata.owner_type, metadata.mutates_state) == ("read", "built_in", False)
+    assert (metadata.risk, metadata.owner_type, metadata.mutates_state) == ("read", "connector", False)
+    assert metadata.connector == "confluence" and metadata.audit_required
     assert "list_confluence_page_updates" in DEFAULT_SUMMARY_DOMAIN_SATISFYING_TOOLS["confluence"]

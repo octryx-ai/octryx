@@ -2,19 +2,20 @@
 // the policy engine mode and (on demand) the Workspaces with their level.
 import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
+import { getLocale, text as t } from "../../../i18n/index";
 import type { ClassifiedWorkspace } from "./ClassificationWorkspacesTab";
 import { readVersions, type VersionsView } from "./classificationVersionsModel";
-import { policyLoadErrorText, readClassificationPolicy } from "./classificationPolicyModel";
-import type { ClassificationPolicy } from "./classificationPolicyModel";
+import { policyLoadErrorText, readClassificationPolicy } from "../../../features/dataClassification/classificationPolicyModel";
+import type { ClassificationPolicy } from "../../../features/dataClassification/classificationPolicyModel";
 import {
   loadClassificationPolicy,
   loadClassificationVersions,
   loadClassificationWorkspaces,
   loadInstanceDefault,
-} from "./dataClassificationApi";
-import { readInstanceDefault } from "./dataClassificationModel";
-import type { InstanceDefault } from "./dataClassificationTypes";
+} from "../../../features/dataClassification/dataClassificationApi";
+import { readInstanceDefault } from "../../../features/dataClassification/dataClassificationModel";
+import type { InstanceDefault } from "../../../features/dataClassification/dataClassificationTypes";
 
 const readWorkspaces = (answer: unknown): ClassifiedWorkspace[] => {
   const rows = answer && typeof answer === "object" ? (answer as { workspaces?: unknown }).workspaces : null;
@@ -44,10 +45,11 @@ export function useClassificationPolicyLoad({
     try {
       read = readClassificationPolicy(await loadClassificationPolicy(), isAdmin);
       setPolicy(read);
-      setProblem(read ? null : "The server's answer listed no classification levels.");
+      setProblem(read ? null : t(getLocale(), "The server's answer listed no classification levels.",
+        "Die Antwort des Servers enthielt keine Klassifizierungsstufen."));
     } catch (error) {
       setPolicy(null);
-      setProblem(policyLoadErrorText(error));
+      setProblem(policyLoadErrorText(error, getLocale()));
       return;
     }
     if (!read?.canEdit) return;

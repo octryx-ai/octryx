@@ -45,9 +45,38 @@ against `main`. The maintainer merges the version branch into `main` when the re
    ```bash
    cd clients/octryx-claude
    uv venv --python 3.12
-   uv pip install -r pyproject.toml pytest pytest-asyncio pytest-xdist
+   uv pip install -r pyproject.toml --extra test pytest pytest-asyncio pytest-xdist
    .venv/bin/pytest
    ```
+   **Complete PR check** (from the repository root after the installs above, with Helm and Gitleaks on PATH):
+
+   `scripts/full-regression.sh --mode pr`
+
+   Use a checkout with tags and history. For a local branch, set `OCTRYX_BASE_SHA` to the
+   comparison commit before running the check. The dead-code guard defaults to `v0.0.2-alpha`
+   when no base is supplied. The check builds and tests the SDK wheels in isolation, then
+   checks backend connector combinations and selectable web providers.
+
+   Run `scripts/check-restart-postgres.sh` separately with Docker, OpenSSL and Helm available.
+   This required CI step starts a disposable PostgreSQL server, migrates its ledger database,
+   and runs the PostgreSQL cases serially. Mark new cases with the shared
+   `requires_postgres` decorator for the appropriate database.
+
+   The main check runs backend and launcher tests, web unit tests, types, lint, the production build, lock and
+   secret checks and chart validation. A focused test selection does not replace it. Browser and live
+   deployment acceptance are separate. The launcher and web build use their own project directories.
+
+   **Module boundaries.** Run `(cd backend && .venv/bin/python -m tests.guards.module_boundaries)`
+   with the web dependencies installed. Python uses the existing package groups and includes local imports
+   and literal dynamic imports. Web imports follow tsconfig resolution, including type imports and re-exports.
+   Keep shared contracts at feature entry points. Deep imports into admin, chat and mobile should use an
+   index, api or contracts module. File and function limits are 300 and 60 lines.
+
+   The inventory records existing violations individually. When removing debt, print the candidate to a
+   temporary file with `--print`, compare it with `backend/tests/guards/module_boundaries.txt`, and retain
+   only removals or lower size limits. PR checks compare the inventory with the target branch. Use
+   `OCTRYX_BASE_SHA` to compare against a local base commit.
+
 4. Describe in the pull request what changed and how you tested it (the template asks for it).
 5. Sign off every commit (`git commit -s`). The `Signed-off-by:` line certifies the
    [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change or have the right to

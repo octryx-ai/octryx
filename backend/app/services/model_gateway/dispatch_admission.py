@@ -1,4 +1,4 @@
-"""Server-owned Workspace admission for every provider-dispatch owner (registered in dispatch_owners)."""
+"""Server-owned Workspace admission for every provider-dispatch owner (registered in ``model_dispatch.owners``)."""
 
 from __future__ import annotations
 
@@ -9,36 +9,26 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...models.project.project import Project
-from ..data_classification.policy_matrix import model_allowlists
-from .data_policy import DATA_POLICY_CONFIG_KEY, resolve_data_classification
-from .dispatch_owner_record import DISPATCH_MODE_ADMITTED
-from .dispatch_owners import dispatch_owner
-from .litellm.errors import GATEWAY_STATE_ALIAS_DENIED
+from ..data_policy_contract import DATA_POLICY_CONFIG_KEY
+from ..gateway_contract.dispatch_states import (
+    DISPATCH_STATE_ALLOWED,
+    DISPATCH_STATE_DENIED,
+    DISPATCH_STATE_NEEDS_CONFIGURATION,
+    REASON_CONTEXT_MISSING,
+    REASON_CONTEXT_NOT_AUTHORIZED,
+    REASON_CONTEXT_UNRESOLVABLE,
+)
+from ..gateway_contract.driver import runtime_uses_gateway_driver
+from ..gateway_contract.errors import GATEWAY_STATE_ALIAS_DENIED
+from ..model_access.policy import ModelAliasAccessDecision
+from ..model_dispatch.owner_record import DISPATCH_MODE_ADMITTED
+from ..model_dispatch.owners import dispatch_owner
+from .data_policy import resolve_data_classification
+from .level_policy import model_allowlists
 from .litellm.evidence import build_denial_evidence
-from .litellm.policy import ModelAliasAccessDecision
-from .litellm.project_admission import (
-    PROJECT_ADMISSION_KWARG,
-    ProjectModelAdmission,
-    build_project_model_admission,
-)
-from .litellm.runtime_admission import (
-    ADMISSION_DENIAL_KEY,
-    ALIAS_DENIED_MESSAGE,
-    build_alias_denial_annotation,
-    runtime_uses_gateway_driver,
-)
+from .litellm.project_admission import PROJECT_ADMISSION_KWARG, ProjectModelAdmission, build_project_model_admission
+from .litellm.runtime_admission import ADMISSION_DENIAL_KEY, ALIAS_DENIED_MESSAGE, build_alias_denial_annotation
 
-DISPATCH_STATE_ALLOWED = "allowed"
-DISPATCH_STATE_DENIED = "denied"
-DISPATCH_STATE_NEEDS_CONFIGURATION = "needs_configuration"
-
-# No Workspace was named at all. That is a configuration gap in the owner, not a
-# policy decision, so it gets the state an operator can act on.
-REASON_CONTEXT_MISSING = "project_context_missing"
-# A Workspace was named but does not exist or is inactive.
-REASON_CONTEXT_UNRESOLVABLE = "project_context_unresolvable"
-# A Workspace was named outside the actor's authorized scope.
-REASON_CONTEXT_NOT_AUTHORIZED = "project_context_not_authorized"
 # Every gateway target in the chain was refused and nothing else could serve.
 REASON_NO_ADMITTED_RUNTIME = "no_admitted_gateway_runtime"
 

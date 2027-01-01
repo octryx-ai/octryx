@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { readJson } from "../../utils/adminPanelHelpers";
+import { readJson } from "../../../features/format/adminPanelHelpers";
 import {
   GLOSSARY_FIELDS,
   emptyEntry,
@@ -10,6 +10,38 @@ import {
   readGlossary,
   type GlossaryDraft,
 } from "./glossaryModel";
+
+function GlossaryEntryFields({ draft, onChange, onRemove }: {
+  draft: GlossaryDraft;
+  onChange: (patch: Partial<GlossaryDraft>) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <fieldset className="admin-panel__field" data-testid="workspace-glossary-entry">
+      <legend>{draft.term || "New term"}</legend>
+      <input aria-label="Term" value={draft.term} onChange={(event) => onChange({ term: event.target.value })} />
+      <input aria-label="Definition" value={draft.definition} placeholder="What it means"
+        onChange={(event) => onChange({ definition: event.target.value })} />
+      <input aria-label="Synonyms" value={draft.synonyms} placeholder="Synonyms"
+        onChange={(event) => onChange({ synonyms: event.target.value })} />
+      <input aria-label="Avoid" value={draft.avoid} placeholder="Words to avoid"
+        onChange={(event) => onChange({ avoid: event.target.value })} />
+      <div className="sk-row">
+        <input aria-label="Source" value={draft.source} placeholder="Source (optional)"
+          onChange={(event) => onChange({ source: event.target.value })} />
+        <select aria-label="Field" value={draft.field} onChange={(event) => onChange({ field: event.target.value })}>
+          {GLOSSARY_FIELDS.map((field) => <option key={field} value={field}>{field}</option>)}
+        </select>
+        <input aria-label="Value" value={draft.value} placeholder="Value"
+          onChange={(event) => onChange({ value: event.target.value })} />
+      </div>
+      {draft.verified === false ? <p className="sk-hint">Not seen in this source's items yet: not used until it is.</p> : null}
+      <button type="button" className="admin-panel__action-btn" onClick={onRemove}>
+        Remove
+      </button>
+    </fieldset>
+  );
+}
 
 // Workspace → Knowledge → "Glossary": the team's own words, their synonyms and the words to avoid. Flow generation
 // and Spec Studio read it; a term mapped to a source's kind or status counts once that source's items carry the value.
@@ -55,29 +87,8 @@ export function WorkspaceGlossaryCard({ projectId }: { projectId: string }) {
         source; that is used only once the source's items have it.
       </p>
       {drafts.map((draft, index) => (
-        <fieldset key={index} className="admin-panel__field" data-testid="workspace-glossary-entry">
-          <legend>{draft.term || "New term"}</legend>
-          <input aria-label="Term" value={draft.term} onChange={(event) => change(index, { term: event.target.value })} />
-          <input aria-label="Definition" value={draft.definition} placeholder="What it means"
-            onChange={(event) => change(index, { definition: event.target.value })} />
-          <input aria-label="Synonyms" value={draft.synonyms} placeholder="Synonyms"
-            onChange={(event) => change(index, { synonyms: event.target.value })} />
-          <input aria-label="Avoid" value={draft.avoid} placeholder="Words to avoid"
-            onChange={(event) => change(index, { avoid: event.target.value })} />
-          <div className="sk-row">
-            <input aria-label="Source" value={draft.source} placeholder="Source (optional)"
-              onChange={(event) => change(index, { source: event.target.value })} />
-            <select aria-label="Field" value={draft.field} onChange={(event) => change(index, { field: event.target.value })}>
-              {GLOSSARY_FIELDS.map((field) => <option key={field} value={field}>{field}</option>)}
-            </select>
-            <input aria-label="Value" value={draft.value} placeholder="Value"
-              onChange={(event) => change(index, { value: event.target.value })} />
-          </div>
-          {draft.verified === false ? <p className="sk-hint">Not seen in this source's items yet: not used until it is.</p> : null}
-          <button type="button" className="admin-panel__action-btn" onClick={() => setDrafts(drafts.filter((_, at) => at !== index))}>
-            Remove
-          </button>
-        </fieldset>
+        <GlossaryEntryFields key={index} draft={draft} onChange={(patch) => change(index, patch)}
+          onRemove={() => setDrafts(drafts.filter((_, at) => at !== index))} />
       ))}
       <div className="sk-row">
         <button type="button" className="admin-panel__action-btn" data-testid="workspace-glossary-add"

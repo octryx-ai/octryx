@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from xml.etree import ElementTree as ET
 
-from ..corp_identity.parsing import NS_A, NS_P
+from ..office_open_xml.namespaces import NS_A, NS_P
 from .icon_topics import TOPIC_SYNONYMS, match_topic_icon
 
 #: Preset geometries that count as an icon holder: the circle most templates

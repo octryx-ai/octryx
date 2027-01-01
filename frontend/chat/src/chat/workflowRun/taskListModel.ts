@@ -1,7 +1,7 @@
 // Status comes from what the platform can check, never from what the model says.
 
 import type { StatusTone } from "../../layout/StatusLabel";
-import type { RunTaskItem, RunTaskStatus } from "./workflowRunTypes";
+import type { RunTaskItem, RunTaskStatus } from "../../features/workflowRun/workflowRunTypes";
 
 export type TaskState = { status: RunTaskStatus; label: string; tone: StatusTone; mark: "check" | "label" | "none" };
 

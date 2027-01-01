@@ -1,9 +1,9 @@
 // The phone app's sign-in and session renewal, data loading and polling, and opening a notified item.
-import { useCallback, useEffect } from "react";
-import { claimPhone, onSignedOut, startSession } from "./mobileSession";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { claimPhone, isSignedOut, onSignedOut, startSession } from "./mobileSession";
 import { parseHash } from "./mobileDeviceChats";
-import { storeWorkspaceChoice } from "./mobileWorkspace";
-import { loadMobileAppData } from "./mobileAppLoad";
+import { resolveWorkspace, storeWorkspaceChoice } from "./mobileWorkspace";
+import { clearMobileAppData, loadMobileAppData } from "./mobileAppLoad";
 import { approvalOfItem } from "./phoneApprovals";
 import { useRefreshEvent } from "./pullToRefresh";
 import { useMobileOpeners } from "./useMobileOpeners";
@@ -12,15 +12,31 @@ import { browserStore, type MobileAppState } from "./mobileAppState";
 const REFRESH_MS = 4 * 60 * 1000;
 const POLL_MS = 30000;
 
+/** Switches to one of the person's Workspaces (or all); what was loaded for the previous one does not stay. */
+function useChooseWorkspace({
+  workspace, projects, setChoice, setCases, setRunRows, setOpenTasks, setMyTasks, setUsage, setStartingRun,
+}: MobileAppState) {
+  return useCallback((id: string) => {
+    if (resolveWorkspace(id, projects) !== id) return; // not, or no longer, one of the person's Workspaces
+    storeWorkspaceChoice(browserStore(), id);
+    setChoice(id);
+    if (id === workspace) return;
+    setCases([]);
+    setRunRows(null);
+    setOpenTasks(null);
+    setMyTasks(null);
+    setUsage(null);
+    setStartingRun(false);
+  }, [workspace, projects, setChoice, setCases, setRunRows, setOpenTasks, setMyTasks, setUsage, setStartingRun]);
+}
+
 export function useMobileSignIn(
-  { setChoice, setSession, setPhase, phase }: MobileAppState,
+  state: MobileAppState,
   pairing: boolean,
   confirming: boolean,
 ) {
-  const chooseWorkspace = useCallback((id: string) => {
-    storeWorkspaceChoice(browserStore(), id);
-    setChoice(id);
-  }, [setChoice]);
+  const { setSession, setPhase, phase } = state;
+  const chooseWorkspace = useChooseWorkspace(state);
 
   const signIn = useCallback(async (claim?: string) => {
     if (claim) await claimPhone(claim);
@@ -42,7 +58,10 @@ export function useMobileSignIn(
 
   useEffect(() => {
     if (phase !== "ready") return;
-    const renew = () => startSession().then(setSession, () => setPhase("signedOut"));
+    const renew = () => startSession().then(setSession, (reason) => {
+      // Only a refusal signs out; without a connection the next renewal tries again.
+      if (isSignedOut(reason)) setPhase("signedOut");
+    });
     const timer = window.setInterval(renew, REFRESH_MS);
     const visible = () => document.visibilityState === "visible" && renew();
     document.addEventListener("visibilitychange", visible);
@@ -58,16 +77,34 @@ export function useMobileLoad(state: MobileAppState) {
   const {
     choice, setLoading, setThreads, setProjects, setSessions, setLocalSessions, setLiveSessions, setCases, setRunRows,
     setOpenTasks, setMyTasks, setDevices, setItems, setApprovals, setUsage, setError, phase, detail, tab,
+    setSession, setTab, resetPages,
   } = state;
-  const load = useCallback(
-    () =>
-      loadMobileAppData(choice, {
-        setLoading, setThreads, setProjects, setSessions, setLocalSessions, setLiveSessions, setCases, setRunRows,
-        setOpenTasks, setMyTasks, setDevices, setItems, setApprovals, setUsage, setError,
-      }),
-    [choice, setLoading, setThreads, setProjects, setSessions, setLocalSessions, setLiveSessions, setCases, setRunRows,
+  const setters = useMemo(
+    () => ({
+      setLoading, setThreads, setProjects, setSessions, setLocalSessions, setLiveSessions, setCases, setRunRows,
+      setOpenTasks, setMyTasks, setDevices, setItems, setApprovals, setUsage, setError,
+    }),
+    [setLoading, setThreads, setProjects, setSessions, setLocalSessions, setLiveSessions, setCases, setRunRows,
       setOpenTasks, setMyTasks, setDevices, setItems, setApprovals, setUsage, setError],
   );
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const ticket = ++asked.current;
+    return loadMobileAppData(choice, setters, () => ticket === asked.current);
+  }, [choice, setters]);
+  // Answers still on their way for the previous choice are dropped, also while a detail page is open (no new load).
+  useEffect(() => () => { asked.current += 1; }, [choice]);
+
+  // The next person to pair this phone must not see the previous one's pages or lists.
+  useEffect(() => {
+    if (phase !== "signedOut") return;
+    asked.current += 1; // answers still on their way belong to the signed-out person
+    clearMobileAppData(setters);
+    setLoading(true);
+    setSession(null);
+    setTab("home");
+    resetPages();
+  }, [phase, setters, setLoading, setSession, setTab, resetPages]);
 
   const onTabPage = phase === "ready" && detail === null;
   useRefreshEvent(() => onTabPage && tab !== "work" && load());
@@ -82,7 +119,7 @@ export function useMobileLoad(state: MobileAppState) {
 }
 
 export function useMobileItemLinks(state: MobileAppState, load: () => Promise<void>) {
-  const { threads, liveSessions, localSessions, openPage, resetPages, setTab, setPendingItem } = state;
+  const { threads, liveSessions, localSessions, openPage, resetPages, setTab, setPendingItem, setError } = state;
   const { pendingItem, items, approvals, loading } = state;
   const openers = useMobileOpeners({ threads, liveSessions, localSessions, openPage });
   const { openItem } = openers;
@@ -108,6 +145,7 @@ export function useMobileItemLinks(state: MobileAppState, load: () => Promise<vo
     const item = items.find((candidate) => candidate.key === pendingItem);
     if (approval) openPage({ kind: "approval", approval });
     else if (item) openItem(item);
-  }, [pendingItem, items, approvals, loading, openItem, openPage, setPendingItem]);
+    else setError("This item is no longer waiting for you: it was settled, or your access changed.");
+  }, [pendingItem, items, approvals, loading, openItem, openPage, setPendingItem, setError]);
   return openers;
 }

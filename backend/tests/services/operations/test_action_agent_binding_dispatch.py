@@ -8,7 +8,7 @@ import uuid
 import app.services.redis_queue.service as redis_queue_service
 from app.models import AgentWorker, TaskQueueEntry, TaskRun
 from app.models.worker.worker import WorkerOnboarding, WorkerRuntimeState
-from app.services.admin.task import _admin_task_management as admin_tasks
+from app.services.admin.task import task_run_control as admin_tasks
 from app.time_utils import utc_now
 from tests.action_agent_binding_support import BOUND, _dispatch, _entry, _scheduler, _task
 from tests.scheduler.test_action_runtime_admission import _project

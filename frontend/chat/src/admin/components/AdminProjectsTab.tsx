@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { text, useLocale } from "../../i18n/index";
 import { AdminProjectsSummarySection } from "./AdminProjectsSummarySection";
 import { WorkspaceSettingsPage } from "./projectsTab/WorkspaceSettingsPage";
 import { WorkspaceSidePanel } from "./projectsTab/WorkspaceSidePanel";
 import { WorkspaceCreateDrawer } from "./projectsTab/WorkspaceCreateDrawer";
 import type { AdminProjectQuality } from "../types/projectQualityTypes";
-import { pendingWorkspaceSettings, requestWorkspaceSettings, takeUrlWorkspaceSection } from "./projectsTab/workspaceSettingsLink";
-import { useConfirmAction } from "./confirm/useConfirmAction";
+import { pendingWorkspaceSettings, requestWorkspaceSettings, takeUrlWorkspaceSection } from "../../features/projectsTab/workspaceSettingsLink";
+import { useConfirmAction } from "../../features/confirm/useConfirmAction";
 import { useWorkspaceProblemCounts } from "./projectsTab/useWorkspaceProblemCounts";
 import { useWorkspaceClasses } from "./projectsTab/useWorkspaceClasses";
 
@@ -196,12 +197,18 @@ function workspaceRowActions(readJson: ReadJson, ask: Ask, { runProjectAction, c
 }
 
 function WorkspaceCreatedNotice({ created, onOpen }: { created: { id: string; name: string }; onOpen: () => void }) {
+  const locale = useLocale();
+  const setup = typeof location !== "undefined" && new URLSearchParams(location.search).get("from") === "setup";
   return (
     <div className="admin-panel__success admin-projects__created" role="status" data-testid="workspace-created">
-      <span>Workspace <strong>{created.name}</strong> created.</span>
-      <button type="button" className="admin-panel__action-btn admin-panel__action-btn--primary"
-        onClick={onOpen}>
-        Open the workspace
+      <span>Workspace <strong>{created.name}</strong> {text(locale, "created.", "erstellt.")}</span>
+      <a className="admin-panel__action-btn admin-panel__action-btn--primary"
+        href={setup ? `/chat?area=help&tab=setup&workspace_id=${encodeURIComponent(created.id)}`
+          : `/chat?workspace_home=1&workspace_id=${encodeURIComponent(created.id)}`}>
+        {setup ? text(locale, "Continue setup", "Einrichtung fortsetzen") : text(locale, "Open the workspace", "Workspace öffnen")}
+      </a>
+      <button type="button" className="admin-panel__action-btn" onClick={onOpen}>
+        {text(locale, "View details", "Details anzeigen")}
       </button>
     </div>
   );

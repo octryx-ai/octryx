@@ -12,7 +12,6 @@ _LIBRARY_CALLBACK = ("overrides a method the library calls (httpx.Auth, HTMLPars
 _SERVICE_TABLE = "called by name through the tool runtime's service tables (_runtime_code_service_resolvers)"
 _RETRIEVAL_MODE = "called by name: the retrieval facade looks the store method up per retrieval mode"
 _DOCUMENTATION_INTERFACE = "called by name through the documentation graph's INTERFACES table (s1_graph)"
-_MIGRATION_ENTRY = "called from backend/alembic/env.py, outside the scanned app package"
 _RETENTION_HOLD = ("the write side of the retention hold that publication and the reconcile honour: only a deleting "
                    "retention mode takes one, and none exists")
 _LIBRARY_SIGNATURE = ("override of Graphiti's GraphDriver.build_indices_and_constraints: the parameter belongs to the "
@@ -48,11 +47,8 @@ DEAD_CODE_BASELINE: tuple[Allowed | Accepted, ...] = (
         "function create_evidence_package", "function export_evidence_package", "function list_evidence_packages",
         "function seal_evidence_package"),
     *_allowed(_TEST_ONLY, "app/services/content_detection/examination.py", "method clean_entry"),
-    *_allowed(_TEST_ONLY, "app/services/double_text_guard_service.py",
-        "function mark_session_complete", "function mark_session_failed", "function mark_session_running"),
     *_allowed(_RETENTION_HOLD, "app/services/knowledge/retention/holds.py", "function acquire_hold", wp="WP-KR1"),
     *_allowed(_TEST_ONLY, "app/services/knowledge/retrieval/contracts.py", "method for_mode"),
-    *_allowed(_TEST_ONLY, "app/services/observability/cost_states.py", "function cost_state"),
     *_allowed(_TEST_ONLY, "app/services/outbound_url_policy.py", "function validate_outbound_url"),
     *_allowed(_TEST_ONLY, "app/services/resume_checkpoint_service.py",
         "function attempt_resume", "function get_active_checkpoint_for_session",
@@ -64,12 +60,9 @@ DEAD_CODE_BASELINE: tuple[Allowed | Accepted, ...] = (
         "function audience_configuration_refusal"),
     *_allowed(_TEST_ONLY, "app/services/workflow_runs/octryx/agent_view.py", "function agent_view"),
     *_allowed(_TEST_ONLY, "app/services/workflow_runs/octryx/declared_commands.py", "function run_green"),
-    *_allowed(_TEST_ONLY, "app/tools/base.py", "function build_tool"),
-    *_allowed(_TEST_ONLY, "app/tools/bitbucket_impl/_bitbucket_internal_core.py",
+    *_allowed(_TEST_ONLY, "app/connector_packs/bitbucket/runtime/tools/bitbucket_impl/_bitbucket_internal_core.py",
         "function _bitbucket_credentials_async", "function _redact_bitbucket_git_output"),
     *_allowed(_TEST_ONLY, "app/tools/connectors/common.py", "function connection_http_text"),
-    *_allowed(_TEST_ONLY, "app/tools/definitions/__init__.py",
-        "function get_core_tool_names", "function get_discoverable_tool_names"),
     *_allowed(_TEST_ONLY, "app/tools/office_impl/_office_core_helpers.py",
         "function _resolve_builtin_generic_presentation_template"),
     *_allowed(_TEST_ONLY, "app/tools/office_impl/_office_presentation_script.py", "method _build_text_ops_code"),
@@ -86,7 +79,6 @@ DEAD_CODE_BASELINE: tuple[Allowed | Accepted, ...] = (
     *_accepted(_TEST_SEAM, "app/services/mcp_knowledge_observability.py", "function clear_mcp_knowledge_observability_state"),
     *_accepted(_TEST_SEAM, "app/services/observability/health_checks.py", "function forget_platform_health_checks"),
     *_accepted(_TEST_SEAM, "app/services/observability/request_metrics.py", "function reset_recent_requests"),
-    *_accepted(_TEST_SEAM, "app/services/session/stream.py", "method clear_run_tracking"),
     *_accepted(_MODULE_PROTOCOL, "app/services/code_intelligence/__init__.py", "function __dir__", "function __getattr__"),
     *_accepted(_MODULE_PROTOCOL, "app/services/observability/__init__.py", "function __getattr__"),
     *_accepted(_MODULE_PROTOCOL, "app/services/office/__init__.py", "function __dir__", "function __getattr__"),
@@ -104,9 +96,9 @@ DEAD_CODE_BASELINE: tuple[Allowed | Accepted, ...] = (
     *_accepted(_LIBRARY_CALLBACK, "app/services/mcp_knowledge_protocol.py", "method verify_token"),
     *_accepted(_LIBRARY_CALLBACK, "app/services/connector_auth/oidc_token_cache.py", "method async_auth_flow", "method auth_flow"),
     *_accepted(_LIBRARY_CALLBACK, "app/services/outbound_egress/pinned_transport.py", "method connect_unix_socket"),
-    *_accepted(_LIBRARY_CALLBACK, "app/services/connector_auth/servicenow_password_grant.py", "method async_auth_flow", "method auth_flow"),
+    *_accepted(_LIBRARY_CALLBACK, "app/connector_packs/servicenow/runtime/services/connector_auth/servicenow_password_grant.py", "method async_auth_flow", "method auth_flow"),
     *_accepted(_LIBRARY_CALLBACK, "app/services/workflow_runs/documentation/audience_query_set.py", "method handle_data"),
-    *_accepted(_LIBRARY_CALLBACK, "app/services/workflow_runs/documentation/confluence_v2_storage.py",
+    *_accepted(_LIBRARY_CALLBACK, "app/connector_packs/confluence/runtime/services/workflow_runs/documentation/confluence_v2_storage.py",
         "method handle_data", "method handle_decl", "method handle_startendtag"),
     *_accepted(_LIBRARY_CALLBACK, "app/web/static_files.py", "method file_response"),
     *_accepted(_SERVICE_TABLE, "app/services/code_intelligence/graph_analytics.py",
@@ -129,8 +121,7 @@ DEAD_CODE_BASELINE: tuple[Allowed | Accepted, ...] = (
         "method search_graph", "method search_lexical", "method search_vector"),
     *_accepted(_DOCUMENTATION_INTERFACE, "app/services/workflow_runs/documentation/knowledge.py",
         "function sync_published_version"),
-    *_accepted(_DOCUMENTATION_INTERFACE, "app/services/workflow_runs/documentation/publication_v2.py",
+    *_accepted(_DOCUMENTATION_INTERFACE, "app/connector_packs/confluence/runtime/services/workflow_runs/documentation/publication_v2.py",
         "function publish_documentation_v2"),
-    *_accepted(_MIGRATION_ENTRY, "app/db/migration_metadata.py", "function load_migration_metadata"),
     *_accepted(_LIBRARY_SIGNATURE, "app/services/knowledge/eval/change_typing.py", "variable delete_existing"),
 )

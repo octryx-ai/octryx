@@ -1,8 +1,8 @@
 // Chats on the person's Macs and on the Server, local Claude Code sessions, claim links, billing choices and job event merging.
 import type { ThreadGroup, ThreadSummary } from "../chatThreadTypes";
-import type { MyDevice } from "../chat/devices/devicesModel";
-import type { DeviceRunsPolicy } from "../chat/devices/deviceRunsPolicyModel";
-import { ROUTE_GOVERNED, ROUTE_SEAT } from "./engineSeatModel";
+import type { MyDevice } from "../features/devices/devicesModel";
+import type { DeviceRunsPolicy } from "../features/devices/deviceRunsPolicyModel";
+import { ROUTE_GOVERNED, ROUTE_SEAT } from "../features/engines/engineRoutes";
 
 export type Billing = "governed" | "seat";
 

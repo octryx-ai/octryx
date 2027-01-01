@@ -1,7 +1,8 @@
 // The derived lines of the inline approval card: status, why, meta and the governed change's preview fields.
 import type { ApprovalSummary } from "../chatDecisionTypes";
+import type { Locale } from "../i18n/index";
 import { formatShortDateTime, parseReason, type readPreviewRecord } from "./approvalBubbleModel";
-import { restRequestView } from "./approval/restRequestView";
+import { restRequestView } from "../features/approval/restRequestView";
 
 type PreviewRecord = ReturnType<typeof readPreviewRecord>;
 
@@ -13,6 +14,7 @@ export function approvalInlineView(
   approval: ApprovalSummary,
   previewRecord: PreviewRecord,
   subtitle: string,
+  locale: Locale = "en",
 ) {
   const approvalStatus = String(approval.status || "pending")
     .trim()
@@ -41,7 +43,7 @@ export function approvalInlineView(
     metaLabel,
     // The subtitle is why the person is asked; the reason's first line only when the server gave none.
     whyLine: subtitle || reasonMeta.summary,
-    timestampLabel: formatShortDateTime(approval.createdAt),
+    timestampLabel: formatShortDateTime(approval.createdAt, locale),
     shortFingerprint: requestFingerprint ? requestFingerprint.slice(0, 16) : "",
   };
 }

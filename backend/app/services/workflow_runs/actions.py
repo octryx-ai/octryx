@@ -6,8 +6,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.authorization.authority import is_global_admin
+
 from ...models import User, WorkflowRun
-from ..admin.governance.admin_access_service import is_global_admin
 from .action_failures import PAUSED_AT_ACTION
 from .limits import loop_ceiling
 from .pause import MAX_BUDGET_FACTOR, abort_run, change_plan, continue_run, loop_headroom
@@ -34,6 +35,7 @@ ACTION_CHANGE_PLAN = "change_plan"
 ACTION_ABORT = "abort"
 ACTION_FOLLOW_UP = "follow_up"
 ACTION_TAKE_OVER = "take_over"
+CONFIRM_ACTIONS = frozenset({"confirm_write_applied", "confirm_write_not_applied"})
 _FAILED_ACTION_DECISIONS = frozenset({"retry_action", "adopt_branch", "new_branch", "open_pr_anyway"})
 
 
@@ -147,6 +149,9 @@ async def available_actions(
             actions.append(retry)
         if not await _runs_on_the_platform(db, run):
             actions.append(await _runtime_action(db, run, user))
+    from .platform.write_confirmation import confirmation_actions
+
+    actions += await confirmation_actions(db, run)
     actions.append({"key": ACTION_ABORT, "label": "Abort the run", "input": dict(REASON_INPUT), "tone": "danger"})
     actions.append({"key": ACTION_RESUME_IN_NEW_SESSION, "label": "Continue in a new chat", "input": None})
     return actions
@@ -186,24 +191,28 @@ async def _approve_scope(db: AsyncSession, run: WorkflowRun, user: User) -> None
                  detail={key: approved.get(key) for key in ("kind", "path", "classes")})
 
 
+async def _continue_with_answer(db: AsyncSession, run: WorkflowRun, user: User, body: dict[str, Any]) -> None:
+    note = str(body.get("reason") or "").strip()
+    if note and run.status == "paused":
+        from .po_answers import _note_po_answer, _record_po_answer
+
+        _record_po_answer(run, note, user_id=user.id, replaces=body.get("replaces"))
+        await _note_po_answer(db, run, note, user, "pause")
+    k = body.get("k", 1)
+    await _approve_scope(db, run, user)
+    await continue_run(db, run, user=user, k=k, is_admin=await is_global_admin(db, user.id))
+
+
 async def perform_action(db: AsyncSession, run: WorkflowRun, *, user: User, body: dict[str, Any]) -> None:
     from .access import require_run_action
 
     action = str(body.get("action") or "").strip()
     run = await require_run_action(db, run.id, user, action)
-    from ..observability.run_quality_metrics import intervention
+    from ...metrics.run_friction_metrics import intervention
 
     intervention(db, run, action)  # a person acted on the run (counted when it commits)
     if action == ACTION_CONTINUE:
-        note = str(body.get("reason") or "").strip()
-        if note and run.status == "paused":
-            from .po_answers import _note_po_answer, _record_po_answer
-
-            _record_po_answer(run, note, user_id=user.id, replaces=body.get("replaces"))
-            await _note_po_answer(db, run, note, user, "pause")
-        k = body.get("k", 1)
-        await _approve_scope(db, run, user)
-        await continue_run(db, run, user=user, k=k, is_admin=await is_global_admin(db, user.id))
+        await _continue_with_answer(db, run, user, body)
     elif action == ACTION_CHANGE_PLAN:
         # The person's reason reaches the re-entered phase like a continue's (e.g. back to
         # reproduce to correct an existing test that asserted the bug; without the reason the agent never knows).
@@ -254,6 +263,10 @@ async def perform_action(db: AsyncSession, run: WorkflowRun, *, user: User, body
         from .failure import follow_up_action
 
         await follow_up_action(db, run, user=user)
+    elif action in CONFIRM_ACTIONS:
+        from .platform.write_confirmation import confirm_write
+
+        await confirm_write(db, run, user=user, action=action, statement=str(body.get("reason") or ""))
     elif action in _FAILED_ACTION_DECISIONS:
         from .action_failures import decide as decide_failed_action
 

@@ -6,11 +6,11 @@ from typing import Any
 
 import pytest
 
-from app.agent.runtime.retry_policy import build_runtime_retry_policy
-from app.agent.runtime.runtime_fallback_policy import (
+from app.agent.contracts.fallback_policy import (
     RUNTIME_FALLBACK_MODE_ALL_RUNTIMES,
     RUNTIME_FALLBACK_MODE_FIRST_RUNTIME_ONLY,
 )
+from app.agent.runtime.retry_policy import build_runtime_retry_policy
 from tests.devices.device_support import user_named
 from tests.model_gateway.conftest import backup_runtime
 

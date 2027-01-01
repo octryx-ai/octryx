@@ -16,7 +16,7 @@ ROOTS = (BACKEND / "app", BACKEND.parent / "clients" / "octryx-claude" / "octryx
 
 CONSUMERS = frozenset({
     "app.services.content_detection.preview",
-    "app.services.content_security.format_chat_messages",
+    "app.services.content_detection.chat_masking",
     "app.services.content_security.format_request_body",
     "app.services.content_routing.chat",
     "app.services.content_routing.client_tool_results",
@@ -26,7 +26,7 @@ CONSUMERS = frozenset({
     "app.services.content_security.model_call",
     "app.services.content_security.enforcement_call",
     "app.services.content_security.model_call_fields",
-    "app.services.content_security.transport",
+    "app.services.content_detection.transport",
     "app.services.content_detection.request_examination",
     "app.services.content_detection.final_check",
     "app.services.content_routing.gateway_outcome",
@@ -34,12 +34,13 @@ CONSUMERS = frozenset({
     "app.services.content_security.model_call_outcome",
     "app.services.security_analyzer.content_command",
     "app.services.content_security.enforcement_inbound",
-    "app.services.model_gateway.inbound.codex_seat",
-    "app.services.model_gateway.inbound.openai_service",
-    "app.services.model_gateway.inbound.seat",
+    "app.services.gateway_requests.codex_seat",
+    "app.services.gateway_requests.openai_service",
+    "app.services.gateway_requests.seat",
     "app.tools.result_content",
-    "app.services.model_gateway.inbound.service",
-    "app.services.model_gateway.inbound.seat_content",
+    "app.services.mcp_result_content",
+    "app.services.gateway_requests.service",
+    "app.services.gateway_requests.seat_content",
     "app.agent.providers.base",
     "app.api.routes.agent_gateway.agent_gateway",
     "octryx_claude.content_hooks",
@@ -60,7 +61,7 @@ _MODEL_CALL = "app.services.content_security.model_call"
 _CALL = "app.services.content_security.enforcement_call"
 _FIELDS = "app.services.content_security.model_call_fields"
 _REQUEST = "app.services.content_detection.request_examination"
-_INBOUND = "app.services.model_gateway.inbound"
+_INBOUND = "app.services.gateway_requests"
 _SERVICE = f"{_INBOUND}.service"
 _SEAT_CONTENT = f"{_INBOUND}.seat_content"
 _OUTCOME = "app.services.content_routing.gateway_outcome"
@@ -115,8 +116,8 @@ EDGES: dict[str, str] = {
     edge(_TOOL_RESULTS, "_decide", f"{_DECISION}.scan_for"): _TOOL_RESULTS,
     edge(_TOOL_RESULTS, "_withheld.walk", f"{_CONTRACT}.examine_text"): _TOOL_RESULTS,
     edge(_CALL, "_mask_output", f"{_REQUEST}.RequestExaminer"): _CALL,
-    edge("app.services.content_security.transport", "mask_run", f"{_REQUEST}.RequestExaminer"):
-        "app.services.content_security.format_chat_messages",
+    edge("app.services.content_detection.transport", "mask_run", f"{_REQUEST}.RequestExaminer"):
+        "app.services.content_detection.chat_masking",
     edge(_CALL, "enforce_call", f"{_REQUEST}.RequestExaminer"): _CALL,
     edge(_REQUEST, "RequestExaminer.examine", f"{_CONTRACT}.examine"): _REQUEST,
     edge(_REQUEST, "RequestExaminer.report", f"{_CONTRACT}.compose"): _REQUEST,
@@ -134,8 +135,8 @@ EDGES: dict[str, str] = {
         "app.services.security_analyzer.content_command",
     edge("app.tools.result_content", "_content_checked", f"{_TOOL_RESULTS}.check_tool_result"):
         "app.tools.result_content",
-    edge("app.tools.result_content", "_mcp_content_checked", f"{_TOOL_RESULTS}.check_tool_result"):
-        "app.tools.result_content",
+    edge("app.services.mcp_result_content", "_mcp_content_checked", f"{_TOOL_RESULTS}.check_tool_result"):
+        "app.services.mcp_result_content",
     edge("octryx_claude.post_tool_use_hook", "run_post_tool_use", "octryx_claude.content_hooks.content_output"):
         "octryx_claude.post_tool_use_hook",
     edge("app.services.workspace_integrations.invocations.inputs", "content_refusal", f"{_DECISION}.scan_for"):

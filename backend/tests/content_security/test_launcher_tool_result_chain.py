@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.services.policy_engine.runtime import PolicyRuntime, set_policy_runtime
+from app.services.policy_evaluation.runtime import PolicyRuntime, set_policy_runtime
 from tests.content_security.launcher_chain_support import (
     MESSAGES,
     hook_input,

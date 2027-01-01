@@ -11,8 +11,9 @@ from sqlalchemy import select
 
 from app.models import AgentDefinition, AgentPresence
 from app.services import agent_tools_deny, mcp_seat_analysis_guard
-from app.services.agent_tools_deny import NATIVE_EQUIVALENTS, native_tool_denied, run_session_mcp_refusal
+from app.services.agent_gateway.native_equivalents import NATIVE_EQUIVALENTS, native_tool_denied
 from app.services.workflow_runs.octryx.hooks import run_pre_tool_use
+from app.services.workflow_runs.octryx.session_tools_deny import run_session_mcp_refusal
 from app.tools import registry
 from app.tools.context import ToolContext
 from tests.agent_definition_revision_fixtures import make_project

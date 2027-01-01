@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from .limits import (
+from ...session_contracts.child_limits import (
     MAX_PATH_PATTERN_CHARS,
     MAX_PATH_PATTERNS,
     MAX_PROMPT_CHARS,

@@ -13,13 +13,25 @@ from mcp.types import CallToolResult, TextContent
 from mcp.types import Tool as MCPTool
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.tool_contracts.session_run_tools import SessionRunTools
+
 from ..db import async_session_factory
 from ..models import User
 from .data_access import as_viewer
-from .mcp_governed_knowledge import failure, resolve_mcp_workspace
+from .mcp_caller_workspace import failure, resolve_mcp_workspace
 from .mcp_governed_knowledge_tools import AuthenticatedContext, mcp_caller
-from .mcp_knowledge_phase import PHASE_RUN_TOOLS, hidden_in_phase, run_phase_allowed
-from .mcp_registry_tools import NOT_OFFERED, PERSON_SCOPED_TOOLS, call_registry_tool, member_workspace, offered_tools
+from .mcp_knowledge_descriptions import SEARCH_EXAMPLES
+from .mcp_knowledge_phase import PHASE_RUN_TOOLS
+from .mcp_registry_tools import (
+    NOT_OFFERED,
+    PERSON_SCOPED_TOOLS,
+    call_registry_tool,
+    hand_written_refusal,
+    member_workspace,
+    offered_hand_written,
+    offered_tools,
+    session_rights,
+)
 
 TOOL_SEARCH = "tool_search"
 TOOL_CALL = "tool_call"
@@ -35,8 +47,9 @@ HandWrittenCall = Callable[[str, dict[str, Any]], Awaitable[Any]]
 
 
 def _search_tool(catalog: str) -> MCPTool:
+    examples = ", ".join(f"'{example}'" for example in SEARCH_EXAMPLES)
     return MCPTool(name=TOOL_SEARCH, description=(
-        "More tools of this session, by family. Search with keywords (e.g. 'confluence page', 'pull requests') or "
+        f"More tools of this session, by family. Search with keywords (e.g. {examples}) or "
         "select:<name>,<name> for names you know; the answer gives each tool's name, description and input schema. "
         "Call a found tool with tool_call. If nothing found does what the person asked, say it is not available and "
         "stop.\n" + catalog),
@@ -68,7 +81,7 @@ def _families_line(names: list[str]) -> str:
 
 def listed(tools: list[MCPTool], *, loaded: set[str], phase: set[str] | None) -> list[MCPTool]:
     # ``phase``: the narrow set a session runs in (its run phase's tools, a seat analysis set), listed in full.
-    keep = {*BASIC_TOOLS, *loaded, *(phase or ()), *(PHASE_RUN_TOOLS if phase else ())}
+    keep = {*BASIC_TOOLS, *loaded, *(phase or ()), *(PHASE_RUN_TOOLS if phase is not None else ())}
     shown = [tool for tool in tools if tool.name in keep]
     deferred = [tool.name for tool in tools if tool.name not in keep]
     return [*shown, _search_tool(_families_line(deferred)), _CALL_TOOL] if deferred else shown
@@ -99,7 +112,8 @@ def _result(payload: dict[str, Any]) -> CallToolResult:
 class SessionSurface:
 
     def __init__(self, authenticate: AuthenticatedContext, hand_written: Callable[[FastMCP], frozenset[str]],
-                 session_factory: Callable[[], Any] = async_session_factory):
+                 session_factory: Callable[[], Any] = async_session_factory, *, run_tools: SessionRunTools):
+        self._run_tools = run_tools
         self._authenticate = authenticate
         self._hand_written = hand_written
         self._session_factory = session_factory
@@ -113,12 +127,11 @@ class SessionSurface:
     async def _visible(self, server: FastMCP, db: Any, caller: Any, workspace: str,
                        hand_written: list[MCPTool]) -> tuple[list[MCPTool], set[str] | None]:
         # ``workspace`` empty: the connection names none, and only person-scoped registry tools are offered.
-        registry = await offered_tools(db, caller, workspace, self._hand_written(server))
-        tools = [*hand_written, *registry]
-        phase = await run_phase_allowed(server, db, workspace, self._authenticate) if workspace else None
-        if phase:
-            hidden = hidden_in_phase([tool.name for tool in registry], phase)
-            tools = [tool for tool in tools if tool.name not in hidden]
+        rights = await session_rights(db, caller, workspace)
+        registry = await offered_tools(db, caller, workspace, self._hand_written(server), rights=rights)
+        own = await offered_hand_written(db, caller, workspace, [tool.name for tool in hand_written], rights=rights)
+        tools = [*(tool for tool in hand_written if tool.name in own), *registry]
+        phase = None if rights.phase_tools is None else set(rights.phase_tools)
         pinned = await _analysis_tools(db, caller)
         if pinned is not None:
             # A seat analysis session runs only its analysis set: listed in full, with no search to reach.
@@ -154,9 +167,10 @@ class SessionSurface:
 
     async def call(self, server: FastMCP, name: str, arguments: dict[str, Any], hand_written_call: HandWrittenCall,
                    hand_written: Callable[[], Awaitable[list[MCPTool]]]) -> Any:
-        if name in self._hand_written(server):
-            return await hand_written_call(name, arguments)
         caller, workspace = self._scope(server)
+        if name in self._hand_written(server):
+            refused = await self._refusal(caller, workspace, name, arguments)
+            return _result(refused) if refused is not None else await hand_written_call(name, arguments)
         if caller is None:
             return _result(dict(NOT_OFFERED))
         if not isinstance(workspace, str):
@@ -168,9 +182,19 @@ class SessionSurface:
         with as_viewer(caller.user_id):
             async with self._session_factory() as db:
                 result = await call_registry_tool(db, caller=caller, tool_name=name, arguments=arguments,
-                                                  skip=self._hand_written(server))
+                                                  skip=self._hand_written(server), run_tools=self._run_tools)
                 await db.commit()
         return _result(result)
+
+    async def _refusal(self, caller: Any, workspace: Any, name: str,
+                       arguments: dict[str, Any]) -> dict[str, Any] | None:
+        if caller is None or not workspace or not isinstance(workspace, str):
+            return None  # no session to judge: the tool's own checks answer
+        with as_viewer(caller.user_id):
+            async with self._session_factory() as db:
+                refused = await hand_written_refusal(db, caller, workspace, name, arguments)
+                await db.commit()  # keeps a pending approval, or the grant this call used
+                return refused
 
     async def _meta_call(self, server: FastMCP, caller: Any, workspace: str, name: str, arguments: dict[str, Any],
                          hand_written: list[MCPTool]) -> Any:
@@ -197,17 +221,17 @@ class SessionSurface:
 
 
 async def _analysis_tools(db: Any, caller: Any) -> frozenset[str] | None:
+    from .analysis_session_tools import SESSION_TOOLS
     from .work_item_analysis.seat_mcp_gate import pinned_analysis
-    from .work_item_analysis.seat_session import SESSION_TOOLS
 
     return frozenset(SESSION_TOOLS) if await pinned_analysis(db, caller.session_key) is not None else None
 
 
 async def _gateway_session(db: Any, caller: Any, workspace: str) -> Any:
-    from .mcp_workflow_run_session import _gateway
+    from .mcp_calling_session import calling_session
 
     user = await db.get(User, caller.user_id)
-    return await _gateway(db, caller, user, workspace) if user is not None and user.is_active else None
+    return await calling_session(db, caller, user, workspace) if user is not None and user.is_active else None
 
 
 async def _loaded(db: Any, caller: Any, workspace: str) -> list[str]:

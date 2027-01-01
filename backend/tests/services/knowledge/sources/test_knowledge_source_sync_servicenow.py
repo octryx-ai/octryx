@@ -233,3 +233,48 @@ async def test_an_enabled_schedule_runs_a_due_connector_once_and_respects_the_le
 
     assert await scheduler.run_tick() == {"run_in_progress": 1}
     assert await _count(db, KnowledgeSourceSyncRun, connector_id=row_id) == 1
+
+
+async def test_unknown_audience_blocks_an_existing_copy_until_reconfirmed(db):
+    from app.models.project.knowledge_source_acl import KnowledgeSourceAcl
+
+    setup = await _setup(db)
+    snow = FakeServiceNow()
+    item = snow.article(1, "Guide", "<p>Instructions</p>")
+    assert (await _run(db, setup, snow)).report["created"] == 1
+    del snow.tables["kb_knowledge"][item]["can_read_user_criteria"]
+    run = await _run(db, setup, snow)
+    assert run.report["failed"] == 1
+    assert await _count(db, KnowledgeSourceAcl, project_id=setup[0].project_id) == 1
+    snow.tables["kb_knowledge"][item]["can_read_user_criteria"] = ""
+    await _run(db, setup, snow)
+    assert await _count(db, KnowledgeSourceAcl, project_id=setup[0].project_id) == 0
+
+
+@pytest.mark.parametrize("restricted", [False, True])
+async def test_second_listing_with_different_access_closes_the_copy(db, monkeypatch, restricted):
+    from app.models.project.knowledge_source_acl import KnowledgeSourceAcl
+    from app.services.knowledge.sources.sync import run_item
+    from app.services.knowledge.sources.sync.contract import AclFacet
+
+    setup = await _setup(db)
+    snow = FakeServiceNow()
+    snow.article(1, "Earlier title", "<p>Instructions</p>")
+    original = run_item._sync_item
+
+    async def repeat(*args):
+        first = await original(*args)
+        acl = AclFacet.restricted("group") if restricted else AclFacet.unknown()
+        duplicate = dataclasses.replace(args[5], acl=acl)
+        await original(*args[:5], duplicate, *args[6:])
+        return first
+
+    monkeypatch.setattr(run_item, "_sync_item", repeat)
+    result = await _run(db, setup, snow)
+    assert result.report["failed"] == 1
+    assert result.report["created"] == 0
+    assert "Earlier title" not in str(result.report)
+    assert await _count(db, KnowledgeSourceAcl, project_id=setup[0].project_id) == 1
+    monkeypatch.setattr(run_item, "_sync_item", original)
+    await _run(db, setup, snow)
+    assert await _count(db, KnowledgeSourceAcl, project_id=setup[0].project_id) == 0

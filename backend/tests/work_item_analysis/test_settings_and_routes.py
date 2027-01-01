@@ -70,8 +70,8 @@ def test_runner_and_output_bound_round_trip_at_their_limits():
 
 def test_a_broken_stored_value_runs_nothing_and_a_patch_merges():
     settings, source = settings_from_config({"work_item_analysis": {"auto_analyze": {"jira_label": 7}}})
-    assert (source, settings.jira_label) == ("invalid", None)
-    current = AnalysisSettings(model_policy="p@1", jira_label="octryx")
+    assert (source, settings.ticket_label) == ("invalid", None)
+    current = AnalysisSettings(model_policy="p@1", ticket_label="octryx")
     merged = merged_settings(current, {"auto_analyze": {"servicenow_new_incidents": True}, "ask_reporter": True})
     assert merged["auto_analyze"] == {"servicenow_new_incidents": True, "jira_label": "octryx"}
     assert merged["model_policy"] == "p@1" and merged["ask_reporter"] is True

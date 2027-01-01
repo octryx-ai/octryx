@@ -1,6 +1,6 @@
 // One Workspace context for the whole app. The one switch sits at the head of the rail (and in the
 // compact menu bar on narrow screens); Workspace-scoped pages carry no switch of their own and read the one shared
-// choice (chat/useActiveWorkspace), so switching once switches every area.
+// choice (features/workspace/useActiveWorkspace), so switching once switches every area.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

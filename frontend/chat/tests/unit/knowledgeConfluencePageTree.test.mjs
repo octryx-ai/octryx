@@ -20,11 +20,11 @@ import {
   pageTreesProblem,
   readPageAddress,
   storedPageTrees,
-} from "../../src/admin/components/workspaceKnowledge/confluencePageTree.ts";
+} from "../../src/features/providers/confluence/pageTree.ts";
 import { initialForm, validate } from "../../src/admin/components/workspaceKnowledge/connectorFormModel.ts";
 import { scopeRefusalText } from "../../src/admin/components/workspaceKnowledge/connectorScopeText.ts";
-import { configOf } from "../../src/admin/components/workspaceKnowledge/connectorConfig.ts";
-import { connectorsApi } from "../../src/admin/components/workspaceKnowledge/connectorsApi.ts";
+import { configOf } from "../../src/features/workspaceKnowledge/connectorConfig.ts";
+import { connectorsApi } from "../../src/features/workspaceKnowledge/connectorsApi.ts";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -174,16 +174,18 @@ function load(relative, extra = {}) {
   return loadFile(path.join(SRC, relative));
 }
 
+const INSTALLED = [{ key: "confluence", label: "Confluence", knowledge: true, tools: 1 }];
 const byLabel = (view, label) => view.root.find((node) => node.type === "input" && node.props["aria-label"] === label);
 const type = (view, label, value) => act(() => byLabel(view, label).props.onChange({ target: { value } }));
 const buttonNamed = (view, label) => view.root.find((node) => node.type === "button" && text(node).trim() === label);
 const byTestId = (view, id) => view.root.findAll((node) => node.props["data-testid"] === id);
 
 test("rendered: page trees are read visibly from pasted addresses, added explicitly, several at a time, and saved", async () => {
-  const { KnowledgeConnectorForm } = load("admin/components/workspaceKnowledge/KnowledgeConnectorForm.tsx");
+  const fetch = async () => ({ ok: true, status: 200, json: async () => ({ native: INSTALLED }) });
+  const { KnowledgeConnectorForm } = load("admin/components/workspaceKnowledge/KnowledgeConnectorForm.tsx", { fetch });
   const saved = [];
   let view;
-  act(() => {
+  await act(async () => {
     view = TestRenderer.create(createElement(KnowledgeConnectorForm, { editing: null, busy: false,
       // false: the form stays (as after a refused save), so the remove step below can follow.
       onSave: async (key, config) => { saved.push([key, config]); return false; }, onCancel: () => {} }));
@@ -234,13 +236,13 @@ test("rendered panel: a refused save shows the scope refusal next to the scope f
   ]) {
     const fetch = async (url, init = {}) => {
       if (init.method === "PUT") return { ok: false, status, statusText: "", json: async () => ({ detail }) };
-      return { ok: true, status: 200, json: async () => ({ connectors: [], may_author: true, instance_scheduler_enabled: true }) };
+      return { ok: true, status: 200, json: async () => ({ connectors: [], may_author: true, instance_scheduler_enabled: true, native: INSTALLED }) };
     };
     const { KnowledgeConnectorsPanel } = load("admin/components/workspaceKnowledge/KnowledgeConnectorsPanel.tsx", { fetch, window: { confirm: () => false } });
     let view;
     await act(async () => { view = TestRenderer.create(createElement(KnowledgeConnectorsPanel, { workspaceId: "ws-1" })); });
     assert.ok(byTestId(view, "sources-empty").length, "an empty Workspace starts with one line and Add source");
-    act(() => byTestId(view, "sources-add")[0].props.onClick());
+    await act(async () => { byTestId(view, "sources-add")[0].props.onClick(); });
     assert.ok(byTestId(view, "knowledge-first-source").length, "the add panel says to connect a system first");
     type(view, "Connector name", "team-wiki");
     act(() => view.root.find((node) => node.type === "input" && node.props.value === "trees").props.onChange());

@@ -11,6 +11,7 @@ import httpx
 from octryx_claude import browser_rules, local_decision_rules, local_tests_words, pipeline_texts, run_shell
 
 from . import (
+    answer_quality,
     codex_hook_input,
     hook_timings,
     local_decisions,
@@ -79,6 +80,10 @@ def run_pre_tool_use(state: LocalState, http: httpx.Client) -> int:
         context = SessionContext.from_env()
         if context is None or not hook_input:
             _emit(pre_tool_use_output(PlatformResult("unreachable", reason="hook_context_missing")))
+            return 0
+        if answer_quality.revision_denies(state.session_dir(context.session_key), hook_input.get("tool_name", "")):
+            _emit(_local_deny(state, context, hook_input, "answer_revision",
+                              "Only knowledge_search and knowledge_read are available during answer revision."))
             return 0
         # A Codex patch is decided per file (``codex_hook_input``): the first denial is the answer.
         output: dict[str, Any] | None = None
