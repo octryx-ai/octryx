@@ -136,7 +136,8 @@ async def test_a_migrator_waits_for_the_schema_lock_and_runs_after_a_rollback():
         assert await _values(observer, SCHEMA_LOCK_PIDS, granted=True) == []
 
 
-async def test_a_second_migrator_takes_over_when_the_first_is_killed():
+@pytest.mark.parametrize("interruption", ["process", "connection"])
+async def test_a_second_migrator_takes_over_when_the_first_is_killed(interruption):
     async with _database_at_head() as (engine, observer), _migrators() as start, engine.connect() as blocker:
         # Nobody can read the revision, so each migrator stops exactly where it first tries to.
         await blocker.execute(HOLD_REVISION_TABLE)
@@ -150,11 +151,23 @@ async def test_a_second_migrator_takes_over_when_the_first_is_killed():
         # A migrator that read the revision before locking would be waiting on this table instead.
         assert await _values(observer, REVISION_TABLE_LOCKS, pid=second_pid) == []
 
-        # The server drops the first migrator's connection; PostgreSQL must free its lock without any cleanup by it.
-        assert await _values(observer, text("SELECT pg_terminate_backend(:pid)"), pid=first_pid) == [True]
-        assert await _exit_code(first) != 0
-        await _until_blocked_on_revision_read(observer, second_pid)
-        assert second.returncode is None
+        if interruption == "process":
+            first.kill()
+            assert await _exit_code(first) != 0
+            # With client_connection_check_interval=0, PostgreSQL can only observe
+            # the closed client socket once the blocked statement resumes.
+        else:
+            assert await _values(observer, text("SELECT pg_terminate_backend(:pid)"), pid=first_pid) == [True]
+            await _until_blocked_on_revision_read(observer, second_pid)
+            # An upgrade to head reconnects and queues behind the new lock owner.
+            retry_pid = await _only_schema_lock_pid(observer, granted=False)
+            assert retry_pid not in {first_pid, second_pid}
+            assert await _values(observer, REVISION_TABLE_LOCKS, pid=retry_pid) == []
+            assert first.returncode is None
 
+        assert second.returncode is None
         await blocker.rollback()
         assert await _exit_code(second) == 0
+        if interruption == "connection":
+            assert await _exit_code(first) == 0
+        assert await _values(observer, SCHEMA_LOCK_PIDS, granted=True) == []
